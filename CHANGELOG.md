@@ -3,6 +3,24 @@
 Version numbers match `VERSION` in `serve_dashboard.py` (visible at
 `http://localhost:8765/version`).
 
+## 5.7
+
+- Internal restructuring of the two longest rendering functions, with no
+  change to what is shown: `renderOneRecord` (164 lines) is now a short
+  composer over `recordFilterState`, `recordAgeState`, `renderPermitIdLink`,
+  `renderContactBubble` and `recordDataAttrs`; `renderMetrics` is a thin DOM
+  wrapper over the pure `metricsHtml(m, track)`. The output was checked
+  identical to 5.6 on 6,000 random permits and 3,000 random metrics objects
+  (and the check was shown to fail when defects are planted).
+- Fixed: a row whose intake date the page cannot parse falls back to the
+  report's raw text; that text was HTML-escaped twice, so an ampersand (or
+  `<`, quote) showed as a literal `&amp;` in the row header. Rare (needs a
+  malformed date), but now escaped once.
+- Tests: `tests/js/render.test.js` pins the exact HTML for 12 permits and 4
+  metrics cases in `tests/fixtures/golden_render.json` (refresh intentionally
+  with `UPDATE_GOLDEN=1 node --test tests/js/render.test.js`), plus readable
+  rules for the new helpers.
+
 ## 5.6
 
 - Launchers converted to PowerShell. `Start_Dashboard.ps1` and

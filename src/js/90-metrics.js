@@ -122,19 +122,17 @@ function collectMetrics(activeTrack){
   return m;
 }
 
-function renderMetrics(activeTrack){
-  var panel = document.getElementById("metricsPanel");
-  if (!panel || panel.classList.contains("hidden")) return;
-
-  var m = collectMetrics(activeTrack);
+// The metrics panel's HTML for a set of counts `m` (see collectMetrics) and
+// the review type being looked at. A pure function of its arguments: it
+// reads nothing from the page, so it can be tested on its own.
+function metricsHtml(m, activeTrack){
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
   var trackName = (activeTrack === "plan") ? "Building" : "Zoning";
   var doneLabel = trackName + " Review Done";
   if (!m.total) {
-    panel.innerHTML = '<p class="m-empty">Nothing matches the current review ' +
+    return '<p class="m-empty">Nothing matches the current review ' +
       'type, so there is nothing to measure.</p>';
-    return;
   }
   var bits = [];
 
@@ -213,7 +211,14 @@ function renderMetrics(activeTrack){
     bits.push('</tbody></table>');
   }
 
-  panel.innerHTML = bits.join("");
+  return bits.join("");
+}
+
+function renderMetrics(activeTrack){
+  var panel = document.getElementById("metricsPanel");
+  if (!panel || panel.classList.contains("hidden")) return;
+
+  panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack);
 }
 
 // Show the permits behind one number in the reviewer table. Clicking the

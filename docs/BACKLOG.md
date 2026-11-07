@@ -37,6 +37,21 @@ Each is sized to be a single Codex task / PR.
 6. ~~**Python 3.9 is past end-of-life.**~~ Done: staff run 3.14 or newer, so
    the documented minimum and the CI matrix are now 3.14.
 
+## Refactoring left deliberately alone
+
+Measured in 5.7: of 124 dashboard functions, four exceed 100 lines.
+`renderOneRecord` and `renderMetrics` were split because they build strings
+and could be proven unchanged by tests in Node. The other long ones are
+mostly DOM wiring, which Node cannot see, so changing them without a browser
+test would be guesswork:
+
+- `wireRecordHandlers` (`A0-event-wiring.js`, ~140 lines): delegated click
+  handlers for the record list.
+- `init` (`D0-init.js`, ~100 lines): startup wiring.
+- `updateHeaderDates`, `apply` (`80-filtering.js`, ~75-80 lines each).
+
+Do #9 (browser smoke test) first; then splitting these is safe to do.
+
 ## Improvements
 
 7. ~~**Show the version in the dashboard.**~~ Done in v5.4. (Original description follows.) The page has no version string;

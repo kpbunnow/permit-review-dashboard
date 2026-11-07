@@ -265,7 +265,20 @@ function renderRecordList(){
   // live on #list and document, not on the per-record elements.
 }
 
-function renderOneRecord(p){
+// ---------------------------------------------------------------------------
+// One permit row. renderOneRecord() only COMPOSES the row; the pieces it is
+// built from are separate so each can be read (and tested) on its own:
+//   recordFilterState  - which tracks are active, and the filter attributes
+//   recordAgeState     - the dates and ages shown and sorted on
+//   renderPermitIdLink - the permit number, its Accela link and copy menu
+//   renderContactBubble- the "Contact (n)" button and its panel
+//   recordDataAttrs    - the data-* attributes the filters and sort read
+// All of them return plain objects or strings; none touches the page.
+// ---------------------------------------------------------------------------
+
+// Which review tracks are active for a permit, and the values the filters
+// read from it. No HTML.
+function recordFilterState(p){
   var sign = isSignPermit(p.record_id);
   var pt = planTrack(p);
   var zt = zonTrack(p);
@@ -273,9 +286,6 @@ function renderOneRecord(p){
   var zonCat  = zt[0], zonSub  = zt[1];
   var planActive = planCat !== null;
   var zonActive  = zonCat  !== null;
-
-  var contacts  = Object.values(p.contacts);
-  var designers = Object.values(p.designers);
 
   // Whether each track is active enough to show and to be filtered on.
   // A ready permit counts as having an active track even when the underlying
@@ -303,12 +313,26 @@ function renderOneRecord(p){
     zonSubFilter  = zonSub  || "";
   }
 
-  var dataPlanRev = planActive ? clean(p.plan_reviewer) : "";
-  var dataZonRev  = zonActive  ? clean(p.zon_reviewer)  : "";
+  return {
+    sign: sign,
+    planCat: planCat, planSub: planSub,
+    zonCat: zonCat, zonSub: zonSub,
+    hasPlanActive: hasPlanActive, hasZonActive: hasZonActive,
+    planCatFilter: planCatFilter, zonCatFilter: zonCatFilter,
+    planSubFilter: planSubFilter, zonSubFilter: zonSubFilter,
+    planReviewer: planActive ? clean(p.plan_reviewer) : "",
+    zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : ""
+  };
+}
 
-  // Date / age data
+// The dates shown on a row and the ages derived from them, as of
+// STATE.today. No HTML: the *Txt values are PLAIN TEXT, escaped exactly once,
+// when recordDataAttrs() writes them into attributes. (Escaping here too
+// showed a literal "&amp;" in the header of a row whose raw date text
+// contained an ampersand.)
+function recordAgeState(p){
   var intakeDays = daysBetween(p.intake_date, STATE.today);
-  var intakeTxt  = p.intake_date ? fmtDate(p.intake_date) : esc(p.intake_raw);
+  var intakeTxt  = p.intake_date ? fmtDate(p.intake_date) : p.intake_raw;
   var planDays   = daysBetween(p.plan_status_date, STATE.today);
   var planSTxt   = p.plan_status_date ? fmtDate(p.plan_status_date) : "";
   var zonDays    = daysBetween(p.zon_status_date, STATE.today);
@@ -322,31 +346,108 @@ function renderOneRecord(p){
   // revision received, approved) the status date takes over.
   var planWait   = countFromIntake(p.plan_status);
   var zonWait    = countFromIntake(p.zon_status);
+  return {
+    intakeDays: intakeDays, intakeTxt: intakeTxt,
+    planDays: planDays, planSTxt: planSTxt, planWait: planWait,
+    zonDays: zonDays, zonSTxt: zonSTxt, zonWait: zonWait
+  };
+}
 
-  // Track blocks
-  var planBlock = renderTrackBlock(p, "plan", "Building Code Review",
-    hasPlanActive, p.plan_reviewer, p.plan_status, planSTxt, p.plan_comments,
-    planCat, planSub, hasZonActive ? "Zoning" : "");
-  var zonBlock = renderTrackBlock(p, "zon", "Zoning Review",
-    p.has_zon, p.zon_reviewer, p.zon_status, zonSTxt, p.zon_comments,
-    zonCat, zonSub, hasPlanActive ? "Building" : "");
+// The permit number: a link into Accela when one can be built, plain text
+// otherwise, plus the small "copy permit number" menu.
+function renderPermitIdLink(p){
+  // Accela link (exact when IDs are available, search otherwise, none if
+  // both are unavailable).
+  var accela = accelaLinkFor(p);
+  return '<span class="pid-wrap">' +
+    (accela.url
+      // Accela's classic portlets keep one "current record" in the
+      // server-side session, shared by every tab in the browser.
+      // Opening a new tab per permit makes those tabs compete for
+      // that single slot, which is what produced the reported
+      // behaviour: the first click landing on the home screen,
+      // the same link working on a second click, and a different
+      // permit then showing the previous one. There must only ever
+      // be one Accela tab.
+      //
+      // target="accelaRecord" rel="noopener" did NOT achieve that:
+      // noopener makes the browser ignore the window name and open
+      // a fresh tab every time, which is the multiple-tab problem
+      // again. openAccela() below reuses one window explicitly and
+      // severs the opener itself; this href stays for middle-click,
+      // "copy link", and the no-JavaScript case.
+      ? '<a class="pid" href="' + esc(accela.url) + '" target="_blank"' +
+          ' rel="noopener"' +
+          ' title="Open this record in Accela (also copies the permit number)">' +
+          esc(p.record_id) +
+        '</a>'
+      : '<span class="pid pid-nolink" title="No Accela link available for this record">' +
+          esc(p.record_id) + '</span>') +
+    '<span class="pid-menu" role="menu">' +
+      '<button type="button" class="pid-copy" role="menuitem">Copy Permit Number</button>' +
+      '<span class="pid-menu-note">Clicking the permit number also copies it. ' +
+        'If Accela says "Access is denied", paste it into Accela\'s search.</span>' +
+    '</span>' +
+  '</span>';
+}
 
-  // Contact bubble
+// The "Contact (n)" button and the panel it opens.
+function renderContactBubble(p, contacts, designers){
   var contactPanel = renderContactPanel(p, contacts, designers);
   var contactCount = contacts.length + designers.length;
-  var contactBubble =
-    '<div class="cbubble">' +
+  return '<div class="cbubble">' +
       '<button class="cbtn" type="button" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
-        'Contact (' + contactCount + ') \u25BE' +
+        'Contact (' + contactCount + ') ▾' +
       '</button>' +
       '<div class="cpanel hidden" role="region" aria-label="Contact information">' +
         contactPanel +
         '<button class="emailsel" type="button">Generate Template</button>' +
       '</div>' +
     '</div>';
+}
+
+// The data-* attributes on a row, which the filters, sort and search read.
+// `f` is recordFilterState(p), `a` is recordAgeState(p).
+function recordDataAttrs(p, f, a, searchBlob){
+  return ' data-record-id="' + esc(p.record_id) + '"' +
+    ' data-sign="' + (f.sign ? "1" : "0") + '"' +
+    ' data-hasplan="' + (f.hasPlanActive ? "1" : "0") + '"' +
+    ' data-haszon="' + (f.hasZonActive ? "1" : "0") + '"' +
+    ' data-plan-cat="' + esc(f.planCatFilter) + '"' +
+    ' data-zon-cat="' + esc(f.zonCatFilter) + '"' +
+    ' data-plan-sub="' + esc(f.planSubFilter) + '"' +
+    ' data-zon-sub="' + esc(f.zonSubFilter) + '"' +
+    ' data-plan-rev="' + esc(f.planReviewer) + '"' +
+    ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
+    ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
+    ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
+    ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
+    ' data-plan-days="' + (a.planDays != null ? a.planDays : "") + '"' +
+    ' data-plan-stxt="' + esc(a.planSTxt) + '"' +
+    ' data-plan-waiting="' + (a.planWait ? "1" : "0") + '"' +
+    ' data-zon-days="' + (a.zonDays != null ? a.zonDays : "") + '"' +
+    ' data-zon-stxt="' + esc(a.zonSTxt) + '"' +
+    ' data-zon-waiting="' + (a.zonWait ? "1" : "0") + '"' +
+    ' data-search="' + esc(searchBlob) + '"';
+}
+
+function renderOneRecord(p){
+  var f = recordFilterState(p);
+  var ages = recordAgeState(p);
+
+  var contacts  = Object.values(p.contacts);
+  var designers = Object.values(p.designers);
+
+  // Track blocks
+  var planBlock = renderTrackBlock(p, "plan", "Building Code Review",
+    f.hasPlanActive, p.plan_reviewer, p.plan_status, ages.planSTxt, p.plan_comments,
+    f.planCat, f.planSub, f.hasZonActive ? "Zoning" : "");
+  var zonBlock = renderTrackBlock(p, "zon", "Zoning Review",
+    p.has_zon, p.zon_reviewer, p.zon_status, ages.zonSTxt, p.zon_comments,
+    f.zonCat, f.zonSub, f.hasPlanActive ? "Building" : "");
 
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
-  var signBadge = sign    ? '<span class="badge sign">SIGN</span>'           : "";
+  var signBadge = f.sign  ? '<span class="badge sign">SIGN</span>'           : "";
 
   var balPill = renderBalancePill(p.balance_due);
 
@@ -355,70 +456,17 @@ function renderOneRecord(p){
   var addrHtml = p.address ? esc(p.address) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
-  // Accela link (exact when IDs are available, search otherwise, none if
-  // both are unavailable).
-  var accela = accelaLinkFor(p);
-
   return (
-    '<div class="rec"' +
-    ' data-record-id="' + esc(p.record_id) + '"' +
-    ' data-sign="' + (sign ? "1" : "0") + '"' +
-    ' data-hasplan="' + (hasPlanActive ? "1" : "0") + '"' +
-    ' data-haszon="' + (hasZonActive ? "1" : "0") + '"' +
-    ' data-plan-cat="' + esc(planCatFilter) + '"' +
-    ' data-zon-cat="' + esc(zonCatFilter) + '"' +
-    ' data-plan-sub="' + esc(planSubFilter) + '"' +
-    ' data-zon-sub="' + esc(zonSubFilter) + '"' +
-    ' data-plan-rev="' + esc(dataPlanRev) + '"' +
-    ' data-zon-rev="' + esc(dataZonRev) + '"' +
-    ' data-age="' + (intakeDays != null ? intakeDays : "") + '"' +
-    ' data-intake-days="' + (intakeDays != null ? intakeDays : "") + '"' +
-    ' data-intake-txt="' + esc(intakeTxt) + '"' +
-    ' data-plan-days="' + (planDays != null ? planDays : "") + '"' +
-    ' data-plan-stxt="' + esc(planSTxt) + '"' +
-    ' data-plan-waiting="' + (planWait ? "1" : "0") + '"' +
-    ' data-zon-days="' + (zonDays != null ? zonDays : "") + '"' +
-    ' data-zon-stxt="' + esc(zonSTxt) + '"' +
-    ' data-zon-waiting="' + (zonWait ? "1" : "0") + '"' +
-    ' data-search="' + esc(searchBlob) + '">' +
+    '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + '>' +
       '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
         '<div class="rec-left">' +
-          '<span class="pid-wrap">' +
-            (accela.url
-              // Accela's classic portlets keep one "current record" in the
-              // server-side session, shared by every tab in the browser.
-              // Opening a new tab per permit makes those tabs compete for
-              // that single slot, which is what produced the reported
-              // behaviour: the first click landing on the home screen,
-              // the same link working on a second click, and a different
-              // permit then showing the previous one. There must only ever
-              // be one Accela tab.
-              //
-              // target="accelaRecord" rel="noopener" did NOT achieve that:
-              // noopener makes the browser ignore the window name and open
-              // a fresh tab every time, which is the multiple-tab problem
-              // again. openAccela() below reuses one window explicitly and
-              // severs the opener itself; this href stays for middle-click,
-              // "copy link", and the no-JavaScript case.
-              ? '<a class="pid" href="' + esc(accela.url) + '" target="_blank"' +
-                  ' rel="noopener"' +
-                  ' title="Open this record in Accela (also copies the permit number)">' +
-                  esc(p.record_id) +
-                '</a>'
-              : '<span class="pid pid-nolink" title="No Accela link available for this record">' +
-                  esc(p.record_id) + '</span>') +
-            '<span class="pid-menu" role="menu">' +
-              '<button type="button" class="pid-copy" role="menuitem">Copy Permit Number</button>' +
-              '<span class="pid-menu-note">Clicking the permit number also copies it. ' +
-                'If Accela says "Access is denied", paste it into Accela\'s search.</span>' +
-            '</span>' +
-          '</span>' +
+          renderPermitIdLink(p) +
           '<button class="addr copyable" type="button" title="Click to copy address"' +
             ' data-copy="' + esc(p.address || "") + '">' + addrHtml + '</button>' +
           '<span class="rec-desc">' + descHtml + '</span>' +
         '</div>' +
         '<div class="rec-right">' +
-          signBadge + taskBadge + balPill + contactBubble +
+          signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
