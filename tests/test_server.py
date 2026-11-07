@@ -1,0 +1,336 @@
+"""Tests for serve_dashboard.py.
+
+Standard library only. PowerShell is never actually invoked: every test that
+reaches the SSRS fetch patches subprocess.run or fetch_ssrs_xml, so the suite
+runs on Linux, macOS and Windows alike (including GitHub Actions / Codex).
+
+Run from the repo root:
+    python -m unittest discover -s tests -v
+"""
+
+import base64
+import http.client
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import serve_dashboard as sd  # noqa: E402
+
+
+def _completed(stdout="", stderr="", returncode=0):
+    return subprocess.CompletedProcess(
+        args=["powershell.exe"], returncode=returncode,
+        stdout=stdout.encode("utf-8"), stderr=stderr.encode("utf-8"))
+
+
+# ---------------------------------------------------------------------------
+# Security invariants - these encode decisions documented in INSTALL_SERVICE.md
+# ---------------------------------------------------------------------------
+
+class SecurityInvariantTests(unittest.TestCase):
+
+    def test_binds_loopback_only(self):
+        # /ssrs.xml has no authentication; it is safe ONLY because nobody but
+        # the logged-in user can reach it. Changing this needs a design review,
+        # not a config tweak. See "What this does not do" in INSTALL_SERVICE.md.
+        self.assertEqual(sd.BIND_HOST, "127.0.0.1")
+
+    def test_default_port_needs_no_elevation(self):
+        self.assertGreaterEqual(sd.PORT, 1024)
+
+    def test_ssrs_url_is_https_xml_render(self):
+        self.assertTrue(sd.SSRS_URL.startswith("https://"))
+        self.assertIn("rs:Format=XML", sd.SSRS_URL)
+        self.assertIn("rs:Command=Render", sd.SSRS_URL)
+
+
+# ---------------------------------------------------------------------------
+# Error hints
+# ---------------------------------------------------------------------------
+
+class HintTests(unittest.TestCase):
+
+    def test_known_codes_have_hints(self):
+        for code in (401, 403, 404, 500):
+            self.assertTrue(sd._hint_for_code(code).strip(), code)
+
+    def test_unknown_code_has_no_hint(self):
+        self.assertEqual(sd._hint_for_code(418), "")
+
+
+# ---------------------------------------------------------------------------
+# PowerShell output parsing
+# ---------------------------------------------------------------------------
+
+class PowerShellFetchTests(unittest.TestCase):
+
+    def _run(self, **kw):
+        with mock.patch.object(sd.subprocess, "run", **kw):
+            return sd._run_powershell_fetch()
+
+    def test_ok_payload_is_base64_decoded(self):
+        payload = b"<Report><Details RECORD_ID='X'/></Report>"
+        out = self._run(return_value=_completed(
+            "OK:" + base64.b64encode(payload).decode("ascii")))
+        self.assertEqual(out, payload)
+
+    def test_http_error_code_is_propagated(self):
+        with self.assertRaises(sd.SSRSError) as ctx:
+            self._run(return_value=_completed("ERR:404:Not Found"))
+        self.assertEqual(ctx.exception.http_code, 404)
+        self.assertIn("moved or been renamed", ctx.exception.message)
+
+    def test_error_message_containing_colons_is_preserved(self):
+        with self.assertRaises(sd.SSRSError) as ctx:
+            self._run(return_value=_completed("ERR:500:a: b: c"))
+        self.assertIn("a: b: c", ctx.exception.message)
+
+    def test_code_zero_means_unreachable_502(self):
+        with self.assertRaises(sd.SSRSError) as ctx:
+            self._run(return_value=_completed("ERR:0:name could not be resolved"))
+        self.assertEqual(ctx.exception.http_code, 502)
+        self.assertIn("Could not reach", ctx.exception.message)
+
+    def test_powershell_missing_is_500(self):
+        with self.assertRaises(sd.SSRSError) as ctx:
+            self._run(side_effect=FileNotFoundError())
+        self.assertEqual(ctx.exception.http_code, 500)
+        self.assertIn("powershell.exe", ctx.exception.message)
+
+    def test_powershell_timeout_is_504(self):
+        with self.assertRaises(sd.SSRSError) as ctx:
+            self._run(side_effect=subprocess.TimeoutExpired("powershell.exe", 1))
+        self.assertEqual(ctx.exception.http_code, 504)
+
+    def test_nonzero_exit_without_protocol_output_is_500(self):
+        with self.assertRaises(sd.SSRSError) as ctx:
+            self._run(return_value=_completed("", "boom", returncode=1))
+        self.assertEqual(ctx.exception.http_code, 500)
+        self.assertIn("boom", ctx.exception.message)
+
+    def test_unexpected_output_is_500(self):
+        with self.assertRaises(sd.SSRSError) as ctx:
+            self._run(return_value=_completed("hello"))
+        self.assertEqual(ctx.exception.http_code, 500)
+
+    def test_url_and_timeout_are_passed_by_environment(self):
+        # The URL travels in an env var, never interpolated into the script,
+        # so a report path can't inject PowerShell.
+        captured = {}
+
+        def fake_run(cmd, **kw):
+            captured["env"] = kw["env"]
+            captured["cmd"] = cmd
+            return _completed("OK:" + base64.b64encode(b"x").decode())
+
+        with mock.patch.object(sd.subprocess, "run", side_effect=fake_run):
+            sd._run_powershell_fetch()
+        self.assertEqual(captured["env"]["SSRS_URL"], sd.SSRS_URL)
+        self.assertEqual(captured["env"]["SSRS_TIMEOUT_SEC"], str(sd.SSRS_TIMEOUT))
+        self.assertNotIn(sd.SSRS_URL, " ".join(captured["cmd"]))
+
+
+# ---------------------------------------------------------------------------
+# Cache: TTL, error cache, single-flight
+# ---------------------------------------------------------------------------
+
+class CacheTests(unittest.TestCase):
+
+    def test_success_is_cached_within_ttl(self):
+        cache = sd._SSRSCache(ttl=60, error_ttl=5, wait_timeout=5)
+        with mock.patch.object(sd, "_run_powershell_fetch",
+                               return_value=b"data") as fetch:
+            self.assertEqual(cache.get(), (b"data", False))
+            self.assertEqual(cache.get(), (b"data", True))
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_ttl_zero_disables_cache(self):
+        cache = sd._SSRSCache(ttl=0, error_ttl=0, wait_timeout=5)
+        with mock.patch.object(sd, "_run_powershell_fetch",
+                               return_value=b"data") as fetch:
+            cache.get()
+            cache.get()
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_error_is_cached_and_reraised_as_fresh_exception(self):
+        cache = sd._SSRSCache(ttl=60, error_ttl=60, wait_timeout=5)
+        with mock.patch.object(sd, "_run_powershell_fetch",
+                               side_effect=sd.SSRSError(502, "down")) as fetch:
+            with self.assertRaises(sd.SSRSError) as first:
+                cache.get()
+            with self.assertRaises(sd.SSRSError) as second:
+                cache.get()
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(second.exception.http_code, 502)
+        self.assertIsNot(first.exception, second.exception)
+
+    def test_success_clears_cached_error(self):
+        cache = sd._SSRSCache(ttl=60, error_ttl=0, wait_timeout=5)
+        with mock.patch.object(sd, "_run_powershell_fetch",
+                               side_effect=[sd.SSRSError(502, "down"), b"ok"]):
+            with self.assertRaises(sd.SSRSError):
+                cache.get()
+            self.assertEqual(cache.get(), (b"ok", False))
+
+    def test_concurrent_callers_share_one_fetch(self):
+        cache = sd._SSRSCache(ttl=60, error_ttl=5, wait_timeout=5)
+        calls = []
+
+        def slow_fetch():
+            calls.append(1)
+            time.sleep(0.2)
+            return b"shared"
+
+        results = []
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=slow_fetch):
+            threads = [threading.Thread(target=lambda: results.append(cache.get()[0]))
+                       for _ in range(8)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(results, [b"shared"] * 8)
+
+    def test_waiters_give_up_after_wait_timeout(self):
+        cache = sd._SSRSCache(ttl=60, error_ttl=5, wait_timeout=0.1)
+        release = threading.Event()
+
+        def blocked_fetch():
+            release.wait(5)
+            return b"late"
+
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=blocked_fetch):
+            t = threading.Thread(target=cache.get)
+            t.start()
+            time.sleep(0.05)
+            try:
+                with self.assertRaises(sd.SSRSError) as ctx:
+                    cache.get()
+                self.assertEqual(ctx.exception.http_code, 503)
+            finally:
+                release.set()
+                t.join()
+
+
+# ---------------------------------------------------------------------------
+# HTTP handler, end to end on an ephemeral port
+# ---------------------------------------------------------------------------
+
+class HandlerTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls._old_cwd = os.getcwd()
+        cls._tmp = tempfile.TemporaryDirectory()
+        os.chdir(cls._tmp.name)
+        with open(sd.DASHBOARD_FILENAME, "wb") as fh:
+            fh.write(b"<!DOCTYPE html><title>test dashboard</title>")
+        # A file that must NOT be reachable: no directory serving.
+        with open("secret.txt", "w") as fh:
+            fh.write("do not serve")
+        cls.server = sd.ThreadingHTTPServer(("127.0.0.1", 0), sd.DashboardHandler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        os.chdir(cls._old_cwd)
+        cls._tmp.cleanup()
+
+    def _req(self, path, method="GET"):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request(method, path)
+            resp = conn.getresponse()
+            return resp.status, dict(resp.getheaders()), resp.read()
+        finally:
+            conn.close()
+
+    def test_root_serves_dashboard(self):
+        status, headers, body = self._req("/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"test dashboard", body)
+        self.assertIn("text/html", headers["Content-Type"])
+        self.assertIn("no-store", headers["Cache-Control"])
+
+    def test_dashboard_by_name_and_query_string(self):
+        self.assertEqual(self._req("/" + sd.DASHBOARD_FILENAME)[0], 200)
+        self.assertEqual(self._req("/?email=owa")[0], 200)
+
+    def test_health_and_version(self):
+        self.assertEqual(self._req("/health")[2], b"ok")
+        self.assertEqual(self._req("/version")[2], sd.VERSION.encode())
+
+    def test_other_paths_are_404(self):
+        for path in ("/secret.txt", "/serve_dashboard.py", "/logs/",
+                     "/../secret.txt", "/favicon.ico"):
+            self.assertEqual(self._req(path)[0], 404, path)
+
+    def test_head_requests(self):
+        self.assertEqual(self._req("/health", "HEAD")[0], 200)
+        self.assertEqual(self._req("/nope", "HEAD")[0], 404)
+
+    def test_proxy_success(self):
+        with mock.patch.object(sd, "fetch_ssrs_xml", return_value=b"<Report/>"):
+            status, headers, body = self._req(sd.PROXY_PATH)
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"<Report/>")
+        self.assertIn("application/xml", headers["Content-Type"])
+
+    def test_proxy_error_returns_plain_text_with_code(self):
+        with mock.patch.object(sd, "fetch_ssrs_xml",
+                               side_effect=sd.SSRSError(403, "no access")):
+            status, headers, body = self._req(sd.PROXY_PATH)
+        self.assertEqual(status, 403)
+        self.assertEqual(body, b"no access")
+        self.assertIn("text/plain", headers["Content-Type"])
+
+    def test_proxy_unexpected_exception_is_500(self):
+        with mock.patch.object(sd, "fetch_ssrs_xml", side_effect=RuntimeError("x")):
+            self.assertEqual(self._req(sd.PROXY_PATH)[0], 500)
+
+    def test_dashboard_reread_from_disk_each_request(self):
+        with open(sd.DASHBOARD_FILENAME, "wb") as fh:
+            fh.write(b"<!DOCTYPE html><title>v2</title>")
+        try:
+            self.assertIn(b"v2", self._req("/")[2])
+        finally:
+            with open(sd.DASHBOARD_FILENAME, "wb") as fh:
+                fh.write(b"<!DOCTYPE html><title>test dashboard</title>")
+
+
+class ConcurrencyCapTests(unittest.TestCase):
+
+    def test_over_capacity_gets_immediate_503(self):
+        with mock.patch.object(sd, "MAX_CONCURRENT_REQUESTS", 0):
+            # BoundedSemaphore(0) can never be acquired -> every request refused.
+            server = sd.ThreadingHTTPServer(("127.0.0.1", 0), sd.DashboardHandler)
+        port = server.server_address[1]
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            conn.request("GET", "/health")
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 503)
+            self.assertIn(b"busy", resp.read())
+            conn.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

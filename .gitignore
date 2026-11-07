@@ -1,0 +1,40 @@
+# --- Runtime output ----------------------------------------------------
+logs/
+*.log
+
+# --- Report data: may contain contractor names, phones, emails ---------
+# Never commit a real SSRS export. Use synthetic fixtures under tests/.
+*.xml
+*.csv
+!tests/fixtures/*.xml
+!tests/fixtures/*.csv
+
+# --- Legacy v2 generator output (if an old copy is dropped in) ---------
+Permit_Review_Status*.html
+*.html.tmp
+
+# --- Build output ------------------------------------------------------
+dist/
+
+# --- Python ------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# --- Node (not used at runtime; here in case someone adds tooling) -----
+node_modules/
+
+# --- Editors / OS ------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Secrets -----------------------------------------------------------
+.env
+*.pem
+*.key

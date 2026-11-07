@@ -1,0 +1,90 @@
+# Permit Review Dashboard
+
+A searchable, filterable view of every permit in active plan review for
+City of Madison Building Inspection, built from the SSRS
+`Permit_Active_Workflow` report.
+
+Each staff member runs their own copy on their own Windows PC. A small
+Python program listens on `http://localhost:8765/`, fetches the report with
+that person's Windows credentials, and serves a single-file dashboard to
+their browser. No admin rights, no firewall rule, no pip installs, no
+shared server.
+
+```
+Browser ──► http://localhost:8765/          Permit_Review_Dashboard.html
+Browser ──► http://localhost:8765/ssrs.xml  ──► serve_dashboard.py ──► PowerShell ──► SSRS (XML)
+```
+
+## For staff: install and use
+
+See **[INSTALL_SERVICE.md](INSTALL_SERVICE.md)**. Short version: install
+Python 3.9+ with "Add Python to PATH" ticked, unzip the release into a
+folder, double-click `Start_Dashboard.bat`, leave the black window open.
+
+## For developers
+
+Requirements: Python 3.9+. Node 18+ for the JavaScript tests only.
+
+```bash
+git clone <this repo>
+cd permit-review-dashboard
+
+python -m unittest discover -s tests -v       # server + invariants
+node tools/check_inline_js.js                 # JS syntax
+node --test tests/js/dashboard.test.js        # JS unit tests
+```
+
+Run the server locally (works on any OS; the SSRS fetch needs Windows +
+PowerShell + the city network):
+
+```bash
+python serve_dashboard.py --no-browser
+# then open http://localhost:8765/
+```
+
+Without SSRS access, use the dashboard's built-in fallback: drop a
+downloaded report XML file onto the page.
+
+Build the zip you hand to staff:
+
+```bash
+python tools/make_release.py     # -> dist/PermitDashboard_v<VERSION>.zip
+```
+
+CI builds the same zip on every push to `main` (Actions → latest run →
+Artifacts).
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `serve_dashboard.py` | Local server + SSRS proxy. Config constants at the top. |
+| `Permit_Review_Dashboard.html` | The whole dashboard: CSS, HTML, JS in one file. `CONFIG` near the top of the script. |
+| `Start_Dashboard.bat` | What staff double-click. |
+| `Run_Service.bat` | What Task Scheduler runs (no browser, logs to file). |
+| `INSTALL_SERVICE.md` | Staff install and troubleshooting guide. Ships in the release zip. |
+| `AGENTS.md` | Instructions for AI coding agents (Codex etc.). Also a good dev primer. |
+| `docs/ARCHITECTURE.md` | How it fits together and why. |
+| `docs/GITHUB_AND_CODEX_SETUP.md` | Migration steps: GitHub repo, CI, Codex. |
+| `docs/BACKLOG.md` | Known gaps and suggested next tasks. |
+| `docs/archive/` | The superseded v2 manual, kept for history. |
+| `tests/` | Python `unittest` suite and Node tests for the inline JS. |
+| `tools/` | JS syntax checker, release zip builder. |
+| `scripts/publish_to_github.ps1` | One-time push of this folder to a new private repo. |
+
+## Configuration
+
+Server (`serve_dashboard.py`): `SSRS_URL`, `PORT` (or the `PERMIT_DASH_PORT`
+env var), cache and concurrency limits. Dashboard (`CONFIG` in the HTML):
+report URL for the manual fallback, Accela link mode/module, email mode,
+age thresholds, reviewer display names, dial prefix, permit-prefix rules.
+
+`SSRS_URL` and the HTML's `REPORT_XML_URL` must match — a test fails if
+they don't.
+
+## Visibility
+
+This repository should be **private**. It contains internal hostnames,
+staff first names (reviewer aliases), and links into City systems. It
+contains no credentials and no report data, and `.gitignore` blocks
+`*.xml` / `*.csv` so exports aren't committed by accident.

@@ -1,0 +1,20 @@
+# Normalise text files to LF in the repository.
+* text=auto eol=lf
+
+# cmd.exe misparses LF-only batch files (labels, goto, multi-line if blocks).
+# Always check these out with CRLF, on every OS, including CI and Codex.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Source
+*.py   text eol=lf
+*.js   text eol=lf
+*.html text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+
+# Binary
+*.zip binary
+*.png binary
+*.ico binary

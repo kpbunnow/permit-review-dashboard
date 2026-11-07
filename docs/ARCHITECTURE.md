@@ -1,0 +1,118 @@
+# Architecture
+
+## History in one paragraph
+
+v2 was a Python static generator: a batch file downloaded a CSV from SSRS,
+Python rendered a self-contained HTML snapshot, and an optional Windows
+protocol handler let a button in the page re-run the batch file. Refreshing
+meant regenerating a file and reloading the browser. v5 inverts that: the
+browser fetches and parses the data itself, through a tiny local proxy, so
+"Refresh" is a button that just works. The domain logic (status categories,
+track suppression, contact de-duplication, Permit Issuance override) was
+ported from Python to JavaScript; comments in the script still reference
+the old module names. The v2 manual is in `docs/archive/`.
+
+## Components
+
+```
+┌──────────────────── staff member's PC (Windows) ─────────────────────┐
+│                                                                       │
+│  Browser                                                              │
+│   │  GET /           ─────►  serve_dashboard.py  ── reads ──► Permit_Review_Dashboard.html
+│   │  GET /ssrs.xml   ─────►     (127.0.0.1:8765)                      │
+│   │                              │                                    │
+│   │                              │ subprocess: powershell.exe         │
+│   │                              ▼   Invoke-WebRequest                │
+│   │                         -UseDefaultCredentials ───────────────────┼──► entreports (SSRS)
+│   │                                                                   │      rs:Format=XML
+│   │  manual fallback: user downloads XML, drops file on page          │
+│   └───────────────────────────────────────────────────────────────────┤
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+### serve_dashboard.py
+
+Serves exactly five paths: `/` (and `/Permit_Review_Dashboard.html`),
+`/ssrs.xml`, `/health`, `/version`. Everything else is 404 — it
+deliberately does not inherit directory serving, so source and logs are
+never exposed.
+
+Why PowerShell: SSRS uses Windows-integrated auth (NTLM/Kerberos), which
+Python's `urllib` cannot negotiate without third-party packages. PowerShell
+ships with Windows and authenticates as the current user. The URL is passed
+by environment variable rather than interpolated into the script, and the
+response comes back base64-encoded (`OK:<b64>` / `ERR:<code>:<msg>`) to
+avoid text-encoding corruption.
+
+Protections against a slow or failing SSRS:
+
+- **20-second success cache** — repeated Refresh clicks share one fetch.
+- **Single-flight** — concurrent requests wait for the in-progress fetch
+  instead of each spawning PowerShell.
+- **5-second error cache** — an outage doesn't become a PowerShell process
+  storm. Errors are cached as `(code, message)` and re-raised as fresh
+  exceptions so tracebacks don't accumulate.
+- **Bounded wait** (30 s) for requests queued behind a fetch.
+- **Concurrency cap** (24) — beyond it, immediate 503 instead of unbounded
+  threads.
+
+The HTML is re-read from disk on every request: deploying a dashboard
+change is "copy one file, refresh the browser."
+
+### Permit_Review_Dashboard.html
+
+One IIFE. Data flow:
+
+```
+fetch /ssrs.xml  (or FileReader for a dropped file)
+  → parseReportXml       validate: empty? HTML login page? bad XML? no <Details>?
+  → ingestDetailsElements  one row object per <Details> element's attributes
+  → mergeRow             many rows per RECORD_ID → one permit object
+  → permitCategories     plan track + zoning track → category list
+  → renderAll            cards, filters, record list, metrics
+```
+
+Key domain rules (all in `CONFIG` or near the top of the script):
+
+- **Two review tracks** per permit: Building Code (plan) and Zoning. Record
+  prefixes `ZON`, `BLDCRZ`, `BLDRRZ` have no plan track.
+- **Status → category**: `STATUS_TO_CATEGORY`. "Not Required", "Withdrawn",
+  "Closed" suppress a track entirely. Unknown statuses → "Other".
+- **Permit Issuance** in `ACTIVE_WORKFLOW` marks a permit ready and (by
+  default) overrides track categories.
+- **Age** is business days: weekends and City of Madison holidays excluded,
+  using Madison's observance rule (Sunday → Monday; Saturday → no closure,
+  unlike the federal rule). Thresholds differ per stage.
+- **Accela links** default to the classic portlet because V360 routes are
+  not deep-linkable; module choice is constrained by per-user Accela
+  permissions (documented at length in `CONFIG.ACCELA`).
+- **Email** supports `mailto:` (classic Outlook) and Outlook-on-the-web
+  compose (new Outlook), switchable per user with `?email=owa|mailto|reset`.
+
+Per-user state (theme, saved filters, email mode, Accela module) lives in
+`localStorage`, always wrapped in `try/catch`.
+
+## Security model
+
+The proxy has no authentication. That is safe only because it binds to
+loopback, so the only possible caller is the person already logged into
+the machine, fetching data with their own credentials. Binding to any other
+interface would let anyone who can reach the port read the report as that
+user. Tests enforce `BIND_HOST == "127.0.0.1"`. See the end of
+`INSTALL_SERVICE.md` for what shared hosting would actually require.
+
+## Testing approach
+
+- `tests/test_server.py` — PowerShell output parsing, cache semantics,
+  routing, 404s, concurrency cap. `subprocess.run` is mocked, so it runs
+  anywhere.
+- `tests/test_repo_invariants.py` — rules that span files: URL sync,
+  offline (no external scripts), CRLF batch files.
+- `tests/js/` — `harness.js` loads the inline script into a Node `vm`
+  sandbox, appending one line that exports internal functions. `init()`
+  never runs (`document.readyState` is stubbed as `"loading"`), so no DOM
+  is needed. The shipped file is never modified.
+
+Not covered by automated tests: rendering/DOM behaviour, the real SSRS
+fetch, `.bat` files, Outlook and Accela integration. Those need a manual
+check on a city Windows machine.

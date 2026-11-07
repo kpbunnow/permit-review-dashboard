@@ -1,0 +1,674 @@
+"""
+Permit Review Dashboard - local server.
+
+Each staff member runs this on their OWN computer. It serves the dashboard
+page and proxies the report request, so the browser only ever talks to
+localhost - no CORS, no hosting, no admin rights, nothing to install
+beyond Python itself.
+
+  Browser  ->  http://localhost:8765/            (dashboard HTML)
+  Browser  ->  http://localhost:8765/ssrs.xml    (proxied report data)
+  Server   ->  https://entreports...             (real report, via PowerShell)
+
+The report server uses Windows-Integrated Authentication (NTLM/Kerberos),
+which Python's urllib cannot negotiate. We shell out to PowerShell's
+Invoke-WebRequest -UseDefaultCredentials, which authenticates as whoever
+is logged in - so each person sees the data their own account can see.
+
+Standard library only. No pip installs. No administrator rights.
+Windows + PowerShell required.
+
+Normal use (staff double-click Start_Dashboard.bat, which runs this):
+    python serve_dashboard.py
+
+Other options:
+    python serve_dashboard.py --no-browser   don't auto-open a browser
+    python serve_dashboard.py --service      unattended: no browser, log to file
+    python serve_dashboard.py --print-port   print the port and exit
+
+Binds to 127.0.0.1 only: reachable from this computer, invisible to the
+network. That is deliberate - it needs no firewall rule and therefore no
+administrator approval.
+"""
+
+import argparse
+import base64
+import http.server
+import logging
+import logging.handlers
+import os
+import socket
+import socketserver
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+
+
+# ----------------------------------------------------------------------------
+# Configuration  (the only things an administrator should ever need to change)
+# ----------------------------------------------------------------------------
+
+# Version of this server. Bump when you deploy a change; check /version from
+# any browser to confirm which build a machine is running.
+VERSION = "5.2"
+
+# Port the server listens on. 8765 is a high port, which any normal user
+# account can bind - no administrator rights needed. Do not change this to
+# 80 or any port below 1024: those require elevation, which staff don't
+# have. If 8765 is ever busy on someone's machine, any number between 1024
+# and 65535 works (e.g. 8766) - or set the PERMIT_DASH_PORT environment
+# variable instead of editing this file.
+PORT = int(os.environ.get("PERMIT_DASH_PORT", "8765"))
+
+# Network interface to listen on. 127.0.0.1 means "this computer only":
+# nothing else on the network can connect, so Windows Firewall never
+# prompts and no firewall rule is needed. Since every user runs their own
+# copy, nobody needs to reach anyone else's.
+BIND_HOST = "127.0.0.1"
+
+# The report's XML render URL. This is THE setting to update if the report
+# is ever moved or renamed. It must stay in sync with REPORT_XML_URL in
+# Permit_Review_Dashboard.html (used by the manual-download fallback).
+# Spaces in the path are encoded as "+".
+SSRS_URL = (
+    "https://entreports.cityofmadison.com/ReportServer"
+    "?/Prod/Local/Building+Inspection/Permits/Permit_Active_Workflow"
+    "&rs:Format=XML&rs:Command=Render"
+)
+
+# The dashboard HTML that lives next to this script.
+DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
+
+# Seconds to wait for SSRS to respond. The report is large; be generous.
+SSRS_TIMEOUT = 120
+
+# The single proxy endpoint the dashboard fetches from.
+PROXY_PATH = "/ssrs.xml"
+
+# Short server-side cache for the SSRS response. When several staff click
+# Refresh within a few seconds of each other, we serve them all from one
+# upstream fetch instead of hammering SSRS with identical requests. This is
+# invisible to users: the dashboard still re-fetches every time, it just may
+# get a copy that's up to a few seconds old. Set to 0 to disable caching.
+CACHE_TTL_SECONDS = 20
+
+# Short cache for SSRS *failures*. Without this, an SSRS outage means every
+# Refresh click spawns its own PowerShell process that hangs for up to
+# SSRS_TIMEOUT seconds - a process storm exactly when the machine is already
+# having a bad day. With it, one failed fetch is shared for a few seconds.
+# Set to 0 to disable.
+ERROR_CACHE_TTL_SECONDS = 5
+
+# Most requests this server will handle at once. One thread is created per
+# accepted connection, so without a ceiling a local flood - or a browser
+# opening many tabs against a slow upstream - can create threads and sockets
+# without limit. Beyond this, connections are refused immediately with 503
+# rather than queued invisibly. 24 is far above what one person's browser
+# opens and low enough to be harmless.
+MAX_CONCURRENT_REQUESTS = 24
+
+# Longest a proxy request will wait for an in-progress SSRS fetch to finish
+# before giving up. Without a bound, every waiting request sits for the whole
+# upstream fetch; with one, a stalled upstream costs one slow request instead
+# of every request at once.
+PROXY_WAIT_SECONDS = 30
+
+# Where to write the rotating log file. Defaults to a "logs" folder next to
+# this script. Each file is capped; a few old files are kept for history.
+LOG_DIR = "logs"
+LOG_FILENAME = "permit_dashboard.log"
+LOG_MAX_BYTES = 2 * 1024 * 1024     # 2 MB per file
+LOG_BACKUP_COUNT = 5                # keep 5 rotated files (~10 MB total)
+
+
+log = logging.getLogger("permit_dashboard")
+
+
+# ----------------------------------------------------------------------------
+# Error type
+# ----------------------------------------------------------------------------
+
+class SSRSError(Exception):
+    """An error fetching SSRS, carrying the HTTP status to return to the browser."""
+
+    def __init__(self, http_code, message):
+        super().__init__(message)
+        self.http_code = http_code
+        self.message = message
+
+
+# ----------------------------------------------------------------------------
+# SSRS fetch via PowerShell (handles NTLM/Kerberos transparently)
+# ----------------------------------------------------------------------------
+
+# PowerShell does the actual HTTP request. It authenticates as the account this
+# process runs under, then writes either "OK:<base64-bytes>" or
+# "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
+_PS_FETCH_SCRIPT = r"""
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+# Windows PowerShell 5.1 still defaults to TLS 1.0/1.1, which modern
+# HTTPS servers refuse. Force TLS 1.2 (and 1.3 where available) or the
+# request fails with a vague "underlying connection was closed" error.
+try {
+    [Net.ServicePointManager]::SecurityProtocol =
+        [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
+} catch {}
+try {
+    $timeout = [int]$env:SSRS_TIMEOUT_SEC
+    $resp = Invoke-WebRequest -Uri $env:SSRS_URL `
+        -UseDefaultCredentials `
+        -UseBasicParsing `
+        -TimeoutSec $timeout `
+        -ErrorAction Stop
+    $bytes = $resp.Content
+    if ($bytes -is [string]) {
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($bytes)
+    }
+    [Console]::Out.Write("OK:")
+    [Console]::Out.Write([Convert]::ToBase64String($bytes))
+} catch [System.Net.WebException] {
+    $code = 0
+    $msg = $_.Exception.Message
+    if ($_.Exception.Response -ne $null) {
+        try { $code = [int]$_.Exception.Response.StatusCode } catch {}
+    }
+    [Console]::Out.Write("ERR:" + $code + ":" + $msg)
+} catch {
+    [Console]::Out.Write("ERR:0:" + $_.Exception.Message)
+}
+"""
+
+
+def _hint_for_code(code):
+    """Friendly, actionable guidance appended to an SSRS HTTP error."""
+    if code == 401:
+        return (
+            "\n\nHTTP 401 means Windows authentication wasn't accepted.\n"
+            "  - Confirm your account can open the report in the report portal.\n"
+            "  - If it can, the report server may not be treated as a trusted\n"
+            "    intranet site for this account.\n"
+            "  - Try the report URL directly in a browser:\n"
+            "    " + SSRS_URL
+        )
+    if code == 403:
+        return ("\n\nYour account does not have permission to read this report.\n"
+                "Ask the report administrator for access.")
+    if code == 404:
+        return ("\n\nThe report has moved or been renamed. SSRS_URL near the "
+                "top of serve_dashboard.py needs updating (and REPORT_XML_URL "
+                "in the dashboard HTML to match).")
+    if code == 500:
+        return ("\n\nThe report server hit an internal error. Open the URL in a "
+                "browser to see the underlying message.")
+    return ""
+
+
+def _run_powershell_fetch():
+    """Invoke PowerShell once and return raw bytes, or raise SSRSError."""
+    env = os.environ.copy()
+    env["SSRS_URL"] = SSRS_URL
+    env["SSRS_TIMEOUT_SEC"] = str(SSRS_TIMEOUT)
+
+    try:
+        result = subprocess.run(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy", "Bypass",
+                "-Command", _PS_FETCH_SCRIPT,
+            ],
+            capture_output=True,
+            timeout=SSRS_TIMEOUT + 30,
+            env=env,
+        )
+    except FileNotFoundError:
+        raise SSRSError(
+            500,
+            "powershell.exe was not found. This server requires PowerShell, "
+            "which ships with every supported version of Windows.",
+        )
+    except subprocess.TimeoutExpired:
+        raise SSRSError(
+            504,
+            "PowerShell did not return within %d seconds while fetching SSRS."
+            % (SSRS_TIMEOUT + 30),
+        )
+
+    stdout = result.stdout.decode("utf-8", errors="replace").strip()
+    stderr = result.stderr.decode("utf-8", errors="replace").strip()
+
+    if stdout.startswith("OK:"):
+        try:
+            return base64.b64decode(stdout[3:])
+        except Exception as exc:  # pylint: disable=broad-except
+            raise SSRSError(500, "Could not decode the PowerShell response (%s)." % exc)
+
+    if stdout.startswith("ERR:"):
+        parts = stdout[4:].split(":", 1)        # split once; messages contain colons
+        try:
+            code = int(parts[0])
+        except (ValueError, IndexError):
+            code = 0
+        message = parts[1] if len(parts) > 1 else "(no message)"
+        if code == 0:
+            raise SSRSError(
+                502,
+                "Could not reach the SSRS server.\n\nURL: %s\n\nReason: %s\n\n"
+                "Most common causes:\n"
+                "  - This machine is off the city network or VPN.\n"
+                "  - The report server is down or unreachable.\n"
+                "  - DNS can't resolve the report server's name.\n"
+                "  - A TLS/certificate problem (the report server is HTTPS;\n"
+                "    very old PowerShell versions can fail the handshake)."
+                % (SSRS_URL, message),
+            )
+        raise SSRSError(
+            code,
+            "The report server returned HTTP %d.\n\nURL: %s\n\nMessage: %s%s"
+            % (code, SSRS_URL, message, _hint_for_code(code)),
+        )
+
+    if result.returncode != 0:
+        raise SSRSError(
+            500,
+            "PowerShell exited with code %d.\n\nstderr:\n%s"
+            % (result.returncode, stderr or "(empty)"),
+        )
+    raise SSRSError(
+        500,
+        "Unexpected PowerShell output.\n\nstdout (first 400 chars):\n%s\n\nstderr:\n%s"
+        % (stdout[:400], stderr or "(empty)"),
+    )
+
+
+# -- Short response cache, with single-flight de-duplication -----------------
+
+class _SSRSCache:
+    """Caches the SSRS bytes for a few seconds and collapses concurrent fetches.
+
+    Three protections in one:
+      * Time cache: within CACHE_TTL_SECONDS, return the stored copy instead of
+        re-fetching - cheap protection against rapid repeated Refresh clicks.
+      * Single-flight: if a fetch is already in progress, other threads wait for
+        and share its result instead of launching their own PowerShell process.
+        This stops a thundering herd from spawning N PowerShell processes at once.
+      * Error cache: a failed fetch is remembered for ERROR_CACHE_TTL_SECONDS
+        and re-raised, so an SSRS outage doesn't turn every Refresh click into
+        a fresh 2-minute PowerShell timeout.
+    """
+
+    def __init__(self, ttl, error_ttl, wait_timeout):
+        self.ttl = ttl
+        self.error_ttl = error_ttl
+        self.wait_timeout = wait_timeout
+        self._lock = threading.Lock()
+        self._fetch_lock = threading.Lock()
+        self._data = None
+        self._ts = 0.0
+        self._error = None          # (http_code, message), not an exception
+        self._error_ts = 0.0
+
+    def _check_cached(self):
+        """Return (data, True) if fresh, raise a fresh error, or return None."""
+        now = time.monotonic()
+        with self._lock:
+            if (self.ttl > 0 and self._data is not None
+                    and (now - self._ts) < self.ttl):
+                return self._data, True
+            error = None
+            if (self.error_ttl > 0 and self._error is not None
+                    and (now - self._error_ts) < self.error_ttl):
+                error = self._error
+        if error is not None:
+            # Cache the facts, not the exception. Re-raising one shared
+            # SSRSError instance across requests appends a new traceback to
+            # it every time, so a burst of failures grows an ever-longer
+            # chain of frames - and the request handling them all shares
+            # mutable state on one object. A fresh exception per caller is
+            # both cheaper and honest about where it came from.
+            raise SSRSError(error[0], error[1])
+        return None
+
+    def get(self):
+        cached = self._check_cached()
+        if cached is not None:
+            return cached
+
+        # Only one thread fetches at a time; others wait here, then re-check
+        # the cache so they pick up the just-fetched copy (or error) for free.
+        # The wait is bounded: without a timeout, a slow upstream would park
+        # every waiting request for the full fetch duration with nothing to
+        # show for it. Better to fail one request quickly than to hold it.
+        if not self._fetch_lock.acquire(timeout=self.wait_timeout):
+            raise SSRSError(
+                503,
+                "The dashboard is already fetching the report and that fetch "
+                "has not finished within %d seconds.\n\n"
+                "Wait a moment and click Refresh again. If this keeps "
+                "happening, the report server is responding very slowly."
+                % self.wait_timeout,
+            )
+        try:
+            cached = self._check_cached()
+            if cached is not None:
+                return cached
+
+            try:
+                data = _run_powershell_fetch()
+            except SSRSError as exc:
+                with self._lock:
+                    self._error = (exc.http_code, exc.message)
+                    self._error_ts = time.monotonic()
+                raise
+            with self._lock:
+                self._data = data
+                self._ts = time.monotonic()
+                self._error = None
+            return data, False                  # freshly fetched from SSRS
+        finally:
+            self._fetch_lock.release()
+
+
+_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECONDS)
+
+
+def fetch_ssrs_xml():
+    """Return SSRS XML bytes (cached/de-duplicated). Raise SSRSError on failure."""
+    data, from_cache = _cache.get()
+    log.info("SSRS fetch -> %d bytes (%s)",
+             len(data), "cache" if from_cache else "live")
+    return data
+
+
+# ----------------------------------------------------------------------------
+# Request handler
+# ----------------------------------------------------------------------------
+
+class DashboardHandler(http.server.BaseHTTPRequestHandler):
+    """Serves exactly two things: the dashboard HTML and the SSRS proxy.
+
+    Deliberately does NOT inherit SimpleHTTPRequestHandler's directory serving -
+    the server folder (which holds the source code and logs) must not be
+    browsable over the network. Only the dashboard file, the proxy endpoint,
+    and the tiny /health and /version probes are reachable; everything else
+    is 404.
+    """
+
+    server_version = "PermitDashboard/" + VERSION
+
+    # Drop connections that go silent so a stalled client can't pin a worker
+    # thread indefinitely.
+    timeout = 60
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == PROXY_PATH:
+            self._serve_proxy()
+        elif path in ("/", "", "/" + DASHBOARD_FILENAME):
+            self._serve_dashboard()
+        elif path == "/health":
+            # Tiny health endpoint for monitoring / quick "is it up?" checks.
+            self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
+        elif path == "/version":
+            # Lets you confirm from any browser which build is deployed.
+            self._send_bytes(200, "text/plain; charset=utf-8",
+                             VERSION.encode("utf-8"))
+        else:
+            self.send_error(404, "Not found")
+
+    def do_HEAD(self):
+        # Monitoring tools often probe with HEAD; answer cheaply instead of 501.
+        path = self.path.split("?", 1)[0]
+        if path in (PROXY_PATH, "/", "", "/" + DASHBOARD_FILENAME,
+                    "/health", "/version"):
+            self.send_response(200)
+            self.end_headers()
+        else:
+            self.send_error(404, "Not found")
+
+    def _serve_dashboard(self):
+        # Re-read from disk on every request, on purpose: overwriting the HTML
+        # file is the zero-downtime way to deploy dashboard changes.
+        try:
+            with open(DASHBOARD_FILENAME, "rb") as fh:
+                body = fh.read()
+        except OSError as exc:
+            log.error("Could not read %s: %s", DASHBOARD_FILENAME, exc)
+            self._send_text(500, "Could not read %s: %s" % (DASHBOARD_FILENAME, exc))
+            return
+        self._send_bytes(200, "text/html; charset=utf-8", body)
+
+    def _serve_proxy(self):
+        try:
+            body = fetch_ssrs_xml()
+        except SSRSError as exc:
+            log.warning("SSRS proxy error %d: %s",
+                        exc.http_code, exc.message.split("\n", 1)[0])
+            self._send_text(exc.http_code, exc.message)
+            return
+        except Exception as exc:  # pylint: disable=broad-except
+            log.exception("Unexpected error proxying SSRS")
+            self._send_text(500, "Unexpected error proxying SSRS: %s" % exc)
+            return
+        self._send_bytes(200, "application/xml; charset=utf-8", body)
+
+    # -- low-level response helpers -----------------------------------------
+
+    def _send_bytes(self, code, content_type, body):
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # Browser closed the connection mid-response. Harmless.
+            pass
+
+    def _send_text(self, code, message):
+        self._send_bytes(code, "text/plain; charset=utf-8", message.encode("utf-8"))
+
+    # Route handler log lines through our rotating file logger.
+    def log_message(self, fmt, *args):
+        log.info("%s - %s", self.address_string(), fmt % args)
+
+
+class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
+    """Threaded so simultaneous requests don't block one another - but only
+    so many at a time.
+
+    ThreadingTCPServer on its own starts a thread per accepted connection and
+    never says no. Combined with a proxy endpoint that can wait on a slow
+    upstream, that means a burst of requests turns into a matching burst of
+    threads and sockets, all idle, all holding memory. The semaphore caps how
+    many are alive at once; anything past the cap gets an immediate 503,
+    which is a far better answer than a connection that hangs.
+    """
+
+    allow_reuse_address = True
+    daemon_threads = True
+
+    _BUSY_RESPONSE = (
+        b"HTTP/1.1 503 Service Unavailable\r\n"
+        b"Content-Type: text/plain; charset=utf-8\r\n"
+        b"Content-Length: 60\r\n"
+        b"Connection: close\r\n"
+        b"\r\n"
+        b"The dashboard server is busy. Wait a moment and try again.\r\n"
+    )
+
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
+        socketserver.ThreadingTCPServer.__init__(self, *args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            log.warning("Refused a connection from %s: %d requests already "
+                        "in flight", client_address[0], MAX_CONCURRENT_REQUESTS)
+            try:
+                request.sendall(self._BUSY_RESPONSE)
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            socketserver.ThreadingTCPServer.process_request(
+                self, request, client_address)
+        except Exception:
+            # The worker thread never started, so nothing else will release.
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            socketserver.ThreadingTCPServer.process_request_thread(
+                self, request, client_address)
+        finally:
+            self._slots.release()
+
+
+# ----------------------------------------------------------------------------
+# Logging setup
+# ----------------------------------------------------------------------------
+
+def setup_logging(to_console):
+    log.setLevel(logging.INFO)
+    fmt = logging.Formatter("%(asctime)s %(levelname)-7s %(message)s",
+                            datefmt="%Y-%m-%d %H:%M:%S")
+
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    log_dir = os.path.join(script_dir, LOG_DIR)
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+        fileh = logging.handlers.RotatingFileHandler(
+            os.path.join(log_dir, LOG_FILENAME),
+            maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUP_COUNT,
+            encoding="utf-8",
+        )
+        fileh.setFormatter(fmt)
+        log.addHandler(fileh)
+    except OSError as exc:
+        # If the log file can't be opened (permissions, disk), keep running -
+        # logging is important but not worth refusing to serve over.
+        sys.stderr.write("WARNING: could not open log file: %s\n" % exc)
+
+    if to_console:
+        conh = logging.StreamHandler(sys.stderr)
+        conh.setFormatter(fmt)
+        log.addHandler(conh)
+
+
+# ----------------------------------------------------------------------------
+# Bootstrap
+# ----------------------------------------------------------------------------
+
+def _url_for(host):
+    return "http://%s/" % host if PORT == 80 else "http://%s:%d/" % (host, PORT)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Permit Review Dashboard server")
+    parser.add_argument("--service", action="store_true",
+                        help="Run unattended: no browser launch, log to file only.")
+    parser.add_argument("--no-browser", action="store_true",
+                        help="Don't auto-open a browser (interactive mode).")
+    parser.add_argument("--print-port", action="store_true",
+                        help="Print the configured port and exit. Useful in "
+                             "scripts that need to know which port this "
+                             "machine is set to before opening a browser.")
+    args = parser.parse_args()
+
+    if args.print_port:
+        print(PORT)
+        return
+
+    service_mode = args.service
+    open_browser = not service_mode and not args.no_browser
+
+    setup_logging(to_console=not service_mode)
+
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    os.chdir(script_dir)
+
+    if not os.path.exists(DASHBOARD_FILENAME):
+        msg = "%s was not found in %s" % (DASHBOARD_FILENAME, script_dir)
+        log.error(msg)
+        if not service_mode:
+            print("ERROR: " + msg)
+            print("       Put the dashboard HTML next to this script and try again.")
+        sys.exit(1)
+
+    try:
+        server = ThreadingHTTPServer((BIND_HOST, PORT), DashboardHandler)
+    except PermissionError:
+        msg = ("Could not bind to port %d - Windows refused permission. "
+               "Ports below 1024 need Administrator; %d should not. "
+               "Try a different port by setting the PERMIT_DASH_PORT "
+               "environment variable (e.g. 8766)." % (PORT, PORT))
+        log.error(msg)
+        if not service_mode:
+            print("ERROR: " + msg)
+        sys.exit(1)
+    except OSError as exc:
+        msg = ("Could not bind to port %d: %s.\n\n"
+               "Most likely the dashboard is ALREADY RUNNING on this "
+               "computer - look for another Command Prompt window, or just "
+               "open http://localhost:%d/ in your browser.\n"
+               "If that's not it, another program is using the port; set "
+               "PERMIT_DASH_PORT to a different number (e.g. 8766)."
+               % (PORT, exc, PORT))
+        log.error(msg)
+        if not service_mode:
+            print("ERROR: " + msg)
+        sys.exit(1)
+
+    hostname = socket.gethostname()
+    log.info("Permit Dashboard server v%s starting on port %d (host %s)",
+             VERSION, PORT, hostname)
+
+    if not service_mode:
+        line = "=" * 62
+        print(line)
+        print(" Permit Review Dashboard   v%s" % VERSION)
+        print(line)
+        print()
+        print("   Your dashboard:  %s" % _url_for("localhost"))
+        print()
+        print(" A browser tab should open automatically.")
+        print(" If it doesn't, copy the address above into your browser.")
+        print()
+        print(" LEAVE THIS WINDOW OPEN while you use the dashboard.")
+        print(" Closing it (or pressing Ctrl+C) shuts the dashboard down.")
+        print()
+        print(line)
+        print()
+
+    if open_browser:
+        def _open():
+            time.sleep(0.5)
+            try:
+                webbrowser.open(_url_for("localhost"))
+            except Exception:  # pylint: disable=broad-except
+                pass
+        threading.Thread(target=_open, daemon=True).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        if not service_mode:
+            print("\nShutting down.")
+        log.info("Shutting down (keyboard interrupt).")
+    finally:
+        server.shutdown()
+        server.server_close()
+        log.info("Server stopped.")
+
+
+if __name__ == "__main__":
+    main()
