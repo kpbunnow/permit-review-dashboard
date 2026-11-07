@@ -143,7 +143,10 @@ handler answers only `localhost`, `127.0.0.1` and `[::1]`
   functions. `init()` never runs (`document.readyState` is stubbed as
   `"loading"`), so no DOM is needed. The shipped file is never modified.
   `dashboard.test.js` covers the pure functions (and an email-link length
-  guard); `dates.test.js` covers day counting across DST and times of day
+  guard); `render.test.js` pins the exact HTML of a permit row and of the
+  metrics panel against `tests/fixtures/golden_render.json` (the safety net
+  for reorganising rendering code; see AGENTS.md for refreshing it);
+  `dates.test.js` covers day counting across DST and times of day
   with the time zone pinned to US Central; `parse.test.js` runs
   `tests/fixtures/sample_report.xml` (synthetic) through
   `parseReportXml` -> `permitCategories` and the empty / HTML-page /

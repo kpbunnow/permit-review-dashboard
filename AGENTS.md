@@ -141,9 +141,9 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Email (mailto / Outlook web) | `buildComposeUrl`, `sendSelectedEmails`, `CONFIG.EMAIL_*` |
-| Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord`, `renderContactPanel` |
+| Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderContactPanel` |
 | Filters / saved filters | `80-filtering.js` — `apply`, `currentFilterSnapshot`, `applySavedFilters` |
-| Metrics panel | `90-metrics.js` — `collectMetrics`, `renderMetrics`, `renderDrill` |
+| Metrics panel | `90-metrics.js` — `collectMetrics` (reads the page), `metricsHtml` (pure), `renderMetrics` (DOM wrapper), `renderDrill` |
 | Event wiring, theme, status overlay | `A0-event-wiring.js`, `B0-theme.js`, `C0-status-overlay.js` |
 | Boot / data loading | `D0-init.js` — `init`, `loadData`, `wireFileLoading` |
 
@@ -172,6 +172,12 @@ Input column names the code reads from the SSRS `<Details>` elements:
   the time zone to US Central.
   Parsing/ingest behaviour goes in `tests/js/parse.test.js`, using synthetic
   data under `tests/fixtures/`.
+- Changing the HTML a row or the metrics panel produces? The golden tests in
+  `tests/js/render.test.js` will fail and show where. If the change is
+  intended, refresh with `UPDATE_GOLDEN=1 node --test tests/js/render.test.js`,
+  review the diff of `tests/fixtures/golden_render.json`, and commit it with
+  the code. If you did NOT mean to change the output (a refactor), the test
+  failing is the bug.
 - Commit the rebuilt `Permit_Review_Dashboard.html` with your `src/` change.
   Review the `src/` diff; the built file's diff just mirrors it.
 - Do not reformat unrelated code. The HTML is large; whitespace-only diffs
