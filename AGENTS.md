@@ -53,8 +53,8 @@ There is no `package.json` and no `requirements.txt` on purpose.
 Your environment is almost certainly Linux with no Windows, no PowerShell,
 no city network and no SSRS access. Therefore:
 
-- Do **not** try to run `Start_Dashboard.bat`, `Run_Service.bat`, or hit the
-  real SSRS URL. Tests mock `subprocess.run` / `fetch_ssrs_xml`.
+- Do **not** try to run `Start_Dashboard.bat`, `Run_Service.bat` (or their
+  `.ps1` launchers except with `-SelfTest`), or hit the real SSRS URL. Tests mock `subprocess.run` / `fetch_ssrs_xml`.
 - You *can* start the server locally (`python serve_dashboard.py --no-browser`)
   and request `/`, `/health`, `/version`. `/ssrs.xml` will fail without
   PowerShell — that's expected.
@@ -96,6 +96,10 @@ no city network and no SSRS access. Therefore:
    `tests/fixtures/` with obviously fake values (`example.com`, `555-01xx`).
 8. **Windows line endings for `.bat`/`.ps1`.** `.gitattributes` handles it;
    if you create a batch file, make sure it ends up CRLF (a test checks).
+   The `.ps1` launchers must also stay ASCII-only (no BOM) and use only
+   Windows PowerShell 5.1 syntax, because that is what city machines have
+   (`tests/test_launchers.py` checks both). The `.bat` files are thin
+   wrappers; put launcher logic in the `.ps1`.
 9. **Python 3.14 is the minimum.** Staff run 3.14 or newer; do not add
    code that needs a newer version than that. CI runs 3.14 on Windows and
    Ubuntu.

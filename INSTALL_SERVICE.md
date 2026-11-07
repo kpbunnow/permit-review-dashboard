@@ -40,10 +40,12 @@ Create a folder, e.g. `C:\PermitDashboard\`, and copy in:
 
 - `serve_dashboard.py`
 - `Permit_Review_Dashboard.html`
-- `Start_Dashboard.bat`
-- `Run_Service.bat` (only needed for Step 4)
+- `Start_Dashboard.bat` and `Start_Dashboard.ps1`
+- `Run_Service.bat` and `Run_Service.ps1` (only needed for Step 4)
 
-These three must stay together in one folder. The server reads the HTML file
+These must stay together in one folder. (The `.bat` files are the things you
+double-click; each just starts the `.ps1` next to it, which does the work.
+Copy the whole folder rather than individual files.) The server reads the HTML file
 from its own directory, so splitting them up breaks it.
 
 ---
@@ -178,9 +180,19 @@ Python isn't installed, or was installed without "Add Python to PATH". Open a
 new Command Prompt and type `python --version`. If that fails, reinstall Python
 with the PATH box ticked.
 
-**"Missing file: Permit_Review_Dashboard.html."**
-The HTML file isn't in the same folder as the .bat. Copy the whole folder
-again rather than individual files.
+**"Missing file: Permit_Review_Dashboard.html" (or `Start_Dashboard.ps1`, or `serve_dashboard.py`).**
+That file isn't in the same folder as `Start_Dashboard.bat`. Copy the whole
+folder again rather than individual files.
+
+**"...cannot be loaded because running scripts is disabled on this system"**
+(or "...is not digitally signed").
+Your computer's policy only allows signed PowerShell scripts, and
+`Start_Dashboard.bat` could not run `Start_Dashboard.ps1`. Nothing is wrong
+with the dashboard; ask IT to allow it (for example by signing the two `.ps1`
+files, or by allowing them to run from this folder). Until then, start the
+server directly instead: open Command Prompt in the dashboard folder and type
+`py serve_dashboard.py` (or `python serve_dashboard.py`), and leave that
+window open. This skips the launcher and uses no PowerShell script.
 
 **"Could not bind to port 8765."**
 Usually the dashboard is already running on this machine — look for another
