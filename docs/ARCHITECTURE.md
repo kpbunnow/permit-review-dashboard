@@ -61,6 +61,28 @@ change is "copy one file, refresh the browser."
 
 ### Permit_Review_Dashboard.html
 
+Staff receive one self-contained file, but it is **built** from `src/` by
+`python tools/build_dashboard.py` (standard library only) and the result is
+committed:
+
+```
+src/template.html   page shell with @@STYLES@@ / @@SCRIPT@@ marker lines
+src/styles.css      all CSS
+src/js/             00-prologue  10-config  20-helpers  30-permit-model
+                    40-accela  50-xml-ingest  60-state  70-rendering
+                    80-filtering  90-metrics  A0-event-wiring  B0-theme
+                    C0-status-overlay  D0-init  ZZ-epilogue
+```
+
+The JS files are *partials*, not modules: they are concatenated in filename
+order, byte for byte, inside one IIFE, so they share one scope exactly as
+the old single file did (no behaviour change, no bundler, no runtime
+dependency). `00-prologue.js` opens the IIFE and `ZZ-epilogue.js` closes
+it. Add a new section by adding a file with a prefix that sorts where you
+want it. The built file is committed because the server serves it directly
+and staff deploy by copying it; `tests/test_repo_invariants.py` and CI fail
+if it is out of date.
+
 One IIFE. Data flow:
 
 ```
@@ -107,11 +129,17 @@ user. Tests enforce `BIND_HOST == "127.0.0.1"`. See the end of
   routing, 404s, concurrency cap. `subprocess.run` is mocked, so it runs
   anywhere.
 - `tests/test_repo_invariants.py` — rules that span files: URL sync,
-  offline (no external scripts), CRLF batch files.
-- `tests/js/` — `harness.js` loads the inline script into a Node `vm`
-  sandbox, appending one line that exports internal functions. `init()`
-  never runs (`document.readyState` is stubbed as `"loading"`), so no DOM
-  is needed. The shipped file is never modified.
+  offline (no external scripts), CRLF batch files, built HTML matches `src/`.
+- `tests/js/` — `harness.js` loads the inline script of the *built* HTML
+  into a Node `vm` sandbox, appending one line that exports internal
+  functions. `init()` never runs (`document.readyState` is stubbed as
+  `"loading"`), so no DOM is needed. The shipped file is never modified.
+  `dashboard.test.js` covers the pure functions; `parse.test.js` runs
+  `tests/fixtures/sample_report.xml` (synthetic) through
+  `parseReportXml` -> `permitCategories` and the empty / HTML-page /
+  malformed-XML / no-rows error cases. Node has no `DOMParser`, so the
+  harness ships a small stand-in that understands SSRS's flat
+  `<Details attr="..."/>` rows (not general XML).
 
 Not covered by automated tests: rendering/DOM behaviour, the real SSRS
 fetch, `.bat` files, Outlook and Accela integration. Those need a manual

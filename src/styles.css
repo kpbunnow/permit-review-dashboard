@@ -1,0 +1,895 @@
+  /* ═══════════════════════════════════════════════════════════════════
+     DESIGN SYSTEM — Stripe-inspired (preserved from v2 Python build)
+     ═══════════════════════════════════════════════════════════════════ */
+  :root, [data-theme="light"] {
+    --bg:#f6f9fc; --panel:#ffffff;
+    --ink:#0a2540; --body:#334155; --muted:#475569; --faint:#475569;
+    --line:#d1d5db;
+    --accent:#4338ca; --accent-h:#3730a3; --accent-d:#312e81;
+    --accent-bg:#eef2ff; --accent-text:#3730a3;
+    --warn-bg:#fef3c7; --warn-bd:#f59e0b; --warn-ink:#78350f;
+    --alert-bg:#fee2e2; --alert-bd:#f87171; --alert-ink:#7f1d1d;
+    --success:#065f46; --success-bg:#d1fae5;
+    --focus:#4338ca;
+    --chip-bg:#eef2ff; --chip-ink:#3730a3;
+    --warn-chip-bg:#fbbf24; --warn-chip-ink:#451a03;
+    --alert-chip-bg:#fca5a5; --alert-chip-ink:#450a0a;
+    --track-bg:#f8fafc; --track-alt-bg:#ffffff;
+    --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
+    color-scheme:light;
+  }
+  [data-theme="dark"] {
+    --bg:#0b1222; --panel:#131b2e;
+    --ink:#e8ecf4; --body:#b0bcd0; --muted:#9aabc4; --faint:#9aabc4;
+    --line:#1e2d48;
+    --accent:#a599ff; --accent-h:#b4a7ff; --accent-d:#4f46b5;
+    --accent-bg:rgba(165,153,255,.12); --accent-text:#b4a7ff;
+    --warn-bg:rgba(245,158,11,.08); --warn-bd:#fbbf24; --warn-ink:#fef3c7;
+    --alert-bg:rgba(248,113,113,.08); --alert-bd:#fca5a5; --alert-ink:#fee2e2;
+    --success:#34d399; --success-bg:rgba(52,211,153,.1);
+    --focus:#a599ff;
+    --chip-bg:rgba(165,153,255,.12); --chip-ink:#b4a7ff;
+    --warn-chip-bg:#fbbf24; --warn-chip-ink:#451a03;
+    --alert-chip-bg:#fca5a5; --alert-chip-ink:#450a0a;
+    --track-bg:rgba(255,255,255,.03); --track-alt-bg:rgba(255,255,255,.02);
+    --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
+    color-scheme:dark;
+  }
+  :root {
+    --shadow-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --shadow:    0 2px 8px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+    --shadow-md: 0 4px 16px rgba(0,0,0,.1),  0 1px 3px rgba(0,0,0,.06);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
+    --radius:12px; --radius-sm:8px; --radius-xs:6px;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+            "Helvetica Neue", Arial, sans-serif;
+  }
+  [data-theme="dark"] {
+    --shadow-sm: 0 1px 3px rgba(0,0,0,.4), 0 0 1px rgba(255,255,255,.03);
+    --shadow:    0 2px 8px rgba(0,0,0,.5), 0 0 1px rgba(255,255,255,.04);
+    --shadow-md: 0 4px 16px rgba(0,0,0,.55), 0 0 1px rgba(255,255,255,.04);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,.6),  0 0 1px rgba(255,255,255,.05);
+  }
+
+  *,*::before,*::after { box-sizing:border-box; }
+  body {
+    margin:0; font-family:var(--sans); color:var(--body);
+    background:var(--bg); font-size:15px; line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  .skip-link {
+    position:absolute; left:-9999px; top:auto; width:1px; height:1px;
+    overflow:hidden; z-index:9999; background:var(--accent); color:#fff;
+    padding:10px 20px; font-weight:600; text-decoration:none;
+    border-radius:0 0 var(--radius-xs) 0; font-size:14px;
+  }
+  .skip-link:focus { left:0; top:0; width:auto; height:auto; overflow:visible; }
+  :focus-visible {
+    outline:3px solid var(--focus); outline-offset:2px;
+    border-radius:var(--radius-xs);
+  }
+
+  /* Header */
+  header {
+    background:linear-gradient(135deg, #0a1628 0%, #162340 100%);
+    color:#fff; padding:20px 28px;
+  }
+  header h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; }
+  header .meta { margin-top:4px; font-size:13px; color:rgba(255,255,255,.7); font-weight:400; }
+  .hdr-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .hdr-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
+  .hdr-btn, .theme-toggle {
+    background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.2);
+    border-radius:var(--radius-sm); padding:6px 10px;
+    cursor:pointer; font:inherit; font-size:14px;
+    line-height:1; color:#fff;
+    transition:background .15s;
+  }
+  .hdr-btn {
+    display:inline-flex; align-items:center; gap:6px;
+    font-weight:500;
+  }
+  .hdr-btn > span:first-child { font-size:18px; line-height:1; }
+  .hdr-btn:hover, .theme-toggle:hover { background:rgba(255,255,255,.22); }
+  .hdr-btn:focus-visible, .theme-toggle:focus-visible {
+    outline:3px solid rgba(255,255,255,.8); outline-offset:2px;
+  }
+  .hdr-btn:disabled { opacity:.6; cursor:default; }
+  .theme-toggle { font-size:18px; padding:6px 10px; }
+
+  /* Loading / status overlay */
+  .status-overlay {
+    position:fixed; inset:0; background:var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    z-index:300; padding:24px;
+  }
+  .status-card {
+    max-width:560px; width:100%;
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:32px;
+    box-shadow:var(--shadow-md);
+    text-align:left;
+  }
+  .status-card h2 {
+    margin:0 0 12px; font-size:20px; font-weight:700;
+    color:var(--ink); letter-spacing:-.01em;
+  }
+  .status-card p {
+    margin:0 0 12px; font-size:14px; color:var(--body); line-height:1.6;
+  }
+  .status-card p:last-of-type { margin-bottom:0; }
+  .status-card .err-detail {
+    margin-top:16px; padding:12px;
+    background:var(--alert-bg); color:var(--alert-ink);
+    border-left:3px solid var(--alert-bd);
+    border-radius:var(--radius-xs); font-size:13px;
+    font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    white-space:pre-wrap; word-break:break-word;
+  }
+  .status-card .actions {
+    margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
+  }
+  .status-card button {
+    background:var(--accent); color:#fff;
+    border:none; border-radius:var(--radius-xs);
+    padding:9px 18px; font:inherit; font-size:14px;
+    font-weight:600; cursor:pointer;
+    transition:background .15s;
+  }
+  .status-card button:hover { background:var(--accent-d); }
+  .status-card button.secondary {
+    background:var(--panel); color:var(--accent);
+    border:1px solid var(--line);
+  }
+  .status-card button.secondary:hover {
+    border-color:var(--accent); background:var(--accent-bg);
+  }
+  /* Manual load (download-then-drop) panel */
+  .manual { margin-top:18px; }
+  .manual .steps {
+    margin:0; padding:0 0 0 20px; font-size:14px; color:var(--body);
+  }
+  .manual .steps li { margin-bottom:14px; }
+  .manual .steps li:last-child { margin-bottom:0; }
+  .steplink {
+    display:inline-block; margin-left:6px; font-weight:600;
+    color:var(--accent); text-decoration:underline;
+  }
+  .steplink:hover { color:var(--accent-h); }
+  .stepnote { font-size:12px; color:var(--muted); margin-top:3px; }
+  .dropzone {
+    margin-top:8px; padding:18px 14px; text-align:center;
+    border:2px dashed var(--line); border-radius:var(--radius-sm);
+    background:var(--bg); cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone:focus-visible {
+    border-color:var(--accent); background:var(--accent-bg);
+  }
+  .dropzone.dragover {
+    border-color:var(--accent); background:var(--accent-bg);
+    border-style:solid;
+  }
+  .dz-icon { display:block; font-size:22px; color:var(--accent); line-height:1; }
+  .dz-text { display:block; margin-top:6px; font-size:13px; color:var(--body); }
+  .dz-link { color:var(--accent); font-weight:600; text-decoration:underline; }
+
+  .spinner {
+    display:inline-block; width:14px; height:14px;
+    border:2px solid var(--accent-bg);
+    border-top-color:var(--accent);
+    border-radius:50%; animation:spin .8s linear infinite;
+    vertical-align:-2px; margin-right:8px;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+
+  /* ── Filter bar ───────────────────────────────────────────────────
+     Everything that narrows the list, in one horizontal band pinned to
+     the top of the window. Replaces the old left column, which spent
+     264px of every screen on controls people touch a few times a day. */
+  .filterbar {
+    position:sticky; top:0; z-index:120;
+    background:var(--panel); border-bottom:1px solid var(--line);
+    padding:12px 28px 10px; box-shadow:var(--shadow-sm);
+  }
+  .fb-row {
+    display:flex; align-items:center; flex-wrap:wrap;
+    gap:10px 14px; margin-bottom:11px;
+  }
+
+  /* Review Type: a segmented control - one choice, always visible */
+  .seg {
+    display:inline-flex; flex:0 0 auto;
+    border:1px solid var(--line); border-radius:var(--radius-sm);
+    overflow:hidden; background:var(--bg);
+  }
+  .seg-opt { position:relative; }
+  .seg-opt input { position:absolute; opacity:0; width:0; height:0; }
+  .seg-opt span {
+    display:block; padding:7px 15px; font-size:13px; font-weight:600;
+    color:var(--muted); cursor:pointer; white-space:nowrap;
+    border-right:1px solid var(--line); transition:background .15s, color .15s;
+  }
+  .seg-opt:last-child span { border-right:none; }
+  .seg-opt span:hover { color:var(--ink); background:var(--accent-bg); }
+  .seg-opt input:checked + span {
+    background:var(--accent); color:#fff;
+  }
+  .seg-opt input:focus-visible + span {
+    outline:3px solid var(--focus); outline-offset:-3px;
+  }
+
+  /* Reviewer: small pills, wrapping. Secondary to the segmented control,
+     so they read as a refinement rather than a competing choice. */
+  .fb-revs {
+    display:flex; flex-wrap:wrap; gap:6px; flex:1 1 340px;
+    padding-left:14px; border-left:1px solid var(--line);
+  }
+  .revpill { position:relative; display:inline-flex; }
+  .revpill input { position:absolute; opacity:0; width:0; height:0; }
+  .revpill span {
+    display:block; padding:5px 12px; font-size:12px; font-weight:600;
+    border:1px solid var(--line); border-radius:100px;
+    color:var(--body); background:var(--panel); cursor:pointer;
+    white-space:nowrap; transition:all .15s;
+  }
+  .revpill span:hover { border-color:var(--accent); color:var(--accent); }
+  .revpill input:checked + span {
+    background:var(--accent); border-color:var(--accent); color:#fff;
+  }
+  .revpill input:focus-visible + span {
+    outline:3px solid var(--focus); outline-offset:2px;
+  }
+
+  .fb-clear {
+    flex:0 0 auto; margin-left:auto;
+    border:1px solid var(--line); background:var(--panel);
+    border-radius:var(--radius-xs); padding:7px 15px;
+    font:inherit; font-size:12px; font-weight:600; color:var(--muted);
+    cursor:pointer; transition:all .15s;
+  }
+  .fb-clear:hover {
+    border-color:var(--accent); color:var(--accent); background:var(--accent-bg);
+  }
+
+  main { padding:18px 28px 40px; min-width:0; }
+
+  /* Search sits between the filters and the results it acts on */
+  .searchrow {
+    display:flex; align-items:center; gap:16px;
+    margin-bottom:14px; flex-wrap:wrap;
+  }
+  .search {
+    flex:1 1 380px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:var(--radius-sm); font-size:14px;
+    background:var(--panel); color:var(--ink);
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .search::placeholder { color:var(--faint); }
+  .search:focus {
+    border-color:var(--accent); background:var(--panel);
+    box-shadow:0 0 0 3px var(--accent-bg); outline:none;
+  }
+
+  /* Summary cards */
+  .cards {
+    display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;
+  }
+  /* Summary chips double as the Status / Category filter: each holds a
+     real checkbox, so clicking a chip toggles that category the same way
+     the old sidebar list did. A deselected chip stays visible with its
+     count, greyed rather than removed, so the whole picture is always on
+     screen even when part of it is filtered out. */
+  .card {
+    text-align:left; background:var(--panel);
+    border:1px solid var(--line); border-radius:var(--radius-sm);
+    padding:8px 14px; font:inherit; cursor:pointer;
+    color:var(--ink); box-shadow:var(--shadow-sm);
+    position:relative; overflow:hidden; flex:0 0 auto;
+    user-select:none; transition:opacity .15s, border-color .15s,
+      background .15s, box-shadow .15s;
+  }
+  .card::before {
+    content:''; position:absolute; left:0; top:0; bottom:0;
+    width:3px; background:var(--accent);
+    border-radius:var(--radius-sm) 0 0 var(--radius-sm);
+    opacity:.35;
+  }
+  .card input.f-cat {
+    position:absolute; opacity:0; width:0; height:0; margin:0;
+  }
+  .card:hover { border-color:var(--accent); }
+  .card:has(input.f-cat:focus-visible) {
+    outline:3px solid var(--focus); outline-offset:2px;
+  }
+  /* Deselected: dimmed and flat, but still readable */
+  .card:has(input.f-cat:not(:checked)) {
+    opacity:.5; background:var(--bg); box-shadow:none;
+  }
+  .card:has(input.f-cat:not(:checked))::before { opacity:.12; }
+  .card:has(input.f-cat:not(:checked)) .card-n { font-weight:600; }
+  .card-n { display:inline; font-size:18px; font-weight:700; }
+  .card-l { display:inline; font-size:12px; font-weight:600;
+    margin-left:6px; color:var(--body); }
+
+  /* Needs Review sub-chips: a narrower echo of the main chips, shown only
+     while Needs Review is selected. */
+  .subchips {
+    display:flex; flex-wrap:wrap; gap:8px;
+    margin:-6px 0 14px 0; padding-left:2px;
+  }
+  .subchip {
+    display:inline-flex; align-items:baseline; gap:6px;
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:100px; padding:4px 12px; cursor:pointer;
+    font-size:12px; color:var(--body); user-select:none;
+    transition:opacity .15s, border-color .15s, background .15s;
+  }
+  .subchip input.f-needsub {
+    position:absolute; opacity:0; width:0; height:0; margin:0;
+  }
+  .subchip:hover { border-color:var(--accent); }
+  .subchip:has(input.f-needsub:checked) {
+    border-color:var(--accent); background:var(--accent-bg);
+    color:var(--accent-text);
+  }
+  .subchip:has(input.f-needsub:focus-visible) {
+    outline:3px solid var(--focus); outline-offset:2px;
+  }
+  .subchip-n { font-weight:700; font-size:13px; }
+  .subchip-l { font-weight:600; }
+
+  .countbar {
+    font-size:13px; color:var(--muted); margin:4px 0 16px;
+    font-weight:500;
+  }
+
+  /* Records */
+  .rec {
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); margin-bottom:12px;
+    box-shadow:var(--shadow-sm); overflow:visible;
+    transition:box-shadow .2s;
+  }
+  .rec:hover { box-shadow:var(--shadow); }
+
+  .rec-top {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:8px 16px; align-items:start;
+    padding:14px 18px;
+    border-radius:var(--radius) var(--radius) 0 0;
+    border-bottom:1px solid transparent;
+    transition:background .2s;
+  }
+  .rec-left {
+    display:flex; flex-wrap:wrap;
+    align-items:baseline; column-gap:10px; row-gap:2px;
+    min-width:0;
+  }
+  .rec-right {
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    justify-content:flex-end; flex-shrink:0;
+  }
+  .rec-top.age-warn  { background:var(--warn-bg);  border-bottom-color:var(--warn-bd); }
+  .rec-top.age-alert { background:var(--alert-bg); border-bottom-color:var(--alert-bd); }
+
+  /* Permit ID — wrapper with hover menu */
+  .pid-wrap { position:relative; display:inline-block; }
+  .pid {
+    font:inherit; font-weight:600; font-size:14px;
+    color:var(--accent); background:none; border:none; padding:0;
+    cursor:pointer; text-align:left;
+    text-decoration:none;
+    transition:color .15s; white-space:nowrap; flex-shrink:0;
+  }
+  .pid:hover { color:var(--accent-h); text-decoration:underline; }
+  .pid:visited { color:var(--accent); }
+  /* No link possible at all - render as plain text, not a dead link. */
+  .pid-nolink {
+    color:var(--ink); cursor:default; text-decoration:none;
+    border-bottom:1px dotted var(--line);
+  }
+  .pid-nolink:hover { color:var(--ink); text-decoration:none; }
+  .pid-menu {
+    position:absolute; top:100%; left:0;
+    z-index:30; min-width:180px; max-width:250px;
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius-xs); box-shadow:var(--shadow-lg);
+    padding:4px; padding-top:8px;
+    opacity:0; pointer-events:none;
+    transform:translateY(-4px);
+    transition:opacity .12s, transform .12s;
+  }
+  /* Invisible bridge: a pseudo-element that fills the gap between the
+     anchor text and the dropdown so the cursor stays inside the hover
+     zone while moving down. */
+  .pid-menu::before {
+    content:''; position:absolute;
+    top:-8px; left:0; right:0; height:8px;
+  }
+  .pid-wrap:hover .pid-menu,
+  .pid-wrap:focus-within .pid-menu { opacity:1; pointer-events:auto; transform:translateY(0); }
+  .pid-menu button, .pid-menu a {
+    display:block; width:100%; text-align:left;
+    background:none; border:none; cursor:pointer;
+    padding:6px 10px; font:inherit; font-size:13px;
+    color:var(--body); border-radius:var(--radius-xs);
+    text-decoration:none;
+  }
+  .pid-menu-note {
+    display:block; padding:6px 10px 4px; max-width:230px;
+    font-size:11px; line-height:1.35; color:var(--muted);
+    border-top:1px solid var(--line); margin-top:4px;
+  }
+  .pid-menu button:hover, .pid-menu a:hover {
+    background:var(--accent-bg); color:var(--accent);
+  }
+
+  .addr {
+    font:inherit; font-weight:600; font-size:14px;
+    color:var(--ink); background:none; border:none; padding:0;
+    cursor:pointer; text-align:left;
+    transition:color .15s; white-space:nowrap; flex-shrink:0;
+  }
+  .addr:hover { color:var(--accent); }
+  .copyable.copied { color:var(--success) !important; }
+
+  /* Age chip (clickable to sort) */
+  .age {
+    font:inherit; font-size:12px; font-weight:600; padding:3px 10px;
+    border:none; border-radius:100px; background:var(--chip-bg);
+    color:var(--chip-ink); white-space:nowrap; cursor:pointer;
+    transition:transform .12s, opacity .12s;
+  }
+  .age:hover { opacity:.85; }
+  .age:active { transform:scale(.95); }
+  .age.age-warn  { background:var(--warn-chip-bg);  color:var(--warn-chip-ink); }
+  .age.age-alert { background:var(--alert-chip-bg); color:var(--alert-chip-ink); }
+
+  .rec-date {
+    font-size:12px; color:var(--muted); white-space:nowrap;
+    font-weight:500;
+  }
+
+  .rec-desc {
+    font-size:13px; color:var(--muted);
+    line-height:1.45; flex:1 1 200px; min-width:0;
+    overflow-wrap:break-word; word-wrap:break-word;
+  }
+  .rec-desc:empty { display:none; }
+
+  .badge {
+    font-size:10px; font-weight:700; padding:3px 10px;
+    border-radius:100px; letter-spacing:.04em; white-space:nowrap;
+    text-transform:uppercase;
+  }
+  .badge.task { background:var(--accent-bg); color:var(--accent-text); }
+  .badge.sign { background:var(--success-bg); color:var(--success); }
+
+  .rec-body { border-top:1px solid var(--line); padding:11px 18px; }
+  .tracks { display:block; }
+  .track {
+    display:block; border:1px solid var(--line);
+    border-radius:var(--radius-sm); padding:9px 13px;
+    background:var(--track-bg); margin-bottom:8px;
+    transition:border-color .15s;
+  }
+  .track:hover { border-color:var(--accent); }
+  /* The secondary review - the one that isn't the selected Review Type.
+     Present but quieter, so the eye lands on the review being worked. */
+  .track.is-alt {
+    background:var(--track-alt-bg);
+    border-style:dashed; border-color:var(--line);
+  }
+
+  /* One row per review: type, reviewer, status, status date. The review
+     type reads as the row's heading but sits inline, so a permit takes a
+     single line instead of two. */
+  .trk-h {
+    font-weight:700; font-size:13px; color:var(--ink);
+    flex:0 0 auto; margin-right:2px;
+  }
+  /* Columns are sized to their widest content across every visible row,
+     like a spreadsheet autofit, so items line up vertically without the
+     dead space fixed widths leave behind. The widths are measured in JS
+     (fitTrackColumns) and written into these variables; the values here
+     are only a sensible fallback for the first paint. */
+  .trk-r {
+    display:grid;
+    grid-template-columns:
+      var(--trk-c1, max-content)
+      var(--trk-c2, max-content)
+      var(--trk-c3, max-content)
+      auto
+      max-content;   /* comment marker, secondary tracks only */
+    align-items:baseline; column-gap:18px; row-gap:4px;
+    font-size:13px; color:var(--body);
+  }
+  .trk-r > * { min-width:0; overflow-wrap:break-word; }
+  .kv-none { color:var(--muted); font-style:italic; }
+  .kv { display:inline; }
+  .kv b { color:var(--muted); font-weight:500; }
+  .trk-c {
+    margin-top:7px; font-size:13px; color:var(--body);
+    line-height:1.5; padding:8px 10px;
+    background:var(--comment-bg); border-radius:var(--radius-xs);
+    border-left:3px solid var(--comment-border);
+    max-width:80ch;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     CELEBRATION EASTER EGG
+     Applied to the Building Code Review track when a permit's intake date
+     falls on a date in CONFIG.CELEBRATIONS (month + day, any year).
+     Each date gets its own theme. Purely decorative — no effect on
+     filtering, sorting, counts or search, and stripped when printing.
+     Motifs are generic Unicode symbols, not anyone's artwork.
+     ═══════════════════════════════════════════════════════════════════ */
+
+  /* --- shared structure, all themes ------------------------------- */
+  .track.bday { border-color:transparent; position:relative; }
+  .track.bday:hover { border-color:transparent; }
+  .track.bday::before {
+    content:""; position:absolute; left:0; right:0; top:0; height:4px;
+    border-radius:var(--radius-sm) var(--radius-sm) 0 0;
+  }
+  /* Keep the content legible above the pattern */
+  .track.bday .trk-h,
+  .track.bday .trk-r,
+  .track.bday .trk-c { position:relative; z-index:1; }
+  .track.bday .trk-c { background:var(--panel); }
+  /* A collapsed (alt) track keeps its plain dashed treatment */
+  .track.bday.is-alt { box-shadow:none; border-color:var(--line); }
+
+  /* --- 8/21 · cake: rainbow and birthday cake ---------------------- */
+  .track.bday-cake {
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='58' height='58'><text x='4' y='22' font-size='19' opacity='0.22'>%F0%9F%8E%82</text><text x='30' y='50' font-size='17' opacity='0.20'>%F0%9F%8C%88</text></svg>"),
+      linear-gradient(135deg,
+        rgba(255,0,0,.14) 0%,   rgba(255,154,0,.14) 16%, rgba(208,222,33,.14) 33%,
+        rgba(79,220,74,.14) 50%, rgba(63,218,216,.14) 66%,
+        rgba(147,40,234,.14) 83%, rgba(255,0,0,.14) 100%),
+      var(--track-bg);
+    box-shadow:0 0 0 2px rgba(147,40,234,.28);
+  }
+  .track.bday-cake::before {
+    background:linear-gradient(90deg,#ff0000,#ff9a00,#d0de21,#4fdc4a,
+      #3fdad8,#2fc9e2,#9328ea);
+  }
+  .track.bday-cake .trk-h::before { content:"\1F382 "; }
+  .track.bday-cake .trk-h::after  { content:" \1F308"; }
+
+  /* --- 4/5 · quest: fantasy — rings, blades, mountains, pines ------- */
+  .track.bday-quest {
+    /* The ring is drawn rather than an emoji: a plain gold band, no gem. */
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80'><circle cx='16' cy='18' r='8.5' fill='none' stroke='%23c5a03f' stroke-width='3' opacity='0.55'/><circle cx='16' cy='18' r='8.5' fill='none' stroke='%23f0dfa0' stroke-width='1' opacity='0.5'/><text x='42' y='30' font-size='20' opacity='0.30'>%F0%9F%A7%99</text><text x='8' y='60' font-size='17' opacity='0.22'>%E2%9A%94</text><text x='38' y='70' font-size='17' opacity='0.20'>%F0%9F%8C%B2</text><text x='62' y='52' font-size='16' opacity='0.18'>%F0%9F%8F%94</text></svg>"),
+      linear-gradient(135deg,
+        rgba(197,160,63,.20) 0%, rgba(58,90,64,.16) 45%,
+        rgba(28,48,38,.18) 100%),
+      var(--track-bg);
+    box-shadow:0 0 0 2px rgba(197,160,63,.40);
+  }
+  .track.bday-quest::before {
+    background:linear-gradient(90deg,#7a5c1e,#c5a03f,#f0dfa0,#c5a03f,#3a5a40);
+  }
+  .track.bday-quest .trk-h {
+    font-variant:small-caps; letter-spacing:.03em;
+  }
+  .track.bday-quest .trk-h::before { content:"\1F9D9 "; }
+  .track.bday-quest .trk-h::after  { content:" \2694"; }
+
+  /* --- 4/11 · robot: bots, gears, bolts ---------------------------- */
+  .track.bday-robot {
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='70' height='70'><text x='4' y='26' font-size='26' opacity='0.42'>%F0%9F%A4%96</text><text x='42' y='48' font-size='22' opacity='0.34'>%E2%9A%99</text><text x='12' y='64' font-size='19' opacity='0.30'>%F0%9F%94%A9</text></svg>"),
+      repeating-linear-gradient(135deg,
+        rgba(56,189,248,.10) 0px, rgba(56,189,248,.10) 8px,
+        rgba(148,163,184,.10) 8px, rgba(148,163,184,.10) 16px),
+      var(--track-bg);
+    box-shadow:0 0 0 2px rgba(56,189,248,.35);
+  }
+  .track.bday-robot::before {
+    background:linear-gradient(90deg,#0ea5e9,#38bdf8,#94a3b8,#38bdf8,#0ea5e9);
+  }
+  .track.bday-robot .trk-h {
+    font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    letter-spacing:.02em;
+  }
+  .track.bday-robot .trk-h::before { content:"\1F916 "; }
+  .track.bday-robot .trk-h::after  { content:" \2699"; }
+
+  /* --- 11/15 · dog: paws, bones, tennis balls ---------------------- */
+  .track.bday-dog {
+    background:
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='70' height='70'><text x='2' y='26' font-size='26' opacity='0.44'>%F0%9F%90%95</text><text x='40' y='44' font-size='22' opacity='0.36'>%F0%9F%A6%B4</text><text x='8' y='64' font-size='20' opacity='0.34'>%F0%9F%90%BE</text><text x='48' y='68' font-size='18' opacity='0.30'>%F0%9F%8E%BE</text></svg>"),
+      linear-gradient(135deg,
+        rgba(251,191,36,.16) 0%, rgba(180,120,60,.16) 50%,
+        rgba(217,180,120,.16) 100%),
+      var(--track-bg);
+    box-shadow:0 0 0 2px rgba(180,120,60,.35);
+  }
+  .track.bday-dog::before {
+    background:linear-gradient(90deg,#b4783c,#fbbf24,#fde68a,#fbbf24,#b4783c);
+  }
+  .track.bday-dog .trk-h::before { content:"\1F415 "; }
+  .track.bday-dog .trk-h::after  { content:" \1F43E"; }
+
+  /* Sits inline where the status date used to be, on the review being
+     viewed only. Opens the other review beneath it. */
+  .alt-toggle {
+    justify-self:start; align-self:baseline;
+    display:inline-flex; align-items:center; gap:5px;
+    background:none; border:1px solid var(--line);
+    border-radius:100px; padding:2px 11px;
+    font:inherit; font-size:12px; font-weight:600;
+    color:var(--accent); cursor:pointer; white-space:nowrap;
+    transition:all .15s;
+  }
+  .alt-toggle:hover {
+    border-color:var(--accent); background:var(--accent-bg);
+  }
+  .alt-caret { font-size:10px; transition:transform .15s; display:inline-block; }
+  .alt-toggle[aria-expanded="true"] {
+    background:var(--accent); border-color:var(--accent); color:#fff;
+  }
+  .alt-toggle[aria-expanded="true"] .alt-caret { transform:rotate(180deg); }
+
+  /* On the review being viewed the status date is redundant - the record
+     header carries it - so the expander takes that column instead. On the
+     other review the date is shown and the expander is not. */
+  .track:not(.is-alt) .trk-date { display:none; }
+  .track.is-alt .alt-toggle { display:none; }
+
+  /* Contact bubble */
+  .cbubble { position:relative; }
+  .cbtn {
+    font:inherit; font-size:12px; font-weight:600;
+    color:var(--accent); background:var(--panel);
+    border:1px solid var(--line); border-radius:100px;
+    padding:4px 14px; cursor:pointer; white-space:nowrap;
+    transition:all .15s;
+  }
+  .cbtn:hover, .cbtn[aria-expanded="true"] {
+    border-color:var(--accent); background:var(--accent);
+    color:#fff;
+  }
+  .cpanel {
+    position:absolute; top:calc(100% + 8px); right:0; z-index:40;
+    border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px 16px; background:var(--panel);
+    min-width:300px; max-width:440px;
+    box-shadow:var(--shadow-lg);
+  }
+  .contact {
+    font-size:13px; padding:6px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .contact:last-of-type { border-bottom:none; }
+  .cn { font-weight:600; color:var(--ink); }
+  .cp {
+    display:block; font:inherit; font-size:12px;
+    color:var(--muted); background:none; border:none;
+    padding:0; text-align:left; cursor:pointer;
+    transition:color .15s;
+  }
+  button.cp:hover { color:var(--accent); }
+  button.cp.copied { color:var(--success); font-weight:600; }
+  .csection {
+    font-size:10px; font-weight:700; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--accent); margin:8px 0 4px;
+    padding-top:8px; border-top:1px solid var(--line);
+  }
+  .csection:first-child { margin-top:0; padding-top:0; border-top:0; }
+  .balance {
+    font:inherit; font-size:12px; font-weight:600; padding:3px 10px;
+    border:none; border-radius:100px;
+    background:var(--warn-chip-bg); color:var(--warn-chip-ink);
+    white-space:nowrap; cursor:pointer;
+    font-variant-numeric:tabular-nums;
+    transition:background .15s, transform .1s;
+  }
+  .balance:hover { background:var(--warn-bd); color:#fff; }
+  .balance:active { transform:scale(.96); }
+  .balance.copied {
+    background:var(--success-bg) !important; color:var(--success) !important;
+  }
+  .cemail { font-size:13px; display:block; padding:2px 0; }
+  .cemail input { vertical-align:-1px; margin-right:6px; accent-color:var(--accent); }
+  .cemail a { color:var(--accent); text-decoration:underline; }
+  /* An address the report supplied that isn't usable as an email address
+     (no @, stray punctuation). Shown, so staff can see what is on file,
+     but not offered as a link. */
+  .cemail-bad { color:var(--muted); text-decoration:line-through dotted; }
+
+  /* Email template expander inside contact panel */
+  .tmpl-section {
+    margin-top:10px; padding-top:10px; border-top:1px solid var(--line);
+  }
+  .tmpl-toggle {
+    font:inherit; font-size:12px; font-weight:600;
+    color:var(--accent); background:none; border:none;
+    cursor:pointer; padding:0;
+  }
+  .tmpl-toggle:hover { text-decoration:underline; }
+  .tmpl-body { display:none; margin-top:8px; }
+  .tmpl-body.open { display:block; }
+  .tmpl-opt {
+    display:block; font-size:12px; padding:3px 0;
+    cursor:pointer; color:var(--body);
+  }
+  .tmpl-opt input { vertical-align:-1px; margin-right:6px; accent-color:var(--accent); }
+  /* A template with no approved wording yet: visible, so it's clear the
+     option exists, but not selectable. */
+  .tmpl-opt.is-disabled { color:var(--muted); cursor:not-allowed; }
+  .tmpl-na { font-size:11px; font-style:italic; color:var(--muted); }
+  .emailsel {
+    margin-top:10px; padding:7px 14px; font-size:12px; font-weight:600;
+    border:1px solid var(--accent); color:var(--accent); background:var(--panel);
+    border-radius:var(--radius-xs); cursor:pointer;
+    transition:all .15s;
+  }
+  .emailsel:hover { background:var(--accent); color:#fff; }
+
+
+
+  /* Metrics panel */
+  .hdr-btn.is-on { background:rgba(255,255,255,.28); }
+  .metrics {
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); padding:18px 20px; margin-bottom:14px;
+    box-shadow:var(--shadow-sm);
+  }
+  .m-tiles { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  .m-tile {
+    flex:1 1 130px; background:var(--bg); border:1px solid var(--line);
+    border-left:3px solid var(--accent);
+    border-radius:var(--radius-sm); padding:10px 14px;
+  }
+  .m-tile.m-alert { border-left-color:var(--alert-bd); }
+  .m-n { display:block; font-size:24px; font-weight:700; color:var(--ink);
+         line-height:1.1; font-variant-numeric:tabular-nums; }
+  .m-l { display:block; font-size:11px; font-weight:600; color:var(--muted);
+         text-transform:uppercase; letter-spacing:.05em; margin-top:3px; }
+  .m-h { font-size:12px; text-transform:uppercase; letter-spacing:.07em;
+         color:var(--faint); margin:18px 0 6px; }
+  .m-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .m-table th {
+    text-align:left; font-size:10px; text-transform:uppercase;
+    letter-spacing:.06em; color:var(--faint); font-weight:700;
+    padding:5px 8px; border-bottom:1px solid var(--line);
+  }
+  .m-table td { padding:6px 8px; border-bottom:1px solid var(--line);
+                color:var(--body); }
+  .m-table tr:last-child td { border-bottom:none; }
+  .m-num { text-align:right; font-variant-numeric:tabular-nums; width:1%;
+           white-space:nowrap; }
+  .m-flag { color:var(--alert-ink); font-weight:700; }
+  [data-theme="dark"] .m-flag { color:var(--alert-bd); }
+  .m-tile.m-ours { border-left-color:var(--accent); }
+  .m-tile.m-unassigned { border-left-color:var(--warn-bd); }
+  .m-tile.m-muted { border-left-color:var(--line); }
+  /* Clickable counts in the reviewer table */
+  .m-drill {
+    background:none; border:none; padding:2px 5px; font:inherit;
+    font-size:13px; font-weight:700; color:var(--accent); cursor:pointer;
+    border-radius:var(--radius-xs); font-variant-numeric:tabular-nums;
+  }
+  .m-drill:hover { background:var(--accent-bg); text-decoration:underline; }
+  .m-flag .m-drill { color:var(--alert-ink); }
+  [data-theme="dark"] .m-flag .m-drill { color:var(--alert-bd); }
+  .m-zero { color:var(--faint); }
+
+  /* Drill-down panel under the reviewer table */
+  .m-drill-panel {
+    margin-top:12px; border:1px solid var(--line);
+    border-left:3px solid var(--accent);
+    border-radius:var(--radius-sm); background:var(--bg);
+    padding:12px 14px;
+  }
+  .m-drill-head {
+    font-size:13px; color:var(--body); margin-bottom:6px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .m-drill-head strong { color:var(--ink); }
+  .m-drill-close {
+    margin-left:auto; background:none; border:none; cursor:pointer;
+    font-size:18px; line-height:1; color:var(--faint); padding:0 4px;
+  }
+  .m-drill-close:hover { color:var(--ink); }
+  .m-drill-table td { vertical-align:top; }
+  .m-desc { color:var(--muted); max-width:34ch; }
+  .m-comment-row td { border-bottom:1px solid var(--line); padding-top:0; }
+  .m-comment {
+    font-size:12px; color:var(--body); background:var(--comment-bg);
+    border-left:3px solid var(--comment-border);
+    border-radius:var(--radius-xs); padding:6px 9px; max-width:80ch;
+  }
+
+  .m-tile.m-done { border-left-color:var(--success); }
+  .m-tile.m-done .m-n { color:var(--success); }
+  .m-tile.m-muted .m-n { color:var(--muted); font-weight:600; }
+  .m-row-red td:first-child { box-shadow:inset 3px 0 0 var(--alert-bd); }
+  .m-row-yellow td:first-child { box-shadow:inset 3px 0 0 var(--warn-bd); }
+  .m-jump {
+    background:none; border:none; padding:0; font:inherit; font-size:13px;
+    font-weight:600; color:var(--accent); cursor:pointer;
+    text-decoration:underline;
+  }
+  .m-jump:hover { color:var(--accent-h); }
+  /* Brief highlight when jumping to a permit from the attention list */
+  .rec-flash { animation:recflash 1.6s ease-out; }
+  @keyframes recflash {
+    0%   { box-shadow:0 0 0 3px var(--accent); }
+    100% { box-shadow:var(--shadow-sm); }
+  }
+
+  .m-empty { font-size:13px; color:var(--muted); margin:0; }
+  @media print { .metrics { display:none; } }
+
+  .muted { color:var(--muted); }
+  .hidden { display:none !important; }
+
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { transition:none !important; animation:none !important; }
+  }
+
+  @media (max-width:960px) {
+    .filterbar { padding:10px 16px 8px; }
+    .fb-revs { padding-left:0; border-left:none; flex-basis:100%; }
+    main { padding:14px 16px 30px; }
+    main { padding:16px; }
+    .rec-top { grid-template-columns:1fr; padding:12px 14px; }
+    .rec-right { justify-content:flex-start; }
+  }
+  @media (max-width:860px) {
+    /* Not enough width for four aligned columns; stack them instead. */
+    .trk-r { grid-template-columns:1fr 1fr !important; }
+  }
+  @media (max-width:640px) {
+    .filterbar { position:static; }   /* a sticky bar eats a phone screen */
+    .seg { width:100%; }
+    .seg-opt { flex:1 1 0; }
+    .seg-opt span { text-align:center; padding:7px 6px; font-size:12px; }
+    .fb-clear { margin-left:0; }
+    .trk-r { grid-template-columns:1fr !important; row-gap:2px; }
+    main { padding:12px; }
+    header { padding:14px 16px; }
+    header h1 { font-size:18px; }
+    .rec-top { grid-template-columns:1fr; padding:10px 12px; gap:4px; }
+    .rec-left { flex-direction:column; column-gap:0; row-gap:1px; }
+    .rec-desc { flex:0 0 auto; }
+    .pid, .addr { white-space:normal; }
+    .rec-right { gap:6px; justify-content:flex-start; }
+    .cpanel { left:0; right:auto; min-width:260px; }
+  }
+
+  @media print {
+    header { background:#fff !important; color:#000 !important; border-bottom:2px solid #000; }
+    .card,.rec { break-inside:avoid; box-shadow:none; }
+    .skip-link, .hdr-actions, .filterbar, .searchrow { display:none; }
+    body { background:#fff !important; color:#000 !important; }
+    /* Keep printed copies plain — a printout may go in a file or to an
+       applicant, so the easter egg stays on screen only. */
+    .track.bday {
+      background:#fff !important; box-shadow:none !important;
+      border-color:#d1d5db !important;
+    }
+    .track.bday::before { display:none !important; }
+    .track.bday .trk-h::before,
+    .track.bday .trk-h::after { content:"" !important; }
+  }
+
+  mark {
+    background:var(--warn-chip-bg); color:var(--warn-chip-ink);
+    padding:0 2px; border-radius:3px; font-weight:600;
+  }
+  a { text-decoration:underline; }
+  :focus-visible {
+    outline:3px solid var(--focus) !important;
+    outline-offset:3px !important;
+  }

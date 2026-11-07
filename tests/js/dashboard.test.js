@@ -1,7 +1,7 @@
 // Unit tests for the pure functions inside Permit_Review_Dashboard.html.
 // Uses Node's built-in test runner - no npm install.
 //
-//   node --test tests/js/
+//   node --test tests/js/dashboard.test.js tests/js/parse.test.js
 //
 // Many of these are CHARACTERIZATION tests: they lock in today's behaviour
 // so a refactor can't change it silently. If you change behaviour on

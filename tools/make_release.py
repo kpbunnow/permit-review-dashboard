@@ -41,6 +41,13 @@ def to_crlf(data):
 
 
 def main():
+    # Never ship a dashboard that does not match src/.
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import build_dashboard
+    with open(build_dashboard.OUTPUT, "rb") as fh:
+        if fh.read() != build_dashboard.build():
+            sys.exit("Permit_Review_Dashboard.html is out of date with src/. "
+                     "Run: python tools/build_dashboard.py")
     version = read_version()
     out_dir = os.path.join(ROOT, "dist")
     os.makedirs(out_dir, exist_ok=True)

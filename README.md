@@ -29,10 +29,15 @@ Requirements: Python 3.14+. Node 18+ for the JavaScript tests only.
 git clone <this repo>
 cd permit-review-dashboard
 
+python tools/build_dashboard.py               # rebuild the HTML after editing src/
 python -m unittest discover -s tests -v       # server + invariants
 node tools/check_inline_js.js                 # JS syntax
-node --test tests/js/dashboard.test.js        # JS unit tests
+node --test tests/js/dashboard.test.js tests/js/parse.test.js   # JS tests
 ```
+
+**Edit `src/`, not the HTML.** `Permit_Review_Dashboard.html` is assembled
+from `src/` by `tools/build_dashboard.py` and committed, so staff still
+receive and deploy one file. A test (and CI) fails if the two disagree.
 
 Run the server locally (works on any OS; the SSRS fetch needs Windows +
 PowerShell + the city network):
@@ -59,7 +64,8 @@ Artifacts).
 | Path | What it is |
 |---|---|
 | `serve_dashboard.py` | Local server + SSRS proxy. Config constants at the top. |
-| `Permit_Review_Dashboard.html` | The whole dashboard: CSS, HTML, JS in one file. `CONFIG` near the top of the script. |
+| `src/` | Dashboard source: `template.html` (page shell), `styles.css`, and `js/*.js` partials, one per section of the script, joined in filename order. `CONFIG` is `js/10-config.js`. |
+| `Permit_Review_Dashboard.html` | **Built** from `src/` and committed; the one file staff run. Do not edit by hand. |
 | `Start_Dashboard.bat` | What staff double-click. |
 | `Run_Service.bat` | What Task Scheduler runs (no browser, logs to file). |
 | `INSTALL_SERVICE.md` | Staff install and troubleshooting guide. Ships in the release zip. |
@@ -69,7 +75,7 @@ Artifacts).
 | `docs/BACKLOG.md` | Known gaps and suggested next tasks. |
 | `docs/archive/` | The superseded v2 manual, kept for history. |
 | `tests/` | Python `unittest` suite and Node tests for the inline JS. |
-| `tools/` | JS syntax checker, release zip builder. |
+| `tools/` | Dashboard builder, JS syntax checker, release zip builder. |
 | `scripts/publish_to_github.ps1` | One-time push of this folder to a new private repo. |
 
 ## Configuration

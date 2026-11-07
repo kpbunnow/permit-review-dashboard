@@ -1,0 +1,226 @@
+// ============================================================================
+// PERMIT MODEL — direct port of permit_dashboard/model.py
+// ============================================================================
+
+function makePermit(recordId){
+  return {
+    record_id: recordId,
+    address: "",
+    description: "",
+    intake_date: null,
+    intake_raw: "",
+    has_plan: false, plan_reviewer: "", plan_status: "",
+    plan_status_date: null, plan_comments: "",
+    has_zon: false, zon_reviewer: "", zon_status: "",
+    zon_status_date: null, zon_comments: "",
+    task: "",
+    ready: false,
+    contacts: {},
+    designers: {},
+    balance_due: "",
+    // Accela internal record key (three parts). Populated only if the
+    // report supplies them; empty otherwise. See CONFIG.ACCELA.
+    accela_id1: "", accela_id2: "", accela_id3: "",
+    // Which row each track's snapshot currently comes from. See adoptTrack.
+    _plan_rank: null, _zon_rank: null
+  };
+}
+
+// Treat the SSRS "NULL" string and literally-empty strings the same.
+function cellVal(row, key){
+  var v = clean(row[key]);
+  if (!v || v.toUpperCase() === "NULL") return "";
+  return v;
+}
+
+// Return the first non-empty value among several possible column names.
+// Lets the dashboard accept more than one spelling without code changes.
+function firstCell(row, names){
+  for (var i = 0; i < names.length; i++) {
+    var v = cellVal(row, names[i]);
+    if (v) return v;
+  }
+  return "";
+}
+
+// Status text as staff should read it. The report uses Accela's wording;
+// these are the phrasings the office actually uses. Display only - the raw
+// value still drives categorisation, so renaming one here can never change
+// which bucket a permit lands in.
+// All four statuses that mean "the applicant owes us something" read the
+// same way on screen. Accela records the distinction between them; staff
+// don't act on it differently, and four phrasings for one situation made
+// the list harder to scan.
+var STATUS_DISPLAY = {
+  "assigned for review":       "Assigned For Initial Review",
+  "additional info required":  "Revisions Needed",
+  "additional info requested": "Revisions Needed",
+  "resubmit":                  "Revisions Needed",
+  "failure to resubmit":       "Revisions Needed"
+};
+
+function statusDisplay(raw){
+  var v = clean(raw);
+  if (!v) return "";
+  return STATUS_DISPLAY[collapse(v)] || v;
+}
+
+// Map a reviewer's recorded name to the name staff use. Unknown names pass
+// through unchanged, so a new reviewer needs no code change.
+function reviewerName(raw){
+  var n = clean(raw);
+  var alias = CONFIG.REVIEWER_ALIASES[n];
+  return alias || n;
+}
+
+function takeFirst(p, attr, value){
+  if (!p[attr] && value) p[attr] = value;
+}
+
+// Score one row's snapshot of one review track, for choosing between rows.
+// A row carrying a status date beats one without; a later date beats an
+// earlier one; then the fuller row; then the text itself. The last two are
+// arbitrary but total, which is the point: the winner cannot depend on the
+// order the rows happened to arrive in.
+function trackRank(date, status, reviewer, comments){
+  return {
+    hasDate: date ? 1 : 0,
+    time: date ? date.getTime() : 0,
+    filled: (status ? 1 : 0) + (reviewer ? 1 : 0) + (comments ? 1 : 0),
+    text: (status || "") + "\u0000" + (reviewer || "") + "\u0000" + (comments || "")
+  };
+}
+
+// Is candidate rank a strictly better claim on the track than incumbent?
+function betterRank(cand, cur){
+  if (!cur) return true;
+  if (cand.hasDate !== cur.hasDate) return cand.hasDate > cur.hasDate;
+  if (cand.time !== cur.time) return cand.time > cur.time;
+  if (cand.filled !== cur.filled) return cand.filled > cur.filled;
+  return cand.text > cur.text;
+}
+
+// Take a review track from one row - all of it, or none of it.
+//
+// The report repeats every workflow column once per contact, and in live
+// data those copies are not always identical. Merging the fields
+// independently (newest date, first reviewer, longest comment) could
+// assemble a permit that exists in no single row: an old status beside a
+// newer date, with a third row's reviewer. Worse, which one you got
+// depended on the order the rows arrived in, so the same report could put
+// a permit in a different bucket on a different day. Choose the
+// authoritative row instead and take status, reviewer, date and comments
+// from it together.
+function adoptTrack(p, prefix, status, reviewer, date, comments){
+  var rank = trackRank(date, status, reviewer, comments);
+  var key = "_" + prefix + "_rank";
+  if (!betterRank(rank, p[key])) return;
+  p[key] = rank;
+  p[prefix + "_status"]      = status;
+  p[prefix + "_reviewer"]    = reviewerName(reviewer);
+  p[prefix + "_status_date"] = date;
+  p[prefix + "_comments"]    = comments;
+}
+
+function addContact(bucket, name, phone, email){
+  if (!name && !phone && !email) return;
+  var key = (name || "").toLowerCase() + "|" + phoneDigits(phone) + "|" + (email || "").toLowerCase();
+  if (!bucket[key]) bucket[key] = [name, phone, email];
+}
+
+// Merge a single XML row (object of attribute name -> string) into a permit.
+function mergeRow(p, row){
+  // Accela internal ID parts, if this report supplies them under any of
+  // the accepted column names. Harmless no-op when absent.
+  takeFirst(p, "accela_id1", firstCell(row, CONFIG.ACCELA.ID1_FIELDS));
+  takeFirst(p, "accela_id2", firstCell(row, CONFIG.ACCELA.ID2_FIELDS));
+  takeFirst(p, "accela_id3", firstCell(row, CONFIG.ACCELA.ID3_FIELDS));
+
+  takeFirst(p, "address", fmtAddress(cellVal(row, "ADDR_LINE")));
+
+  var descVal = cellVal(row, "DESCRIPTION");
+  if (descVal && descVal.length > p.description.length) {
+    p.description = descVal;
+  }
+
+  if (!p.intake_raw) {
+    var raw = cellVal(row, "Intake_STATUS_DATE");
+    if (raw) {
+      p.intake_raw = raw;
+      p.intake_date = parseDate(raw);
+    }
+  }
+
+  var bal = cellVal(row, "BALANCE_DUE");
+  if (bal && !p.balance_due) p.balance_due = bal;
+
+  var taskVal = cellVal(row, "ACTIVE_WORKFLOW");
+  if (taskVal) {
+    if (!p.task) p.task = taskVal;
+    if (taskVal.toLowerCase().indexOf(CONFIG.PERMIT_ISSUANCE_PHRASE) >= 0) {
+      p.ready = true;
+      p.task = taskVal;
+    }
+  }
+
+  // Plan track
+  var pStatus = cellVal(row, "PlanReview_STATUS");
+  var pRev    = cellVal(row, "PlanReview_ACTION_BY_NAME_FML");
+  var pDate   = parseDate(cellVal(row, "PlanReview_STATUS_DATE"));
+  var pComm   = cellVal(row, "PlanReview_COMMENTS");
+  var planColPresent = ("PlanReview_STATUS" in row) || ("PlanReview_ACTION_BY_NAME_FML" in row);
+  if (pStatus || pRev || pComm) {
+    p.has_plan = true;
+    adoptTrack(p, "plan", pStatus, pRev, pDate, pComm);
+  } else if (planColPresent) {
+    p.has_plan = true;
+  }
+
+  // Zoning track
+  var zStatus = cellVal(row, "ZoningReview_STATUS");
+  var zRev    = cellVal(row, "ZoningReview_ACTION_BY_NAME_FML");
+  var zDate   = parseDate(cellVal(row, "ZoningReview_STATUS_DATE"));
+  var zComm   = cellVal(row, "ZoningReview_COMMENTS");
+  var zonColPresent = ("ZoningReview_STATUS" in row) || ("ZoningReview_ACTION_BY_NAME_FML" in row);
+  if (zStatus || zRev || zComm) {
+    p.has_zon = true;
+    adoptTrack(p, "zon", zStatus, zRev, zDate, zComm);
+  } else if (zonColPresent) {
+    p.has_zon = true;
+  }
+
+  // Contacts
+  addContact(p.contacts,
+    cellVal(row, "Prof_Business_Name"),
+    fmtPhone(cellVal(row, "Prof_Phone1")),
+    cellVal(row, "Prof_Email"));
+
+  addContact(p.designers,
+    cellVal(row, "ASI_CONTACT_PERSON"),
+    fmtPhone(cellVal(row, "ASI_TELEPHONE_NUMBER")),
+    cellVal(row, "ASI_EMAIL"));
+}
+
+// Derived properties (computed on-demand)
+function planTrack(p){
+  if (!p.has_plan) return [null, null];
+  // Prefix-based suppression (ZON, BLDCRZ, BLDRRZ) — no Building Code Review
+  if (suppressesPlanTrack(p.record_id)) return [null, null];
+  return categorizeStatus(p.plan_status);
+}
+function zonTrack(p){
+  if (!p.has_zon) return [null, null];
+  return categorizeStatus(p.zon_status);
+}
+function permitCategories(p){
+  if (p.ready && CONFIG.READY_OVERRIDES_TRACKS) return [CAT_READY];
+  var cats = [];
+  if (p.ready) cats.push(CAT_READY);
+  var pc = planTrack(p)[0];
+  var zc = zonTrack(p)[0];
+  if (pc && cats.indexOf(pc) < 0) cats.push(pc);
+  if (zc && cats.indexOf(zc) < 0) cats.push(zc);
+  if (cats.length === 0) cats.push(CAT_IN_LINE);
+  return cats;
+}
+

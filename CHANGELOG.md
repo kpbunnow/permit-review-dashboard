@@ -15,6 +15,15 @@ Version numbers match `VERSION` in `serve_dashboard.py` (visible at
 
 Repository and tooling only; no change to what staff run.
 
+- Dashboard source split into `src/` (page shell, CSS, 15 JS partials) and
+  assembled by `tools/build_dashboard.py`. The built
+  `Permit_Review_Dashboard.html` is committed and is byte-for-byte the same
+  file as before the split. CI and a test fail if it is out of date;
+  `make_release.py` refuses to zip a stale build.
+- Added `tests/fixtures/sample_report.xml` (synthetic) and
+  `tests/js/parse.test.js`: end-to-end ingest tests including error cases,
+  with a small DOMParser stand-in in the harness.
+
 - Moved to Git/GitHub. Added `AGENTS.md` (Codex/agent instructions),
   `README.md`, `docs/ARCHITECTURE.md`, `docs/GITHUB_AND_CODEX_SETUP.md`,
   `docs/BACKLOG.md`.

@@ -1,0 +1,240 @@
+// ============================================================================
+// INIT
+// ============================================================================
+
+function init(){
+  setupTheme();
+
+  // Apply any per-machine overrides before the first render.
+  var moduleOverride = applyModuleOverride();
+  var emailOverride  = applyEmailModeOverride();
+  var notes = [];
+  if (emailOverride === "owa")    notes.push("Email: new Outlook (web)");
+  if (emailOverride === "mailto") notes.push("Email: classic Outlook");
+  if (moduleOverride)             notes.push("Accela module: " + moduleOverride);
+  if (notes.length) {
+    document.getElementById("genTimeMeta")
+      .setAttribute("data-module-note", notes.join(" \u00b7 "));
+  }
+
+  // Wire all delegated record/reviewer handlers exactly once.
+  wireRecordHandlers();
+
+  document.getElementById("q").addEventListener("input", onSearchInput);
+  // The summary chips ARE the category filter now - clicking one toggles it.
+  document.getElementById("cardsArea").addEventListener("change", function(ev){
+    if (ev.target.classList.contains("f-cat")) apply();
+  });
+  document.getElementById("subChips").addEventListener("change", function(ev){
+    if (ev.target.classList.contains("f-needsub")) apply();
+  });
+  document.querySelectorAll('input[name=rt]').forEach(function(e){
+    e.addEventListener("change", apply);
+  });
+
+  document.getElementById("clear").addEventListener("click", function(){
+    document.getElementById("q").value = "";
+    // Deselect every chip: with none selected the category filter is off
+    // and all records show, which is where the dashboard starts.
+    document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
+    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
+    document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    var planRadio = document.querySelector('input[name=rt][value=plan]');
+    if (planRadio) planRadio.checked = true;
+    apply();
+  });
+
+  document.getElementById("refreshBtn").addEventListener("click", function(){
+    loadData();
+  });
+
+  // Save / update / clear the person's usual view. One button covers all
+  // three: if what's on screen already matches what's saved, clicking
+  // clears it; otherwise it saves or updates.
+  document.getElementById("saveFiltersBtn").addEventListener("click", function(){
+    var saved = readSavedFilters();
+    var now = currentFilterSnapshot();
+    writeSavedFilters(sameFilters(saved, now) ? null : now);
+    updateSaveFiltersBtn();
+  });
+
+  // Metrics panel: hidden by default so the permit list stays the focus.
+  // Clicking a permit number in the attention list jumps to that record.
+  document.getElementById("metricsPanel").addEventListener("click", function(ev){
+    var jump = ev.target.closest(".m-jump");
+    if (jump) { jumpToRecord(jump.getAttribute("data-id")); return; }
+    var drill = ev.target.closest(".m-drill");
+    if (drill) {
+      renderDrill(reviewType() === "plan" ? "plan" : "zon",
+                  drill.getAttribute("data-rev"),
+                  drill.getAttribute("data-bucket"));
+      return;
+    }
+    if (ev.target.closest(".m-drill-close")) {
+      _drillKey = null;
+      var box = document.getElementById("mDrill");
+      box.classList.add("hidden");
+      box.innerHTML = "";
+    }
+  });
+
+  document.getElementById("metricsBtn").addEventListener("click", function(){
+    var panel = document.getElementById("metricsPanel");
+    var open = panel.classList.toggle("hidden") === false;
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+    this.classList.toggle("is-on", open);
+
+    if (open) {
+      renderMetrics(reviewType() === "plan" ? "plan" : "zon");
+      if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
+    }
+  });
+
+  document.getElementById("retryBtn").addEventListener("click", loadData);
+  document.getElementById("helpBtn").addEventListener("click", showHelp);
+
+  wireFileLoading();
+
+  // Column widths depend on the viewport, so re-fit when it changes.
+  var resizeTimer = null;
+  window.addEventListener("resize", function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitTrackColumns, 150);
+  });
+
+  loadData();
+}
+
+// --- Manual file loading (fallback when the local server can't reach SSRS)
+function wireFileLoading(){
+  var input = document.getElementById("fileInput");
+  var zone  = document.getElementById("dropZone");
+
+  // Point the "Open the permit report" link at the real report URL.
+  var link = document.getElementById("openReportLink");
+  if (link) link.href = CONFIG.REPORT_XML_URL;
+
+  // A hand-loaded file is a load like any other, and takes a place in the
+  // same sequence. Without that, dropping a file while an automatic fetch
+  // was still running let the older fetch land afterwards and replace the
+  // file the user had just chosen - or bury it under a stale error.
+  // Deliberately NOT gated on _loadInFlight: the user asked for this file,
+  // so it supersedes whatever is running rather than being ignored.
+  function handleFile(file){
+    if (!file) return;
+    var seq = ++_loadSeq;
+    _loadInFlight = true;
+    setRefreshBusy(true);
+    showStatusLoading("Reading " + file.name + "\u2026");
+    readFileAndParse(file)
+      .then(function(data){
+        if (seq !== _loadSeq) return;     // superseded by a newer load
+        renderAll(data);
+        setDataSourceNote("Loaded from file: " + file.name);
+      })
+      .catch(function(err){
+        if (seq !== _loadSeq) return;
+        console.error("File load failed:", err);
+        showStatusError(err);
+      })
+      .then(function(){
+        if (seq === _loadSeq) {
+          _loadInFlight = false;
+          setRefreshBusy(false);
+        }
+      });
+  }
+
+  input.addEventListener("change", function(){
+    handleFile(this.files && this.files[0]);
+    this.value = "";   // allow re-loading the same filename later
+  });
+
+  zone.addEventListener("click", function(){ input.click(); });
+  zone.addEventListener("keydown", function(ev){
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); input.click(); }
+  });
+
+  // Drag-and-drop, both on the drop zone and anywhere on the page.
+  ["dragenter", "dragover"].forEach(function(evt){
+    document.addEventListener(evt, function(ev){
+      ev.preventDefault();
+      zone.classList.add("dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach(function(evt){
+    document.addEventListener(evt, function(ev){
+      ev.preventDefault();
+      if (evt === "dragleave" && ev.relatedTarget) return;
+      zone.classList.remove("dragover");
+    });
+  });
+  document.addEventListener("drop", function(ev){
+    var files = ev.dataTransfer && ev.dataTransfer.files;
+    if (files && files.length) handleFile(files[0]);
+  });
+}
+
+// Appends a note to the header line so it's obvious when the data on screen
+// came from a hand-loaded file rather than a live fetch.
+function setDataSourceNote(note){
+  var meta = document.getElementById("genTimeMeta");
+  meta.textContent = meta.textContent + " \u00b7 " + note;
+}
+
+// Load (or reload) permit data.
+//
+// Every load - automatic fetch or hand-loaded file - takes a number from
+// _loadSeq, and only the newest number is allowed to render, show an error,
+// or clear the busy state. That single rule covers all three races:
+//   * Duplicate work - a second Refresh click while a fetch is running is
+//     ignored rather than launching another PowerShell fetch upstream.
+//   * Stale renders - a slow response that arrives after a newer one has
+//     already rendered is discarded instead of overwriting fresher data.
+//   * Competing sources - a dropped file supersedes a pending fetch (see
+//     handleFile), so the data the user chose is the data that stays.
+// The Refresh button is disabled while a load is in flight so the state is
+// visible rather than the click seeming to do nothing.
+var _loadSeq = 0;
+var _loadInFlight = false;
+
+function setRefreshBusy(busy){
+  var btn = document.getElementById("refreshBtn");
+  if (!btn) return;
+  btn.disabled = busy;
+  btn.setAttribute("aria-busy", busy ? "true" : "false");
+  var label = btn.querySelector(".hdr-btn-label");
+  if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+}
+
+function loadData(){
+  if (_loadInFlight) return;          // a fetch is already running
+  _loadInFlight = true;
+  var seq = ++_loadSeq;
+  setRefreshBusy(true);
+  showStatusLoading();
+  fetchAndParse()
+    .then(function(data){
+      if (seq !== _loadSeq) return;   // a newer load already rendered
+      renderAll(data);
+    })
+    .catch(function(err){
+      if (seq !== _loadSeq) return;
+      console.error("Permit dashboard load failed:", err);
+      showStatusError(err);
+    })
+    .then(function(){
+      if (seq === _loadSeq) {
+        _loadInFlight = false;
+        setRefreshBusy(false);
+      }
+    });
+}
+
+// Boot when DOM is ready
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
+

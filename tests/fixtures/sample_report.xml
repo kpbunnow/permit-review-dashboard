@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SYNTHETIC test data. Fake addresses, example.com emails, 555-01xx phones.
+     Never paste a real SSRS export here (see AGENTS.md rule 7). -->
+<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow">
+  <Tablix1>
+    <Details_Collection>
+      <!-- 1: in line - no review has started -->
+      <Details RECORD_ID="TEST-2026-0001" ADDR_LINE="100 Example St" DESCRIPTION="Deck addition" Intake_STATUS_DATE="2026-03-02T00:00:00" BALANCE_DUE="125.50" ACTIVE_WORKFLOW="Plan Review" PlanReview_STATUS="NULL" ZoningReview_STATUS="NULL" Prof_Business_Name="Example Builders LLC" Prof_Phone1="6085550101" Prof_Email="builder@example.com" />
+      <!-- 2: plan review with a reviewer -->
+      <Details RECORD_ID="TEST-2026-0002" ADDR_LINE="200 Sample Ave" DESCRIPTION="Garage &amp; shed" Intake_STATUS_DATE="2026-03-03T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Plan Review" PlanReview_STATUS="Assigned for Review" PlanReview_ACTION_BY_NAME_FML="Pat Reviewer" PlanReview_STATUS_DATE="2026-03-04T00:00:00" ZoningReview_STATUS="Not Required" />
+      <!-- 3: waiting on the applicant -->
+      <Details RECORD_ID="TEST-2026-0003" ADDR_LINE="300 Fake Blvd" DESCRIPTION="Kitchen remodel" Intake_STATUS_DATE="2026-02-20T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Plan Review" PlanReview_STATUS="Additional Info Required" PlanReview_ACTION_BY_NAME_FML="Sam Checker" PlanReview_STATUS_DATE="2026-03-01T00:00:00" ZoningReview_STATUS="Approved" />
+      <!-- 4 and 5: the SAME permit on two rows; must merge into one -->
+      <Details RECORD_ID="TEST-2026-0004" ADDR_LINE="400 Mock Ct" DESCRIPTION="short" PlanReview_STATUS="Approved" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Alex Zoner" ASI_CONTACT_PERSON="Jo Contact" ASI_EMAIL="jo@example.com" ASI_TELEPHONE_NUMBER="6085550102" />
+      <Details RECORD_ID="TEST-2026-0004" ADDR_LINE="400 Mock Ct" DESCRIPTION="a longer description of the same permit" PlanReview_STATUS="Approved" ZoningReview_STATUS="Assigned for Review" />
+      <!-- 6: a row with no RECORD_ID is skipped and counted -->
+      <Details ADDR_LINE="999 Nowhere Rd" PlanReview_STATUS="Assigned for Review" />
+    </Details_Collection>
+  </Tablix1>
+</Report>

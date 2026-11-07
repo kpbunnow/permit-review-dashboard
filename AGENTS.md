@@ -14,7 +14,8 @@ Two runtime pieces, both deliberately dependency-free:
   -UseDefaultCredentials` (Windows-integrated auth, which `urllib` can't do).
 - `Permit_Review_Dashboard.html` — a single self-contained file (~4,300
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
-  SSRS XML in the browser and renders everything client-side.
+  SSRS XML in the browser and renders everything client-side. **It is built
+  from `src/`** (see below); edit the sources, never this file.
 
 Staff run their own copy on their own Windows PC via `Start_Dashboard.bat`.
 There is no shared server and no build step.
@@ -28,11 +29,15 @@ package, CSV). **None of that code exists here. Do not follow it.**
 Run all of these before finishing any task. All must pass.
 
 ```bash
+python tools/build_dashboard.py                  # rebuild the HTML after ANY change under src/
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
-node --test tests/js/dashboard.test.js           # JS unit tests (Node built-in runner)
+node --test tests/js/dashboard.test.js tests/js/parse.test.js   # JS tests (Node built-in runner)
 python -m pyflakes serve_dashboard.py tests tools   # lint (pip install pyflakes)
 ```
+
+`python tools/build_dashboard.py --check` reports whether the built HTML is
+current without writing it (CI runs it; a Python test does the same).
 
 Build the staff deployment zip (not needed for normal tasks):
 
@@ -70,11 +75,15 @@ no city network and no SSRS access. Therefore:
    `INSTALL_SERVICE.md`), never a config change. (Enforced by a test.)
 3. **`SSRS_URL` in `serve_dashboard.py` must equal `REPORT_XML_URL` in the
    HTML.** Change both or neither. (Enforced by a test.)
-4. **Keep the dashboard a single HTML file.** The server serves exactly that
-   one file and re-reads it per request so staff can deploy by copying one
-   file. Do not split it into separate CSS/JS files or add a build step
-   unless the task explicitly asks for that architectural change.
-5. **The HTML must keep exactly one inline `<script>` ending in `})();`.**
+4. **The shipped dashboard is a single HTML file.** The server serves
+   exactly that one file and re-reads it per request so staff can deploy by
+   copying one file. It is assembled from `src/` by
+   `tools/build_dashboard.py` (stdlib only) and the built file is
+   **committed**. Never edit `Permit_Review_Dashboard.html` directly; edit
+   `src/` and rebuild. Do not add a bundler, npm tooling, or runtime file
+   loading; the build is plain concatenation. Do not commit `src/` changes
+   without the rebuilt HTML (a test fails if they disagree).
+5. **The built HTML must keep exactly one inline `<script>` ending in `})();`.**
    `tests/js/harness.js` depends on that to load functions headlessly. If you
    rename or delete a function listed in `EXPORTS` in the harness, update it.
 6. **No user-facing admin requirements.** Nothing may need administrator
@@ -110,20 +119,25 @@ editing nearby code; they are the institutional memory.
 
 ## Where things are in the HTML
 
-Use `grep -n "^function NAME"` — function names are unique. Rough map:
+All JS lives in `src/js/*.js`, concatenated in filename order into ONE
+IIFE (they are partials sharing one scope, not modules). CSS is
+`src/styles.css`; the page shell is `src/template.html`. Use
+`grep -n "^function NAME" src/js/*.js` — function names are unique. Rough map:
 
 | Area | Find it by |
 |---|---|
-| All configuration | `var CONFIG = {` |
-| Status → category mapping | `var STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
-| Business-day / holiday logic | `function cityHolidays`, `daysBetween` |
-| XML → permit model | `parseReportXml`, `ingestDetailsElements`, `mergeRow` |
-| Accela links | `accelaLinkFor`, `CONFIG.ACCELA` |
+| All configuration | `10-config.js` — `var CONFIG = {` |
+| Status → category mapping | `10-config.js` — `STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
+| Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween` |
+| Permit model, tracks, categories | `30-permit-model.js` — `mergeRow`, `permitCategories` |
+| Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
+| XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Email (mailto / Outlook web) | `buildComposeUrl`, `sendSelectedEmails`, `CONFIG.EMAIL_*` |
-| Rendering | `renderAll`, `renderOneRecord`, `renderContactPanel` |
-| Filters / saved filters | `apply`, `currentFilterSnapshot`, `applySavedFilters` |
-| Metrics panel | `collectMetrics`, `renderMetrics`, `renderDrill` |
-| Boot / data loading | `init`, `loadData`, `wireFileLoading` |
+| Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord`, `renderContactPanel` |
+| Filters / saved filters | `80-filtering.js` — `apply`, `currentFilterSnapshot`, `applySavedFilters` |
+| Metrics panel | `90-metrics.js` — `collectMetrics`, `renderMetrics`, `renderDrill` |
+| Event wiring, theme, status overlay | `A0-event-wiring.js`, `B0-theme.js`, `C0-status-overlay.js` |
+| Boot / data loading | `D0-init.js` — `init`, `loadData`, `wireFileLoading` |
 
 Input column names the code reads from the SSRS `<Details>` elements:
 `RECORD_ID`, `ADDR_LINE`, `DESCRIPTION`, `Intake_STATUS_DATE`, `BALANCE_DUE`,
@@ -144,8 +158,12 @@ Input column names the code reads from the SSRS `<Details>` elements:
 - One focused change per PR. Fill in `.github/pull_request_template.md`.
 - If you changed behaviour on purpose, update the characterization test that
   locked the old behaviour and explain why in the PR.
-- New pure logic in the HTML should get a test in
+- New pure logic in the dashboard should get a test in
   `tests/js/dashboard.test.js` (add the function to `EXPORTS` in the harness).
+  Parsing/ingest behaviour goes in `tests/js/parse.test.js`, using synthetic
+  data under `tests/fixtures/`.
+- Commit the rebuilt `Permit_Review_Dashboard.html` with your `src/` change.
+  Review the `src/` diff; the built file's diff just mirrors it.
 - Do not reformat unrelated code. The HTML is large; whitespace-only diffs
   make review impossible.
 

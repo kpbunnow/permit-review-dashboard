@@ -1,0 +1,370 @@
+// ============================================================================
+// CONFIG — all the locked decisions, ported from permit_dashboard/config.py
+// ============================================================================
+
+var CONFIG = {
+  // --- Where the data comes from ---
+  //
+  // PROXY_URL: the dashboard is served by serve_dashboard.py running on
+  // this same machine, which fetches SSRS on our behalf using your Windows
+  // credentials. Same-origin, so no CORS and no browser prompts. This is
+  // the normal path and needs no configuration.
+  PROXY_URL: "/ssrs.xml",
+
+  // REPORT_XML_URL: the report's direct XML render URL. Used only by the
+  // manual fallback (the "Open the permit report" link), which lets you
+  // download the XML yourself and load it into the dashboard if the local
+  // server can't reach SSRS for any reason.
+  // ** This is the setting to update if the report ever moves. **
+  // It must also match SSRS_URL near the top of serve_dashboard.py.
+  REPORT_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Permit_Active_Workflow&rs:Format=XML&rs:Command=Render",
+
+  // --- Accela linking ---------------------------------------------------
+  // Accela offers two ways to open a record, and they have DIFFERENT
+  // permission requirements:
+  //
+  //   V360 (modern interface) - the DEFAULT, and the one that works for
+  //   staff generally. Built from the permit number alone:
+  //     BLDNRC-2026-16325  ->  madison.bldnrc202616325
+  //   (lowercased, non-alphanumerics removed, prefixed with the agency)
+  //
+  //   CLASSIC (CapTabSummary portlet) - needs the record's internal
+  //   ID1/ID2/ID3 key AND classic-portlet permissions, which many
+  //   accounts do NOT have; those users get "Access is denied ...
+  //   (capTabSummary 8395R)". Offered as a secondary choice in the
+  //   permit-number hover menu whenever the report supplies the IDs.
+  //
+  // To swap which one the permit number opens, change MODE below.
+  ACCELA: {
+    HOST: "https://madison-prod-av.accela.com",
+    AGENCY: "madison",
+
+    // All permit links open in this one named browser tab rather than a
+    // new tab each time. Accela's classic portlets track a single "current
+    // record" per SESSION, not per tab, so several open Accela tabs
+    // overwrite each other's context and the wrong record appears. One
+    // reused tab keeps the session and the screen in agreement.
+    // Set to "_blank" to go back to a new tab per permit.
+    WINDOW_NAME: "accelaRecord",
+    SERVICE_PROVIDER_CODE: "MADISON",
+
+    // "classic" (CapTabSummary portlet), "v360" (modern interface), or
+    // "custom" (use CUSTOM_URL_TEMPLATE below).
+    //
+    // CURRENTLY "classic" because it is the ONLY true deep link.
+    // Tested 2026: the V360 address (#/core/spacev360/madison.<record>)
+    // is an in-app route only - opened cold, or even reloaded with F5,
+    // Accela bounces to the default space (madison.inspections). It works
+    // only while navigating inside an already-loaded session, so it
+    // cannot be linked to from outside.
+    //
+    // Classic requires the user to have access to the record summary
+    // portlet. Users without it see "Access is denied ... (capTabSummary
+    // 8395R)" - that is an Accela permissions request, not a dashboard
+    // problem. See MAINTAINER_GUIDE.md.
+    MODE: "classic",
+
+    // Only used when MODE is "custom". Lets you try a different Accela
+    // URL pattern without touching any code. Available placeholders:
+    //   {slug}       permit number, lowercased, non-alphanumerics removed
+    //                  BLDNRC-2026-13715 -> bldnrc202613715
+    //   {record_id}  permit number exactly as shown  (URL-encoded)
+    //   {agency}     the AGENCY value above           (madison)
+    //   {id1} {id2} {id3}   Accela's internal record key parts
+    //   {module}     the module for this record       (Contracts)
+    // Example:
+    //   "https://madison-prod-av.accela.com/portlets/web/en-us/#/core/record/{agency}/{slug}"
+    CUSTOM_URL_TEMPLATE: "",
+
+    // Used by CLASSIC links only. Prefix matching is longest-first.
+    //
+    // Accela validates this against THE MODULES EACH USER'S PROFILE CAN
+    // ACCESS, not against the record. Testing the same permit
+    // (26PER/00000/25278) across two staff accounts:
+    //
+    //   module        user A    user B
+    //   Contracts     DENIED    works     <- the old default; broke user A
+    //   Enforcement   works     works     <- current default
+    //   Licenses      works     works
+    //   (11 others)   DENIED    DENIED
+    //
+    // "Enforcement" is used because it is in the intersection - every
+    // account tested can reach the record through it. If a new staff
+    // member is denied, run Accela_Link_Test.html on their machine: if
+    // Enforcement fails but Licenses works for them, either switch them
+    // with ?module=Licenses or move the default to whatever all accounts
+    // share.
+    DEFAULT_MODULE: "Enforcement",
+    MODULE_BY_PREFIX: {
+      // "ZON": "Contracts"
+    },
+
+    // Attribute names in the report XML that carry the three ID parts.
+    // The first name found in a row wins, so several spellings are safe.
+    // T_ID1/2/3 are what the Permit_Active_Workflow report supplies today.
+    ID1_FIELDS: ["T_ID1", "ID1", "B1_PER_ID1", "PER_ID1", "CAP_ID1"],
+    ID2_FIELDS: ["T_ID2", "ID2", "B1_PER_ID2", "PER_ID2", "CAP_ID2"],
+    ID3_FIELDS: ["T_ID3", "ID3", "B1_PER_ID3", "PER_ID3", "CAP_ID3"]
+  },
+  // --- Email delivery ----------------------------------------------------
+  // EMAIL_MODE decides how "Generate Template" opens a message:
+  //
+  //   "mailto" - a normal mailto: link. Works with CLASSIC Outlook.
+  //   "owa"    - an Outlook on the web compose deeplink. Use this on
+  //              machines migrated to NEW OUTLOOK (olk.exe), which does not
+  //              reliably accept mailto parameters: the message opens blank,
+  //              or nothing happens at all.
+  //
+  // Each person runs their own copy, so anyone can set this for their own
+  // machine WITHOUT editing this file - visit the dashboard once with:
+  //   http://localhost:8765/?email=owa       switch to new Outlook mode
+  //   http://localhost:8765/?email=mailto    switch to classic Outlook mode
+  //   http://localhost:8765/?email=reset     back to the default below
+  // The choice is remembered in that browser. The header shows which mode
+  // is active whenever it differs from the default.
+  EMAIL_MODE: "mailto",
+
+  // Compose endpoint used in "owa" mode. Opens in a new browser tab with
+  // the recipients, subject and body already filled in.
+  OWA_COMPOSE_URL: "https://outlook.office.com/mail/deeplink/compose",
+
+
+  // Outlook installs differ in how they parse mailto links, which is why
+  // "Generate Template" can work for one person and not another.
+  //
+  // EMAIL_SEPARATOR: how multiple recipients are joined.
+  //   ";"  literal semicolon - what most Outlook builds expect (default)
+  //   ","  comma - the RFC 6068 standard; some Outlook builds only accept
+  //        this when "Commas can be used to separate multiple message
+  //        recipients" is enabled (File > Options > Mail)
+  // If multi-recipient emails misbehave for a user, try the other value.
+  EMAIL_SEPARATOR: ";",
+
+  // Replace typographic characters (bullets, en-dashes, curly quotes) with
+  // plain ASCII before building the mailto link. Windows passes mailto
+  // text through the system codepage, and multi-byte UTF-8 can arrive
+  // garbled - or stop Outlook opening at all - on some machines.
+  // Set to false only if every machine handles Unicode correctly.
+  EMAIL_FORCE_ASCII: true,
+
+  // Use CRLF line breaks in the body. Outlook expects %0D%0A; with bare
+  // %0A some versions run the whole message together on one line.
+  EMAIL_USE_CRLF: true,
+
+
+  // excluded). Set to false to count plain calendar days instead.
+  // NOTE: business days accrue roughly 30% slower than calendar days, so
+  // the thresholds below are stricter than they look - 30 business days is
+  // about 6 calendar weeks.
+  COUNT_BUSINESS_DAYS: true,
+  // Age chip thresholds, in BUSINESS days (weekends and City of Madison
+  // holidays excluded). 15 business days is about 3 calendar weeks; 30 is
+  // about 6. If COUNT_BUSINESS_DAYS is turned off these become calendar
+  // days and will trigger noticeably sooner.
+  // Age chip thresholds, in BUSINESS days (weekends and City of Madison
+  // holidays excluded). Different stages carry different expectations:
+  // work sitting with a reviewer should turn yellow far sooner than work
+  // waiting on an applicant.
+  //
+  // The first entry whose category (and sub-status, when one is given)
+  // matches a permit's active review track wins, so specific rules must
+  // come before general ones. Anything unmatched uses AGE_DEFAULT.
+  AGE_THRESHOLDS: [
+    // Waiting to be picked up by a reviewer
+    { cat: "In Line For Initial Review",           warn: 15, alert: 30  },
+    // With a reviewer now - the ball is in our court
+    { cat: "Needs Review",                         warn: 5,  alert: 10  },
+    // Waiting on the applicant to send revisions back
+    { cat: "Revisions Needed",                     warn: 30, alert: 45  },
+    // Approved, waiting to be collected and issued
+    { cat: "Permit Ready To Issue",                warn: 60, alert: 120 },
+    // THIS review is finished; the permit is held by the other review or
+    // by payment. Never flag it - doing so penalises completed work and
+    // buries the permits that do need attention. null = no threshold.
+    { cat: "Approved \u2013 Awaiting Other Review", warn: null, alert: null }
+  ],
+
+  // Used for stages not listed above: "Approved" within Review Ongoing,
+  // and "Other". Give either its own entry above if it needs one.
+  AGE_DEFAULT: { warn: 15, alert: 30 },
+
+  // Display names for reviewers. The report carries the name as it is
+  // recorded in Accela; these are what staff actually call each other.
+  // Applied at ingest, so the filter list, the metrics tables, search and
+  // the record cards all agree - there is never a raw name in one place
+  // and an alias in another.
+  REVIEWER_ALIASES: {
+    "Christina M": "Chrissy",
+    "Donna J":     "Donna",
+    "Kyle P":      "Kyle",
+    "William M":   "William"
+  },
+
+  // Who is holding the ball at each stage. This drives the metrics panel:
+  // work marked "ours" is what the office can act on today, and is what
+  // "needs attention" means. The rest is waiting on someone else, where
+  // ageing is expected and not necessarily a problem.
+  //   ours      - we owe the next move
+  //   applicant - waiting on the applicant to send something back
+  //   pickup    - approved; waiting to be paid for and collected
+  //   done      - THIS review is finished; the permit is held by the other
+  //               review track. Never counted as needing attention here.
+  // Keys are "Category" or "Category|Sub-status"; the sub-status form wins.
+  STAGE_OWNER: {
+    "In Line For Initial Review":            "ours",
+    "Needs Review":                          "ours",
+    "Revisions Needed":                      "applicant",
+    "Approved \u2013 Awaiting Other Review": "done",
+    "Permit Ready To Issue":                 "pickup"
+  },
+
+  PHONE_DIAL_PREFIX: "9",
+  PERMIT_ISSUANCE_PHRASE: "permit issuance",
+  READY_OVERRIDES_TRACKS: true,
+
+  // Celebration dates, as "M/D" -> theme name. When a permit's intake date
+  // falls on one of these (any year), its Building Code Review track gets
+  // that theme's styling. Matching is month + day only, so it recurs every
+  // year with no maintenance. Set to {} to switch the whole thing off.
+  //
+  // Themes available: "quest" (fantasy), "robot", "cake", "dog".
+  // Each has a matching .bday-THEME rule in the stylesheet.
+  CELEBRATIONS: {
+    "4/5":   "quest",
+    "4/11":  "robot",
+    "8/21":  "cake",
+    "11/15": "dog"
+  },
+  // Record-ID prefixes that suppress the Building Code (plan) track entirely
+  PLAN_SUPPRESS_PREFIXES: ["ZON", "BLDCRZ", "BLDRRZ"],
+  // Record-ID prefixes that count as Sign permits
+  SIGN_PREFIXES: ["ZON"],
+  // Pay portal URL used in "In Line For Review" email template
+  PAY_PORTAL_URL: "https://elam.cityofmadison.com/CitizenAccess/Default.aspx",
+
+  // Permit counter appointment booking, used in "Issue Permit Reminder".
+  COUNTER_BOOKING_URL: "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"
+};
+
+// Category constants (display order matters)
+// Categories. "Review Ongoing" used to be one bucket holding three quite
+// different situations - work sitting with a reviewer, work waiting on the
+// applicant, and work this reviewer had already approved. Only the first is
+// something staff can act on, so filtering to "ongoing" buried real work
+// under permits that were already done. They are now separate categories:
+// nothing is hidden, but each can be switched off independently, and
+// "Save my filters" makes that choice stick.
+var CAT_IN_LINE   = "In Line For Initial Review";
+var CAT_NEEDS_REV = "Needs Review";
+var CAT_ON_APPL   = "Revisions Needed";
+var CAT_REV_DONE  = "Approved \u2013 Awaiting Other Review";
+var CAT_READY     = "Permit Ready To Issue";
+var CAT_OTHER     = "Other";
+var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
+                      CAT_REV_DONE, CAT_READY, CAT_OTHER];
+
+var SUB_UNDER        = "Under Review";
+var SUB_REV_RECEIVED = "Revision Received";
+var SUB_REV_NEEDED   = "Revisions Needed";
+var SUB_APPROVED     = "Approved";
+
+// Status text -> [category, sub_status]. Keys lowercased + whitespace-collapsed.
+// The sub-status is kept so the per-reviewer sub-filters still work.
+var STATUS_TO_CATEGORY = {
+  "assigned for review":        [CAT_NEEDS_REV, SUB_UNDER],
+  "revision received":          [CAT_NEEDS_REV, SUB_REV_RECEIVED],
+  "additional info required":   [CAT_ON_APPL,   SUB_REV_NEEDED],
+  "additional info requested":  [CAT_ON_APPL,   SUB_REV_NEEDED],
+  "resubmit":                   [CAT_ON_APPL,   SUB_REV_NEEDED],
+  "failure to resubmit":        [CAT_ON_APPL,   SUB_REV_NEEDED],
+  "approved":                   [CAT_REV_DONE,  SUB_APPROVED]
+};
+
+// Statuses that suppress a track entirely
+var STATUS_INACTIVE = { "not required":1, "withdrawn":1, "closed":1 };
+
+var CATEGORY_BLURB = {};
+CATEGORY_BLURB[CAT_IN_LINE]   = "Submitted, not yet picked up by a reviewer.";
+CATEGORY_BLURB[CAT_NEEDS_REV] = "With a reviewer now - assigned, or revisions " +
+                                "received and awaiting re-review.";
+CATEGORY_BLURB[CAT_ON_APPL]   = "Revisions requested \u2013 waiting on the applicant to send them back.";
+CATEGORY_BLURB[CAT_REV_DONE]  = "This review is approved. The permit is held " +
+                                "by the other review or by payment. The label " +
+                                "names whichever review is still outstanding.";
+CATEGORY_BLURB[CAT_READY]     = "Both reviews done - ready to issue.";
+CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
+
+// Email templates — labels, subjects, body builders.
+// body(p) receives the merged Permit object and returns the message text.
+// A template with an "unavailable" string is not finished: it is shown
+// disabled in the selector and refused by sendSelectedEmails.
+var EMAIL_TEMPLATES = [
+  {
+    id: "in_line",
+    label: "In Line For Review",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
+    body: function(p){
+      var addr = p.address || "[ADDRESS]";
+      var rid  = p.record_id || "[RECORD_ID]";
+      var bal  = formatBalance(p.balance_due) || "[BALANCE]";
+      return (
+        "Your plan submittal for " + addr + " has been accepted and is in line for review.\n\n" +
+        "Once your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number " + rid + " has been assigned to your application.\n\n" +
+        "In addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:\n\n" +
+        "\u2022  Zoning review \u2013 Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.\n\n" +
+        "\u2022  Payment \u2013 Your permit is already available to pay in your online account: " + CONFIG.PAY_PORTAL_URL + "\n" +
+        "    Cost: " + bal + "\n\n" +
+        "Once all the items above have been approved and completed, your permit will be emailed to you and work can begin."
+      );
+    }
+  },
+  {
+    id: "addl_info",
+    label: "Additional Information Needed",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Additional Information Needed"; },
+    // No approved wording yet. Until there is, this option is shown greyed
+    // out and cannot be chosen: an unfinished template that still opens a
+    // draft is one distracted click away from being sent to an applicant.
+    // To finish it: write the body, then delete the "unavailable" line.
+    unavailable: "Wording not written yet",
+    body: function(p){
+      return "[[ PLACEHOLDER - DO NOT SEND. The 'Additional Information Needed' " +
+             "email template has not been written yet. Edit EMAIL_TEMPLATES in " +
+             "Permit_Review_Dashboard.html to add the wording. ]]";
+    }
+  },
+  {
+    id: "approved",
+    label: "Plans Approved",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Plans Approved"; },
+    // No approved wording yet - see the note on "addl_info" above.
+    unavailable: "Wording not written yet",
+    body: function(p){
+      return "[[ PLACEHOLDER - DO NOT SEND. The 'Plans Approved' email template " +
+             "has not been written yet. Edit EMAIL_TEMPLATES in " +
+             "Permit_Review_Dashboard.html to add the wording. ]]";
+    }
+  },
+  {
+    id: "reminder",
+    label: "Issue Permit Reminder",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Issue Permit Reminder"; },
+    body: function(p){
+      var addr = p.address     || "[ADDRESS]";
+      var rid  = p.record_id   || "[PERMIT NUMBER]";
+      var desc = clean(p.description);
+      // The description is optional in the report. When it's missing, drop
+      // the separator too rather than emailing a dangling " - ".
+      var subject = addr + " " + rid + (desc ? " - " + desc : "");
+      return (
+        "This is a reminder that the permit application for " + subject +
+        " has been reviewed and approved but the permit has not yet been issued.\n\n" +
+        "Please arrange to have the contractor book an appointment at our permit " +
+        "counter to pay any outstanding fees and collect the approved plans so " +
+        "the permit can be issued.\n\n" +
+        "Book Permit Counter Appointment:\n" + CONFIG.COUNTER_BOOKING_URL
+      );
+    }
+  }
+];
+
