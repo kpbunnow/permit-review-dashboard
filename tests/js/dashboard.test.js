@@ -208,3 +208,36 @@ test("cleanServerVersion: accepts version-shaped text only", () => {
   assert.equal(D.cleanServerVersion("5.3\n<script>"), "");
   assert.equal(D.cleanServerVersion("1".repeat(40)), "");
 });
+
+test("every email template stays under a safe link length (both delivery modes)", () => {
+  // Mail clients and the Windows shell handle very long mailto: links badly
+  // (commonly cited limit: about 2,000 characters), and a too-long link
+  // fails silently - the compose window just doesn't open or is cut short.
+  // Today the longest is ~1,600 with five recipients; this fails the moment
+  // a template edit pushes a realistic message past the margin.
+  const LIMIT = 1900;
+  const p = D.makePermit("BLDNRC-2026-12345");
+  D.mergeRow(p, {
+    RECORD_ID: "BLDNRC-2026-12345", ADDR_LINE: "1200 400, JOHN Q HAMMONS DR",
+    DESCRIPTION: "x", BALANCE_DUE: "1234.50",
+    PlanReview_STATUS: "Additional Info Required",
+    ZoningReview_STATUS: "Additional Info Required",
+    PlanReview_ACTION_BY_NAME_FML: "Pat Reviewer",
+  });
+  const picks = [];
+  for (let i = 0; i < 5; i++) picks.push("firstname.lastname" + i + "@contractor-example.com");
+  const saved = D.CONFIG.EMAIL_MODE;
+  try {
+    for (const mode of ["mailto", "owa"]) {
+      D.CONFIG.EMAIL_MODE = mode;
+      for (const t of D.EMAIL_TEMPLATES) {
+        if (t.unavailable) continue;
+        const url = D.buildComposeUrl(picks, t.subjectFn(p), t.body(p));
+        assert.ok(url.length <= LIMIT,
+          mode + " / " + t.id + ": link is " + url.length + " characters (limit " + LIMIT + ")");
+      }
+    }
+  } finally {
+    D.CONFIG.EMAIL_MODE = saved;
+  }
+});

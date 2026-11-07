@@ -23,7 +23,7 @@ folder, double-click `Start_Dashboard.bat`, leave the black window open.
 
 ## For developers
 
-Requirements: Python 3.14+. Node 18+ for the JavaScript tests only.
+Requirements: Python 3.14+. Node 22+ for the JavaScript tests only.
 
 ```bash
 git clone <this repo>
@@ -32,7 +32,7 @@ cd permit-review-dashboard
 python tools/build_dashboard.py               # rebuild the HTML after editing src/
 python -m unittest discover -s tests -v       # server + invariants
 node tools/check_inline_js.js                 # JS syntax
-node --test tests/js/dashboard.test.js tests/js/parse.test.js   # JS tests
+node --test                                   # JS tests (finds tests/js/*.test.js)
 ```
 
 **Edit `src/`, not the HTML.** `Permit_Review_Dashboard.html` is assembled
@@ -76,7 +76,6 @@ Artifacts).
 | `docs/archive/` | The superseded v2 manual, kept for history. |
 | `tests/` | Python `unittest` suite and Node tests for the inline JS. |
 | `tools/` | Dashboard builder, JS syntax checker, release zip builder. |
-| `scripts/publish_to_github.ps1` | One-time push of this folder to a new private repo. |
 
 ## Configuration
 

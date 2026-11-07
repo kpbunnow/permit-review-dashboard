@@ -1526,9 +1526,27 @@ function cityHolidays(year){
   return set;
 }
 
+// Local midnight at the start of a date's day. The day-counting helpers below
+// compare calendar DATES, so they drop the time of day first: otherwise a
+// "today" of 3pm would round up and add a day, and a daylight-saving change
+// (a 23- or 25-hour day) would shift whole-day maths by one. The app already
+// passes midnight (renderAll), but the helpers must not depend on that.
+function dayStart(d){
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+// Whole calendar days from a to b (negative if b is earlier). Rounded, not
+// floored, because the span between two local midnights is not always an
+// exact multiple of 24 hours.
+function calendarDaysBetween(a, b){
+  return Math.round((dayStart(b).getTime() - dayStart(a).getTime()) / 86400000);
+}
+
 // Count Mon-Fri days in (start, end]. Arithmetic, not a day-by-day loop,
 // so decade-old records cost the same as yesterday's.
 function weekdaysBetween(start, end){
+  start = dayStart(start);
+  end = dayStart(end);
   var total = Math.round((end.getTime() - start.getTime()) / 86400000);
   if (total <= 0) return 0;
   var whole = Math.floor(total / 7);
@@ -1549,6 +1567,8 @@ function weekdaysBetween(start, end){
 // landing on the next year's New Year's Day), and without de-duplication
 // that single closure would be counted twice.
 function holidaysBetween(start, end){
+  start = dayStart(start);
+  end = dayStart(end);
   var seen = {};
   for (var y = start.getFullYear(); y <= end.getFullYear() + 1; y++) {
     var set = cityHolidays(y);
@@ -1572,10 +1592,11 @@ function holidaysBetween(start, end){
 // set CONFIG.COUNT_BUSINESS_DAYS to false for plain calendar days.
 function daysBetween(date, today){
   if (!date) return null;
+  // A date in the future is 0 days old in either mode (never negative).
   if (!CONFIG.COUNT_BUSINESS_DAYS) {
-    return Math.floor((today.getTime() - date.getTime()) / 86400000);
+    return Math.max(0, calendarDaysBetween(date, today));
   }
-  if (today.getTime() <= date.getTime()) return 0;
+  if (calendarDaysBetween(date, today) <= 0) return 0;
   return Math.max(0, weekdaysBetween(date, today) - holidaysBetween(date, today));
 }
 

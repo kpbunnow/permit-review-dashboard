@@ -16,44 +16,30 @@ running, and connected to OpenAI Codex so you can hand it tasks.
 
 ## 1. Put the code on GitHub
 
-Unzip this package somewhere that is *not* a staff deployment folder, e.g.
-`C:\dev\permit-review-dashboard\`. Then, in PowerShell from that folder:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\publish_to_github.ps1
-# or, into an organization:
-powershell -ExecutionPolicy Bypass -File scripts\publish_to_github.ps1 -Owner your-org
-```
-
-The script initialises git, refuses to continue if any `.xml`/`.csv` report
-export is in the folder, commits, and — if `gh` is signed in — creates a
-**private** repository and pushes. Without `gh` it prints the two commands
-to finish by hand after you create an empty private repo on github.com
-(don't let GitHub add a README or .gitignore; this package has them).
-
-Manual equivalent:
+**Done.** The project was imported into this repository as a single initial
+commit; nothing further is needed. To work on it locally:
 
 ```bash
-git init -b main
-git add -A
-git commit -m "Initial import: Permit Review Dashboard v5.2"
-git remote add origin https://github.com/<owner>/permit-review-dashboard.git
-git push -u origin main
+git clone https://github.com/<owner>/permit-review-dashboard.git
+cd permit-review-dashboard
 ```
+
+`.gitignore` blocks `*.xml` / `*.csv` so a real report export can't be
+committed by accident; keep it that way.
 
 ## 2. Check CI
 
 On GitHub open **Actions**. The `CI` workflow runs the Python tests on
-Windows and Ubuntu (Python 3.14), pyflakes, the JS syntax check and
-JS tests, then builds the staff zip as a downloadable artifact. The first
-run should be green.
+Windows and Ubuntu (Python 3.14), checks that the built dashboard HTML
+matches `src/`, runs pyflakes, the JS syntax check and the JS tests, then
+builds the staff zip as a downloadable artifact. It should be green.
 
 ## 3. Protect `main` (recommended)
 
 Settings → Branches → add a rule (or ruleset) for `main`:
 
 - Require a pull request before merging.
-- Require status checks to pass: select the four `Python … on …` jobs.
+- Require status checks to pass: select the two `Python 3.14 on …` jobs.
 
 This is what makes it safe to let an agent open PRs: nothing reaches
 `main` without passing tests and your review.
@@ -111,5 +97,5 @@ city machine and try it before merging — CI mocks those parts.
    refresh; `serve_dashboard.py` changes need the black window restarted.
 4. Confirm on a staff machine: `http://localhost:8765/version`.
 
-Optionally tag releases (`git tag v5.3 && git push --tags`) so you can
+Optionally tag releases (`git tag v<VERSION> && git push --tags`) so you can
 always rebuild exactly what staff have.

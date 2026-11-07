@@ -3,6 +3,33 @@
 Version numbers match `VERSION` in `serve_dashboard.py` (visible at
 `http://localhost:8765/version`).
 
+## 5.5
+
+Audit release: hardening and consistency; no change to what staff see on a
+normal day.
+
+- **Security:** the server now answers only requests addressed to
+  `localhost`, `127.0.0.1` or `[::1]` (the Host header). Binding to
+  127.0.0.1 already kept other computers out, but a web page open in the
+  user's browser could use "DNS rebinding" to make the browser read
+  `/ssrs.xml` as if it were that page's own site. Requests under any other
+  name now get a 403. Use `http://localhost:8765/`, as the guide always said.
+- A mistyped `PERMIT_DASH_PORT` (text, or a port below 1024) now stops with a
+  message that says what to do, instead of a Python traceback.
+- The "server busy" 503 reply computes its Content-Length from its text
+  rather than a hard-coded 60 that would break on the first wording change.
+- Day counting (`daysBetween` and helpers) now compares calendar dates and
+  ignores time of day. In the normal business-day mode nothing changes
+  (the page already used midnight). It fixes the calendar-day fallback
+  (`COUNT_BUSINESS_DAYS: false`), which was one day short across a daylight
+  saving change, and which returned negative ages for future dates (now 0).
+- Developer tooling: new tests for the Host check and port setting; DST and
+  time-of-day tests pinned to US Central (`tests/js/dates.test.js`); an
+  email-link length guard; a test enforcing the var/function-only JS style
+  from AGENTS.md. CI uses Node 22 and plain `node --test`. Removed the
+  one-time `scripts/publish_to_github.ps1` (the repository exists) and
+  refreshed the docs that still described the old layout.
+
 ## 5.4
 
 - Dashboard: the header now shows the running server version ("Server v5.4")

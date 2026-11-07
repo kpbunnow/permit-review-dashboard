@@ -224,6 +224,12 @@ drop it on the page. It bypasses the server completely.
 colleague's desk, and adding a firewall rule will not change that. Your
 colleagues run their own copy; that is the design.
 
+For the same reason the server only answers requests addressed to
+`localhost` (or `127.0.0.1`). A request that arrives under any other name gets
+a "403" message. That is deliberate: it stops a web page you happen to visit
+from reading the report through your browser. Always use
+`http://localhost:8765/` (or the port you set).
+
 **There is no shared always-on deployment.** If one is ever wanted, changing
 `BIND_HOST` is not sufficient and should not be done on its own. The proxy
 endpoint `/ssrs.xml` has no authentication and no authorization: it returns
