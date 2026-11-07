@@ -2,8 +2,35 @@
 // INIT
 // ============================================================================
 
+// Accept only text that looks like a version number ("5.3", "5.3.1",
+// "5.4-beta"). /version is plain text, but if something else answers that
+// path (an error page, a sign-in page) it must never be shown in the header.
+function cleanServerVersion(text){
+  var t = String(text == null ? "" : text).trim();
+  return /^[0-9][0-9A-Za-z.\-]{0,15}$/.test(t) ? t : "";
+}
+
+// Show which server build is running, so staff can quote it when reporting
+// a problem without having to visit /version. Purely informational: when
+// the page is opened as a file (no server) or the request fails, the line
+// simply stays hidden.
+function showServerVersion(){
+  if (window.location.protocol === "file:") return;
+  fetch("/version", { cache: "no-store" })
+    .then(function(resp){ return resp.ok ? resp.text() : ""; })
+    .then(function(text){
+      var v = cleanServerVersion(text);
+      var el = document.getElementById("versionMeta");
+      if (!v || !el) return;
+      el.textContent = "Server v" + v;
+      el.classList.remove("hidden");
+    })
+    .catch(function(){ /* informational only */ });
+}
+
 function init(){
   setupTheme();
+  showServerVersion();
 
   // Apply any per-machine overrides before the first render.
   var moduleOverride = applyModuleOverride();

@@ -3,6 +3,16 @@
 Version numbers match `VERSION` in `serve_dashboard.py` (visible at
 `http://localhost:8765/version`).
 
+## 5.4
+
+- Dashboard: the header now shows the running server version ("Server v5.4")
+  under the timestamp, so staff can quote it when reporting a problem. It is
+  hidden when the page is opened as a file or the server does not answer.
+- Comments only (no behaviour change): removed references to files that were
+  never in the project, rewrote the contradictory Accela V360/classic
+  comment, removed a duplicated age-threshold comment, and reworded stale
+  references to the v2 generator.
+
 ## 5.3
 
 - Server: when it refuses a connection because it is busy, it now reads and

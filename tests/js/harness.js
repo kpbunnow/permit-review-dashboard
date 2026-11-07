@@ -24,7 +24,7 @@ const EXPORTS = [
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
-  "safeDecode", "parseReportXml", "CONFIG"
+  "safeDecode", "parseReportXml", "cleanServerVersion", "CONFIG"
 ];
 
 function extractScript(html) {

@@ -195,3 +195,16 @@ test("celebrationFor matches month/day in any year", () => {
   assert.equal(D.celebrationFor(new Date(1999, m - 1, d)), theme);
   assert.equal(D.celebrationFor(null), "");
 });
+
+test("cleanServerVersion: accepts version-shaped text only", () => {
+  assert.equal(D.cleanServerVersion("5.3"), "5.3");
+  assert.equal(D.cleanServerVersion(" 5.3.1\n"), "5.3.1");
+  assert.equal(D.cleanServerVersion("5.4-beta"), "5.4-beta");
+  // Anything else answering /version must never reach the header.
+  assert.equal(D.cleanServerVersion(""), "");
+  assert.equal(D.cleanServerVersion(null), "");
+  assert.equal(D.cleanServerVersion("<!DOCTYPE html><html>Sign in</html>"), "");
+  assert.equal(D.cleanServerVersion("Not Found"), "");
+  assert.equal(D.cleanServerVersion("5.3\n<script>"), "");
+  assert.equal(D.cleanServerVersion("1".repeat(40)), "");
+});

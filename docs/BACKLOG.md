@@ -6,21 +6,21 @@ Each is sized to be a single Codex task / PR.
 
 ## Documentation and comment drift
 
-1. **Missing files referenced in code comments.** The HTML refers to
+1. ~~**Missing files referenced in code comments.**~~ Done in v5.4. (Original description follows.) The HTML refers to
    `MAINTAINER_GUIDE.md` (Accela permissions) and `Accela_Link_Test.html`
    (diagnosing per-user Accela module access). Neither is in the project.
    Either add them to the repo or rewrite the comments to stand alone.
 
-2. **Contradictory Accela comment.** The top of `CONFIG.ACCELA` says V360 is
+2. ~~**Contradictory Accela comment.**~~ Done in v5.4. (Original description follows.) The top of `CONFIG.ACCELA` says V360 is
    "the DEFAULT, and the one that works for staff generally", but `MODE` is
    `"classic"` and the comment directly above it explains that V360 can't be
    deep-linked. Rewrite the top comment to match.
 
-3. **Duplicated comment** in `CONFIG`: the "Age chip thresholds, in BUSINESS
+3. ~~**Duplicated comment**~~ Done in v5.4. (Original description follows.) in `CONFIG`: the "Age chip thresholds, in BUSINESS
    days…" paragraph appears twice in a row above `AGE_THRESHOLDS`. Keep the
    second (more complete) one.
 
-4. **Stale v2 references.** Comments say "ported from
+4. ~~**Stale v2 references.**~~ Done in v5.4. (Original description follows.) Comments say "ported from
    permit_dashboard/config.py" and "direct port of permit_dashboard/model.py".
    That code isn't in this repo. Reword to "originally ported from the v2
    Python generator (see docs/archive/)".
@@ -39,7 +39,7 @@ Each is sized to be a single Codex task / PR.
 
 ## Improvements
 
-7. **Show the version in the dashboard.** The page has no version string;
+7. ~~**Show the version in the dashboard.**~~ Done in v5.4. (Original description follows.) The page has no version string;
    staff have to visit `/version`. Have `init()` fetch `/version` and show it
    in the header or help panel (fail silently when opened as a file).
 

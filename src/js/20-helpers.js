@@ -1,5 +1,5 @@
 // ============================================================================
-// PURE HELPERS — direct ports of permit_dashboard/helpers.py
+// PURE HELPERS — originally ported from the v2 Python generator (docs/archive/)
 // ============================================================================
 
 function clean(s){ return s == null ? "" : String(s).trim(); }
