@@ -66,8 +66,8 @@ Artifacts).
 | `serve_dashboard.py` | Local server + SSRS proxy. Config constants at the top. |
 | `src/` | Dashboard source: `template.html` (page shell), `styles.css`, and `js/*.js` partials, one per section of the script, joined in filename order. `CONFIG` is `js/10-config.js`. |
 | `Permit_Review_Dashboard.html` | **Built** from `src/` and committed; the one file staff run. Do not edit by hand. |
-| `Start_Dashboard.bat` | What staff double-click. |
-| `Run_Service.bat` | What Task Scheduler runs (no browser, logs to file). |
+| `Start_Dashboard.bat` / `.ps1` | What staff double-click. The `.bat` runs the `.ps1` (which finds Python, checks the files and starts the server) for that one process, so no PowerShell policy change is needed on most machines. |
+| `Run_Service.bat` / `.ps1` | What Task Scheduler runs (no browser, logs to file). Same wrapper pattern. |
 | `INSTALL_SERVICE.md` | Staff install and troubleshooting guide. Ships in the release zip. |
 | `AGENTS.md` | Instructions for AI coding agents (Codex etc.). Also a good dev primer. |
 | `docs/ARCHITECTURE.md` | How it fits together and why. |

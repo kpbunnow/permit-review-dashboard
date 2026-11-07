@@ -6,8 +6,9 @@ Writes dist/PermitDashboard_v<VERSION>.zip containing ONLY the files staff
 need on their machine (no tests, no docs for developers, no .github). The
 version is read from VERSION in serve_dashboard.py, so bump it there first.
 
-Batch files are written with CRLF line endings regardless of how they are
-stored in your working copy, because cmd.exe misparses LF-only .bat files.
+Batch files and PowerShell scripts are written with CRLF line endings
+regardless of how they are stored in your working copy: cmd.exe misparses
+LF-only .bat files, and Windows PowerShell 5.1 is happiest with CRLF too.
 
 Standard library only.
 """
@@ -21,7 +22,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 RUNTIME_FILES = [
     "Start_Dashboard.bat",
+    "Start_Dashboard.ps1",
     "Run_Service.bat",
+    "Run_Service.ps1",
     "serve_dashboard.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",
@@ -61,7 +64,7 @@ def main():
                 sys.exit("Missing runtime file: %s" % name)
             with open(src, "rb") as fh:
                 data = fh.read()
-            if name.lower().endswith(".bat"):
+            if name.lower().endswith((".bat", ".ps1")):
                 data = to_crlf(data)
             zf.writestr("%s/%s" % (folder, name), data)
 

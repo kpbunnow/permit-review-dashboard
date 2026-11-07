@@ -57,9 +57,9 @@ class LineEndingTests(unittest.TestCase):
     or edited in a way that slipped past it.
     """
 
-    def test_batch_files_are_crlf(self):
+    def test_batch_and_powershell_files_are_crlf(self):
         for name in os.listdir(ROOT):
-            if not name.lower().endswith(".bat"):
+            if not name.lower().endswith((".bat", ".ps1")):
                 continue
             with open(os.path.join(ROOT, name), "rb") as fh:
                 data = fh.read()
@@ -202,7 +202,8 @@ class RuntimeFilesTests(unittest.TestCase):
 
     def test_runtime_files_present(self):
         for name in ("serve_dashboard.py", "Permit_Review_Dashboard.html",
-                     "Start_Dashboard.bat", "Run_Service.bat",
+                     "Start_Dashboard.bat", "Start_Dashboard.ps1",
+                     "Run_Service.bat", "Run_Service.ps1",
                      "INSTALL_SERVICE.md"):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, name)), name)
 

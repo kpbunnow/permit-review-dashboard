@@ -11,16 +11,19 @@ REM
 REM  No administrator rights needed. Nothing is installed.
 REM  Nobody else can connect to your computer - the dashboard
 REM  listens only to this machine.
+REM
+REM  This file only starts Start_Dashboard.ps1 (the real launcher)
+REM  for this one run, so double-clicking works even though
+REM  Windows normally won't run .ps1 files by double-click.
 REM ============================================================
 
 title Permit Review Dashboard - leave this window open
 cd /d "%~dp0"
 
-REM ---- Check the dashboard file is present -------------------
-if not exist "Permit_Review_Dashboard.html" (
+if not exist "Start_Dashboard.ps1" (
     echo.
     echo  ============================================================
-    echo   Missing file: Permit_Review_Dashboard.html
+    echo   Missing file: Start_Dashboard.ps1
     echo  ============================================================
     echo.
     echo   This file must sit in the SAME folder as
@@ -34,35 +37,7 @@ if not exist "Permit_Review_Dashboard.html" (
     exit /b 1
 )
 
-REM ---- Find Python -------------------------------------------
-set "PY="
-where py >nul 2>nul && set "PY=py"
-if not defined PY (
-    where python >nul 2>nul && set "PY=python"
-)
-if not defined PY (
-    echo.
-    echo  ============================================================
-    echo   Python was not found on this computer
-    echo  ============================================================
-    echo.
-    echo   The dashboard needs Python to run. If you believe it is
-    echo   installed, it may not have been added to the system PATH
-    echo   during setup.
-    echo.
-    echo   Ask whoever set up the dashboard for help, or reinstall
-    echo   Python making sure "Add Python to PATH" is ticked on the
-    echo   first screen of the installer.
-    echo.
-    pause
-    exit /b 1
-)
-
-REM ---- Start the dashboard -----------------------------------
-echo.
-echo  Starting the Permit Review Dashboard...
-echo.
-%PY% serve_dashboard.py
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Start_Dashboard.ps1" %*
 set "EXITCODE=%errorlevel%"
 
 REM ---- Pause only if something went wrong --------------------
@@ -75,3 +50,4 @@ if not "%EXITCODE%"=="0" (
     echo  ------------------------------------------------------------
     pause >nul
 )
+exit /b %EXITCODE%

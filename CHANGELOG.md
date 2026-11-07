@@ -3,6 +3,23 @@
 Version numbers match `VERSION` in `serve_dashboard.py` (visible at
 `http://localhost:8765/version`).
 
+## 5.6
+
+- Launchers converted to PowerShell. `Start_Dashboard.ps1` and
+  `Run_Service.ps1` now do the work (check the files, find a Python that
+  actually runs, start the server). `Start_Dashboard.bat` and
+  `Run_Service.bat` remain as the double-click / Task Scheduler entry points
+  and just run the matching `.ps1` for that one process with
+  `-ExecutionPolicy Bypass`, so staff see the same window, messages and
+  "press any key" on errors. Task Scheduler still points at
+  `Run_Service.bat`. The Python server and the dashboard are unchanged.
+- The Python check now also rejects the Microsoft Store "python" shortcut
+  (which exists even when Python is not installed) instead of failing later.
+- A machine whose policy blocks PowerShell scripts shows PowerShell's own
+  message and keeps the window open; `INSTALL_SERVICE.md` says what to do.
+- Tests: `tests/test_launchers.py` (static checks, plus runs the scripts in
+  Windows PowerShell 5.1 and `pwsh` in CI).
+
 ## 5.5
 
 Audit release: hardening and consistency; no change to what staff see on a
