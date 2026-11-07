@@ -52,7 +52,7 @@ import webbrowser
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.4"
+VERSION = "5.5"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -60,7 +60,35 @@ VERSION = "5.4"
 # have. If 8765 is ever busy on someone's machine, any number between 1024
 # and 65535 works (e.g. 8766) - or set the PERMIT_DASH_PORT environment
 # variable instead of editing this file.
-PORT = int(os.environ.get("PERMIT_DASH_PORT", "8765"))
+DEFAULT_PORT = 8765
+
+
+def _port_from_env(default=DEFAULT_PORT):
+    """Read PERMIT_DASH_PORT, or exit with a message that says what to do.
+
+    A typo such as "PERMIT_DASH_PORT=abc" used to end in a Python traceback
+    that means nothing to staff. Ports below 1024 need administrator rights
+    (see the note above), so they are refused here rather than failing later
+    with a vaguer "permission denied".
+    """
+    raw = os.environ.get("PERMIT_DASH_PORT", "").strip()
+    if not raw:
+        return default
+    try:
+        port = int(raw)
+    except ValueError:
+        port = 0
+    if not 1024 <= port <= 65535:
+        sys.stderr.write(
+            "ERROR: PERMIT_DASH_PORT is set to %r, which is not a usable port.\n"
+            "       Use a whole number from 1024 to 65535 (for example 8766),\n"
+            "       or remove the setting to use the default, %d.\n"
+            % (raw, default))
+        sys.exit(1)
+    return port
+
+
+PORT = _port_from_env()
 
 # Network interface to listen on. 127.0.0.1 means "this computer only":
 # nothing else on the network can connect, so Windows Firewall never
@@ -77,6 +105,15 @@ SSRS_URL = (
     "?/Prod/Local/Building+Inspection/Permits/Permit_Active_Workflow"
     "&rs:Format=XML&rs:Command=Render"
 )
+
+# Hostnames this server will answer to (the Host header, port ignored).
+# Binding to 127.0.0.1 keeps other computers out, but a web page the user is
+# visiting could still point its own hostname at 127.0.0.1 ("DNS rebinding")
+# and ask THIS server for /ssrs.xml as if it were that page's own site,
+# reading the report with the user's credentials. Such a request carries the
+# attacker's hostname in its Host header, so refusing every name other than
+# this computer's own loopback names closes that route.
+LOCAL_HOSTNAMES = frozenset(("localhost", "127.0.0.1", "::1"))
 
 # The dashboard HTML that lives next to this script.
 DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
@@ -180,6 +217,24 @@ try {
     [Console]::Out.Write("ERR:0:" + $_.Exception.Message)
 }
 """
+
+
+def host_is_local(host_header):
+    """True if an HTTP Host header names this computer's loopback address.
+
+    Accepts "localhost", "127.0.0.1" and "[::1]", with or without a port and
+    in any letter case. A missing header is accepted: browsers always send
+    one, so only simple non-browser tools (and old HTTP/1.0 probes) omit it.
+    """
+    if not host_header:
+        return True
+    host = host_header.strip().lower()
+    if host.startswith("["):                       # bracketed IPv6 literal
+        end = host.find("]")
+        name = host[1:end] if end > 0 else host
+    else:
+        name = host.rsplit(":", 1)[0] if ":" in host else host
+    return name.rstrip(".") in LOCAL_HOSTNAMES
 
 
 def _hint_for_code(code):
@@ -404,7 +459,20 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
     # thread indefinitely.
     timeout = 60
 
+    def _host_allowed(self):
+        """Refuse requests not addressed to this computer (see LOCAL_HOSTNAMES)."""
+        host = self.headers.get("Host")
+        if host_is_local(host):
+            return True
+        log.warning("Refused a request addressed to host %r", host)
+        self._send_text(403, "This dashboard only answers requests addressed "
+                             "to localhost. Open http://localhost:%d/ instead."
+                             % PORT)
+        return False
+
     def do_GET(self):
+        if not self._host_allowed():
+            return
         path = self.path.split("?", 1)[0]
         if path == PROXY_PATH:
             self._serve_proxy()
@@ -422,6 +490,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         # Monitoring tools often probe with HEAD; answer cheaply instead of 501.
+        if not self._host_allowed():
+            return
         path = self.path.split("?", 1)[0]
         if path in (PROXY_PATH, "/", "", "/" + DASHBOARD_FILENAME,
                     "/health", "/version"):
@@ -494,13 +564,15 @@ class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
+    _BUSY_BODY = b"The dashboard server is busy. Wait a moment and try again.\r\n"
+    # Content-Length comes from the body, so editing the message can't leave
+    # a stale hard-coded length that truncates it or hangs the browser.
     _BUSY_RESPONSE = (
         b"HTTP/1.1 503 Service Unavailable\r\n"
         b"Content-Type: text/plain; charset=utf-8\r\n"
-        b"Content-Length: 60\r\n"
+        b"Content-Length: " + str(len(_BUSY_BODY)).encode("ascii") + b"\r\n"
         b"Connection: close\r\n"
-        b"\r\n"
-        b"The dashboard server is busy. Wait a moment and try again.\r\n"
+        b"\r\n" + _BUSY_BODY
     )
 
     def __init__(self, *args, **kwargs):

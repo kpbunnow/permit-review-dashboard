@@ -120,7 +120,14 @@ The proxy has no authentication. That is safe only because it binds to
 loopback, so the only possible caller is the person already logged into
 the machine, fetching data with their own credentials. Binding to any other
 interface would let anyone who can reach the port read the report as that
-user. Tests enforce `BIND_HOST == "127.0.0.1"`. See the end of
+user. Tests enforce `BIND_HOST == "127.0.0.1"`.
+
+Loopback alone does not stop **DNS rebinding**: a web page the user is
+visiting can point its own hostname at 127.0.0.1 and have the browser fetch
+`/ssrs.xml` "same-origin", with the report data readable by that page. Such
+a request carries the attacker's hostname in its `Host` header, so the
+handler answers only `localhost`, `127.0.0.1` and `[::1]`
+(`LOCAL_HOSTNAMES`, `host_is_local`) and returns 403 for anything else. See the end of
 `INSTALL_SERVICE.md` for what shared hosting would actually require.
 
 ## Testing approach
@@ -129,12 +136,15 @@ user. Tests enforce `BIND_HOST == "127.0.0.1"`. See the end of
   routing, 404s, concurrency cap. `subprocess.run` is mocked, so it runs
   anywhere.
 - `tests/test_repo_invariants.py` — rules that span files: URL sync,
-  offline (no external scripts), CRLF batch files, built HTML matches `src/`.
+  offline (no external scripts), CRLF batch files, built HTML matches `src/`,
+  and the var/function-only JS style.
 - `tests/js/` — `harness.js` loads the inline script of the *built* HTML
   into a Node `vm` sandbox, appending one line that exports internal
   functions. `init()` never runs (`document.readyState` is stubbed as
   `"loading"`), so no DOM is needed. The shipped file is never modified.
-  `dashboard.test.js` covers the pure functions; `parse.test.js` runs
+  `dashboard.test.js` covers the pure functions (and an email-link length
+  guard); `dates.test.js` covers day counting across DST and times of day
+  with the time zone pinned to US Central; `parse.test.js` runs
   `tests/fixtures/sample_report.xml` (synthetic) through
   `parseReportXml` -> `permitCategories` and the empty / HTML-page /
   malformed-XML / no-rows error cases. Node has no `DOMParser`, so the

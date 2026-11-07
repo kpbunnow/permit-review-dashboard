@@ -67,6 +67,107 @@ class LineEndingTests(unittest.TestCase):
             self.assertEqual(bare_lf, 0, "%s has LF-only line endings" % name)
 
 
+def strip_js_noncode(src):
+    """Return JS source with comments, strings and regex literals blanked out.
+
+    Just enough of a scanner to let a style check look at CODE only (so the
+    words "let" and "const" inside an email template or comment don't count).
+    Newlines are kept so line numbers still match. Regex-vs-division is the
+    usual heuristic: a "/" starts a regex after an operator or opening
+    bracket, and is division after a value.
+    """
+    out, i, n = [], 0, len(src)
+    prev = ""                                   # last non-space code char
+    while i < n:
+        c = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":             # line comment
+            while i < n and src[i] != "\n":
+                i += 1
+        elif c == "/" and nxt == "*":           # block comment
+            end = src.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("\n" * src.count("\n", i, end))
+            i = end
+        elif c in "'\"":                        # string literal
+            q, i = c, i + 1
+            while i < n and src[i] != q:
+                i += 2 if src[i] == "\\" else 1
+            i += 1
+            out.append('""')
+            prev = '"'
+        elif c == "/" and (prev == "" or prev in "(,=:[!&|?{};+-*%<>~^"):
+            i += 1                              # regex literal
+            in_class = False
+            while i < n and (src[i] != "/" or in_class):
+                if src[i] == "\\":
+                    i += 1
+                elif src[i] == "[":
+                    in_class = True
+                elif src[i] == "]":
+                    in_class = False
+                i += 1
+            i += 1
+            while i < n and src[i].isalpha():   # flags
+                i += 1
+            out.append("0")
+            prev = "0"
+        else:
+            out.append(c)
+            if not c.isspace():
+                prev = c
+            i += 1
+    return "".join(out)
+
+
+# AGENTS.md "Code style": the dashboard script uses var + function
+# declarations only. (name, regex run against comment/string-free code)
+JS_STYLE_RULES = [
+    ("let",             r"(?<![\w$.])let\s+[\w$\[{]"),
+    ("const",           r"(?<![\w$.])const\s+[\w$\[{]"),
+    ("class",           r"(?<![\w$.])class\s+[\w$]"),
+    ("arrow function",  r"=>"),
+    ("template literal", r"`"),
+    ("import/export",   r"(?m)^\s*(import|export)\s"),
+]
+
+
+class JsStyleTests(unittest.TestCase):
+    """Keep the ~3,300 lines of dashboard JS in one consistent style."""
+
+    def test_scanner_understands_js_enough(self):
+        code = strip_js_noncode(
+            'var a = "let x = 1"; // const b = () => 2\n'
+            'var re = /[`"]=>/g; /* class Foo */ var d = a / 2 / 3;\n'
+            "var s = 'it\\'s const z';\n")
+        for name, rule in JS_STYLE_RULES:
+            self.assertIsNone(re.search(rule, code), name)
+
+    def test_rules_catch_real_violations(self):
+        for bad in ("let x = 1;", "const f = 2;", "class A {}",
+                    "var g = (a) => a;", "var s = `t`;", "import x from 'y';"):
+            code = strip_js_noncode(bad)
+            self.assertTrue(
+                any(re.search(rule, code) for _n, rule in JS_STYLE_RULES), bad)
+
+    def test_dashboard_js_uses_var_and_function_only(self):
+        js_dir = os.path.join(ROOT, "src", "js")
+        problems = []
+        for name in sorted(os.listdir(js_dir)):
+            if not name.endswith(".js"):
+                continue
+            with open(os.path.join(js_dir, name), encoding="utf-8") as fh:
+                code = strip_js_noncode(fh.read())
+            for rule_name, rule in JS_STYLE_RULES:
+                for m in re.finditer(rule, code):
+                    line = code.count("\n", 0, m.start()) + 1
+                    problems.append("src/js/%s:%d uses %s" % (name, line, rule_name))
+        self.assertEqual(problems, [],
+                         "AGENTS.md style: use var and function declarations "
+                         "only (no let/const/class/arrow functions/template "
+                         "literals/modules).")
+
+
 class BuildTests(unittest.TestCase):
     """Permit_Review_Dashboard.html is BUILT from src/ and committed.
 

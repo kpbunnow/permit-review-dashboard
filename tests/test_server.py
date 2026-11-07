@@ -52,6 +52,46 @@ class SecurityInvariantTests(unittest.TestCase):
         self.assertIn("rs:Command=Render", sd.SSRS_URL)
 
 
+class HostCheckTests(unittest.TestCase):
+
+    def test_host_is_local(self):
+        for ok in ("localhost", "localhost:8765", "LocalHost:1", "localhost.",
+                   "127.0.0.1", "127.0.0.1:8765", "[::1]", "[::1]:8765",
+                   "", None):
+            self.assertTrue(sd.host_is_local(ok), repr(ok))
+        for bad in ("evil.example", "evil.example:8765", "localhost.evil.com",
+                    "127.0.0.1.evil.example", "localhost@evil.com",
+                    "10.0.0.5:8765", "192.168.1.9", "[::2]", "::1", "[::1"):
+            self.assertFalse(sd.host_is_local(bad), repr(bad))
+
+
+class PortSettingTests(unittest.TestCase):
+    """PERMIT_DASH_PORT typos must give a readable message, not a traceback."""
+
+    def _port(self, value):
+        env = {} if value is None else {"PERMIT_DASH_PORT": value}
+        with mock.patch.dict(os.environ, env, clear=False):
+            if value is None:
+                os.environ.pop("PERMIT_DASH_PORT", None)
+            return sd._port_from_env()
+
+    def test_default_and_valid_values(self):
+        self.assertEqual(self._port(None), sd.DEFAULT_PORT)
+        self.assertEqual(self._port(""), sd.DEFAULT_PORT)
+        self.assertEqual(self._port(" 8766 "), 8766)
+        self.assertEqual(self._port("1024"), 1024)
+        self.assertEqual(self._port("65535"), 65535)
+
+    def test_bad_values_exit_with_guidance(self):
+        for bad in ("abc", "80", "1023", "65536", "-5", "87.5"):
+            with mock.patch("sys.stderr") as err, self.assertRaises(SystemExit) as cm:
+                self._port(bad)
+            self.assertEqual(cm.exception.code, 1, bad)
+            written = "".join(c.args[0] for c in err.write.call_args_list)
+            self.assertIn("PERMIT_DASH_PORT", written)
+            self.assertIn("1024", written)
+
+
 # ---------------------------------------------------------------------------
 # Error hints
 # ---------------------------------------------------------------------------
@@ -249,10 +289,10 @@ class HandlerTests(unittest.TestCase):
         os.chdir(cls._old_cwd)
         cls._tmp.cleanup()
 
-    def _req(self, path, method="GET"):
+    def _req(self, path, method="GET", host=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
-            conn.request(method, path)
+            conn.request(method, path, headers={"Host": host} if host else {})
             resp = conn.getresponse()
             return resp.status, dict(resp.getheaders()), resp.read()
         finally:
@@ -301,6 +341,25 @@ class HandlerTests(unittest.TestCase):
         with mock.patch.object(sd, "fetch_ssrs_xml", side_effect=RuntimeError("x")):
             self.assertEqual(self._req(sd.PROXY_PATH)[0], 500)
 
+    def test_foreign_host_header_is_refused(self):
+        # DNS rebinding: a web page can make its own hostname resolve to
+        # 127.0.0.1 and then read /ssrs.xml "same-origin". Such a request
+        # carries the attacker's name in Host. See LOCAL_HOSTNAMES.
+        with mock.patch.object(sd, "fetch_ssrs_xml", return_value=b"<Report/>") as fetch:
+            for host in ("evil.example", "evil.example:%d" % self.port,
+                         "127.0.0.1.evil.example", "10.1.2.3:8765"):
+                for path in (sd.PROXY_PATH, "/", "/health", "/version"):
+                    status, _headers, body = self._req(path, host=host)
+                    self.assertEqual(status, 403, (host, path))
+                    self.assertNotIn(b"<Report/>", body)
+            self.assertEqual(self._req("/health", "HEAD", host="evil.example")[0], 403)
+            fetch.assert_not_called()          # never reached SSRS
+
+    def test_loopback_host_names_are_accepted(self):
+        for host in ("localhost", "localhost:%d" % self.port, "LOCALHOST",
+                     "127.0.0.1:%d" % self.port, "[::1]:%d" % self.port):
+            self.assertEqual(self._req("/health", host=host)[0], 200, host)
+
     def test_dashboard_reread_from_disk_each_request(self):
         with open(sd.DASHBOARD_FILENAME, "wb") as fh:
             fh.write(b"<!DOCTYPE html><title>v2</title>")
@@ -325,7 +384,10 @@ class ConcurrencyCapTests(unittest.TestCase):
             conn.request("GET", "/health")
             resp = conn.getresponse()
             self.assertEqual(resp.status, 503)
-            self.assertIn(b"busy", resp.read())
+            body = resp.read()
+            self.assertIn(b"busy", body)
+            # The hard-coded-length bug class: header must match the body.
+            self.assertEqual(int(resp.getheader("Content-Length")), len(body))
             conn.close()
         finally:
             server.shutdown()

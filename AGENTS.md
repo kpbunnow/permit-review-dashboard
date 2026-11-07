@@ -12,13 +12,14 @@ Two runtime pieces, both deliberately dependency-free:
   `127.0.0.1:8765`. Serves the dashboard HTML and proxies `/ssrs.xml` to the
   SSRS report, fetching it via PowerShell `Invoke-WebRequest
   -UseDefaultCredentials` (Windows-integrated auth, which `urllib` can't do).
-- `Permit_Review_Dashboard.html` — a single self-contained file (~4,300
+- `Permit_Review_Dashboard.html` — a single self-contained file (~4,400
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
   from `src/`** (see below); edit the sources, never this file.
 
 Staff run their own copy on their own Windows PC via `Start_Dashboard.bat`.
-There is no shared server and no build step.
+There is no shared server, and staff need no build step: they receive the
+built HTML. (Developers rebuild it from `src/`; see Hard rule 4.)
 
 `docs/archive/INSTRUCTIONS_v2_static_generator.md` describes an older,
 different design (`generate_report.py`, `refresh.bat`, `permit_dashboard/`
@@ -32,7 +33,7 @@ Run all of these before finishing any task. All must pass.
 python tools/build_dashboard.py                  # rebuild the HTML after ANY change under src/
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
-node --test tests/js/dashboard.test.js tests/js/parse.test.js   # JS tests (Node built-in runner)
+node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
 python -m pyflakes serve_dashboard.py tests tools   # lint (pip install pyflakes)
 ```
 
@@ -68,7 +69,9 @@ no city network and no SSRS access. Therefore:
    or stylesheet links in the HTML — it must work offline. (Enforced by
    `tests/test_repo_invariants.py`.) Dev-only tools (pyflakes, Node's built-in
    test runner) are fine.
-2. **`BIND_HOST` stays `127.0.0.1`.** `/ssrs.xml` has no authentication and
+2. **`BIND_HOST` stays `127.0.0.1`, and only loopback `Host` names are
+   answered** (`LOCAL_HOSTNAMES`; this blocks DNS-rebinding reads of the
+   report from a web page). Do not widen either. `/ssrs.xml` has no authentication and
    returns data fetched with the logged-in user's credentials. Exposing it to
    the network hands that user's report access to anyone who can reach the
    port. Shared hosting is a design project (see the end of
@@ -106,7 +109,8 @@ must say what to *do*, not just what failed (see `_hint_for_code`).
 
 **JavaScript** (inside the HTML): match existing style — `var`, `function`
 declarations, no ES modules, no classes, no arrow functions, no
-`let`/`const` (the existing ~3,300 lines use none of these; stay consistent). Section banners look like
+`let`/`const`/template literals (the existing ~3,300 lines use none of
+these; stay consistent; `tests/test_repo_invariants.py` enforces it). Section banners look like
 `// ====` lines; keep new code in the right section. All user-configurable
 values live in the `CONFIG` object near the top of the script. Escape
 everything rendered into HTML with `esc()`; build `mailto:` links only via
@@ -160,6 +164,8 @@ Input column names the code reads from the SSRS `<Details>` elements:
   locked the old behaviour and explain why in the PR.
 - New pure logic in the dashboard should get a test in
   `tests/js/dashboard.test.js` (add the function to `EXPORTS` in the harness).
+  Anything date- or DST-sensitive goes in `tests/js/dates.test.js`, which pins
+  the time zone to US Central.
   Parsing/ingest behaviour goes in `tests/js/parse.test.js`, using synthetic
   data under `tests/fixtures/`.
 - Commit the rebuilt `Permit_Review_Dashboard.html` with your `src/` change.

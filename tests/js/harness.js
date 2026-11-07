@@ -20,11 +20,11 @@ const TAIL = "})();";
 
 const EXPORTS = [
   "clean", "collapse", "esc", "parseDate", "weekdaysBetween", "cityHolidays",
-  "daysBetween", "fmtAddress", "celebrationFor", "fmtPhone", "phoneDigits",
+  "daysBetween", "calendarDaysBetween", "dayStart", "fmtAddress", "celebrationFor", "fmtPhone", "phoneDigits",
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
-  "safeDecode", "parseReportXml", "cleanServerVersion", "CONFIG"
+  "safeDecode", "parseReportXml", "cleanServerVersion", "EMAIL_TEMPLATES", "buildComposeUrl", "CONFIG"
 ];
 
 function extractScript(html) {
