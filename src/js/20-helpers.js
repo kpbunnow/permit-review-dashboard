@@ -1,0 +1,300 @@
+// ============================================================================
+// PURE HELPERS — direct ports of permit_dashboard/helpers.py
+// ============================================================================
+
+function clean(s){ return s == null ? "" : String(s).trim(); }
+function collapse(s){
+  if (s == null) return "";
+  return String(s).replace(/\ufeff/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+function esc(s){
+  if (s == null) return "";
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Parse an SSRS-style datetime "2024-04-15T00:00:00" (no timezone).
+// Returns a JS Date or null. Use local-time construction to avoid TZ drift
+// when comparing to "today" — these are calendar dates, not instants.
+function parseDate(s){
+  s = clean(s);
+  if (!s) return null;
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return buildDate(+m[1], +m[2], +m[3]);
+  // Fallback: US slash format
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) {
+    var yr = +m[3];
+    if (yr < 100) yr += 2000;
+    return buildDate(yr, +m[1], +m[2]);
+  }
+  return null;
+}
+
+// Build a local-time Date, but only if the components survive the round
+// trip. JavaScript rolls out-of-range values over silently - new Date(2026,
+// 1, 31) is March 3 - so an impossible value like "2026-02-31" would
+// otherwise become a real date and quietly shift ages, sort order and
+// overdue colouring instead of being reported as missing.
+function buildDate(year, month, day){
+  var d = new Date(year, month - 1, day);
+  if (isNaN(d.getTime())) return null;
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+    return null;
+  }
+  return d;
+}
+
+// ---------------------------------------------------------------------------
+// BUSINESS DAY COUNTING
+//
+// "Days old" counts working days, not calendar days: weekends and City of
+// Madison holidays are skipped, so a permit sitting over a long weekend
+// doesn't appear to age while nobody was at work.
+//
+// Source: City of Madison HR, Vacation & Holidays. Offices are closed on
+// the eight official paid holidays plus three paid leave days.
+//
+// Observance rule (note it is NOT the federal rule): "Sunday holidays will
+// be celebrated on the following Monday. Saturday holidays are transferred
+// to an extra vacation day." So a Sunday holiday closes the office on
+// Monday, but a Saturday holiday closes nothing - there is no Friday shift.
+// ---------------------------------------------------------------------------
+
+// nth (1-based) given weekday of a month. weekday: 0=Sun .. 6=Sat
+function nthWeekday(year, month, weekday, n){
+  var d = new Date(year, month, 1);
+  var shift = (weekday - d.getDay() + 7) % 7;
+  return new Date(year, month, 1 + shift + (n - 1) * 7);
+}
+
+// Last given weekday of a month.
+function lastWeekday(year, month, weekday){
+  var d = new Date(year, month + 1, 0);          // last day of month
+  var shift = (d.getDay() - weekday + 7) % 7;
+  return new Date(year, month, d.getDate() - shift);
+}
+
+function dateKey(d){
+  return d.getFullYear() + "-" +
+         String(d.getMonth() + 1).padStart(2, "0") + "-" +
+         String(d.getDate()).padStart(2, "0");
+}
+
+// Apply Madison's observance rule to a fixed-date holiday.
+// Returns the date the office is actually closed, or null if none
+// (Saturday holidays become a vacation day, closing no weekday).
+function observedDate(d){
+  var dow = d.getDay();
+  if (dow === 0) return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); // Sun -> Mon
+  if (dow === 6) return null;                                                     // Sat -> no closure
+  return d;
+}
+
+var _holidayCache = {};
+
+// Set of "YYYY-MM-DD" keys for every day City offices are closed in a year.
+function cityHolidays(year){
+  if (_holidayCache[year]) return _holidayCache[year];
+  var set = {};
+  function addFixed(month, day){                 // observance rule applies
+    var o = observedDate(new Date(year, month, day));
+    if (o) set[dateKey(o)] = true;
+  }
+  function addFloating(d){                       // always lands on a weekday
+    set[dateKey(d)] = true;
+  }
+
+  // --- Official paid holidays ---
+  addFixed(0, 1);                                 // New Year's Day
+  addFloating(nthWeekday(year, 0, 1, 3));         // MLK Jr. Day - 3rd Monday Jan
+  addFloating(lastWeekday(year, 4, 1));           // Memorial Day - last Monday May
+  addFixed(5, 19);                                // Juneteenth
+  addFixed(6, 4);                                 // Independence Day
+  addFloating(nthWeekday(year, 8, 1, 1));         // Labor Day - 1st Monday Sep
+  var thanksgiving = nthWeekday(year, 10, 4, 4);  // 4th Thursday Nov
+  addFloating(thanksgiving);                      // Thanksgiving
+  addFixed(11, 25);                               // Christmas Day
+
+  // --- Additional paid leave days (offices also closed) ---
+  addFloating(new Date(year, 10, thanksgiving.getDate() + 1)); // Ho-Chunk Day
+  addFixed(11, 24);                               // Christmas Eve
+  addFixed(11, 31);                               // New Year's Eve
+
+  _holidayCache[year] = set;
+  return set;
+}
+
+// Count Mon-Fri days in (start, end]. Arithmetic, not a day-by-day loop,
+// so decade-old records cost the same as yesterday's.
+function weekdaysBetween(start, end){
+  var total = Math.round((end.getTime() - start.getTime()) / 86400000);
+  if (total <= 0) return 0;
+  var whole = Math.floor(total / 7);
+  var count = whole * 5;
+  var rest = total - whole * 7;
+  for (var i = 1; i <= rest; i++) {
+    var d = new Date(start.getFullYear(), start.getMonth(),
+                     start.getDate() + whole * 7 + i);
+    var dow = d.getDay();
+    if (dow !== 0 && dow !== 6) count++;
+  }
+  return count;
+}
+
+// Subtract City holidays that land on a weekday within (start, end].
+// Dates are de-duplicated across years first: an observance can shift into
+// the next calendar year (New Year's Eve on a Sunday is observed Jan 1,
+// landing on the next year's New Year's Day), and without de-duplication
+// that single closure would be counted twice.
+function holidaysBetween(start, end){
+  var seen = {};
+  for (var y = start.getFullYear(); y <= end.getFullYear() + 1; y++) {
+    var set = cityHolidays(y);
+    for (var key in set) {
+      if (Object.prototype.hasOwnProperty.call(set, key)) seen[key] = true;
+    }
+  }
+  var n = 0;
+  for (var k in seen) {
+    if (!Object.prototype.hasOwnProperty.call(seen, k)) continue;
+    var parts = k.split("-");
+    var d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+    var dow = d.getDay();
+    if (dow === 0 || dow === 6) continue;         // already excluded as a weekend
+    if (d.getTime() > start.getTime() && d.getTime() <= end.getTime()) n++;
+  }
+  return n;
+}
+
+// Days elapsed since `date`, as of `today`. Business days by default;
+// set CONFIG.COUNT_BUSINESS_DAYS to false for plain calendar days.
+function daysBetween(date, today){
+  if (!date) return null;
+  if (!CONFIG.COUNT_BUSINESS_DAYS) {
+    return Math.floor((today.getTime() - date.getTime()) / 86400000);
+  }
+  if (today.getTime() <= date.getTime()) return 0;
+  return Math.max(0, weekdaysBetween(date, today) - holidaysBetween(date, today));
+}
+
+function fmtDate(d){
+  if (!d) return "";
+  var mm = String(d.getMonth() + 1).padStart(2, "0");
+  var dd = String(d.getDate()).padStart(2, "0");
+  return mm + "/" + dd + "/" + d.getFullYear();
+}
+
+// The report writes addresses as "<number> [direction] [suite], <street>":
+//
+//   "2001, HAWKS RIDGE DR"      -> 2001 HAWKS RIDGE DR
+//   "121 N, BUTLER ST"          -> 121 N BUTLER ST
+//   "33 E 310, MAIN"            -> 33 E MAIN SUITE 310
+//   "1200 400, JOHN Q HAMMONS DR" -> 1200 JOHN Q HAMMONS DR SUITE 400
+//
+// The part before the comma holds the house number, an optional direction,
+// and - when there is a second number - a suite. Left alone it reads as
+// "33 E 310 MAIN", which looks like a street number of 310 on a street
+// called MAIN. The suite is moved to the end where it belongs.
+//
+// Applied at ingest, so the cleaned form flows everywhere: display, search,
+// click-to-copy, and email templates.
+function fmtAddress(s){
+  s = clean(s);
+  if (!s) return "";
+
+  var tidy = function(t){ return t.replace(/\s{2,}/g, " ").trim(); };
+  var comma = s.indexOf(",");
+  if (comma < 0) return tidy(s.replace(/\s*,\s*/g, " "));
+
+  var head = tidy(s.slice(0, comma));
+  var street = tidy(s.slice(comma + 1));
+  var toks = head.split(" ").filter(Boolean);
+
+  // A second bare number in the head is the suite. Everything else stays
+  // in the order it was given.
+  var nums = [];
+  for (var i = 0; i < toks.length; i++) {
+    if (/^\d+$/.test(toks[i])) nums.push(i);
+  }
+  var suite = "";
+  if (nums.length > 1) {
+    suite = toks[nums[nums.length - 1]];
+    toks.splice(nums[nums.length - 1], 1);
+  }
+
+  var out = tidy(toks.join(" ") + " " + street);
+  if (suite) out += " SUITE " + suite;
+  return out;
+}
+
+// Which celebration theme, if any, applies to a date? Month + day only, so
+// it matches every year automatically. Returns "" for null/invalid dates
+// and for dates with nothing configured.
+function celebrationFor(d){
+  if (!d || isNaN(d.getTime())) return "";
+  var key = (d.getMonth() + 1) + "/" + d.getDate();
+  return CONFIG.CELEBRATIONS[key] || "";
+}
+
+function fmtPhone(raw){
+  raw = clean(raw);
+  if (!raw) return "";
+  var digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && digits.charAt(0) === "1") digits = digits.slice(1);
+  if (digits.length === 10) {
+    return "(" + digits.slice(0, 3) + ") " + digits.slice(3, 6) + "-" + digits.slice(6);
+  }
+  return raw;
+}
+
+function phoneDigits(s){ return (s || "").replace(/\D/g, ""); }
+
+function isSignPermit(recordId){
+  var up = clean(recordId).toUpperCase();
+  for (var i = 0; i < CONFIG.SIGN_PREFIXES.length; i++) {
+    if (up.indexOf(CONFIG.SIGN_PREFIXES[i]) === 0) return true;
+  }
+  return false;
+}
+
+function suppressesPlanTrack(recordId){
+  var up = clean(recordId).toUpperCase();
+  for (var i = 0; i < CONFIG.PLAN_SUPPRESS_PREFIXES.length; i++) {
+    if (up.indexOf(CONFIG.PLAN_SUPPRESS_PREFIXES[i]) === 0) return true;
+  }
+  return false;
+}
+
+// Statuses that mean "nothing has happened to this yet", so the age should
+// still be measured from the intake date.
+var PRE_REVIEW_STATUSES = { "assigned for review": 1 };
+
+function countFromIntake(statusText){
+  var t = collapse(statusText);
+  return !t || !!PRE_REVIEW_STATUSES[t];
+}
+
+function categorizeStatus(statusText){
+  var txt = collapse(statusText);
+  if (!txt) return [CAT_IN_LINE, null];
+  if (STATUS_INACTIVE[txt]) return [null, null];
+  if (STATUS_TO_CATEGORY[txt]) return STATUS_TO_CATEGORY[txt];
+  return [CAT_OTHER, null];
+}
+
+function formatBalance(bal){
+  bal = clean(bal);
+  if (!bal) return "";
+  var n = parseFloat(bal.replace(/[^\d.\-]/g, ""));
+  if (isNaN(n) || n <= 0) return "";
+  if (n === Math.floor(n)) {
+    return "$" + n.toLocaleString("en-US", {maximumFractionDigits:0});
+  }
+  return "$" + n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+

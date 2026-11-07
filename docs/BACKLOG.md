@@ -43,7 +43,9 @@ Each is sized to be a single Codex task / PR.
    staff have to visit `/version`. Have `init()` fetch `/version` and show it
    in the header or help panel (fail silently when opened as a file).
 
-8. **XML fixture test.** Add a small synthetic SSRS XML file under
+8. ~~**XML fixture test.**~~ Done: `tests/fixtures/sample_report.xml`,
+   `tests/js/parse.test.js`, and a DOMParser stand-in in the harness.
+   (Original description follows.) Add a small synthetic SSRS XML file under
    `tests/fixtures/` (fake addresses, `example.com` emails, `555-01xx`
    phones) and test the full `parseReportXml` → `permitCategories` path,
    including its error messages (empty, HTML login page, malformed XML, no
@@ -57,7 +59,9 @@ Each is sized to be a single Codex task / PR.
     be the first non-stdlib dependency, so keep it dev-only and decide
     deliberately.
 
-10. **Extract the pure logic for direct testing (larger).** If the test
+10. **Extract the pure logic for direct testing (larger).** The source is
+    now split under `src/js/` (built into one file); this item is about
+    replacing the harness's "append an export line" trick. If the test
     harness's "append an export line" trick ever becomes limiting, a cleaner
     seam is to expose a frozen `window.__permitDashInternals` object only
     when a `?test` flag is present. Keep the single-file deployment.

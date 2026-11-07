@@ -24,7 +24,7 @@ const EXPORTS = [
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
-  "safeDecode", "CONFIG"
+  "safeDecode", "parseReportXml", "CONFIG"
 ];
 
 function extractScript(html) {
@@ -33,6 +33,66 @@ function extractScript(html) {
     throw new Error("Expected exactly one inline <script>, found " + matches.length);
   }
   return matches[0][1];
+}
+
+// ---------------------------------------------------------------------------
+// Minimal XML parser standing in for the browser's DOMParser, so
+// parseReportXml() can be tested end to end in Node with no dependencies.
+//
+// It understands exactly what SSRS emits: nested elements carrying
+// attributes (the <Details .../> rows). It does NOT implement XML in
+// general (no DTDs, CDATA, or namespace resolution; elements match by local
+// name). Malformed input - mismatched or unclosed tags, stray "<", no root -
+// yields a document whose querySelector("parsererror") is truthy, which is
+// how a browser reports a parse failure.
+// ---------------------------------------------------------------------------
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === "#") {
+      const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return String.fromCodePoint(n);
+    }
+    return Object.prototype.hasOwnProperty.call(ENTITIES, e) ? ENTITIES[e] : m;
+  });
+}
+
+function parseXml(text) {
+  const elements = [];
+  const stack = [];
+  const TAG = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/?)([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
+  let last = 0, roots = 0, broken = false, m;
+  while ((m = TAG.exec(text)) !== null) {
+    if (/</.test(text.slice(last, m.index))) { broken = true; break; }
+    last = TAG.lastIndex;
+    if (m[2] === undefined) continue;                 // comment / declaration
+    const closing = m[1] === "/", selfClose = m[4] === "/";
+    const name = m[2].replace(/^.*:/, "");
+    if (closing) {
+      if (!stack.length || stack.pop() !== name) { broken = true; break; }
+      continue;
+    }
+    const attributes = [];
+    for (const a of m[3].matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      attributes.push({ name: a[1], value: decodeEntities(a[2] !== undefined ? a[2] : a[3]) });
+    }
+    if (!stack.length) roots++;
+    elements.push({ localName: name, attributes });
+    if (!selfClose) stack.push(name);
+  }
+  if (!broken && /</.test(text.slice(last))) broken = true;
+  if (stack.length || roots !== 1) broken = true;
+  const byName = (n) => elements.filter((e) => e.localName === n);
+  return {
+    querySelector: (sel) => (sel === "parsererror" && broken ? { textContent: "XML parse error" } : null),
+    getElementsByTagNameNS: (ns, n) => byName(n),
+    getElementsByTagName: (n) => byName(n),
+  };
+}
+
+class FakeDOMParser {
+  parseFromString(text) { return parseXml(text); }
 }
 
 function load(overrides) {
@@ -55,7 +115,8 @@ function load(overrides) {
   const sandbox = Object.assign({
     console, document, localStorage: storage, sessionStorage: storage,
     navigator: {}, location: { search: "", href: "", hash: "" },
-    setTimeout, clearTimeout, URLSearchParams, Map, Set, Date, Intl
+    setTimeout, clearTimeout, URLSearchParams, Map, Set, Date, Intl,
+    DOMParser: FakeDOMParser
   }, overrides || {});
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;

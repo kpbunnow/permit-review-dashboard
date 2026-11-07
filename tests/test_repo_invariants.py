@@ -67,6 +67,36 @@ class LineEndingTests(unittest.TestCase):
             self.assertEqual(bare_lf, 0, "%s has LF-only line endings" % name)
 
 
+class BuildTests(unittest.TestCase):
+    """Permit_Review_Dashboard.html is BUILT from src/ and committed.
+
+    Editing the built file by hand, or editing src/ without rebuilding,
+    would silently ship the wrong thing. Fix with:
+        python tools/build_dashboard.py
+    """
+
+    def test_built_dashboard_matches_src(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        try:
+            import build_dashboard
+        finally:
+            sys.path.pop(0)
+        with open(HTML_PATH, "rb") as fh:
+            self.assertEqual(
+                fh.read(), build_dashboard.build(),
+                "Permit_Review_Dashboard.html is out of date with src/. "
+                "Run: python tools/build_dashboard.py")
+
+    def test_js_partials_form_one_iife(self):
+        names = sorted(n for n in os.listdir(os.path.join(ROOT, "src", "js"))
+                       if n.endswith(".js"))
+        self.assertEqual(names[0], "00-prologue.js")
+        self.assertEqual(names[-1], "ZZ-epilogue.js")
+        with open(os.path.join(ROOT, "src", "js", names[-1]),
+                  encoding="utf-8") as fh:
+            self.assertEqual(fh.read().strip(), "})();")
+
+
 class RuntimeFilesTests(unittest.TestCase):
 
     def test_runtime_files_present(self):

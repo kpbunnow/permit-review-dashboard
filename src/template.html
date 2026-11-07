@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permit Review Dashboard</title>
+<style>
+@@STYLES@@
+</style>
+</head>
+<body>
+
+<!-- Status overlay (loading / manual load / error) -->
+<div id="statusOverlay" class="status-overlay">
+  <div class="status-card">
+    <h2 id="statusTitle"><span class="spinner"></span>Loading permit data…</h2>
+    <p id="statusMsg">Checking whether the report can be fetched automatically…</p>
+
+    <!-- Manual load: the reliable path when the dashboard is opened as a
+         local file. Shown automatically when the auto-fetch can't work. -->
+    <div id="manualLoad" class="manual hidden">
+      <ol class="steps">
+        <li>
+          <strong>Download today's report.</strong>
+          <a id="openReportLink" class="steplink" href="#" target="_blank" rel="noopener noreferrer">
+            Open the permit report &#x2197;</a>
+          <div class="stepnote">Opens in a new tab and downloads an XML file
+            (your browser may put it straight in Downloads).</div>
+        </li>
+        <li>
+          <strong>Load it here.</strong>
+          <div id="dropZone" class="dropzone" tabindex="0" role="button"
+               aria-label="Choose or drop the downloaded report file">
+            <span class="dz-icon" aria-hidden="true">&#x21e9;</span>
+            <span class="dz-text">Drop the downloaded file here, or
+              <span class="dz-link">choose a file</span></span>
+            <input id="fileInput" type="file" accept=".xml,text/xml,application/xml" hidden>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div id="statusErr" class="err-detail hidden"></div>
+    <div id="statusActions" class="actions hidden">
+      <button id="retryBtn" type="button">Try automatic fetch again</button>
+      <button id="helpBtn" type="button" class="secondary">Why is this failing?</button>
+    </div>
+  </div>
+</div>
+
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<header role="banner">
+  <div class="hdr-row">
+    <div>
+      <h1>Permit Review Dashboard</h1>
+      <div class="meta" id="genTimeMeta">Loading…</div>
+    </div>
+    <div class="hdr-actions">
+      <button id="refreshBtn" class="hdr-btn" type="button"
+        aria-label="Reload data from SSRS"
+        title="Re-fetch the latest data from SSRS">
+        <span aria-hidden="true">&#x21bb;</span>
+        <span class="hdr-btn-label">Refresh data</span>
+      </button>
+      <button id="metricsBtn" class="hdr-btn" type="button"
+        aria-label="Show workload and aging metrics" aria-expanded="false"
+        title="Counts, aging and workload for the current view">
+        <span aria-hidden="true">&#x1F4CA;</span>
+        <span class="hdr-btn-label">Metrics</span>
+      </button>
+      <button id="saveFiltersBtn" class="hdr-btn" type="button"
+        aria-pressed="false"
+        title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
+        <span aria-hidden="true">&#x2691;</span>
+        <span class="hdr-btn-label">Save my filters</span>
+      </button>
+      <button id="themeToggle" class="theme-toggle" type="button"
+        aria-label="Switch to dark theme" title="Toggle light/dark theme">
+        <span class="theme-icon" aria-hidden="true">&#x2600;&#xfe0f;</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Filter bar: everything that narrows the list, in one horizontal band
+     that sticks to the top of the window while the list scrolls. Replaces
+     the old left column - a fixed sidebar cost ~264px of width on every
+     screen to hold controls people touch a few times a day. -->
+<div class="filterbar">
+  <div class="fb-row">
+    <div class="seg" role="radiogroup" aria-label="Review Type">
+      <label class="seg-opt">
+        <input type="radio" name="rt" value="plan" checked>
+        <span>Building Code Review</span></label>
+      <label class="seg-opt">
+        <input type="radio" name="rt" value="zon">
+        <span>Zoning Review</span></label>
+      <label class="seg-opt">
+        <input type="radio" name="rt" value="sign">
+        <span>Sign Review</span></label>
+    </div>
+    <div class="fb-revs" id="reviewerList" role="group" aria-label="Reviewer"></div>
+    <button id="clear" class="fb-clear" type="button"
+      aria-label="Reset all filters">Reset</button>
+  </div>
+  <div class="cards" id="cardsArea" role="group" aria-label="Status filter"></div>
+  <div class="subchips hidden" id="subChips" role="group"
+       aria-label="Needs Review breakdown"></div>
+</div>
+
+<main id="main-content">
+  <div class="searchrow">
+    <label for="q" class="hidden">Search permits</label>
+    <input id="q" class="search" type="text"
+      placeholder="Search permit, address, description, reviewer, contact…"
+      aria-label="Search permits by number, address, or name">
+    <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
+  </div>
+  <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics"></section>
+  <div id="list" aria-label="Permit list"></div>
+</main>
+
+<script>
+@@SCRIPT@@
+</script>
+</body>
+</html>
