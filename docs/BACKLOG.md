@@ -34,10 +34,8 @@ Each is sized to be a single Codex task / PR.
    shown as "Other"? A characterization test locks current behaviour
    (`tests/js/dashboard.test.js`); change both together.
 
-6. **Python 3.9 is past end-of-life** (October 2025). The documented minimum
-   is still 3.9 and CI tests it. Decide whether to raise the minimum (check
-   what Python version city machines actually have first) and update
-   `INSTALL_SERVICE.md`, `AGENTS.md` and the CI matrix together.
+6. ~~**Python 3.9 is past end-of-life.**~~ Done: staff run 3.14 or newer, so
+   the documented minimum and the CI matrix are now 3.14.
 
 ## Improvements
 

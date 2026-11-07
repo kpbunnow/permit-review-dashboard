@@ -22,7 +22,7 @@ firewall rule and no administrator rights.
 You need:
 
 - **Windows 10 or 11** with PowerShell (every supported Windows has it).
-- **Python 3.9 or newer**, installed with **"Add Python to PATH"** ticked on
+- **Python 3.14 or newer**, installed with **"Add Python to PATH"** ticked on
   the first screen of the installer. This is the step people miss; without it
   the launcher cannot find Python.
 - **The city network, or VPN.** The report server is internal.

@@ -44,7 +44,7 @@ git push -u origin main
 ## 2. Check CI
 
 On GitHub open **Actions**. The `CI` workflow runs the Python tests on
-Windows and Ubuntu (Python 3.9 and 3.12), pyflakes, the JS syntax check and
+Windows and Ubuntu (Python 3.14), pyflakes, the JS syntax check and
 JS tests, then builds the staff zip as a downloadable artifact. The first
 run should be green.
 

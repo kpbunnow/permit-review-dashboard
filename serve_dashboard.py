@@ -52,7 +52,7 @@ import webbrowser
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.2"
+VERSION = "5.3"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -507,15 +507,28 @@ class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
         self._slots = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
         socketserver.ThreadingTCPServer.__init__(self, *args, **kwargs)
 
+    def _refuse_busy(self, request):
+        """Send the 503, then close without provoking a connection reset.
+
+        Closing a socket that still holds unread request bytes makes Windows
+        send a TCP RST, which can destroy the 503 before the browser reads
+        it (WinError 10053 / 10054). So: send, half-close our side, read and
+        discard the request (briefly), then close.
+        """
+        try:
+            request.sendall(self._BUSY_RESPONSE)
+            request.shutdown(socket.SHUT_WR)
+            request.settimeout(0.5)
+            request.recv(65536)
+        except OSError:
+            pass
+        self.shutdown_request(request)
+
     def process_request(self, request, client_address):
         if not self._slots.acquire(blocking=False):
             log.warning("Refused a connection from %s: %d requests already "
                         "in flight", client_address[0], MAX_CONCURRENT_REQUESTS)
-            try:
-                request.sendall(self._BUSY_RESPONSE)
-            except OSError:
-                pass
-            self.shutdown_request(request)
+            self._refuse_busy(request)
             return
         try:
             socketserver.ThreadingTCPServer.process_request(

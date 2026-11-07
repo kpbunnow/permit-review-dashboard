@@ -84,8 +84,9 @@ no city network and no SSRS access. Therefore:
    `tests/fixtures/` with obviously fake values (`example.com`, `555-01xx`).
 8. **Windows line endings for `.bat`/`.ps1`.** `.gitattributes` handles it;
    if you create a batch file, make sure it ends up CRLF (a test checks).
-9. **Python 3.9 compatible.** No `match`, no `X | Y` type unions, no
-   3.10+ stdlib APIs. CI runs 3.9 and 3.12 on Windows and Ubuntu.
+9. **Python 3.14 is the minimum.** Staff run 3.14 or newer; do not add
+   code that needs a newer version than that. CI runs 3.14 on Windows and
+   Ubuntu.
 
 ## Code style
 
