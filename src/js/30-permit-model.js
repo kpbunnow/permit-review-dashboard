@@ -1,5 +1,5 @@
 // ============================================================================
-// PERMIT MODEL — direct port of permit_dashboard/model.py
+// PERMIT MODEL — originally ported from the v2 Python generator (docs/archive/)
 // ============================================================================
 
 function makePermit(recordId){

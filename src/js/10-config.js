@@ -1,5 +1,6 @@
 // ============================================================================
-// CONFIG — all the locked decisions, ported from permit_dashboard/config.py
+// CONFIG — all the locked decisions (originally ported from the v2 Python
+// generator; see docs/archive/)
 // ============================================================================
 
 var CONFIG = {
@@ -21,20 +22,23 @@ var CONFIG = {
 
   // --- Accela linking ---------------------------------------------------
   // Accela offers two ways to open a record, and they have DIFFERENT
-  // permission requirements:
+  // limits:
   //
-  //   V360 (modern interface) - the DEFAULT, and the one that works for
-  //   staff generally. Built from the permit number alone:
+  //   CLASSIC (CapTabSummary portlet) - the DEFAULT (MODE below), because
+  //   it is the only true deep link. It needs the record's internal
+  //   ID1/ID2/ID3 key (supplied by the report) AND classic-portlet
+  //   permissions, which some accounts do NOT have; those users get
+  //   "Access is denied ... (capTabSummary 8395R)".
+  //
+  //   V360 (modern interface) - built from the permit number alone:
   //     BLDNRC-2026-16325  ->  madison.bldnrc202616325
-  //   (lowercased, non-alphanumerics removed, prefixed with the agency)
+  //   (lowercased, non-alphanumerics removed, prefixed with the agency).
+  //   It is an in-app route, not a deep link: opened cold, Accela bounces
+  //   to its default space (see the note on MODE), so it is not used
+  //   unless MODE is set to "v360".
   //
-  //   CLASSIC (CapTabSummary portlet) - needs the record's internal
-  //   ID1/ID2/ID3 key AND classic-portlet permissions, which many
-  //   accounts do NOT have; those users get "Access is denied ...
-  //   (capTabSummary 8395R)". Offered as a secondary choice in the
-  //   permit-number hover menu whenever the report supplies the IDs.
-  //
-  // To swap which one the permit number opens, change MODE below.
+  // Only ONE route is offered (accelaLinkFor in 40-accela.js): the permit
+  // number opens whichever MODE selects. To swap, change MODE below.
   ACCELA: {
     HOST: "https://madison-prod-av.accela.com",
     AGENCY: "madison",
@@ -61,7 +65,10 @@ var CONFIG = {
     // Classic requires the user to have access to the record summary
     // portlet. Users without it see "Access is denied ... (capTabSummary
     // 8395R)" - that is an Accela permissions request, not a dashboard
-    // problem. See MAINTAINER_GUIDE.md.
+    // problem: the account needs the record summary portlet granted in
+    // Accela (ask the Accela administrators), or that person can switch to
+    // a module their account does have with ?module=... (see
+    // applyModuleOverride in 40-accela.js).
     MODE: "classic",
 
     // Only used when MODE is "custom". Lets you try a different Accela
@@ -90,10 +97,10 @@ var CONFIG = {
     //
     // "Enforcement" is used because it is in the intersection - every
     // account tested can reach the record through it. If a new staff
-    // member is denied, run Accela_Link_Test.html on their machine: if
-    // Enforcement fails but Licenses works for them, either switch them
-    // with ?module=Licenses or move the default to whatever all accounts
-    // share.
+    // member is denied, have them try each module with ?module=NAME (see
+    // applyModuleOverride in 40-accela.js): if Enforcement fails but
+    // Licenses works for them, either leave them on ?module=Licenses or
+    // move the default to whatever all accounts share.
     DEFAULT_MODULE: "Enforcement",
     MODULE_BY_PREFIX: {
       // "ZON": "Contracts"
@@ -158,13 +165,10 @@ var CONFIG = {
   // about 6 calendar weeks.
   COUNT_BUSINESS_DAYS: true,
   // Age chip thresholds, in BUSINESS days (weekends and City of Madison
-  // holidays excluded). 15 business days is about 3 calendar weeks; 30 is
-  // about 6. If COUNT_BUSINESS_DAYS is turned off these become calendar
-  // days and will trigger noticeably sooner.
-  // Age chip thresholds, in BUSINESS days (weekends and City of Madison
-  // holidays excluded). Different stages carry different expectations:
-  // work sitting with a reviewer should turn yellow far sooner than work
-  // waiting on an applicant.
+  // holidays excluded; they become calendar days, and trigger sooner, if
+  // COUNT_BUSINESS_DAYS is turned off). Different stages carry different
+  // expectations: work sitting with a reviewer should turn yellow far
+  // sooner than work waiting on an applicant.
   //
   // The first entry whose category (and sub-status, when one is given)
   // matches a permit's active review track wins, so specific rules must
