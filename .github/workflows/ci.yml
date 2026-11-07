@@ -15,9 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Staff run Windows; 3.9 is the documented minimum.
-        os: [windows-latest, ubuntu-latest]
-        python: ["3.9", "3.12"]
+        # Staff run Windows with Python 3.14 or newer (the documented
+        # minimum). Ubuntu is pinned: ubuntu-latest moves to releases that
+        # lack older Python builds and breaks setup-python.
+        os: [windows-latest, ubuntu-24.04]
+        python: ["3.14"]
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
       - run: python tools/make_release.py
       - uses: actions/upload-artifact@v4
         with:

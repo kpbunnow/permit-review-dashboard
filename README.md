@@ -18,12 +18,12 @@ Browser ──► http://localhost:8765/ssrs.xml  ──► serve_dashboard.py �
 ## For staff: install and use
 
 See **[INSTALL_SERVICE.md](INSTALL_SERVICE.md)**. Short version: install
-Python 3.9+ with "Add Python to PATH" ticked, unzip the release into a
+Python 3.14+ with "Add Python to PATH" ticked, unzip the release into a
 folder, double-click `Start_Dashboard.bat`, leave the black window open.
 
 ## For developers
 
-Requirements: Python 3.9+. Node 18+ for the JavaScript tests only.
+Requirements: Python 3.14+. Node 18+ for the JavaScript tests only.
 
 ```bash
 git clone <this repo>
