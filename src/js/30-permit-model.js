@@ -213,9 +213,8 @@ function zonTrack(p){
   return categorizeStatus(p.zon_status);
 }
 function permitCategories(p){
-  if (p.ready && CONFIG.READY_OVERRIDES_TRACKS) return [CAT_READY];
+  if (p.ready) return [CAT_READY];
   var cats = [];
-  if (p.ready) cats.push(CAT_READY);
   var pc = planTrack(p)[0];
   var zc = zonTrack(p)[0];
   if (pc && cats.indexOf(pc) < 0) cats.push(pc);

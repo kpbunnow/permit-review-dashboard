@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.10
+
+- Remove the partially implemented READY_OVERRIDES_TRACKS option. Permit Issuance consistently supersedes underlying review categories in summaries, filters and metrics.
+
 ## 5.9
 
 - Validate saved filter preferences and discard invalid storage so a successful report can always load.
