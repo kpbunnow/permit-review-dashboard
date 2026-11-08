@@ -76,3 +76,29 @@ test("holidays still come off, including one on the final day", () => {
   assert.equal(D.daysBetween(at(2026, 11, 23), at(2026, 11, 26, 15)), 2);  // Tue, Wed (Thu closed)
   assert.equal(D.daysBetween(at(2026, 11, 23), at(2026, 11, 30, 15)), 3);  // Tue, Wed, Mon
 });
+
+test("workflow ranking preserves same-day times on either review track", () => {
+  for (const prefix of ['PlanReview', 'ZoningReview']) {
+    for (const reverse of [false, true]) {
+      const rows = [
+        { [prefix + '_STATUS']: 'Revision Received', [prefix + '_STATUS_DATE']: '2026-11-06T09:00:00' },
+        { [prefix + '_STATUS']: 'Approved', [prefix + '_STATUS_DATE']: '2026-11-06T15:00:00' }
+      ];
+      if (reverse) rows.reverse();
+      const p = D.makePermit('TEST-TIME');
+      rows.forEach(row => D.mergeRow(p, row));
+      const track = prefix === 'PlanReview' ? 'plan' : 'zon';
+      assert.equal(p[track + '_status'], 'Approved');
+      assert.equal(p[track + '_status_date'].getHours(), 0);
+    }
+  }
+});
+
+test("workflow time validates components and preserves DST wall clocks and offsets", () => {
+  assert.equal(D.workflowTime('2026-03-08T03:00:00') - D.workflowTime('2026-03-08T01:00:00'), 7200000);
+  assert.equal(D.workflowTime('2026-11-01T01:30:00-06:00') - D.workflowTime('2026-11-01T01:30:00-05:00'), 3600000);
+  assert.equal(D.workflowTime('2026-01-01T01:00:00+01:00'), D.workflowTime('2026-01-01T00:00:00Z'));
+  assert.ok(D.workflowTime('2026-01-02') > D.workflowTime('2026-01-01T23:59:59.9999999'));
+  assert.equal(D.workflowTime('1/2/2026'), D.workflowTime('2026-01-02'));
+  for (const bad of ['', 'bad', '2026-02-31T12:00:00', '2026-01-01T25:00:00', '2026-01-01T12:60:00', '2026-01-01T12:00:00+99:00']) assert.equal(D.workflowTime(bad), null);
+});

@@ -19,7 +19,7 @@ const HTML_PATH = path.join(__dirname, "..", "..", "Permit_Review_Dashboard.html
 const TAIL = "})();";
 
 const EXPORTS = [
-  "clean", "collapse", "esc", "parseDate", "weekdaysBetween", "cityHolidays",
+  "clean", "collapse", "esc", "parseDate", "workflowTime", "weekdaysBetween", "cityHolidays",
   "daysBetween", "calendarDaysBetween", "dayStart", "fmtAddress", "celebrationFor", "fmtPhone", "phoneDigits",
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
