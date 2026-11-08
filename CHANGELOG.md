@@ -1,5 +1,9 @@
 # Changelog
 
+## Development checks
+
+- Add isolated Chromium regressions for loading, filters, saved preferences, refresh, search, metrics, file fallback and competing loads. CI artifacts wait for browser and unit checks.
+
 ## 5.10
 
 - Remove the partially implemented READY_OVERRIDES_TRACKS option. Permit Issuance consistently supersedes underlying review categories in summaries, filters and metrics.

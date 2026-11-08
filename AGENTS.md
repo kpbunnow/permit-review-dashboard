@@ -46,7 +46,11 @@ Build the staff deployment zip (not needed for normal tasks):
 python tools/make_release.py                     # -> dist/PermitDashboard_v<VERSION>.zip
 ```
 
-There is no `package.json` and no `requirements.txt` on purpose.
+There is no runtime `package.json` or `requirements.txt` on purpose.
+Browser regressions use development-only Playwright in `.browser-tools/`;
+see README. Run `node tools/browser_smoke.cjs` after DOM or event changes,
+with the documented NODE_PATH and browser installation. No bundler or npm
+build step may be added to the staff runtime.
 
 ## What you can and cannot verify in a sandbox
 
