@@ -157,3 +157,7 @@ handler answers only `localhost`, `127.0.0.1` and `[::1]`
 Not covered by automated tests: rendering/DOM behaviour, the real SSRS
 fetch, `.bat` files, Outlook and Accela integration. Those need a manual
 check on a city Windows machine.
+
+### Final workflow stage
+
+Permit Issuance always takes priority over underlying review categories in summaries, filters and metrics. The former `READY_OVERRIDES_TRACKS` option was removed in 5.10 because its false value only affected summary counting. Staff using the default retain the same behavior.

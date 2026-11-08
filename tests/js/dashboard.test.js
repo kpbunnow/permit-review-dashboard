@@ -248,3 +248,14 @@ test('saved filters reject invalid review types and normalize untrusted arrays',
   assert.deepEqual(JSON.parse(JSON.stringify(normalized)), {rt:'zon',cats:[],needSubs:[],revs:['Alex','Pat']});
   assert.equal(D.sameFilters({rt:'plan',revs:['B','A']}, {rt:'plan',cats:[],revs:['A','B'],needSubs:[]}), true);
 });
+
+test('Permit Issuance always supersedes underlying review categories', () => {
+  const p = D.makePermit('TEST-READY');
+  D.mergeRow(p, {ACTIVE_WORKFLOW:'Permit Issuance',PlanReview_STATUS:'Revision Received',ZoningReview_STATUS:'Approved'});
+  const f = D.recordFilterState(p);
+  assert.equal(D.permitCategories(p).length, 1);
+  assert.equal(D.permitCategories(p)[0], f.planCatFilter);
+  assert.equal(f.planCatFilter, f.zonCatFilter);
+  assert.equal(f.planSubFilter, '');
+  assert.equal(Object.hasOwn(D.CONFIG, 'READY_OVERRIDES_TRACKS'), false);
+});
