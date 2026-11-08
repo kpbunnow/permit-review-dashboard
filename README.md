@@ -56,8 +56,9 @@ Build the zip you hand to staff:
 python tools/make_release.py     # -> dist/PermitDashboard_v<VERSION>.zip
 ```
 
-CI builds the same zip on every push to `main` (Actions → latest run →
-Artifacts).
+CI builds the same zip only after a push to `main` passes both the unit
+matrix and browser checks (Actions → that main run → Artifacts). See
+[release acceptance](docs/RELEASE_ACCEPTANCE.md) before distributing it.
 
 ## Repository layout
 

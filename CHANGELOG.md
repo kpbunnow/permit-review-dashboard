@@ -14,8 +14,9 @@
 - Show source, successful load time, skipped rows, unknown statuses and inactive-only exclusions. Exclude inactive-only sign records from lists and metrics as well.
 - Extend browser regressions for recovery, schema checks, inactive signs and rendering rollback.
 
-## Development checks
+## Development and release checks
 
+- Check pushes to both supported branches; build staff artifacts only from successful main pushes. Verify the ZIP contains only runtime files and correct Windows line endings. Document Windows acceptance and rollback.
 - Add isolated Chromium regressions for loading, filters, saved preferences, refresh, search, metrics, file fallback and competing loads. CI artifacts wait for browser and unit checks.
 
 ## 5.10

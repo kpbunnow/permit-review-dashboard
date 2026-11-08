@@ -252,3 +252,20 @@ report access to anyone who could reach the port. Shared hosting needs, at
 minimum, caller authentication, a check that the caller is entitled to the
 report, and a decision about whose credentials the fetch uses — a piece of work
 in its own right, not a configuration change.
+
+
+## Data freshness, recovery and support
+
+The page identifies when data was last loaded and whether it came from the
+report server or a downloaded file. Refresh keeps your current filters. If a
+refresh fails, the last successful data stays visible with a stale-data notice;
+use Refresh data to retry, or expand Load error and recovery to load a file.
+An empty active-workflow report is a valid result. Unknown statuses appear in
+Other, while inactive-only permits are excluded with their count shown.
+
+Metrics describe all active permits in the selected review type, including
+those hidden by search/status/reviewer filters. Empty search results offer a
+Reset filters action. Support details shows the version, load step and counts
+without permit/contact information; it also offers Clear saved view. In a
+recovery dialog, Tab stays inside, and Escape returns to the last successful
+view when one exists. Contact and metric panels support Escape as well.
