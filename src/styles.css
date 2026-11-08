@@ -132,6 +132,10 @@
   }
   .load-notice { padding:12px; border-left:4px solid var(--alert-bd); background:var(--alert-bg); color:var(--alert-ink); }
   #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
+  #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+  #supportDetails { margin:24px 0; }
+  summary { cursor:pointer; }
+  .empty-state { padding:24px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
   }
@@ -417,6 +421,7 @@
   }
   .pid-wrap:hover .pid-menu,
   .pid-wrap:focus-within .pid-menu { opacity:1; pointer-events:auto; transform:translateY(0); }
+  .pid-wrap.menu-dismissed .pid-menu { visibility:hidden; pointer-events:none; }
   .pid-menu button, .pid-menu a {
     display:block; width:100%; text-align:left;
     background:none; border:none; cursor:pointer;

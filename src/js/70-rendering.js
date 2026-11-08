@@ -404,10 +404,10 @@ function renderPermitIdLink(p){
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
         '</a>'
-      : '<span class="pid pid-nolink" title="No Accela link available for this record">' +
+      : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
-    '<span class="pid-menu" role="menu">' +
-      '<button type="button" class="pid-copy" role="menuitem">Copy Permit Number</button>' +
+    '<span class="pid-menu">' +
+      '<button type="button" class="pid-copy">Copy Permit Number</button>' +
       '<span class="pid-menu-note">Clicking the permit number also copies it. ' +
         'If Accela says "Access is denied", paste it into Accela\'s search.</span>' +
     '</span>' +
@@ -418,11 +418,12 @@ function renderPermitIdLink(p){
 function renderContactBubble(p, contacts, designers){
   var contactPanel = renderContactPanel(p, contacts, designers);
   var contactCount = contacts.length + designers.length;
+  var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
-      '<button class="cbtn" type="button" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
+      '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
         'Contact (' + contactCount + ') ▾' +
       '</button>' +
-      '<div class="cpanel hidden" role="region" aria-label="Contact information">' +
+      '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
         contactPanel +
         '<button class="emailsel" type="button">Generate Template</button>' +
       '</div>' +
