@@ -114,6 +114,21 @@ Key domain rules (all in `CONFIG` or near the top of the script):
 Per-user state (theme, saved filters, email mode, Accela module) lives in
 `localStorage`, always wrapped in `try/catch`.
 
+## Desktop app
+
+Staff normally open the dashboard from a desktop shortcut rather than a
+console window. `Install_Dashboard.bat` installs per user and creates the
+shortcut; the shortcut runs `Permit_Dashboard.pyw` under `pythonw` (no console),
+which hands over to `launch_app.py` in the current `versions/<number>/` folder.
+That launcher checks an optional shared update folder, runs the server in its
+own process, opens an Edge (or Chrome) app window with a private profile, waits
+for the window to close, and stops the server. Releases are copied whole into
+their own folders, so an update cannot leave a half-replaced install and a
+rollback is one file (`latest.txt`) on the share. Full detail, the layout on
+disk and the support notes are in [DESKTOP_APP.md](DESKTOP_APP.md). The
+console launchers (`Start_Dashboard.*`, `Run_Service.*`) are unchanged and
+still supported.
+
 ## Security model
 
 The proxy has no authentication. That is safe only because it binds to

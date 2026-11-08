@@ -32,6 +32,12 @@ paths out of this record and its attachments.
 | Clipboard copies the intended test value | NOT RUN | |
 | Outlook opens the intended draft; no message sent | NOT RUN | |
 | Task Scheduler service mode and logs (if used) | NOT RUN | |
+| Desktop app: installer needs no admin rights; desktop and Start menu shortcuts appear | NOT RUN | |
+| Desktop app: own window, no command window at any time (including Refresh) | NOT RUN | |
+| Desktop app: saved filters/theme persist; closing the window ends the program | NOT RUN | |
+| Desktop app: second click opens another window on the same program | NOT RUN | |
+| Desktop app: update from the shared folder, offline fallback, rollback | NOT RUN | |
+| Desktop app: Edge-missing fallback; city policy allows the launcher | NOT RUN | |
 | Rollback to the previous accepted ZIP | NOT RUN | |
 
 - Outstanding failures or unverified integrations:

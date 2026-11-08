@@ -203,7 +203,10 @@ class RuntimeFilesTests(unittest.TestCase):
     def test_runtime_files_present(self):
         for name in ("serve_dashboard.py", "Permit_Review_Dashboard.html",
                      "Start_Dashboard.bat", "Start_Dashboard.ps1",
-                     "Run_Service.bat", "Run_Service.ps1",
+                     "Run_Service.bat", "Run_Service.ps1", "launch_app.py",
+                     "install_dashboard.py", "Install_Dashboard.bat",
+                     "Permit_Dashboard.pyw", "PermitDashboard.ico",
+                     "launcher_settings.ini",
                      "INSTALL_SERVICE.md"):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, name)), name)
 

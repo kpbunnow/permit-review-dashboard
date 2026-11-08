@@ -22,7 +22,9 @@ class ReleaseTests(unittest.TestCase):
         expected = {
             "Start_Dashboard.bat", "Start_Dashboard.ps1",
             "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py",
-            "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md",
+            "launch_app.py", "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md",
+            "launcher_settings.ini", "Install_Dashboard.bat", "install_dashboard.py",
+            "Permit_Dashboard.pyw", "PermitDashboard.ico", "RELEASE_FILES.txt",
         }
         with zipfile.ZipFile(artifact) as archive:
             self.assertEqual(set(archive.namelist()),
@@ -31,9 +33,18 @@ class ReleaseTests(unittest.TestCase):
             for name in expected:
                 data = archive.read("PermitDashboard/" + name)
                 self.assertTrue(data, name)
-                if name.endswith((".bat", ".ps1")):
+                if name.endswith((".bat", ".ps1", ".ini")):
                     self.assertIn(b"\r\n", data)
                     self.assertEqual(data.count(b"\n"), data.count(b"\r\n"), name)
+            # The manifest lists exactly the files an update copies, all present in the zip.
+            listed = [line.strip() for line in
+                      archive.read("PermitDashboard/RELEASE_FILES.txt").decode().splitlines()
+                      if line.strip() and not line.startswith("#")]
+            self.assertEqual(set(listed), {"Start_Dashboard.bat", "Start_Dashboard.ps1",
+                "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py", "launch_app.py",
+                "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md", "launcher_settings.ini"})
+            for name in listed:
+                self.assertIn("PermitDashboard/" + name, archive.namelist())
 
 
 if __name__ == "__main__":

@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.15"
+VERSION = "5.16"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -166,6 +166,34 @@ LOG_BACKUP_COUNT = 5                # keep 5 rotated files (~10 MB total)
 
 log = logging.getLogger("permit_dashboard")
 
+# The dashboard page sends a tiny request to /ping every few seconds while it
+# is open. The desktop launcher uses it only as a FALLBACK way to notice that
+# the window has gone (when it cannot watch the browser process itself); see
+# launch_app.py. Nothing about the report is involved.
+_last_ping = time.monotonic()
+_ping_count = 0
+
+
+def note_ping():
+    """A page heartbeat arrived."""
+    global _last_ping, _ping_count
+    _last_ping = time.monotonic()
+    _ping_count += 1
+
+
+def reset_ping_clock():
+    """Start the 'time since last ping' clock now, without counting a ping."""
+    global _last_ping
+    _last_ping = time.monotonic()
+
+
+def ping_count():
+    return _ping_count
+
+
+def seconds_since_ping():
+    return time.monotonic() - _last_ping
+
 
 # ----------------------------------------------------------------------------
 # Error type
@@ -265,6 +293,14 @@ def _hint_for_code(code):
     return ""
 
 
+# When the dashboard runs as a desktop app there is no console window at all
+# (see launch_app.py). A child console program started from such a process
+# gets a NEW visible console window - one black flash per Refresh - unless it
+# is started with CREATE_NO_WINDOW. Harmless when a console already exists,
+# and 0 (no flag) on every other platform.
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
 def _run_powershell_fetch():
     """Invoke PowerShell once and return raw bytes, or raise SSRSError."""
     env = os.environ.copy()
@@ -283,6 +319,7 @@ def _run_powershell_fetch():
             capture_output=True,
             timeout=SSRS_TIMEOUT + 30,
             env=env,
+            creationflags=_NO_WINDOW,
         )
     except FileNotFoundError:
         raise SSRSError(
@@ -489,6 +526,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             # Lets you confirm from any browser which build is deployed.
             self._send_bytes(200, "text/plain; charset=utf-8",
                              VERSION.encode("utf-8"))
+        elif path == "/ping":
+            note_ping()
+            self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
         else:
             self.send_error(404, "Not found")
 
@@ -498,7 +538,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         path = self.path.split("?", 1)[0]
         if path in (PROXY_PATH, "/", "", "/" + DASHBOARD_FILENAME,
-                    "/health", "/version"):
+                    "/health", "/version", "/ping"):
             self.send_response(200)
             self.end_headers()
         else:
@@ -550,6 +590,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
 
     # Route handler log lines through our rotating file logger.
     def log_message(self, fmt, *args):
+        # The page pings every few seconds; that would drown the real entries.
+        if args and isinstance(args[0], str) and args[0].split(" ")[1:2] == ["/ping"]:
+            return
         log.info("%s - %s", self.address_string(), fmt % args)
 
 
@@ -565,7 +608,12 @@ class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
     which is a far better answer than a connection that hangs.
     """
 
-    allow_reuse_address = True
+    # SO_REUSEADDR means "I may restart straight after stopping" on Linux, but
+    # on Windows it ALSO lets a second program bind a port that another is
+    # already listening on: a second copy would start serving on the same
+    # port instead of failing with "already running". Windows servers do not
+    # need the flag to restart, so it is simply not set there.
+    allow_reuse_address = sys.platform != "win32"
     daemon_threads = True
 
     _BUSY_BODY = b"The dashboard server is busy. Wait a moment and try again.\r\n"
@@ -632,7 +680,9 @@ def setup_logging(to_console):
                             datefmt="%Y-%m-%d %H:%M:%S")
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    log_dir = os.path.join(script_dir, LOG_DIR)
+    # PERMIT_DASH_LOG_DIR lets the desktop app keep one log folder that
+    # survives updates; otherwise logs sit next to this script as before.
+    log_dir = os.environ.get("PERMIT_DASH_LOG_DIR") or os.path.join(script_dir, LOG_DIR)
     try:
         os.makedirs(log_dir, exist_ok=True)
         fileh = logging.handlers.RotatingFileHandler(
@@ -676,7 +726,7 @@ def _diagnostic_powershell():
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
              "[Console]::Out.Write($PSVersionTable.PSVersion.ToString())"],
-            capture_output=True, timeout=10,
+            capture_output=True, timeout=10, creationflags=_NO_WINDOW,
         )
         version = result.stdout.decode("ascii", errors="replace").strip()
         if result.returncode or not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,10}){1,3}", version):
@@ -768,6 +818,15 @@ def run_diagnostics(skip_ssrs=False, output=None):
     return {"pass": 0, "fail": 1, "incomplete": 2}[report["result"]]
 
 
+def create_server():
+    """Bind the dashboard server on loopback; raises OSError if the port is taken.
+
+    main() and the desktop launcher (launch_app.py) both build the server here,
+    so the one place that names the bind address and handler stays this file.
+    """
+    return ThreadingHTTPServer((BIND_HOST, PORT), DashboardHandler)
+
+
 def _url_for(host):
     return "http://%s/" % host if PORT == 80 else "http://%s:%d/" % (host, PORT)
 
@@ -817,7 +876,7 @@ def main():
         sys.exit(1)
 
     try:
-        server = ThreadingHTTPServer((BIND_HOST, PORT), DashboardHandler)
+        server = create_server()
     except PermissionError:
         msg = ("Could not bind to port %d - Windows refused permission. "
                "Ports below 1024 need Administrator; %d should not. "
