@@ -36,7 +36,7 @@ function renderAll(data){
   });
   var metaEl = document.getElementById("genTimeMeta");
   var moduleNote = metaEl.getAttribute("data-module-note");
-  metaEl.textContent = "Generated " + genTime + " CT \u00b7 " +
+  metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 

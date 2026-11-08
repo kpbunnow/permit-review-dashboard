@@ -46,7 +46,7 @@ function apply(opts){
     var ok = true;
     if (rt === "plan" && !hp) ok = false;
     if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
-    if (rt === "sign" && !sg) ok = false;
+    if (rt === "sign" && (!sg || !hz)) ok = false;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
     var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";

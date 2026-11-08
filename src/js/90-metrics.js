@@ -34,7 +34,7 @@ function inReviewType(r, rt){
   var sg = r.getAttribute("data-sign")    === "1";
   if (rt === "plan") return hp;
   if (rt === "zon")  return hz && !sg;      // ZON records sit under Sign Review
-  if (rt === "sign") return sg;
+  if (rt === "sign") return sg && hz;
   return true;
 }
 

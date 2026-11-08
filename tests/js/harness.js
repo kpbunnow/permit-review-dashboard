@@ -79,13 +79,18 @@ function parseXml(text) {
       attributes.push({ name: a[1], value: decodeEntities(a[2] !== undefined ? a[2] : a[3]) });
     }
     if (!stack.length) roots++;
-    elements.push({ localName: name, attributes });
+    elements.push({ localName: name, attributes,
+      getAttribute: key => (attributes.find(a => a.name === key) || {}).value || null,
+      hasAttribute: key => attributes.some(a => a.name === key) });
     if (!selfClose) stack.push(name);
   }
   if (!broken && /</.test(text.slice(last))) broken = true;
   if (stack.length || roots !== 1) broken = true;
   const byName = (n) => elements.filter((e) => e.localName === n);
   return {
+    documentElement: elements.length ? Object.assign(elements[0], {
+      namespaceURI: elements[0].getAttribute('xmlns') || null
+    }) : null,
     querySelector: (sel) => (sel === "parsererror" && broken ? { textContent: "XML parse error" } : null),
     getElementsByTagNameNS: (ns, n) => byName(n),
     getElementsByTagName: (n) => byName(n),

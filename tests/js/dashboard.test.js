@@ -171,11 +171,11 @@ test("inactive track is ignored; the other track decides", () => {
   assert.deepEqual([...D.permitCategories(p)], ["Needs Review"]);
 });
 
-test("CHARACTERIZATION: permit whose only track is inactive falls back to In Line", () => {
-  // Current behaviour, possibly unintended - see docs/BACKLOG.md.
+test("inactive-only permits have no active summary category", () => {
+  // Match active-list exclusion; never count withdrawn work as in line.
   const p = D.makePermit("B-3");
   D.mergeRow(p, { RECORD_ID: "B-3", PlanReview_STATUS: "Withdrawn" });
-  assert.deepEqual([...D.permitCategories(p)], ["In Line For Initial Review"]);
+  assert.deepEqual([...D.permitCategories(p)], []);
 });
 
 test("Accela V360 URL slug", () => {

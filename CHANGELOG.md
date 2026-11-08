@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.11
+
+- Keep the last successful data visible on failed refresh, with an explicit stale-data notice and recovery actions. Restore the previous view after a rendering error.
+- Distinguish download, XML, file-read and display failures; recognize correctly identified empty reports and reject incorrect report schemas.
+- Show source, successful load time, skipped rows, unknown statuses and inactive-only exclusions. Exclude inactive-only sign records from lists and metrics as well.
+- Extend browser regressions for recovery, schema checks, inactive signs and rendering rollback.
+
 ## Development checks
 
 - Add isolated Chromium regressions for loading, filters, saved preferences, refresh, search, metrics, file fallback and competing loads. CI artifacts wait for browser and unit checks.

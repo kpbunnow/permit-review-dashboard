@@ -44,6 +44,8 @@
     <div id="statusActions" class="actions hidden">
       <button id="retryBtn" type="button">Try automatic fetch again</button>
       <button id="helpBtn" type="button" class="secondary">Why is this failing?</button>
+      <button id="clearPreferencesBtn" type="button" class="secondary">Clear saved preferences</button>
+      <button id="returnToDataBtn" type="button" class="secondary hidden">Return to last successful data</button>
     </div>
   </div>
 </div>
@@ -111,6 +113,13 @@
 </div>
 
 <main id="main-content">
+  <p id="dataHealth" class="meta" role="status"></p>
+  <p id="loadNotice" class="load-notice hidden" role="status"></p>
+  <details id="loadFailure" class="hidden">
+    <summary>Load error and recovery</summary>
+    <pre id="loadFailureText"></pre>
+    <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
+  </details>
   <div class="searchrow">
     <label for="q" class="hidden">Search permits</label>
     <input id="q" class="search" type="text"

@@ -2,7 +2,20 @@
 // STATUS OVERLAY
 // ============================================================================
 
-function showStatusError(err){
+function showStatusError(err, forceOverlay){
+  _lastLoadError = err;
+  var stage = (err && err.stage) || "fetch";
+  var titles = { fetch: "Could not download the report", parse: "Could not read the report data",
+    file: "Could not read the selected file", render: "Could not display the report" };
+  if (_lastGoodData && !forceOverlay) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent =
+      (titles[stage] || "Could not load the report") + ". Showing the last successful load; data may be stale. Retry with Refresh data, or open recovery below to load a file.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    document.getElementById("loadFailure").classList.remove("hidden");
+    document.getElementById("loadFailureText").textContent = err.message || String(err);
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
@@ -10,11 +23,15 @@ function showStatusError(err){
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
   overlay.classList.remove("hidden");
-  title.innerHTML = "Could not load permit data automatically";
-  msg.innerHTML =
-    "The dashboard couldn't get the report through the local server. " +
-    "You can still load the data yourself using the two steps below \u2014 " +
-    "everything in the dashboard works exactly the same afterward.";
+  document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
+  title.textContent = titles[stage] || "Could not load the report";
+  msg.textContent = stage === "render"
+    ? "The report was received, but the page could not display it. Clear saved preferences below and retry. If it continues, report the version and failing step from Support details."
+    : stage === "parse"
+      ? "The file or response was not a recognized active workflow report. Download a fresh XML report and load it below."
+      : stage === "file"
+        ? "Check that the file is available, then choose or drop it again."
+        : "Check your city network or VPN connection and retry. You can also download the report and load the XML file below.";
   errBox.textContent = (err && err.message) ? err.message : String(err);
   errBox.classList.remove("hidden");
   actions.classList.remove("hidden");
@@ -22,6 +39,12 @@ function showStatusError(err){
 }
 
 function showStatusLoading(customMsg){
+  if (_lastGoodData) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent = "Refreshing report data; showing the last successful load until it is ready.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
