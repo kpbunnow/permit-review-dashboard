@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.8
+
+- Preserve workflow timestamps when selecting duplicate report rows; calendar ages still ignore time of day.
+
 Version numbers match `VERSION` in `serve_dashboard.py` (visible at
 `http://localhost:8765/version`).
 

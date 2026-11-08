@@ -82,10 +82,10 @@ function takeFirst(p, attr, value){
 // earlier one; then the fuller row; then the text itself. The last two are
 // arbitrary but total, which is the point: the winner cannot depend on the
 // order the rows happened to arrive in.
-function trackRank(date, status, reviewer, comments){
+function trackRank(date, status, reviewer, comments, timestamp){
   return {
     hasDate: date ? 1 : 0,
-    time: date ? date.getTime() : 0,
+    time: timestamp !== null ? timestamp : (date ? date.getTime() : 0),
     filled: (status ? 1 : 0) + (reviewer ? 1 : 0) + (comments ? 1 : 0),
     text: (status || "") + "\u0000" + (reviewer || "") + "\u0000" + (comments || "")
   };
@@ -111,8 +111,8 @@ function betterRank(cand, cur){
 // a permit in a different bucket on a different day. Choose the
 // authoritative row instead and take status, reviewer, date and comments
 // from it together.
-function adoptTrack(p, prefix, status, reviewer, date, comments){
-  var rank = trackRank(date, status, reviewer, comments);
+function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
+  var rank = trackRank(date, status, reviewer, comments, workflowTime(rawDate));
   var key = "_" + prefix + "_rank";
   if (!betterRank(rank, p[key])) return;
   p[key] = rank;
@@ -171,7 +171,7 @@ function mergeRow(p, row){
   var planColPresent = ("PlanReview_STATUS" in row) || ("PlanReview_ACTION_BY_NAME_FML" in row);
   if (pStatus || pRev || pComm) {
     p.has_plan = true;
-    adoptTrack(p, "plan", pStatus, pRev, pDate, pComm);
+    adoptTrack(p, "plan", pStatus, pRev, pDate, pComm, cellVal(row, "PlanReview_STATUS_DATE"));
   } else if (planColPresent) {
     p.has_plan = true;
   }
@@ -184,7 +184,7 @@ function mergeRow(p, row){
   var zonColPresent = ("ZoningReview_STATUS" in row) || ("ZoningReview_ACTION_BY_NAME_FML" in row);
   if (zStatus || zRev || zComm) {
     p.has_zon = true;
-    adoptTrack(p, "zon", zStatus, zRev, zDate, zComm);
+    adoptTrack(p, "zon", zStatus, zRev, zDate, zComm, cellVal(row, "ZoningReview_STATUS_DATE"));
   } else if (zonColPresent) {
     p.has_zon = true;
   }

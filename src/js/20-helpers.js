@@ -35,6 +35,31 @@ function parseDate(s){
   return null;
 }
 
+// Ranking workflow snapshots needs the time that calendar ages deliberately
+// discard. Unzoned SSRS values are compared as wall-clock values using UTC
+// components, so the browser's zone and DST gaps cannot reorder them. Explicit
+// offsets are honored; do not mix zoned and unzoned timestamps in one report.
+function workflowTime(raw){
+  var s = clean(raw);
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})?)?$/i);
+  if (!m) {
+    var date = parseDate(s);
+    return date && /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(s)
+      ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) : null;
+  }
+  if (!buildDate(+m[1], +m[2], +m[3])) return null;
+  var h = +(m[4] || 0), min = +(m[5] || 0), sec = +(m[6] || 0);
+  if (h > 23 || min > 59 || sec > 59) return null;
+  var offset = 0;
+  if (m[8] && m[8].toUpperCase() !== "Z") {
+    var oh = +m[8].slice(1, 3), om = +m[8].slice(4, 6);
+    if (oh > 23 || om > 59) return null;
+    offset = (oh * 60 + om) * (m[8].charAt(0) === "+" ? 1 : -1);
+  }
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], h, min, sec) +
+    Math.floor(+(m[7] || 0) * 1000) - offset * 60000;
+}
+
 // Build a local-time Date, but only if the components survive the round
 // trip. JavaScript rolls out-of-range values over silently - new Date(2026,
 // 1, 31) is March 3 - so an impossible value like "2026-02-31" would
