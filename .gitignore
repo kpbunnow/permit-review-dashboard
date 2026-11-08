@@ -1,6 +1,7 @@
 # --- Runtime output ----------------------------------------------------
 logs/
 *.log
+support*.json
 
 # --- Report data: may contain contractor names, phones, emails ---------
 # Never commit a real SSRS export. Use synthetic fixtures under tests/.

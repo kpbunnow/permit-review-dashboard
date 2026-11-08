@@ -26,6 +26,9 @@ head before merging; the implementation PRs followed this process.
 These steps require an authorized staff account and city network/VPN. Automated
 tests mock upstream requests and cannot establish real integration behavior.
 Record the release version, date, tester and result below for each deployment.
+Use [ACCEPTANCE_RECORD_TEMPLATE.md](ACCEPTANCE_RECORD_TEMPLATE.md) to record
+each integration separately. Run the release's `--diagnose` command and retain
+its privacy-safe output locally with that record; do not commit staff reports.
 
 1. Download the main push's staff deployment artifact and extract it into a
    fresh user-writable directory. Keep the seven files together.
@@ -56,7 +59,20 @@ Record the release version, date, tester and result below for each deployment.
 
 | Version | Date | Tester | Windows/SSRS | Accela/Outlook/clipboard | Result |
 |---|---|---|---|---|---|
-| 5.13 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
+| 5.14 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
+
+## Making main the default branch
+
+The connected GitHub tools expose repository reads and PR/commit writes, but
+no repository-settings update capability. The default remains the synchronized
+`claude/nifty-cerf-lidff2` branch; CI continues to cover it and main.
+
+A repository administrator can complete the setting change at GitHub:
+Settings → General → Default branch → switch to `main` → confirm the change.
+Keep the existing branch while existing links/checkouts are in use. Changing
+the default does not move existing local checkouts; use `git switch main` for
+those. Confirm a fresh clone selects main and that main CI/artifacts remain
+green. No new credentials are needed in this application.
 
 ## Rollback
 
