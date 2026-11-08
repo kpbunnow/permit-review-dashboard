@@ -107,6 +107,7 @@ async function main() {
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
       assert.match(await p.locator('#loadNotice').innerText(), /stale/);
+      assert.equal(await p.locator('#refreshBtn').evaluate(el => el === document.activeElement), true);
       assert.equal(await p.locator('#statusOverlay').isVisible(), false);
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:xml}));
       await p.locator('#refreshBtn').click();
@@ -192,6 +193,21 @@ async function main() {
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#statusOverlay').isVisible(), false);
       assert.equal(await p.locator('#openRecoveryBtn').evaluate(el => el === document.activeElement), true);
+      await p.locator('#openRecoveryBtn').click();
+      await p.locator('#fileInput').setInputFiles({name:'recovered.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
+      await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#q').evaluate(el => el === document.activeElement), true);
+    });
+
+    await scenario("parse recovery help diagnoses report content instead of the network", async p => {
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'text/html',body:'<html>Sign in</html>'}));
+      await p.goto(origin); await p.waitForSelector('#statusActions:not(.hidden)');
+      await p.locator('#helpBtn').click();
+      assert.match(await p.locator('#statusMsg').innerText(), /contents were not a recognized/);
+      assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+      await p.locator('#statusSupport summary').click();
+      assert.match(await p.locator('#errorSupportSummary').innerText(), /failed at parse/);
     });
   } finally {
     if (browser) await browser.close();

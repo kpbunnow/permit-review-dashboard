@@ -10,7 +10,7 @@ No real reports or credentials were used in development or committed.
 | Same-day workflow ordering | [PR 7](https://github.com/kpbunnow/permit-review-dashboard/pull/7), v5.8: rank by validated workflow timestamps separately from calendar-day ages; both tracks, row order, offsets and DST covered. |
 | Invalid saved preferences | [PR 8](https://github.com/kpbunnow/permit-review-dashboard/pull/8), v5.9: allowlist review types, normalize arrays, discard invalid storage; browser recovery verified. |
 | Ready-category consistency | [PR 9](https://github.com/kpbunnow/permit-review-dashboard/pull/9), v5.10: remove the partially implemented override flag; Permit Issuance consistently takes precedence. |
-| Browser regression coverage | [PR 10](https://github.com/kpbunnow/permit-review-dashboard/pull/10): isolated development-only Playwright job, synthetic report interception and release dependency. Subsequent PRs expand it to eleven scenarios. |
+| Browser regression coverage | [PR 10](https://github.com/kpbunnow/permit-review-dashboard/pull/10): isolated development-only Playwright job, synthetic report interception and release dependency. Subsequent PRs expand it to twelve scenarios. |
 | Data trust and recovery | [PR 11](https://github.com/kpbunnow/permit-review-dashboard/pull/11), v5.11: keep last-good data on failure, restore after render errors, separate failure stages, identify empty/wrong-schema reports, show source/load time and quality counts. |
 | Inactive-only records | PR 11: consistently exclude them from active lists and metrics, including signs; show their count; update the old characterization and backlog. |
 | Empty results and metrics scope | [PR 12](https://github.com/kpbunnow/permit-review-dashboard/pull/12), v5.12: visible guidance and reset; explicitly explain that metrics ignore list filters. |
@@ -21,7 +21,7 @@ No real reports or credentials were used in development or committed.
 ## Verification
 
 The completed suite includes 69 JavaScript tests, 58 Python tests (five
-Windows/PowerShell-dependent tests skip in this Linux environment), eleven
+Windows/PowerShell-dependent tests skip in this Linux environment), twelve
 Chromium scenarios, syntax/lint/build checks and a seven-file staff ZIP check.
 CI validates Python 3.14 on Windows and Ubuntu and Node 22. Local development
 used Python 3.12 and Node 24; target-platform CI results are the release gate.
@@ -44,7 +44,10 @@ PCs. No city report endpoint was contacted.
 
 GitHub branch-protection metadata was inaccessible to the integration, and
 GitHub reported a plan restriction on private-repository rulesets. No protection
-settings were changed or bypassed. Every implementation PR is merged only
+settings were changed or bypassed. Follow-up recovery verification in v5.13 covers visible focus after refresh/file
+recovery and help that matches the failing load step.
+
+Every implementation PR is merged only
 after its checks pass. Main remains the release branch; the existing default
 branch is supported rather than changing repository settings through an
 unavailable administration capability.
