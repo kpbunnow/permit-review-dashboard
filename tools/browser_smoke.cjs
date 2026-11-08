@@ -1,0 +1,106 @@
+// Development-only browser regressions. Never contacts SSRS or city systems.
+// Install Playwright separately; see README. Kept outside tests/ so Node's
+// dependency-free unit runner does not discover it.
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const http = require("node:http");
+const { chromium } = require("playwright");
+const root = path.join(__dirname, "..");
+const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xml"), "utf8");
+const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
+const count = async (page, n) => {
+  await page.waitForFunction(n => document.querySelectorAll(".rec:not(.hidden)").length === n, n);
+  assert.equal(await page.locator(".rec:not(.hidden)").count(), n);
+};
+
+async function main() {
+  const server = http.createServer((req, res) => {
+    res.setHeader("Content-Type", req.url === "/version" ? "text/plain" : "text/html");
+    res.end(req.url === "/version" ? "test" : fs.readFileSync(path.join(root, "Permit_Review_Dashboard.html")));
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  let browser;
+  try {
+    browser = await chromium.launch({headless: true,
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
+    async function scenario(name, run) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", err => errors.push(err.message));
+      await page.route("**/ssrs.xml", route => route.fulfill({contentType:"application/xml",body:xml}));
+      try {
+        await run(page);
+        assert.deepEqual(errors, []);
+        console.log("PASS " + name);
+      } finally { await context.close(); }
+    }
+
+    await scenario("load, review types, search and highlighting", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#q').fill('Garage'); await count(p, 1);
+      await p.waitForSelector('mark');
+      assert.match(await p.locator('mark').first().innerText(), /garage/i);
+      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
+      await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 1);
+      assert.match(await p.locator('.rec:not(.hidden)').innerText(), /ZON-TEST/);
+    });
+
+    await scenario("category, subcategory, reviewer, saved view and refresh", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('.f-cat[value="Needs Review"]').locator('..').click(); await count(p, 1);
+      await p.locator('.f-needsub').first().locator('..').click();
+      await p.locator('.f-rev[value="Pat Reviewer"]').locator('..').click();
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 1);
+      assert.equal(await p.locator('.f-needsub').first().isChecked(), true);
+      await p.reload(); await count(p, 1);
+      assert.equal(await p.locator('.f-rev[value="Pat Reviewer"]').isChecked(), true);
+      await p.evaluate(() => localStorage.setItem('permit-dash-saved-filters', '{"rt":"\\\"","cats":7,"revs":{}}'));
+      await p.reload(); await count(p, 4);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+    });
+
+    await scenario("metrics drill-down reveals a filtered-out permit", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#q').fill('no such permit'); await count(p, 0);
+      await p.locator('#metricsBtn').click();
+      await p.locator('.m-drill[data-rev="Pat Reviewer"][data-bucket="ours"]').click();
+      await p.locator('#mDrill .m-jump').click(); await count(p, 4);
+      assert.equal(await p.locator('#q').inputValue(), '');
+    });
+
+    await scenario("network failure offers file fallback", async p => {
+      await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'Synthetic network failure'}));
+      await p.goto(origin); await p.waitForSelector('#manualLoad:not(.hidden)');
+      await p.locator('#fileInput').setInputFiles({name:'synthetic.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
+      await count(p, 4);
+      assert.match(await p.locator('#genTimeMeta').innerText(), /synthetic.xml/);
+    });
+
+    await scenario("a manually loaded file supersedes a pending network response", async p => {
+      let held;
+      const intercepted = new Promise(resolve => { held = resolve; });
+      await p.route('**/ssrs.xml', route => held(route));
+      await p.goto(origin); const route = await intercepted;
+      const manual = '<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="TEST-MANUAL" PlanReview_STATUS="Assigned for Review" /></Report>';
+      await p.locator('#fileInput').setInputFiles({name:'chosen.xml',mimeType:'application/xml',buffer:Buffer.from(manual)});
+      await count(p, 1);
+      const completed = p.waitForResponse('**/ssrs.xml');
+      await route.fulfill({contentType:'application/xml',body:xml}); await completed;
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#genTimeMeta').innerText(), /chosen.xml/);
+      await count(p, 1);
+    });
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+main().catch(err => { console.error(err); process.exitCode = 1; });

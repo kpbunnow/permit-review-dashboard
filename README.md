@@ -93,3 +93,20 @@ This repository should be **private**. It contains internal hostnames,
 staff first names (reviewer aliases), and links into City systems. It
 contains no credentials and no report data, and `.gitignore` blocks
 `*.xml` / `*.csv` so exports aren't committed by accident.
+
+## Browser regression tests (developers only)
+
+The runtime remains dependency-free. The CI browser job installs a pinned
+Playwright into a separate tooling folder, never into the staff release:
+
+```bash
+npm install --prefix .browser-tools --no-save --package-lock=false playwright@1.62.1
+.browser-tools/node_modules/.bin/playwright install chromium
+NODE_PATH=.browser-tools/node_modules node tools/browser_smoke.cjs
+```
+
+On PowerShell set `$env:NODE_PATH = "$PWD/.browser-tools/node_modules"` before
+running `node tools/browser_smoke.cjs`. On Linux with a preinstalled Chromium,
+set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. Tests serve
+the committed HTML on an ephemeral loopback port and intercept every report
+request with synthetic data; they never call SSRS or city applications.
