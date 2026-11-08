@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.13
+
+- Keep keyboard focus on a visible control after refresh and successful file recovery; do not steal focus from users who moved elsewhere while loading.
+- Match recovery help to the failed step (download, XML content, local file or display); add browser regressions for focus and parse-specific support.
+
 ## 5.12
 
 - Add explicit empty-result/reset guidance and explain metrics scope.

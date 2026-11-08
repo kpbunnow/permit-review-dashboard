@@ -102,6 +102,19 @@ function statusKeyboard(ev){
 
 function showHelp(){
   var msg = document.getElementById("statusMsg");
+  var stage = _lastLoadError && _lastLoadError.stage;
+  if (stage === "parse") {
+    msg.textContent = "The download or file was received, but its contents were not a recognized active workflow XML report. Download a fresh report using the link above, then choose that XML file. A sign-in page saved as XML will not work.";
+    return;
+  }
+  if (stage === "render") {
+    msg.textContent = "The report was received and read, but the dashboard could not display it. Clear saved preferences and retry. If it continues, share the version and failing step from Support details with the dashboard maintainer.";
+    return;
+  }
+  if (stage === "file") {
+    msg.textContent = "The selected file could not be read from disk. Make sure it is downloaded and available on this PC, close any program locking it, then choose it again.";
+    return;
+  }
   msg.innerHTML =
     "<strong>Common causes:</strong><br>" +
     "1. <em>You're not on the city network or VPN.</em> The report server " +

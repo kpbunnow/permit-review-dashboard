@@ -290,7 +290,10 @@ function presentLoadedData(data, source, filename){
   _lastGoodAt = new Date();
   _lastLoadError = null;
   document.getElementById("loadNotice").classList.add("hidden");
-  document.getElementById("loadFailure").classList.add("hidden");
+  var failure = document.getElementById("loadFailure");
+  var focusInRecovery = failure.contains(document.activeElement);
+  failure.classList.add("hidden");
+  if (focusInRecovery) document.getElementById("q").focus();
   if (source === "file") setDataSourceNote("Loaded from file: " + filename);
   updateDataHealth(data);
 }
@@ -310,10 +313,16 @@ function updateDataHealth(data){
   document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
 }
 
+var _refreshHadFocus = false;
 function setRefreshBusy(busy){
   var btn = document.getElementById("refreshBtn");
   if (!btn) return;
+  if (busy && document.activeElement === btn) _refreshHadFocus = true;
   btn.disabled = busy;
+  if (!busy && _refreshHadFocus) {
+    if (document.activeElement === document.body) btn.focus();
+    _refreshHadFocus = false;
+  }
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";

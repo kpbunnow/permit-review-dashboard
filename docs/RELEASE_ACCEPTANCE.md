@@ -56,7 +56,7 @@ Record the release version, date, tester and result below for each deployment.
 
 | Version | Date | Tester | Windows/SSRS | Accela/Outlook/clipboard | Result |
 |---|---|---|---|---|---|
-| 5.12 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
+| 5.13 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
 ## Rollback
 
