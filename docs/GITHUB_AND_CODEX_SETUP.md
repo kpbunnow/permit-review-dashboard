@@ -31,15 +31,18 @@ committed by accident; keep it that way.
 
 On GitHub open **Actions**. The `CI` workflow runs the Python tests on
 Windows and Ubuntu (Python 3.14), checks that the built dashboard HTML
-matches `src/`, runs pyflakes, the JS syntax check and the JS tests, then
-builds the staff zip as a downloadable artifact. It should be green.
+matches `src/`, runs pyflakes, the JS syntax check and the JS tests. A separate
+Chromium job exercises synthetic reports. Only a successful push to main
+builds the staff zip after both jobs pass. The current default branch also
+receives push checks; see RELEASE_ACCEPTANCE.md for branch policy.
 
 ## 3. Protect `main` (recommended)
 
 Settings → Branches → add a rule (or ruleset) for `main`:
 
 - Require a pull request before merging.
-- Require status checks to pass: select the two `Python 3.14 on …` jobs.
+- Require status checks to pass: select both `Python 3.14 on …` jobs and
+  `Browser regressions` (availability depends on the GitHub account plan).
 
 This is what makes it safe to let an agent open PRs: nothing reaches
 `main` without passing tests and your review.
@@ -57,7 +60,9 @@ Environment settings that matter:
   pip install pyflakes
   ```
   Python 3 and Node are normally present in the default image. Nothing
-  else is needed — the project is standard-library only.
+  else is needed for unit checks — the runtime is standard-library only.
+  For browser checks, install isolated development-only Playwright and
+  Chromium as documented in README; allow official package/browser downloads.
 - **Internet access for the agent:** not needed. Leave it off.
 - **Secrets / environment variables:** none. Do not add Windows or SSRS
   credentials; the sandbox can't reach the city network anyway.
@@ -81,7 +86,7 @@ Good tasks are specific and testable. Examples:
 > The report now sends contractor phone as `Prof_Phone_Primary` instead of
 > `Prof_Phone1`. Accept either spelling. Add a test.
 
-> Work through item 1 in docs/BACKLOG.md.
+> Add a browser regression for an untested workflow in docs/BACKLOG.md.
 
 Review every PR. For anything touching the SSRS fetch, `.bat` files,
 Outlook links, Accela links or clipboard behaviour, pull the branch onto a
@@ -95,7 +100,8 @@ city machine and try it before merging — CI mocks those parts.
    or run `python tools/make_release.py` locally.
 3. Distribute as before. HTML-only changes take effect on the next browser
    refresh; `serve_dashboard.py` changes need the black window restarted.
-4. Confirm on a staff machine: `http://localhost:8765/version`.
+4. Follow docs/RELEASE_ACCEPTANCE.md on a city Windows machine and record
+   the result before distribution.
 
 Optionally tag releases (`git tag v<VERSION> && git push --tags`) so you can
 always rebuild exactly what staff have.
