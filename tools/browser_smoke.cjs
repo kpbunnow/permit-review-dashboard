@@ -98,6 +98,50 @@ async function main() {
       assert.match(await p.locator('#genTimeMeta').innerText(), /chosen.xml/);
       await count(p, 1);
     });
+    await scenario("failed refresh keeps data, successful retry clears stale notice", async p => {
+      await p.goto(origin); await count(p, 4);
+      assert.match(await p.locator('#dataHealth').innerText(), /1 rows skipped/);
+      await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'Synthetic network failure'}));
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 4);
+      assert.match(await p.locator('#loadNotice').innerText(), /stale/);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:xml}));
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#loadNotice').isVisible(), false);
+    });
+
+    await scenario("empty report, wrong schema, and data quality notices", async p => {
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:'<Report xmlns="Permit_Active_Workflow"/>'}));
+      await p.goto(origin);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 0);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:'<Report xmlns="WrongReport"/>'}));
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#loadNotice').innerText(), /Could not read/);
+      const data = '<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="TEST-UNKNOWN" PlanReview_STATUS="Synthetic unknown"/><Details RECORD_ID="ZON-TEST-INACTIVE" ZoningReview_STATUS="Withdrawn"/></Report>';
+      await p.locator('#fileInput').setInputFiles({name:'quality.xml',mimeType:'application/xml',buffer:Buffer.from(data)});
+      await count(p, 1);
+      const health = await p.locator('#dataHealth').innerText();
+      assert.match(health, /unrecognized statuses/); assert.match(health, /inactive-only/);
+      await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 0);
+    });
+
+    await scenario("render failure restores the previous successful view", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.evaluate(() => {
+        const list = document.getElementById('list');
+        Object.defineProperty(list, 'innerHTML', {configurable:true,set(){delete this.innerHTML;throw new Error('Synthetic rendering error');}});
+      });
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 4);
+      assert.match(await p.locator('#loadNotice').innerText(), /Could not display/);
+    });
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

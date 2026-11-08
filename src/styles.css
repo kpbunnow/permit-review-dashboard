@@ -107,6 +107,7 @@
     z-index:300; padding:24px;
   }
   .status-card {
+    max-height:90vh; overflow:auto;
     max-width:560px; width:100%;
     background:var(--panel); border:1px solid var(--line);
     border-radius:var(--radius); padding:32px;
@@ -129,6 +130,8 @@
     font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     white-space:pre-wrap; word-break:break-word;
   }
+  .load-notice { padding:12px; border-left:4px solid var(--alert-bd); background:var(--alert-bg); color:var(--alert-ink); }
+  #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
   }

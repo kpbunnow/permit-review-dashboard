@@ -219,7 +219,7 @@ function permitCategories(p){
   var zc = zonTrack(p)[0];
   if (pc && cats.indexOf(pc) < 0) cats.push(pc);
   if (zc && cats.indexOf(zc) < 0) cats.push(zc);
-  if (cats.length === 0) cats.push(CAT_IN_LINE);
+  // Inactive-only records are excluded from active lists and summary counts.
   return cats;
 }
 

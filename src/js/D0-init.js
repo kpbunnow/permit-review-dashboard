@@ -119,6 +119,15 @@ function init(){
 
   document.getElementById("retryBtn").addEventListener("click", loadData);
   document.getElementById("helpBtn").addEventListener("click", showHelp);
+  document.getElementById("openRecoveryBtn").addEventListener("click", function(){
+    showStatusError(_lastLoadError, true);
+  });
+  document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
+  document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
+    writeSavedFilters(null);
+    if (_lastGoodData) document.getElementById("clear").click();
+    else loadData();
+  });
 
   wireFileLoading();
 
@@ -156,8 +165,7 @@ function wireFileLoading(){
     readFileAndParse(file)
       .then(function(data){
         if (seq !== _loadSeq) return;     // superseded by a newer load
-        renderAll(data);
-        setDataSourceNote("Loaded from file: " + file.name);
+        presentLoadedData(data, "file", file.name);
       })
       .catch(function(err){
         if (seq !== _loadSeq) return;
@@ -224,6 +232,46 @@ function setDataSourceNote(note){
 // visible rather than the click seeming to do nothing.
 var _loadSeq = 0;
 var _loadInFlight = false;
+var _lastGoodData = null;
+var _lastGoodSource = null;
+var _lastGoodAt = null;
+var _lastLoadError = null;
+
+function presentLoadedData(data, source, filename){
+  try { renderAll(data); }
+  catch (err) {
+    err.stage = "render";
+    // Restore the previous model and DOM if rendering failed part-way.
+    if (_lastGoodData) {
+      try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
+      catch (ignored) { /* the original error is the useful diagnosis */ }
+    }
+    throw err;
+  }
+  _lastGoodData = data;
+  _lastGoodSource = source;
+  _lastGoodAt = new Date();
+  _lastLoadError = null;
+  document.getElementById("loadNotice").classList.add("hidden");
+  document.getElementById("loadFailure").classList.add("hidden");
+  if (source === "file") setDataSourceNote("Loaded from file: " + filename);
+  updateDataHealth(data);
+}
+
+function updateDataHealth(data){
+  var inactive = 0, unknown = 0;
+  data.permits.forEach(function(p){
+    var f = recordFilterState(p);
+    if (!f.hasPlanActive && !f.hasZonActive) inactive++;
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) unknown++;
+  });
+  var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
+  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
+  if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
+  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)");
+  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views");
+  document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
+}
 
 function setRefreshBusy(busy){
   var btn = document.getElementById("refreshBtn");
@@ -243,7 +291,7 @@ function loadData(){
   fetchAndParse()
     .then(function(data){
       if (seq !== _loadSeq) return;   // a newer load already rendered
-      renderAll(data);
+      presentLoadedData(data, "server");
     })
     .catch(function(err){
       if (seq !== _loadSeq) return;

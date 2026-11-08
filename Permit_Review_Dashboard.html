@@ -114,6 +114,7 @@
     z-index:300; padding:24px;
   }
   .status-card {
+    max-height:90vh; overflow:auto;
     max-width:560px; width:100%;
     background:var(--panel); border:1px solid var(--line);
     border-radius:var(--radius); padding:32px;
@@ -136,6 +137,8 @@
     font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     white-space:pre-wrap; word-break:break-word;
   }
+  .load-notice { padding:12px; border-left:4px solid var(--alert-bd); background:var(--alert-bg); color:var(--alert-ink); }
+  #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
   }
@@ -939,6 +942,8 @@
     <div id="statusActions" class="actions hidden">
       <button id="retryBtn" type="button">Try automatic fetch again</button>
       <button id="helpBtn" type="button" class="secondary">Why is this failing?</button>
+      <button id="clearPreferencesBtn" type="button" class="secondary">Clear saved preferences</button>
+      <button id="returnToDataBtn" type="button" class="secondary hidden">Return to last successful data</button>
     </div>
   </div>
 </div>
@@ -1006,6 +1011,13 @@
 </div>
 
 <main id="main-content">
+  <p id="dataHealth" class="meta" role="status"></p>
+  <p id="loadNotice" class="load-notice hidden" role="status"></p>
+  <details id="loadFailure" class="hidden">
+    <summary>Load error and recovery</summary>
+    <pre id="loadFailureText"></pre>
+    <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
+  </details>
   <div class="searchrow">
     <label for="q" class="hidden">Search permits</label>
     <input id="q" class="search" type="text"
@@ -1964,7 +1976,7 @@ function permitCategories(p){
   var zc = zonTrack(p)[0];
   if (pc && cats.indexOf(pc) < 0) cats.push(pc);
   if (zc && cats.indexOf(zc) < 0) cats.push(zc);
-  if (cats.length === 0) cats.push(CAT_IN_LINE);
+  // Inactive-only records are excluded from active lists and summary counts.
   return cats;
 }
 
@@ -2151,6 +2163,11 @@ var SSRS_NS = "Permit_Active_Workflow";
 // automatic fetch and the manually loaded file - so the two can never
 // drift apart. Throws Error with a plain-English message on bad input.
 function parseReportXml(text, sourceLabel){
+  try { return parseReportXmlContent(text, sourceLabel); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseReportXmlContent(text, sourceLabel){
   var where = sourceLabel || "The report";
   if (!text || !text.trim()) {
     throw new Error(where + " came back empty. Nothing was returned at all - " +
@@ -2179,16 +2196,27 @@ function parseReportXml(text, sourceLabel){
       "The response was not valid XML. First part of what came back:\n" +
       text.slice(0, 200));
   }
+  var root = doc.documentElement;
+  if (!root || root.localName !== "Report" ||
+      (root.namespaceURI && root.namespaceURI !== SSRS_NS) ||
+      (root.getAttribute("Name") && root.getAttribute("Name") !== SSRS_NS)) {
+    throw new Error(where + " is XML from a different report. Download the active workflow report and try again.");
+  }
   var details = doc.getElementsByTagNameNS(SSRS_NS, "Details");
   // Fallback for any environment that doesn't honor the default namespace
   if (details.length === 0) {
     details = doc.getElementsByTagName("Details");
   }
   if (details.length === 0) {
+    // Only the report-specific namespace establishes a recognized empty export.
+    if (root.namespaceURI === SSRS_NS) return ingestDetailsElements(details);
     throw new Error(where + " is valid XML but contains no permit records.\n\n" +
       "Either the report genuinely returned no rows, or the response came " +
       "from a different report. Check the report opens normally in the " +
       "report portal.");
+  }
+  if (!Array.prototype.some.call(details, function(el){ return el.hasAttribute("RECORD_ID"); })) {
+    throw new Error(where + " has an unexpected column layout: RECORD_ID is missing. Download the active workflow report and try again.");
   }
   return ingestDetailsElements(details);
 }
@@ -2214,6 +2242,9 @@ function fetchAndParse(){
     return resp.text();
   }).then(function(text){
     return parseReportXml(text, "The report");
+  }).catch(function(err){
+    if (!err.stage) err.stage = "fetch";
+    throw err;
   });
 }
 
@@ -2231,8 +2262,10 @@ function readFileAndParse(file){
       }
     };
     reader.onerror = function(){
-      reject(new Error("Could not read \"" + file.name + "\" from disk. " +
-        "If the file is open in another program, close it and try again."));
+      var err = new Error("Could not read \"" + file.name + "\" from disk. " +
+        "If the file is open in another program, close it and try again.");
+      err.stage = "file";
+      reject(err);
     };
     reader.readAsText(file);
   });
@@ -2312,7 +2345,7 @@ function renderAll(data){
   });
   var metaEl = document.getElementById("genTimeMeta");
   var moduleNote = metaEl.getAttribute("data-module-note");
-  metaEl.textContent = "Generated " + genTime + " CT \u00b7 " +
+  metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 
@@ -3020,7 +3053,7 @@ function apply(opts){
     var ok = true;
     if (rt === "plan" && !hp) ok = false;
     if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
-    if (rt === "sign" && !sg) ok = false;
+    if (rt === "sign" && (!sg || !hz)) ok = false;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
     var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";
@@ -3274,7 +3307,7 @@ function inReviewType(r, rt){
   var sg = r.getAttribute("data-sign")    === "1";
   if (rt === "plan") return hp;
   if (rt === "zon")  return hz && !sg;      // ZON records sit under Sign Review
-  if (rt === "sign") return sg;
+  if (rt === "sign") return sg && hz;
   return true;
 }
 
@@ -4101,7 +4134,20 @@ function setupTheme(){
 // STATUS OVERLAY
 // ============================================================================
 
-function showStatusError(err){
+function showStatusError(err, forceOverlay){
+  _lastLoadError = err;
+  var stage = (err && err.stage) || "fetch";
+  var titles = { fetch: "Could not download the report", parse: "Could not read the report data",
+    file: "Could not read the selected file", render: "Could not display the report" };
+  if (_lastGoodData && !forceOverlay) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent =
+      (titles[stage] || "Could not load the report") + ". Showing the last successful load; data may be stale. Retry with Refresh data, or open recovery below to load a file.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    document.getElementById("loadFailure").classList.remove("hidden");
+    document.getElementById("loadFailureText").textContent = err.message || String(err);
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
@@ -4109,11 +4155,15 @@ function showStatusError(err){
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
   overlay.classList.remove("hidden");
-  title.innerHTML = "Could not load permit data automatically";
-  msg.innerHTML =
-    "The dashboard couldn't get the report through the local server. " +
-    "You can still load the data yourself using the two steps below \u2014 " +
-    "everything in the dashboard works exactly the same afterward.";
+  document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
+  title.textContent = titles[stage] || "Could not load the report";
+  msg.textContent = stage === "render"
+    ? "The report was received, but the page could not display it. Clear saved preferences below and retry. If it continues, report the version and failing step from Support details."
+    : stage === "parse"
+      ? "The file or response was not a recognized active workflow report. Download a fresh XML report and load it below."
+      : stage === "file"
+        ? "Check that the file is available, then choose or drop it again."
+        : "Check your city network or VPN connection and retry. You can also download the report and load the XML file below.";
   errBox.textContent = (err && err.message) ? err.message : String(err);
   errBox.classList.remove("hidden");
   actions.classList.remove("hidden");
@@ -4121,6 +4171,12 @@ function showStatusError(err){
 }
 
 function showStatusLoading(customMsg){
+  if (_lastGoodData) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent = "Refreshing report data; showing the last successful load until it is ready.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
@@ -4288,6 +4344,15 @@ function init(){
 
   document.getElementById("retryBtn").addEventListener("click", loadData);
   document.getElementById("helpBtn").addEventListener("click", showHelp);
+  document.getElementById("openRecoveryBtn").addEventListener("click", function(){
+    showStatusError(_lastLoadError, true);
+  });
+  document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
+  document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
+    writeSavedFilters(null);
+    if (_lastGoodData) document.getElementById("clear").click();
+    else loadData();
+  });
 
   wireFileLoading();
 
@@ -4325,8 +4390,7 @@ function wireFileLoading(){
     readFileAndParse(file)
       .then(function(data){
         if (seq !== _loadSeq) return;     // superseded by a newer load
-        renderAll(data);
-        setDataSourceNote("Loaded from file: " + file.name);
+        presentLoadedData(data, "file", file.name);
       })
       .catch(function(err){
         if (seq !== _loadSeq) return;
@@ -4393,6 +4457,46 @@ function setDataSourceNote(note){
 // visible rather than the click seeming to do nothing.
 var _loadSeq = 0;
 var _loadInFlight = false;
+var _lastGoodData = null;
+var _lastGoodSource = null;
+var _lastGoodAt = null;
+var _lastLoadError = null;
+
+function presentLoadedData(data, source, filename){
+  try { renderAll(data); }
+  catch (err) {
+    err.stage = "render";
+    // Restore the previous model and DOM if rendering failed part-way.
+    if (_lastGoodData) {
+      try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
+      catch (ignored) { /* the original error is the useful diagnosis */ }
+    }
+    throw err;
+  }
+  _lastGoodData = data;
+  _lastGoodSource = source;
+  _lastGoodAt = new Date();
+  _lastLoadError = null;
+  document.getElementById("loadNotice").classList.add("hidden");
+  document.getElementById("loadFailure").classList.add("hidden");
+  if (source === "file") setDataSourceNote("Loaded from file: " + filename);
+  updateDataHealth(data);
+}
+
+function updateDataHealth(data){
+  var inactive = 0, unknown = 0;
+  data.permits.forEach(function(p){
+    var f = recordFilterState(p);
+    if (!f.hasPlanActive && !f.hasZonActive) inactive++;
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) unknown++;
+  });
+  var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
+  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
+  if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
+  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)");
+  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views");
+  document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
+}
 
 function setRefreshBusy(busy){
   var btn = document.getElementById("refreshBtn");
@@ -4412,7 +4516,7 @@ function loadData(){
   fetchAndParse()
     .then(function(data){
       if (seq !== _loadSeq) return;   // a newer load already rendered
-      renderAll(data);
+      presentLoadedData(data, "server");
     })
     .catch(function(err){
       if (seq !== _loadSeq) return;

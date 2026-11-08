@@ -84,10 +84,13 @@ test("error: malformed XML is reported as unreadable, with a snippet", () => {
   }
 });
 
-test("error: valid XML with no <Details> rows", () => {
+test("recognized empty report is a success; arbitrary empty XML is rejected", () => {
+  assert.equal(D.parseReportXml('<Report xmlns="Permit_Active_Workflow"/>').permits.size, 0);
   assert.throws(
-    () => D.parseReportXml('<Report xmlns="Permit_Active_Workflow"/>', "The report"),
+    () => D.parseReportXml('<Report/>', "The report"),
     /contains no permit records/);
+  assert.throws(() => D.parseReportXml('<Report xmlns="DifferentReport"><Details RECORD_ID="X"/></Report>'), /different report/);
+  assert.throws(() => D.parseReportXml(wrap('<Details DESCRIPTION="missing columns"/>')), /RECORD_ID is missing/);
 });
 
 test("the source label is used in messages", () => {
