@@ -12,6 +12,11 @@ var SSRS_NS = "Permit_Active_Workflow";
 // automatic fetch and the manually loaded file - so the two can never
 // drift apart. Throws Error with a plain-English message on bad input.
 function parseReportXml(text, sourceLabel){
+  try { return parseReportXmlContent(text, sourceLabel); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseReportXmlContent(text, sourceLabel){
   var where = sourceLabel || "The report";
   if (!text || !text.trim()) {
     throw new Error(where + " came back empty. Nothing was returned at all - " +
@@ -40,16 +45,27 @@ function parseReportXml(text, sourceLabel){
       "The response was not valid XML. First part of what came back:\n" +
       text.slice(0, 200));
   }
+  var root = doc.documentElement;
+  if (!root || root.localName !== "Report" ||
+      (root.namespaceURI && root.namespaceURI !== SSRS_NS) ||
+      (root.getAttribute("Name") && root.getAttribute("Name") !== SSRS_NS)) {
+    throw new Error(where + " is XML from a different report. Download the active workflow report and try again.");
+  }
   var details = doc.getElementsByTagNameNS(SSRS_NS, "Details");
   // Fallback for any environment that doesn't honor the default namespace
   if (details.length === 0) {
     details = doc.getElementsByTagName("Details");
   }
   if (details.length === 0) {
+    // Only the report-specific namespace establishes a recognized empty export.
+    if (root.namespaceURI === SSRS_NS) return ingestDetailsElements(details);
     throw new Error(where + " is valid XML but contains no permit records.\n\n" +
       "Either the report genuinely returned no rows, or the response came " +
       "from a different report. Check the report opens normally in the " +
       "report portal.");
+  }
+  if (!Array.prototype.some.call(details, function(el){ return el.hasAttribute("RECORD_ID"); })) {
+    throw new Error(where + " has an unexpected column layout: RECORD_ID is missing. Download the active workflow report and try again.");
   }
   return ingestDetailsElements(details);
 }
@@ -75,6 +91,9 @@ function fetchAndParse(){
     return resp.text();
   }).then(function(text){
     return parseReportXml(text, "The report");
+  }).catch(function(err){
+    if (!err.stage) err.stage = "fetch";
+    throw err;
   });
 }
 
@@ -92,8 +111,10 @@ function readFileAndParse(file){
       }
     };
     reader.onerror = function(){
-      reject(new Error("Could not read \"" + file.name + "\" from disk. " +
-        "If the file is open in another program, close it and try again."));
+      var err = new Error("Could not read \"" + file.name + "\" from disk. " +
+        "If the file is open in another program, close it and try again.");
+      err.stage = "file";
+      reject(err);
     };
     reader.readAsText(file);
   });

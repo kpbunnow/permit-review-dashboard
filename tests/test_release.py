@@ -1,0 +1,40 @@
+"""Verify the staff artifact stays self-contained as developer tooling grows."""
+
+import pathlib
+import subprocess
+import sys
+import unittest
+import zipfile
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_staff_zip_has_only_runtime_files_and_windows_line_endings(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "make_release.py")],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        artifact_line = result.stdout.splitlines()[0].replace("\\", "/")
+        self.assertTrue(artifact_line.startswith("Wrote dist/PermitDashboard_v"))
+        artifact = ROOT / artifact_line.removeprefix("Wrote ")
+        expected = {
+            "Start_Dashboard.bat", "Start_Dashboard.ps1",
+            "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py",
+            "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md",
+        }
+        with zipfile.ZipFile(artifact) as archive:
+            self.assertEqual(set(archive.namelist()),
+                             {"PermitDashboard/" + name for name in expected})
+            self.assertIsNone(archive.testzip())
+            for name in expected:
+                data = archive.read("PermitDashboard/" + name)
+                self.assertTrue(data, name)
+                if name.endswith((".bat", ".ps1")):
+                    self.assertIn(b"\r\n", data)
+                    self.assertEqual(data.count(b"\n"), data.count(b"\r\n"), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

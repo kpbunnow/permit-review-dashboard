@@ -19,13 +19,13 @@ const HTML_PATH = path.join(__dirname, "..", "..", "Permit_Review_Dashboard.html
 const TAIL = "})();";
 
 const EXPORTS = [
-  "clean", "collapse", "esc", "parseDate", "weekdaysBetween", "cityHolidays",
+  "clean", "collapse", "esc", "parseDate", "workflowTime", "weekdaysBetween", "cityHolidays",
   "daysBetween", "calendarDaysBetween", "dayStart", "fmtAddress", "celebrationFor", "fmtPhone", "phoneDigits",
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
   "safeDecode", "parseReportXml", "cleanServerVersion", "EMAIL_TEMPLATES", "buildComposeUrl", "renderOneRecord", "metricsHtml",
-  "recordFilterState", "recordAgeState", "STATE", "CONFIG"
+  "recordFilterState", "recordAgeState", "normalizeSavedFilters", "sameFilters", "STATE", "CONFIG"
 ];
 
 function extractScript(html) {
@@ -79,13 +79,18 @@ function parseXml(text) {
       attributes.push({ name: a[1], value: decodeEntities(a[2] !== undefined ? a[2] : a[3]) });
     }
     if (!stack.length) roots++;
-    elements.push({ localName: name, attributes });
+    elements.push({ localName: name, attributes,
+      getAttribute: key => (attributes.find(a => a.name === key) || {}).value || null,
+      hasAttribute: key => attributes.some(a => a.name === key) });
     if (!selfClose) stack.push(name);
   }
   if (!broken && /</.test(text.slice(last))) broken = true;
   if (stack.length || roots !== 1) broken = true;
   const byName = (n) => elements.filter((e) => e.localName === n);
   return {
+    documentElement: elements.length ? Object.assign(elements[0], {
+      namespaceURI: elements[0].getAttribute('xmlns') || null
+    }) : null,
     querySelector: (sel) => (sel === "parsererror" && broken ? { textContent: "XML parse error" } : null),
     getElementsByTagNameNS: (ns, n) => byName(n),
     getElementsByTagName: (n) => byName(n),

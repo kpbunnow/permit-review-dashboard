@@ -171,11 +171,11 @@ test("inactive track is ignored; the other track decides", () => {
   assert.deepEqual([...D.permitCategories(p)], ["Needs Review"]);
 });
 
-test("CHARACTERIZATION: permit whose only track is inactive falls back to In Line", () => {
-  // Current behaviour, possibly unintended - see docs/BACKLOG.md.
+test("inactive-only permits have no active summary category", () => {
+  // Match active-list exclusion; never count withdrawn work as in line.
   const p = D.makePermit("B-3");
   D.mergeRow(p, { RECORD_ID: "B-3", PlanReview_STATUS: "Withdrawn" });
-  assert.deepEqual([...D.permitCategories(p)], ["In Line For Initial Review"]);
+  assert.deepEqual([...D.permitCategories(p)], []);
 });
 
 test("Accela V360 URL slug", () => {
@@ -240,4 +240,22 @@ test("every email template stays under a safe link length (both delivery modes)"
   } finally {
     D.CONFIG.EMAIL_MODE = saved;
   }
+});
+
+test('saved filters reject invalid review types and normalize untrusted arrays', () => {
+  for (const value of [null, 7, [], 'plan', {rt: '\"'}, {rt: 'unknown'}]) assert.equal(D.normalizeSavedFilters(value), null);
+  const normalized = D.normalizeSavedFilters({rt:'zon',cats:{indexOf:1},needSubs:2,revs:['Pat',null,'Pat',5,'Alex']});
+  assert.deepEqual(JSON.parse(JSON.stringify(normalized)), {rt:'zon',cats:[],needSubs:[],revs:['Alex','Pat']});
+  assert.equal(D.sameFilters({rt:'plan',revs:['B','A']}, {rt:'plan',cats:[],revs:['A','B'],needSubs:[]}), true);
+});
+
+test('Permit Issuance always supersedes underlying review categories', () => {
+  const p = D.makePermit('TEST-READY');
+  D.mergeRow(p, {ACTIVE_WORKFLOW:'Permit Issuance',PlanReview_STATUS:'Revision Received',ZoningReview_STATUS:'Approved'});
+  const f = D.recordFilterState(p);
+  assert.equal(D.permitCategories(p).length, 1);
+  assert.equal(D.permitCategories(p)[0], f.planCatFilter);
+  assert.equal(f.planCatFilter, f.zonCatFilter);
+  assert.equal(f.planSubFilter, '');
+  assert.equal(Object.hasOwn(D.CONFIG, 'READY_OVERRIDES_TRACKS'), false);
 });

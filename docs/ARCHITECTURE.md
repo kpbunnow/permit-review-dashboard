@@ -157,3 +157,15 @@ handler answers only `localhost`, `127.0.0.1` and `[::1]`
 Not covered by automated tests: rendering/DOM behaviour, the real SSRS
 fetch, `.bat` files, Outlook and Accela integration. Those need a manual
 check on a city Windows machine.
+
+### Final workflow stage
+
+Permit Issuance always takes priority over underlying review categories in summaries, filters and metrics. The former `READY_OVERRIDES_TRACKS` option was removed in 5.10 because its false value only affected summary counting. Staff using the default retain the same behavior.
+
+### Data trust and recovery (5.11)
+
+A successful render commits an in-memory last-good report. Failed refreshes retain it with a stale-data notice; a rendering exception attempts to restore its model and DOM. No report data is persisted. The header shows load time (not an asserted upstream generation time), source, skipped rows, unknown statuses and inactive-only exclusions. A report-specific XML namespace identifies an empty SSRS export; other empty XML is rejected. Inactive-only records are excluded from every active review type, including signs, and from summary/metrics counts. Their total remains visible as a data-quality note.
+
+### Keyboard access and support (5.12)
+
+The recovery overlay is a labelled dialog. Background controls are inert while open; Tab stays inside, and Escape returns to the previous control when a last-good report is available. Contact panels and metrics drill-downs support Escape and restore their trigger focus. Metrics explicitly include all active permits for the selected review type, regardless of list filters. Support details expose version, load state, timestamps and counts only, never report values, filenames or connection details. No diagnostic uploads occur.

@@ -224,7 +224,9 @@ var CONFIG = {
 
   PHONE_DIAL_PREFIX: "9",
   PERMIT_ISSUANCE_PHRASE: "permit issuance",
-  READY_OVERRIDES_TRACKS: true,
+  // Permit Issuance is the final workflow stage and always overrides review
+  // categories. A former READY_OVERRIDES_TRACKS option was only honored by
+  // summary counting; filters and metrics always treated these as ready.
 
   // Celebration dates, as "M/D" -> theme name. When a permit's intake date
   // falls on one of these (any year), its Building Code Review track gets
