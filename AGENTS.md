@@ -62,6 +62,10 @@ no city network and no SSRS access. Therefore:
 - You *can* start the server locally (`python serve_dashboard.py --no-browser`)
   and request `/`, `/health`, `/version`. `/ssrs.xml` will fail without
   PowerShell — that's expected.
+- `--diagnose` must never contact real SSRS in agent/CI checks. Test its
+  upstream and PowerShell probes with mocks; use `--diagnose --skip-ssrs`
+  for an actual local run. Reports must not expose response bodies, raw errors,
+  environment values, URLs, filenames/paths, usernames or machine names.
 - Changes to the SSRS fetch, the `.bat` files, Outlook mail links, Accela
   deep links, or clipboard behaviour **cannot be fully verified by you**.
   Say so explicitly in the PR description under "How it was tested on

@@ -20,7 +20,7 @@ No real reports or credentials were used in development or committed.
 
 ## Verification
 
-The completed suite includes 69 JavaScript tests, 58 Python tests (five
+The completed suite includes 69 JavaScript tests, 72 Python tests (five
 Windows/PowerShell-dependent tests skip in this Linux environment), twelve
 Chromium scenarios, syntax/lint/build checks and a seven-file staff ZIP check.
 CI validates Python 3.14 on Windows and Ubuntu and Node 22. Local development
@@ -55,3 +55,12 @@ unavailable administration capability.
 Optional structural rewrites and replacing the unit harness were deliberately
 not needed: the plan called for correctness, recovery, coverage and usability
 before speculative refactoring. Browser tooling remains outside the staff ZIP.
+
+## Windows support diagnostics (5.14)
+
+The follow-up diagnostic command checks the installed runtime, dashboard file,
+local health/version and authenticated report access. Output is an allowlisted
+JSON report with optional new-file-only saving. The City acceptance template
+records each integration separately; live checks remain NOT RUN until a staff
+tester performs them. Default-branch administration is not exposed by the
+connected tools, so the settings change is documented in RELEASE_ACCEPTANCE.md.

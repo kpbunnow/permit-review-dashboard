@@ -80,6 +80,11 @@ matrix and browser checks (Actions → that main run → Artifacts). See
 
 ## Configuration
 
+For Windows support checks, run `python serve_dashboard.py --diagnose` while
+the local dashboard is running. Add `--diagnostics-output support.json` to
+create a new privacy-safe report file, or `--skip-ssrs` to omit upstream access.
+See INSTALL_SERVICE.md and the [acceptance record template](docs/ACCEPTANCE_RECORD_TEMPLATE.md).
+
 Server (`serve_dashboard.py`): `SSRS_URL`, `PORT` (or the `PERMIT_DASH_PORT`
 env var), cache and concurrency limits. Dashboard (`CONFIG` in the HTML):
 report URL for the manual fallback, Accela link mode/module, email mode,

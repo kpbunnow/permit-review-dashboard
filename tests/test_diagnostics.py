@@ -1,0 +1,187 @@
+"""Privacy and behavior checks; never contact real SSRS or run PowerShell."""
+
+import contextlib
+import http.server
+import io
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import serve_dashboard as sd
+
+
+class DiagnosticTests(unittest.TestCase):
+    def windows_checks(self, **overrides):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
+        stack.enter_context(mock.patch.object(sd.sys, "version_info", (3, 14, 0)))
+        stack.enter_context(mock.patch.object(sd.os.path, "isfile", return_value=True))
+        stack.enter_context(mock.patch.object(sd, "_diagnostic_powershell", return_value=True))
+        stack.enter_context(mock.patch.object(sd, "_diagnostic_local_probe", return_value=True))
+        upstream = stack.enter_context(mock.patch.object(sd, "_run_powershell_fetch",
+            return_value=b'<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="PRIVATE-123" Prof_Email="secret@example.com"/></Report>', **overrides))
+        return upstream
+
+    def test_success_has_only_allowlisted_results_not_report_values(self):
+        upstream = self.windows_checks()
+        report = sd.collect_diagnostics()
+        self.assertEqual(report["result"], "pass")
+        self.assertEqual(len(report["checks"]), 7)
+        self.assertTrue(all(c["status"] == "pass" for c in report["checks"]))
+        text = json.dumps(report)
+        for secret in ("PRIVATE-123", "secret@example.com", sd.SSRS_URL, "RECORD_ID"):
+            self.assertNotIn(secret, text)
+        upstream.assert_called_once_with()
+
+    def test_skip_is_incomplete_and_never_fetches(self):
+        upstream = self.windows_checks()
+        self.assertEqual(sd.collect_diagnostics(skip_ssrs=True)["result"], "incomplete")
+        upstream.assert_not_called()
+
+    def test_failures_redact_errors_but_retain_actionable_auth_guidance(self):
+        for code in (401, 403, 404, 504, 599):
+            with self.subTest(code=code), contextlib.ExitStack() as stack:
+                stack.enter_context(mock.patch.object(sd, "_run_powershell_fetch",
+                    side_effect=sd.SSRSError(code, "PRIVATE-ERROR token=secret user=staff https://private.invalid")))
+                status, message = sd._diagnostic_ssrs()
+                self.assertEqual(status, "fail")
+                self.assertNotIn("PRIVATE", message)
+                self.assertNotIn("secret", message)
+                self.assertNotIn("https://", message)
+                if code == 401:
+                    self.assertIn("authentication", message)
+
+    def test_html_wrong_report_and_unexpected_errors_fail_without_echo(self):
+        for data in (b'<html>PRIVATE-ERROR</html>', b'<Report xmlns="Wrong"/>', b'PRIVATE-ERROR'):
+            with mock.patch.object(sd, "_run_powershell_fetch", return_value=data):
+                status, message = sd._diagnostic_ssrs()
+                self.assertEqual(status, "fail")
+                self.assertNotIn("PRIVATE-ERROR", message)
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=RuntimeError("secret")):
+            self.assertNotIn("secret", sd._diagnostic_ssrs()[1])
+
+    def test_missing_powershell_does_not_fetch(self):
+        upstream = self.windows_checks()
+        with mock.patch.object(sd, "_diagnostic_powershell", return_value=False):
+            report = sd.collect_diagnostics()
+        self.assertEqual(report["result"], "fail")
+        self.assertEqual(report["checks"][-1]["status"], "skipped")
+        upstream.assert_not_called()
+
+    def test_non_windows_does_not_run_powershell_or_fetch(self):
+        with mock.patch.object(sd.os, 'name', 'posix'), \
+                mock.patch.object(sd, '_diagnostic_powershell') as powershell, \
+                mock.patch.object(sd, '_run_powershell_fetch') as fetch, \
+                mock.patch.object(sd, '_diagnostic_local_probe', return_value=False):
+            self.assertEqual(sd.collect_diagnostics()['result'], 'fail')
+            powershell.assert_not_called()
+            fetch.assert_not_called()
+
+    def test_version_mismatch_fails_without_returning_remote_text(self):
+        self.windows_checks()
+        with mock.patch.object(sd, '_diagnostic_local_probe', side_effect=[True, False]):
+            report = sd.collect_diagnostics()
+        self.assertEqual(report['result'], 'fail')
+        self.assertEqual(report['checks'][-2]['check'], 'local_version')
+        self.assertEqual(report['checks'][-2]['status'], 'fail')
+
+    def test_invalid_cli_combinations_do_not_start_server(self):
+        for flags in (['--skip-ssrs'], ['--diagnostics-output', 'unused.json'],
+                      ['--diagnose', '--service'], ['--diagnose', '--print-port']):
+            with mock.patch.object(sys, 'argv', ['serve_dashboard.py'] + flags), \
+                    mock.patch.object(sd, 'ThreadingHTTPServer') as server, \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as result:
+                sd.main()
+            self.assertEqual(result.exception.code, 2)
+            server.assert_not_called()
+
+    def test_powershell_version_is_validated_and_subprocess_failures_are_safe(self):
+        for output, expected in ((b'5.1.19041.1', True), (b'5.0', False), (b'PRIVATE-ERROR', False)):
+            with mock.patch.object(sd.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output, b'PRIVATE-ERROR')):
+                self.assertEqual(sd._diagnostic_powershell(), expected)
+        for error in (FileNotFoundError("private path"), subprocess.TimeoutExpired("secret", 10)):
+            with mock.patch.object(sd.subprocess, "run", side_effect=error):
+                self.assertFalse(sd._diagnostic_powershell())
+
+    def test_cli_does_not_start_logging_browser_or_server(self):
+        with mock.patch.object(sys, "argv", ["serve_dashboard.py", "--diagnose", "--skip-ssrs"]), \
+                mock.patch.object(sd, "run_diagnostics", return_value=2) as diagnose, \
+                mock.patch.object(sd, "setup_logging") as logging, \
+                mock.patch.object(sd, "ThreadingHTTPServer") as server, \
+                mock.patch.object(sd.webbrowser, "open") as browser:
+            with self.assertRaises(SystemExit) as result:
+                sd.main()
+            self.assertEqual(result.exception.code, 2)
+            diagnose.assert_called_once_with(True, None)
+            logging.assert_not_called()
+            server.assert_not_called()
+            browser.assert_not_called()
+
+    def test_output_file_is_identical_to_stdout_and_cannot_overwrite(self):
+        report = {"result": "pass", "checks": []}
+        with tempfile.TemporaryDirectory() as folder:
+            target = os.path.join(folder, "support.json")
+            out = io.StringIO()
+            with mock.patch.object(sd, "collect_diagnostics", return_value=report), contextlib.redirect_stdout(out):
+                self.assertEqual(sd.run_diagnostics(output=target), 0)
+            with open(target, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), out.getvalue())
+            with mock.patch.object(sd, "collect_diagnostics", return_value=report), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(sd.run_diagnostics(output=target), 2)
+            self.assertNotIn(folder, err.getvalue())
+            with open(target, encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh), report)
+
+    def test_exit_codes_distinguish_failed_and_incomplete_checks(self):
+        for result, code in (("pass", 0), ("fail", 1), ("incomplete", 2)):
+            with mock.patch.object(sd, "collect_diagnostics", return_value={"result": result}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sd.run_diagnostics(), code)
+
+    def test_invalid_port_message_never_echoes_environment_value(self):
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_PORT": "PRIVATE-SECRET"}), \
+                contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            sd._port_from_env()
+        self.assertNotIn("PRIVATE-SECRET", err.getvalue())
+
+
+class LocalDiagnosticTests(unittest.TestCase):
+    def test_probes_loopback_only_and_does_not_follow_redirects_or_request_report(self):
+        paths = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                paths.append(self.path)
+                self.send_response(200 if self.path == '/health' else 302)
+                self.send_header('Location', 'https://private.invalid')
+                self.end_headers()
+                self.wfile.write(b'ok')
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with mock.patch.object(sd, 'PORT', server.server_port):
+                self.assertTrue(sd._diagnostic_local_probe('/health', b'ok'))
+                self.assertFalse(sd._diagnostic_local_probe('/version', b'ok'))
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+        self.assertEqual(paths, ['/health', '/version'])
+
+
+if __name__ == '__main__':
+    unittest.main()

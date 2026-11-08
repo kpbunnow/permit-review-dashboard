@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.14
+
+- Add `--diagnose` for Python/Windows/PowerShell, dashboard-file, local-health/version and authenticated SSRS checks. Reports contain only versions, allowlisted results and fixed guidance; no report values, connection details or raw exceptions.
+- Add optional new-file-only JSON output and an explicit SSRS skip mode. Diagnostics do not start the server/browser or initialize log files. Invalid port guidance no longer echoes the environment value.
+- Add a per-integration City Windows acceptance-record template and document the GitHub default-branch setting that is unavailable through the connected tools.
+
 ## 5.13
 
 - Keep keyboard focus on a visible control after refresh and successful file recovery; do not steal focus from users who moved elsewhere while loading.
