@@ -28,6 +28,7 @@ function renderAll(data){
   STATE.permits = Array.from(data.permits.values());
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
+  _fitCache = {};               // new rows: column widths must be measured again
 
   var genTime = new Date().toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
@@ -658,13 +659,20 @@ function renderOneContact(triple, recordId){
 }
 
 function renderPhoneButton(phone){
-  var digits = phoneDigits(phone);
+  var digits = phoneDialDigits(phone);
   if (digits.length === 11 && digits.charAt(0) === "1") digits = digits.slice(1);
+  // 7 to 15 digits is a plausible phone number (the international maximum is
+  // 15). Anything else - "1", "12345", a pasted web address - cannot be
+  // dialled, so show it as plain text instead of a button that copies junk.
+  if (digits.length < 7 || digits.length > 15) {
+    return '<div class="cp">' + esc(phone) + '</div>';
+  }
   var dialStr = digits.length === 10 ? CONFIG.PHONE_DIAL_PREFIX + digits : digits;
-  if (!dialStr) return '<div class="cp">' + esc(phone) + '</div>';
+  var ext = phoneExtension(phone);
   return (
     '<button class="cp" type="button" data-dial="' + esc(dialStr) + '"' +
-    ' title="Click to copy ' + esc(dialStr) + ' for dialing">' + esc(phone) + '</button>'
+    ' title="Click to copy ' + esc(dialStr) + ' for dialing' +
+    (ext ? ' (extension ' + esc(ext) + ' is not included)' : '') + '">' + esc(phone) + '</button>'
   );
 }
 

@@ -298,17 +298,34 @@ function presentLoadedData(data, source, filename){
   updateDataHealth(data);
 }
 
-function updateDataHealth(data){
-  var inactive = 0, unknown = 0;
-  data.permits.forEach(function(p){
+// How many permits fall outside the active views, and why. Three different
+// reasons, reported separately so the health line never mislabels one as
+// another:
+//   noStatus - the report row carried no review status columns at all, so
+//              there is nothing to say whether a review is active (the
+//              normal report writes the literal "NULL" instead, which
+//              counts as a review that has not started)
+//   inactive - every review that exists is Withdrawn / Closed / Not Required
+//   unknown  - a review has a status this dashboard does not recognise
+function healthCounts(permits){
+  var out = { noStatus: 0, inactive: 0, unknown: 0 };
+  permits.forEach(function(p){
     var f = recordFilterState(p);
-    if (!f.hasPlanActive && !f.hasZonActive) inactive++;
-    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) unknown++;
+    if (!p.has_plan && !p.has_zon) out.noStatus++;
+    else if (!f.hasPlanActive && !f.hasZonActive) out.inactive++;
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) out.unknown++;
   });
+  return out;
+}
+
+function updateDataHealth(data){
+  var counts = healthCounts(data.permits);
+  var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
   var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
   notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
   if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
   if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)");
+  if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views");
   if (inactive) notes.push(inactive + " inactive-only permits excluded from active views");
   document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
 }

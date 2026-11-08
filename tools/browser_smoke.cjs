@@ -209,6 +209,75 @@ async function main() {
       await p.locator('#statusSupport summary').click();
       assert.match(await p.locator('#errorSupportSummary').innerText(), /failed at parse/);
     });
+
+    // Layout on a phone: nothing may push the page sideways (the header buttons
+    // used to force ~560px; the metrics table and an unbroken address too).
+    const noSidewaysScroll = async (p, label) => {
+      const w = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, view: document.documentElement.clientWidth }));
+      assert.ok(w.page <= w.view, label + ": page is " + w.page + "px wide in a " + w.view + "px window");
+    };
+    await scenario("320px phone: no sideways page scroll, review types not clipped", async p => {
+      await p.setViewportSize({width:320, height:900});
+      await p.goto(origin); await count(p, 4);
+      await noSidewaysScroll(p, "list");
+      await p.locator('#metricsBtn').click(); await p.waitForSelector('#metricsPanel .m-table');
+      await noSidewaysScroll(p, "metrics open");
+      const clipped = await p.evaluate(() => {
+        const seg = document.querySelector('.seg').getBoundingClientRect();
+        return [...document.querySelectorAll('.seg-opt')].filter(o => o.getBoundingClientRect().right > seg.right + 1).length;
+      });
+      assert.equal(clipped, 0);
+      const metricsScrolls = await p.locator('#metricsPanel').evaluate(el => getComputedStyle(el).overflowX);
+      assert.equal(metricsScrolls, "auto");     // a wide table scrolls inside its panel
+    });
+
+    await scenario("a very long unbroken address wraps instead of widening the page", async p => {
+      const long = '<Report xmlns="Permit_Active_Workflow"><D><Details RECORD_ID="LONG-1" ADDR_LINE="' + "A".repeat(3000) +
+        '" PlanReview_STATUS="Assigned for Review" /></D></Report>';
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:long}));
+      for (const width of [1280, 700, 375]) {
+        await p.setViewportSize({width, height:800});
+        await p.goto(origin); await count(p, 1);
+        await noSidewaysScroll(p, "long address at " + width);
+      }
+    });
+
+    await scenario("health line separates permits with no status from inactive-only ones", async p => {
+      const mixed = '<Report xmlns="Permit_Active_Workflow"><D>' +
+        '<Details RECORD_ID="H-1" PlanReview_STATUS="Assigned for Review" />' +
+        '<Details RECORD_ID="H-2" ACTIVE_WORKFLOW="Plan Review" />' +
+        '<Details RECORD_ID="H-3" PlanReview_STATUS="Withdrawn" /></D></Report>';
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:mixed}));
+      await p.goto(origin); await count(p, 1);
+      const health = await p.locator('#dataHealth').innerText();
+      assert.match(health, /1 permits with no review status in the report excluded/);
+      assert.match(health, /1 inactive-only permits excluded/);
+    });
+
+    await scenario("filtering keeps row order and column widths; new data re-measures columns", async p => {
+      await p.goto(origin); await count(p, 4);
+      const order = () => p.$$eval('#list .rec', e => e.map(x => x.getAttribute('data-record-id')).join(','));
+      // Column 2 of a track row is "Reviewer: <name>", so it is the one a longer name must widen.
+      const widths = () => p.locator('#list').evaluate(el => [1, 2, 3].map(i => el.style.getPropertyValue('--trk-c' + i)).join(' '));
+      const reviewerCol = async () => parseFloat((await widths()).split(' ')[1]);
+      const o1 = await order(), w1 = await widths(), r1 = await reviewerCol();
+      assert.ok(/^\d+px \d+px \d+px$/.test(w1), "columns were measured: " + w1);
+      // Several filter changes that do not change ages: same order, same widths.
+      await p.locator('.f-cat[value="Needs Review"]').locator('..').click(); await count(p, 1);
+      await p.locator('#clear').click(); await count(p, 4);
+      assert.equal(await order(), o1);
+      assert.equal(await widths(), w1);
+      // New data with a much longer reviewer name: widths must be measured again
+      // (a stale cache would keep the old, too-narrow column).
+      const longName = "Reviewer With An Extraordinarily Long Display Name For Measuring";
+      const wide = xml.replace(/Pat Reviewer/g, longName);
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:wide}));
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 4);
+      const r2 = await reviewerCol();
+      assert.ok(r2 > r1 + 50, "reviewer column should widen for the longer name: " + r1 + " -> " + r2 + "px");
+    });
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

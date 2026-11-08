@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.15
+
+Fixes from the 2026-11-08 bug hunt. Each finding was reproduced before it was changed; two were declined (see docs/BACKLOG.md).
+
+- A balance that is not a plain number no longer shows a wrong amount. `1e6` showed `$16` (the `e` was stripped and the digits glued together) and `abc123` showed `$123`. Scientific notation now reads as the number it is (`$1,000,000`); anything else shows no balance. Commas, spaces and a leading `$` are still accepted.
+- A phone extension is no longer part of the dial string: `+1 (608) 555-0101 x123` copied a 14-digit number. The number is dialled without the extension, which the button's tooltip names. A value that cannot be a phone number (fewer than 7 or more than 15 digits, e.g. `javascript:...` or `12345`) is shown as plain text instead of a button that copies junk.
+- The data-health line no longer calls a permit "inactive-only" when its report row simply had no review status columns. Those are now reported separately ("permits with no review status in the report"). (The normal report writes `NULL` for a missing status, which still counts as a review not yet started.)
+- Phone layout: the header buttons wrap on screens under 580px instead of forcing the page ~560px wide, the metrics tables scroll inside their panel instead of widening the page, an unbroken address wraps instead of running off the page, and at 320px the three review-type options are no longer cut off. Layouts at 600px and wider are unchanged (checked pixel for pixel on the sample data).
+- Large reports: a filter change is about twice as fast (200 rows 40 to 20 ms, 1,000 rows 121 to 64 ms, 3,000 rows 510 to 237 ms). Column widths are measured once per review type and reused until new data arrives, and rows are only re-attached when their order actually changed. Very large reports (thousands of rows) are still limited by how many rows the browser lays out; that needs pagination, which is a product decision.
+- Tests: balance, phone and health-count unit tests; a phone-button render rule; four new browser scenarios (320px layout, unbroken address, health line, row order and column re-measure on new data). One golden snapshot changed on purpose: a junk phone value is now plain text.
+
 ## 5.14
 
 - Add `--diagnose` for Python/Windows/PowerShell, dashboard-file, local-health/version and authenticated SSRS checks. Reports contain only versions, allowlisted results and fixed guidance; no report values, connection details or raw exceptions.

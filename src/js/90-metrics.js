@@ -344,6 +344,11 @@ function jumpToRecord(id){
 // ---------------------------------------------------------------------------
 
 var _fitCanvas = null;
+// Column widths already measured, by review type. They depend only on the
+// rendered rows and the review type, never on the filters (see
+// fitTrackColumns), so re-measuring thousands of rows on every filter click
+// repeated identical work. renderAll() empties this when the rows change.
+var _fitCache = {};
 
 // Returns a 2D context, or null where canvas isn't available. Callers must
 // handle null: the CSS fallback (max-content) still lays the rows out
@@ -387,26 +392,30 @@ function fitTrackColumns(){
   // tighter, but the columns would then jump on every keystroke while
   // searching. Holding them steady while filtering is worth a few pixels.
   var rt = reviewType();
-  var recs = list.querySelectorAll(".rec");
-  var rows = [];
-  for (var r = 0; r < recs.length; r++) {
-    if (!inReviewType(recs[r], rt)) continue;
-    var row = recs[r].querySelector(".track:not(.hidden) .trk-r");
-    if (row) rows.push(row);
-  }
-  if (!rows.length) return;
-
-  var ctx = _measurer();
-  if (!ctx) return;             // no canvas: keep the CSS fallback
-  var family = window.getComputedStyle(document.body).fontFamily;
-  var max = [0, 0, 0];          // the last column takes what's left
-
-  for (var i = 0; i < rows.length; i++) {
-    var cells = rows[i].children;
-    for (var c = 0; c < 3 && c < cells.length; c++) {
-      var w = _cellWidth(ctx, cells[c], family);
-      if (w > max[c]) max[c] = w;
+  var max = _fitCache[rt];
+  if (!max) {
+    var recs = list.querySelectorAll(".rec");
+    var rows = [];
+    for (var r = 0; r < recs.length; r++) {
+      if (!inReviewType(recs[r], rt)) continue;
+      var row = recs[r].querySelector(".track:not(.hidden) .trk-r");
+      if (row) rows.push(row);
     }
+    if (!rows.length) return;
+
+    var ctx = _measurer();
+    if (!ctx) return;           // no canvas: keep the CSS fallback
+    var family = window.getComputedStyle(document.body).fontFamily;
+    max = [0, 0, 0];            // the last column takes what's left
+
+    for (var i = 0; i < rows.length; i++) {
+      var cells = rows[i].children;
+      for (var c = 0; c < 3 && c < cells.length; c++) {
+        var w = _cellWidth(ctx, cells[c], family);
+        if (w > max[c]) max[c] = w;
+      }
+    }
+    _fitCache[rt] = max;
   }
 
   // A little slack so nothing sits hard against the next column, and a

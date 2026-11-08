@@ -449,7 +449,9 @@
     font:inherit; font-weight:600; font-size:14px;
     color:var(--ink); background:none; border:none; padding:0;
     cursor:pointer; text-align:left;
-    transition:color .15s; white-space:nowrap; flex-shrink:0;
+    /* Normally one line (the button is as wide as its text), but an address with no spaces - or a row narrower than the address - wraps within the row instead of running off the page. */
+    transition:color .15s; white-space:normal; overflow-wrap:anywhere;
+    max-width:100%; flex-shrink:0;
   }
   .addr:hover { color:var(--accent); }
   .copyable.copied { color:var(--success) !important; }
@@ -759,6 +761,8 @@
     background:var(--panel); border:1px solid var(--line);
     border-radius:var(--radius); padding:18px 20px; margin-bottom:14px;
     box-shadow:var(--shadow-sm);
+    /* A wide reviewer table scrolls inside the panel rather than widening the page. */
+    overflow-x:auto;
   }
   .m-tiles { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
   .m-tile {
@@ -866,6 +870,16 @@
     /* Not enough width for four aligned columns; stack them instead. */
     .trk-r { grid-template-columns:1fr 1fr !important; }
   }
+  @media (max-width:580px) {
+    /* The four header buttons need about 560px; on a phone let them drop to a second line instead of pushing the whole page sideways. */
+    .hdr-row { flex-wrap:wrap; }
+    .hdr-actions { flex-wrap:wrap; flex-shrink:1; }
+  }
+  @media (max-width:340px) {
+    /* The three review-type labels need ~320px on one line; below that let them wrap rather than being clipped by the control's rounded edge. */
+    .seg-opt { min-width:0; }
+    .seg-opt span { white-space:normal; line-height:1.25; }
+  }
   @media (max-width:640px) {
     .filterbar { position:static; }   /* a sticky bar eats a phone screen */
     .seg { width:100%; }
@@ -879,7 +893,7 @@
     .rec-top { grid-template-columns:1fr; padding:10px 12px; gap:4px; }
     .rec-left { flex-direction:column; column-gap:0; row-gap:1px; }
     .rec-desc { flex:0 0 auto; }
-    .pid, .addr { white-space:normal; }
+    .pid, .addr { white-space:normal; overflow-wrap:anywhere; }
     .rec-right { gap:6px; justify-content:flex-start; }
     .cpanel { left:0; right:auto; min-width:260px; }
   }
@@ -1730,6 +1744,22 @@ function fmtPhone(raw){
 
 function phoneDigits(s){ return (s || "").replace(/\D/g, ""); }
 
+// "x123", "ext. 4", "extension 5" or "#12" at the end of a phone value.
+var PHONE_EXT_RE = /\s*(?:x|ext\.?|extension|#)\s*(\d+)\s*$/i;
+
+// The digits to DIAL: the number without its extension. The extension is not
+// part of what a phone dials; gluing its digits on made "+1 (608) 555-0101
+// x123" a 14-digit string that dials nothing useful.
+function phoneDialDigits(raw){
+  return String(raw || "").replace(PHONE_EXT_RE, "").replace(/\D/g, "");
+}
+
+// The extension digits, or "" when there is none.
+function phoneExtension(raw){
+  var m = PHONE_EXT_RE.exec(String(raw || ""));
+  return m ? m[1] : "";
+}
+
 function isSignPermit(recordId){
   var up = clean(recordId).toUpperCase();
   for (var i = 0; i < CONFIG.SIGN_PREFIXES.length; i++) {
@@ -1766,8 +1796,16 @@ function categorizeStatus(statusText){
 function formatBalance(bal){
   bal = clean(bal);
   if (!bal) return "";
-  var n = parseFloat(bal.replace(/[^\d.\-]/g, ""));
-  if (isNaN(n) || n <= 0) return "";
+  // Accept what the report really sends - a plain number, optionally with a
+  // "$", thousands commas or spaces, and scientific notation ("1E+06") - and
+  // nothing else. The old code stripped every non-digit and glued what was
+  // left together, so "1e6" showed as $16 and "abc123" as $123. A wrong
+  // amount is worse than no amount, so anything that is not a number shows
+  // no balance at all.
+  var s = bal.replace(/[$,\s]/g, "");
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return "";
+  var n = Number(s);
+  if (!isFinite(n) || n <= 0) return "";
   if (n === Math.floor(n)) {
     return "$" + n.toLocaleString("en-US", {maximumFractionDigits:0});
   }
@@ -2356,6 +2394,7 @@ function renderAll(data){
   STATE.permits = Array.from(data.permits.values());
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
+  _fitCache = {};               // new rows: column widths must be measured again
 
   var genTime = new Date().toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
@@ -2986,13 +3025,20 @@ function renderOneContact(triple, recordId){
 }
 
 function renderPhoneButton(phone){
-  var digits = phoneDigits(phone);
+  var digits = phoneDialDigits(phone);
   if (digits.length === 11 && digits.charAt(0) === "1") digits = digits.slice(1);
+  // 7 to 15 digits is a plausible phone number (the international maximum is
+  // 15). Anything else - "1", "12345", a pasted web address - cannot be
+  // dialled, so show it as plain text instead of a button that copies junk.
+  if (digits.length < 7 || digits.length > 15) {
+    return '<div class="cp">' + esc(phone) + '</div>';
+  }
   var dialStr = digits.length === 10 ? CONFIG.PHONE_DIAL_PREFIX + digits : digits;
-  if (!dialStr) return '<div class="cp">' + esc(phone) + '</div>';
+  var ext = phoneExtension(phone);
   return (
     '<button class="cp" type="button" data-dial="' + esc(dialStr) + '"' +
-    ' title="Click to copy ' + esc(dialStr) + ' for dialing">' + esc(phone) + '</button>'
+    ' title="Click to copy ' + esc(dialStr) + ' for dialing' +
+    (ext ? ' (extension ' + esc(ext) + ' is not included)' : '') + '">' + esc(phone) + '</button>'
   );
 }
 
@@ -3260,6 +3306,7 @@ function updateHeaderDates(rt){
 function sortByAge(){
   var list = document.getElementById("list");
   var recs = Array.prototype.slice.call(list.querySelectorAll(".rec"));
+  var before = recs.slice();
   recs.sort(function(a, b){
     var x = a.getAttribute("data-age"), y = b.getAttribute("data-age");
     var nx = x === "" ? null : parseInt(x, 10);
@@ -3269,6 +3316,15 @@ function sortByAge(){
     if (ny === null) return -1;
     return (nx - ny) * STATE.ageDir;
   });
+  // Re-attaching every row makes the browser redo layout for the whole list,
+  // which is the slow part with thousands of rows. A filter change does not
+  // change the ages, so most passes leave the order exactly as it was: only
+  // touch the page when something actually moved.
+  var moved = false;
+  for (var i = 0; i < recs.length; i++) {
+    if (recs[i] !== before[i]) { moved = true; break; }
+  }
+  if (!moved) return;
   recs.forEach(function(r){ list.appendChild(r); });
 }
 
@@ -3643,6 +3699,11 @@ function jumpToRecord(id){
 // ---------------------------------------------------------------------------
 
 var _fitCanvas = null;
+// Column widths already measured, by review type. They depend only on the
+// rendered rows and the review type, never on the filters (see
+// fitTrackColumns), so re-measuring thousands of rows on every filter click
+// repeated identical work. renderAll() empties this when the rows change.
+var _fitCache = {};
 
 // Returns a 2D context, or null where canvas isn't available. Callers must
 // handle null: the CSS fallback (max-content) still lays the rows out
@@ -3686,26 +3747,30 @@ function fitTrackColumns(){
   // tighter, but the columns would then jump on every keystroke while
   // searching. Holding them steady while filtering is worth a few pixels.
   var rt = reviewType();
-  var recs = list.querySelectorAll(".rec");
-  var rows = [];
-  for (var r = 0; r < recs.length; r++) {
-    if (!inReviewType(recs[r], rt)) continue;
-    var row = recs[r].querySelector(".track:not(.hidden) .trk-r");
-    if (row) rows.push(row);
-  }
-  if (!rows.length) return;
-
-  var ctx = _measurer();
-  if (!ctx) return;             // no canvas: keep the CSS fallback
-  var family = window.getComputedStyle(document.body).fontFamily;
-  var max = [0, 0, 0];          // the last column takes what's left
-
-  for (var i = 0; i < rows.length; i++) {
-    var cells = rows[i].children;
-    for (var c = 0; c < 3 && c < cells.length; c++) {
-      var w = _cellWidth(ctx, cells[c], family);
-      if (w > max[c]) max[c] = w;
+  var max = _fitCache[rt];
+  if (!max) {
+    var recs = list.querySelectorAll(".rec");
+    var rows = [];
+    for (var r = 0; r < recs.length; r++) {
+      if (!inReviewType(recs[r], rt)) continue;
+      var row = recs[r].querySelector(".track:not(.hidden) .trk-r");
+      if (row) rows.push(row);
     }
+    if (!rows.length) return;
+
+    var ctx = _measurer();
+    if (!ctx) return;           // no canvas: keep the CSS fallback
+    var family = window.getComputedStyle(document.body).fontFamily;
+    max = [0, 0, 0];            // the last column takes what's left
+
+    for (var i = 0; i < rows.length; i++) {
+      var cells = rows[i].children;
+      for (var c = 0; c < 3 && c < cells.length; c++) {
+        var w = _cellWidth(ctx, cells[c], family);
+        if (w > max[c]) max[c] = w;
+      }
+    }
+    _fitCache[rt] = max;
   }
 
   // A little slack so nothing sits hard against the next column, and a
@@ -4639,17 +4704,34 @@ function presentLoadedData(data, source, filename){
   updateDataHealth(data);
 }
 
-function updateDataHealth(data){
-  var inactive = 0, unknown = 0;
-  data.permits.forEach(function(p){
+// How many permits fall outside the active views, and why. Three different
+// reasons, reported separately so the health line never mislabels one as
+// another:
+//   noStatus - the report row carried no review status columns at all, so
+//              there is nothing to say whether a review is active (the
+//              normal report writes the literal "NULL" instead, which
+//              counts as a review that has not started)
+//   inactive - every review that exists is Withdrawn / Closed / Not Required
+//   unknown  - a review has a status this dashboard does not recognise
+function healthCounts(permits){
+  var out = { noStatus: 0, inactive: 0, unknown: 0 };
+  permits.forEach(function(p){
     var f = recordFilterState(p);
-    if (!f.hasPlanActive && !f.hasZonActive) inactive++;
-    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) unknown++;
+    if (!p.has_plan && !p.has_zon) out.noStatus++;
+    else if (!f.hasPlanActive && !f.hasZonActive) out.inactive++;
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) out.unknown++;
   });
+  return out;
+}
+
+function updateDataHealth(data){
+  var counts = healthCounts(data.permits);
+  var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
   var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
   notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
   if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
   if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)");
+  if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views");
   if (inactive) notes.push(inactive + " inactive-only permits excluded from active views");
   document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
 }

@@ -169,3 +169,17 @@ test("recordAgeState / row HTML: raw intake text is escaped exactly once", () =>
   const attr = /data-intake-txt="([^"]*)"/.exec(D.renderOneRecord(p))[1];
   assert.equal(attr, "3/5 &amp; &lt;6&gt;");
 });
+
+test("phone button: dials the number without its extension, and plain text for junk", () => {
+  const html = (phone) => D.renderOneRecord(permit({ ...base, RECORD_ID: "BLDRES-2026-10020",
+    PlanReview_STATUS: "Assigned for Review", Prof_Business_Name: "Acme", Prof_Phone1: phone }));
+  const ext = html("+1 (608) 555-0101 x123");
+  assert.match(ext, /data-dial="96085550101"/);                       // 10 digits + dial prefix, no "123"
+  assert.match(ext, /extension 123 is not included/);
+  assert.match(html("608-555-0102"), /data-dial="96085550102"/);
+  assert.match(html("5550103"), /data-dial="5550103"/);                // 7 digits: dialled as given
+  for (const junk of ["javascript:alert(1)", "12345", "abc", "1234567890123456"]) {
+    const h = html(junk);
+    assert.ok(!/data-dial=/.test(h), "no button for " + junk);
+  }
+});
