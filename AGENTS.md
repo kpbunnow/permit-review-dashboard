@@ -40,9 +40,13 @@ python -m pyflakes serve_dashboard.py launch_app.py install_dashboard.py Permit_
 `python tools/build_dashboard.py --check` reports whether the built HTML is
 current without writing it (CI runs it; a Python test does the same).
 
-Icon (only if the artwork changes): `python tools/make_icon.py` rewrites
-`PermitDashboard.ico`; `python tools/make_icon.py --favicon` prints the
-`<link>` line that belongs in `src/template.html`.
+Icon (only if the artwork changes): the source is `assets/app-icon.png`
+(512 px, transparent background). `python tools/make_icon.py --import NEW.png`
+takes new artwork (it removes a white background), then rewrites
+`PermitDashboard.ico`; `python tools/make_icon.py` alone just rebuilds the
+`.ico`; `python tools/make_icon.py --favicon` prints the `<link>` line that
+belongs in `src/template.html` (then rebuild the HTML). Tests fail if the
+artwork, the `.ico` and the page favicon disagree.
 
 Build the staff deployment zip (not needed for normal tasks):
 

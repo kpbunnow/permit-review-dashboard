@@ -22,6 +22,10 @@
   closed; carries no data, not logged); logs can be moved with
   `PERMIT_DASH_LOG_DIR`; the server is built by `create_server()`.
 - Page: an icon (also used by the app window and taskbar) and the heartbeat.
+  The icon is the supplied blueprint-with-magnifier artwork
+  (`assets/app-icon.png`, background removed so it sits cleanly on any
+  wallpaper); `tools/make_icon.py` builds `PermitDashboard.ico` and the
+  favicon from it with the standard library only.
 - The console launchers (`Start_Dashboard.*`, `Run_Service.*`) are unchanged.
 - Tests: the update, rollback, bad-release, window and quit life cycle, the
   single-instance case and the heartbeat fallback run on every OS with a

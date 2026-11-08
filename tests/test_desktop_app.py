@@ -14,6 +14,7 @@ import importlib.util
 import os
 import re
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import install_dashboard as inst  # noqa: E402
+import make_icon  # noqa: E402
 import launch_app as la  # noqa: E402
 import make_release  # noqa: E402
 import publish_release  # noqa: E402
@@ -458,6 +460,71 @@ class ServerAdditionTests(unittest.TestCase):
                 for handler in list(sd.log.handlers):
                     sd.log.removeHandler(handler)
                     handler.close()
+
+
+# ---------------------------------------------------------------------------
+# Icon: the artwork, the .ico and the page favicon must all agree
+# ---------------------------------------------------------------------------
+
+class IconTests(unittest.TestCase):
+    """Compares DECODED pixels, never compressed bytes, so a different zlib
+    build on another machine cannot make these flaky."""
+
+    def test_source_artwork_is_a_square_with_a_transparent_background(self):
+        w, h, px = make_icon.load_source()
+        self.assertEqual((w, h), (make_icon.SOURCE_SIZE, make_icon.SOURCE_SIZE))
+        alpha = lambda x, y: px[(y * w + x) * 4 + 3]                 # noqa: E731
+        for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+            self.assertEqual(alpha(x, y), 0, "corner %d,%d must be transparent" % (x, y))
+        self.assertEqual(alpha(w // 2, h // 2), 255)
+
+    def test_ico_holds_every_size_as_a_valid_png(self):
+        with open(os.path.join(ROOT, "PermitDashboard.ico"), "rb") as fh:
+            data = fh.read()
+        reserved, kind, count = struct.unpack("<HHH", data[:6])
+        self.assertEqual((reserved, kind, count), (0, 1, len(make_icon.SIZES)))
+        found = set()
+        for i in range(count):
+            w, h, _c, _r, _planes, bpp, size, offset = struct.unpack("<BBBBHHII", data[6 + 16 * i:22 + 16 * i])
+            w = w or 256
+            found.add(w)
+            self.assertEqual((w, bpp), (h or 256, 32))
+            pw, ph, _px = make_icon.read_png(data[offset:offset + size])
+            self.assertEqual((pw, ph), (w, w))
+        self.assertEqual(found, set(make_icon.SIZES))
+
+    def test_committed_ico_is_built_from_the_current_artwork(self):
+        # Fails if assets/app-icon.png changed without re-running tools/make_icon.py.
+        with open(os.path.join(ROOT, "PermitDashboard.ico"), "rb") as fh:
+            data = fh.read()
+        source = make_icon.load_source()
+        for i in range(len(make_icon.SIZES)):
+            w, _h, _c, _r, _planes, _bpp, size, offset = struct.unpack("<BBBBHHII", data[6 + 16 * i:22 + 16 * i])
+            w = w or 256
+            _pw, _ph, committed = make_icon.read_png(data[offset:offset + size])
+            expected = make_icon.resize(source[0], source[1], source[2], w, w)
+            self.assertEqual(bytes(committed), bytes(expected), "%dpx entry is out of date" % w)
+
+    def test_page_favicon_is_the_current_artwork(self):
+        with open(os.path.join(ROOT, "Permit_Review_Dashboard.html"), encoding="utf-8") as fh:
+            html = fh.read()
+        m = re.search(r'<link rel="icon" type="image/png" href="data:image/png;base64,([A-Za-z0-9+/=]+)">', html)
+        self.assertIsNotNone(m, "the page has no favicon")
+        import base64
+        w, h, committed = make_icon.read_png(base64.b64decode(m.group(1)))
+        source = make_icon.load_source()
+        expected = make_icon.resize(source[0], source[1], source[2], make_icon.FAVICON_SIZE, make_icon.FAVICON_SIZE)
+        self.assertEqual((w, h), (make_icon.FAVICON_SIZE, make_icon.FAVICON_SIZE))
+        self.assertEqual(bytes(committed), bytes(expected),
+                         "favicon is out of date: run tools/make_icon.py --favicon, put the line in "
+                         "src/template.html and rebuild")
+
+    def test_the_png_reader_round_trips(self):
+        w, h = 5, 3
+        pixels = bytearray()
+        for i in range(w * h):
+            pixels += bytes((i * 17 % 256, i * 31 % 256, i * 7 % 256, 255 if i % 4 else 90))
+        self.assertEqual(make_icon.read_png(make_icon.write_png(w, h, pixels)), (w, h, pixels))
 
 
 # ---------------------------------------------------------------------------
