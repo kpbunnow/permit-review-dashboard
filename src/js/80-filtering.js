@@ -233,6 +233,7 @@ function updateHeaderDates(rt){
 function sortByAge(){
   var list = document.getElementById("list");
   var recs = Array.prototype.slice.call(list.querySelectorAll(".rec"));
+  var before = recs.slice();
   recs.sort(function(a, b){
     var x = a.getAttribute("data-age"), y = b.getAttribute("data-age");
     var nx = x === "" ? null : parseInt(x, 10);
@@ -242,6 +243,15 @@ function sortByAge(){
     if (ny === null) return -1;
     return (nx - ny) * STATE.ageDir;
   });
+  // Re-attaching every row makes the browser redo layout for the whole list,
+  // which is the slow part with thousands of rows. A filter change does not
+  // change the ages, so most passes leave the order exactly as it was: only
+  // touch the page when something actually moved.
+  var moved = false;
+  for (var i = 0; i < recs.length; i++) {
+    if (recs[i] !== before[i]) { moved = true; break; }
+  }
+  if (!moved) return;
   recs.forEach(function(r){ list.appendChild(r); });
 }
 

@@ -300,6 +300,22 @@ function fmtPhone(raw){
 
 function phoneDigits(s){ return (s || "").replace(/\D/g, ""); }
 
+// "x123", "ext. 4", "extension 5" or "#12" at the end of a phone value.
+var PHONE_EXT_RE = /\s*(?:x|ext\.?|extension|#)\s*(\d+)\s*$/i;
+
+// The digits to DIAL: the number without its extension. The extension is not
+// part of what a phone dials; gluing its digits on made "+1 (608) 555-0101
+// x123" a 14-digit string that dials nothing useful.
+function phoneDialDigits(raw){
+  return String(raw || "").replace(PHONE_EXT_RE, "").replace(/\D/g, "");
+}
+
+// The extension digits, or "" when there is none.
+function phoneExtension(raw){
+  var m = PHONE_EXT_RE.exec(String(raw || ""));
+  return m ? m[1] : "";
+}
+
 function isSignPermit(recordId){
   var up = clean(recordId).toUpperCase();
   for (var i = 0; i < CONFIG.SIGN_PREFIXES.length; i++) {
@@ -336,8 +352,16 @@ function categorizeStatus(statusText){
 function formatBalance(bal){
   bal = clean(bal);
   if (!bal) return "";
-  var n = parseFloat(bal.replace(/[^\d.\-]/g, ""));
-  if (isNaN(n) || n <= 0) return "";
+  // Accept what the report really sends - a plain number, optionally with a
+  // "$", thousands commas or spaces, and scientific notation ("1E+06") - and
+  // nothing else. The old code stripped every non-digit and glued what was
+  // left together, so "1e6" showed as $16 and "abc123" as $123. A wrong
+  // amount is worse than no amount, so anything that is not a number shows
+  // no balance at all.
+  var s = bal.replace(/[$,\s]/g, "");
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return "";
+  var n = Number(s);
+  if (!isFinite(n) || n <= 0) return "";
   if (n === Math.floor(n)) {
     return "$" + n.toLocaleString("en-US", {maximumFractionDigits:0});
   }

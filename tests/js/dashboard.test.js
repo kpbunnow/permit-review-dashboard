@@ -259,3 +259,54 @@ test('Permit Issuance always supersedes underlying review categories', () => {
   assert.equal(f.planSubFilter, '');
   assert.equal(Object.hasOwn(D.CONFIG, 'READY_OVERRIDES_TRACKS'), false);
 });
+
+test("formatBalance: a number is shown, anything that is not a number is not", () => {
+  // Scientific notation parses as the number it is.
+  assert.equal(D.formatBalance("1e6"), "$1,000,000");
+  assert.equal(D.formatBalance("1E+06"), "$1,000,000");
+  assert.equal(D.formatBalance("1.5e3"), "$1,500");
+  // Separators and a currency sign are fine.
+  assert.equal(D.formatBalance("$ 1,234.50"), "$1,234.50");
+  assert.equal(D.formatBalance("  75 "), "$75");
+  assert.equal(D.formatBalance(".5"), "$0.50");
+  // Letters mixed into digits used to be stripped and the digits glued
+  // together (abc123 -> $123, 12ab34 -> $1,234): a WRONG amount. Now no pill.
+  for (const junk of ["abc123", "12ab34", "12.34.56", "1 2e", "e6", "--5", "5-", "0x10", "(50.00)", "12 USD"]) {
+    assert.equal(D.formatBalance(junk), "", junk);
+  }
+  // Out of range stays quiet rather than showing "$Infinity".
+  assert.equal(D.formatBalance("1e999"), "");
+  // Zero and negative are still not shown (balance DUE).
+  assert.equal(D.formatBalance("-50.25"), "");
+  assert.equal(D.formatBalance("0.00"), "");
+});
+
+test("phoneDialDigits / phoneExtension: the extension is not part of the dial string", () => {
+  assert.equal(D.phoneDialDigits("+1 (608) 555-0101 x123"), "16085550101");
+  assert.equal(D.phoneExtension("+1 (608) 555-0101 x123"), "123");
+  assert.equal(D.phoneDialDigits("608-555-0101 ext. 45"), "6085550101");
+  assert.equal(D.phoneExtension("608-555-0101 ext. 45"), "45");
+  assert.equal(D.phoneDialDigits("608-555-0101 Extension 7"), "6085550101");
+  assert.equal(D.phoneDialDigits("608-555-0101 #22"), "6085550101");
+  assert.equal(D.phoneExtension("608-555-0101"), "");
+  assert.equal(D.phoneDialDigits("(608) 555-0101"), "6085550101");
+  assert.equal(D.phoneDialDigits(null), "");
+  // phoneDigits (used to tell contacts apart) is unchanged: it keeps every digit.
+  assert.equal(D.phoneDigits("608-555-0101 x123"), "6085550101123");
+});
+
+test("healthCounts: no-status, inactive-only and unrecognised are counted separately", () => {
+  const p = (rows) => { const x = D.makePermit(rows.RECORD_ID); D.mergeRow(x, rows); return x; };
+  const permits = new Map([
+    ["A", p({ RECORD_ID: "BLDRES-1", PlanReview_STATUS: "Assigned for Review" })],                 // active
+    ["B", p({ RECORD_ID: "BLDRES-2", PlanReview_STATUS: "NULL" })],                                 // not started: active
+    ["C", p({ RECORD_ID: "BLDRES-3", PlanReview_STATUS: "Withdrawn" })],                            // inactive-only
+    ["D", p({ RECORD_ID: "BLDRES-4", ACTIVE_WORKFLOW: "Plan Review" })],                            // no status columns at all
+    ["E", p({ RECORD_ID: "BLDRES-5", PlanReview_STATUS: "Weird Unknown Status" })],                 // unrecognised
+    ["F", p({ RECORD_ID: "BLDRES-6", PlanReview_STATUS: "Closed", ZoningReview_STATUS: "Not Required" })], // inactive-only
+  ]);
+  const c = D.healthCounts(permits.values());
+  assert.equal(c.noStatus, 1);
+  assert.equal(c.inactive, 2);
+  assert.equal(c.unknown, 1);
+});

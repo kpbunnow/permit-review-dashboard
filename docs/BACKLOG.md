@@ -35,6 +35,15 @@ Each is sized to be a single Codex task / PR.
 6. ~~**Python 3.9 is past end-of-life.**~~ Done: staff run 3.14 or newer, so
    the documented minimum and the CI matrix are now 3.14.
 
+## Bug hunt 2026-11-08: decisions
+
+Fixed in 5.15: balance parsing, phone extensions and unusable numbers, the health-line label for permits without status columns, 320px/phone layout, unbroken addresses, and a safe speed-up for filtering. Not changed, on purpose:
+
+- **Negative balances are hidden.** The pill is a balance DUE; a credit shown there would also feed the email templates' "balance" wording. If staff want credits visible, that needs its own design (a separate "credit" pill, not a negative amount in the due slot).
+- **Email validator is not tightened to reject `?`, `&`, `=`.** Those are legal in the local part of a real address, and `mailtoHref` percent-encodes every address, which is what makes an injected `?bcc=...` inert (a unit test pins it). Rejecting them would drop real addresses to defend against something already neutralised. Unusable addresses are already shown struck through with a tooltip.
+- **An unparseable intake date still shows the report's raw text** (`Intake: 2026-13-45T00:00:00`). That is deliberate: it lets a human see the bad value in the data, and a date the page cannot parse but a person can read ("March 5, 2026") stays visible. The age correctly shows nothing.
+- **10,000-row reports** are still slow to re-lay-out (about a second per 3,000 rows when many rows become visible again). Real fix: show the first N rows with "show more", or virtualise the list. That changes how staff use the page, so it needs a decision; the realistic report size is the deciding fact.
+
 ## Refactoring left deliberately alone
 
 Measured in 5.7: of 124 dashboard functions, four exceed 100 lines.
