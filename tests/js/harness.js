@@ -25,7 +25,7 @@ const EXPORTS = [
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
   "safeDecode", "parseReportXml", "cleanServerVersion", "EMAIL_TEMPLATES", "buildComposeUrl", "renderOneRecord", "metricsHtml",
-  "recordFilterState", "recordAgeState", "STATE", "CONFIG"
+  "recordFilterState", "recordAgeState", "normalizeSavedFilters", "sameFilters", "STATE", "CONFIG"
 ];
 
 function extractScript(html) {
