@@ -36,7 +36,7 @@ function renderAll(data){
   });
   var metaEl = document.getElementById("genTimeMeta");
   var moduleNote = metaEl.getAttribute("data-module-note");
-  metaEl.textContent = "Generated " + genTime + " CT \u00b7 " +
+  metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 
@@ -127,11 +127,33 @@ function buildNeedsReviewSubChips(){
 // standing preference, and restoring an old search term would look broken.
 var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
 
+// Browser storage can outlive a release or be edited independently of the UI.
+// Treat it as input, never as a trusted selector or array of selections.
+function normalizeSavedFilters(snap){
+  if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  if (["plan", "zon", "sign"].indexOf(snap.rt) < 0) return null;
+  function values(v, allowed){
+    if (!Array.isArray(v)) return [];
+    return v.filter(function(x, i){
+      return typeof x === "string" && (!allowed || allowed.indexOf(x) >= 0) &&
+        v.indexOf(x) === i;
+    }).sort();
+  }
+  return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
+    needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
+    revs: values(snap.revs) };
+}
+
 function readSavedFilters(){
   try {
     var raw = localStorage.getItem(SAVED_FILTERS_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) { return null; }
+    var snap = raw ? normalizeSavedFilters(JSON.parse(raw)) : null;
+    if (raw && !snap) localStorage.removeItem(SAVED_FILTERS_KEY);
+    return snap;
+  } catch (e) {
+    try { localStorage.removeItem(SAVED_FILTERS_KEY); } catch (ignored) {}
+    return null;
+  }
 }
 
 function writeSavedFilters(obj){
@@ -158,13 +180,14 @@ function currentFilterSnapshot(){
 
 function sameFilters(a, b){
   if (!a || !b) return false;
-  return JSON.stringify(a) === JSON.stringify(b);
+  return JSON.stringify(normalizeSavedFilters(a)) === JSON.stringify(normalizeSavedFilters(b));
 }
 
 // Put a saved snapshot back onto the controls. Anything that no longer
 // exists (a reviewer who left, a category with no permits today) is
 // skipped rather than filtering the view down to nothing.
 function applySavedFilters(snap){
+  snap = normalizeSavedFilters(snap);
   if (!snap) return false;
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
@@ -381,10 +404,10 @@ function renderPermitIdLink(p){
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
         '</a>'
-      : '<span class="pid pid-nolink" title="No Accela link available for this record">' +
+      : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
-    '<span class="pid-menu" role="menu">' +
-      '<button type="button" class="pid-copy" role="menuitem">Copy Permit Number</button>' +
+    '<span class="pid-menu">' +
+      '<button type="button" class="pid-copy">Copy Permit Number</button>' +
       '<span class="pid-menu-note">Clicking the permit number also copies it. ' +
         'If Accela says "Access is denied", paste it into Accela\'s search.</span>' +
     '</span>' +
@@ -395,11 +418,12 @@ function renderPermitIdLink(p){
 function renderContactBubble(p, contacts, designers){
   var contactPanel = renderContactPanel(p, contacts, designers);
   var contactCount = contacts.length + designers.length;
+  var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
-      '<button class="cbtn" type="button" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
+      '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
         'Contact (' + contactCount + ') ▾' +
       '</button>' +
-      '<div class="cpanel hidden" role="region" aria-label="Contact information">' +
+      '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
         contactPanel +
         '<button class="emailsel" type="button">Generate Template</button>' +
       '</div>' +

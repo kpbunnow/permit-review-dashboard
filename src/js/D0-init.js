@@ -23,7 +23,9 @@ function showServerVersion(){
       var el = document.getElementById("versionMeta");
       if (!v || !el) return;
       el.textContent = "Server v" + v;
+      STATE.serverVersion = v;
       el.classList.remove("hidden");
+      updateSupportSummary();
     })
     .catch(function(){ /* informational only */ });
 }
@@ -92,16 +94,19 @@ function init(){
     if (jump) { jumpToRecord(jump.getAttribute("data-id")); return; }
     var drill = ev.target.closest(".m-drill");
     if (drill) {
+      _drillTrigger = drill;
       renderDrill(reviewType() === "plan" ? "plan" : "zon",
                   drill.getAttribute("data-rev"),
                   drill.getAttribute("data-bucket"));
       return;
     }
     if (ev.target.closest(".m-drill-close")) {
-      _drillKey = null;
-      var box = document.getElementById("mDrill");
-      box.classList.add("hidden");
-      box.innerHTML = "";
+      closeDrill();
+    }
+  });
+  document.getElementById("metricsPanel").addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && ev.target.closest("#mDrill")) {
+      ev.preventDefault(); closeDrill();
     }
   });
 
@@ -110,6 +115,7 @@ function init(){
     var open = panel.classList.toggle("hidden") === false;
     this.setAttribute("aria-expanded", open ? "true" : "false");
     this.classList.toggle("is-on", open);
+    document.getElementById("metricsScope").classList.toggle("hidden", !open);
 
     if (open) {
       renderMetrics(reviewType() === "plan" ? "plan" : "zon");
@@ -119,6 +125,22 @@ function init(){
 
   document.getElementById("retryBtn").addEventListener("click", loadData);
   document.getElementById("helpBtn").addEventListener("click", showHelp);
+  document.getElementById("openRecoveryBtn").addEventListener("click", function(){
+    showStatusError(_lastLoadError, true);
+  });
+  document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
+  document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
+    clearSavedView();
+    if (_lastGoodData) document.getElementById("clear").click();
+    else loadData();
+  });
+  document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
+  document.getElementById("emptyResetBtn").addEventListener("click", function(){
+    document.getElementById("clear").click();
+    document.getElementById("q").focus();
+  });
+  document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
+  document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
 
   wireFileLoading();
 
@@ -130,6 +152,30 @@ function init(){
   });
 
   loadData();
+}
+
+function clearSavedView(){
+  writeSavedFilters(null);
+  updateSaveFiltersBtn();
+  updateSupportSummary();
+}
+
+// Support output intentionally contains no permit IDs, filenames, addresses,
+// reviewer/contact names, report text, URLs or authentication information.
+function updateSupportSummary(){
+  var stage = _lastLoadError && _lastLoadError.stage;
+  var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
+  var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
+    "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
+    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : "none"),
+    "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
+    "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
+    "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
+    "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
+  ["supportSummary", "errorSupportSummary"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.textContent = lines.join("\n");
+  });
 }
 
 // --- Manual file loading (fallback when the local server can't reach SSRS)
@@ -156,8 +202,7 @@ function wireFileLoading(){
     readFileAndParse(file)
       .then(function(data){
         if (seq !== _loadSeq) return;     // superseded by a newer load
-        renderAll(data);
-        setDataSourceNote("Loaded from file: " + file.name);
+        presentLoadedData(data, "file", file.name);
       })
       .catch(function(err){
         if (seq !== _loadSeq) return;
@@ -224,14 +269,64 @@ function setDataSourceNote(note){
 // visible rather than the click seeming to do nothing.
 var _loadSeq = 0;
 var _loadInFlight = false;
+var _lastGoodData = null;
+var _lastGoodSource = null;
+var _lastGoodAt = null;
+var _lastLoadError = null;
 
+function presentLoadedData(data, source, filename){
+  try { renderAll(data); }
+  catch (err) {
+    err.stage = "render";
+    // Restore the previous model and DOM if rendering failed part-way.
+    if (_lastGoodData) {
+      try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
+      catch (ignored) { /* the original error is the useful diagnosis */ }
+    }
+    throw err;
+  }
+  _lastGoodData = data;
+  _lastGoodSource = source;
+  _lastGoodAt = new Date();
+  _lastLoadError = null;
+  document.getElementById("loadNotice").classList.add("hidden");
+  var failure = document.getElementById("loadFailure");
+  var focusInRecovery = failure.contains(document.activeElement);
+  failure.classList.add("hidden");
+  if (focusInRecovery) document.getElementById("q").focus();
+  if (source === "file") setDataSourceNote("Loaded from file: " + filename);
+  updateDataHealth(data);
+}
+
+function updateDataHealth(data){
+  var inactive = 0, unknown = 0;
+  data.permits.forEach(function(p){
+    var f = recordFilterState(p);
+    if (!f.hasPlanActive && !f.hasZonActive) inactive++;
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) unknown++;
+  });
+  var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
+  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
+  if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
+  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)");
+  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views");
+  document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
+}
+
+var _refreshHadFocus = false;
 function setRefreshBusy(busy){
   var btn = document.getElementById("refreshBtn");
   if (!btn) return;
+  if (busy && document.activeElement === btn) _refreshHadFocus = true;
   btn.disabled = busy;
+  if (!busy && _refreshHadFocus) {
+    if (document.activeElement === document.body) btn.focus();
+    _refreshHadFocus = false;
+  }
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+  updateSupportSummary();
 }
 
 function loadData(){
@@ -243,7 +338,7 @@ function loadData(){
   fetchAndParse()
     .then(function(data){
       if (seq !== _loadSeq) return;   // a newer load already rendered
-      renderAll(data);
+      presentLoadedData(data, "server");
     })
     .catch(function(err){
       if (seq !== _loadSeq) return;

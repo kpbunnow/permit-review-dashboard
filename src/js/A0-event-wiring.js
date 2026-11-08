@@ -182,6 +182,10 @@ function wireRecordHandlers(){
       var panel = cBtn.parentNode.querySelector(".cpanel");
       var open = panel.classList.toggle("hidden") === false;
       cBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        var first = panel.querySelector("button, a[href], input:not(:disabled)");
+        if (first) first.focus();
+      }
       return;
     }
     // "Zoning Details" / "Building Details" - opens the other review
@@ -210,6 +214,34 @@ function wireRecordHandlers(){
       sendSelectedEmails(emailBtn);
       return;
     }
+  });
+
+  list.addEventListener("keydown", function(ev){
+    if (ev.key !== "Escape") return;
+    var panel = ev.target.closest(".cpanel");
+    if (panel) {
+      ev.preventDefault();
+      panel.classList.add("hidden");
+      var trigger = panel.parentNode.querySelector(".cbtn");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.focus();
+      return;
+    }
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap) {
+      ev.preventDefault();
+      var link = wrap.querySelector(".pid");
+      if (link) link.focus();
+      wrap.classList.add("menu-dismissed");
+    }
+  });
+  list.addEventListener("focusout", function(ev){
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
+  });
+  list.addEventListener("mouseover", function(ev){
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
   });
 
   // Close open contact panels when clicking outside them.

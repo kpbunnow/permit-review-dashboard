@@ -1,5 +1,41 @@
 # Changelog
 
+## 5.13
+
+- Keep keyboard focus on a visible control after refresh and successful file recovery; do not steal focus from users who moved elsewhere while loading.
+- Match recovery help to the failed step (download, XML content, local file or display); add browser regressions for focus and parse-specific support.
+
+## 5.12
+
+- Add explicit empty-result/reset guidance and explain metrics scope.
+- Add support summaries containing version, load step and counts without report values, filenames or connection details. Saved views can be cleared explicitly.
+- Improve recovery-dialog focus containment, Escape/return behavior, contact panel focus and control associations, and metrics drill-down focus restoration. Remove inappropriate menu roles from the copy action.
+- Add keyboard, empty-state and support-privacy browser regressions; refresh intentional contact markup snapshots.
+
+## 5.11
+
+- Keep the last successful data visible on failed refresh, with an explicit stale-data notice and recovery actions. Restore the previous view after a rendering error.
+- Distinguish download, XML, file-read and display failures; recognize correctly identified empty reports and reject incorrect report schemas.
+- Show source, successful load time, skipped rows, unknown statuses and inactive-only exclusions. Exclude inactive-only sign records from lists and metrics as well.
+- Extend browser regressions for recovery, schema checks, inactive signs and rendering rollback.
+
+## Development and release checks
+
+- Check pushes to both supported branches; build staff artifacts only from successful main pushes. Verify the ZIP contains only runtime files and correct Windows line endings. Document Windows acceptance and rollback.
+- Add isolated Chromium regressions for loading, filters, saved preferences, refresh, search, metrics, file fallback and competing loads. CI artifacts wait for browser and unit checks.
+
+## 5.10
+
+- Remove the partially implemented READY_OVERRIDES_TRACKS option. Permit Issuance consistently supersedes underlying review categories in summaries, filters and metrics.
+
+## 5.9
+
+- Validate saved filter preferences and discard invalid storage so a successful report can always load.
+
+## 5.8
+
+- Preserve workflow timestamps when selecting duplicate report rows; calendar ages still ignore time of day.
+
 Version numbers match `VERSION` in `serve_dashboard.py` (visible at
 `http://localhost:8765/version`).
 

@@ -46,7 +46,7 @@ function apply(opts){
     var ok = true;
     if (rt === "plan" && !hp) ok = false;
     if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
-    if (rt === "sign" && !sg) ok = false;
+    if (rt === "sign" && (!sg || !hz)) ok = false;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
     var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";
@@ -75,6 +75,12 @@ function apply(opts){
     if (ok) shown++;
   });
   document.getElementById("countbar").textContent = shown + " of " + recs.length + " permits shown";
+  var empty = document.getElementById("emptyState");
+  empty.classList.toggle("hidden", shown !== 0);
+  document.getElementById("emptyStateText").textContent = STATE.permits.length === 0
+    ? "No permits in this report. Refresh data to check again later."
+    : "No permits match this review type and your filters. Reset filters or select another review type.";
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
   applyHighlight(term);
   recountCards(chipCounts);

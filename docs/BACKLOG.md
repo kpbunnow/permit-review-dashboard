@@ -25,14 +25,12 @@ Each is sized to be a single Codex task / PR.
    That code isn't in this repo. Reword to "originally ported from the v2
    Python generator (see docs/archive/)".
 
-## Behaviour to confirm (needs a human decision)
+## Resolved behavior
 
-5. **Permit whose only review track is inactive shows as "In Line For
-   Initial Review".** E.g. a permit whose plan review is "Withdrawn" and has
-   no zoning track. `permitCategories` falls back to In Line when no track
-   yields a category. Is that intended, or should such permits be hidden or
-   shown as "Other"? A characterization test locks current behaviour
-   (`tests/js/dashboard.test.js`); change both together.
+5. ~~**Inactive-only permits counted as In Line.**~~ Resolved in 5.11:
+   inactive-only permits are excluded from active lists, summary counts and
+   metrics, including Sign Review. The data-health note reports their count.
+   Tests cover the model rule and browser behavior.
 
 6. ~~**Python 3.9 is past end-of-life.**~~ Done: staff run 3.14 or newer, so
    the documented minimum and the CI matrix are now 3.14.
@@ -50,7 +48,8 @@ test would be guesswork:
 - `init` (`D0-init.js`, ~100 lines): startup wiring.
 - `updateHeaderDates`, `apply` (`80-filtering.js`, ~75-80 lines each).
 
-Do #9 (browser smoke test) first; then splitting these is safe to do.
+Browser coverage (#9) is now in place. Further function splitting is optional;
+keep it separate from behavior changes and retain the coverage.
 
 ## Improvements
 
@@ -68,11 +67,11 @@ Do #9 (browser smoke test) first; then splitting these is safe to do.
    `tests/js/harness.js` that handles SSRS's flat `<Details attr=…/>`
    structure, or add an optional browser test (below).
 
-9. **Browser smoke test (optional, dev-only dependency).** A Playwright test
-    in CI that serves the page, intercepts `/ssrs.xml` with the fixture, and
-    asserts the record count, a filter, and search highlighting. This would
-    be the first non-stdlib dependency, so keep it dev-only and decide
-    deliberately.
+9. ~~**Browser smoke test.**~~ Done: development-only Playwright checks
+   loading, review types, filters, saved preferences, refresh, search,
+   metrics, file fallback, load races, stale recovery, empty/schema cases,
+   render rollback, keyboard access and support-summary privacy in CI.
+   See README and `tools/browser_smoke.cjs`.
 
 10. **Extract the pure logic for direct testing (larger).** The source is
     now split under `src/js/` (built into one file); this item is about

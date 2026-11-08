@@ -25,6 +25,7 @@ venv/
 
 # --- Node (not used at runtime; here in case someone adds tooling) -----
 node_modules/
+.browser-tools/
 
 # --- Editors / OS ------------------------------------------------------
 .vscode/

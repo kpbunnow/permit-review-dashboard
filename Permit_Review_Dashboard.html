@@ -114,6 +114,7 @@
     z-index:300; padding:24px;
   }
   .status-card {
+    max-height:90vh; overflow:auto;
     max-width:560px; width:100%;
     background:var(--panel); border:1px solid var(--line);
     border-radius:var(--radius); padding:32px;
@@ -136,6 +137,12 @@
     font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     white-space:pre-wrap; word-break:break-word;
   }
+  .load-notice { padding:12px; border-left:4px solid var(--alert-bd); background:var(--alert-bg); color:var(--alert-ink); }
+  #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
+  #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+  #supportDetails { margin:24px 0; }
+  summary { cursor:pointer; }
+  .empty-state { padding:24px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
   }
@@ -421,6 +428,7 @@
   }
   .pid-wrap:hover .pid-menu,
   .pid-wrap:focus-within .pid-menu { opacity:1; pointer-events:auto; transform:translateY(0); }
+  .pid-wrap.menu-dismissed .pid-menu { visibility:hidden; pointer-events:none; }
   .pid-menu button, .pid-menu a {
     display:block; width:100%; text-align:left;
     background:none; border:none; cursor:pointer;
@@ -906,9 +914,9 @@
 <body>
 
 <!-- Status overlay (loading / manual load / error) -->
-<div id="statusOverlay" class="status-overlay">
+<div id="statusOverlay" class="status-overlay" role="dialog" aria-modal="true" aria-labelledby="statusTitle" aria-describedby="statusMsg">
   <div class="status-card">
-    <h2 id="statusTitle"><span class="spinner"></span>Loading permit data…</h2>
+    <h2 id="statusTitle" tabindex="-1"><span class="spinner"></span>Loading permit data…</h2>
     <p id="statusMsg">Checking whether the report can be fetched automatically…</p>
 
     <!-- Manual load: the reliable path when the dashboard is opened as a
@@ -939,7 +947,13 @@
     <div id="statusActions" class="actions hidden">
       <button id="retryBtn" type="button">Try automatic fetch again</button>
       <button id="helpBtn" type="button" class="secondary">Why is this failing?</button>
+      <button id="clearPreferencesBtn" type="button" class="secondary">Clear saved preferences</button>
+      <button id="returnToDataBtn" type="button" class="secondary hidden">Return to last successful data</button>
     </div>
+    <details id="statusSupport" class="hidden">
+      <summary>Support details</summary>
+      <pre id="errorSupportSummary"></pre>
+    </details>
   </div>
 </div>
 
@@ -961,7 +975,7 @@
       </button>
       <button id="metricsBtn" class="hdr-btn" type="button"
         aria-label="Show workload and aging metrics" aria-expanded="false"
-        title="Counts, aging and workload for the current view">
+        title="Workload for the selected review type, including permits hidden by search and filters">
         <span aria-hidden="true">&#x1F4CA;</span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
@@ -1006,6 +1020,13 @@
 </div>
 
 <main id="main-content">
+  <p id="dataHealth" class="meta" role="status"></p>
+  <p id="loadNotice" class="load-notice hidden" role="status"></p>
+  <details id="loadFailure" class="hidden">
+    <summary>Load error and recovery</summary>
+    <pre id="loadFailureText"></pre>
+    <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
+  </details>
   <div class="searchrow">
     <label for="q" class="hidden">Search permits</label>
     <input id="q" class="search" type="text"
@@ -1013,8 +1034,18 @@
       aria-label="Search permits by number, address, or name">
     <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
-  <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics"></section>
+  <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals.</p>
+  <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
+  <div id="emptyState" class="empty-state hidden" role="status">
+    <p id="emptyStateText"></p>
+    <button id="emptyResetBtn" type="button">Reset filters</button>
+  </div>
   <div id="list" aria-label="Permit list"></div>
+  <details id="supportDetails">
+    <summary>Support details</summary>
+    <pre id="supportSummary"></pre>
+    <button id="clearSavedViewBtn" type="button">Clear saved view</button>
+  </details>
 </main>
 
 <script>
@@ -1247,7 +1278,9 @@ var CONFIG = {
 
   PHONE_DIAL_PREFIX: "9",
   PERMIT_ISSUANCE_PHRASE: "permit issuance",
-  READY_OVERRIDES_TRACKS: true,
+  // Permit Issuance is the final workflow stage and always overrides review
+  // categories. A former READY_OVERRIDES_TRACKS option was only honored by
+  // summary counting; filters and metrics always treated these as ready.
 
   // Celebration dates, as "M/D" -> theme name. When a permit's intake date
   // falls on one of these (any year), its Building Code Review track gets
@@ -1430,6 +1463,31 @@ function parseDate(s){
     return buildDate(yr, +m[1], +m[2]);
   }
   return null;
+}
+
+// Ranking workflow snapshots needs the time that calendar ages deliberately
+// discard. Unzoned SSRS values are compared as wall-clock values using UTC
+// components, so the browser's zone and DST gaps cannot reorder them. Explicit
+// offsets are honored; do not mix zoned and unzoned timestamps in one report.
+function workflowTime(raw){
+  var s = clean(raw);
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})?)?$/i);
+  if (!m) {
+    var date = parseDate(s);
+    return date && /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(s)
+      ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) : null;
+  }
+  if (!buildDate(+m[1], +m[2], +m[3])) return null;
+  var h = +(m[4] || 0), min = +(m[5] || 0), sec = +(m[6] || 0);
+  if (h > 23 || min > 59 || sec > 59) return null;
+  var offset = 0;
+  if (m[8] && m[8].toUpperCase() !== "Z") {
+    var oh = +m[8].slice(1, 3), om = +m[8].slice(4, 6);
+    if (oh > 23 || om > 59) return null;
+    offset = (oh * 60 + om) * (m[8].charAt(0) === "+" ? 1 : -1);
+  }
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], h, min, sec) +
+    Math.floor(+(m[7] || 0) * 1000) - offset * 60000;
 }
 
 // Build a local-time Date, but only if the components survive the round
@@ -1800,10 +1858,10 @@ function takeFirst(p, attr, value){
 // earlier one; then the fuller row; then the text itself. The last two are
 // arbitrary but total, which is the point: the winner cannot depend on the
 // order the rows happened to arrive in.
-function trackRank(date, status, reviewer, comments){
+function trackRank(date, status, reviewer, comments, timestamp){
   return {
     hasDate: date ? 1 : 0,
-    time: date ? date.getTime() : 0,
+    time: timestamp !== null ? timestamp : (date ? date.getTime() : 0),
     filled: (status ? 1 : 0) + (reviewer ? 1 : 0) + (comments ? 1 : 0),
     text: (status || "") + "\u0000" + (reviewer || "") + "\u0000" + (comments || "")
   };
@@ -1829,8 +1887,8 @@ function betterRank(cand, cur){
 // a permit in a different bucket on a different day. Choose the
 // authoritative row instead and take status, reviewer, date and comments
 // from it together.
-function adoptTrack(p, prefix, status, reviewer, date, comments){
-  var rank = trackRank(date, status, reviewer, comments);
+function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
+  var rank = trackRank(date, status, reviewer, comments, workflowTime(rawDate));
   var key = "_" + prefix + "_rank";
   if (!betterRank(rank, p[key])) return;
   p[key] = rank;
@@ -1889,7 +1947,7 @@ function mergeRow(p, row){
   var planColPresent = ("PlanReview_STATUS" in row) || ("PlanReview_ACTION_BY_NAME_FML" in row);
   if (pStatus || pRev || pComm) {
     p.has_plan = true;
-    adoptTrack(p, "plan", pStatus, pRev, pDate, pComm);
+    adoptTrack(p, "plan", pStatus, pRev, pDate, pComm, cellVal(row, "PlanReview_STATUS_DATE"));
   } else if (planColPresent) {
     p.has_plan = true;
   }
@@ -1902,7 +1960,7 @@ function mergeRow(p, row){
   var zonColPresent = ("ZoningReview_STATUS" in row) || ("ZoningReview_ACTION_BY_NAME_FML" in row);
   if (zStatus || zRev || zComm) {
     p.has_zon = true;
-    adoptTrack(p, "zon", zStatus, zRev, zDate, zComm);
+    adoptTrack(p, "zon", zStatus, zRev, zDate, zComm, cellVal(row, "ZoningReview_STATUS_DATE"));
   } else if (zonColPresent) {
     p.has_zon = true;
   }
@@ -1931,14 +1989,13 @@ function zonTrack(p){
   return categorizeStatus(p.zon_status);
 }
 function permitCategories(p){
-  if (p.ready && CONFIG.READY_OVERRIDES_TRACKS) return [CAT_READY];
+  if (p.ready) return [CAT_READY];
   var cats = [];
-  if (p.ready) cats.push(CAT_READY);
   var pc = planTrack(p)[0];
   var zc = zonTrack(p)[0];
   if (pc && cats.indexOf(pc) < 0) cats.push(pc);
   if (zc && cats.indexOf(zc) < 0) cats.push(zc);
-  if (cats.length === 0) cats.push(CAT_IN_LINE);
+  // Inactive-only records are excluded from active lists and summary counts.
   return cats;
 }
 
@@ -2125,6 +2182,11 @@ var SSRS_NS = "Permit_Active_Workflow";
 // automatic fetch and the manually loaded file - so the two can never
 // drift apart. Throws Error with a plain-English message on bad input.
 function parseReportXml(text, sourceLabel){
+  try { return parseReportXmlContent(text, sourceLabel); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseReportXmlContent(text, sourceLabel){
   var where = sourceLabel || "The report";
   if (!text || !text.trim()) {
     throw new Error(where + " came back empty. Nothing was returned at all - " +
@@ -2153,16 +2215,27 @@ function parseReportXml(text, sourceLabel){
       "The response was not valid XML. First part of what came back:\n" +
       text.slice(0, 200));
   }
+  var root = doc.documentElement;
+  if (!root || root.localName !== "Report" ||
+      (root.namespaceURI && root.namespaceURI !== SSRS_NS) ||
+      (root.getAttribute("Name") && root.getAttribute("Name") !== SSRS_NS)) {
+    throw new Error(where + " is XML from a different report. Download the active workflow report and try again.");
+  }
   var details = doc.getElementsByTagNameNS(SSRS_NS, "Details");
   // Fallback for any environment that doesn't honor the default namespace
   if (details.length === 0) {
     details = doc.getElementsByTagName("Details");
   }
   if (details.length === 0) {
+    // Only the report-specific namespace establishes a recognized empty export.
+    if (root.namespaceURI === SSRS_NS) return ingestDetailsElements(details);
     throw new Error(where + " is valid XML but contains no permit records.\n\n" +
       "Either the report genuinely returned no rows, or the response came " +
       "from a different report. Check the report opens normally in the " +
       "report portal.");
+  }
+  if (!Array.prototype.some.call(details, function(el){ return el.hasAttribute("RECORD_ID"); })) {
+    throw new Error(where + " has an unexpected column layout: RECORD_ID is missing. Download the active workflow report and try again.");
   }
   return ingestDetailsElements(details);
 }
@@ -2188,6 +2261,9 @@ function fetchAndParse(){
     return resp.text();
   }).then(function(text){
     return parseReportXml(text, "The report");
+  }).catch(function(err){
+    if (!err.stage) err.stage = "fetch";
+    throw err;
   });
 }
 
@@ -2205,8 +2281,10 @@ function readFileAndParse(file){
       }
     };
     reader.onerror = function(){
-      reject(new Error("Could not read \"" + file.name + "\" from disk. " +
-        "If the file is open in another program, close it and try again."));
+      var err = new Error("Could not read \"" + file.name + "\" from disk. " +
+        "If the file is open in another program, close it and try again.");
+      err.stage = "file";
+      reject(err);
     };
     reader.readAsText(file);
   });
@@ -2286,7 +2364,7 @@ function renderAll(data){
   });
   var metaEl = document.getElementById("genTimeMeta");
   var moduleNote = metaEl.getAttribute("data-module-note");
-  metaEl.textContent = "Generated " + genTime + " CT \u00b7 " +
+  metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 
@@ -2377,11 +2455,33 @@ function buildNeedsReviewSubChips(){
 // standing preference, and restoring an old search term would look broken.
 var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
 
+// Browser storage can outlive a release or be edited independently of the UI.
+// Treat it as input, never as a trusted selector or array of selections.
+function normalizeSavedFilters(snap){
+  if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  if (["plan", "zon", "sign"].indexOf(snap.rt) < 0) return null;
+  function values(v, allowed){
+    if (!Array.isArray(v)) return [];
+    return v.filter(function(x, i){
+      return typeof x === "string" && (!allowed || allowed.indexOf(x) >= 0) &&
+        v.indexOf(x) === i;
+    }).sort();
+  }
+  return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
+    needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
+    revs: values(snap.revs) };
+}
+
 function readSavedFilters(){
   try {
     var raw = localStorage.getItem(SAVED_FILTERS_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) { return null; }
+    var snap = raw ? normalizeSavedFilters(JSON.parse(raw)) : null;
+    if (raw && !snap) localStorage.removeItem(SAVED_FILTERS_KEY);
+    return snap;
+  } catch (e) {
+    try { localStorage.removeItem(SAVED_FILTERS_KEY); } catch (ignored) {}
+    return null;
+  }
 }
 
 function writeSavedFilters(obj){
@@ -2408,13 +2508,14 @@ function currentFilterSnapshot(){
 
 function sameFilters(a, b){
   if (!a || !b) return false;
-  return JSON.stringify(a) === JSON.stringify(b);
+  return JSON.stringify(normalizeSavedFilters(a)) === JSON.stringify(normalizeSavedFilters(b));
 }
 
 // Put a saved snapshot back onto the controls. Anything that no longer
 // exists (a reviewer who left, a category with no permits today) is
 // skipped rather than filtering the view down to nothing.
 function applySavedFilters(snap){
+  snap = normalizeSavedFilters(snap);
   if (!snap) return false;
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
@@ -2631,10 +2732,10 @@ function renderPermitIdLink(p){
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
         '</a>'
-      : '<span class="pid pid-nolink" title="No Accela link available for this record">' +
+      : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
-    '<span class="pid-menu" role="menu">' +
-      '<button type="button" class="pid-copy" role="menuitem">Copy Permit Number</button>' +
+    '<span class="pid-menu">' +
+      '<button type="button" class="pid-copy">Copy Permit Number</button>' +
       '<span class="pid-menu-note">Clicking the permit number also copies it. ' +
         'If Accela says "Access is denied", paste it into Accela\'s search.</span>' +
     '</span>' +
@@ -2645,11 +2746,12 @@ function renderPermitIdLink(p){
 function renderContactBubble(p, contacts, designers){
   var contactPanel = renderContactPanel(p, contacts, designers);
   var contactCount = contacts.length + designers.length;
+  var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
-      '<button class="cbtn" type="button" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
+      '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
         'Contact (' + contactCount + ') ▾' +
       '</button>' +
-      '<div class="cpanel hidden" role="region" aria-label="Contact information">' +
+      '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
         contactPanel +
         '<button class="emailsel" type="button">Generate Template</button>' +
       '</div>' +
@@ -2971,7 +3073,7 @@ function apply(opts){
     var ok = true;
     if (rt === "plan" && !hp) ok = false;
     if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
-    if (rt === "sign" && !sg) ok = false;
+    if (rt === "sign" && (!sg || !hz)) ok = false;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
     var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";
@@ -3000,6 +3102,12 @@ function apply(opts){
     if (ok) shown++;
   });
   document.getElementById("countbar").textContent = shown + " of " + recs.length + " permits shown";
+  var empty = document.getElementById("emptyState");
+  empty.classList.toggle("hidden", shown !== 0);
+  document.getElementById("emptyStateText").textContent = STATE.permits.length === 0
+    ? "No permits in this report. Refresh data to check again later."
+    : "No permits match this review type and your filters. Reset filters or select another review type.";
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
   applyHighlight(term);
   recountCards(chipCounts);
@@ -3225,7 +3333,7 @@ function inReviewType(r, rt){
   var sg = r.getAttribute("data-sign")    === "1";
   if (rt === "plan") return hp;
   if (rt === "zon")  return hz && !sg;      // ZON records sit under Sign Review
-  if (rt === "sign") return sg;
+  if (rt === "sign") return sg && hz;
   return true;
 }
 
@@ -3430,9 +3538,7 @@ function renderDrill(activeTrack, reviewer, bucket){
   if (!box) return;
   var key = reviewer + "|" + bucket;
   if (_drillKey === key) {          // second click on the same number
-    _drillKey = null;
-    box.classList.add("hidden");
-    box.innerHTML = "";
+    closeDrill();
     return;
   }
   _drillKey = key;
@@ -3475,7 +3581,20 @@ function renderDrill(activeTrack, reviewer, bucket){
   }
   box.innerHTML = bits.join("");
   box.classList.remove("hidden");
+  box.setAttribute("tabindex", "-1");
+  box.setAttribute("role", "region");
+  box.setAttribute("aria-label", "Permits for " + reviewer);
   if (box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+  box.focus({ preventScroll: true });
+}
+
+var _drillTrigger = null;
+function closeDrill(){
+  _drillKey = null;
+  var box = document.getElementById("mDrill");
+  if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
+  if (_drillTrigger && _drillTrigger.isConnected) _drillTrigger.focus();
+  else document.getElementById("metricsBtn").focus();
 }
 
 // Jump from a drill-down row to the permit itself.
@@ -3503,6 +3622,8 @@ function jumpToRecord(id){
   // the view alone rather than switching it under the user.
   if (target.classList.contains("hidden")) return;
   if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
+  target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
   target.classList.add("rec-flash");
   setTimeout(function(){ target.classList.remove("rec-flash"); }, 1600);
 }
@@ -3850,6 +3971,10 @@ function wireRecordHandlers(){
       var panel = cBtn.parentNode.querySelector(".cpanel");
       var open = panel.classList.toggle("hidden") === false;
       cBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        var first = panel.querySelector("button, a[href], input:not(:disabled)");
+        if (first) first.focus();
+      }
       return;
     }
     // "Zoning Details" / "Building Details" - opens the other review
@@ -3878,6 +4003,34 @@ function wireRecordHandlers(){
       sendSelectedEmails(emailBtn);
       return;
     }
+  });
+
+  list.addEventListener("keydown", function(ev){
+    if (ev.key !== "Escape") return;
+    var panel = ev.target.closest(".cpanel");
+    if (panel) {
+      ev.preventDefault();
+      panel.classList.add("hidden");
+      var trigger = panel.parentNode.querySelector(".cbtn");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.focus();
+      return;
+    }
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap) {
+      ev.preventDefault();
+      var link = wrap.querySelector(".pid");
+      if (link) link.focus();
+      wrap.classList.add("menu-dismissed");
+    }
+  });
+  list.addEventListener("focusout", function(ev){
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
+  });
+  list.addEventListener("mouseover", function(ev){
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
   });
 
   // Close open contact panels when clicking outside them.
@@ -4052,33 +4205,57 @@ function setupTheme(){
 // STATUS OVERLAY
 // ============================================================================
 
-function showStatusError(err){
+function showStatusError(err, forceOverlay){
+  _lastLoadError = err;
+  var stage = (err && err.stage) || "fetch";
+  var titles = { fetch: "Could not download the report", parse: "Could not read the report data",
+    file: "Could not read the selected file", render: "Could not display the report" };
+  if (_lastGoodData && !forceOverlay) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent =
+      (titles[stage] || "Could not load the report") + ". Showing the last successful load; data may be stale. Retry with Refresh data, or open recovery below to load a file.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    document.getElementById("loadFailure").classList.remove("hidden");
+    document.getElementById("loadFailureText").textContent = err.message || String(err);
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
-  title.innerHTML = "Could not load permit data automatically";
-  msg.innerHTML =
-    "The dashboard couldn't get the report through the local server. " +
-    "You can still load the data yourself using the two steps below \u2014 " +
-    "everything in the dashboard works exactly the same afterward.";
+  openStatusOverlay();
+  document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
+  title.textContent = titles[stage] || "Could not load the report";
+  msg.textContent = stage === "render"
+    ? "The report was received, but the page could not display it. Clear saved preferences below and retry. If it continues, report the version and failing step from Support details."
+    : stage === "parse"
+      ? "The file or response was not a recognized active workflow report. Download a fresh XML report and load it below."
+      : stage === "file"
+        ? "Check that the file is available, then choose or drop it again."
+        : "Check your city network or VPN connection and retry. You can also download the report and load the XML file below.";
   errBox.textContent = (err && err.message) ? err.message : String(err);
   errBox.classList.remove("hidden");
   actions.classList.remove("hidden");
   manual.classList.remove("hidden");   // offer the always-works fallback
+  document.getElementById("statusSupport").classList.remove("hidden");
 }
 
 function showStatusLoading(customMsg){
+  if (_lastGoodData) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent = "Refreshing report data; showing the last successful load until it is ready.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
+  openStatusOverlay();
   title.innerHTML = '<span class="spinner"></span>Loading permit data\u2026';
   // textContent, not innerHTML: the caller passes a filename here, and a
   // filename is data. The spinner lives in the title, which is separately
@@ -4089,14 +4266,58 @@ function showStatusLoading(customMsg){
   errBox.textContent = "";
   actions.classList.add("hidden");
   manual.classList.add("hidden");
+  document.getElementById("statusSupport").classList.add("hidden");
+}
+
+var _statusReturnFocus = null;
+function openStatusOverlay(){
+  var overlay = document.getElementById("statusOverlay");
+  if (!overlay.contains(document.activeElement)) _statusReturnFocus = document.activeElement;
+  overlay.classList.remove("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = true; });
+  document.getElementById("statusTitle").focus();
 }
 
 function hideStatusOverlay(){
-  document.getElementById("statusOverlay").classList.add("hidden");
+  var overlay = document.getElementById("statusOverlay");
+  var wasOpen = !overlay.classList.contains("hidden");
+  overlay.classList.add("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = false; });
+  if (wasOpen) {
+    var target = _statusReturnFocus;
+    if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
+    target.focus();
+  }
+}
+
+function statusKeyboard(ev){
+  if (ev.key === "Escape" && _lastGoodData) { ev.preventDefault(); hideStatusOverlay(); return; }
+  if (ev.key !== "Tab") return;
+  var nodes = Array.prototype.slice.call(document.getElementById("statusOverlay")
+    .querySelectorAll('button:not(:disabled), a[href], summary, [tabindex="0"]'))
+    .filter(function(el){ return el.getClientRects().length > 0; });
+  if (!nodes.length) { ev.preventDefault(); return; }
+  var index = nodes.indexOf(document.activeElement);
+  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
+    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
+  }
 }
 
 function showHelp(){
   var msg = document.getElementById("statusMsg");
+  var stage = _lastLoadError && _lastLoadError.stage;
+  if (stage === "parse") {
+    msg.textContent = "The download or file was received, but its contents were not a recognized active workflow XML report. Download a fresh report using the link above, then choose that XML file. A sign-in page saved as XML will not work.";
+    return;
+  }
+  if (stage === "render") {
+    msg.textContent = "The report was received and read, but the dashboard could not display it. Clear saved preferences and retry. If it continues, share the version and failing step from Support details with the dashboard maintainer.";
+    return;
+  }
+  if (stage === "file") {
+    msg.textContent = "The selected file could not be read from disk. Make sure it is downloaded and available on this PC, close any program locking it, then choose it again.";
+    return;
+  }
   msg.innerHTML =
     "<strong>Common causes:</strong><br>" +
     "1. <em>You're not on the city network or VPN.</em> The report server " +
@@ -4143,7 +4364,9 @@ function showServerVersion(){
       var el = document.getElementById("versionMeta");
       if (!v || !el) return;
       el.textContent = "Server v" + v;
+      STATE.serverVersion = v;
       el.classList.remove("hidden");
+      updateSupportSummary();
     })
     .catch(function(){ /* informational only */ });
 }
@@ -4212,16 +4435,19 @@ function init(){
     if (jump) { jumpToRecord(jump.getAttribute("data-id")); return; }
     var drill = ev.target.closest(".m-drill");
     if (drill) {
+      _drillTrigger = drill;
       renderDrill(reviewType() === "plan" ? "plan" : "zon",
                   drill.getAttribute("data-rev"),
                   drill.getAttribute("data-bucket"));
       return;
     }
     if (ev.target.closest(".m-drill-close")) {
-      _drillKey = null;
-      var box = document.getElementById("mDrill");
-      box.classList.add("hidden");
-      box.innerHTML = "";
+      closeDrill();
+    }
+  });
+  document.getElementById("metricsPanel").addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && ev.target.closest("#mDrill")) {
+      ev.preventDefault(); closeDrill();
     }
   });
 
@@ -4230,6 +4456,7 @@ function init(){
     var open = panel.classList.toggle("hidden") === false;
     this.setAttribute("aria-expanded", open ? "true" : "false");
     this.classList.toggle("is-on", open);
+    document.getElementById("metricsScope").classList.toggle("hidden", !open);
 
     if (open) {
       renderMetrics(reviewType() === "plan" ? "plan" : "zon");
@@ -4239,6 +4466,22 @@ function init(){
 
   document.getElementById("retryBtn").addEventListener("click", loadData);
   document.getElementById("helpBtn").addEventListener("click", showHelp);
+  document.getElementById("openRecoveryBtn").addEventListener("click", function(){
+    showStatusError(_lastLoadError, true);
+  });
+  document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
+  document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
+    clearSavedView();
+    if (_lastGoodData) document.getElementById("clear").click();
+    else loadData();
+  });
+  document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
+  document.getElementById("emptyResetBtn").addEventListener("click", function(){
+    document.getElementById("clear").click();
+    document.getElementById("q").focus();
+  });
+  document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
+  document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
 
   wireFileLoading();
 
@@ -4250,6 +4493,30 @@ function init(){
   });
 
   loadData();
+}
+
+function clearSavedView(){
+  writeSavedFilters(null);
+  updateSaveFiltersBtn();
+  updateSupportSummary();
+}
+
+// Support output intentionally contains no permit IDs, filenames, addresses,
+// reviewer/contact names, report text, URLs or authentication information.
+function updateSupportSummary(){
+  var stage = _lastLoadError && _lastLoadError.stage;
+  var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
+  var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
+    "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
+    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : "none"),
+    "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
+    "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
+    "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
+    "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
+  ["supportSummary", "errorSupportSummary"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.textContent = lines.join("\n");
+  });
 }
 
 // --- Manual file loading (fallback when the local server can't reach SSRS)
@@ -4276,8 +4543,7 @@ function wireFileLoading(){
     readFileAndParse(file)
       .then(function(data){
         if (seq !== _loadSeq) return;     // superseded by a newer load
-        renderAll(data);
-        setDataSourceNote("Loaded from file: " + file.name);
+        presentLoadedData(data, "file", file.name);
       })
       .catch(function(err){
         if (seq !== _loadSeq) return;
@@ -4344,14 +4610,64 @@ function setDataSourceNote(note){
 // visible rather than the click seeming to do nothing.
 var _loadSeq = 0;
 var _loadInFlight = false;
+var _lastGoodData = null;
+var _lastGoodSource = null;
+var _lastGoodAt = null;
+var _lastLoadError = null;
 
+function presentLoadedData(data, source, filename){
+  try { renderAll(data); }
+  catch (err) {
+    err.stage = "render";
+    // Restore the previous model and DOM if rendering failed part-way.
+    if (_lastGoodData) {
+      try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
+      catch (ignored) { /* the original error is the useful diagnosis */ }
+    }
+    throw err;
+  }
+  _lastGoodData = data;
+  _lastGoodSource = source;
+  _lastGoodAt = new Date();
+  _lastLoadError = null;
+  document.getElementById("loadNotice").classList.add("hidden");
+  var failure = document.getElementById("loadFailure");
+  var focusInRecovery = failure.contains(document.activeElement);
+  failure.classList.add("hidden");
+  if (focusInRecovery) document.getElementById("q").focus();
+  if (source === "file") setDataSourceNote("Loaded from file: " + filename);
+  updateDataHealth(data);
+}
+
+function updateDataHealth(data){
+  var inactive = 0, unknown = 0;
+  data.permits.forEach(function(p){
+    var f = recordFilterState(p);
+    if (!f.hasPlanActive && !f.hasZonActive) inactive++;
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) unknown++;
+  });
+  var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
+  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
+  if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
+  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)");
+  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views");
+  document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
+}
+
+var _refreshHadFocus = false;
 function setRefreshBusy(busy){
   var btn = document.getElementById("refreshBtn");
   if (!btn) return;
+  if (busy && document.activeElement === btn) _refreshHadFocus = true;
   btn.disabled = busy;
+  if (!busy && _refreshHadFocus) {
+    if (document.activeElement === document.body) btn.focus();
+    _refreshHadFocus = false;
+  }
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+  updateSupportSummary();
 }
 
 function loadData(){
@@ -4363,7 +4679,7 @@ function loadData(){
   fetchAndParse()
     .then(function(data){
       if (seq !== _loadSeq) return;   // a newer load already rendered
-      renderAll(data);
+      presentLoadedData(data, "server");
     })
     .catch(function(err){
       if (seq !== _loadSeq) return;

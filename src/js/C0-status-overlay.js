@@ -2,33 +2,57 @@
 // STATUS OVERLAY
 // ============================================================================
 
-function showStatusError(err){
+function showStatusError(err, forceOverlay){
+  _lastLoadError = err;
+  var stage = (err && err.stage) || "fetch";
+  var titles = { fetch: "Could not download the report", parse: "Could not read the report data",
+    file: "Could not read the selected file", render: "Could not display the report" };
+  if (_lastGoodData && !forceOverlay) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent =
+      (titles[stage] || "Could not load the report") + ". Showing the last successful load; data may be stale. Retry with Refresh data, or open recovery below to load a file.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    document.getElementById("loadFailure").classList.remove("hidden");
+    document.getElementById("loadFailureText").textContent = err.message || String(err);
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
-  title.innerHTML = "Could not load permit data automatically";
-  msg.innerHTML =
-    "The dashboard couldn't get the report through the local server. " +
-    "You can still load the data yourself using the two steps below \u2014 " +
-    "everything in the dashboard works exactly the same afterward.";
+  openStatusOverlay();
+  document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
+  title.textContent = titles[stage] || "Could not load the report";
+  msg.textContent = stage === "render"
+    ? "The report was received, but the page could not display it. Clear saved preferences below and retry. If it continues, report the version and failing step from Support details."
+    : stage === "parse"
+      ? "The file or response was not a recognized active workflow report. Download a fresh XML report and load it below."
+      : stage === "file"
+        ? "Check that the file is available, then choose or drop it again."
+        : "Check your city network or VPN connection and retry. You can also download the report and load the XML file below.";
   errBox.textContent = (err && err.message) ? err.message : String(err);
   errBox.classList.remove("hidden");
   actions.classList.remove("hidden");
   manual.classList.remove("hidden");   // offer the always-works fallback
+  document.getElementById("statusSupport").classList.remove("hidden");
 }
 
 function showStatusLoading(customMsg){
+  if (_lastGoodData) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent = "Refreshing report data; showing the last successful load until it is ready.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    return;
+  }
   var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
+  openStatusOverlay();
   title.innerHTML = '<span class="spinner"></span>Loading permit data\u2026';
   // textContent, not innerHTML: the caller passes a filename here, and a
   // filename is data. The spinner lives in the title, which is separately
@@ -39,14 +63,58 @@ function showStatusLoading(customMsg){
   errBox.textContent = "";
   actions.classList.add("hidden");
   manual.classList.add("hidden");
+  document.getElementById("statusSupport").classList.add("hidden");
+}
+
+var _statusReturnFocus = null;
+function openStatusOverlay(){
+  var overlay = document.getElementById("statusOverlay");
+  if (!overlay.contains(document.activeElement)) _statusReturnFocus = document.activeElement;
+  overlay.classList.remove("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = true; });
+  document.getElementById("statusTitle").focus();
 }
 
 function hideStatusOverlay(){
-  document.getElementById("statusOverlay").classList.add("hidden");
+  var overlay = document.getElementById("statusOverlay");
+  var wasOpen = !overlay.classList.contains("hidden");
+  overlay.classList.add("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = false; });
+  if (wasOpen) {
+    var target = _statusReturnFocus;
+    if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
+    target.focus();
+  }
+}
+
+function statusKeyboard(ev){
+  if (ev.key === "Escape" && _lastGoodData) { ev.preventDefault(); hideStatusOverlay(); return; }
+  if (ev.key !== "Tab") return;
+  var nodes = Array.prototype.slice.call(document.getElementById("statusOverlay")
+    .querySelectorAll('button:not(:disabled), a[href], summary, [tabindex="0"]'))
+    .filter(function(el){ return el.getClientRects().length > 0; });
+  if (!nodes.length) { ev.preventDefault(); return; }
+  var index = nodes.indexOf(document.activeElement);
+  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
+    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
+  }
 }
 
 function showHelp(){
   var msg = document.getElementById("statusMsg");
+  var stage = _lastLoadError && _lastLoadError.stage;
+  if (stage === "parse") {
+    msg.textContent = "The download or file was received, but its contents were not a recognized active workflow XML report. Download a fresh report using the link above, then choose that XML file. A sign-in page saved as XML will not work.";
+    return;
+  }
+  if (stage === "render") {
+    msg.textContent = "The report was received and read, but the dashboard could not display it. Clear saved preferences and retry. If it continues, share the version and failing step from Support details with the dashboard maintainer.";
+    return;
+  }
+  if (stage === "file") {
+    msg.textContent = "The selected file could not be read from disk. Make sure it is downloaded and available on this PC, close any program locking it, then choose it again.";
+    return;
+  }
   msg.innerHTML =
     "<strong>Common causes:</strong><br>" +
     "1. <em>You're not on the city network or VPN.</em> The report server " +
