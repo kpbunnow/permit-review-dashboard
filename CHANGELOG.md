@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.9
+
+- Validate saved filter preferences and discard invalid storage so a successful report can always load.
+
 ## 5.8
 
 - Preserve workflow timestamps when selecting duplicate report rows; calendar ages still ignore time of day.

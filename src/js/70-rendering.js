@@ -127,11 +127,33 @@ function buildNeedsReviewSubChips(){
 // standing preference, and restoring an old search term would look broken.
 var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
 
+// Browser storage can outlive a release or be edited independently of the UI.
+// Treat it as input, never as a trusted selector or array of selections.
+function normalizeSavedFilters(snap){
+  if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  if (["plan", "zon", "sign"].indexOf(snap.rt) < 0) return null;
+  function values(v, allowed){
+    if (!Array.isArray(v)) return [];
+    return v.filter(function(x, i){
+      return typeof x === "string" && (!allowed || allowed.indexOf(x) >= 0) &&
+        v.indexOf(x) === i;
+    }).sort();
+  }
+  return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
+    needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
+    revs: values(snap.revs) };
+}
+
 function readSavedFilters(){
   try {
     var raw = localStorage.getItem(SAVED_FILTERS_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) { return null; }
+    var snap = raw ? normalizeSavedFilters(JSON.parse(raw)) : null;
+    if (raw && !snap) localStorage.removeItem(SAVED_FILTERS_KEY);
+    return snap;
+  } catch (e) {
+    try { localStorage.removeItem(SAVED_FILTERS_KEY); } catch (ignored) {}
+    return null;
+  }
 }
 
 function writeSavedFilters(obj){
@@ -158,13 +180,14 @@ function currentFilterSnapshot(){
 
 function sameFilters(a, b){
   if (!a || !b) return false;
-  return JSON.stringify(a) === JSON.stringify(b);
+  return JSON.stringify(normalizeSavedFilters(a)) === JSON.stringify(normalizeSavedFilters(b));
 }
 
 // Put a saved snapshot back onto the controls. Anything that no longer
 // exists (a reviewer who left, a category with no permits today) is
 // skipped rather than filtering the view down to nothing.
 function applySavedFilters(snap){
+  snap = normalizeSavedFilters(snap);
   if (!snap) return false;
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
