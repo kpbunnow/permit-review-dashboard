@@ -33,10 +33,13 @@ administrator approval.
 
 import argparse
 import base64
+import http.client
 import http.server
+import json
 import logging
 import logging.handlers
 import os
+import re
 import socket
 import socketserver
 import subprocess
@@ -44,6 +47,7 @@ import sys
 import threading
 import time
 import webbrowser
+import xml.etree.ElementTree as ET
 
 
 # ----------------------------------------------------------------------------
@@ -52,7 +56,7 @@ import webbrowser
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.13"
+VERSION = "5.14"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -80,10 +84,10 @@ def _port_from_env(default=DEFAULT_PORT):
         port = 0
     if not 1024 <= port <= 65535:
         sys.stderr.write(
-            "ERROR: PERMIT_DASH_PORT is set to %r, which is not a usable port.\n"
+            "ERROR: PERMIT_DASH_PORT is not a usable port.\n"
             "       Use a whole number from 1024 to 65535 (for example 8766),\n"
             "       or remove the setting to use the default, %d.\n"
-            % (raw, default))
+            % default)
         sys.exit(1)
     return port
 
@@ -653,6 +657,117 @@ def setup_logging(to_console):
 # Bootstrap
 # ----------------------------------------------------------------------------
 
+def _diagnostic_local_probe(path, expected):
+    """Probe loopback directly, without proxies, redirects or response logging."""
+    connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=3)
+    try:
+        connection.request("GET", path)
+        response = connection.getresponse()
+        return response.status == 200 and response.read(128) == expected
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def _diagnostic_powershell():
+    """Read only a validated version; never expose subprocess output/errors."""
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+             "[Console]::Out.Write($PSVersionTable.PSVersion.ToString())"],
+            capture_output=True, timeout=10,
+        )
+        version = result.stdout.decode("ascii", errors="replace").strip()
+        if result.returncode or not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,10}){1,3}", version):
+            return False
+        parts = tuple(int(part) for part in version.split("."))
+        return parts >= (5, 1)
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _diagnostic_ssrs():
+    """Use normal integrated authentication, retaining no report or error text."""
+    try:
+        data = _run_powershell_fetch()
+        parser = ET.XMLPullParser(events=("start",))
+        parser.feed(data[:8192])
+        for _event, root in parser.read_events():
+            if root.tag == "{Permit_Active_Workflow}Report":
+                return "pass", "The active workflow report was reached and recognized."
+            break
+        return "fail", "The response was not recognized as the active workflow report. Download it from the report portal to check its format."
+    except SSRSError as exc:
+        messages = {
+            401: "Windows authentication was refused. Confirm this account can open the report in the portal.",
+            403: "Report access was refused. Ask the report administrator to check your access.",
+            404: "The report was not found. Ask the dashboard maintainer to check the configured report address.",
+            504: "The report request timed out. Check city network or VPN access and retry later.",
+        }
+        return "fail", messages.get(exc.http_code, "The report could not be retrieved. Check city network or VPN access and try the report portal.")
+    except Exception:  # report/parser/OS details must not enter support output
+        return "fail", "The report check could not complete. Ask the dashboard maintainer for help."
+
+
+def collect_diagnostics(skip_ssrs=False):
+    """Build an allowlisted report without env, paths, bodies or raw errors.
+
+    Runs before server logging/browser startup. Only loopback health/version
+    and, on Windows, the configured SSRS fetch are probed. Nothing is uploaded
+    or cached; upstream bytes are used in memory only.
+    """
+    checks = []
+
+    def add(name, status, message):
+        checks.append({"check": name, "status": status, "message": message})
+
+    supported = sys.version_info >= (3, 14)
+    add("python", "pass" if supported else "fail",
+        "Python meets the minimum requirement." if supported
+        else "Install Python 3.14 or newer and run the command again.")
+    windows = os.name == "nt"
+    add("windows", "pass" if windows else "fail",
+        "Running on Windows." if windows else "Run this diagnostic on the staff Windows PC for integrated-authentication checks.")
+    dashboard = os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), DASHBOARD_FILENAME))
+    add("dashboard_file", "pass" if dashboard else "fail",
+        "Dashboard file is present." if dashboard else "Extract the complete staff ZIP into one folder and try again.")
+    powershell = _diagnostic_powershell() if windows else False
+    add("powershell", ("pass" if powershell else "fail") if windows else "skipped",
+        "PowerShell 5.1 or newer runs." if powershell else "Windows PowerShell could not be verified. Run on Windows and ask support to check PowerShell 5.1 or newer.")
+    health = _diagnostic_local_probe("/health", b"ok")
+    add("local_health", "pass" if health else "fail",
+        "The local dashboard answers health checks." if health else "Start the dashboard on this PC and rerun. If already running, check the configured port with the maintainer.")
+    version = _diagnostic_local_probe("/version", VERSION.encode("ascii")) if health else False
+    add("local_version", "pass" if version else "fail",
+        "The running dashboard matches this release." if version else "The running release could not be verified. Restart the dashboard from this release folder and rerun.")
+    if skip_ssrs or not windows or not powershell:
+        add("ssrs", "skipped", "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access.")
+    else:
+        status, message = _diagnostic_ssrs()
+        add("ssrs", status, message)
+    statuses = {item["status"] for item in checks}
+    result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
+    return {"schema_version": 1, "dashboard_version": VERSION,
+            "python_version": "%d.%d.%d" % tuple(sys.version_info[:3]),
+            "result": result, "checks": checks}
+
+
+def run_diagnostics(skip_ssrs=False, output=None):
+    report = collect_diagnostics(skip_ssrs=skip_ssrs)
+    text = json.dumps(report, indent=2, ensure_ascii=True) + "\n"
+    print(text, end="")
+    if output:
+        try:
+            # Never overwrite a source file or an earlier acceptance report.
+            with open(output, "x", encoding="utf-8") as fh:
+                fh.write(text)
+        except OSError:
+            sys.stderr.write("Could not save diagnostics. Choose a new filename in a writable folder; the report is still printed above.\n")
+            return 2
+    return {"pass": 0, "fail": 1, "incomplete": 2}[report["result"]]
+
+
 def _url_for(host):
     return "http://%s/" % host if PORT == 80 else "http://%s:%d/" % (host, PORT)
 
@@ -667,7 +782,19 @@ def main():
                         help="Print the configured port and exit. Useful in "
                              "scripts that need to know which port this "
                              "machine is set to before opening a browser.")
+    parser.add_argument("--diagnose", action="store_true",
+                        help="Print privacy-safe Windows/local-server/SSRS diagnostics and exit. SSRS can take up to 150 seconds.")
+    parser.add_argument("--skip-ssrs", action="store_true",
+                        help="With --diagnose, skip the authenticated report check.")
+    parser.add_argument("--diagnostics-output", metavar="NEW_FILE",
+                        help="With --diagnose, also save to a new file (never overwrite).")
     args = parser.parse_args()
+    if (args.skip_ssrs or args.diagnostics_output) and not args.diagnose:
+        parser.error("--skip-ssrs and --diagnostics-output require --diagnose")
+    if args.diagnose:
+        if args.service or args.no_browser or args.print_port:
+            parser.error("--diagnose cannot be combined with server-start or --print-port options")
+        sys.exit(run_diagnostics(args.skip_ssrs, args.diagnostics_output))
 
     if args.print_port:
         print(PORT)
