@@ -608,7 +608,12 @@ class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
     which is a far better answer than a connection that hangs.
     """
 
-    allow_reuse_address = True
+    # SO_REUSEADDR means "I may restart straight after stopping" on Linux, but
+    # on Windows it ALSO lets a second program bind a port that another is
+    # already listening on: a second copy would start serving on the same
+    # port instead of failing with "already running". Windows servers do not
+    # need the flag to restart, so it is simply not set there.
+    allow_reuse_address = sys.platform != "win32"
     daemon_threads = True
 
     _BUSY_BODY = b"The dashboard server is busy. Wait a moment and try again.\r\n"

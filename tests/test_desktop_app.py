@@ -269,6 +269,14 @@ class AppRunTests(Base):
         self.show = la.show_message
         self.settings = {"update_source": "", "window_size": (1000, 700)}
         os.chdir(ROOT)                  # the server serves the dashboard from the working folder
+        # Safety net: if a test ever reaches the heartbeat fallback by accident,
+        # fail in seconds rather than waiting out the real 10-minute limit
+        # (that is exactly how the Windows duplicate-bind bug was first noticed).
+        for name, value in (("HANDOFF_IDLE_SECONDS", 5), ("FIRST_PING_SECONDS", 5),
+                            ("HEARTBEAT_POLL_SECONDS", 0.1)):
+            patch = mock.patch.object(la, name, value)
+            patch.start()
+            self._patches.append(patch)
 
     def tearDown(self):
         for p in reversed(self._patches):
@@ -318,6 +326,13 @@ class AppRunTests(Base):
                 mock.patch.object(la.webbrowser, "open") as opened:
             self.assertIsNone(la.open_app_window("http://localhost:1/", self.root, self.settings))
         opened.assert_called_once_with("http://localhost:1/")
+
+    def test_heartbeats_from_an_earlier_run_do_not_count_for_this_one(self):
+        sd.note_ping()                                   # a ping left over from something else
+        with self.fake_browser("pass"), mock.patch.object(la, "HANDOFF_SECONDS", 30), \
+                mock.patch.object(la, "FIRST_PING_SECONDS", 0.4):
+            code = la.run_app(self.root, self.settings)
+        self.assertEqual(code, 1)                        # no ping from THIS window: it never appeared
 
     def test_closing_before_five_seconds_is_treated_as_a_hand_off_and_uses_the_heartbeat(self):
         def pinger():
@@ -417,6 +432,19 @@ class ServerAdditionTests(unittest.TestCase):
         self.assertLess(sd.seconds_since_ping(), 1)
         sd.reset_ping_clock()
         self.assertEqual(sd.ping_count(), before + 1)           # reset is not a ping
+
+    def test_a_second_server_cannot_share_a_port_that_is_in_use(self):
+        # On Windows SO_REUSEADDR would let this succeed, putting two servers
+        # on one port; the launcher's "already running" detection (and the
+        # console launcher's "already running" message) depend on it failing.
+        port = free_port()
+        with mock.patch.object(sd, "PORT", port):
+            first = sd.create_server()
+            try:
+                with self.assertRaises(OSError):
+                    sd.create_server()
+            finally:
+                first.server_close()
 
     def test_ping_endpoint_answers_and_is_not_logged(self):
         port = free_port()

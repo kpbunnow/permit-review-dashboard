@@ -407,7 +407,7 @@ def dashboard_responding(port, tries=3, delay=0.4):
 # Waiting for the window to close
 # ---------------------------------------------------------------------------
 
-def watch_heartbeat(idle_seconds, first_ping_seconds, poll=None):
+def watch_heartbeat(idle_seconds, first_ping_seconds, poll=None, baseline=0):
     """Wait until the page has gone quiet. Returns False if it never appeared.
 
     The fallback for when the browser process cannot be watched (Edge handed
@@ -421,14 +421,14 @@ def watch_heartbeat(idle_seconds, first_ping_seconds, poll=None):
     while True:
         time.sleep(poll)
         quiet = sd.seconds_since_ping()
-        if sd.ping_count() == 0:
+        if sd.ping_count() - baseline == 0:
             if time.monotonic() - started > first_ping_seconds:
                 return False
         elif quiet > idle_seconds:
             return True
 
 
-def wait_for_window(proc, idle_seconds=None, first_ping_seconds=None):
+def wait_for_window(proc, idle_seconds=None, first_ping_seconds=None, baseline=0):
     """Block until the user has closed the dashboard. Returns False if the
     window never appeared (the caller then tells the user)."""
     # Read the limits when called, not when the module loads, so they can be changed.
@@ -440,7 +440,7 @@ def wait_for_window(proc, idle_seconds=None, first_ping_seconds=None):
         if time.monotonic() - started >= HANDOFF_SECONDS:
             return True                       # the window ran, and was closed
         log.info("Browser returned at once; watching the page heartbeat instead")
-    return watch_heartbeat(idle_seconds, first_ping_seconds)
+    return watch_heartbeat(idle_seconds, first_ping_seconds, baseline=baseline)
 
 
 # ---------------------------------------------------------------------------
@@ -477,11 +477,12 @@ def run_app(root, settings):
                               name="dashboard-server")
     thread.start()
     sd.reset_ping_clock()
+    baseline = sd.ping_count()          # heartbeats are counted from this run onward
     log.info("Permit Dashboard v%s serving on port %d", sd.VERSION, sd.PORT)
     code = 0
     try:
         proc = open_app_window(url, root, settings)
-        if not wait_for_window(proc):
+        if not wait_for_window(proc, baseline=baseline):
             show_message("The dashboard window did not open.\n\nIf this keeps "
                          "happening, ask your support contact to check the log in "
                          "%s." % os.path.join(root, "logs"))

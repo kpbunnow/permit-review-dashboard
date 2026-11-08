@@ -21,6 +21,13 @@
   heartbeat from the page (used only as a fallback for noticing the window
   closed; carries no data, not logged); logs can be moved with
   `PERMIT_DASH_LOG_DIR`; the server is built by `create_server()`.
+- Server, Windows: a second copy can no longer start on a port that is
+  already in use. The server asked for `SO_REUSEADDR`, which on Windows (unlike
+  Linux) lets another program share a listening port, so starting the
+  dashboard twice - from `Start_Dashboard.bat` or a second shortcut click -
+  ran two servers on one port instead of reporting "already running". Found
+  because a launcher test took 10 minutes on the Windows CI runner while
+  passing; the flag is no longer set on Windows, and a test pins it.
 - Page: an icon (also used by the app window and taskbar) and the heartbeat.
   The icon is the supplied blueprint-with-magnifier artwork
   (`assets/app-icon.png`, background removed so it sits cleanly on any
