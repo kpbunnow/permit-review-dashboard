@@ -8,6 +8,7 @@ const path = require("node:path");
 const http = require("node:http");
 const { chromium } = require("playwright");
 const root = path.join(__dirname, "..");
+const version = /VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, "serve_dashboard.py"), "utf8"))[1];
 const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xml"), "utf8");
 const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
 const count = async (page, n) => {
@@ -18,7 +19,7 @@ const count = async (page, n) => {
 async function main() {
   const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", req.url === "/version" ? "text/plain" : "text/html");
-    res.end(req.url === "/version" ? "test" : fs.readFileSync(path.join(root, "Permit_Review_Dashboard.html")));
+    res.end(req.url === "/version" ? version : fs.readFileSync(path.join(root, "Permit_Review_Dashboard.html")));
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = "http://127.0.0.1:" + server.address().port;
@@ -141,6 +142,56 @@ async function main() {
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
       assert.match(await p.locator('#loadNotice').innerText(), /Could not display/);
+    });
+    await scenario("empty results explain reset and metrics explain their scope", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#q').fill('no such permit'); await count(p, 0);
+      assert.match(await p.locator('#emptyState').innerText(), /No permits match/);
+      await p.locator('#emptyResetBtn').click(); await count(p, 4);
+      assert.equal(await p.locator('#q').evaluate(el => el === document.activeElement), true);
+      await p.locator('#metricsBtn').click();
+      assert.equal(await p.locator('#metricsScope').isVisible(), true);
+      assert.match(await p.locator('#metricsScope').innerText(), /filters do not change/);
+    });
+
+    await scenario("contact and metrics panels support keyboard exit and restore focus", async p => {
+      await p.goto(origin); await count(p, 4);
+      const trigger = p.locator('.rec[data-record-id="TEST-2026-0001"] .cbtn');
+      await trigger.focus(); await p.keyboard.press('Enter');
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+      assert.equal(await p.evaluate(() => !!document.activeElement.closest('.cpanel')), true);
+      await p.keyboard.press('Escape');
+      assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
+      const copy = p.locator('.rec[data-record-id="TEST-2026-0001"] .pid-copy');
+      await copy.focus(); await p.keyboard.press('Escape');
+      assert.equal(await p.evaluate(() => document.activeElement.classList.contains('pid')), true);
+      await p.locator('#metricsBtn').click();
+      const drill = p.locator('.m-drill[data-rev="Pat Reviewer"][data-bucket="ours"]');
+      await drill.focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'mDrill');
+      await p.keyboard.press('Escape');
+      assert.equal(await drill.evaluate(el => el === document.activeElement), true);
+    });
+
+    await scenario("recovery dialog traps focus and support details omit report data", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#supportDetails summary').click();
+      const support = await p.locator('#supportSummary').innerText();
+      assert.match(support, /Report rows: 7/);
+      assert.doesNotMatch(support, /TEST-|Example|Pat Reviewer|example\.com|\.xml|http:/);
+      await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'Synthetic failure'}));
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('#loadFailure summary').click();
+      await p.locator('#openRecoveryBtn').click();
+      assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+      for (let i = 0; i < 15; i++) {
+        await p.keyboard.press('Tab');
+        assert.equal(await p.evaluate(() => !!document.activeElement.closest('#statusOverlay')), true);
+      }
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      assert.equal(await p.locator('#openRecoveryBtn').evaluate(el => el === document.activeElement), true);
     });
   } finally {
     if (browser) await browser.close();

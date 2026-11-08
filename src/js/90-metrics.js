@@ -239,9 +239,7 @@ function renderDrill(activeTrack, reviewer, bucket){
   if (!box) return;
   var key = reviewer + "|" + bucket;
   if (_drillKey === key) {          // second click on the same number
-    _drillKey = null;
-    box.classList.add("hidden");
-    box.innerHTML = "";
+    closeDrill();
     return;
   }
   _drillKey = key;
@@ -284,7 +282,20 @@ function renderDrill(activeTrack, reviewer, bucket){
   }
   box.innerHTML = bits.join("");
   box.classList.remove("hidden");
+  box.setAttribute("tabindex", "-1");
+  box.setAttribute("role", "region");
+  box.setAttribute("aria-label", "Permits for " + reviewer);
   if (box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+  box.focus({ preventScroll: true });
+}
+
+var _drillTrigger = null;
+function closeDrill(){
+  _drillKey = null;
+  var box = document.getElementById("mDrill");
+  if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
+  if (_drillTrigger && _drillTrigger.isConnected) _drillTrigger.focus();
+  else document.getElementById("metricsBtn").focus();
 }
 
 // Jump from a drill-down row to the permit itself.
@@ -312,6 +323,8 @@ function jumpToRecord(id){
   // the view alone rather than switching it under the user.
   if (target.classList.contains("hidden")) return;
   if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
+  target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
   target.classList.add("rec-flash");
   setTimeout(function(){ target.classList.remove("rec-flash"); }, 1600);
 }

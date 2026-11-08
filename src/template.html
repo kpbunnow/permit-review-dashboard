@@ -11,9 +11,9 @@
 <body>
 
 <!-- Status overlay (loading / manual load / error) -->
-<div id="statusOverlay" class="status-overlay">
+<div id="statusOverlay" class="status-overlay" role="dialog" aria-modal="true" aria-labelledby="statusTitle" aria-describedby="statusMsg">
   <div class="status-card">
-    <h2 id="statusTitle"><span class="spinner"></span>Loading permit data…</h2>
+    <h2 id="statusTitle" tabindex="-1"><span class="spinner"></span>Loading permit data…</h2>
     <p id="statusMsg">Checking whether the report can be fetched automatically…</p>
 
     <!-- Manual load: the reliable path when the dashboard is opened as a
@@ -47,6 +47,10 @@
       <button id="clearPreferencesBtn" type="button" class="secondary">Clear saved preferences</button>
       <button id="returnToDataBtn" type="button" class="secondary hidden">Return to last successful data</button>
     </div>
+    <details id="statusSupport" class="hidden">
+      <summary>Support details</summary>
+      <pre id="errorSupportSummary"></pre>
+    </details>
   </div>
 </div>
 
@@ -68,7 +72,7 @@
       </button>
       <button id="metricsBtn" class="hdr-btn" type="button"
         aria-label="Show workload and aging metrics" aria-expanded="false"
-        title="Counts, aging and workload for the current view">
+        title="Workload for the selected review type, including permits hidden by search and filters">
         <span aria-hidden="true">&#x1F4CA;</span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
@@ -127,8 +131,18 @@
       aria-label="Search permits by number, address, or name">
     <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
-  <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics"></section>
+  <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals.</p>
+  <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
+  <div id="emptyState" class="empty-state hidden" role="status">
+    <p id="emptyStateText"></p>
+    <button id="emptyResetBtn" type="button">Reset filters</button>
+  </div>
   <div id="list" aria-label="Permit list"></div>
+  <details id="supportDetails">
+    <summary>Support details</summary>
+    <pre id="supportSummary"></pre>
+    <button id="clearSavedViewBtn" type="button">Clear saved view</button>
+  </details>
 </main>
 
 <script>

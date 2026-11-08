@@ -22,7 +22,7 @@ function showStatusError(err, forceOverlay){
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
+  openStatusOverlay();
   document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
   title.textContent = titles[stage] || "Could not load the report";
   msg.textContent = stage === "render"
@@ -36,6 +36,7 @@ function showStatusError(err, forceOverlay){
   errBox.classList.remove("hidden");
   actions.classList.remove("hidden");
   manual.classList.remove("hidden");   // offer the always-works fallback
+  document.getElementById("statusSupport").classList.remove("hidden");
 }
 
 function showStatusLoading(customMsg){
@@ -51,7 +52,7 @@ function showStatusLoading(customMsg){
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
+  openStatusOverlay();
   title.innerHTML = '<span class="spinner"></span>Loading permit data\u2026';
   // textContent, not innerHTML: the caller passes a filename here, and a
   // filename is data. The spinner lives in the title, which is separately
@@ -62,10 +63,41 @@ function showStatusLoading(customMsg){
   errBox.textContent = "";
   actions.classList.add("hidden");
   manual.classList.add("hidden");
+  document.getElementById("statusSupport").classList.add("hidden");
+}
+
+var _statusReturnFocus = null;
+function openStatusOverlay(){
+  var overlay = document.getElementById("statusOverlay");
+  if (!overlay.contains(document.activeElement)) _statusReturnFocus = document.activeElement;
+  overlay.classList.remove("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = true; });
+  document.getElementById("statusTitle").focus();
 }
 
 function hideStatusOverlay(){
-  document.getElementById("statusOverlay").classList.add("hidden");
+  var overlay = document.getElementById("statusOverlay");
+  var wasOpen = !overlay.classList.contains("hidden");
+  overlay.classList.add("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = false; });
+  if (wasOpen) {
+    var target = _statusReturnFocus;
+    if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
+    target.focus();
+  }
+}
+
+function statusKeyboard(ev){
+  if (ev.key === "Escape" && _lastGoodData) { ev.preventDefault(); hideStatusOverlay(); return; }
+  if (ev.key !== "Tab") return;
+  var nodes = Array.prototype.slice.call(document.getElementById("statusOverlay")
+    .querySelectorAll('button:not(:disabled), a[href], summary, [tabindex="0"]'))
+    .filter(function(el){ return el.getClientRects().length > 0; });
+  if (!nodes.length) { ev.preventDefault(); return; }
+  var index = nodes.indexOf(document.activeElement);
+  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
+    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
+  }
 }
 
 function showHelp(){

@@ -139,6 +139,10 @@
   }
   .load-notice { padding:12px; border-left:4px solid var(--alert-bd); background:var(--alert-bg); color:var(--alert-ink); }
   #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
+  #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+  #supportDetails { margin:24px 0; }
+  summary { cursor:pointer; }
+  .empty-state { padding:24px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
   }
@@ -424,6 +428,7 @@
   }
   .pid-wrap:hover .pid-menu,
   .pid-wrap:focus-within .pid-menu { opacity:1; pointer-events:auto; transform:translateY(0); }
+  .pid-wrap.menu-dismissed .pid-menu { visibility:hidden; pointer-events:none; }
   .pid-menu button, .pid-menu a {
     display:block; width:100%; text-align:left;
     background:none; border:none; cursor:pointer;
@@ -909,9 +914,9 @@
 <body>
 
 <!-- Status overlay (loading / manual load / error) -->
-<div id="statusOverlay" class="status-overlay">
+<div id="statusOverlay" class="status-overlay" role="dialog" aria-modal="true" aria-labelledby="statusTitle" aria-describedby="statusMsg">
   <div class="status-card">
-    <h2 id="statusTitle"><span class="spinner"></span>Loading permit data…</h2>
+    <h2 id="statusTitle" tabindex="-1"><span class="spinner"></span>Loading permit data…</h2>
     <p id="statusMsg">Checking whether the report can be fetched automatically…</p>
 
     <!-- Manual load: the reliable path when the dashboard is opened as a
@@ -945,6 +950,10 @@
       <button id="clearPreferencesBtn" type="button" class="secondary">Clear saved preferences</button>
       <button id="returnToDataBtn" type="button" class="secondary hidden">Return to last successful data</button>
     </div>
+    <details id="statusSupport" class="hidden">
+      <summary>Support details</summary>
+      <pre id="errorSupportSummary"></pre>
+    </details>
   </div>
 </div>
 
@@ -966,7 +975,7 @@
       </button>
       <button id="metricsBtn" class="hdr-btn" type="button"
         aria-label="Show workload and aging metrics" aria-expanded="false"
-        title="Counts, aging and workload for the current view">
+        title="Workload for the selected review type, including permits hidden by search and filters">
         <span aria-hidden="true">&#x1F4CA;</span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
@@ -1025,8 +1034,18 @@
       aria-label="Search permits by number, address, or name">
     <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
-  <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics"></section>
+  <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals.</p>
+  <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
+  <div id="emptyState" class="empty-state hidden" role="status">
+    <p id="emptyStateText"></p>
+    <button id="emptyResetBtn" type="button">Reset filters</button>
+  </div>
   <div id="list" aria-label="Permit list"></div>
+  <details id="supportDetails">
+    <summary>Support details</summary>
+    <pre id="supportSummary"></pre>
+    <button id="clearSavedViewBtn" type="button">Clear saved view</button>
+  </details>
 </main>
 
 <script>
@@ -2713,10 +2732,10 @@ function renderPermitIdLink(p){
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
         '</a>'
-      : '<span class="pid pid-nolink" title="No Accela link available for this record">' +
+      : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
-    '<span class="pid-menu" role="menu">' +
-      '<button type="button" class="pid-copy" role="menuitem">Copy Permit Number</button>' +
+    '<span class="pid-menu">' +
+      '<button type="button" class="pid-copy">Copy Permit Number</button>' +
       '<span class="pid-menu-note">Clicking the permit number also copies it. ' +
         'If Accela says "Access is denied", paste it into Accela\'s search.</span>' +
     '</span>' +
@@ -2727,11 +2746,12 @@ function renderPermitIdLink(p){
 function renderContactBubble(p, contacts, designers){
   var contactPanel = renderContactPanel(p, contacts, designers);
   var contactCount = contacts.length + designers.length;
+  var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
-      '<button class="cbtn" type="button" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
+      '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
         'Contact (' + contactCount + ') ▾' +
       '</button>' +
-      '<div class="cpanel hidden" role="region" aria-label="Contact information">' +
+      '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
         contactPanel +
         '<button class="emailsel" type="button">Generate Template</button>' +
       '</div>' +
@@ -3082,6 +3102,12 @@ function apply(opts){
     if (ok) shown++;
   });
   document.getElementById("countbar").textContent = shown + " of " + recs.length + " permits shown";
+  var empty = document.getElementById("emptyState");
+  empty.classList.toggle("hidden", shown !== 0);
+  document.getElementById("emptyStateText").textContent = STATE.permits.length === 0
+    ? "No permits in this report. Refresh data to check again later."
+    : "No permits match this review type and your filters. Reset filters or select another review type.";
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
   applyHighlight(term);
   recountCards(chipCounts);
@@ -3512,9 +3538,7 @@ function renderDrill(activeTrack, reviewer, bucket){
   if (!box) return;
   var key = reviewer + "|" + bucket;
   if (_drillKey === key) {          // second click on the same number
-    _drillKey = null;
-    box.classList.add("hidden");
-    box.innerHTML = "";
+    closeDrill();
     return;
   }
   _drillKey = key;
@@ -3557,7 +3581,20 @@ function renderDrill(activeTrack, reviewer, bucket){
   }
   box.innerHTML = bits.join("");
   box.classList.remove("hidden");
+  box.setAttribute("tabindex", "-1");
+  box.setAttribute("role", "region");
+  box.setAttribute("aria-label", "Permits for " + reviewer);
   if (box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+  box.focus({ preventScroll: true });
+}
+
+var _drillTrigger = null;
+function closeDrill(){
+  _drillKey = null;
+  var box = document.getElementById("mDrill");
+  if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
+  if (_drillTrigger && _drillTrigger.isConnected) _drillTrigger.focus();
+  else document.getElementById("metricsBtn").focus();
 }
 
 // Jump from a drill-down row to the permit itself.
@@ -3585,6 +3622,8 @@ function jumpToRecord(id){
   // the view alone rather than switching it under the user.
   if (target.classList.contains("hidden")) return;
   if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
+  target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
   target.classList.add("rec-flash");
   setTimeout(function(){ target.classList.remove("rec-flash"); }, 1600);
 }
@@ -3932,6 +3971,10 @@ function wireRecordHandlers(){
       var panel = cBtn.parentNode.querySelector(".cpanel");
       var open = panel.classList.toggle("hidden") === false;
       cBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        var first = panel.querySelector("button, a[href], input:not(:disabled)");
+        if (first) first.focus();
+      }
       return;
     }
     // "Zoning Details" / "Building Details" - opens the other review
@@ -3960,6 +4003,34 @@ function wireRecordHandlers(){
       sendSelectedEmails(emailBtn);
       return;
     }
+  });
+
+  list.addEventListener("keydown", function(ev){
+    if (ev.key !== "Escape") return;
+    var panel = ev.target.closest(".cpanel");
+    if (panel) {
+      ev.preventDefault();
+      panel.classList.add("hidden");
+      var trigger = panel.parentNode.querySelector(".cbtn");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.focus();
+      return;
+    }
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap) {
+      ev.preventDefault();
+      var link = wrap.querySelector(".pid");
+      if (link) link.focus();
+      wrap.classList.add("menu-dismissed");
+    }
+  });
+  list.addEventListener("focusout", function(ev){
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
+  });
+  list.addEventListener("mouseover", function(ev){
+    var wrap = ev.target.closest(".pid-wrap");
+    if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove("menu-dismissed");
   });
 
   // Close open contact panels when clicking outside them.
@@ -4154,7 +4225,7 @@ function showStatusError(err, forceOverlay){
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
+  openStatusOverlay();
   document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
   title.textContent = titles[stage] || "Could not load the report";
   msg.textContent = stage === "render"
@@ -4168,6 +4239,7 @@ function showStatusError(err, forceOverlay){
   errBox.classList.remove("hidden");
   actions.classList.remove("hidden");
   manual.classList.remove("hidden");   // offer the always-works fallback
+  document.getElementById("statusSupport").classList.remove("hidden");
 }
 
 function showStatusLoading(customMsg){
@@ -4183,7 +4255,7 @@ function showStatusLoading(customMsg){
   var errBox  = document.getElementById("statusErr");
   var actions = document.getElementById("statusActions");
   var manual  = document.getElementById("manualLoad");
-  overlay.classList.remove("hidden");
+  openStatusOverlay();
   title.innerHTML = '<span class="spinner"></span>Loading permit data\u2026';
   // textContent, not innerHTML: the caller passes a filename here, and a
   // filename is data. The spinner lives in the title, which is separately
@@ -4194,10 +4266,41 @@ function showStatusLoading(customMsg){
   errBox.textContent = "";
   actions.classList.add("hidden");
   manual.classList.add("hidden");
+  document.getElementById("statusSupport").classList.add("hidden");
+}
+
+var _statusReturnFocus = null;
+function openStatusOverlay(){
+  var overlay = document.getElementById("statusOverlay");
+  if (!overlay.contains(document.activeElement)) _statusReturnFocus = document.activeElement;
+  overlay.classList.remove("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = true; });
+  document.getElementById("statusTitle").focus();
 }
 
 function hideStatusOverlay(){
-  document.getElementById("statusOverlay").classList.add("hidden");
+  var overlay = document.getElementById("statusOverlay");
+  var wasOpen = !overlay.classList.contains("hidden");
+  overlay.classList.add("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = false; });
+  if (wasOpen) {
+    var target = _statusReturnFocus;
+    if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
+    target.focus();
+  }
+}
+
+function statusKeyboard(ev){
+  if (ev.key === "Escape" && _lastGoodData) { ev.preventDefault(); hideStatusOverlay(); return; }
+  if (ev.key !== "Tab") return;
+  var nodes = Array.prototype.slice.call(document.getElementById("statusOverlay")
+    .querySelectorAll('button:not(:disabled), a[href], summary, [tabindex="0"]'))
+    .filter(function(el){ return el.getClientRects().length > 0; });
+  if (!nodes.length) { ev.preventDefault(); return; }
+  var index = nodes.indexOf(document.activeElement);
+  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
+    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
+  }
 }
 
 function showHelp(){
@@ -4248,7 +4351,9 @@ function showServerVersion(){
       var el = document.getElementById("versionMeta");
       if (!v || !el) return;
       el.textContent = "Server v" + v;
+      STATE.serverVersion = v;
       el.classList.remove("hidden");
+      updateSupportSummary();
     })
     .catch(function(){ /* informational only */ });
 }
@@ -4317,16 +4422,19 @@ function init(){
     if (jump) { jumpToRecord(jump.getAttribute("data-id")); return; }
     var drill = ev.target.closest(".m-drill");
     if (drill) {
+      _drillTrigger = drill;
       renderDrill(reviewType() === "plan" ? "plan" : "zon",
                   drill.getAttribute("data-rev"),
                   drill.getAttribute("data-bucket"));
       return;
     }
     if (ev.target.closest(".m-drill-close")) {
-      _drillKey = null;
-      var box = document.getElementById("mDrill");
-      box.classList.add("hidden");
-      box.innerHTML = "";
+      closeDrill();
+    }
+  });
+  document.getElementById("metricsPanel").addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && ev.target.closest("#mDrill")) {
+      ev.preventDefault(); closeDrill();
     }
   });
 
@@ -4335,6 +4443,7 @@ function init(){
     var open = panel.classList.toggle("hidden") === false;
     this.setAttribute("aria-expanded", open ? "true" : "false");
     this.classList.toggle("is-on", open);
+    document.getElementById("metricsScope").classList.toggle("hidden", !open);
 
     if (open) {
       renderMetrics(reviewType() === "plan" ? "plan" : "zon");
@@ -4349,10 +4458,17 @@ function init(){
   });
   document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
   document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
-    writeSavedFilters(null);
+    clearSavedView();
     if (_lastGoodData) document.getElementById("clear").click();
     else loadData();
   });
+  document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
+  document.getElementById("emptyResetBtn").addEventListener("click", function(){
+    document.getElementById("clear").click();
+    document.getElementById("q").focus();
+  });
+  document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
+  document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
 
   wireFileLoading();
 
@@ -4364,6 +4480,30 @@ function init(){
   });
 
   loadData();
+}
+
+function clearSavedView(){
+  writeSavedFilters(null);
+  updateSaveFiltersBtn();
+  updateSupportSummary();
+}
+
+// Support output intentionally contains no permit IDs, filenames, addresses,
+// reviewer/contact names, report text, URLs or authentication information.
+function updateSupportSummary(){
+  var stage = _lastLoadError && _lastLoadError.stage;
+  var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
+  var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
+    "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
+    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : "none"),
+    "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
+    "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
+    "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
+    "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
+  ["supportSummary", "errorSupportSummary"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.textContent = lines.join("\n");
+  });
 }
 
 // --- Manual file loading (fallback when the local server can't reach SSRS)
@@ -4505,6 +4645,7 @@ function setRefreshBusy(busy){
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+  updateSupportSummary();
 }
 
 function loadData(){

@@ -75,6 +75,12 @@ function apply(opts){
     if (ok) shown++;
   });
   document.getElementById("countbar").textContent = shown + " of " + recs.length + " permits shown";
+  var empty = document.getElementById("emptyState");
+  empty.classList.toggle("hidden", shown !== 0);
+  document.getElementById("emptyStateText").textContent = STATE.permits.length === 0
+    ? "No permits in this report. Refresh data to check again later."
+    : "No permits match this review type and your filters. Reset filters or select another review type.";
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
   applyHighlight(term);
   recountCards(chipCounts);

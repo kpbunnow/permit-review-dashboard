@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.12
+
+- Add explicit empty-result/reset guidance and explain metrics scope.
+- Add support summaries containing version, load step and counts without report values, filenames or connection details. Saved views can be cleared explicitly.
+- Improve recovery-dialog focus containment, Escape/return behavior, contact panel focus and control associations, and metrics drill-down focus restoration. Remove inappropriate menu roles from the copy action.
+- Add keyboard, empty-state and support-privacy browser regressions; refresh intentional contact markup snapshots.
+
 ## 5.11
 
 - Keep the last successful data visible on failed refresh, with an explicit stale-data notice and recovery actions. Restore the previous view after a rendering error.
