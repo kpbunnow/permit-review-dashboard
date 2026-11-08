@@ -30,9 +30,22 @@ function showServerVersion(){
     .catch(function(){ /* informational only */ });
 }
 
+// Tell the local server this window is still open. Harmless when nobody is
+// listening (a failed request is ignored) and skipped for a file opened
+// straight from disk, which has no server to tell.
+function startHeartbeat(){
+  var every = CONFIG.HEARTBEAT_SECONDS;
+  if (!every || window.location.protocol === "file:") return;
+  var beat = function(){
+    fetch("/ping", { cache: "no-store" }).catch(function(){ /* nobody to tell */ });
+  };
+  window.setInterval(beat, every * 1000);
+}
+
 function init(){
   setupTheme();
   showServerVersion();
+  startHeartbeat();
 
   // Apply any per-machine overrides before the first render.
   var moduleOverride = applyModuleOverride();

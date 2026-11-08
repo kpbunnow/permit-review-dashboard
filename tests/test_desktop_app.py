@@ -1,0 +1,611 @@
+"""Tests for the desktop app: launch_app.py, install_dashboard.py, the
+Permit_Dashboard.pyw bootstrap, and publish_release.py.
+
+The whole life cycle runs on any OS: updating from a shared folder, rolling
+back, refusing a broken release, starting the server, opening the window
+(a stand-in browser), waiting for it to close and stopping the server. What
+only Windows can do - writing a real .lnk - has its own Windows-only test
+that reads the shortcut back through the same Windows API.
+
+Standard library only; no real browser, network share or SSRS is used.
+"""
+
+import importlib.util
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import install_dashboard as inst  # noqa: E402
+import launch_app as la  # noqa: E402
+import make_release  # noqa: E402
+import publish_release  # noqa: E402
+import serve_dashboard as sd  # noqa: E402
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def write_release(folder, version):
+    """A real release folder (every runtime file + manifest) claiming `version`."""
+    _real, program, staging, manifest = make_release.collect_release()
+    os.makedirs(folder, exist_ok=True)
+    for name, data in program.items():
+        if name == "serve_dashboard.py":
+            data = re.sub(rb'^VERSION\s*=\s*"[^"]+"', b'VERSION = "' + version.encode() + b'"',
+                          data, count=1, flags=re.M)
+        with open(os.path.join(folder, name), "wb") as fh:
+            fh.write(data)
+    with open(os.path.join(folder, la.MANIFEST_NAME), "wb") as fh:
+        fh.write(manifest.encode("utf-8"))
+    return program, staging
+
+
+def port_is_closed(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return False
+    except OSError:
+        return True
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = self._tmp.name
+        self.root = os.path.join(self.tmp, "root")
+        self.share = os.path.join(self.tmp, "share")
+        os.makedirs(self.root)
+        os.makedirs(self.share)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def publish(self, version, latest=True):
+        write_release(os.path.join(self.share, version), version)
+        if latest:
+            publish_release.set_latest(self.share, version)
+
+    def install_local(self, version):
+        src = os.path.join(self.tmp, "src-" + version)
+        write_release(src, version)
+        la.install_version(src, self.root, version)
+        la.set_current(self.root, version)
+
+
+# ---------------------------------------------------------------------------
+# Manifest, versions, settings
+# ---------------------------------------------------------------------------
+
+class ManifestAndVersionTests(Base):
+
+    def test_manifest_rejects_names_that_could_escape_the_version_folder(self):
+        for bad in ("../evil.py", "..\\evil.py", "sub/file.py", "C:\\x.py", "a:b", "..", "x*y"):
+            with open(os.path.join(self.tmp, la.MANIFEST_NAME), "w") as fh:
+                fh.write("ok.py\n" + bad + "\n")
+            with self.assertRaises(ValueError, msg=bad):
+                la.read_manifest(self.tmp)
+
+    def test_manifest_ignores_comments_and_blank_lines(self):
+        with open(os.path.join(self.tmp, la.MANIFEST_NAME), "w") as fh:
+            fh.write("# comment\n\n  a.py  \nb.html\n")
+        self.assertEqual(la.read_manifest(self.tmp), ["a.py", "b.html"])
+
+    def test_version_ordering_is_numeric_not_alphabetical(self):
+        self.assertGreater(la.version_key("5.10"), la.version_key("5.9"))
+        self.assertGreater(la.version_key("6.0"), la.version_key("5.99"))
+
+    def test_current_version_falls_back_to_newest_valid_install(self):
+        self.install_local("5.9")
+        self.install_local("5.10")
+        for garbage in ("", "nonsense", "../../etc", "7.7"):     # 7.7 is not installed
+            with open(os.path.join(self.root, la.CURRENT_NAME), "w") as fh:
+                fh.write(garbage)
+            self.assertEqual(la.current_version(self.root), "5.10", repr(garbage))
+
+    def test_a_folder_that_lies_about_its_version_is_not_valid(self):
+        self.install_local("5.9")
+        os.rename(os.path.join(self.root, "versions", "5.9"), os.path.join(self.root, "versions", "5.8"))
+        self.assertFalse(la.is_valid_version_dir(os.path.join(self.root, "versions", "5.8"), "5.8"))
+        self.assertEqual(la.installed_versions(self.root), [])
+
+
+class SettingsTests(Base):
+
+    def test_defaults_then_machine_settings_then_environment(self):
+        version_dir = os.path.join(self.tmp, "v")
+        os.makedirs(version_dir)
+        with open(os.path.join(version_dir, la.DEFAULT_SETTINGS_NAME), "w") as fh:
+            fh.write("[launcher]\nupdate_source = \\\\server\\default\nwindow_size = 1000x700\n")
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PERMIT_DASH_UPDATE_SOURCE", None)
+            s = la.read_settings(self.root, version_dir)
+            self.assertEqual((s["update_source"], s["window_size"]), ("\\\\server\\default", (1000, 700)))
+            with open(os.path.join(self.root, la.SETTINGS_NAME), "w") as fh:
+                fh.write('[launcher]\nupdate_source = "D:\\100%\\share"\n')   # quoted, with a percent sign
+            self.assertEqual(la.read_settings(self.root, version_dir)["update_source"], "D:\\100%\\share")
+            os.environ["PERMIT_DASH_UPDATE_SOURCE"] = "X:\\override"
+            self.assertEqual(la.read_settings(self.root, version_dir)["update_source"], "X:\\override")
+
+    def test_bad_window_size_uses_the_default(self):
+        version_dir = os.path.join(self.tmp, "v")
+        os.makedirs(version_dir)
+        with open(os.path.join(version_dir, la.DEFAULT_SETTINGS_NAME), "w") as fh:
+            fh.write("[launcher]\nwindow_size = huge\n")
+        self.assertEqual(la.read_settings(self.root, version_dir)["window_size"], (1366, 900))
+
+
+# ---------------------------------------------------------------------------
+# Updating from the shared folder
+# ---------------------------------------------------------------------------
+
+class UpdateTests(Base):
+
+    def settings(self, source=None):
+        return {"update_source": self.share if source is None else source, "window_size": (1366, 900)}
+
+    def test_new_published_version_is_installed_and_made_current(self):
+        self.install_local("5.1")
+        self.publish("5.2")
+        self.assertEqual(la.check_for_update(self.root, self.settings(), "5.1"), "5.2")
+        self.assertEqual(la.current_version(self.root), "5.2")
+        self.assertTrue(la.is_valid_version_dir(os.path.join(self.root, "versions", "5.2"), "5.2"))
+
+    def test_same_version_changes_nothing(self):
+        self.install_local("5.1")
+        self.publish("5.1")
+        self.assertIsNone(la.check_for_update(self.root, self.settings(), "5.1"))
+
+    def test_rollback_follows_an_older_published_version(self):
+        self.install_local("5.2")
+        self.publish("5.1")                      # latest.txt names an OLDER version
+        self.assertEqual(la.check_for_update(self.root, self.settings(), "5.2"), "5.1")
+        self.assertEqual(la.current_version(self.root), "5.1")
+
+    def test_updates_off_or_unreachable_folder_keeps_running_what_is_installed(self):
+        self.install_local("5.1")
+        self.assertIsNone(la.check_for_update(self.root, self.settings(""), "5.1"))
+        self.assertIsNone(la.check_for_update(self.root, self.settings(os.path.join(self.tmp, "missing")), "5.1"))
+        self.assertEqual(la.current_version(self.root), "5.1")
+
+    def test_a_dead_share_cannot_freeze_start_up(self):
+        self.install_local("5.1")
+        started = time.monotonic()
+        with mock.patch.object(la, "read_published", side_effect=lambda s: time.sleep(5)), \
+                mock.patch.object(la, "UPDATE_CHECK_SECONDS", 0.3):
+            self.assertIsNone(la.check_for_update(self.root, self.settings(), "5.1"))
+        self.assertLess(time.monotonic() - started, 2)
+
+    def test_incomplete_release_is_refused_and_leaves_nothing_behind(self):
+        self.install_local("5.1")
+        self.publish("5.2")
+        os.remove(os.path.join(self.share, "5.2", "Permit_Review_Dashboard.html"))
+        self.assertIsNone(la.check_for_update(self.root, self.settings(), "5.1"))
+        self.assertEqual(la.current_version(self.root), "5.1")
+        names = os.listdir(os.path.join(self.root, "versions"))
+        self.assertEqual(names, ["5.1"], "no half-copied folder may remain: %s" % names)
+
+    def test_release_that_claims_the_wrong_version_is_refused(self):
+        self.install_local("5.1")
+        write_release(os.path.join(self.share, "5.3"), "5.2")      # folder says 5.3, code says 5.2
+        publish_release.set_latest(self.share, "5.3")
+        self.assertIsNone(la.check_for_update(self.root, self.settings(), "5.1"))
+        self.assertEqual(la.current_version(self.root), "5.1")
+
+    def test_latest_txt_cannot_point_outside_the_share(self):
+        self.install_local("5.1")
+        with open(os.path.join(self.share, "latest.txt"), "w") as fh:
+            fh.write("..\\..\\evil\n")
+        self.assertIsNone(la.read_published(self.share))
+        self.assertIsNone(la.check_for_update(self.root, self.settings(), "5.1"))
+
+    def test_old_versions_are_pruned_but_current_and_one_fallback_stay(self):
+        for v in ("5.1", "5.2", "5.3"):
+            self.install_local(v)
+        la.prune_versions(self.root)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, "versions"))), ["5.2", "5.3"])
+
+    def test_leftover_staging_folders_are_cleaned(self):
+        self.install_local("5.1")
+        leftover = os.path.join(self.root, "versions", ".incoming-9.9-123")
+        os.makedirs(leftover)
+        la.prune_versions(self.root)
+        self.assertFalse(os.path.exists(leftover))
+
+
+class PublishTests(Base):
+
+    def test_publish_writes_the_version_then_latest(self):
+        with mock.patch.object(publish_release, "set_latest", wraps=publish_release.set_latest) as latest:
+            version, target = publish_release.publish(self.share)
+        self.assertEqual(version, make_release.read_version())
+        self.assertTrue(os.path.isfile(os.path.join(target, la.MANIFEST_NAME)))
+        self.assertTrue(la.is_valid_version_dir(target, version))
+        latest.assert_called_once()
+        self.assertEqual(la.read_published(self.share), version)
+
+    def test_rollback_needs_an_existing_published_version(self):
+        self.publish("5.1")
+        self.publish("5.2")
+        self.assertEqual(publish_release.rollback(self.share, "5.1"), "5.1")
+        self.assertEqual(la.read_published(self.share), "5.1")
+        with self.assertRaises(SystemExit):
+            publish_release.rollback(self.share, "4.0")
+        with self.assertRaises(SystemExit):
+            publish_release.rollback(self.share, "../x")
+
+
+# ---------------------------------------------------------------------------
+# Server, window, wait, stop
+# ---------------------------------------------------------------------------
+
+class AppRunTests(Base):
+    """run_app() end to end, with a stand-in for the browser."""
+
+    def setUp(self):
+        super().setUp()
+        self.port = free_port()
+        self._patches = [
+            mock.patch.object(sd, "PORT", self.port),
+            mock.patch.object(la, "show_message"),
+        ]
+        for p in self._patches:
+            p.start()
+        self.show = la.show_message
+        self.settings = {"update_source": "", "window_size": (1000, 700)}
+        os.chdir(ROOT)                  # the server serves the dashboard from the working folder
+
+    def tearDown(self):
+        for p in reversed(self._patches):
+            p.stop()
+        super().tearDown()
+
+    def fake_browser(self, body):
+        return mock.patch.object(la, "browser_command",
+                                 return_value=[sys.executable, "-c", body])
+
+    def test_server_runs_while_the_window_is_open_and_stops_when_it_closes(self):
+        flag = os.path.join(self.tmp, "seen")
+        body = ("import urllib.request, time\n"
+                "r = urllib.request.urlopen('http://127.0.0.1:%d/health')\n"
+                "open(%r, 'w').write(r.read().decode())\n"
+                "time.sleep(0.7)\n" % (self.port, flag))
+        with self.fake_browser(body), mock.patch.object(la, "HANDOFF_SECONDS", 0.2):
+            code = la.run_app(self.root, self.settings)
+        self.assertEqual(code, 0)
+        with open(flag) as fh:
+            self.assertEqual(fh.read(), "ok")           # the server answered while the window lived
+        self.assertTrue(port_is_closed(self.port))      # ...and is gone now
+        self.show.assert_not_called()
+
+    def test_window_is_opened_on_the_dashboard_address(self):
+        with mock.patch.object(la, "browser_command", wraps=la.browser_command) as cmd, \
+                mock.patch.object(la, "browser_executable", return_value=sys.executable), \
+                mock.patch.object(la, "open_app_window") as opener:
+            opener.return_value = None
+            with mock.patch.object(la, "wait_for_window", return_value=True):
+                la.run_app(self.root, self.settings)
+        opener.assert_called_once()
+        self.assertEqual(opener.call_args[0][0], "http://localhost:%d/" % self.port)
+        del cmd
+
+    def test_browser_command_is_an_app_window_with_its_own_profile(self):
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_BROWSER": sys.executable}):
+            cmd = la.browser_command("http://localhost:1/", "PROFILE", (1200, 800))
+        self.assertEqual(cmd[0], sys.executable)
+        self.assertIn("--app=http://localhost:1/", cmd)
+        self.assertIn("--user-data-dir=PROFILE", cmd)
+        self.assertIn("--window-size=1200,800", cmd)
+        self.assertIn("--no-first-run", cmd)
+
+    def test_no_browser_found_falls_back_to_the_default_browser(self):
+        with mock.patch.object(la, "browser_command", return_value=None), \
+                mock.patch.object(la.webbrowser, "open") as opened:
+            self.assertIsNone(la.open_app_window("http://localhost:1/", self.root, self.settings))
+        opened.assert_called_once_with("http://localhost:1/")
+
+    def test_closing_before_five_seconds_is_treated_as_a_hand_off_and_uses_the_heartbeat(self):
+        def pinger():
+            time.sleep(0.2)
+            for _ in range(5):
+                sd.note_ping()
+                time.sleep(0.1)
+        threading.Thread(target=pinger, daemon=True).start()
+        with self.fake_browser("pass"), mock.patch.object(la, "HANDOFF_SECONDS", 30), \
+                mock.patch.object(la, "HANDOFF_IDLE_SECONDS", 0.8), \
+                mock.patch.object(la, "HEARTBEAT_POLL_SECONDS", 0.1):
+            started = time.monotonic()
+            code = la.run_app(self.root, self.settings)
+        self.assertEqual(code, 0)
+        self.assertGreater(time.monotonic() - started, 0.7)     # waited for the pings to stop
+        self.assertLess(time.monotonic() - started, 6)
+        self.assertTrue(port_is_closed(self.port))
+
+    def test_a_window_that_never_appears_is_reported_and_the_server_stops(self):
+        with self.fake_browser("pass"), mock.patch.object(la, "HANDOFF_SECONDS", 30), \
+                mock.patch.object(la, "FIRST_PING_SECONDS", 0.4), \
+                mock.patch.object(la, "HEARTBEAT_POLL_SECONDS", 0.1):
+            code = la.run_app(self.root, self.settings)
+        self.assertEqual(code, 1)
+        self.show.assert_called_once()
+        self.assertIn("did not open", self.show.call_args[0][0])
+        self.assertTrue(port_is_closed(self.port))
+
+    def test_second_launch_while_running_opens_another_window_and_starts_no_server(self):
+        first = sd.create_server()
+        threading.Thread(target=first.serve_forever, daemon=True).start()
+        try:
+            with mock.patch.object(la, "open_app_window") as opener:
+                code = la.run_app(self.root, self.settings)
+            self.assertEqual(code, 0)
+            opener.assert_called_once()
+            self.show.assert_not_called()
+            self.assertFalse(port_is_closed(self.port))          # the first server is untouched
+        finally:
+            first.shutdown()
+            first.server_close()
+
+    def test_port_held_by_another_program_is_reported(self):
+        with socket.socket() as blocker:
+            blocker.bind(("127.0.0.1", self.port))
+            blocker.listen(1)
+            with mock.patch.object(la, "dashboard_responding", return_value=False):
+                code = la.run_app(self.root, self.settings)
+        self.assertEqual(code, 1)
+        self.assertIn("in use by another program", self.show.call_args[0][0])
+
+
+class MainTests(Base):
+
+    def setUp(self):
+        super().setUp()
+        self._env = mock.patch.dict(os.environ, {"PERMIT_DASH_LOG_DIR": os.path.join(self.tmp, "logs")})
+        self._env.start()
+        self.install_local("5.1")
+        self.version_dir = os.path.join(self.root, "versions", "5.1")
+
+    def tearDown(self):
+        for handler in list(sd.log.handlers):
+            sd.log.removeHandler(handler)
+            handler.close()
+        self._env.stop()
+        super().tearDown()
+
+    def test_an_update_restarts_the_launcher_on_the_new_version(self):
+        self.publish("5.2")
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": self.share}), \
+                mock.patch.object(la, "relaunch") as relaunch, mock.patch.object(la, "run_app") as run:
+            self.assertEqual(la.main(self.root, self.version_dir, []), 0)
+        relaunch.assert_called_once_with(self.root)
+        run.assert_not_called()
+
+    def test_no_update_flag_goes_straight_to_the_app(self):
+        self.publish("5.2")
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_UPDATE_SOURCE": self.share}), \
+                mock.patch.object(la, "relaunch") as relaunch, \
+                mock.patch.object(la, "run_app", return_value=0) as run:
+            self.assertEqual(la.main(self.root, self.version_dir, ["--no-update"]), 0)
+        relaunch.assert_not_called()
+        run.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# Server additions
+# ---------------------------------------------------------------------------
+
+class ServerAdditionTests(unittest.TestCase):
+
+    def test_ping_counts_and_resets_the_clock(self):
+        before = sd.ping_count()
+        sd.note_ping()
+        self.assertEqual(sd.ping_count(), before + 1)
+        self.assertLess(sd.seconds_since_ping(), 1)
+        sd.reset_ping_clock()
+        self.assertEqual(sd.ping_count(), before + 1)           # reset is not a ping
+
+    def test_ping_endpoint_answers_and_is_not_logged(self):
+        port = free_port()
+        with mock.patch.object(sd, "PORT", port):
+            server = sd.create_server()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            import http.client
+            before = sd.ping_count()
+            with mock.patch.object(sd.log, "info") as info:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("GET", "/ping")
+                resp = conn.getresponse()
+                self.assertEqual((resp.status, resp.read()), (200, b"ok"))
+                conn.close()
+                time.sleep(0.1)
+            self.assertEqual(sd.ping_count(), before + 1)
+            logged = [str(c) for c in info.call_args_list if "/ping" in str(c)]
+            self.assertEqual(logged, [])
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_powershell_fetch_never_opens_a_console_window(self):
+        # Without CREATE_NO_WINDOW every Refresh would flash a black window
+        # when the app runs under pythonw (no console).
+        completed = subprocess.CompletedProcess([], 0, stdout=b"OK:", stderr=b"")
+        with mock.patch.object(sd.subprocess, "run", return_value=completed) as run:
+            sd._run_powershell_fetch()
+        expected = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+        self.assertEqual(run.call_args.kwargs.get("creationflags"), expected)
+
+    def test_log_folder_can_be_moved_outside_the_versioned_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "logs")
+            with mock.patch.dict(os.environ, {"PERMIT_DASH_LOG_DIR": target}):
+                sd.setup_logging(to_console=False)
+            try:
+                self.assertTrue(os.path.isdir(target))
+            finally:
+                for handler in list(sd.log.handlers):
+                    sd.log.removeHandler(handler)
+                    handler.close()
+
+
+# ---------------------------------------------------------------------------
+# Bootstrap and installer
+# ---------------------------------------------------------------------------
+
+def load_bootstrap():
+    path = os.path.join(ROOT, "Permit_Dashboard.pyw")
+    spec = importlib.util.spec_from_loader(
+        "permit_dashboard_bootstrap",
+        importlib.machinery.SourceFileLoader("permit_dashboard_bootstrap", path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class BootstrapTests(Base):
+
+    def test_picks_the_version_current_txt_names_else_the_newest(self):
+        boot = load_bootstrap()
+        boot.ROOT = self.root
+        self.assertIsNone(boot.pick_version_dir())
+        self.install_local("5.9")
+        self.install_local("5.10")
+        la.set_current(self.root, "5.9")
+        self.assertTrue(boot.pick_version_dir().endswith(os.path.join("versions", "5.9")))
+        os.remove(os.path.join(self.root, "current.txt"))
+        self.assertTrue(boot.pick_version_dir().endswith(os.path.join("versions", "5.10")))
+
+    def test_is_plain_ascii_and_compiles(self):
+        with open(os.path.join(ROOT, "Permit_Dashboard.pyw"), "rb") as fh:
+            source = fh.read()
+        source.decode("ascii")
+        compile(source, "Permit_Dashboard.pyw", "exec")
+
+
+class InstallerTests(Base):
+
+    def make_source(self):
+        src = os.path.join(self.tmp, "release")
+        program, staging = write_release(src, make_release.read_version())
+        for name, data in staging.items():
+            with open(os.path.join(src, name), "wb") as fh:
+                fh.write(data)
+        return src
+
+    def test_install_lays_out_the_app_and_is_repeatable(self):
+        src = self.make_source()
+        version = make_release.read_version()
+        done = inst.install(src, self.root, shortcuts=False)
+        self.assertEqual(done["version"], version)
+        for name in ("Permit_Dashboard.pyw", "PermitDashboard.ico", la.SETTINGS_NAME, la.CURRENT_NAME):
+            self.assertTrue(os.path.isfile(os.path.join(self.root, name)), name)
+        self.assertEqual(la.current_version(self.root), version)
+        self.assertTrue(la.is_valid_version_dir(os.path.join(self.root, "versions", version), version))
+        inst.install(src, self.root, shortcuts=False)                 # again: no error, same result
+        self.assertEqual(la.installed_versions(self.root), [version])
+
+    def test_update_source_is_saved_and_read_back(self):
+        src = self.make_source()
+        inst.install(src, self.root, shortcuts=False, update_source="\\\\fileserver\\apps\\PermitDashboard")
+        s = la.read_settings(self.root, os.path.join(self.root, "versions", make_release.read_version()))
+        self.assertEqual(s["update_source"], "\\\\fileserver\\apps\\PermitDashboard")
+
+    def test_an_existing_settings_file_is_not_overwritten_by_a_reinstall(self):
+        src = self.make_source()
+        inst.install(src, self.root, shortcuts=False, update_source="X:\\mine")
+        inst.install(src, self.root, shortcuts=False)
+        with open(os.path.join(self.root, la.SETTINGS_NAME)) as fh:
+            self.assertIn("X:\\mine", fh.read())
+
+    def test_incomplete_folder_gives_a_clear_error_and_installs_nothing(self):
+        src = self.make_source()
+        os.remove(os.path.join(src, "PermitDashboard.ico"))
+        with self.assertRaises(inst.InstallError) as ctx:
+            inst.install(src, self.root, shortcuts=False)
+        self.assertIn("PermitDashboard.ico", str(ctx.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "versions")))
+
+    def test_uninstall_removes_the_folder_only_if_it_is_ours(self):
+        src = self.make_source()
+        inst.install(src, self.root, shortcuts=False)
+        inst.uninstall(self.root)
+        self.assertFalse(os.path.exists(self.root))
+        other = os.path.join(self.tmp, "someone-elses-folder")
+        os.makedirs(other)
+        with open(os.path.join(other, "precious.txt"), "w") as fh:
+            fh.write("keep")
+        inst.uninstall(other)
+        self.assertTrue(os.path.isfile(os.path.join(other, "precious.txt")))
+
+    def test_a_failed_shortcut_does_not_fail_the_installation(self):
+        src = self.make_source()
+        with mock.patch.object(inst, "create_shortcuts", side_effect=inst.InstallError("PowerShell is restricted")):
+            done = inst.install(src, self.root, shortcuts=True)
+        self.assertIn("restricted", done["shortcut_problem"])
+        self.assertEqual(done["shortcuts"], [])
+        self.assertEqual(la.current_version(self.root), make_release.read_version())   # still installed
+        # ...and the user is told how to open it anyway.
+        with mock.patch.object(inst, "install", return_value=done), mock.patch.object(inst.launch_app, "show_message"):
+            with mock.patch("builtins.print") as printed:
+                code = inst.main(["--root", self.root, "--quiet"])
+        self.assertEqual(code, 0)
+        text = " ".join(str(c.args[0]) for c in printed.call_args_list)
+        self.assertIn("Permit_Dashboard.pyw", text)
+        self.assertIn("could not be created", text)
+
+    def test_shortcut_target_prefers_the_python_launcher_so_upgrades_do_not_break_it(self):
+        with mock.patch.object(inst.shutil, "which", return_value="C:\\Windows\\pyw.exe"):
+            target, args = inst.shortcut_target(self.root)
+        self.assertEqual(target, "C:\\Windows\\pyw.exe")
+        self.assertTrue(args.startswith("-3 "))
+        self.assertIn("Permit_Dashboard.pyw", args)
+
+
+@unittest.skipUnless(sys.platform == "win32", "a real .lnk can only be made and read on Windows")
+class WindowsShortcutTests(Base):
+
+    def read_back(self, path):
+        script = ("$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:PD_LNK);"
+                  "[Console]::Out.WriteLine($s.TargetPath);[Console]::Out.WriteLine($s.Arguments);"
+                  "[Console]::Out.WriteLine($s.IconLocation);[Console]::Out.WriteLine($s.WorkingDirectory)")
+        out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                             env=dict(os.environ, PD_LNK=path), capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.splitlines()
+
+    def test_creates_a_working_shortcut_and_removes_it(self):
+        desktop = os.path.join(self.tmp, "Desktop")
+        created = inst.create_shortcuts(self.root, dirs=(desktop,))
+        self.assertEqual(len(created), 1)
+        lnk = created[0]
+        self.assertTrue(os.path.isfile(lnk), lnk)
+        target, arguments, icon, workdir = self.read_back(lnk)
+        self.assertRegex(os.path.basename(target).lower(), r"^pythonw?\.exe$|^pyw\.exe$|^pythonw\.exe$")
+        self.assertIn("Permit_Dashboard.pyw", arguments)
+        self.assertTrue(icon.lower().startswith(os.path.join(self.root, "PermitDashboard.ico").lower()))
+        self.assertEqual(os.path.normcase(workdir), os.path.normcase(self.root))
+        removed = inst.remove_shortcuts(dirs=(desktop,))
+        self.assertEqual(len(removed), 1)
+        self.assertFalse(os.path.exists(lnk))
+
+    def test_a_path_with_quotes_and_spaces_survives(self):
+        weird = os.path.join(self.tmp, "A folder with 'quotes' & spaces")
+        os.makedirs(weird)
+        created = inst.create_shortcuts(weird, dirs=(os.path.join(self.tmp, "D"),))
+        self.assertIn("Permit_Dashboard.pyw", self.read_back(created[0])[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

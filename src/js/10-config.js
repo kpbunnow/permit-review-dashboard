@@ -12,6 +12,11 @@ var CONFIG = {
   // the normal path and needs no configuration.
   PROXY_URL: "/ssrs.xml",
 
+  // While the page is open it sends a tiny request to /ping this often (in
+  // seconds). Only the desktop launcher uses it, and only as a fallback way to
+  // tell the window has gone; see launch_app.py. 0 turns it off.
+  HEARTBEAT_SECONDS: 20,
+
   // REPORT_XML_URL: the report's direct XML render URL. Used only by the
   // manual fallback (the "Open the permit report" link), which lets you
   // download the XML yourself and load it into the dashboard if the local

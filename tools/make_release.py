@@ -2,13 +2,24 @@
 
     python tools/make_release.py
 
-Writes dist/PermitDashboard_v<VERSION>.zip containing ONLY the files staff
-need on their machine (no tests, no docs for developers, no .github). The
-version is read from VERSION in serve_dashboard.py, so bump it there first.
+Writes dist/PermitDashboard_v<VERSION>.zip. Staff unzip it and double-click
+Install_Dashboard.bat once; that puts the program in their own folder and adds
+a desktop shortcut (see install_dashboard.py). The zip holds ONLY what staff
+need (no tests, no developer docs, no .github). The version is read from
+VERSION in serve_dashboard.py, so bump it there first.
 
-Batch files and PowerShell scripts are written with CRLF line endings
-regardless of how they are stored in your working copy: cmd.exe misparses
-LF-only .bat files, and Windows PowerShell 5.1 is happiest with CRLF too.
+Two groups of files:
+  VERSION_FILES  the program itself. The installer (and the auto-update from
+                 the shared folder) copies exactly these into
+                 versions/<number>/ on the staff computer, listed in
+                 RELEASE_FILES.txt.
+  STAGING_FILES  the installer and the small launcher the shortcut runs.
+                 They live beside the versions and are not part of an update.
+
+Batch files, PowerShell scripts and the settings file are written with CRLF
+line endings regardless of how they are stored in your working copy: cmd.exe
+misparses LF-only .bat files, Windows PowerShell 5.1 is happiest with CRLF,
+and old Notepad shows LF-only text as one line.
 
 Standard library only.
 """
@@ -20,15 +31,27 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-RUNTIME_FILES = [
+VERSION_FILES = [
     "Start_Dashboard.bat",
     "Start_Dashboard.ps1",
     "Run_Service.bat",
     "Run_Service.ps1",
     "serve_dashboard.py",
+    "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",
+    "launcher_settings.ini",
 ]
+
+STAGING_FILES = [
+    "Install_Dashboard.bat",
+    "install_dashboard.py",
+    "Permit_Dashboard.pyw",
+    "PermitDashboard.ico",
+]
+
+MANIFEST_NAME = "RELEASE_FILES.txt"
+CRLF_SUFFIXES = (".bat", ".ps1", ".ini")
 
 
 def read_version():
@@ -43,33 +66,52 @@ def to_crlf(data):
     return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
 
 
-def main():
-    # Never ship a dashboard that does not match src/.
+def check_dashboard_is_built():
+    """Never ship a dashboard that does not match src/."""
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import build_dashboard
     with open(build_dashboard.OUTPUT, "rb") as fh:
         if fh.read() != build_dashboard.build():
             sys.exit("Permit_Review_Dashboard.html is out of date with src/. "
                      "Run: python tools/build_dashboard.py")
+
+
+def _read(name):
+    path = os.path.join(ROOT, name)
+    if not os.path.isfile(path):
+        sys.exit("Missing runtime file: %s" % name)
+    with open(path, "rb") as fh:
+        data = fh.read()
+    return to_crlf(data) if name.lower().endswith(CRLF_SUFFIXES) else data
+
+
+def collect_release():
+    """(version, program files, staging files, manifest text), each file as
+    {name: bytes}. Shared by this script and tools/publish_release.py."""
+    check_dashboard_is_built()
     version = read_version()
+    program = {name: _read(name) for name in VERSION_FILES}
+    staging = {name: _read(name) for name in STAGING_FILES}
+    manifest = ("# Files that make up this release; read by the installer and by\r\n"
+                "# the auto-update. One plain file name per line.\r\n"
+                + "".join(name + "\r\n" for name in VERSION_FILES))
+    return version, program, staging, manifest
+
+
+def main():
+    version, program, staging, manifest = collect_release()
     out_dir = os.path.join(ROOT, "dist")
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "PermitDashboard_v%s.zip" % version)
     folder = "PermitDashboard"
 
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name in RUNTIME_FILES:
-            src = os.path.join(ROOT, name)
-            if not os.path.isfile(src):
-                sys.exit("Missing runtime file: %s" % name)
-            with open(src, "rb") as fh:
-                data = fh.read()
-            if name.lower().endswith((".bat", ".ps1")):
-                data = to_crlf(data)
+        for name, data in list(program.items()) + list(staging.items()):
             zf.writestr("%s/%s" % (folder, name), data)
+        zf.writestr("%s/%s" % (folder, MANIFEST_NAME), manifest.encode("utf-8"))
 
     print("Wrote %s" % os.path.relpath(out_path, ROOT))
-    print("Unzip on the staff machine; the files must stay together in one folder.")
+    print("Unzip on the staff machine and double-click Install_Dashboard.bat.")
 
 
 if __name__ == "__main__":

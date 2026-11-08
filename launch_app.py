@@ -1,0 +1,516 @@
+"""Desktop launcher: the Permit Review Dashboard as an ordinary desktop app.
+
+The desktop shortcut starts Permit_Dashboard.pyw (a few lines that find the
+installed version and call main() here). It runs under pythonw, so there is
+no console window at all, and it does five things:
+
+  1. UPDATE   If an update folder is configured (launcher_settings.ini), look
+              at <folder>/latest.txt. When it names a different version than
+              the installed one, copy that release into versions/<number>,
+              point current.txt at it and restart on the new code. If the
+              folder cannot be reached quickly, run what is installed.
+  2. SERVE    Run the dashboard server INSIDE this process (not as a hidden
+              child), so closing the app can never leave a server behind.
+  3. WINDOW   Open the dashboard in its own Microsoft Edge (or Chrome) app
+              window - no tabs, no address bar - with its own settings
+              profile, so saved filters and the theme persist.
+  4. WAIT     Stay until that window closes. If the browser hands the window
+              to a copy that was already running, watch the page's heartbeat
+              (/ping) instead.
+  5. QUIT     Stop the server and exit.
+
+Releases never overwrite files in place: each lives in its own versions/
+folder, so an update cannot leave a half-replaced program and a rollback is
+just pointing at an older folder. Nothing here needs administrator rights.
+
+Standard library only. Written to be importable and testable on any OS; the
+few Windows-only calls are isolated and guarded.
+"""
+
+import configparser
+import ctypes
+import http.client
+import io
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+
+# A pythonw process has no console: sys.stdout / sys.stderr are None, and any
+# print() or sys.stderr.write() would crash. Give them somewhere harmless.
+for _stream in ("stdout", "stderr"):
+    if getattr(sys, _stream) is None:
+        setattr(sys, _stream, open(os.devnull, "w", encoding="utf-8"))
+
+# serve_dashboard exits at import time on a mistyped PERMIT_DASH_PORT, with a
+# message written to stderr. Catch that so it can be shown in a dialog.
+IMPORT_PROBLEM = ""
+_captured = io.StringIO()
+_real_stderr = sys.stderr
+try:
+    sys.stderr = _captured
+    import serve_dashboard as sd
+except SystemExit:
+    sd = None
+    IMPORT_PROBLEM = _captured.getvalue().strip() or "The dashboard server could not start."
+finally:
+    sys.stderr = _real_stderr
+
+log = logging.getLogger("permit_dashboard")
+
+APP_TITLE = "Permit Review Dashboard"
+VERSION_RE = re.compile(r"^[0-9]+(?:\.[0-9]+){0,3}$")
+SIZE_RE = re.compile(r"^([0-9]{3,4})x([0-9]{3,4})$")
+
+MANIFEST_NAME = "RELEASE_FILES.txt"          # which files make up a release
+LATEST_NAME = "latest.txt"                   # in the update folder: version to run
+CURRENT_NAME = "current.txt"                 # in the install root: version in use
+SETTINGS_NAME = "settings.ini"               # per-machine, survives updates
+DEFAULT_SETTINGS_NAME = "launcher_settings.ini"   # shipped with each release
+REQUIRED_FILES = ("serve_dashboard.py", "Permit_Review_Dashboard.html", "launch_app.py")
+
+UPDATE_CHECK_SECONDS = 5       # longest to wait to READ latest.txt (a dead share can hang)
+UPDATE_COPY_SECONDS = 90       # longest to wait for the copy itself
+KEEP_VERSIONS = 2              # installed versions kept (current + one to fall back on)
+HANDOFF_SECONDS = 5            # a browser that exits sooner than this handed our window off
+FIRST_PING_SECONDS = 60        # after a hand-off, how long to wait for the page to appear
+HANDOFF_IDLE_SECONDS = 600     # ...and how long without a heartbeat means it was closed
+HEARTBEAT_POLL_SECONDS = 2.0   # how often the fallback looks at the heartbeat
+
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+def show_message(text, error=True):
+    """Tell the user something. There is no console, so use a dialog."""
+    (log.error if error else log.info)(text.replace("\n", " "))
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.user32.MessageBoxW(0, text, APP_TITLE, 0x10 if error else 0x40)
+            return
+        except Exception:                                    # pylint: disable=broad-except
+            pass
+    sys.stderr.write(text + "\n")
+
+
+def version_key(text):
+    return tuple(int(part) for part in text.split("."))
+
+
+def read_version_from_file(path):
+    """The VERSION = "x.y" a serve_dashboard.py file declares, or None."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            m = re.search(r'^VERSION\s*=\s*"([^"]+)"', fh.read(), re.M)
+    except OSError:
+        return None
+    return m.group(1) if m and VERSION_RE.match(m.group(1)) else None
+
+
+def call_with_timeout(fn, seconds, default=None):
+    """Run fn() but give up after `seconds`; an exception it raises is re-raised here.
+
+    A network folder that is offline can make a plain file read hang for a
+    minute or more; the app must not freeze at start-up because of that. The
+    worker is a daemon thread, so abandoning it never blocks exit.
+    """
+    box = {}
+
+    def work():
+        try:
+            box["value"] = fn()
+        except Exception as exc:                             # pylint: disable=broad-except
+            box["error"] = exc
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if worker.is_alive():
+        return default
+    if "error" in box:
+        raise box["error"]
+    return box.get("value", default)
+
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+
+def read_settings(root, version_dir):
+    """update_source and window_size. Per-machine settings.ini beats the
+    default shipped in the release; PERMIT_DASH_UPDATE_SOURCE beats both."""
+    parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
+    parser.read([os.path.join(version_dir, DEFAULT_SETTINGS_NAME),
+                 os.path.join(root, SETTINGS_NAME)], encoding="utf-8")
+    section = parser["launcher"] if parser.has_section("launcher") else {}
+    source = os.environ.get("PERMIT_DASH_UPDATE_SOURCE") or section.get("update_source", "")
+    size = str(section.get("window_size", "1366x900")).strip()
+    m = SIZE_RE.match(size)
+    return {
+        "update_source": source.strip().strip('"'),
+        "window_size": (int(m.group(1)), int(m.group(2))) if m else (1366, 900),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Installed versions
+# ---------------------------------------------------------------------------
+
+def read_manifest(folder):
+    """File names listed in <folder>/RELEASE_FILES.txt. Plain names only: a
+    manifest must never be able to write outside the version folder."""
+    names = []
+    with open(os.path.join(folder, MANIFEST_NAME), encoding="utf-8") as fh:
+        for line in fh:
+            name = line.strip()
+            if not name or name.startswith("#"):
+                continue
+            if (name in (".", "..") or name != os.path.basename(name)
+                    or any(ch in name for ch in '/\\:*?"<>|')):
+                raise ValueError("unsafe file name in %s: %r" % (MANIFEST_NAME, name))
+            names.append(name)
+    return names
+
+
+def is_valid_version_dir(path, version):
+    """A complete, non-empty release folder that really is `version`."""
+    try:
+        if any(os.path.getsize(os.path.join(path, n)) == 0 for n in REQUIRED_FILES):
+            return False
+    except OSError:
+        return False
+    return read_version_from_file(os.path.join(path, "serve_dashboard.py")) == version
+
+
+def installed_versions(root):
+    """Valid installed versions, newest first."""
+    base = os.path.join(root, "versions")
+    found = []
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return []
+    for name in entries:
+        if VERSION_RE.match(name) and is_valid_version_dir(os.path.join(base, name), name):
+            found.append(name)
+    return sorted(found, key=version_key, reverse=True)
+
+
+def current_version(root):
+    """The version current.txt names, else the newest installed, else None."""
+    try:
+        with open(os.path.join(root, CURRENT_NAME), encoding="utf-8") as fh:
+            named = fh.readline().strip()
+    except OSError:
+        named = ""
+    if VERSION_RE.match(named) and is_valid_version_dir(
+            os.path.join(root, "versions", named), named):
+        return named
+    available = installed_versions(root)
+    return available[0] if available else None
+
+
+def set_current(root, version):
+    """Point current.txt at `version`. Written to a temp file and swapped in
+    so a crash can never leave it empty or half-written."""
+    tmp = os.path.join(root, CURRENT_NAME + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(version + "\n")
+    os.replace(tmp, os.path.join(root, CURRENT_NAME))
+
+
+def install_version(source_dir, root, version):
+    """Copy the release in source_dir into root/versions/<version>.
+
+    Copies into a staging folder first and renames it into place only when
+    every file is there and the release is what it claims to be, so nothing
+    half-copied is ever left where the launcher would pick it up. Raises
+    ValueError / OSError when the release is incomplete or unreadable.
+    """
+    if not VERSION_RE.match(version):
+        raise ValueError("not a version number: %r" % version)
+    versions = os.path.join(root, "versions")
+    os.makedirs(versions, exist_ok=True)
+    final = os.path.join(versions, version)
+    staging = os.path.join(versions, ".incoming-%s-%d" % (version, os.getpid()))
+    shutil.rmtree(staging, ignore_errors=True)
+    os.makedirs(staging)
+    try:
+        names = read_manifest(source_dir)
+        for required in REQUIRED_FILES:
+            if required not in names:
+                raise ValueError("release manifest does not list %s" % required)
+        for name in names:
+            shutil.copyfile(os.path.join(source_dir, name), os.path.join(staging, name))
+        if not is_valid_version_dir(staging, version):
+            raise ValueError("release folder is not a complete %s" % version)
+        shutil.rmtree(final, ignore_errors=True)         # an older, damaged copy
+        os.replace(staging, final)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return final
+
+
+def prune_versions(root, keep=KEEP_VERSIONS):
+    """Delete old installed versions, keeping the current one and the newest
+    others. A folder still in use by another running copy simply stays."""
+    current = current_version(root)
+    keep_names = {current} if current else set()
+    for name in installed_versions(root):
+        if len(keep_names) >= keep:
+            break
+        keep_names.add(name)
+    base = os.path.join(root, "versions")
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return
+    for name in entries:
+        stale_staging = name.startswith(".incoming-")
+        if stale_staging or (VERSION_RE.match(name) and name not in keep_names):
+            shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# Updating from the shared folder
+# ---------------------------------------------------------------------------
+
+def read_published(source):
+    """The version named in <source>/latest.txt, or None."""
+    try:
+        with open(os.path.join(source, LATEST_NAME), encoding="utf-8") as fh:
+            text = fh.readline().strip()
+    except OSError:
+        return None
+    return text if VERSION_RE.match(text) else None
+
+
+def check_for_update(root, settings, current):
+    """Install the published release if it differs from `current`.
+
+    "Differs", not "is newer": publishing an older version's name in
+    latest.txt is how a bad release is rolled back, and every machine then
+    follows. Returns the version now to run, or None to keep the current one.
+    Never raises: a failed update must not stop the app from starting.
+    """
+    source = settings.get("update_source", "")
+    if not source:
+        return None
+    try:
+        published = call_with_timeout(lambda: read_published(source), UPDATE_CHECK_SECONDS)
+        if not published or published == current:
+            return None
+        final = os.path.join(root, "versions", published)
+        if not is_valid_version_dir(final, published):
+            copied = call_with_timeout(
+                lambda: install_version(os.path.join(source, published), root, published),
+                UPDATE_COPY_SECONDS)
+            if not copied:
+                log.warning("Update to %s did not finish; running %s", published, current)
+                return None
+        set_current(root, published)
+        prune_versions(root)
+        log.info("Updated %s -> %s from %s", current, published, source)
+        return published
+    except Exception as exc:                                 # pylint: disable=broad-except
+        # Whatever went wrong, the app still starts on what is installed.
+        log.warning("Update check failed (%s: %s); running %s", type(exc).__name__, exc, current)
+        return None
+
+
+# ---------------------------------------------------------------------------
+# The browser window
+# ---------------------------------------------------------------------------
+
+def browser_executable():
+    """Path to Edge (preferred) or Chrome, or None. PERMIT_DASH_BROWSER can
+    name another one (an unusual install, or a stand-in during tests)."""
+    candidates = []
+    override = os.environ.get("PERMIT_DASH_BROWSER")
+    if override:
+        candidates.append(override)
+    bases = [os.environ.get(k) for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    for base in bases:
+        if base:
+            candidates.append(os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"))
+    for base in bases:
+        if base:
+            candidates.append(os.path.join(base, "Google", "Chrome", "Application", "chrome.exe"))
+    for name in ("msedge", "chrome"):
+        found = shutil.which(name)
+        if found:
+            candidates.append(found)
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def browser_command(url, profile_dir, size):
+    """Command line for an app-mode window, or None when no browser is found.
+
+    --app gives a window with no tabs or address bar. A private
+    --user-data-dir keeps this window's settings (saved filters, theme) in
+    one stable place and keeps it separate from the user's everyday browser,
+    so closing it never touches their other windows.
+    """
+    exe = browser_executable()
+    if not exe:
+        return None
+    return [exe, "--app=" + url, "--user-data-dir=" + profile_dir,
+            "--no-first-run", "--no-default-browser-check",
+            "--window-size=%d,%d" % size]
+
+
+def open_app_window(url, root, settings):
+    """Open the dashboard window. Returns the browser process, or None when
+    the default browser was used instead (which cannot be watched)."""
+    profile = os.path.join(root, "data", "browser-profile")
+    command = browser_command(url, profile, settings["window_size"])
+    if command is None:
+        log.warning("No Edge or Chrome found; opening the default browser")
+        webbrowser.open(url)
+        return None
+    os.makedirs(profile, exist_ok=True)
+    return subprocess.Popen(command, close_fds=True)
+
+
+def dashboard_responding(port, tries=3, delay=0.4):
+    """True if a Permit Review Dashboard server already answers on this port."""
+    for attempt in range(tries):
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+            try:
+                conn.request("GET", "/health")
+                resp = conn.getresponse()
+                if resp.status == 200 and resp.read(16) == b"ok":
+                    return True
+            finally:
+                conn.close()
+        except (OSError, http.client.HTTPException):
+            pass
+        if attempt + 1 < tries:
+            time.sleep(delay)
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Waiting for the window to close
+# ---------------------------------------------------------------------------
+
+def watch_heartbeat(idle_seconds, first_ping_seconds, poll=None):
+    """Wait until the page has gone quiet. Returns False if it never appeared.
+
+    The fallback for when the browser process cannot be watched (Edge handed
+    our window to a copy that was already running, or the default browser
+    was used). The open page pings /ping every HEARTBEAT_SECONDS; the
+    generous idle limit covers a minimised window whose timers the browser
+    slows down.
+    """
+    poll = poll or HEARTBEAT_POLL_SECONDS
+    started = time.monotonic()
+    while True:
+        time.sleep(poll)
+        quiet = sd.seconds_since_ping()
+        if sd.ping_count() == 0:
+            if time.monotonic() - started > first_ping_seconds:
+                return False
+        elif quiet > idle_seconds:
+            return True
+
+
+def wait_for_window(proc, idle_seconds=None, first_ping_seconds=None):
+    """Block until the user has closed the dashboard. Returns False if the
+    window never appeared (the caller then tells the user)."""
+    # Read the limits when called, not when the module loads, so they can be changed.
+    idle_seconds = HANDOFF_IDLE_SECONDS if idle_seconds is None else idle_seconds
+    first_ping_seconds = FIRST_PING_SECONDS if first_ping_seconds is None else first_ping_seconds
+    if proc is not None:
+        started = time.monotonic()
+        proc.wait()
+        if time.monotonic() - started >= HANDOFF_SECONDS:
+            return True                       # the window ran, and was closed
+        log.info("Browser returned at once; watching the page heartbeat instead")
+    return watch_heartbeat(idle_seconds, first_ping_seconds)
+
+
+# ---------------------------------------------------------------------------
+# Putting it together
+# ---------------------------------------------------------------------------
+
+def relaunch(root):
+    """Start a fresh copy of the launcher (to load the version just installed)."""
+    script = os.path.join(root, "Permit_Dashboard.pyw")
+    subprocess.Popen([sys.executable, script, "--no-update"], cwd=root,
+                     creationflags=_NO_WINDOW, close_fds=True)
+
+
+def run_app(root, settings):
+    """Serve, open the window, wait, stop. Returns the process exit code."""
+    url = "http://localhost:%d/" % sd.PORT
+    try:
+        server = sd.create_server()
+    except OSError as exc:
+        if dashboard_responding(sd.PORT):
+            # Already running (a second shortcut click): just open another
+            # window onto it. The copy that owns the server keeps it alive
+            # until every window has closed.
+            log.info("Dashboard already running; opening another window")
+            open_app_window(url, root, settings)
+            return 0
+        show_message("The dashboard could not start because port %d is in use by "
+                     "another program (%s).\n\nClose that program, or ask your "
+                     "support contact to set a different port (PERMIT_DASH_PORT)."
+                     % (sd.PORT, exc))
+        return 1
+
+    thread = threading.Thread(target=server.serve_forever, daemon=True,
+                              name="dashboard-server")
+    thread.start()
+    sd.reset_ping_clock()
+    log.info("Permit Dashboard v%s serving on port %d", sd.VERSION, sd.PORT)
+    code = 0
+    try:
+        proc = open_app_window(url, root, settings)
+        if not wait_for_window(proc):
+            show_message("The dashboard window did not open.\n\nIf this keeps "
+                         "happening, ask your support contact to check the log in "
+                         "%s." % os.path.join(root, "logs"))
+            code = 1
+    except KeyboardInterrupt:
+        pass
+    except OSError as exc:
+        show_message("The dashboard window could not be opened: %s" % exc)
+        code = 1
+    finally:
+        server.shutdown()
+        server.server_close()
+        log.info("Server stopped.")
+    return code
+
+
+def main(root, version_dir, argv=None):
+    """Entry point called by Permit_Dashboard.pyw. Returns an exit code."""
+    argv = list(argv or [])
+    if sd is None:
+        show_message(IMPORT_PROBLEM)
+        return 1
+    sd.setup_logging(to_console=False)
+    log.info("Launcher starting (version folder %s)", os.path.basename(version_dir))
+    settings = read_settings(root, version_dir)
+    if "--no-update" not in argv:
+        installed = os.path.basename(version_dir)
+        updated = check_for_update(root, settings, installed)
+        if updated and updated != installed:
+            relaunch(root)
+            return 0
+    return run_app(root, settings)

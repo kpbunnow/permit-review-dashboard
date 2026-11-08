@@ -1,5 +1,33 @@
 # Changelog
 
+## 5.16
+
+- **Desktop app.** Staff run `Install_Dashboard.bat` once; it installs the
+  program in their own folder (no administrator rights) and adds a
+  "Permit Review Dashboard" shortcut to the desktop and Start menu. The
+  shortcut opens the dashboard in its own Edge app window (no tabs or address
+  bar, with an icon), with **no command window**, and closing the window quits
+  the program completely.
+- **Always the latest version.** If an update folder is configured
+  (`launcher_settings.ini` / `settings.ini`), each launch reads its
+  `latest.txt` and installs the version it names before opening (a few
+  seconds; if the folder can't be reached it opens the installed version).
+  `tools/publish_release.py` publishes a release (version folder first,
+  `latest.txt` last, so a computer never sees a half-published release) and
+  `--rollback` points everyone back at an older one. Each release lives in its
+  own `versions/<number>/` folder, so an update never edits files in place.
+- Server: the PowerShell report fetch no longer opens a console window when
+  there is no console (it would have flashed on every Refresh); new `/ping`
+  heartbeat from the page (used only as a fallback for noticing the window
+  closed; carries no data, not logged); logs can be moved with
+  `PERMIT_DASH_LOG_DIR`; the server is built by `create_server()`.
+- Page: an icon (also used by the app window and taskbar) and the heartbeat.
+- The console launchers (`Start_Dashboard.*`, `Run_Service.*`) are unchanged.
+- Tests: the update, rollback, bad-release, window and quit life cycle, the
+  single-instance case and the heartbeat fallback run on every OS with a
+  stand-in browser; Windows CI creates a real shortcut and reads it back.
+  Docs: `docs/DESKTOP_APP.md`, acceptance checks, `INSTALL_SERVICE.md`.
+
 ## 5.15
 
 Fixes from the 2026-11-08 bug hunt. Each finding was reproduced before it was changed; two were declined (see docs/BACKLOG.md).

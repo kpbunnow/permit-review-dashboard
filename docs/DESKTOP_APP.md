@@ -1,0 +1,131 @@
+# The desktop app (administrator guide)
+
+Staff install the dashboard once and open it from a desktop shortcut. It runs
+in its own window with no command window, quits when the window closes, and
+keeps itself up to date from a folder you publish releases to. Everything is
+per user: no administrator rights, no shared server, nothing changes on the
+network.
+
+For what staff do, see `INSTALL_SERVICE.md`. This page is for whoever
+publishes releases and supports the installs.
+
+## One-time setup: the update folder
+
+Pick a folder every staff computer can read, usually a shared network folder
+(for example `\\fileserver\apps\PermitDashboard`). Staff need read access;
+only you need write access.
+
+Tell the app where it is, in **one** of these ways:
+
+1. **Before you distribute** (recommended): unzip the release, open
+   `launcher_settings.ini`, set `update_source = \\fileserver\apps\PermitDashboard`,
+   and give staff that folder. The installer copies the setting to each
+   computer.
+2. When installing on one computer: `Install_Dashboard.bat --update-source "\\fileserver\apps\PermitDashboard"`.
+3. For one computer afterwards: edit `%LOCALAPPDATA%\PermitDashboard\settings.ini`
+   (a `[launcher]` section with `update_source = ...`).
+
+Leave it blank and updates are off: staff keep the version they installed.
+
+## Publishing a release
+
+From a checkout of `main` (after CI is green and the release is accepted; see
+`RELEASE_ACCEPTANCE.md`):
+
+```
+python tools/publish_release.py "\\fileserver\apps\PermitDashboard"
+```
+
+It writes `<folder>\<version>\` (the program files and `RELEASE_FILES.txt`)
+**first**, and switches `<folder>\latest.txt` to that version **last**, in one
+atomic rename. A computer that looks mid-publish still sees the previous
+version. Older version folders stay, which is what makes rollback instant.
+
+Each time a staff member opens the shortcut, the app reads `latest.txt`. If it
+names a different version than the installed one, it copies that version into
+the user's own `versions\<number>` folder, then restarts on it. It does this
+in a few seconds and shows nothing. If the folder can't be reached within
+5 seconds (you're off the network, the share is down) it just opens the
+installed version.
+
+New installs (`Install_Dashboard.bat` from the zip) always work too; updates
+are only for computers already installed.
+
+## Rolling back
+
+```
+python tools/publish_release.py "\\fileserver\apps\PermitDashboard" --rollback 5.15
+```
+
+This points `latest.txt` at an already-published version. Everyone moves to it
+the next time they open the app. (The rule is "run the published version",
+not "run the newest", which is why a rollback works.) The bad version's folder
+can stay or be deleted afterwards.
+
+## What is installed where
+
+```
+%LOCALAPPDATA%\PermitDashboard\
+    Permit_Dashboard.pyw      what the shortcut runs; never changes on update
+    PermitDashboard.ico       the icon
+    current.txt               the version in use
+    settings.ini              this computer's settings
+    versions\5.16\ ...        one folder per release (the current one and one fallback)
+    data\browser-profile\     the app window's own settings (saved filters, theme)
+    logs\                     permit_dashboard.log, launcher_error.log
+```
+
+An update never edits files in place. Each release is copied whole into its
+own folder and only then becomes current, so a failed or interrupted update
+leaves the working version untouched. Older versions beyond the current one
+and one fallback are removed.
+
+The desktop and Start-menu shortcut runs `pyw.exe -3 Permit_Dashboard.pyw`
+(the Python launcher, which finds the newest Python 3, so upgrading Python
+does not break it; if `pyw` is missing it uses `pythonw.exe`). `pythonw` has no
+console, which is why there is no command window.
+
+## How the window and shutdown work
+
+The launcher runs the dashboard server inside its own process (not as a
+hidden child), opens Microsoft Edge in app mode (Chrome if Edge is missing,
+the default browser if neither is installed) with a private profile folder,
+and waits for that window to close, then stops the server and exits. Because
+the server lives in the launcher, killing the launcher (or logging off) always
+takes the server with it; nothing is left running.
+
+Two edge cases are handled with a heartbeat. The open page sends a tiny
+request to `/ping` every 20 seconds. If the browser hands the window to a copy
+of itself that was already running (so its process ends at once), or the
+default browser was used, the launcher watches the heartbeat instead: it
+quits after 10 minutes without one, or tells the user if the window never
+appeared. The heartbeat carries no report data and is not logged.
+
+Opening the shortcut while the dashboard is already running opens another
+window onto the same program; the first launcher keeps the server alive until
+the windows have closed.
+
+## Support
+
+- A message dialog explains most problems in plain words (port in use, window
+  did not open, broken installation).
+- `%LOCALAPPDATA%\PermitDashboard\logs\launcher_error.log` appears only if the
+  launcher itself failed unexpectedly. `permit_dashboard.log` records starts,
+  updates (`Updated 5.15 -> 5.16 from ...`) and failed update attempts.
+- To reinstall or repair: run `Install_Dashboard.bat` again from any release
+  folder. To remove: `Install_Dashboard.bat --uninstall`.
+- To check the privacy-safe environment diagnostics, console mode still works:
+  `python serve_dashboard.py --diagnose` from `versions\<number>`.
+
+## Policy notes for IT
+
+- Nothing needs administrator rights, a firewall rule or a registry change.
+  The server still binds `127.0.0.1` and answers only `localhost` host names.
+- The shortcut's target is `pyw.exe` or `pythonw.exe` (python.org Python), the
+  same interpreter staff already needed. If application-control policy
+  blocks it, the console launchers (`Start_Dashboard.bat`) have the same
+  Python dependency but a different launch path; say which one is blocked.
+- The installer creates the shortcut with Windows' own shortcut API from an
+  inline PowerShell command (no `.ps1` file is run). Where PowerShell is
+  restricted so that this fails, the installer still copies everything and
+  reports that the shortcut could not be created.

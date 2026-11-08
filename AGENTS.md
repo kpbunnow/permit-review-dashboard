@@ -34,11 +34,15 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py tests tools   # lint (pip install pyflakes)
+python -m pyflakes serve_dashboard.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (pip install pyflakes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
 current without writing it (CI runs it; a Python test does the same).
+
+Icon (only if the artwork changes): `python tools/make_icon.py` rewrites
+`PermitDashboard.ico`; `python tools/make_icon.py --favicon` prints the
+`<link>` line that belongs in `src/template.html`.
 
 Build the staff deployment zip (not needed for normal tasks):
 
@@ -111,6 +115,24 @@ no city network and no SSRS access. Therefore:
 9. **Python 3.14 is the minimum.** Staff run 3.14 or newer; do not add
    code that needs a newer version than that. CI runs 3.14 on Windows and
    Ubuntu.
+10. **The desktop app never needs a console, and updates never edit in place.**
+   Staff open the dashboard from a desktop shortcut that runs
+   `Permit_Dashboard.pyw` under `pythonw` (no console at all; see
+   `docs/DESKTOP_APP.md`). So on every path that app runs
+   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`):
+   `sys.stdout`/`sys.stderr` may be `None`, so do not `print()` or write to
+   them unguarded; any failure the user must know about goes through
+   `launch_app.show_message` (a dialog); and a child console program (such as
+   the PowerShell report fetch) must be started with `creationflags=_NO_WINDOW`
+   or Windows flashes a black window each time (a test enforces it). Each
+   release is copied whole into `versions/<number>/` and `current.txt` is
+   switched to it; never write code that overwrites installed files in place.
+   `Permit_Dashboard.pyw` is the one file updates never replace, so keep it tiny
+   and stable. The files that make up a release are listed in
+   `tools/make_release.py` (`VERSION_FILES` are what installs and updates copy;
+   `STAGING_FILES` are the installer and launcher): a new runtime file that is
+   not added there will neither ship nor update, and `tests/test_release.py`
+   must be updated with it.
 
 ## Code style
 
@@ -154,6 +176,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Metrics panel | `90-metrics.js` — `collectMetrics` (reads the page), `metricsHtml` (pure), `renderMetrics` (DOM wrapper), `renderDrill` |
 | Event wiring, theme, status overlay | `A0-event-wiring.js`, `B0-theme.js`, `C0-status-overlay.js` |
 | Boot / data loading | `D0-init.js` — `init`, `loadData`, `wireFileLoading` |
+| Desktop app | `launch_app.py` (update, serve, window, quit), `Permit_Dashboard.pyw` (bootstrap), `install_dashboard.py` + `Install_Dashboard.bat` (installer, shortcuts), `tools/publish_release.py` (publish/rollback), `launcher_settings.ini` |
 
 Input column names the code reads from the SSRS `<Details>` elements:
 `RECORD_ID`, `ADDR_LINE`, `DESCRIPTION`, `Intake_STATUS_DATE`, `BALANCE_DUE`,

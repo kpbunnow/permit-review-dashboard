@@ -67,6 +67,9 @@ matrix and browser checks (Actions → that main run → Artifacts). See
 | `serve_dashboard.py` | Local server + SSRS proxy. Config constants at the top. |
 | `src/` | Dashboard source: `template.html` (page shell), `styles.css`, and `js/*.js` partials, one per section of the script, joined in filename order. `CONFIG` is `js/10-config.js`. |
 | `Permit_Review_Dashboard.html` | **Built** from `src/` and committed; the one file staff run. Do not edit by hand. |
+| `Install_Dashboard.bat`, `install_dashboard.py` | Staff run once: installs the desktop app for the current user and creates the desktop and Start-menu shortcut. |
+| `Permit_Dashboard.pyw`, `launch_app.py` | The desktop app: what the shortcut runs (no console window), the window, auto-update from a shared folder, quit-on-close. See `docs/DESKTOP_APP.md`. |
+| `tools/publish_release.py` | Publishes a release to the shared update folder (and rolls back). |
 | `Start_Dashboard.bat` / `.ps1` | What staff double-click. The `.bat` runs the `.ps1` (which finds Python, checks the files and starts the server) for that one process, so no PowerShell policy change is needed on most machines. |
 | `Run_Service.bat` / `.ps1` | What Task Scheduler runs (no browser, logs to file). Same wrapper pattern. |
 | `INSTALL_SERVICE.md` | Staff install and troubleshooting guide. Ships in the release zip. |

@@ -9,6 +9,8 @@
 
 # Source
 *.py   text eol=lf
+*.pyw  text eol=lf
+*.ini  text eol=lf
 *.js   text eol=lf
 *.html text eol=lf
 *.md   text eol=lf
@@ -17,4 +19,5 @@
 # Binary
 *.zip binary
 *.png binary
+*.ico binary
 *.ico binary

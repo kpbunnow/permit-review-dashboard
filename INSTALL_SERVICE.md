@@ -34,6 +34,48 @@ install. The server uses only what ships with Python.
 
 ---
 
+## The easy way: install the desktop app (recommended)
+
+1. Unzip the release you were given, anywhere (your Downloads folder is fine).
+2. Double-click **`Install_Dashboard.bat`** once. It takes a few seconds and
+   ends with a message. It adds a **Permit Review Dashboard** shortcut to your
+   desktop and Start menu. (You can pin it to your taskbar like any app.)
+3. From then on, just double-click that shortcut.
+
+What you get:
+
+- **It looks like any other desktop program.** The dashboard opens in its own
+  window (no browser tabs or address bar) and there is **no black command
+  window**. Closing the window closes the program completely.
+- **It keeps itself up to date.** Each time you open it, it checks the
+  location your team publishes new versions to. If there is a new version it
+  installs it first (a few seconds), then opens. If that location can't be
+  reached (you're off the network, say), it opens the version you already
+  have. You never need to download or copy anything again.
+- **Your own settings stay put.** Saved filters and the theme are remembered
+  between sessions.
+
+Everything is installed in your own user folder
+(`%LOCALAPPDATA%\PermitDashboard`); no administrator rights are needed.
+
+If you open the shortcut while the dashboard is already running, it just opens
+another window onto the same program.
+
+To remove it, run `Install_Dashboard.bat --uninstall` (or delete the shortcut
+and that folder). Your team's administrator guide is in the project's
+`docs/DESKTOP_APP.md`.
+
+If the shortcut does nothing, or shows a message, see "If something goes
+wrong" below.
+
+---
+
+## The other way: console mode (no installation)
+
+The steps below start the dashboard in a visible black window, without
+installing anything. They are also the fallback if the desktop app can't be
+installed on your computer.
+
 ## Step 1 — Put the files in a folder
 
 Create a folder, e.g. `C:\PermitDashboard\`, and copy in:
@@ -226,6 +268,21 @@ tabs and reload.
 **Nothing works and you need the data now.**
 Use the manual path the error screen offers: open the report link, save the XML,
 drop it on the page. It bypasses the server completely.
+
+**Desktop app: the shortcut does nothing, or a message appears.**
+The message says what to do. Common ones:
+- *"port 8765 is in use by another program"* - the dashboard (or another
+  program) is already using it. Close the other copy, or ask your support
+  contact to set `PERMIT_DASH_PORT` to a different number.
+- *"The dashboard window did not open"* - Microsoft Edge (or Chrome) could not
+  start. The program uses Edge, which comes with Windows; if neither is
+  installed it opens your default browser instead.
+- Nothing at all - open `%LOCALAPPDATA%\PermitDashboard\logs`. The file
+  `launcher_error.log` there (if present) says what happened; send it to
+  your support contact.
+
+**Desktop app: I want to go back to the console version.** Use
+`Start_Dashboard.bat` from the folder you unzipped; the two don't interfere.
 
 ---
 

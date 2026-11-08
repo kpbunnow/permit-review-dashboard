@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Permit Review Dashboard</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFSklEQVR42uWb608UVxiHz1/RT5s0bWNNm34AAWG5qYigoALKKnKHBf3QWLsaaZqmIMvKZYFdSJva9qtgcS2xtqk0tbZVWyrxVsUCWhF1oAJrLUlTkyZN3r6vDXRZhrm8O+i4e5LnC9ns/p7fzJw5M+EIoWFUVs9Y7dUzHsRn3zkDpoYyYlbKLEIdldV/OBAJgWcUyu7QLV5R9dCC9CMQJpCLRZN8uf2BrcL+u4RAmCGRm7J8pd9WXvkAwhu/fAllFdMWREIgzCHHhZdDaflUf1nFFEQC5BokP+lAIML4/+5QUnZfQiDCkB7LF5dOWBGIUKyiuGTcgwCXru4ZGBh49FSg3w4lO7mLomLJhwCH8xjiaQ/KwM1P7qKw6B5w2P3GBJhlUBauBxZwFzh0dvpNUwBl4XqIHYVjwKGjc9o0BVAWroco2HEbOHR0TJmnAMzC9RAFBaPAwdsxaZoCKAvXQ2zffgs4eL33FUP5p/+BH848ChlNBWAWrofYtu0mcFAqgOTtRZOQkzERMjV7/JoK4HpgATeAg8fz26KBRob+NkSeoCLVBmXhegibbQQ4eNqV1wEnev8Et+thyFCZqgVgFq6HyM8fBg7t7eOmmQQpC9dD5G8dAg7tbZJ5CsAsXA+xdct14NBmogIoC9dDbMkbBA5trffMUwBm4XqIvNxrwKG19a5pCqAsXA8s4CpwaHXfUQxFM7gRt0G6m6gWgFm4HiI35wpwcLvHFg1EKzij1gGE2qAsXA+Rs/kycHC3jCmGohXckzoDKAvXQ+RsugQcWppvm2YOoCxcD7F540Xg0NI8aqICRoHrITZlXwAOLU23zFMAZuF6YAEDwKG56VfTFEBZuB5iY9Z54NDceNM8BWAWrofI3vATcGhSKYBuhVqe9tRm+Qv+Yai9+DFE9ZbCc4ez5lF1thEODR1/nIXrIbLX9wOHpoM3DHsfIPfIO/GXH7L69i6QXowYh5flIbIyfwQOja4Rw94I0efnvUu4c072iKvxorca0vP6dHmIDRnngEOja9iQd4Jy8nrFA7F8VKDLAws4CxwONgwZPpnRac858sEsd+3V7CHWrzsDHJaiAD3X/CxUGJ01NBkG/j2l8IgmD5GZ/j1wcDl/MVSeZnuOPJ01syOwhBc8VZo8RMbab4GDy3nd0ALoVqe3ADrySt+RXNCt6iEy0k4DB1f9oKEF6L32g+XlJs/o3W5VD7FuzTfAoaH+mqEFyJ3edErLzQv0dy2T58vON1U9RPrqU8Ch4cDSFhB4bdOKL3D1p/XOsQwLUPPAAr4GDs66q0+sgNkSguXVLp1lzj2qHmLtqq+Ag7Pu5yUtQE42eASeGXK8WvOOqodIS+0DDvW1VwwtQE5GqQQ1eSK2/D1VD5GWchI41NdeNrSA4IWMUgmLfTYYLR5iTfKXwOHAu5cMXwkuJhJYgtZnhVf2v63JQ6xO+gI4LEUBSkeWJjstp/3cIiizR5MHFvA5cLDlnlqStzuc54FgVpR4NXuIVYknfAhw+O608f8rGOoTYTTK63DwiVTrZx4EuLzfOYhFjBuO9YP9+uWLPXrze0RqwnErAmYkLvdDeL61XP35f99bYE0/zPmN/3aWpcT3SgiYldicQ/Darnp4qe71OZbvq4GoorZQvlea2y+QvPJTBwIRxvztdMkrj/UnxR2DSIBcF+wZSorzWRAJgTCHHOX3ECbGHrUlxvZAeHNUee9gYkyPzRrziYRAmCGRm6bdo9YVRyxIPwJhArlYdO8hTojudiASAs8olN0R8i7yhOgua3x0lwfxxUd1gamhjJiVMmtx+xf2VodcqLfh5QAAAABJRU5ErkJggg==">
 <style>
   /* ═══════════════════════════════════════════════════════════════════
      DESIGN SYSTEM — Stripe-inspired (preserved from v2 Python build)
@@ -1079,6 +1080,11 @@ var CONFIG = {
   // credentials. Same-origin, so no CORS and no browser prompts. This is
   // the normal path and needs no configuration.
   PROXY_URL: "/ssrs.xml",
+
+  // While the page is open it sends a tiny request to /ping this often (in
+  // seconds). Only the desktop launcher uses it, and only as a fallback way to
+  // tell the window has gone; see launch_app.py. 0 turns it off.
+  HEARTBEAT_SECONDS: 20,
 
   // REPORT_XML_URL: the report's direct XML render URL. Used only by the
   // manual fallback (the "Open the permit report" link), which lets you
@@ -4436,9 +4442,22 @@ function showServerVersion(){
     .catch(function(){ /* informational only */ });
 }
 
+// Tell the local server this window is still open. Harmless when nobody is
+// listening (a failed request is ignored) and skipped for a file opened
+// straight from disk, which has no server to tell.
+function startHeartbeat(){
+  var every = CONFIG.HEARTBEAT_SECONDS;
+  if (!every || window.location.protocol === "file:") return;
+  var beat = function(){
+    fetch("/ping", { cache: "no-store" }).catch(function(){ /* nobody to tell */ });
+  };
+  window.setInterval(beat, every * 1000);
+}
+
 function init(){
   setupTheme();
   showServerVersion();
+  startHeartbeat();
 
   // Apply any per-machine overrides before the first render.
   var moduleOverride = applyModuleOverride();
