@@ -16,7 +16,7 @@ class ReleaseTests(unittest.TestCase):
             [sys.executable, str(ROOT / "tools" / "make_release.py")],
             cwd=ROOT, capture_output=True, text=True, check=True,
         )
-        artifact_line = result.stdout.splitlines()[0]
+        artifact_line = result.stdout.splitlines()[0].replace("\\", "/")
         self.assertTrue(artifact_line.startswith("Wrote dist/PermitDashboard_v"))
         artifact = ROOT / artifact_line.removeprefix("Wrote ")
         expected = {
