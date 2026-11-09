@@ -14,6 +14,10 @@ Deployment readiness for the desktop app.
   start on this computer, instead of the user finding out by double-clicking.
   It also reads the update folder and says which version it publishes, or
   warns if the folder cannot be read.
+- The installer's test start (`--check`) never shows a dialog: when nothing is
+  installed it fails silently and at once. (Found by Windows CI, where the
+  "files not found" dialog waited for a click nobody could make. A normal
+  double-click still shows it.)
 - `Install_Dashboard.bat` uses `pushd` so it also works from a `\\server\share`
   path; new `Uninstall_Dashboard.bat`.
 - **`tools/stage_deployment.py`** builds the complete deployment package for a

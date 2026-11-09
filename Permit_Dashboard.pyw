@@ -17,7 +17,13 @@ VERSION_RE = re.compile(r"^[0-9]+(?:\.[0-9]+){0,3}$")
 
 
 def fail(text):
-    """Say what went wrong in a dialog (there is no console to print to)."""
+    """Say what went wrong in a dialog (there is no console to print to).
+
+    Not when the installer is only checking (--check): it reports the result
+    itself, and a modal dialog it cannot see would hang it until it timed out.
+    """
+    if "--check" in sys.argv[1:]:
+        return 1
     try:
         import ctypes
         ctypes.windll.user32.MessageBoxW(0, text, TITLE, 0x10)

@@ -782,8 +782,24 @@ class DeploymentTests(Base):
         empty = os.path.join(self.tmp, "empty-root")
         os.makedirs(empty)
         __import__("shutil").copyfile(script, os.path.join(empty, "Permit_Dashboard.pyw"))
+        # Nothing installed: fails at once and silently. (On Windows this once showed a
+        # modal dialog that nobody could click, so the installer hung until its timeout.)
+        started = time.monotonic()
         self.assertEqual(subprocess.run([sys.executable, os.path.join(empty, "Permit_Dashboard.pyw"), "--check"],
-                                        timeout=60, capture_output=True).returncode, 1)   # nothing installed
+                                        timeout=20, capture_output=True).returncode, 1)
+        self.assertLess(time.monotonic() - started, 15)
+
+    def test_the_bootstrap_shows_a_dialog_normally_but_never_while_checking(self):
+        import ctypes
+        boot = load_bootstrap()
+        fake = mock.MagicMock()
+        with mock.patch.object(ctypes, "windll", fake, create=True):
+            with mock.patch.object(sys, "argv", ["Permit_Dashboard.pyw", "--check"]):
+                self.assertEqual(boot.fail("the files are missing"), 1)
+            fake.user32.MessageBoxW.assert_not_called()
+            with mock.patch.object(sys, "argv", ["Permit_Dashboard.pyw"]):
+                self.assertEqual(boot.fail("the files are missing"), 1)
+            fake.user32.MessageBoxW.assert_called_once()                  # a double-click still tells the user
 
     def test_package_layout_and_instructions(self):
         out = os.path.join(self.tmp, "package")
