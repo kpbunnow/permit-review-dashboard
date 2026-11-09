@@ -320,26 +320,51 @@ function presentLoadedData(data, source, filename){
 //              counts as a review that has not started)
 //   inactive - every review that exists is Withdrawn / Closed / Not Required
 //   unknown  - a review has a status this dashboard does not recognise
+// A fourth reason is reported separately too:
+//   suppressed - the only review that is still open is a Building Code review
+//              on a ZON / BLDCRZ / BLDRRZ permit, which never has one by design
+//              (CONFIG.PLAN_SUPPRESS_PREFIXES). It is NOT inactive, and it was
+//              once lumped in with "inactive-only", which sent staff looking
+//              for Withdrawn/Closed reviews that were not there.
+// The *Ids lists carry the permit numbers so staff can find the permits
+// instead of hunting through the report (the health line shows them).
 function healthCounts(permits){
-  var out = { noStatus: 0, inactive: 0, unknown: 0 };
+  var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
+              noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
     var f = recordFilterState(p);
-    if (!p.has_plan && !p.has_zon) out.noStatus++;
-    else if (!f.hasPlanActive && !f.hasZonActive) out.inactive++;
-    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) out.unknown++;
+    if (!p.has_plan && !p.has_zon) { out.noStatus++; out.noStatusIds.push(p.record_id); }
+    else if (!f.hasPlanActive && !f.hasZonActive) {
+      var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
+                                  categorizeStatus(p.plan_status)[0] !== null;
+      if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
+      else { out.inactive++; out.inactiveIds.push(p.record_id); }
+    }
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) { out.unknown++; out.unknownIds.push(p.record_id); }
   });
   return out;
+}
+
+// "BLDRES-1, BLDRES-2 (+3 more)" - enough to find them, short enough for the header.
+var HEALTH_LIST_MAX = 5;
+function healthIdList(ids){
+  if (!ids || !ids.length) return "";
+  var shown = ids.slice(0, HEALTH_LIST_MAX).join(", ");
+  var more = ids.length - HEALTH_LIST_MAX;
+  return " (" + shown + (more > 0 ? ", +" + more + " more" : "") + ")";
 }
 
 function updateDataHealth(data){
   var counts = healthCounts(data.permits);
   var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
+  var suppressed = counts.suppressed;
   var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
   notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
   if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
-  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)");
-  if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views");
-  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views");
+  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)" + healthIdList(counts.unknownIds));
+  if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
+  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views" + healthIdList(counts.inactiveIds));
+  if (suppressed) notes.push(suppressed + " zoning-type permits with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
   document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
 }
 

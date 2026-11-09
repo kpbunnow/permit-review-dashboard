@@ -251,7 +251,8 @@ async function main() {
       await p.goto(origin); await count(p, 1);
       const health = await p.locator('#dataHealth').innerText();
       assert.match(health, /1 permits with no review status in the report excluded/);
-      assert.match(health, /1 inactive-only permits excluded/);
+      assert.match(health, /1 inactive-only permits excluded from active views \(H-3\)/);
+      assert.match(health, /no review status in the report excluded from active views \(H-2\)/);
     });
 
     await scenario("filtering keeps row order and column widths; new data re-measures columns", async p => {

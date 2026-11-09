@@ -309,4 +309,27 @@ test("healthCounts: no-status, inactive-only and unrecognised are counted separa
   assert.equal(c.noStatus, 1);
   assert.equal(c.inactive, 2);
   assert.equal(c.unknown, 1);
+  assert.deepEqual(Array.from(c.inactiveIds), ["BLDRES-3", "BLDRES-6"]);
+  assert.deepEqual(Array.from(c.noStatusIds), ["BLDRES-4"]);
+  assert.deepEqual(Array.from(c.unknownIds), ["BLDRES-5"]);
+});
+
+test("healthCounts: an open Building Code review on a ZON permit is 'suppressed', not inactive", () => {
+  const p = (rows) => { const x = D.makePermit(rows.RECORD_ID); D.mergeRow(x, rows); return x; };
+  const permits = new Map([
+    ["A", p({ RECORD_ID: "ZON-2026-0001", PlanReview_STATUS: "Assigned for Review" })],            // suppressed
+    ["B", p({ RECORD_ID: "ZON-2026-0002", PlanReview_STATUS: "Withdrawn" })],                      // really inactive
+    ["C", p({ RECORD_ID: "ZON-2026-0003", PlanReview_STATUS: "Assigned for Review", ZoningReview_STATUS: "Assigned for Review" })], // zoning is active: shown
+  ]);
+  const c = D.healthCounts(permits.values());
+  assert.deepEqual(Array.from(c.suppressedIds), ["ZON-2026-0001"]);
+  assert.deepEqual(Array.from(c.inactiveIds), ["ZON-2026-0002"]);
+  assert.equal(c.suppressed, 1);
+  assert.equal(c.inactive, 1);
+});
+
+test("healthIdList: lists a few permit numbers, then says how many more", () => {
+  assert.equal(D.healthIdList([]), "");
+  assert.equal(D.healthIdList(["A-1", "A-2"]), " (A-1, A-2)");
+  assert.equal(D.healthIdList(["1", "2", "3", "4", "5", "6", "7"]), " (1, 2, 3, 4, 5, +2 more)");
 });

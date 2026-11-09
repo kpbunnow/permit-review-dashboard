@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.18
+
+- **The data-health line now names the permits it excludes**, e.g.
+  "1 inactive-only permits excluded from active views (BLDRES-3)" (first five,
+  then "+N more"), for inactive-only, no-status and unrecognised-status
+  permits. Before, staff had to hunt through the report for the one permit.
+- **A new, separate reason: "zoning-type permits with only an open Building
+  Code review".** ZON / BLDCRZ / BLDRRZ permits never have a Building Code
+  review by design, so a permit whose only open review is that one is hidden.
+  It used to be counted as "inactive-only", which was wrong: its review was
+  still in line, so filtering the report for Withdrawn/Closed/Not Required
+  found nothing. (Likely the cause of a report of "1 inactive-only permit"
+  that still looked in line for review.)
+
 ## 5.17
 
 Deployment readiness for the desktop app.
