@@ -68,7 +68,8 @@ its privacy-safe output locally with that record; do not commit staff reports.
    after closing and reopening; closing the window ends the program (no
    python process left in Task Manager); clicking the shortcut twice opens a
    second window on the same program, and closing both ends it.
-10. **Updates.** With the update folder set, publish a newer test version
+10. **Updates.** (`tools/stage_deployment.py` builds the package and a ready
+    `TESTER_CHECKLIST.txt` covering this and step 9.) With the update folder set, publish a newer test version
     (`tools/publish_release.py`), open the shortcut, and confirm the displayed
     server version changes without any manual copying. Disconnect from the
     share and confirm the previous version still opens. Publish an older

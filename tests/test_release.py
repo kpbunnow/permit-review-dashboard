@@ -23,7 +23,8 @@ class ReleaseTests(unittest.TestCase):
             "Start_Dashboard.bat", "Start_Dashboard.ps1",
             "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py",
             "launch_app.py", "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md",
-            "launcher_settings.ini", "Install_Dashboard.bat", "install_dashboard.py",
+            "launcher_settings.ini", "Install_Dashboard.bat", "Uninstall_Dashboard.bat",
+            "install_dashboard.py",
             "Permit_Dashboard.pyw", "PermitDashboard.ico", "RELEASE_FILES.txt",
         }
         with zipfile.ZipFile(artifact) as archive:

@@ -59,6 +59,10 @@ def main():
     os.environ.setdefault("PERMIT_DASH_LOG_DIR", os.path.join(ROOT, "logs"))
     try:
         import launch_app
+        if "--check" in sys.argv[1:]:
+            # Used by the installer to prove this exact command starts the
+            # program on this computer. Opens nothing; exit code 0 = fine.
+            return 0 if launch_app.sd is not None else 1
         return launch_app.main(ROOT, version_dir, sys.argv[1:])
     except Exception as exc:
         # pythonw swallows an uncaught error silently, which would look like

@@ -12,7 +12,8 @@ REM  touched. Run it again any time to repair the installation.
 REM ============================================================
 
 title Install Permit Review Dashboard
-cd /d "%~dp0"
+REM pushd (unlike cd) also works when this folder is a \\server\share path.
+pushd "%~dp0"
 
 set "PY="
 where py >nul 2>nul && set "PY=py"
@@ -39,9 +40,10 @@ set "EXITCODE=%errorlevel%"
 if not "%EXITCODE%"=="0" (
     echo.
     echo  ------------------------------------------------------------
-    echo   The installation did not finish ^(code %EXITCODE%^).
+    echo   The installer reported a problem ^(code %EXITCODE%^).
     echo   Read the message above, then press any key to close.
     echo  ------------------------------------------------------------
     pause >nul
 )
+popd
 exit /b %EXITCODE%

@@ -204,7 +204,7 @@ class RuntimeFilesTests(unittest.TestCase):
         for name in ("serve_dashboard.py", "Permit_Review_Dashboard.html",
                      "Start_Dashboard.bat", "Start_Dashboard.ps1",
                      "Run_Service.bat", "Run_Service.ps1", "launch_app.py",
-                     "install_dashboard.py", "Install_Dashboard.bat",
+                     "install_dashboard.py", "Install_Dashboard.bat", "Uninstall_Dashboard.bat",
                      "Permit_Dashboard.pyw", "PermitDashboard.ico",
                      "launcher_settings.ini",
                      "INSTALL_SERVICE.md"):
