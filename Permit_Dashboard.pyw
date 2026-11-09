@@ -17,7 +17,13 @@ VERSION_RE = re.compile(r"^[0-9]+(?:\.[0-9]+){0,3}$")
 
 
 def fail(text):
-    """Say what went wrong in a dialog (there is no console to print to)."""
+    """Say what went wrong in a dialog (there is no console to print to).
+
+    Not when the installer is only checking (--check): it reports the result
+    itself, and a modal dialog it cannot see would hang it until it timed out.
+    """
+    if "--check" in sys.argv[1:]:
+        return 1
     try:
         import ctypes
         ctypes.windll.user32.MessageBoxW(0, text, TITLE, 0x10)
@@ -59,6 +65,10 @@ def main():
     os.environ.setdefault("PERMIT_DASH_LOG_DIR", os.path.join(ROOT, "logs"))
     try:
         import launch_app
+        if "--check" in sys.argv[1:]:
+            # Used by the installer to prove this exact command starts the
+            # program on this computer. Opens nothing; exit code 0 = fine.
+            return 0 if launch_app.sd is not None else 1
         return launch_app.main(ROOT, version_dir, sys.argv[1:])
     except Exception as exc:
         # pythonw swallows an uncaught error silently, which would look like

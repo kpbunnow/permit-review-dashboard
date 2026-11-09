@@ -180,7 +180,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Metrics panel | `90-metrics.js` — `collectMetrics` (reads the page), `metricsHtml` (pure), `renderMetrics` (DOM wrapper), `renderDrill` |
 | Event wiring, theme, status overlay | `A0-event-wiring.js`, `B0-theme.js`, `C0-status-overlay.js` |
 | Boot / data loading | `D0-init.js` — `init`, `loadData`, `wireFileLoading` |
-| Desktop app | `launch_app.py` (update, serve, window, quit), `Permit_Dashboard.pyw` (bootstrap), `install_dashboard.py` + `Install_Dashboard.bat` (installer, shortcuts), `tools/publish_release.py` (publish/rollback), `launcher_settings.ini` |
+| Desktop app | `launch_app.py` (update, serve, window, quit), `Permit_Dashboard.pyw` (bootstrap), `install_dashboard.py` + `Install_Dashboard.bat` (installer, shortcuts), `tools/publish_release.py` (publish/rollback), `tools/stage_deployment.py` + `docs/deployment/*.txt` (the package handed to an administrator), `launcher_settings.ini` |
 
 Input column names the code reads from the SSRS `<Details>` elements:
 `RECORD_ID`, `ADDR_LINE`, `DESCRIPTION`, `Intake_STATUS_DATE`, `BALANCE_DUE`,

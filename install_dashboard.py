@@ -22,6 +22,7 @@ Standard library only.
 """
 
 import argparse
+import configparser
 import os
 import shutil
 import subprocess
@@ -83,7 +84,7 @@ def default_root():
 
 
 def shortcut_target(root):
-    """(program, arguments) for the shortcut.
+    """(program, [arguments]) for the shortcut.
 
     pyw.exe (the Python launcher) is preferred: it finds the newest installed
     Python 3 each time, so upgrading Python does not break the shortcut. If it
@@ -92,12 +93,55 @@ def shortcut_target(root):
     script = os.path.join(root, "Permit_Dashboard.pyw")
     pyw = shutil.which("pyw")
     if pyw:
-        return pyw, '-3 "%s"' % script
+        return pyw, ["-3", script]
     exe = sys.executable
     sibling = os.path.join(os.path.dirname(exe), "pythonw.exe")
     if os.path.isfile(sibling):
         exe = sibling
-    return exe, '"%s"' % script
+    return exe, [script]
+
+
+def verify_launch(root, timeout=45):
+    """Run the EXACT command the shortcut runs, with --check, and report.
+
+    --check (see Permit_Dashboard.pyw) loads the installed program and exits
+    without opening anything. So a shortcut that would not start on this
+    computer (the Python launcher not resolving, a bad PERMIT_DASH_PORT, a
+    broken install) is found here, by the installer, with a message - not
+    later by someone double-clicking and seeing nothing. Returns (ok, detail).
+    """
+    exe, args = shortcut_target(root)
+    try:
+        result = subprocess.run([exe] + args + ["--check"], capture_output=True,
+                                timeout=timeout, creationflags=_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, "%s: %s" % (type(exc).__name__, exc)
+    return result.returncode == 0, "exit code %d" % result.returncode
+
+
+def template_update_source(template):
+    """The update_source a release's launcher_settings.ini names ('' if none)."""
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read(template, encoding="utf-8")
+        return parser.get("launcher", "update_source", fallback="").strip().strip('"')
+    except (OSError, configparser.Error):
+        return ""
+
+
+def update_status(root, version):
+    """One line telling the installer's user whether updates will work."""
+    settings = launch_app.read_settings(root, os.path.join(root, "versions", version))
+    source = settings["update_source"]
+    if not source:
+        return "Automatic updates are OFF (no update folder is set)."
+    published = launch_app.call_with_timeout(
+        lambda: launch_app.read_published(source), launch_app.UPDATE_CHECK_SECONDS)
+    if published:
+        return "Updates: this computer follows %s (it publishes version %s)." % (source, published)
+    return ("WARNING: the update folder could not be read:\n  %s\n"
+            "(no latest.txt there, or no access). The app will still open, but it "
+            "will not update until this is fixed." % source)
 
 
 def _run_shortcut_script(env_extra):
@@ -121,7 +165,8 @@ def _run_shortcut_script(env_extra):
 def create_shortcuts(root, dirs=("@Desktop", "@Programs")):
     """Create the shortcuts; returns the paths. `dirs` may name folders
     ('@Desktop' and '@Programs' are the user's Desktop and Start menu)."""
-    target, arguments = shortcut_target(root)
+    target, args = shortcut_target(root)
+    arguments = subprocess.list2cmdline(args)
     return _run_shortcut_script({
         "PD_DIRS": "|".join(dirs), "PD_NAME": SHORTCUT_NAME,
         "PD_TARGET": target, "PD_ARGS": arguments, "PD_WORKDIR": root,
@@ -141,8 +186,14 @@ def write_settings(root, update_source):
 
 
 def install(source_dir, root, shortcuts=True, update_source=None,
-            dirs=("@Desktop", "@Programs")):
-    """Install the release in source_dir. Returns what was done."""
+            dirs=("@Desktop", "@Programs"), verify=True):
+    """Install the release in source_dir. Returns what was done.
+
+    Which update folder this computer follows: --update-source if given; else
+    the one the release's launcher_settings.ini names (so installing from a
+    new package RE-POINTS a computer, which is how testers move from the test
+    folder to production); else whatever this computer already had.
+    """
     version = launch_app.read_version_from_file(os.path.join(source_dir, "serve_dashboard.py"))
     if not version:
         raise InstallError("This folder does not look like a dashboard release "
@@ -160,6 +211,8 @@ def install(source_dir, root, shortcuts=True, update_source=None,
         template = os.path.join(source_dir, launch_app.DEFAULT_SETTINGS_NAME)
         if update_source is not None:
             write_settings(root, update_source)
+        elif template_update_source(template):
+            shutil.copyfile(template, settings)
         elif not os.path.exists(settings) and os.path.isfile(template):
             shutil.copyfile(template, settings)
         launch_app.set_current(root, version)
@@ -174,8 +227,10 @@ def install(source_dir, root, shortcuts=True, update_source=None,
             # The program IS installed; only the convenience shortcut failed
             # (for example PowerShell is restricted). Say so, don't fail.
             problem = str(exc)
+    launch_ok, launch_detail = verify_launch(root) if verify else (True, "not checked")
     return {"version": version, "root": root, "shortcuts": created,
-            "shortcut_problem": problem}
+            "shortcut_problem": problem, "launch_ok": launch_ok,
+            "launch_detail": launch_detail, "updates": update_status(root, version)}
 
 
 def uninstall(root, dirs=("@Desktop", "@Programs")):
@@ -221,8 +276,14 @@ def main(argv=None):
                  "Start menu.\n\nDouble-click it to open the dashboard.")
     else:
         where = "No shortcut was created."
-    say("Permit Review Dashboard %s is installed.\n\n%s" % (done["version"], where))
-    return 0
+    extra = [done["updates"]]
+    if not done["launch_ok"]:
+        extra.append("WARNING: a test start of the installed program failed (%s). The "
+                     "shortcut may not open the dashboard on this computer; tell your "
+                     "support contact." % done["launch_detail"])
+    say("Permit Review Dashboard %s is installed.\n\n%s\n\n%s"
+        % (done["version"], where, "\n".join(extra)))
+    return 0 if done["launch_ok"] else 3
 
 
 if __name__ == "__main__":

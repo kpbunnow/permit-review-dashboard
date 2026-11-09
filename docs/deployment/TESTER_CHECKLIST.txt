@@ -1,0 +1,78 @@
+PERMIT REVIEW DASHBOARD - TESTER CHECKLIST (program version {VERSION})
+=======================================================================
+
+Install from:  {SHARE}\Install
+Mark each line PASS or FAIL, and add a note if anything looked odd. If a line
+FAILS, take a screenshot and send it with the line number.
+
+A. INSTALL
+  1. Double-click Install_Dashboard.bat.
+     [ ] A message says the program is installed and names the update folder.
+     [ ] The message has NO "WARNING".
+     [ ] No administrator password was asked for.
+     Note any Windows security prompt that appeared: ______________________
+
+  2. [ ] A "Permit Review Dashboard" shortcut with a blueprint-and-magnifier
+         icon is on the desktop.   [ ] It is also in the Start menu.
+
+B. OPENING IT
+  3. Double-click the desktop shortcut and WATCH THE FIRST FIVE SECONDS.
+     [ ] The dashboard opens in its own window.
+     [ ] A black command window NEVER appeared (not even for a moment).
+
+  4. [ ] The window has no tabs and no address bar.
+     [ ] The taskbar shows the program with its icon.
+
+  5. [ ] The header shows "Server v{VERSION}".
+     [ ] Permits load (needs the city network or VPN) and the count looks right.
+
+  6. Click "Refresh data" five times, watching the screen.
+     [ ] No black window flashed at any point.
+
+  7. [ ] Search, the filter chips, the review-type buttons and the Metrics
+         panel all work as they did before.
+
+C. YOUR SETTINGS ARE REMEMBERED
+  8. Pick a filter, click "Save my filters", and switch the light/dark theme.
+     Close the window, then open the shortcut again.
+     [ ] The saved filters and the theme are still there.
+
+D. CLOSING IT
+  9. Close the window with the X.
+     Press Ctrl+Shift+Esc, open the "Details" tab, and look for python.exe or
+     pythonw.exe.
+     [ ] None is left running after the window is closed.
+
+ 10. Double-click the shortcut twice in a row.
+     [ ] You get the dashboard (a second window onto the same program is fine).
+     [ ] After closing every dashboard window, nothing is left running.
+
+E. UPDATING (do these when the administrator tells you)
+ 11. The administrator changes latest.txt to {TEST_VERSION}. You close the
+     dashboard and open the shortcut.
+     [ ] After a short pause it opens and the header shows "Server v{TEST_VERSION}".
+
+ 12. The administrator changes latest.txt back to {VERSION}.
+     [ ] The next time you open the shortcut the header shows "Server v{VERSION}".
+
+ 13. Disconnect from the city network/VPN (or ask the administrator to make
+     the share unavailable for a minute), then open the shortcut.
+     [ ] It still opens, within about 10 seconds, with the version you
+         already had.
+
+F. THINGS THAT TALK TO OTHER PROGRAMS (use a test permit; send nothing)
+ 14. [ ] Clicking a permit number opens the right record in Accela.
+ 15. [ ] Click-to-copy (permit number, address, phone) copies the right text.
+ 16. [ ] "Generate Template" opens an Outlook draft to the right people.
+         Do NOT send it.
+
+G. REMOVING IT (last, optional)
+ 17. Double-click Uninstall_Dashboard.bat (in the Install folder).
+     [ ] The desktop and Start menu shortcuts are gone.
+     [ ] Folder %LOCALAPPDATA%\PermitDashboard is gone.
+
+REPORT BACK
+  Tester name / date: ______________________________________
+  Computer type (laptop/desktop), Windows version: __________
+  Any line that failed, with a screenshot: ____________________
+  Anything confusing or slow: _________________________________

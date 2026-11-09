@@ -9,6 +9,32 @@ network.
 For what staff do, see `INSTALL_SERVICE.md`. This page is for whoever
 publishes releases and supports the installs.
 
+## Building the package for a folder (test, then production)
+
+```
+python tools/stage_deployment.py --update-source "F:\Common\Kyle\Plan Review Dashboard - Test"
+```
+
+builds `dist/PermitDashboard_Deployment_v<version>.zip`. The path is the
+folder **as staff computers see it**. Inside: `README_START_HERE.txt` (copy,
+install, test, update, move to production), `TESTER_CHECKLIST.txt`,
+`1_COPY_TO_SHARE\` (copy its *contents* into that folder: `latest.txt`, the
+version folder and `Install\`) and `2_OPTIONAL_UPDATE_TEST\` (a labelled
+`<version>.1` copy that proves update and rollback work). Run the same command
+with the production path to build the production package; the version folders
+are identical, only `Install\launcher_settings.ini` differs, so promoting an
+approved test is "copy the folder, change that one line".
+
+**Moving testers to production.** Running `Install_Dashboard.bat` from a package
+whose `launcher_settings.ini` names an update folder re-points that computer to
+it (and replaces the test copy). A package that names no folder leaves a
+computer's existing choice alone. Do not simply rename the test folder:
+computers installed from it keep looking for the old name.
+
+**Who may write to the update folder.** Every computer runs the program that
+is in it, so anyone who can write there can change what runs on all of them.
+Give staff **read** access only and keep **write** access to administrators.
+
 ## One-time setup: the update folder
 
 Pick a folder every staff computer can read, usually a shared network folder
@@ -27,7 +53,7 @@ Tell the app where it is, in **one** of these ways:
 
 Leave it blank and updates are off: staff keep the version they installed.
 
-## Publishing a release
+## Publishing a release (after the first install)
 
 From a checkout of `main` (after CI is green and the release is accepted; see
 `RELEASE_ACCEPTANCE.md`):

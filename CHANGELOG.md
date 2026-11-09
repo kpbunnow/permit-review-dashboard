@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.17
+
+Deployment readiness for the desktop app.
+
+- **Installing from a new package re-points a computer.** The installer used to
+  keep whatever update folder a computer already had, so testers installed from
+  a test folder could never be moved to production. A package whose
+  `launcher_settings.ini` names an update folder now sets it (a package that
+  names none leaves the existing choice alone; `--update-source` still wins).
+- **The installer test-starts the shortcut's exact command** (`--check`:
+  loads the installed program, opens nothing) and says so if it would not
+  start on this computer, instead of the user finding out by double-clicking.
+  It also reads the update folder and says which version it publishes, or
+  warns if the folder cannot be read.
+- The installer's test start (`--check`) never shows a dialog: when nothing is
+  installed it fails silently and at once. (Found by Windows CI, where the
+  "files not found" dialog waited for a click nobody could make. A normal
+  double-click still shows it.)
+- `Install_Dashboard.bat` uses `pushd` so it also works from a `\\server\share`
+  path; new `Uninstall_Dashboard.bat`.
+- **`tools/stage_deployment.py`** builds the complete deployment package for a
+  given update folder (share layout, installer with the path preset, a
+  labelled update-test copy, step-by-step instructions and a tester checklist).
+  `tools/publish_release.py` gained `--with-installer`, `--update-source`,
+  `--test-version` and `--no-latest`. The update folder path lives only in the
+  installer, never inside a version folder.
+- Tests run the documented test procedure itself (copy to the share, install,
+  publish the test version, edit `latest.txt`, update, roll back, move to
+  production).
+
 ## 5.16
 
 - **Desktop app.** Staff run `Install_Dashboard.bat` once; it installs the

@@ -45,6 +45,7 @@ VERSION_FILES = [
 
 STAGING_FILES = [
     "Install_Dashboard.bat",
+    "Uninstall_Dashboard.bat",
     "install_dashboard.py",
     "Permit_Dashboard.pyw",
     "PermitDashboard.ico",

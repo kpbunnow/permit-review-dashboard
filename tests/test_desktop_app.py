@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import zipfile
 import time
 import unittest
 from unittest import mock
@@ -32,6 +33,7 @@ import make_icon  # noqa: E402
 import launch_app as la  # noqa: E402
 import make_release  # noqa: E402
 import publish_release  # noqa: E402
+import stage_deployment  # noqa: E402
 import serve_dashboard as sd  # noqa: E402
 
 
@@ -39,6 +41,16 @@ def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def read_file(path, mode="r", **kw):
+    with open(path, mode, **kw) as fh:
+        return fh.read()
+
+
+def write_file(path, data, mode="w", **kw):
+    with open(path, mode, **kw) as fh:
+        fh.write(data)
 
 
 def write_release(folder, version):
@@ -664,8 +676,201 @@ class InstallerTests(Base):
         with mock.patch.object(inst.shutil, "which", return_value="C:\\Windows\\pyw.exe"):
             target, args = inst.shortcut_target(self.root)
         self.assertEqual(target, "C:\\Windows\\pyw.exe")
-        self.assertTrue(args.startswith("-3 "))
-        self.assertIn("Permit_Dashboard.pyw", args)
+        self.assertEqual(args[0], "-3")
+        self.assertTrue(args[1].endswith("Permit_Dashboard.pyw"))
+
+
+# ---------------------------------------------------------------------------
+# The deployment package and the documented test procedure
+# ---------------------------------------------------------------------------
+
+class DeploymentTests(Base):
+
+    def setUp(self):
+        super().setUp()
+        self.share = os.path.join(self.tmp, "Plan Review Dashboard - Test")   # spaces and a hyphen, like the real one
+        os.makedirs(self.share)
+
+    def test_publish_with_installer_writes_the_share_layout(self):
+        version, _target = publish_release.publish(self.share, with_installer=True,
+                                                   update_source="F:\\Common\\Plan Review Dashboard - Test")
+        self.assertEqual(sorted(os.listdir(self.share)), sorted(["latest.txt", version, "Install"]))
+        installer = os.path.join(self.share, "Install")
+        for name in ("Install_Dashboard.bat", "Uninstall_Dashboard.bat", "install_dashboard.py",
+                     "Permit_Dashboard.pyw", "PermitDashboard.ico", "serve_dashboard.py", la.MANIFEST_NAME):
+            self.assertTrue(os.path.isfile(os.path.join(installer, name)), name)
+        with open(os.path.join(installer, "launcher_settings.ini"), "rb") as fh:
+            ini = fh.read()
+        self.assertIn(b"update_source = F:\\Common\\Plan Review Dashboard - Test\r\n", ini)
+        # The path lives ONLY in the installer; a version folder stays location-free,
+        # so the same version can be copied to the production folder unchanged.
+        with open(os.path.join(self.share, version, "launcher_settings.ini"), "rb") as fh:
+            self.assertNotIn(b"Common", fh.read())
+        self.assertEqual(inst.template_update_source(os.path.join(installer, "launcher_settings.ini")),
+                         "F:\\Common\\Plan Review Dashboard - Test")
+
+    def test_a_test_version_is_a_labelled_copy_and_never_touches_the_checkout(self):
+        real = make_release.read_version()
+        version, target = publish_release.publish(self.share, test_version="9.9.1", make_live=False)
+        self.assertEqual(version, "9.9.1")
+        self.assertTrue(la.is_valid_version_dir(target, "9.9.1"))
+        self.assertFalse(os.path.exists(os.path.join(self.share, "latest.txt")), "latest.txt must not move")
+        self.assertEqual(make_release.read_version(), real)
+        with self.assertRaises(SystemExit):
+            publish_release.build("not-a-version")
+
+    def test_installing_from_the_share_follows_the_share(self):
+        version, _t = publish_release.publish(self.share, with_installer=True, update_source=self.share)
+        done = inst.install(os.path.join(self.share, "Install"), self.root, shortcuts=False)
+        self.assertEqual(done["version"], version)
+        self.assertTrue(done["launch_ok"], done["launch_detail"])
+        self.assertIn(version, done["updates"])
+        self.assertIn(self.share, done["updates"])
+        self.assertEqual(la.read_settings(self.root, os.path.join(self.root, "versions", version))["update_source"],
+                         self.share)
+
+    def test_installing_from_a_new_package_repoints_the_computer(self):
+        # How testers move from the test folder to production.
+        version, _t = publish_release.publish(self.share, with_installer=True, update_source="X:\\test")
+        package = os.path.join(self.share, "Install")
+        inst.install(package, self.root, shortcuts=False, verify=False)
+        settings = os.path.join(self.root, la.SETTINGS_NAME)
+        self.assertIn("X:\\test", read_file(settings))
+        publish_release.write_installer(self.share, version, *publish_release.build()[1:], "Y:\\production")
+        inst.install(package, self.root, shortcuts=False, verify=False)
+        self.assertIn("Y:\\production", read_file(settings))
+        self.assertNotIn("X:\\test", read_file(settings))
+        # A package that names no folder leaves an existing choice alone.
+        blank = os.path.join(self.tmp, "blank")
+        write_release(blank, version)
+        for name in inst.STAGING_FILES:
+            write_file(os.path.join(blank, name), read_file(os.path.join(package, name), "rb"), "wb")
+        inst.install(blank, self.root, shortcuts=False, verify=False)
+        self.assertIn("Y:\\production", read_file(settings))
+
+    def test_installer_says_plainly_when_the_update_folder_cannot_be_read(self):
+        self.install_local("5.1")
+        with open(os.path.join(self.root, la.SETTINGS_NAME), "w") as fh:
+            fh.write("[launcher]\nupdate_source = %s\n" % os.path.join(self.tmp, "no such folder"))
+        text = inst.update_status(self.root, "5.1")
+        self.assertIn("WARNING", text)
+        self.assertIn("no such folder", text)
+        with open(os.path.join(self.root, la.SETTINGS_NAME), "w") as fh:
+            fh.write("[launcher]\nupdate_source =\n")
+        self.assertIn("OFF", inst.update_status(self.root, "5.1"))
+
+    def test_the_shortcut_command_is_test_run_by_the_installer(self):
+        self.install_local("5.1")
+        shutil_copy = __import__("shutil").copyfile
+        shutil_copy(os.path.join(ROOT, "Permit_Dashboard.pyw"), os.path.join(self.root, "Permit_Dashboard.pyw"))
+        self.assertEqual(inst.verify_launch(self.root), (True, "exit code 0"))
+        with mock.patch.object(inst, "shortcut_target", return_value=(sys.executable, ["-c", "import sys; sys.exit(7)"])):
+            self.assertEqual(inst.verify_launch(self.root), (False, "exit code 7"))
+        with mock.patch.object(inst, "shortcut_target", return_value=(os.path.join(self.tmp, "no-such.exe"), [])):
+            ok, detail = inst.verify_launch(self.root)
+        self.assertFalse(ok)
+        self.assertIn("FileNotFoundError", detail)
+
+    def test_bootstrap_check_flag_starts_nothing_and_reports(self):
+        self.install_local("5.1")
+        script = os.path.join(self.root, "Permit_Dashboard.pyw")
+        __import__("shutil").copyfile(os.path.join(ROOT, "Permit_Dashboard.pyw"), script)
+        run = lambda env=None: subprocess.run([sys.executable, script, "--check"], timeout=60,  # noqa: E731
+                                              env=dict(os.environ, **(env or {})), capture_output=True)
+        self.assertEqual(run().returncode, 0)
+        self.assertEqual(run({"PERMIT_DASH_PORT": "abc"}).returncode, 1)         # a bad setting is caught here
+        empty = os.path.join(self.tmp, "empty-root")
+        os.makedirs(empty)
+        __import__("shutil").copyfile(script, os.path.join(empty, "Permit_Dashboard.pyw"))
+        # Nothing installed: fails at once and silently. (On Windows this once showed a
+        # modal dialog that nobody could click, so the installer hung until its timeout.)
+        started = time.monotonic()
+        self.assertEqual(subprocess.run([sys.executable, os.path.join(empty, "Permit_Dashboard.pyw"), "--check"],
+                                        timeout=20, capture_output=True).returncode, 1)
+        self.assertLess(time.monotonic() - started, 15)
+
+    def test_the_bootstrap_shows_a_dialog_normally_but_never_while_checking(self):
+        import ctypes
+        boot = load_bootstrap()
+        fake = mock.MagicMock()
+        with mock.patch.object(ctypes, "windll", fake, create=True):
+            with mock.patch.object(sys, "argv", ["Permit_Dashboard.pyw", "--check"]):
+                self.assertEqual(boot.fail("the files are missing"), 1)
+            fake.user32.MessageBoxW.assert_not_called()
+            with mock.patch.object(sys, "argv", ["Permit_Dashboard.pyw"]):
+                self.assertEqual(boot.fail("the files are missing"), 1)
+            fake.user32.MessageBoxW.assert_called_once()                  # a double-click still tells the user
+
+    def test_package_layout_and_instructions(self):
+        out = os.path.join(self.tmp, "package")
+        shown = "F:\\Common\\Kyle\\Plan Review Dashboard - Test"
+        version, test_version, folder = stage_deployment.stage(shown, out)
+        self.assertEqual(test_version, version + ".1")
+        self.assertEqual(sorted(os.listdir(folder)), ["1_COPY_TO_SHARE", "2_OPTIONAL_UPDATE_TEST",
+                                                      "README_START_HERE.txt", "TESTER_CHECKLIST.txt"])
+        self.assertEqual(sorted(os.listdir(os.path.join(folder, "1_COPY_TO_SHARE"))),
+                         sorted(["Install", "latest.txt", version]))
+        self.assertEqual(os.listdir(os.path.join(folder, "2_OPTIONAL_UPDATE_TEST")), [test_version])
+        for name in stage_deployment.TEMPLATES:
+            with open(os.path.join(folder, name), "rb") as fh:
+                data = fh.read()
+            text = data.decode("utf-8")
+            self.assertNotRegex(text, r"\{[A-Z_]+\}", name + " has an unfilled placeholder")
+            self.assertIn(shown, text)
+            self.assertIn(version, text)
+            self.assertEqual(data.count(b"\n"), data.count(b"\r\n"), name + " should be CRLF for Notepad")
+        zip_path = stage_deployment.zip_folder(folder)
+        with zipfile.ZipFile(zip_path) as archive:
+            names = archive.namelist()
+            self.assertIsNone(archive.testzip())
+        base = os.path.basename(folder)
+        for expected in ("README_START_HERE.txt", "1_COPY_TO_SHARE/latest.txt",
+                         "1_COPY_TO_SHARE/Install/Install_Dashboard.bat",
+                         "2_OPTIONAL_UPDATE_TEST/%s/serve_dashboard.py" % test_version):
+            self.assertIn("%s/%s" % (base, expected), names)
+
+    def test_update_source_must_be_a_plain_path(self):
+        for bad in ("", "  ", '"F:\\x"', "F:\\x\nINJECTED = 1"):
+            with self.assertRaises(SystemExit, msg=repr(bad)):
+                stage_deployment.check_source(bad)
+
+    def test_the_documented_test_procedure_works_start_to_finish(self):
+        # Exactly what README_START_HERE.txt tells the administrator and testers to do.
+        out = os.path.join(self.tmp, "package")
+        version, test_version, folder = stage_deployment.stage(self.share, out)
+        shutil = __import__("shutil")
+        # Part 1: copy the CONTENTS of 1_COPY_TO_SHARE onto the share.
+        for name in os.listdir(os.path.join(folder, "1_COPY_TO_SHARE")):
+            src = os.path.join(folder, "1_COPY_TO_SHARE", name)
+            (shutil.copytree if os.path.isdir(src) else shutil.copyfile)(src, os.path.join(self.share, name))
+        # Part 2: a tester double-clicks Install_Dashboard.bat on the share.
+        done = inst.install(os.path.join(self.share, "Install"), self.root, shortcuts=False)
+        self.assertEqual((done["version"], done["launch_ok"]), (version, True))
+        self.assertIn("publishes version " + version, done["updates"])
+        settings = lambda: la.read_settings(self.root, os.path.join(self.root, "versions", la.current_version(self.root)))  # noqa: E731
+        self.assertIsNone(la.check_for_update(self.root, settings(), version))       # nothing to do yet
+        # Part 4 step 1: copy the test version next to it. Nothing changes for anyone.
+        shutil.copytree(os.path.join(folder, "2_OPTIONAL_UPDATE_TEST", test_version),
+                        os.path.join(self.share, test_version))
+        self.assertIsNone(la.check_for_update(self.root, settings(), version))
+        # Step 2: edit latest.txt. Step 3: open the shortcut -> it updates.
+        with open(os.path.join(self.share, "latest.txt"), "w") as fh:
+            fh.write(test_version + "\n")
+        self.assertEqual(la.check_for_update(self.root, settings(), version), test_version)
+        self.assertEqual(la.current_version(self.root), test_version)
+        # Step 4: roll back by editing latest.txt again.
+        with open(os.path.join(self.share, "latest.txt"), "w") as fh:
+            fh.write(version + "\n")
+        self.assertEqual(la.check_for_update(self.root, settings(), test_version), version)
+        self.assertEqual(la.current_version(self.root), version)
+        # Part 5: the same package moves to production by changing ONE line.
+        production = os.path.join(self.tmp, "Plan Review Dashboard")
+        shutil.copytree(self.share, production)
+        ini = os.path.join(production, "Install", "launcher_settings.ini")
+        text = read_file(ini, newline="").replace(self.share, production)
+        write_file(ini, text, newline="")
+        inst.install(os.path.join(production, "Install"), self.root, shortcuts=False)
+        self.assertEqual(settings()["update_source"], production)
 
 
 @unittest.skipUnless(sys.platform == "win32", "a real .lnk can only be made and read on Windows")

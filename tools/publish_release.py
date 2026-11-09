@@ -1,6 +1,7 @@
 """Publish a release to the shared folder the desktop app updates from.
 
     python tools/publish_release.py FOLDER              publish this checkout's version
+    python tools/publish_release.py FOLDER --with-installer   ...and write FOLDER/Install too
     python tools/publish_release.py FOLDER --rollback 5.15   point everyone back at 5.15
 
 FOLDER is the "update_source" staff computers are set to (usually a shared
@@ -9,6 +10,9 @@ network folder). Its layout:
     FOLDER/latest.txt          one line: the version everyone should run
     FOLDER/5.16/...            that release's files, plus RELEASE_FILES.txt
     FOLDER/5.15/...            older releases stay put, so a rollback is instant
+    FOLDER/Install/...         (with --with-installer) what a person double-clicks
+                               to install; its launcher_settings.ini already
+                               names FOLDER as the update folder
 
 Each time the app starts it reads latest.txt and, when it names a different
 version than the one installed, copies that release and restarts on it.
@@ -31,6 +35,49 @@ import make_release  # noqa: E402
 VERSION_RE = re.compile(r"^[0-9]+(?:\.[0-9]+){0,3}$")
 
 
+def build(test_version=None):
+    """(version, program files, staging files, manifest), optionally relabelled.
+
+    test_version relabels an otherwise identical build with another version
+    number so the update and rollback can be tried with a harmless "newer"
+    release. It is for testing only: never use it for a real release.
+    """
+    version, program, staging, manifest = make_release.collect_release()
+    if test_version:
+        if not VERSION_RE.match(test_version):
+            sys.exit("Not a version number: %s" % test_version)
+        code, count = re.subn(rb'^VERSION\s*=\s*"[^"]+"',
+                              b'VERSION = "' + test_version.encode("ascii") + b'"',
+                              program["serve_dashboard.py"], count=1, flags=re.M)
+        if count != 1:
+            sys.exit("Could not relabel serve_dashboard.py")
+        program["serve_dashboard.py"] = code
+        version = test_version
+    return version, program, staging, manifest
+
+
+def installer_settings(blank, update_source):
+    """launcher_settings.ini text with update_source filled in (CRLF)."""
+    text = blank.decode("utf-8")
+    line = "update_source =\r\n"
+    if text.count(line) != 1:
+        sys.exit("launcher_settings.ini does not have the expected blank update_source line")
+    return text.replace(line, "update_source = %s\r\n" % update_source).encode("utf-8")
+
+
+def write_installer(folder, version, program, staging, manifest, update_source):
+    """FOLDER/Install: the flat release a person double-clicks to install."""
+    target = os.path.join(folder, "Install")
+    os.makedirs(target, exist_ok=True)
+    files = dict(program)
+    files.update(staging)
+    files["launcher_settings.ini"] = installer_settings(program["launcher_settings.ini"], update_source)
+    for name, data in files.items():
+        write_file(os.path.join(target, name), data)
+    write_file(os.path.join(target, make_release.MANIFEST_NAME), manifest.encode("utf-8"))
+    return target
+
+
 def write_file(path, data):
     """Write via a temp file and an atomic rename."""
     tmp = path + ".tmp"
@@ -43,14 +90,23 @@ def set_latest(folder, version):
     write_file(os.path.join(folder, "latest.txt"), (version + "\n").encode("ascii"))
 
 
-def publish(folder):
-    version, program, _staging, manifest = make_release.collect_release()
+def publish(folder, with_installer=False, update_source=None, test_version=None,
+            make_live=True):
+    """Write a release into FOLDER. Returns (version, version folder).
+
+    The version folder is written completely first; latest.txt is switched
+    last (and only if make_live), so nobody ever sees a half-published release.
+    """
+    version, program, staging, manifest = build(test_version)
     target = os.path.join(folder, version)
     os.makedirs(target, exist_ok=True)
     for name, data in program.items():
         write_file(os.path.join(target, name), data)
     write_file(os.path.join(target, make_release.MANIFEST_NAME), manifest.encode("utf-8"))
-    set_latest(folder, version)                       # last: this is what makes it live
+    if with_installer:
+        write_installer(folder, version, program, staging, manifest, update_source or folder)
+    if make_live:
+        set_latest(folder, version)                   # last: this is what makes it live
     return version, target
 
 
@@ -71,14 +127,28 @@ def main(argv=None):
     parser.add_argument("folder", help="the update folder (what staff computers are set to)")
     parser.add_argument("--rollback", metavar="VERSION",
                         help="point everyone at an already published version instead")
+    parser.add_argument("--with-installer", action="store_true",
+                        help="also write FOLDER/Install (the installer, with the update folder preset)")
+    parser.add_argument("--update-source", metavar="PATH",
+                        help="the update folder as STAFF COMPUTERS see it, for the installer's "
+                             "settings (default: FOLDER). Use when you publish to a staging "
+                             "copy that will be moved to its real location afterwards.")
+    parser.add_argument("--test-version", metavar="VERSION",
+                        help="TESTING ONLY: relabel this build as another version number")
+    parser.add_argument("--no-latest", action="store_true",
+                        help="write the version folder but do not switch latest.txt")
     args = parser.parse_args(argv)
     if args.rollback:
         print("latest.txt now names %s. Computers switch the next time the app starts."
               % rollback(args.folder, args.rollback))
         return 0
-    version, target = publish(args.folder)
+    version, target = publish(args.folder, args.with_installer, args.update_source,
+                              args.test_version, make_live=not args.no_latest)
     print("Published %s to %s" % (version, target))
-    print("latest.txt now names %s. Computers update the next time the app starts." % version)
+    if args.no_latest:
+        print("latest.txt was NOT changed; set it to %s when you want computers to switch." % version)
+    else:
+        print("latest.txt now names %s. Computers update the next time the app starts." % version)
     return 0
 
 
