@@ -270,9 +270,24 @@ async function main() {
       // 5 active historic permits (the Not Required one is inactive).
       await count(p, 5);
       const text = await p.locator('.rec:not(.hidden)').allInnerTexts();
-      assert.ok(text.some(t => /BLDRPR-2026-90001/.test(t) && /Sample Lake Local Historic District/.test(t)));
+      assert.ok(text.some(t => /BLDRPR-2026-90001/.test(t) && /Third Lake Ridge/.test(t)));
       // A permit that is in both reports shows its Historic review here.
       assert.ok(text.some(t => /TEST-2026-0002/.test(t) && /Hannah Historian/.test(t) && /Revisions Needed/.test(t)));
+      // District / landmark bubbles in each header, and a filter for the seven groups.
+      const bubbles = await p.locator('.rec:not(.hidden) .badge.hist-grp').allInnerTexts();
+      assert.ok(bubbles.includes("Third Lake Ridge") && bubbles.includes("Landmark") && bubbles.includes("Adjacent to Landmark"));
+      assert.doesNotMatch(text.join(" "), /Task:/);      // the Task line is gone
+      const groupPills = await p.locator('#histGroupList .revpill span').allInnerTexts();
+      assert.deepEqual(groupPills, ["Marquette Bungalows", "Third Lake Ridge", "First Settlement", "Mansion Hill", "University Heights", "Landmark", "Adjacent to Landmark"]);
+      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await count(p, 1);        // TEST-2026-0002
+      await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click(); await count(p, 2);   // either group
+      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click();
+      await count(p, 5);
+      // The group row and bubbles belong to this view only.
+      await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
+      assert.equal(await p.locator('#histGroupList').isVisible(), false);
+      assert.equal(await p.locator('.rec:not(.hidden) .badge.hist-grp').first().isVisible(), false);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 5);
       // The reviewer filter lists the Historic reviewers, and narrows the list.
       await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
       await count(p, 3);      // her three active ones; the Not Required one is inactive

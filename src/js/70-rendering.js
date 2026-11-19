@@ -146,7 +146,7 @@ function normalizeSavedFilters(snap){
   }
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
-    revs: values(snap.revs) };
+    revs: values(snap.revs), groups: values(snap.groups) };
 }
 
 function readSavedFilters(){
@@ -170,7 +170,7 @@ function writeSavedFilters(obj){
 
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [] };
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [] };
   document.querySelectorAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
   });
@@ -179,6 +179,9 @@ function currentFilterSnapshot(){
   });
   document.querySelectorAll(".f-rev").forEach(function(e){
     if (e.checked) snap.revs.push(e.value);
+  });
+  document.querySelectorAll(".f-hgrp").forEach(function(e){
+    if (e.checked) snap.groups.push(e.value);
   });
   return snap;
 }
@@ -208,6 +211,9 @@ function applySavedFilters(snap){
   });
   document.querySelectorAll(".f-rev").forEach(function(cb){
     cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
+  });
+  document.querySelectorAll(".f-hgrp").forEach(function(cb){
+    cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
   });
   return true;
 }
@@ -250,6 +256,26 @@ function buildReviewerOptions(){
   }
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
+  buildHistGroupOptions();
+}
+
+// The Historic district / landmark filter: the configured groups, always, in
+// their configured order, then any other group the report produced.
+function buildHistGroupOptions(){
+  var box = document.getElementById("histGroupList");
+  if (!box) return;
+  var labels = CONFIG.HISTORIC.GROUPS.map(function(g){ return g.label; });
+  STATE.permits.forEach(function(p){
+    histGroupsFor(p).forEach(function(g){
+      if (labels.indexOf(g) < 0) labels.push(g);
+    });
+  });
+  box.innerHTML = labels.map(function(g){
+    return '<label class="revpill">' +
+      '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
+      '<span>' + esc(g) + '</span>' +
+    '</label>';
+  }).join("");
 }
 
 function countCategories(plist){
@@ -362,7 +388,8 @@ function recordFilterState(p){
     histCatFilter: histCat || "", histSubFilter: histSub || "",
     planReviewer: planActive ? clean(p.plan_reviewer) : "",
     zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : "",
-    histReviewer: hasHistActive ? clean(p.hist_reviewer) : ""
+    histReviewer: hasHistActive ? clean(p.hist_reviewer) : "",
+    histGroups: hasHistActive ? histGroupsFor(p) : []
   };
 }
 
@@ -470,6 +497,8 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-hist-cat="' + esc(f.histCatFilter) + '"' +
     ' data-hist-sub="' + esc(f.histSubFilter) + '"' +
     ' data-hist-rev="' + esc(f.histReviewer) + '"' +
+    // Only when there are some, so rows without Historic groups render as before.
+    (f.histGroups.length ? ' data-hist-groups="' + esc(f.histGroups.join("|")) + '"' : '') +
     ' data-plan-rev="' + esc(f.planReviewer) + '"' +
     ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
@@ -502,12 +531,16 @@ function renderOneRecord(p){
     p.has_zon, p.zon_reviewer, p.zon_status, ages.zonSTxt, p.zon_comments,
     f.zonCat, f.zonSub, f.hasPlanActive ? "Building" : "");
 
-  // The Historic block carries which task is open and the district, which
-  // are what staff need to see to act on it. No "other review" expander:
-  // that button belongs to the Building/Zoning pair.
+  // No "other review" expander on the Historic block: that button belongs
+  // to the Building/Zoning pair.
   var histBlock = renderTrackBlock(p, "hist", "Historic Review",
     f.hasHistActive, p.hist_reviewer, p.hist_status, ages.histSTxt, p.hist_comments,
-    f.histCat, f.histSub, "", histMeta(p));
+    f.histCat, f.histSub, "");
+  // The district / landmark bubbles in the header. Shown on the Historic
+  // view only (CSS keys on #list[data-rt]).
+  var groupBadges = f.histGroups.map(function(g){
+    return '<span class="badge hist-grp">' + esc(g) + '</span>';
+  }).join("");
 
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
   var signBadge = f.sign  ? '<span class="badge sign">SIGN</span>'           : "";
@@ -529,7 +562,7 @@ function renderOneRecord(p){
           '<span class="rec-desc">' + descHtml + '</span>' +
         '</div>' +
         '<div class="rec-right">' +
-          signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
+          groupBadges + signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -541,17 +574,7 @@ function renderOneRecord(p){
   );
 }
 
-// The line under a Historic review: which task is open, the district and the
-// landmark designation. Plain text, escaped by renderTrackBlock.
-function histMeta(p){
-  var bits = [];
-  if (p.hist_tasks) bits.push("Task: " + p.hist_tasks);
-  if (p.hist_district) bits.push("District: " + p.hist_district);
-  if (p.hist_designation) bits.push(p.hist_designation);
-  return bits.join(" \u00b7 ");
-}
-
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, meta){
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel){
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
@@ -598,7 +621,6 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
         : ''),
     '</div>'
   ];
-  if (meta) parts.push('<div class="trk-m">' + esc(meta) + '</div>');
   if (comments) parts.push('<div class="trk-c">' + esc(comments) + '</div>');
   parts.push('</div>');
   return parts.join("");

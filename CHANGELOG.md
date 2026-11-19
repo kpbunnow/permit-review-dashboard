@@ -1,5 +1,24 @@
 # Changelog
 
+## 5.20
+
+Historic view refinements.
+
+- **District and landmark bubbles.** Each Historic record shows its group(s)
+  as bubbles in the header: Marquette Bungalows, Third Lake Ridge, First
+  Settlement, Mansion Hill, University Heights, Landmark, Adjacent to
+  Landmark. A permit can have a district and a landmark designation, so it can
+  show two. The bubbles appear on the Historic view only.
+- **Filter by those seven groups.** A row of pills under the Historic tab
+  selects one or more groups (a permit matches if it is in any selected
+  group). The selection is part of "Save my filters" and cleared by Reset.
+  A district the report names that is not one of the seven still gets its own
+  bubble and pill instead of disappearing. (The groups are
+  `CONFIG.HISTORIC.GROUPS`.)
+- **The "Task" line is gone** from the Historic record (and the district line
+  that sat beside it; the bubbles replace both). The open task and district are
+  still searchable.
+
 ## 5.19
 
 - **New Historic view**, alongside Building Code, Zoning and Sign (the word

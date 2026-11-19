@@ -488,6 +488,12 @@
   }
   .badge.task { background:var(--accent-bg); color:var(--accent-text); }
   .badge.sign { background:var(--success-bg); color:var(--success); }
+  /* Historic district / landmark: only on the Historic view. */
+  .badge.hist-grp {
+    display:none; background:var(--accent-bg); color:var(--accent-text);
+    text-transform:none; letter-spacing:0; font-size:11px;
+  }
+  #list[data-rt="hist"] .badge.hist-grp { display:inline-block; }
 
   .rec-body { border-top:1px solid var(--line); padding:11px 18px; }
   .tracks { display:block; }
@@ -532,8 +538,6 @@
   .kv-none { color:var(--muted); font-style:italic; }
   .kv { display:inline; }
   .kv b { color:var(--muted); font-weight:500; }
-  /* Historic review: which task is open and the district, under the row. */
-  .trk-m { margin-top:5px; font-size:12.5px; color:var(--muted); }
   .trk-c {
     margin-top:7px; font-size:13px; color:var(--body);
     line-height:1.5; padding:8px 10px;
@@ -1034,6 +1038,9 @@
     <button id="clear" class="fb-clear" type="button"
       aria-label="Reset all filters">Reset</button>
   </div>
+  <!-- Historic only: which district or landmark group. Shown by apply(). -->
+  <div class="fb-row hidden" id="histGroupList" role="group"
+       aria-label="Historic district or landmark"></div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter"></div>
   <div class="subchips hidden" id="subChips" role="group"
        aria-label="Needs Review breakdown"></div>
@@ -1101,6 +1108,23 @@ var CONFIG = {
   // Meanings were worked out from a real export and confirmed by looking at
   // the values; the empty ones in that export (cell11, cell12) are unused.
   HISTORIC: {
+    // The groups a Historic permit is shown under (a bubble in its header,
+    // and a filter). A permit can belong to more than one: a district AND a
+    // landmark designation. `field` is which report column is tested:
+    // "district" matches when the district name CONTAINS `match`;
+    // "designation" must EQUAL it (so "Landmark" does not also catch
+    // "Adjacent to Landmark"). Both compare ignoring case. A district the
+    // report names that is not listed here still gets a bubble and a filter
+    // (its name, tidied), so a new district never silently disappears.
+    GROUPS: [
+      { label: "Marquette Bungalows",  field: "district",    match: "marquette bungalows" },
+      { label: "Third Lake Ridge",     field: "district",    match: "third lake ridge" },
+      { label: "First Settlement",     field: "district",    match: "first settlement" },
+      { label: "Mansion Hill",         field: "district",    match: "mansion hill" },
+      { label: "University Heights",   field: "district",    match: "university heights" },
+      { label: "Landmark",             field: "designation", match: "landmark" },
+      { label: "Adjacent to Landmark", field: "designation", match: "adjacent to landmark" }
+    ],
     NAMESPACE: "Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits",
     REPORT_NAME: "Active Landmark Historic Review Permits",
     COLUMNS: {
@@ -2110,6 +2134,27 @@ function zonTrack(p){
   if (!p.has_zon) return [null, null];
   return categorizeStatus(p.zon_status);
 }
+// The Historic groups a permit belongs to (see CONFIG.HISTORIC.GROUPS), in
+// the configured order, then any district the report names that is not
+// configured. Empty for a permit with neither a district nor a designation.
+function histGroupsFor(p){
+  var district = collapse(p.hist_district);
+  var designation = collapse(p.hist_designation);
+  var out = [];
+  var explained = { district: false, designation: false };
+  CONFIG.HISTORIC.GROUPS.forEach(function(g){
+    var hit = g.field === "district"
+      ? (district && district.indexOf(g.match) >= 0)
+      : (designation && designation === g.match);
+    if (hit) { out.push(g.label); explained[g.field] = true; }
+  });
+  if (district && !explained.district) {
+    out.push(clean(p.hist_district).replace(/^\d+\s+/, "").replace(/\s+Local Historic District$/i, ""));
+  }
+  if (designation && !explained.designation) out.push(clean(p.hist_designation));
+  return out;
+}
+
 function histTrack(p){
   if (!p.has_hist) return [null, null];
   return categorizeStatus(p.hist_status);
@@ -2724,7 +2769,7 @@ function normalizeSavedFilters(snap){
   }
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
-    revs: values(snap.revs) };
+    revs: values(snap.revs), groups: values(snap.groups) };
 }
 
 function readSavedFilters(){
@@ -2748,7 +2793,7 @@ function writeSavedFilters(obj){
 
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [] };
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [] };
   document.querySelectorAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
   });
@@ -2757,6 +2802,9 @@ function currentFilterSnapshot(){
   });
   document.querySelectorAll(".f-rev").forEach(function(e){
     if (e.checked) snap.revs.push(e.value);
+  });
+  document.querySelectorAll(".f-hgrp").forEach(function(e){
+    if (e.checked) snap.groups.push(e.value);
   });
   return snap;
 }
@@ -2786,6 +2834,9 @@ function applySavedFilters(snap){
   });
   document.querySelectorAll(".f-rev").forEach(function(cb){
     cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
+  });
+  document.querySelectorAll(".f-hgrp").forEach(function(cb){
+    cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
   });
   return true;
 }
@@ -2828,6 +2879,26 @@ function buildReviewerOptions(){
   }
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
+  buildHistGroupOptions();
+}
+
+// The Historic district / landmark filter: the configured groups, always, in
+// their configured order, then any other group the report produced.
+function buildHistGroupOptions(){
+  var box = document.getElementById("histGroupList");
+  if (!box) return;
+  var labels = CONFIG.HISTORIC.GROUPS.map(function(g){ return g.label; });
+  STATE.permits.forEach(function(p){
+    histGroupsFor(p).forEach(function(g){
+      if (labels.indexOf(g) < 0) labels.push(g);
+    });
+  });
+  box.innerHTML = labels.map(function(g){
+    return '<label class="revpill">' +
+      '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
+      '<span>' + esc(g) + '</span>' +
+    '</label>';
+  }).join("");
 }
 
 function countCategories(plist){
@@ -2940,7 +3011,8 @@ function recordFilterState(p){
     histCatFilter: histCat || "", histSubFilter: histSub || "",
     planReviewer: planActive ? clean(p.plan_reviewer) : "",
     zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : "",
-    histReviewer: hasHistActive ? clean(p.hist_reviewer) : ""
+    histReviewer: hasHistActive ? clean(p.hist_reviewer) : "",
+    histGroups: hasHistActive ? histGroupsFor(p) : []
   };
 }
 
@@ -3048,6 +3120,8 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-hist-cat="' + esc(f.histCatFilter) + '"' +
     ' data-hist-sub="' + esc(f.histSubFilter) + '"' +
     ' data-hist-rev="' + esc(f.histReviewer) + '"' +
+    // Only when there are some, so rows without Historic groups render as before.
+    (f.histGroups.length ? ' data-hist-groups="' + esc(f.histGroups.join("|")) + '"' : '') +
     ' data-plan-rev="' + esc(f.planReviewer) + '"' +
     ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
@@ -3080,12 +3154,16 @@ function renderOneRecord(p){
     p.has_zon, p.zon_reviewer, p.zon_status, ages.zonSTxt, p.zon_comments,
     f.zonCat, f.zonSub, f.hasPlanActive ? "Building" : "");
 
-  // The Historic block carries which task is open and the district, which
-  // are what staff need to see to act on it. No "other review" expander:
-  // that button belongs to the Building/Zoning pair.
+  // No "other review" expander on the Historic block: that button belongs
+  // to the Building/Zoning pair.
   var histBlock = renderTrackBlock(p, "hist", "Historic Review",
     f.hasHistActive, p.hist_reviewer, p.hist_status, ages.histSTxt, p.hist_comments,
-    f.histCat, f.histSub, "", histMeta(p));
+    f.histCat, f.histSub, "");
+  // The district / landmark bubbles in the header. Shown on the Historic
+  // view only (CSS keys on #list[data-rt]).
+  var groupBadges = f.histGroups.map(function(g){
+    return '<span class="badge hist-grp">' + esc(g) + '</span>';
+  }).join("");
 
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
   var signBadge = f.sign  ? '<span class="badge sign">SIGN</span>'           : "";
@@ -3107,7 +3185,7 @@ function renderOneRecord(p){
           '<span class="rec-desc">' + descHtml + '</span>' +
         '</div>' +
         '<div class="rec-right">' +
-          signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
+          groupBadges + signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -3119,17 +3197,7 @@ function renderOneRecord(p){
   );
 }
 
-// The line under a Historic review: which task is open, the district and the
-// landmark designation. Plain text, escaped by renderTrackBlock.
-function histMeta(p){
-  var bits = [];
-  if (p.hist_tasks) bits.push("Task: " + p.hist_tasks);
-  if (p.hist_district) bits.push("District: " + p.hist_district);
-  if (p.hist_designation) bits.push(p.hist_designation);
-  return bits.join(" \u00b7 ");
-}
-
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, meta){
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel){
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
@@ -3176,7 +3244,6 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
         : ''),
     '</div>'
   ];
-  if (meta) parts.push('<div class="trk-m">' + esc(meta) + '</div>');
   if (comments) parts.push('<div class="trk-c">' + esc(comments) + '</div>');
   parts.push('</div>');
   return parts.join("");
@@ -3374,8 +3441,14 @@ function apply(opts){
     ? checkedVals("f-needsub") : [];
   var revs = checkedVals("f-rev");
   var anyRevChecked = revs.length > 0;
+  // Historic district / landmark groups: a permit matches if it is in ANY
+  // selected group. Only meaningful on the Historic view.
+  var groups = (reviewType() === "hist") ? checkedVals("f-hgrp") : [];
   var rt = reviewType();
   var activeTrack = trackFor(rt);
+  // The group filter row and the header bubbles belong to the Historic view.
+  document.getElementById("histGroupList").classList.toggle("hidden", rt !== "hist");
+  document.getElementById("list").setAttribute("data-rt", rt);
 
 
   var recs = document.querySelectorAll(".rec");
@@ -3402,6 +3475,10 @@ function apply(opts){
     var trackRev = r.getAttribute("data-" + activeTrack + "-rev") || "";
 
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
+    if (ok && groups.length) {
+      var mine = (r.getAttribute("data-hist-groups") || "").split("|");
+      if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
+    }
     if (ok && anyRevChecked) {
       if (!trackRev || revs.indexOf(trackRev) < 0) ok = false;
     }
@@ -3961,6 +4038,7 @@ function jumpToRecord(id){
     document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(e){ e.checked = false; });
+    document.querySelectorAll(".f-hgrp").forEach(function(e){ e.checked = false; });
     apply();
   }
   // Still hidden means the record isn't in the selected Review Type, which
@@ -4402,6 +4480,9 @@ function wireRecordHandlers(){
   // Reviewer top-level checkbox: expand/collapse its sub-statuses and
   // mirror the checked state down to them. Delegated so it survives
   // reviewer-list rebuilds. Sub-status checkboxes re-run apply().
+  document.getElementById("histGroupList").addEventListener("change", function(ev){
+    if (ev.target.classList.contains("f-hgrp")) apply();
+  });
   document.getElementById("reviewerList").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-rev")) apply();
   });
@@ -4777,6 +4858,7 @@ function init(){
     document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
     var planRadio = document.querySelector('input[name=rt][value=plan]');
     if (planRadio) planRadio.checked = true;
     apply();
