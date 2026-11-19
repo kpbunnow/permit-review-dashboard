@@ -5,6 +5,7 @@
 var STATE = {
   permits: [],     // Array of permit objects (insertion order)
   ageDir: 1,       // 1 = newest first, -1 = oldest first
+  historic: null,  // outcome of the Historic report load: {ok, rows, message}
   today: new Date()
 };
 

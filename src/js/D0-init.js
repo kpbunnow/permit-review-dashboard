@@ -108,7 +108,7 @@ function init(){
     var drill = ev.target.closest(".m-drill");
     if (drill) {
       _drillTrigger = drill;
-      renderDrill(reviewType() === "plan" ? "plan" : "zon",
+      renderDrill(trackFor(reviewType()),
                   drill.getAttribute("data-rev"),
                   drill.getAttribute("data-bucket"));
       return;
@@ -131,7 +131,7 @@ function init(){
     document.getElementById("metricsScope").classList.toggle("hidden", !open);
 
     if (open) {
-      renderMetrics(reviewType() === "plan" ? "plan" : "zon");
+      renderMetrics(trackFor(reviewType()));
       if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
     }
   });
@@ -333,14 +333,14 @@ function healthCounts(permits){
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
     var f = recordFilterState(p);
-    if (!p.has_plan && !p.has_zon) { out.noStatus++; out.noStatusIds.push(p.record_id); }
-    else if (!f.hasPlanActive && !f.hasZonActive) {
+    if (!p.has_plan && !p.has_zon && !p.has_hist) { out.noStatus++; out.noStatusIds.push(p.record_id); }
+    else if (!f.hasPlanActive && !f.hasZonActive && !f.hasHistActive) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
       if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
-    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER) { out.unknown++; out.unknownIds.push(p.record_id); }
+    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER || f.histCat === CAT_OTHER) { out.unknown++; out.unknownIds.push(p.record_id); }
   });
   return out;
 }
@@ -354,6 +354,21 @@ function healthIdList(ids){
   return " (" + shown + (more > 0 ? ", +" + more + " more" : "") + ")";
 }
 
+// Why the Historic view has nothing to show, or "" when it loaded. Used by
+// the header line and by the Historic tab's empty message, so the two always
+// say the same thing. The first line of an error is the short reason; the
+// rest is detail for the log.
+function historicNotice(data){
+  if (_lastGoodSource === "file") {
+    return "The Historic view needs the report server and is not available from a downloaded file";
+  }
+  var h = data && data.historic;
+  if (!h || h.ok) return "";
+  var reason = String(h.message || "").split("\n")[0].trim();
+  return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
+         ". Click Refresh data to try again";
+}
+
 function updateDataHealth(data){
   var counts = healthCounts(data.permits);
   var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
@@ -361,6 +376,8 @@ function updateDataHealth(data){
   var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
   notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
   if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
+  var histNote = historicNotice(data);
+  if (histNote) notes.push(histNote);
   if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)" + healthIdList(counts.unknownIds));
   if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
   if (inactive) notes.push(inactive + " inactive-only permits excluded from active views" + healthIdList(counts.inactiveIds));

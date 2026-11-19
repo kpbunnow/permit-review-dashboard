@@ -13,6 +13,11 @@ function makePermit(recordId){
     plan_status_date: null, plan_comments: "",
     has_zon: false, zon_reviewer: "", zon_status: "",
     zon_status_date: null, zon_comments: "",
+    // Historic track: filled only from the Historic report (see
+    // mergeHistoricRow). A permit can exist ONLY there.
+    has_hist: false, hist_reviewer: "", hist_status: "",
+    hist_status_date: null, hist_comments: "",
+    hist_district: "", hist_designation: "", hist_tasks: "",
     task: "",
     ready: false,
     contacts: {},
@@ -22,7 +27,7 @@ function makePermit(recordId){
     // report supplies them; empty otherwise. See CONFIG.ACCELA.
     accela_id1: "", accela_id2: "", accela_id3: "",
     // Which row each track's snapshot currently comes from. See adoptTrack.
-    _plan_rank: null, _zon_rank: null
+    _plan_rank: null, _zon_rank: null, _hist_rank: null
   };
 }
 
@@ -201,6 +206,46 @@ function mergeRow(p, row){
     cellVal(row, "ASI_EMAIL"));
 }
 
+// Merge one row of the Historic report into a permit (which may be new: a
+// permit can appear in this report without being in the main one). Only the
+// Historic track is its own; address, description, balance, contacts and
+// Accela ids are filled in only where the main report left them empty, so
+// the main report stays authoritative for everything it supplies.
+function mergeHistoricRow(p, row){
+  var C = CONFIG.HISTORIC.COLUMNS;
+  takeFirst(p, "accela_id1", cellVal(row, C.ACCELA_ID1));
+  takeFirst(p, "accela_id2", cellVal(row, C.ACCELA_ID2));
+  takeFirst(p, "accela_id3", cellVal(row, C.ACCELA_ID3));
+  takeFirst(p, "address", fmtAddress(cellVal(row, C.ADDRESS)));
+
+  var descVal = cellVal(row, C.DESCRIPTION);
+  if (descVal && descVal.length > p.description.length) p.description = descVal;
+
+  if (!p.intake_raw) {
+    var raw = cellVal(row, C.INTAKE_DATE);
+    if (raw) { p.intake_raw = raw; p.intake_date = parseDate(raw); }
+  }
+  var bal = cellVal(row, C.BALANCE);
+  if (bal && !p.balance_due) p.balance_due = bal;
+
+  takeFirst(p, "hist_district", cellVal(row, C.DISTRICT));
+  takeFirst(p, "hist_designation", cellVal(row, C.DESIGNATION));
+  takeFirst(p, "hist_tasks", cellVal(row, C.TASKS));
+
+  // Every row in this report is a permit with an active historic task, so
+  // the track exists even before anyone has acted on it (blank status).
+  p.has_hist = true;
+  var status = cellVal(row, C.STATUS);
+  var rawDate = cellVal(row, C.STATUS_DATE);
+  adoptTrack(p, "hist", status, cellVal(row, C.REVIEWER), parseDate(rawDate),
+             cellVal(row, C.COMMENTS), rawDate);
+
+  addContact(p.contacts, cellVal(row, C.CONTRACTOR_NAME),
+    fmtPhone(cellVal(row, C.CONTRACTOR_PHONE)), cellVal(row, C.CONTRACTOR_EMAIL));
+  addContact(p.designers, cellVal(row, C.DESIGNER_NAME),
+    fmtPhone(cellVal(row, C.DESIGNER_PHONE)), cellVal(row, C.DESIGNER_EMAIL));
+}
+
 // Derived properties (computed on-demand)
 function planTrack(p){
   if (!p.has_plan) return [null, null];
@@ -212,13 +257,19 @@ function zonTrack(p){
   if (!p.has_zon) return [null, null];
   return categorizeStatus(p.zon_status);
 }
+function histTrack(p){
+  if (!p.has_hist) return [null, null];
+  return categorizeStatus(p.hist_status);
+}
 function permitCategories(p){
   if (p.ready) return [CAT_READY];
   var cats = [];
   var pc = planTrack(p)[0];
   var zc = zonTrack(p)[0];
+  var hc = histTrack(p)[0];
   if (pc && cats.indexOf(pc) < 0) cats.push(pc);
   if (zc && cats.indexOf(zc) < 0) cats.push(zc);
+  if (hc && cats.indexOf(hc) < 0) cats.push(hc);
   // Inactive-only records are excluded from active lists and summary counts.
   return cats;
 }

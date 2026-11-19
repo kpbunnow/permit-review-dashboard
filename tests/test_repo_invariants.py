@@ -30,6 +30,18 @@ class UrlSyncTests(unittest.TestCase):
         self.assertIsNotNone(m, "REPORT_XML_URL not found in the dashboard HTML")
         self.assertEqual(m.group(1), sd.SSRS_URL)
 
+    def test_historic_report_url_matches_between_server_and_dashboard(self):
+        # Rule 3 applies to the Historic report too: change both or neither.
+        m = re.search(r'HISTORIC_XML_URL:\s*"([^"]+)"', _html())
+        self.assertIsNotNone(m, "HISTORIC_XML_URL not found in the dashboard HTML")
+        self.assertEqual(m.group(1), sd.HISTORIC_URL)
+        self.assertNotEqual(sd.HISTORIC_URL, sd.SSRS_URL)
+
+    def test_historic_proxy_path_matches(self):
+        m = re.search(r'HISTORIC_PROXY_URL:\s*"([^"]+)"', _html())
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1), sd.HISTORIC_PROXY_PATH)
+
     def test_proxy_path_matches(self):
         m = re.search(r'PROXY_URL:\s*"([^"]+)"', _html())
         self.assertIsNotNone(m)

@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.18"
+VERSION = "5.19"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -110,6 +110,17 @@ SSRS_URL = (
     "&rs:Format=XML&rs:Command=Render"
 )
 
+# The second report: permits with an active Landmark / Local Historic review
+# task. It feeds the dashboard's Historic view and is fetched the same way as
+# the main report, through its own endpoint (HISTORIC_PROXY_PATH). Must stay
+# in sync with CONFIG.HISTORIC_XML_URL in the dashboard source. If this one
+# cannot be fetched the rest of the dashboard still works.
+HISTORIC_URL = (
+    "https://entreports.cityofmadison.com/ReportServer"
+    "?/Prod/Local/Building+Inspection/Permits/Active+Landmark+Historic+Review+Permits"
+    "&rs:Format=XML&rs:Command=Render"
+)
+
 # Hostnames this server will answer to (the Host header, port ignored).
 # Binding to 127.0.0.1 keeps other computers out, but a web page the user is
 # visiting could still point its own hostname at 127.0.0.1 ("DNS rebinding")
@@ -125,8 +136,10 @@ DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
 # Seconds to wait for SSRS to respond. The report is large; be generous.
 SSRS_TIMEOUT = 120
 
-# The single proxy endpoint the dashboard fetches from.
+# The proxy endpoints the dashboard fetches from: the main report, and the
+# Historic report (see HISTORIC_URL).
 PROXY_PATH = "/ssrs.xml"
+HISTORIC_PROXY_PATH = "/historic.xml"
 
 # Short server-side cache for the SSRS response. When several staff click
 # Refresh within a few seconds of each other, we serve them all from one
@@ -269,8 +282,9 @@ def host_is_local(host_header):
     return name.rstrip(".") in LOCAL_HOSTNAMES
 
 
-def _hint_for_code(code):
+def _hint_for_code(code, url=None):
     """Friendly, actionable guidance appended to an SSRS HTTP error."""
+    url = url or SSRS_URL
     if code == 401:
         return (
             "\n\nHTTP 401 means Windows authentication wasn't accepted.\n"
@@ -278,15 +292,16 @@ def _hint_for_code(code):
             "  - If it can, the report server may not be treated as a trusted\n"
             "    intranet site for this account.\n"
             "  - Try the report URL directly in a browser:\n"
-            "    " + SSRS_URL
+            "    " + url
         )
     if code == 403:
         return ("\n\nYour account does not have permission to read this report.\n"
                 "Ask the report administrator for access.")
     if code == 404:
-        return ("\n\nThe report has moved or been renamed. SSRS_URL near the "
-                "top of serve_dashboard.py needs updating (and REPORT_XML_URL "
-                "in the dashboard HTML to match).")
+        return ("\n\nThe report has moved or been renamed. SSRS_URL (or "
+                "HISTORIC_URL) near the top of serve_dashboard.py needs "
+                "updating (and REPORT_XML_URL / HISTORIC_XML_URL in the "
+                "dashboard HTML to match).")
     if code == 500:
         return ("\n\nThe report server hit an internal error. Open the URL in a "
                 "browser to see the underlying message.")
@@ -301,10 +316,14 @@ def _hint_for_code(code):
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
 
-def _run_powershell_fetch():
-    """Invoke PowerShell once and return raw bytes, or raise SSRSError."""
+def _run_powershell_fetch(url=None):
+    """Invoke PowerShell once and return raw bytes, or raise SSRSError.
+
+    url is the report to fetch; the main report when omitted.
+    """
+    url = url or SSRS_URL
     env = os.environ.copy()
-    env["SSRS_URL"] = SSRS_URL
+    env["SSRS_URL"] = url
     env["SSRS_TIMEOUT_SEC"] = str(SSRS_TIMEOUT)
 
     try:
@@ -360,12 +379,12 @@ def _run_powershell_fetch():
                 "  - DNS can't resolve the report server's name.\n"
                 "  - A TLS/certificate problem (the report server is HTTPS;\n"
                 "    very old PowerShell versions can fail the handshake)."
-                % (SSRS_URL, message),
+                % (url, message),
             )
         raise SSRSError(
             code,
             "The report server returned HTTP %d.\n\nURL: %s\n\nMessage: %s%s"
-            % (code, SSRS_URL, message, _hint_for_code(code)),
+            % (code, url, message, _hint_for_code(code, url)),
         )
 
     if result.returncode != 0:
@@ -397,7 +416,8 @@ class _SSRSCache:
         a fresh 2-minute PowerShell timeout.
     """
 
-    def __init__(self, ttl, error_ttl, wait_timeout):
+    def __init__(self, ttl, error_ttl, wait_timeout, url=None):
+        self.url = url              # None = the main report
         self.ttl = ttl
         self.error_ttl = error_ttl
         self.wait_timeout = wait_timeout
@@ -454,7 +474,8 @@ class _SSRSCache:
                 return cached
 
             try:
-                data = _run_powershell_fetch()
+                data = (_run_powershell_fetch() if self.url is None
+                        else _run_powershell_fetch(self.url))
             except SSRSError as exc:
                 with self._lock:
                     self._error = (exc.http_code, exc.message)
@@ -470,12 +491,24 @@ class _SSRSCache:
 
 
 _cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECONDS)
+# The Historic report has its own cache, so one report's failure or slowness
+# never holds the other back.
+_historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
+                             PROXY_WAIT_SECONDS, url=HISTORIC_URL)
 
 
 def fetch_ssrs_xml():
     """Return SSRS XML bytes (cached/de-duplicated). Raise SSRSError on failure."""
     data, from_cache = _cache.get()
     log.info("SSRS fetch -> %d bytes (%s)",
+             len(data), "cache" if from_cache else "live")
+    return data
+
+
+def fetch_historic_xml():
+    """Return the Historic report's XML bytes. Raise SSRSError on failure."""
+    data, from_cache = _historic_cache.get()
+    log.info("SSRS historic fetch -> %d bytes (%s)",
              len(data), "cache" if from_cache else "live")
     return data
 
@@ -516,7 +549,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         path = self.path.split("?", 1)[0]
         if path == PROXY_PATH:
-            self._serve_proxy()
+            self._serve_proxy(fetch_ssrs_xml)
+        elif path == HISTORIC_PROXY_PATH:
+            self._serve_proxy(fetch_historic_xml)
         elif path in ("/", "", "/" + DASHBOARD_FILENAME):
             self._serve_dashboard()
         elif path == "/health":
@@ -537,7 +572,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if not self._host_allowed():
             return
         path = self.path.split("?", 1)[0]
-        if path in (PROXY_PATH, "/", "", "/" + DASHBOARD_FILENAME,
+        if path in (PROXY_PATH, HISTORIC_PROXY_PATH, "/", "", "/" + DASHBOARD_FILENAME,
                     "/health", "/version", "/ping"):
             self.send_response(200)
             self.end_headers()
@@ -556,9 +591,11 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send_bytes(200, "text/html; charset=utf-8", body)
 
-    def _serve_proxy(self):
+    def _serve_proxy(self, fetch):
+        # `fetch` is looked up by the caller at request time (not bound at
+        # import), so tests that replace fetch_ssrs_xml still take effect.
         try:
-            body = fetch_ssrs_xml()
+            body = fetch()
         except SSRSError as exc:
             log.warning("SSRS proxy error %d: %s",
                         exc.http_code, exc.message.split("\n", 1)[0])
