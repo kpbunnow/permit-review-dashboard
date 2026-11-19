@@ -81,6 +81,7 @@ function init(){
     document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
     var planRadio = document.querySelector('input[name=rt][value=plan]');
     if (planRadio) planRadio.checked = true;
     apply();

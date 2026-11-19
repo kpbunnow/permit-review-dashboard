@@ -133,7 +133,7 @@ test("historic: a permit in both reports gets a Historic track; one only here st
   assert.equal(only.has_zon, false);
   assert.equal(only.has_hist, true);
   assert.equal(only.address.length > 0, true);
-  assert.equal(only.hist_district, "2 Sample Lake Local Historic District");
+  assert.equal(only.hist_district, "2 Third Lake Ridge Local Historic District");
 });
 
 test("historic: statuses map onto the existing categories", () => {
@@ -215,4 +215,33 @@ test("historic: the Historic tab says why it is empty when the report did not lo
 test("historic: saved filters may name the Historic view", () => {
   assert.equal(D.normalizeSavedFilters({ rt: "hist", cats: [], needSubs: [], revs: [] }).rt, "hist");
   assert.equal(D.normalizeSavedFilters({ rt: "nope" }), null);
+});
+
+test("historic groups: districts and landmark designations map onto the seven groups", () => {
+  const { permits } = loadHistoric(null);
+  const g = (id) => Array.from(D.histGroupsFor(permits.get(id)));
+  assert.deepEqual(g("BLDRPR-2026-90001"), ["Third Lake Ridge"]);
+  assert.deepEqual(g("TEST-2026-0002"), ["University Heights", "Landmark"]);       // district AND landmark
+  assert.deepEqual(g("BLDRPR-2026-90004"), ["Adjacent to Landmark"]);            // designation only
+  assert.deepEqual(g("BLDRPR-2026-90003"), ["Mansion Hill"]);
+  assert.deepEqual(g("BLDHVA-2026-90005"), ["Marquette Bungalows"]);
+});
+
+test("historic groups: 'Landmark' does not also match 'Adjacent to Landmark'; unknown districts are kept", () => {
+  const mk = (district, designation) => {
+    const p = D.makePermit("BLDRPR-2026-99999");
+    p.hist_district = district; p.hist_designation = designation;
+    return Array.from(D.histGroupsFor(p));
+  };
+  assert.deepEqual(mk("", "Adjacent to Landmark"), ["Adjacent to Landmark"]);
+  assert.deepEqual(mk("", "Landmark"), ["Landmark"]);
+  assert.deepEqual(mk("", ""), []);
+  assert.deepEqual(mk("6 Brand New Local Historic District", ""), ["Brand New"]);  // not silently dropped
+  assert.deepEqual(mk("2 THIRD LAKE RIDGE Local Historic District", ""), ["Third Lake Ridge"]);
+});
+
+test("historic groups: saved filters keep the selected groups", () => {
+  const snap = D.normalizeSavedFilters({ rt: "hist", cats: [], needSubs: [], revs: [], groups: ["Landmark", "Landmark", 5] });
+  assert.deepEqual(Array.from(snap.groups), ["Landmark"]);
+  assert.deepEqual(Array.from(D.normalizeSavedFilters({ rt: "hist" }).groups), []);   // older saves have none
 });

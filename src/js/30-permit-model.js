@@ -257,6 +257,27 @@ function zonTrack(p){
   if (!p.has_zon) return [null, null];
   return categorizeStatus(p.zon_status);
 }
+// The Historic groups a permit belongs to (see CONFIG.HISTORIC.GROUPS), in
+// the configured order, then any district the report names that is not
+// configured. Empty for a permit with neither a district nor a designation.
+function histGroupsFor(p){
+  var district = collapse(p.hist_district);
+  var designation = collapse(p.hist_designation);
+  var out = [];
+  var explained = { district: false, designation: false };
+  CONFIG.HISTORIC.GROUPS.forEach(function(g){
+    var hit = g.field === "district"
+      ? (district && district.indexOf(g.match) >= 0)
+      : (designation && designation === g.match);
+    if (hit) { out.push(g.label); explained[g.field] = true; }
+  });
+  if (district && !explained.district) {
+    out.push(clean(p.hist_district).replace(/^\d+\s+/, "").replace(/\s+Local Historic District$/i, ""));
+  }
+  if (designation && !explained.designation) out.push(clean(p.hist_designation));
+  return out;
+}
+
 function histTrack(p){
   if (!p.has_hist) return [null, null];
   return categorizeStatus(p.hist_status);

@@ -325,6 +325,7 @@ function jumpToRecord(id){
     document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(e){ e.checked = false; });
+    document.querySelectorAll(".f-hgrp").forEach(function(e){ e.checked = false; });
     apply();
   }
   // Still hidden means the record isn't in the selected Review Type, which

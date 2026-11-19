@@ -258,6 +258,9 @@ function wireRecordHandlers(){
   // Reviewer top-level checkbox: expand/collapse its sub-statuses and
   // mirror the checked state down to them. Delegated so it survives
   // reviewer-list rebuilds. Sub-status checkboxes re-run apply().
+  document.getElementById("histGroupList").addEventListener("change", function(ev){
+    if (ev.target.classList.contains("f-hgrp")) apply();
+  });
   document.getElementById("reviewerList").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-rev")) apply();
   });

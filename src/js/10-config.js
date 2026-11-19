@@ -27,6 +27,23 @@ var CONFIG = {
   // Meanings were worked out from a real export and confirmed by looking at
   // the values; the empty ones in that export (cell11, cell12) are unused.
   HISTORIC: {
+    // The groups a Historic permit is shown under (a bubble in its header,
+    // and a filter). A permit can belong to more than one: a district AND a
+    // landmark designation. `field` is which report column is tested:
+    // "district" matches when the district name CONTAINS `match`;
+    // "designation" must EQUAL it (so "Landmark" does not also catch
+    // "Adjacent to Landmark"). Both compare ignoring case. A district the
+    // report names that is not listed here still gets a bubble and a filter
+    // (its name, tidied), so a new district never silently disappears.
+    GROUPS: [
+      { label: "Marquette Bungalows",  field: "district",    match: "marquette bungalows" },
+      { label: "Third Lake Ridge",     field: "district",    match: "third lake ridge" },
+      { label: "First Settlement",     field: "district",    match: "first settlement" },
+      { label: "Mansion Hill",         field: "district",    match: "mansion hill" },
+      { label: "University Heights",   field: "district",    match: "university heights" },
+      { label: "Landmark",             field: "designation", match: "landmark" },
+      { label: "Adjacent to Landmark", field: "designation", match: "adjacent to landmark" }
+    ],
     NAMESPACE: "Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits",
     REPORT_NAME: "Active Landmark Historic Review Permits",
     COLUMNS: {

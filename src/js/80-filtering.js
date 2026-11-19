@@ -34,8 +34,14 @@ function apply(opts){
     ? checkedVals("f-needsub") : [];
   var revs = checkedVals("f-rev");
   var anyRevChecked = revs.length > 0;
+  // Historic district / landmark groups: a permit matches if it is in ANY
+  // selected group. Only meaningful on the Historic view.
+  var groups = (reviewType() === "hist") ? checkedVals("f-hgrp") : [];
   var rt = reviewType();
   var activeTrack = trackFor(rt);
+  // The group filter row and the header bubbles belong to the Historic view.
+  document.getElementById("histGroupList").classList.toggle("hidden", rt !== "hist");
+  document.getElementById("list").setAttribute("data-rt", rt);
 
 
   var recs = document.querySelectorAll(".rec");
@@ -62,6 +68,10 @@ function apply(opts){
     var trackRev = r.getAttribute("data-" + activeTrack + "-rev") || "";
 
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
+    if (ok && groups.length) {
+      var mine = (r.getAttribute("data-hist-groups") || "").split("|");
+      if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
+    }
     if (ok && anyRevChecked) {
       if (!trackRev || revs.indexOf(trackRev) < 0) ok = false;
     }
