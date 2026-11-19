@@ -96,3 +96,123 @@ test("recognized empty report is a success; arbitrary empty XML is rejected", ()
 test("the source label is used in messages", () => {
   assert.throws(() => D.parseReportXml("", "That file"), /^Error: That file came back empty/);
 });
+
+// ---------------------------------------------------------------------------
+// The Historic report: a second report, columns named by position.
+// ---------------------------------------------------------------------------
+const HIST = fs.readFileSync(
+  path.join(__dirname, "..", "fixtures", "historic_report.xml"), "utf8");
+
+function loadHistoric(mainXml) {
+  const data = mainXml ? D.parseReportXml(mainXml, "The report") : { permits: new Map() };
+  const rows = D.parseHistoricXml(HIST);
+  const merged = D.mergeHistoricRows(data.permits, rows);
+  return { permits: data.permits, rows, merged };
+}
+
+test("historic: rows are read and the layout check passes on the right report", () => {
+  const rows = D.parseHistoricXml(HIST);
+  assert.equal(rows.length, 6);
+  assert.equal(rows[0].cell0, "BLDRPR-2026-90001");
+  assert.equal(D.historicLayoutProblem(rows), "");
+});
+
+test("historic: a permit in both reports gets a Historic track; one only here stands alone", () => {
+  const { permits, merged } = loadHistoric(FIXTURE);
+  assert.equal(merged.rows, 6);
+  // 4 main permits + 5 historic-only
+  assert.equal(permits.size, 9);
+  const both = permits.get("TEST-2026-0002");
+  assert.equal(both.has_plan, true);          // still has its main-report review
+  assert.equal(both.has_hist, true);
+  assert.equal(both.hist_status, "Resubmit");
+  assert.equal(both.hist_reviewer, "Hannah Historian");
+  assert.equal(both.description, "Garage & shed");   // main report stays authoritative
+  const only = permits.get("BLDRPR-2026-90001");
+  assert.equal(only.has_plan, false);
+  assert.equal(only.has_zon, false);
+  assert.equal(only.has_hist, true);
+  assert.equal(only.address.length > 0, true);
+  assert.equal(only.hist_district, "2 Sample Lake Local Historic District");
+});
+
+test("historic: statuses map onto the existing categories", () => {
+  const { permits } = loadHistoric(null);
+  const cat = (id) => D.histTrack(permits.get(id))[0];
+  assert.equal(cat("BLDRPR-2026-90001"), "In Line For Initial Review");   // blank status
+  assert.equal(cat("TEST-2026-0002"), "Revisions Needed");                // Resubmit
+  assert.equal(cat("BLDRPR-2026-90003"), "Approved – Awaiting Other Review");
+  assert.equal(cat("BLDRPR-2026-90004"), null);                           // Not Required: inactive
+  assert.equal(cat("BLDHVA-2026-90005"), "Other");                        // unknown status
+  assert.equal(cat("BLDRPR-2026-90006"), "Needs Review");                 // assigned
+});
+
+test("historic: contacts and Accela ids come through; the intake date is read", () => {
+  const { permits } = loadHistoric(null);
+  const p = permits.get("BLDRPR-2026-90001");
+  assert.equal(Object.keys(p.contacts).length, 1);
+  assert.equal(p.accela_id1, "26PER");
+  assert.equal(p.accela_id3, "90001");
+  assert.equal(D.parseDate(p.intake_raw).getMonth(), 2);                  // March
+  const both = permits.get("TEST-2026-0002");
+  assert.equal(Object.keys(both.designers).length, 1);
+});
+
+test("historic: a re-ordered report is refused instead of misread", () => {
+  // Swap the permit-number and address columns: the permit-number column no
+  // longer holds permit numbers.
+  const swapped = HIST.replace(/cell0=/g, "cellX=").replace(/cell1=/g, "cell0=").replace(/cellX=/g, "cell1=");
+  assert.throws(() => D.parseHistoricXml(swapped), /different layout/);
+  // The intake-date column holding something else.
+  const noDates = HIST.replace(/cell10=/g, "cellY=").replace(/cell4=/g, "cell10=").replace(/cellY=/g, "cell4=");
+  assert.throws(() => D.parseHistoricXml(noDates), /different layout/);
+});
+
+test("historic: the wrong report, a web page and an empty export are told apart", () => {
+  assert.throws(() => D.parseHistoricXml(FIXTURE), /different report/);
+  assert.throws(() => D.parseHistoricXml("<html><body>Sign in</body></html>"), /web page/);
+  assert.throws(() => D.parseHistoricXml(""), /empty/);
+  const empty = '<Report Name="Active Landmark Historic Review Permits" ' +
+    'xmlns="Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits"><PermitTablix/></Report>';
+  assert.deepEqual(Array.from(D.parseHistoricXml(empty)), []);            // valid, just no rows
+});
+
+test("historic: a duplicated permit keeps one Historic snapshot, whatever the row order", () => {
+  const a = '<Details cell0="BLDRPR-2026-95000" cell10="2026-03-01T00:00:00" cell16="Assigned for Review" cell18="2026-03-02T00:00:00" cell15="Early Person" />';
+  const b = '<Details cell0="BLDRPR-2026-95000" cell10="2026-03-01T00:00:00" cell16="Approved" cell18="2026-03-09T00:00:00" cell15="Later Person" />';
+  const wrapH = (x) => '<Report Name="Active Landmark Historic Review Permits" ' +
+    'xmlns="Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits"><PermitTablix>' + x + '</PermitTablix></Report>';
+  for (const order of [a + b, b + a]) {
+    const permits = new Map();
+    D.mergeHistoricRows(permits, D.parseHistoricXml(wrapH(order)));
+    const p = permits.get("BLDRPR-2026-95000");
+    assert.equal(p.hist_status, "Approved");
+    assert.equal(p.hist_reviewer, "Later Person");
+  }
+});
+
+test("historic: health counts treat a Historic-only permit as having a review", () => {
+  const { permits } = loadHistoric(null);
+  const c = D.healthCounts(permits.values());
+  assert.equal(c.noStatus, 0);                                  // none are "no review at all"
+  assert.deepEqual(Array.from(c.inactiveIds), ["BLDRPR-2026-90004"]);  // Not Required only
+  assert.deepEqual(Array.from(c.unknownIds), ["BLDHVA-2026-90005"]);
+});
+
+test("historic: which track each review type reads", () => {
+  assert.equal(D.trackFor("plan"), "plan");
+  assert.equal(D.trackFor("zon"), "zon");
+  assert.equal(D.trackFor("sign"), "zon");
+  assert.equal(D.trackFor("hist"), "hist");
+});
+
+test("historic: the Historic tab says why it is empty when the report did not load", () => {
+  assert.equal(D.historicNotice({ historic: { ok: true } }), "");
+  assert.match(D.historicNotice({ historic: { ok: false, message: "HTTP 404\n\nnot found" } }),
+    /could not be loaded \(HTTP 404\)/);
+});
+
+test("historic: saved filters may name the Historic view", () => {
+  assert.equal(D.normalizeSavedFilters({ rt: "hist", cats: [], needSubs: [], revs: [] }).rt, "hist");
+  assert.equal(D.normalizeSavedFilters({ rt: "nope" }), null);
+});

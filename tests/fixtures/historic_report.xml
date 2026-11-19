@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SYNTHETIC test data in the shape of the Active Landmark Historic Review
+     Permits report: columns are named by position (cell0, cell1, ...).
+     Fake addresses, example.com emails, 555-01xx phones. Never paste a real
+     export here (see AGENTS.md rule 7).
+       cell0 permit no.   cell1 address     cell2 district   cell3 landmark designation
+       cell4 description  cell5-7 designer (name, phone, email)
+       cell8 balance      cell9 open task(s)  cell10 intake date
+       cell15 reviewer    cell16 status       cell17 comments  cell18 status date
+       cell19-21 contractor (name, phone, email)   cell22-24 Accela id parts -->
+<Report Name="Active Landmark Historic Review Permits" xmlns="Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits"><PermitTablix><Details_Collection>
+<!-- 1: historic-only permit, nobody has acted yet -->
+<Details cell0="BLDRPR-2026-90001" cell1="10 1 EXAMPLE ST" cell2="2 Sample Lake Local Historic District" cell3="" cell4="Replace 3 windows" cell5="" cell6="" cell7="" cell8="0.00" cell9="Local Historic Review" cell10="2026-03-02T00:00:00" cell15=" " cell16="" cell19="EXAMPLE WINDOWS LLC" cell20="6085550111" cell21="windows@example.com" cell22="26PER" cell23="00000" cell24="90001" />
+<!-- 2: also in the main sample report (TEST-2026-0002): gets a Historic track -->
+<Details cell0="TEST-2026-0002" cell1="200 Sample Ave" cell2="3 Fake Heights Local Historic District" cell3="Landmark" cell4="Garage &amp; shed" cell5="Dana Designer" cell6="6085550122" cell7="dana@example.com" cell8="0.00" cell9="Landmark Review, Local Historic Review" cell10="2026-03-03T00:00:00" cell15="Hannah Historian" cell16="Resubmit" cell17="Resubmit with brick that matches the district standards." cell18="2026-03-10T00:00:00" cell19="Example Builders LLC" cell20="6085550101" cell21="builder@example.com" cell22="26PER" cell23="00000" cell24="90002" />
+<!-- 3: approved -->
+<Details cell0="BLDRPR-2026-90003" cell1="30 3 FAKE BLVD" cell2="1 Demo Hill Local Historic District" cell3="" cell4="Re-roof" cell5="" cell6="" cell7="" cell8="25.00" cell9="Local Historic Review" cell10="2026-02-20T00:00:00" cell15="Hannah Historian" cell16="Approved" cell17="" cell18="2026-03-01T00:00:00" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90003" />
+<!-- 4: Not Required: inactive, excluded from active views -->
+<Details cell0="BLDRPR-2026-90004" cell1="40 4 EXAMPLE ST" cell2="" cell3="Adjacent to Landmark" cell4="Paint" cell5="" cell6="" cell7="" cell8="0.00" cell9="Landmark Review" cell10="2026-01-15T00:00:00" cell15="Hannah Historian" cell16="Not Required" cell17="" cell18="2026-01-20T00:00:00" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90004" />
+<!-- 5: a status this dashboard does not know -->
+<Details cell0="BLDHVA-2026-90005" cell1="50 5 SAMPLE AVE" cell2="4 Demo Bungalows Local Historic District" cell3="" cell4="Furnace" cell5="" cell6="" cell7="" cell8="0.00" cell9="Local Historic Review" cell10="2026-02-01T00:00:00" cell15="Hannah Historian" cell16="Mystery Status" cell17="" cell18="2026-02-05T00:00:00" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90005" />
+<!-- 6: with a reviewer who has it now -->
+<Details cell0="BLDRPR-2026-90006" cell1="60 6 FAKE BLVD" cell2="2 Sample Lake Local Historic District" cell3="" cell4="Porch rail" cell5="" cell6="" cell7="" cell8="0.00" cell9="Local Historic Review" cell10="2026-02-10T00:00:00" cell15="Ira Inspector" cell16="Assigned for Review" cell17="" cell18="2026-02-12T00:00:00" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90006" />
+</Details_Collection></PermitTablix></Report>

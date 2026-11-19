@@ -26,6 +26,7 @@ function restoreFilterState(state){
 
 function renderAll(data){
   STATE.permits = Array.from(data.permits.values());
+  STATE.historic = data.historic || null;
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
   _fitCache = {};               // new rows: column widths must be measured again
@@ -60,6 +61,9 @@ function renderAll(data){
 // clearer when it names which review is actually outstanding.
 function categoryLabel(cat, rt){
   if (cat !== CAT_REV_DONE) return cat;
+  // Historic is its own approval, not one of two reviews on the same
+  // permit, so "approved" needs no "other review due" suffix there.
+  if (rt === "hist") return "Approved";
   // Sign Review lives on the zoning track, so its counterpart is Building.
   var other = (rt === "plan") ? "Zoning" : "Building";
   return "Approved \u2013 " + other + " Review Due";
@@ -132,7 +136,7 @@ var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
 // Treat it as input, never as a trusted selector or array of selections.
 function normalizeSavedFilters(snap){
   if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
-  if (["plan", "zon", "sign"].indexOf(snap.rt) < 0) return null;
+  if (["plan", "zon", "sign", "hist"].indexOf(snap.rt) < 0) return null;
   function values(v, allowed){
     if (!Array.isArray(v)) return [];
     return v.filter(function(x, i){
@@ -270,6 +274,10 @@ function buildReviewerRoster(plist){
       var zr = clean(p.zon_reviewer);
       if (zr) rs[zr] = true;
     }
+    if (histTrack(p)[0]) {
+      var hr = clean(p.hist_reviewer);
+      if (hr) rs[hr] = true;
+    }
   }
   return { reviewers: Object.keys(rs).sort() };
 }
@@ -306,8 +314,10 @@ function recordFilterState(p){
   var sign = isSignPermit(p.record_id);
   var pt = planTrack(p);
   var zt = zonTrack(p);
+  var ht = histTrack(p);
   var planCat = pt[0], planSub = pt[1];
   var zonCat  = zt[0], zonSub  = zt[1];
+  var histCat = ht[0], histSub = ht[1];
   var planActive = planCat !== null;
   var zonActive  = zonCat  !== null;
 
@@ -317,6 +327,9 @@ function recordFilterState(p){
   // suppression (ZON / BLDCRZ / BLDRRZ never have a Building Code review).
   var hasPlanActive = p.has_plan && (planActive || p.ready) && !suppressesPlanTrack(p.record_id);
   var hasZonActive  = p.has_zon  && (zonActive  || p.ready);
+  // The Historic task is independent of "Permit Issuance": it is active
+  // exactly when its own status says so.
+  var hasHistActive = p.has_hist && histCat !== null;
 
   // Data-attribute values for filtering.
   // For a ready ("Permit Issuance") permit, the track's underlying status is
@@ -341,11 +354,15 @@ function recordFilterState(p){
     sign: sign,
     planCat: planCat, planSub: planSub,
     zonCat: zonCat, zonSub: zonSub,
+    histCat: histCat, histSub: histSub,
     hasPlanActive: hasPlanActive, hasZonActive: hasZonActive,
+    hasHistActive: hasHistActive,
     planCatFilter: planCatFilter, zonCatFilter: zonCatFilter,
     planSubFilter: planSubFilter, zonSubFilter: zonSubFilter,
+    histCatFilter: histCat || "", histSubFilter: histSub || "",
     planReviewer: planActive ? clean(p.plan_reviewer) : "",
-    zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : ""
+    zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : "",
+    histReviewer: hasHistActive ? clean(p.hist_reviewer) : ""
   };
 }
 
@@ -370,10 +387,17 @@ function recordAgeState(p){
   // revision received, approved) the status date takes over.
   var planWait   = countFromIntake(p.plan_status);
   var zonWait    = countFromIntake(p.zon_status);
+  // Historic follows the same rule. (The report carries no date for when the
+  // historic task became active, so intake is the best start until a
+  // reviewer acts; then the status date takes over.)
+  var histDays   = daysBetween(p.hist_status_date, STATE.today);
+  var histSTxt   = p.hist_status_date ? fmtDate(p.hist_status_date) : "";
+  var histWait   = countFromIntake(p.hist_status);
   return {
     intakeDays: intakeDays, intakeTxt: intakeTxt,
     planDays: planDays, planSTxt: planSTxt, planWait: planWait,
-    zonDays: zonDays, zonSTxt: zonSTxt, zonWait: zonWait
+    zonDays: zonDays, zonSTxt: zonSTxt, zonWait: zonWait,
+    histDays: histDays, histSTxt: histSTxt, histWait: histWait
   };
 }
 
@@ -438,10 +462,14 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-sign="' + (f.sign ? "1" : "0") + '"' +
     ' data-hasplan="' + (f.hasPlanActive ? "1" : "0") + '"' +
     ' data-haszon="' + (f.hasZonActive ? "1" : "0") + '"' +
+    ' data-hashist="' + (f.hasHistActive ? "1" : "0") + '"' +
     ' data-plan-cat="' + esc(f.planCatFilter) + '"' +
     ' data-zon-cat="' + esc(f.zonCatFilter) + '"' +
     ' data-plan-sub="' + esc(f.planSubFilter) + '"' +
     ' data-zon-sub="' + esc(f.zonSubFilter) + '"' +
+    ' data-hist-cat="' + esc(f.histCatFilter) + '"' +
+    ' data-hist-sub="' + esc(f.histSubFilter) + '"' +
+    ' data-hist-rev="' + esc(f.histReviewer) + '"' +
     ' data-plan-rev="' + esc(f.planReviewer) + '"' +
     ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
@@ -453,6 +481,9 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-zon-days="' + (a.zonDays != null ? a.zonDays : "") + '"' +
     ' data-zon-stxt="' + esc(a.zonSTxt) + '"' +
     ' data-zon-waiting="' + (a.zonWait ? "1" : "0") + '"' +
+    ' data-hist-days="' + (a.histDays != null ? a.histDays : "") + '"' +
+    ' data-hist-stxt="' + esc(a.histSTxt) + '"' +
+    ' data-hist-waiting="' + (a.histWait ? "1" : "0") + '"' +
     ' data-search="' + esc(searchBlob) + '"';
 }
 
@@ -470,6 +501,13 @@ function renderOneRecord(p){
   var zonBlock = renderTrackBlock(p, "zon", "Zoning Review",
     p.has_zon, p.zon_reviewer, p.zon_status, ages.zonSTxt, p.zon_comments,
     f.zonCat, f.zonSub, f.hasPlanActive ? "Building" : "");
+
+  // The Historic block carries which task is open and the district, which
+  // are what staff need to see to act on it. No "other review" expander:
+  // that button belongs to the Building/Zoning pair.
+  var histBlock = renderTrackBlock(p, "hist", "Historic Review",
+    f.hasHistActive, p.hist_reviewer, p.hist_status, ages.histSTxt, p.hist_comments,
+    f.histCat, f.histSub, "", histMeta(p));
 
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
   var signBadge = f.sign  ? '<span class="badge sign">SIGN</span>'           : "";
@@ -497,15 +535,27 @@ function renderOneRecord(p){
         '</div>' +
       '</div>' +
       '<div class="rec-body">' +
-        '<div class="tracks">' + planBlock + zonBlock + '</div>' +
+        '<div class="tracks">' + planBlock + zonBlock + histBlock + '</div>' +
       '</div>' +
     '</div>'
   );
 }
 
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel){
+// The line under a Historic review: which task is open, the district and the
+// landmark designation. Plain text, escaped by renderTrackBlock.
+function histMeta(p){
+  var bits = [];
+  if (p.hist_tasks) bits.push("Task: " + p.hist_tasks);
+  if (p.hist_district) bits.push("District: " + p.hist_district);
+  if (p.hist_designation) bits.push(p.hist_designation);
+  return bits.join(" \u00b7 ");
+}
+
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, meta){
   if (!has) return "";
-  if (p.ready && !status.trim()) return "";
+  // "Permit Issuance" hides a review that never started; that is about the
+  // Building/Zoning pair, not the independent Historic task.
+  if (trkType !== "hist" && p.ready && !status.trim()) return "";
   if (cat === null && status.trim()) return "";
 
   // Everything sits on ONE row: review type, reviewer, status, status date.
@@ -548,6 +598,7 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
         : ''),
     '</div>'
   ];
+  if (meta) parts.push('<div class="trk-m">' + esc(meta) + '</div>');
   if (comments) parts.push('<div class="trk-c">' + esc(comments) + '</div>');
   parts.push('</div>');
   return parts.join("");
@@ -689,6 +740,10 @@ function renderBalancePill(balRaw){
 function buildSearchBlob(p, contacts, designers){
   var parts = [p.record_id, p.address, p.description, p.plan_reviewer, p.zon_reviewer,
                p.plan_status, p.zon_status, p.task];
+  // Historic fields only when there are some, so a permit with no Historic
+  // review searches (and renders) exactly as it did before that view existed.
+  [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
+   p.hist_tasks].forEach(function(v){ if (v) parts.push(v); });
   var bucket = function(list){
     for (var i = 0; i < list.length; i++) {
       var c = list[i];

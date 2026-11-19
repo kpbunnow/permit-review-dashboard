@@ -12,6 +12,34 @@ var CONFIG = {
   // the normal path and needs no configuration.
   PROXY_URL: "/ssrs.xml",
 
+  // The Historic report (permits with an active Landmark / Local Historic
+  // review task), fetched through its own local endpoint. HISTORIC_XML_URL
+  // must match HISTORIC_URL near the top of serve_dashboard.py. If this
+  // report cannot be loaded, the other views still work.
+  HISTORIC_PROXY_URL: "/historic.xml",
+  HISTORIC_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Active+Landmark+Historic+Review+Permits&rs:Format=XML&rs:Command=Render",
+
+  // What the Historic report's columns mean. That report names its columns
+  // by position (cell0, cell1, ...), not by what they hold, so this table is
+  // the only place that knows the layout. If the report is ever edited and
+  // the columns move, the layout check in parseHistoricXml refuses the data
+  // rather than showing the wrong thing; update this table to match.
+  // Meanings were worked out from a real export and confirmed by looking at
+  // the values; the empty ones in that export (cell11, cell12) are unused.
+  HISTORIC: {
+    NAMESPACE: "Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits",
+    REPORT_NAME: "Active Landmark Historic Review Permits",
+    COLUMNS: {
+      RECORD_ID: "cell0", ADDRESS: "cell1", DISTRICT: "cell2", DESIGNATION: "cell3",
+      DESCRIPTION: "cell4",
+      DESIGNER_NAME: "cell5", DESIGNER_PHONE: "cell6", DESIGNER_EMAIL: "cell7",
+      BALANCE: "cell8", TASKS: "cell9", INTAKE_DATE: "cell10",
+      REVIEWER: "cell15", STATUS: "cell16", COMMENTS: "cell17", STATUS_DATE: "cell18",
+      CONTRACTOR_NAME: "cell19", CONTRACTOR_PHONE: "cell20", CONTRACTOR_EMAIL: "cell21",
+      ACCELA_ID1: "cell22", ACCELA_ID2: "cell23", ACCELA_ID3: "cell24"
+    }
+  },
+
   // While the page is open it sends a tiny request to /ping this often (in
   // seconds). Only the desktop launcher uses it, and only as a fallback way to
   // tell the window has gone; see launch_app.py. 0 turns it off.

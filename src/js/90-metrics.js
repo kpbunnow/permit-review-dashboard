@@ -35,6 +35,7 @@ function inReviewType(r, rt){
   if (rt === "plan") return hp;
   if (rt === "zon")  return hz && !sg;      // ZON records sit under Sign Review
   if (rt === "sign") return sg && hz;
+  if (rt === "hist") return r.getAttribute("data-hashist") === "1";
   return true;
 }
 
@@ -77,7 +78,13 @@ function collectMetrics(activeTrack){
     // This review is finished. The permit is held by the OTHER track (or
     // by payment), so record what that is - "I'm done, who has it now?"
     if (own === "done") {
+      // For Building/Zoning the "other" review is the other one of the
+      // pair. For Historic it is whichever of those the permit still has
+      // open (Building first); a Historic-only permit has none.
       var otherTrack = (activeTrack === "plan") ? "zon" : "plan";
+      if (activeTrack === "hist") {
+        otherTrack = (r.getAttribute("data-plan-cat")) ? "plan" : "zon";
+      }
       var oCat = r.getAttribute("data-" + otherTrack + "-cat") || "";
       var oSub = r.getAttribute("data-" + otherTrack + "-sub") || "";
       var key = oCat ? stageLabel(oCat, oSub) : "Not started / not required";
@@ -96,7 +103,7 @@ function collectMetrics(activeTrack){
       }
       var d = m.byReviewer[rev];
       var commentEl = r.querySelector(
-        (activeTrack === "plan" ? ".t-plan" : ".t-zon") + " .trk-c");
+        ".t-" + activeTrack + " .trk-c");
       var descEl = r.querySelector(".rec-desc");
       var item = {
         id: r.getAttribute("data-record-id") || "",
@@ -128,7 +135,8 @@ function collectMetrics(activeTrack){
 function metricsHtml(m, activeTrack){
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
-  var trackName = (activeTrack === "plan") ? "Building" : "Zoning";
+  var trackName = (activeTrack === "plan") ? "Building"
+                : (activeTrack === "hist") ? "Historic" : "Zoning";
   var doneLabel = trackName + " Review Done";
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
@@ -198,7 +206,8 @@ function metricsHtml(m, activeTrack){
     return m.doneBlockedBy[b] - m.doneBlockedBy[a];
   });
   if (blockKeys.length) {
-    var otherName = (activeTrack === "plan") ? "Zoning" : "Building Code";
+    var otherName = (activeTrack === "plan") ? "Zoning"
+                  : (activeTrack === "hist") ? "Building / Zoning" : "Building Code";
     bits.push('<h3 class="m-h">' + esc(trackName) + ' review complete \u2014 ' +
       'what is still holding these ' + m.done + '</h3>');
     bits.push('<table class="m-table"><thead><tr>' +

@@ -16,8 +16,9 @@ function parseReportXml(text, sourceLabel){
   catch (err) { err.stage = "parse"; throw err; }
 }
 
-function parseReportXmlContent(text, sourceLabel){
-  var where = sourceLabel || "The report";
+// The checks every report needs before its own structure is looked at:
+// not empty, not a web page, well-formed XML. Returns the parsed document.
+function readXmlDocument(text, where){
   if (!text || !text.trim()) {
     throw new Error(where + " came back empty. Nothing was returned at all - " +
       "the report server may be unreachable or the download may have failed.");
@@ -45,6 +46,12 @@ function parseReportXmlContent(text, sourceLabel){
       "The response was not valid XML. First part of what came back:\n" +
       text.slice(0, 200));
   }
+  return doc;
+}
+
+function parseReportXmlContent(text, sourceLabel){
+  var where = sourceLabel || "The report";
+  var doc = readXmlDocument(text, where);
   var root = doc.documentElement;
   if (!root || root.localName !== "Report" ||
       (root.namespaceURI && root.namespaceURI !== SSRS_NS) ||
@@ -70,11 +77,125 @@ function parseReportXmlContent(text, sourceLabel){
   return ingestDetailsElements(details);
 }
 
+// ----------------------------------------------------------------------------
+// The Historic report
+// ----------------------------------------------------------------------------
+
+// Turn the Historic report's XML into plain row objects (attribute name ->
+// value), refusing anything that is not that report or whose columns no
+// longer look like the layout CONFIG.HISTORIC describes. Returns an array;
+// an export with the right report name and no rows is a valid empty report.
+function parseHistoricXml(text, sourceLabel){
+  try { return parseHistoricXmlContent(text, sourceLabel || "The Historic report"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseHistoricXmlContent(text, where){
+  var H = CONFIG.HISTORIC;
+  var doc = readXmlDocument(text, where);
+  var root = doc.documentElement;
+  var name = root ? root.getAttribute("Name") : "";
+  if (!root || root.localName !== "Report" ||
+      (root.namespaceURI && root.namespaceURI !== H.NAMESPACE) ||
+      (name && name !== H.REPORT_NAME && name !== H.NAMESPACE)) {
+    throw new Error(where + " is XML from a different report. Expected \"" +
+      H.REPORT_NAME + "\".");
+  }
+  var details = doc.getElementsByTagNameNS(H.NAMESPACE, "Details");
+  if (details.length === 0) details = doc.getElementsByTagName("Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = {}, attrs = details[i].attributes;
+    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    rows.push(row);
+  }
+  var problem = historicLayoutProblem(rows);
+  if (problem) throw new Error(where + " has a different layout than this " +
+    "dashboard expects, so it was not used. " + problem +
+    " The report was probably edited; the column table CONFIG.HISTORIC in " +
+    "the dashboard needs updating to match.");
+  return rows;
+}
+
+var HISTORIC_ID_RE = /^[A-Za-z]+-\d{2,4}-\d+$/;
+
+// The report names its columns by position, so a re-ordered report would
+// read the wrong values without any error. Check what must be true of the
+// right layout: the permit-number column holds permit numbers, the intake
+// column holds dates, and the status column holds statuses, not dates or
+// numbers. A few odd rows are tolerated (10%); a column of nonsense is not.
+function historicLayoutProblem(rows){
+  if (!rows.length) return "";
+  var C = CONFIG.HISTORIC.COLUMNS;
+  var badId = 0, badDate = 0, badStatus = 0;
+  rows.forEach(function(row){
+    if (!HISTORIC_ID_RE.test(cellVal(row, C.RECORD_ID))) badId++;
+    var d = cellVal(row, C.INTAKE_DATE);
+    if (d && !parseDate(d)) badDate++;
+    var s = cellVal(row, C.STATUS);
+    if (s && (parseDate(s) || /^[\d.,$ -]+$/.test(s))) badStatus++;
+  });
+  var limit = Math.max(1, Math.floor(rows.length / 10));
+  if (badId >= limit) return "The permit-number column (" + C.RECORD_ID + ") does not hold permit numbers.";
+  if (badDate >= limit) return "The intake-date column (" + C.INTAKE_DATE + ") does not hold dates.";
+  if (badStatus >= limit) return "The status column (" + C.STATUS + ") does not hold statuses.";
+  return "";
+}
+
+// Add the Historic report's rows to the permits already read from the main
+// report: a permit found in both gets a Historic track; one found only here
+// becomes a permit of its own (it shows under Historic only).
+function mergeHistoricRows(permits, rows){
+  var C = CONFIG.HISTORIC.COLUMNS;
+  var skipped = 0;
+  rows.forEach(function(row){
+    var rid = cellVal(row, C.RECORD_ID);
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid);
+    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    mergeHistoricRow(p, row);
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
+// Fetch the Historic report and merge it into `data` (from the main report).
+// NEVER rejects: if the Historic report is unavailable the other views must
+// still work, so the outcome is recorded on data.historic and the dashboard
+// says so, instead of failing the whole load.
+function fetchHistoricInto(data){
+  return fetch(CONFIG.HISTORIC_PROXY_URL, { credentials: "include", cache: "no-store" })
+    .then(function(resp){
+      if (!resp.ok) {
+        return resp.text().then(function(errBody){
+          var detail = errBody && errBody.trim() ? errBody.trim() : (resp.statusText || "");
+          throw new Error("HTTP " + resp.status + "\n\n" + detail);
+        });
+      }
+      return resp.text();
+    })
+    .then(function(text){
+      var rows = parseHistoricXml(text);
+      var merged = mergeHistoricRows(data.permits, rows);
+      data.historic = { ok: true, rows: merged.rows, skipped: merged.skipped };
+      return data;
+    })
+    .catch(function(err){
+      console.error("Historic report not loaded:", err);
+      data.historic = { ok: false, message: String(err && err.message || err) };
+      return data;
+    });
+}
+
 // Path 1: automatic fetch through the local server (serve_dashboard.py)
 // running on this machine. The server fetches SSRS using your Windows
 // credentials and hands the XML back same-origin, so the browser is happy.
-// This is the normal path - staff just click Refresh.
+// This is the normal path - staff just click Refresh. The main report is
+// required; the Historic report is added if it can be had.
 function fetchAndParse(){
+  return fetchMainReport().then(fetchHistoricInto);
+}
+
+function fetchMainReport(){
   return fetch(CONFIG.PROXY_URL, {
     credentials: "include",
     cache: "no-store"

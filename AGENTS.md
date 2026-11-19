@@ -93,7 +93,8 @@ no city network and no SSRS access. Therefore:
    port. Shared hosting is a design project (see the end of
    `INSTALL_SERVICE.md`), never a config change. (Enforced by a test.)
 3. **`SSRS_URL` in `serve_dashboard.py` must equal `REPORT_XML_URL` in the
-   HTML.** Change both or neither. (Enforced by a test.)
+   HTML, and `HISTORIC_URL` must equal `HISTORIC_XML_URL`.** Change both or
+   neither. (Enforced by a test.)
 4. **The shipped dashboard is a single HTML file.** The server serves
    exactly that one file and re-reads it per request so staff can deploy by
    copying one file. It is assembled from `src/` by
@@ -188,6 +189,15 @@ Input column names the code reads from the SSRS `<Details>` elements:
 `_ACTION_BY_NAME_FML`, `_STATUS_DATE`, `_COMMENTS`), `Prof_Business_Name`,
 `Prof_Phone1`, `Prof_Email`, `ASI_CONTACT_PERSON`, `ASI_TELEPHONE_NUMBER`,
 `ASI_EMAIL`, plus Accela ID fields listed in `CONFIG.ACCELA.ID*_FIELDS`.
+
+The **Historic view** reads a second report ("Active Landmark Historic Review
+Permits", `/historic.xml`, `HISTORIC_URL`). Its columns are named by position
+(`cell0`...); `CONFIG.HISTORIC.COLUMNS` says what each holds, and
+`parseHistoricXml` refuses the report if the layout stops looking right. The
+code is `mergeHistoricRow` (30-permit-model), `parseHistoricXml` /
+`fetchHistoricInto` (50-xml-ingest) and the `hist` track in 70/80/90. Its
+fixture is `tests/fixtures/historic_report.xml` (synthetic; never commit a
+real export).
 
 ## Versioning and changelog
 

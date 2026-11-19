@@ -11,6 +11,7 @@ const root = path.join(__dirname, "..");
 const version = /VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, "serve_dashboard.py"), "utf8"))[1];
 const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xml"), "utf8");
 const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
+const historicXml = fs.readFileSync(path.join(root, "tests/fixtures/historic_report.xml"), "utf8");
 const count = async (page, n) => {
   await page.waitForFunction(n => document.querySelectorAll(".rec:not(.hidden)").length === n, n);
   assert.equal(await page.locator(".rec:not(.hidden)").count(), n);
@@ -33,6 +34,10 @@ async function main() {
       const errors = [];
       page.on("pageerror", err => errors.push(err.message));
       await page.route("**/ssrs.xml", route => route.fulfill({contentType:"application/xml",body:xml}));
+      // By default the Historic report is unavailable (as when the city
+      // server is down), so every scenario below sees only the main report.
+      // The Historic scenarios replace this route.
+      await page.route("**/historic.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       try {
         await run(page);
         assert.deepEqual(errors, []);
@@ -253,6 +258,55 @@ async function main() {
       assert.match(health, /1 permits with no review status in the report excluded/);
       assert.match(health, /1 inactive-only permits excluded from active views \(H-3\)/);
       assert.match(health, /no review status in the report excluded from active views \(H-2\)/);
+    });
+
+    await scenario("Historic view: lists, filters and ages like the other three", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      // Labels: "Review" is dropped, a fourth option is added.
+      const labels = await p.locator('.seg-opt span').allInnerTexts();
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic"]);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      // 5 active historic permits (the Not Required one is inactive).
+      await count(p, 5);
+      const text = await p.locator('.rec:not(.hidden)').allInnerTexts();
+      assert.ok(text.some(t => /BLDRPR-2026-90001/.test(t) && /Sample Lake Local Historic District/.test(t)));
+      // A permit that is in both reports shows its Historic review here.
+      assert.ok(text.some(t => /TEST-2026-0002/.test(t) && /Hannah Historian/.test(t) && /Revisions Needed/.test(t)));
+      // The reviewer filter lists the Historic reviewers, and narrows the list.
+      await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
+      await count(p, 3);      // her three active ones; the Not Required one is inactive
+      // Reset goes back to the Building tab (as for every view); return to Historic.
+      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 5);
+      // Status cards work on this view; Approved is labelled plainly.
+      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Approved$/);
+      await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 1);
+      // The other views never show a Historic-only permit.
+      await p.locator('#clear').click(); await count(p, 4);
+      assert.doesNotMatch(await p.locator('#list').innerText(), /BLDRPR-2026-90001/);
+      // Header line names what was set aside.
+      const health = await p.locator('#dataHealth').innerText();
+      assert.match(health, /1 inactive-only permits excluded from active views \(BLDRPR-2026-90004\)/);
+      assert.match(health, /unrecognized statuses/);
+    });
+
+    await scenario("Historic view: when its report fails, the other three keep working and it says why", async p => {
+      // (the default route already answers 404)
+      await p.goto(origin); await count(p, 4);
+      const health = await p.locator('#dataHealth').innerText();
+      assert.match(health, /The Historic report could not be loaded \(HTTP 404\)/);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
+      assert.match(await p.locator('#emptyStateText').innerText(), /Historic report could not be loaded/);
+      await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
+    });
+
+    await scenario("Historic view: a report with moved columns is refused, not misread", async p => {
+      const moved = historicXml.replace(/cell0=/g, "cellX=").replace(/cell1=/g, "cell0=").replace(/cellX=/g, "cell1=");
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:moved}));
+      await p.goto(origin); await count(p, 4);
+      assert.match(await p.locator('#dataHealth').innerText(), /different layout/);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
     });
 
     await scenario("filtering keeps row order and column widths; new data re-measures columns", async p => {

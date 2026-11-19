@@ -1,5 +1,37 @@
 # Changelog
 
+## 5.19
+
+- **New Historic view**, alongside Building Code, Zoning and Sign (the word
+  "Review" is dropped from all four labels). It lists permits that have an
+  active Landmark or Local Historic review task, and works like the other
+  three: status cards, reviewer filter, age colouring, search, saved filters
+  and the Metrics panel. Each row shows which task is open, the historic
+  district and any landmark designation.
+- **Second report.** The Historic view reads the report "Active Landmark
+  Historic Review Permits" through a new local endpoint (`/historic.xml`),
+  fetched with the same Windows login as the main report. A permit in both
+  reports gets a Historic review alongside its other reviews; a permit only
+  in the Historic report appears under Historic only.
+- **If the Historic report cannot be loaded, the rest still works.** The other
+  three views load normally; the header line and the Historic tab say why
+  ("The Historic report could not be loaded (HTTP 404) ..."). Loading a
+  downloaded file does not include Historic data (the header line says so).
+- **The Historic report is read by column position** (it names its columns
+  `cell0`, `cell1`, ...). The dashboard checks that the permit-number,
+  intake-date and status columns still hold what it expects, and refuses the
+  report with a clear message instead of showing wrong data if it was edited.
+  The column table is `CONFIG.HISTORIC`.
+- Historic statuses use the existing categories: no status yet = In Line For
+  Initial Review, Assigned for Review = Needs Review, Resubmit = Revisions
+  Needed, Approved = Approved (kept in the list), Not Required = excluded as
+  inactive. Age counts from the intake date until the historic task has a
+  status date (the report carries no "task became active" date).
+- The data-health line counts Historic permits correctly (a Historic-only
+  permit is not "no review status").
+- `HISTORIC_URL` in `serve_dashboard.py` must equal `HISTORIC_XML_URL` in the
+  dashboard source (enforced by a test, like the main report).
+
 ## 5.18
 
 - **The data-health line now names the permits it excludes**, e.g.

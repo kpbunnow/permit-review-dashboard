@@ -7,6 +7,13 @@ function reviewType(){
   return el ? el.value : "plan";
 }
 
+// Which review track a Review Type reads its status, reviewer and dates
+// from. Sign Review lives on the zoning track (sign permits are zoning
+// reviews); Historic has its own.
+function trackFor(rt){
+  return rt === "plan" ? "plan" : (rt === "hist" ? "hist" : "zon");
+}
+
 function checkedVals(cls){
   return Array.prototype.slice.call(document.querySelectorAll("." + cls + ":checked"))
     .map(function(e){ return e.value; });
@@ -28,7 +35,7 @@ function apply(opts){
   var revs = checkedVals("f-rev");
   var anyRevChecked = revs.length > 0;
   var rt = reviewType();
-  var activeTrack = (rt === "plan") ? "plan" : "zon";
+  var activeTrack = trackFor(rt);
 
 
   var recs = document.querySelectorAll(".rec");
@@ -43,10 +50,12 @@ function apply(opts){
     var hp = r.getAttribute("data-hasplan") === "1";
     var hz = r.getAttribute("data-haszon") === "1";
     var sg = r.getAttribute("data-sign")   === "1";
+    var hh = r.getAttribute("data-hashist") === "1";
     var ok = true;
     if (rt === "plan" && !hp) ok = false;
     if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
     if (rt === "sign" && (!sg || !hz)) ok = false;
+    if (rt === "hist" && !hh) ok = false;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
     var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";
@@ -77,7 +86,10 @@ function apply(opts){
   document.getElementById("countbar").textContent = shown + " of " + recs.length + " permits shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
-  document.getElementById("emptyStateText").textContent = STATE.permits.length === 0
+  var histDown = (rt === "hist") ? historicNotice({ historic: STATE.historic }) : "";
+  document.getElementById("emptyStateText").textContent = histDown
+    ? histDown + "."
+    : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No permits match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
@@ -113,10 +125,12 @@ function layoutTracks(rt){
   recs.forEach(function(r){
     var plan = r.querySelector(".t-plan");
     var zon  = r.querySelector(".t-zon");
+    var hist = r.querySelector(".t-hist");
     var primary, alt;
-    if (rt === "plan") { primary = plan; alt = zon; }
-    else               { primary = zon;  alt = plan; }
-    [plan, zon].forEach(function(t){
+    if (rt === "plan")      { primary = plan; alt = zon; }
+    else if (rt === "hist") { primary = hist; alt = null; }   // no expander
+    else                    { primary = zon;  alt = plan; }
+    [plan, zon, hist].forEach(function(t){
       if (t) { t.classList.add("hidden"); t.classList.remove("is-alt"); }
     });
     if (primary) primary.classList.remove("hidden");
@@ -160,24 +174,24 @@ function updateHeaderDates(rt){
     var zonDays    = r.getAttribute("data-zon-days");
     var zonStxt    = r.getAttribute("data-zon-stxt") || "";
     var zonWait    = r.getAttribute("data-zon-waiting") === "1";
+    var histDays   = r.getAttribute("data-hist-days");
+    var histStxt   = r.getAttribute("data-hist-stxt") || "";
+    var histWait   = r.getAttribute("data-hist-waiting") === "1";
+
+    // The review being looked at decides which clock runs: its own status
+    // date once someone has acted, the intake date until then.
+    var tDays, tStxt, tWait;
+    if (rt === "plan")      { tDays = planDays; tStxt = planStxt; tWait = planWait; }
+    else if (rt === "hist") { tDays = histDays; tStxt = histStxt; tWait = histWait; }
+    else                    { tDays = zonDays;  tStxt = zonStxt;  tWait = zonWait; }
 
     var days, dateLabel;
-    if (rt === "plan") {
-      if (!planWait && planDays !== "" && planDays !== null) {
-        days = parseInt(planDays, 10);
-        dateLabel = "Status: " + planStxt;
-      } else {
-        days = isNaN(intakeDays) ? null : intakeDays;
-        dateLabel = "Intake: " + intakeTxt;
-      }
+    if (!tWait && tDays !== "" && tDays !== null) {
+      days = parseInt(tDays, 10);
+      dateLabel = "Status: " + tStxt;
     } else {
-      if (!zonWait && zonDays !== "" && zonDays !== null) {
-        days = parseInt(zonDays, 10);
-        dateLabel = "Status: " + zonStxt;
-      } else {
-        days = isNaN(intakeDays) ? null : intakeDays;
-        dateLabel = "Intake: " + intakeTxt;
-      }
+      days = isNaN(intakeDays) ? null : intakeDays;
+      dateLabel = "Intake: " + intakeTxt;
     }
 
     r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
@@ -185,7 +199,7 @@ function updateHeaderDates(rt){
     // Thresholds depend on the stage this permit is in, so a plan sitting
     // with a reviewer turns yellow far sooner than one waiting on the
     // applicant. Read the stage off the active track's data attributes.
-    var track = (rt === "plan") ? "plan" : "zon";
+    var track = trackFor(rt);
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
     var th = thresholdsFor(stageCat, stageSub);

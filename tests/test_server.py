@@ -337,6 +337,46 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(body, b"no access")
         self.assertIn("text/plain", headers["Content-Type"])
 
+    def test_historic_proxy_success_and_failure_are_independent(self):
+        # The Historic report has its own endpoint, and its failure must not
+        # touch the main report's (the dashboard keeps working without it).
+        with mock.patch.object(sd, "fetch_historic_xml", return_value=b"<Report h/>"), \
+             mock.patch.object(sd, "fetch_ssrs_xml", return_value=b"<Report m/>"):
+            self.assertEqual(self._req(sd.HISTORIC_PROXY_PATH)[2], b"<Report h/>")
+            self.assertEqual(self._req(sd.PROXY_PATH)[2], b"<Report m/>")
+        with mock.patch.object(sd, "fetch_historic_xml",
+                               side_effect=sd.SSRSError(404, "moved")), \
+             mock.patch.object(sd, "fetch_ssrs_xml", return_value=b"<Report m/>"):
+            status, _h, body = self._req(sd.HISTORIC_PROXY_PATH)
+            self.assertEqual((status, body), (404, b"moved"))
+            self.assertEqual(self._req(sd.PROXY_PATH)[0], 200)
+
+    def test_historic_endpoint_refuses_foreign_hosts(self):
+        with mock.patch.object(sd, "fetch_historic_xml", return_value=b"<Report/>") as fetch:
+            status, _h, _b = self._req(sd.HISTORIC_PROXY_PATH, host="evil.example")
+            self.assertEqual(status, 403)
+            fetch.assert_not_called()
+        self.assertEqual(self._req(sd.HISTORIC_PROXY_PATH, "HEAD")[0], 200)
+
+    def test_historic_fetch_asks_powershell_for_its_own_url(self):
+        captured = {}
+        def fake_run(cmd, **kw):
+            captured["env"] = kw["env"]
+            return _completed("OK:" + base64.b64encode(b"<Report/>").decode("ascii"))
+        fresh = sd._SSRSCache(0, 0, 5, url=sd.HISTORIC_URL)          # no caching
+        with mock.patch.object(sd, "_historic_cache", fresh), \
+             mock.patch.object(sd.subprocess, "run", side_effect=fake_run):
+            sd.fetch_historic_xml()
+        self.assertEqual(captured["env"]["SSRS_URL"], sd.HISTORIC_URL)
+
+    def test_error_text_names_the_report_that_failed(self):
+        with mock.patch.object(sd.subprocess, "run",
+                               return_value=_completed("ERR:404:Not Found")):
+            with self.assertRaises(sd.SSRSError) as cm:
+                sd._run_powershell_fetch(sd.HISTORIC_URL)
+        self.assertIn(sd.HISTORIC_URL, cm.exception.message)
+        self.assertNotIn(sd.SSRS_URL, cm.exception.message)
+
     def test_proxy_unexpected_exception_is_500(self):
         with mock.patch.object(sd, "fetch_ssrs_xml", side_effect=RuntimeError("x")):
             self.assertEqual(self._req(sd.PROXY_PATH)[0], 500)
