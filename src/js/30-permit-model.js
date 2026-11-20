@@ -206,6 +206,18 @@ function mergeRow(p, row){
     cellVal(row, "ASI_EMAIL"));
 }
 
+// The district as a name. The report now holds a number (see
+// CONFIG.HISTORIC.DISTRICT_CODES); a number we do not know is shown as
+// "District N" rather than dropped, and anything that is already text (the
+// older "2 Third Lake Ridge Local Historic District") passes through.
+function histDistrictName(raw){
+  var v = clean(raw);
+  var m = v.match(/^(\d+)(?:\.0+)?$/);
+  if (!m) return v;
+  var code = String(parseInt(m[1], 10));
+  return CONFIG.HISTORIC.DISTRICT_CODES[code] || ("District " + code);
+}
+
 // Merge one row of the Historic report into a permit (which may be new: a
 // permit can appear in this report without being in the main one). Only the
 // Historic track is its own; address, description, balance, contacts and
@@ -228,7 +240,7 @@ function mergeHistoricRow(p, row){
   var bal = cellVal(row, C.BALANCE);
   if (bal && !p.balance_due) p.balance_due = bal;
 
-  takeFirst(p, "hist_district", cellVal(row, C.DISTRICT));
+  takeFirst(p, "hist_district", histDistrictName(cellVal(row, C.DISTRICT)));
   takeFirst(p, "hist_designation", cellVal(row, C.DESIGNATION));
   takeFirst(p, "hist_tasks", cellVal(row, C.TASKS));
 

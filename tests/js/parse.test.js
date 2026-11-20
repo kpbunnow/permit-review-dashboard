@@ -133,7 +133,7 @@ test("historic: a permit in both reports gets a Historic track; one only here st
   assert.equal(only.has_zon, false);
   assert.equal(only.has_hist, true);
   assert.equal(only.address.length > 0, true);
-  assert.equal(only.hist_district, "2 Third Lake Ridge Local Historic District");
+  assert.equal(only.hist_district, "Third Lake Ridge");
 });
 
 test("historic: statuses map onto the existing categories", () => {
@@ -244,4 +244,37 @@ test("historic groups: saved filters keep the selected groups", () => {
   const snap = D.normalizeSavedFilters({ rt: "hist", cats: [], needSubs: [], revs: [], groups: ["Landmark", "Landmark", 5] });
   assert.deepEqual(Array.from(snap.groups), ["Landmark"]);
   assert.deepEqual(Array.from(D.normalizeSavedFilters({ rt: "hist" }).groups), []);   // older saves have none
+});
+
+test("historic: the district column holds a number, which is read as the district name", () => {
+  assert.equal(D.histDistrictName("1"), "Mansion Hill");
+  assert.equal(D.histDistrictName("2"), "Third Lake Ridge");
+  assert.equal(D.histDistrictName("3"), "University Heights");
+  assert.equal(D.histDistrictName("4"), "Marquette Bungalows");
+  assert.equal(D.histDistrictName("5"), "First Settlement");
+  assert.equal(D.histDistrictName(" 2.0 "), "Third Lake Ridge");               // a number written as a decimal
+  assert.equal(D.histDistrictName("6"), "District 6");                         // unknown: kept, not dropped
+  assert.equal(D.histDistrictName("2 Third Lake Ridge Local Historic District"),
+    "2 Third Lake Ridge Local Historic District");                             // older text passes through
+  assert.equal(D.histDistrictName(""), "");
+  const { permits } = loadHistoric(null);
+  assert.equal(permits.get("BLDRPR-2026-90001").hist_district, "Third Lake Ridge");
+  assert.deepEqual(Array.from(D.histGroupsFor(permits.get("BLDRPR-2026-90003"))), ["Mansion Hill"]);
+  assert.deepEqual(Array.from(D.histGroupsFor(permits.get("BLDHVA-2026-90005"))), ["Marquette Bungalows"]);
+});
+
+test("historic: an unknown district number still gets a group of its own", () => {
+  const p = D.makePermit("BLDRPR-2026-99998");
+  p.hist_district = D.histDistrictName("7");
+  assert.deepEqual(Array.from(D.histGroupsFor(p)), ["District 7"]);
+});
+
+test("historic: the report is accepted under its new name and under the old one", () => {
+  const body = '<PermitTablix><Details_Collection><Details cell0="BLDRPR-2026-95001" cell10="2026-03-01T00:00:00" cell16="" /></Details_Collection></PermitTablix>';
+  const newName = '<Report Name="ActiveLandmarkHistoricReviewPermits" xmlns="ActiveLandmarkHistoricReviewPermits">' + body + '</Report>';
+  const oldName = '<Report Name="Active Landmark Historic Review Permits" ' +
+    'xmlns="Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits">' + body + '</Report>';
+  assert.equal(D.parseHistoricXml(newName).length, 1);
+  assert.equal(D.parseHistoricXml(oldName).length, 1);
+  assert.throws(() => D.parseHistoricXml('<Report Name="Something Else" xmlns="Something_Else">' + body + '</Report>'), /different report/);
 });

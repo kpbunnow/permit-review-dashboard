@@ -96,12 +96,12 @@ function parseHistoricXmlContent(text, where){
   var root = doc.documentElement;
   var name = root ? root.getAttribute("Name") : "";
   if (!root || root.localName !== "Report" ||
-      (root.namespaceURI && root.namespaceURI !== H.NAMESPACE) ||
-      (name && name !== H.REPORT_NAME && name !== H.NAMESPACE)) {
+      (root.namespaceURI && H.NAMESPACES.indexOf(root.namespaceURI) < 0) ||
+      (name && H.REPORT_NAMES.indexOf(name) < 0)) {
     throw new Error(where + " is XML from a different report. Expected \"" +
-      H.REPORT_NAME + "\".");
+      H.REPORT_NAMES[0] + "\".");
   }
-  var details = doc.getElementsByTagNameNS(H.NAMESPACE, "Details");
+  var details = doc.getElementsByTagNameNS(root.namespaceURI || H.NAMESPACES[0], "Details");
   if (details.length === 0) details = doc.getElementsByTagName("Details");
   var rows = [];
   for (var i = 0; i < details.length; i++) {

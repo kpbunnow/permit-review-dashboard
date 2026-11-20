@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.21
+
+- **The Historic report has moved.** It is now
+  `Prod/Local/Building Inspection/Permits/ActiveLandmarkHistoricReviewPermits`
+  (`HISTORIC_URL` and `HISTORIC_XML_URL`, changed together). The report names
+  itself differently in its XML now, so the dashboard accepts both the new
+  name and the old one.
+- **The district column is now a number.** 1 = Mansion Hill, 2 = Third Lake
+  Ridge, 3 = University Heights, 4 = Marquette Bungalows, 5 = First
+  Settlement (`CONFIG.HISTORIC.DISTRICT_CODES`). The bubbles and the group
+  filter read it. A number not in that list shows as "District N" (with its
+  own bubble and filter pill) instead of disappearing, and the older text
+  form of the district still works.
+
 ## 5.20
 
 Historic view refinements.

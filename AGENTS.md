@@ -190,8 +190,8 @@ Input column names the code reads from the SSRS `<Details>` elements:
 `Prof_Phone1`, `Prof_Email`, `ASI_CONTACT_PERSON`, `ASI_TELEPHONE_NUMBER`,
 `ASI_EMAIL`, plus Accela ID fields listed in `CONFIG.ACCELA.ID*_FIELDS`.
 
-The **Historic view** reads a second report ("Active Landmark Historic Review
-Permits", `/historic.xml`, `HISTORIC_URL`). Its columns are named by position
+The **Historic view** reads a second report ("ActiveLandmarkHistoricReviewPermits",
+`/historic.xml`, `HISTORIC_URL`). Its columns are named by position
 (`cell0`...); `CONFIG.HISTORIC.COLUMNS` says what each holds, and
 `parseHistoricXml` refuses the report if the layout stops looking right. The
 code is `mergeHistoricRow` (30-permit-model), `parseHistoricXml` /
