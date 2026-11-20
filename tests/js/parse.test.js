@@ -112,16 +112,16 @@ function loadHistoric(mainXml) {
 
 test("historic: rows are read and the layout check passes on the right report", () => {
   const rows = D.parseHistoricXml(HIST);
-  assert.equal(rows.length, 6);
+  assert.equal(rows.length, 9);
   assert.equal(rows[0].cell0, "BLDRPR-2026-90001");
   assert.equal(D.historicLayoutProblem(rows), "");
 });
 
 test("historic: a permit in both reports gets a Historic track; one only here stands alone", () => {
   const { permits, merged } = loadHistoric(FIXTURE);
-  assert.equal(merged.rows, 6);
-  // 4 main permits + 5 historic-only
-  assert.equal(permits.size, 9);
+  assert.equal(merged.rows, 9);
+  // 4 main permits + 8 historic-only
+  assert.equal(permits.size, 12);
   const both = permits.get("TEST-2026-0002");
   assert.equal(both.has_plan, true);          // still has its main-report review
   assert.equal(both.has_hist, true);
@@ -277,4 +277,68 @@ test("historic: the report is accepted under its new name and under the old one"
   assert.equal(D.parseHistoricXml(newName).length, 1);
   assert.equal(D.parseHistoricXml(oldName).length, 1);
   assert.throws(() => D.parseHistoricXml('<Report Name="Something Else" xmlns="Something_Else">' + body + '</Report>'), /different report/);
+});
+
+// ---------------------------------------------------------------------------
+// Two tasks: Landmark Review and Local Historic Review.
+// ---------------------------------------------------------------------------
+test("two tasks: a task with data shows; both with data show both", () => {
+  const { permits } = loadHistoric(null);
+  const p7 = permits.get("BLDRPR-2026-90007");      // Landmark data only
+  assert.equal(p7.has_land, true);
+  assert.equal(p7.has_hld, false);
+  assert.equal(p7.land_status, "Assigned for Review");
+  assert.equal(p7.land_reviewer, "Lena Landmark");
+  const p8 = permits.get("BLDRPR-2026-90008");      // both have data
+  assert.equal(p8.has_land, true);
+  assert.equal(p8.has_hld, true);
+  assert.equal(p8.land_status, "Approved");
+  assert.equal(p8.hist_status, "Resubmit");
+  const p2 = permits.get("TEST-2026-0002");         // lists both tasks, only Historic has data
+  assert.equal(p2.has_land, false);
+  assert.equal(p2.has_hld, true);
+});
+
+test("two tasks: with no data anywhere ONE block stands for 'not started'", () => {
+  const { permits } = loadHistoric(null);
+  const p9 = permits.get("BLDRPR-2026-90009");      // both listed open, neither has data
+  assert.equal(p9.has_land, false);
+  assert.equal(p9.has_hld, true);
+  const only = (tasks) => {
+    const permits2 = new Map();
+    const row = { cell0: "BLDRPR-2026-99001", cell9: tasks, cell10: "2026-03-01T00:00:00" };
+    D.mergeHistoricRows(permits2, [row]);
+    return permits2.get("BLDRPR-2026-99001");
+  };
+  assert.equal(only("Landmark Review").has_land, true);          // only Landmark listed
+  assert.equal(only("Landmark Review").has_hld, false);
+  assert.equal(only("Local Historic Review").has_hld, true);
+  assert.equal(only("").has_hld, true);                          // an older export naming no task
+});
+
+test("two tasks: the permit is judged by the task that most needs attention", () => {
+  const { permits } = loadHistoric(null);
+  const p8 = permits.get("BLDRPR-2026-90008");      // Landmark Approved, Historic Resubmit
+  assert.equal(D.histPrimary(p8), "hld");
+  assert.equal(D.histTrack(p8)[0], "Revisions Needed");
+  assert.equal(D.histPrimary(permits.get("BLDRPR-2026-90007")), "land");
+  assert.equal(D.histTrack(permits.get("BLDRPR-2026-90007"))[0], "Needs Review");
+  // Needs Review beats In Line beats Revisions Needed beats Approved.
+  const mk = (landStatus, hldStatus) => {
+    const p = D.makePermit("BLDRPR-2026-99002");
+    p.has_land = true; p.land_status = landStatus; p.has_hld = true; p.hist_status = hldStatus; p.has_hist = true;
+    return D.histPrimary(p);
+  };
+  assert.equal(mk("Assigned for Review", "Resubmit"), "land");
+  assert.equal(mk("Resubmit", "Assigned for Review"), "hld");
+  assert.equal(mk("Approved", "Resubmit"), "hld");
+  assert.equal(mk("Resubmit", "Approved"), "land");
+  assert.equal(mk("Not Required", "Approved"), "hld");           // an inactive task never wins
+  assert.equal(mk("Not Required", "Not Required"), null);
+});
+
+test("two tasks: the reviewer filter knows both reviewers", () => {
+  const { permits } = loadHistoric(null);
+  assert.deepEqual(Array.from(D.histReviewersFor(permits.get("BLDRPR-2026-90008"))), ["Lena Landmark", "Hannah Historian"]);
+  assert.deepEqual(Array.from(D.histReviewersFor(permits.get("BLDRPR-2026-90007"))), ["Lena Landmark"]);
 });

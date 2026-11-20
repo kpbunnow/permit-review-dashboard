@@ -15,8 +15,13 @@ function makePermit(recordId){
     zon_status_date: null, zon_comments: "",
     // Historic track: filled only from the Historic report (see
     // mergeHistoricRow). A permit can exist ONLY there.
-    has_hist: false, hist_reviewer: "", hist_status: "",
+    // has_hist = has either task. hist_* is the Local Historic Review task,
+    // land_* the Landmark Review task (they are separate workflow tasks).
+    has_hist: false, has_hld: false, has_land: false,
+    hist_reviewer: "", hist_status: "",
     hist_status_date: null, hist_comments: "",
+    land_reviewer: "", land_status: "",
+    land_status_date: null, land_comments: "",
     hist_district: "", hist_designation: "", hist_tasks: "",
     task: "",
     ready: false,
@@ -27,7 +32,7 @@ function makePermit(recordId){
     // report supplies them; empty otherwise. See CONFIG.ACCELA.
     accela_id1: "", accela_id2: "", accela_id3: "",
     // Which row each track's snapshot currently comes from. See adoptTrack.
-    _plan_rank: null, _zon_rank: null, _hist_rank: null
+    _plan_rank: null, _zon_rank: null, _hist_rank: null, _land_rank: null
   };
 }
 
@@ -244,13 +249,37 @@ function mergeHistoricRow(p, row){
   takeFirst(p, "hist_designation", cellVal(row, C.DESIGNATION));
   takeFirst(p, "hist_tasks", cellVal(row, C.TASKS));
 
-  // Every row in this report is a permit with an active historic task, so
-  // the track exists even before anyone has acted on it (blank status).
-  p.has_hist = true;
-  var status = cellVal(row, C.STATUS);
-  var rawDate = cellVal(row, C.STATUS_DATE);
-  adoptTrack(p, "hist", status, cellVal(row, C.REVIEWER), parseDate(rawDate),
-             cellVal(row, C.COMMENTS), rawDate);
+  // Every row in this report is a permit with an active Landmark and/or
+  // Local Historic review task, so the track exists even before anyone has
+  // acted on it (blank status). Each task is shown when IT HAS DATA (a
+  // reviewer, status or comments): one with data shows alone, both with data
+  // show both. When neither has any data yet, one block stands for "not
+  // started": the Local Historic task if the report lists it as open, else
+  // the Landmark task if that is listed, else (an older export that names no
+  // task) the Local Historic task. In the live report the Landmark columns
+  // are usually empty, so showing a task merely for being open would put a
+  // blank Landmark block on every permit that lists it.
+  var tasksTxt = cellVal(row, C.TASKS);
+  var hldStatus = cellVal(row, C.STATUS), hldRev = cellVal(row, C.REVIEWER);
+  var hldComm = cellVal(row, C.COMMENTS), hldRaw = cellVal(row, C.STATUS_DATE);
+  var landStatus = cellVal(row, C.LAND_STATUS), landRev = cellVal(row, C.LAND_REVIEWER);
+  var landComm = cellVal(row, C.LAND_COMMENTS), landRaw = cellVal(row, C.LAND_STATUS_DATE);
+  var landHas = !!(landStatus || landRev || landComm);
+  var hldHas  = !!(hldStatus || hldRev || hldComm);
+  if (!landHas && !hldHas) {
+    var landListed = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_LANDMARK) >= 0;
+    var hldListed  = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_HISTORIC) >= 0;
+    if (landListed && !hldListed) landHas = true; else hldHas = true;
+  }
+  if (landHas) {
+    p.has_land = true;
+    adoptTrack(p, "land", landStatus, landRev, parseDate(landRaw), landComm, landRaw);
+  }
+  if (hldHas) {
+    p.has_hld = true;
+    adoptTrack(p, "hist", hldStatus, hldRev, parseDate(hldRaw), hldComm, hldRaw);
+  }
+  p.has_hist = p.has_land || p.has_hld;
 
   addContact(p.contacts, cellVal(row, C.CONTRACTOR_NAME),
     fmtPhone(cellVal(row, C.CONTRACTOR_PHONE)), cellVal(row, C.CONTRACTOR_EMAIL));
@@ -290,9 +319,56 @@ function histGroupsFor(p){
   return out;
 }
 
-function histTrack(p){
-  if (!p.has_hist) return [null, null];
+// The two Historic-view tasks, each as [category, sub] ([null, null] when
+// absent or inactive, i.e. Not Required / Withdrawn / Closed).
+function landTrack(p){
+  if (!p.has_land) return [null, null];
+  return categorizeStatus(p.land_status);
+}
+function hldTrack(p){
+  if (!p.has_hld) return [null, null];
   return categorizeStatus(p.hist_status);
+}
+
+// Which task a permit is judged by on the Historic view when BOTH are open:
+// the one that most needs someone's attention. Waiting for a reviewer comes
+// before not yet started, then revisions with the applicant, then anything
+// unrecognised, then finished. A tie goes to Landmark Review. Returns "land",
+// "hld" or null (neither task is active).
+var HIST_PRIORITY = [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE];
+function histPrimary(p){
+  var l = landTrack(p)[0], h = hldTrack(p)[0];
+  if (l === null && h === null) return null;
+  if (l === null) return "hld";
+  if (h === null) return "land";
+  var li = HIST_PRIORITY.indexOf(l), hi = HIST_PRIORITY.indexOf(h);
+  return (hi >= 0 && (li < 0 || hi < li)) ? "hld" : "land";
+}
+
+// The Historic view's category for the permit: that of its primary task.
+function histTrack(p){
+  var which = histPrimary(p);
+  if (which === "land") return landTrack(p);
+  if (which === "hld") return hldTrack(p);
+  return [null, null];
+}
+
+// The primary task's own fields (what the age and the reviewer filter use).
+function histPrimaryFields(p){
+  var which = histPrimary(p);
+  if (which === "land") return { status: p.land_status, date: p.land_status_date, reviewer: p.land_reviewer };
+  if (which === "hld")  return { status: p.hist_status, date: p.hist_status_date, reviewer: p.hist_reviewer };
+  return { status: "", date: null, reviewer: "" };
+}
+
+// Every reviewer on an ACTIVE Historic task (either task), for the filter.
+function histReviewersFor(p){
+  var out = [];
+  if (landTrack(p)[0] !== null && clean(p.land_reviewer)) out.push(clean(p.land_reviewer));
+  if (hldTrack(p)[0] !== null && clean(p.hist_reviewer) && out.indexOf(clean(p.hist_reviewer)) < 0) {
+    out.push(clean(p.hist_reviewer));
+  }
+  return out;
 }
 function permitCategories(p){
   if (p.ready) return [CAT_READY];

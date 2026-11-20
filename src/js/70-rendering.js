@@ -300,10 +300,7 @@ function buildReviewerRoster(plist){
       var zr = clean(p.zon_reviewer);
       if (zr) rs[zr] = true;
     }
-    if (histTrack(p)[0]) {
-      var hr = clean(p.hist_reviewer);
-      if (hr) rs[hr] = true;
-    }
+    histReviewersFor(p).forEach(function(name){ rs[name] = true; });
   }
   return { reviewers: Object.keys(rs).sort() };
 }
@@ -356,6 +353,8 @@ function recordFilterState(p){
   // The Historic task is independent of "Permit Issuance": it is active
   // exactly when its own status says so.
   var hasHistActive = p.has_hist && histCat !== null;
+  var hasLandActive = p.has_land && landTrack(p)[0] !== null;
+  var hasHldActive  = p.has_hld  && hldTrack(p)[0]  !== null;
 
   // Data-attribute values for filtering.
   // For a ready ("Permit Issuance") permit, the track's underlying status is
@@ -388,7 +387,11 @@ function recordFilterState(p){
     histCatFilter: histCat || "", histSubFilter: histSub || "",
     planReviewer: planActive ? clean(p.plan_reviewer) : "",
     zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : "",
-    histReviewer: hasHistActive ? clean(p.hist_reviewer) : "",
+    hasLandActive: hasLandActive, hasHldActive: hasHldActive,
+    // The primary task's reviewer drives the metrics; every active task's
+    // reviewer counts for the reviewer filter.
+    histReviewer: hasHistActive ? clean(histPrimaryFields(p).reviewer) : "",
+    histReviewers: hasHistActive ? histReviewersFor(p) : [],
     histGroups: hasHistActive ? histGroupsFor(p) : []
   };
 }
@@ -417,9 +420,10 @@ function recordAgeState(p){
   // Historic follows the same rule. (The report carries no date for when the
   // historic task became active, so intake is the best start until a
   // reviewer acts; then the status date takes over.)
-  var histDays   = daysBetween(p.hist_status_date, STATE.today);
-  var histSTxt   = p.hist_status_date ? fmtDate(p.hist_status_date) : "";
-  var histWait   = countFromIntake(p.hist_status);
+  var hp         = histPrimaryFields(p);      // the task that most needs attention
+  var histDays   = daysBetween(hp.date, STATE.today);
+  var histSTxt   = hp.date ? fmtDate(hp.date) : "";
+  var histWait   = countFromIntake(hp.status);
   return {
     intakeDays: intakeDays, intakeTxt: intakeTxt,
     planDays: planDays, planSTxt: planSTxt, planWait: planWait,
@@ -499,6 +503,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-hist-rev="' + esc(f.histReviewer) + '"' +
     // Only when there are some, so rows without Historic groups render as before.
     (f.histGroups.length ? ' data-hist-groups="' + esc(f.histGroups.join("|")) + '"' : '') +
+    (f.histReviewers.length ? ' data-hist-revs="' + esc(f.histReviewers.join("|")) + '"' : '') +
     ' data-plan-rev="' + esc(f.planReviewer) + '"' +
     ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
@@ -533,9 +538,16 @@ function renderOneRecord(p){
 
   // No "other review" expander on the Historic block: that button belongs
   // to the Building/Zoning pair.
-  var histBlock = renderTrackBlock(p, "hist", "Historic Review",
-    f.hasHistActive, p.hist_reviewer, p.hist_status, ages.histSTxt, p.hist_comments,
-    f.histCat, f.histSub, "");
+  // The two tasks are separate workflow tasks: each shows when it is open,
+  // with its own label and colour, so a permit with both shows both.
+  var landTr = landTrack(p), hldTr = hldTrack(p);
+  var histBlock =
+    renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_LANDMARK, f.hasLandActive,
+      p.land_reviewer, p.land_status, p.land_status_date ? fmtDate(p.land_status_date) : "",
+      p.land_comments, landTr[0], landTr[1], "", "land") +
+    renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_HISTORIC, f.hasHldActive,
+      p.hist_reviewer, p.hist_status, p.hist_status_date ? fmtDate(p.hist_status_date) : "",
+      p.hist_comments, hldTr[0], hldTr[1], "", "hld");
   // The district / landmark bubbles in the header. Shown on the Historic
   // view only (CSS keys on #list[data-rt]).
   var groupBadges = f.histGroups.map(function(g){
@@ -574,7 +586,7 @@ function renderOneRecord(p){
   );
 }
 
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel){
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, variant){
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
@@ -597,7 +609,7 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   var bday = theme ? (" bday bday-" + theme) : "";
 
   var parts = [
-    '<div class="track t-' + trkType + bday + ' hidden" data-trk="' + trkType +
+    '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + bday + ' hidden" data-trk="' + trkType +
       '" data-label="' + esc(label) + '">',
     '<div class="trk-r">',
       '<span class="trk-h">' + esc(label) + '</span>',
@@ -765,7 +777,7 @@ function buildSearchBlob(p, contacts, designers){
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
-   p.hist_tasks].forEach(function(v){ if (v) parts.push(v); });
+   p.hist_tasks, p.land_reviewer, p.land_status].forEach(function(v){ if (v) parts.push(v); });
   var bucket = function(list){
     for (var i = 0; i < list.length; i++) {
       var c = list[i];

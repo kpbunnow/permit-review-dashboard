@@ -7,7 +7,8 @@
        cell0 permit no.   cell1 address     cell2 district   cell3 landmark designation
        cell4 description  cell5-7 designer (name, phone, email)
        cell8 balance      cell9 open task(s)  cell10 intake date
-       cell15 reviewer    cell16 status       cell17 comments  cell18 status date
+       cell11-14 Landmark Review: reviewer, status, comments, status date
+       cell15 reviewer    cell16 status       cell17 comments  cell18 status date  (Local Historic Review)
        cell19-21 contractor (name, phone, email)   cell22-24 Accela id parts -->
 <Report Name="ActiveLandmarkHistoricReviewPermits" xmlns="ActiveLandmarkHistoricReviewPermits"><PermitTablix><Details_Collection>
 <!-- 1: historic-only permit, nobody has acted yet -->
@@ -22,4 +23,10 @@
 <Details cell0="BLDHVA-2026-90005" cell1="50 5 SAMPLE AVE" cell2="4" cell3="" cell4="Furnace" cell5="" cell6="" cell7="" cell8="0.00" cell9="Local Historic Review" cell10="2026-02-01T00:00:00" cell15="Hannah Historian" cell16="Mystery Status" cell17="" cell18="2026-02-05T00:00:00" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90005" />
 <!-- 6: with a reviewer who has it now -->
 <Details cell0="BLDRPR-2026-90006" cell1="60 6 FAKE BLVD" cell2="" cell3="Adjacent to Landmark" cell4="Porch rail" cell5="" cell6="" cell7="" cell8="0.00" cell9="Local Historic Review" cell10="2026-02-10T00:00:00" cell15="Ira Inspector" cell16="Assigned for Review" cell17="" cell18="2026-02-12T00:00:00" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90006" />
+<!-- 7: Landmark Review has data, Local Historic Review does not: shows the Landmark task alone -->
+<Details cell0="BLDRPR-2026-90007" cell1="70 7 DEMO CT" cell2="1" cell3="Landmark" cell4="Chimney repair" cell5="" cell6="" cell7="" cell8="0.00" cell9="Landmark Review" cell10="2026-02-15T00:00:00" cell11="Lena Landmark" cell12="Assigned for Review" cell13="" cell14="2026-03-05T00:00:00" cell15=" " cell16="" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90007" />
+<!-- 8: BOTH tasks have data: shows both, told apart. Landmark approved, Historic wants a resubmit -->
+<Details cell0="BLDRPR-2026-90008" cell1="80 8 SAMPLE AVE" cell2="2" cell3="Landmark" cell4="Window repair" cell5="" cell6="" cell7="" cell8="0.00" cell9="Landmark Review, Local Historic Review" cell10="2026-02-18T00:00:00" cell11="Lena Landmark" cell12="Approved" cell13="Landmark review is complete." cell14="2026-03-04T00:00:00" cell15="Hannah Historian" cell16="Resubmit" cell17="Use wood windows." cell18="2026-03-06T00:00:00" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90008" />
+<!-- 9: both tasks listed as open, neither has data: ONE "not started" block (the Local Historic one) -->
+<Details cell0="BLDRPR-2026-90009" cell1="90 9 FAKE BLVD" cell2="3" cell3="" cell4="Deck" cell5="" cell6="" cell7="" cell8="0.00" cell9="Landmark Review, Local Historic Review" cell10="2026-02-19T00:00:00" cell15=" " cell16="" cell19="" cell20="" cell21="" cell22="26PER" cell23="00000" cell24="90009" />
 </Details_Collection></PermitTablix></Report>
