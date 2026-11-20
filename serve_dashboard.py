@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.20"
+VERSION = "5.21"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -117,7 +117,7 @@ SSRS_URL = (
 # cannot be fetched the rest of the dashboard still works.
 HISTORIC_URL = (
     "https://entreports.cityofmadison.com/ReportServer"
-    "?/Prod/Local/Building+Inspection/Permits/Active+Landmark+Historic+Review+Permits"
+    "?/Prod/Local/Building+Inspection/Permits/ActiveLandmarkHistoricReviewPermits"
     "&rs:Format=XML&rs:Command=Render"
 )
 

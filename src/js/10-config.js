@@ -17,7 +17,7 @@ var CONFIG = {
   // must match HISTORIC_URL near the top of serve_dashboard.py. If this
   // report cannot be loaded, the other views still work.
   HISTORIC_PROXY_URL: "/historic.xml",
-  HISTORIC_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Active+Landmark+Historic+Review+Permits&rs:Format=XML&rs:Command=Render",
+  HISTORIC_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/ActiveLandmarkHistoricReviewPermits&rs:Format=XML&rs:Command=Render",
 
   // What the Historic report's columns mean. That report names its columns
   // by position (cell0, cell1, ...), not by what they hold, so this table is
@@ -44,8 +44,19 @@ var CONFIG = {
       { label: "Landmark",             field: "designation", match: "landmark" },
       { label: "Adjacent to Landmark", field: "designation", match: "adjacent to landmark" }
     ],
-    NAMESPACE: "Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits",
-    REPORT_NAME: "Active Landmark Historic Review Permits",
+    // The report's XML names itself (and its namespace) after the report. It
+    // was renamed when the report moved, so BOTH spellings are accepted: the
+    // current one first, then the old one with SSRS's "_x0020_" for spaces.
+    NAMESPACES: ["ActiveLandmarkHistoricReviewPermits",
+                 "Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits"],
+    REPORT_NAMES: ["ActiveLandmarkHistoricReviewPermits",
+                   "Active Landmark Historic Review Permits"],
+    // The district column now holds a number, not a name. (It used to read
+    // like "2 Third Lake Ridge Local Historic District"; that still works.)
+    DISTRICT_CODES: {
+      "1": "Mansion Hill", "2": "Third Lake Ridge", "3": "University Heights",
+      "4": "Marquette Bungalows", "5": "First Settlement"
+    },
     COLUMNS: {
       RECORD_ID: "cell0", ADDRESS: "cell1", DISTRICT: "cell2", DESIGNATION: "cell3",
       DESCRIPTION: "cell4",
