@@ -53,6 +53,9 @@ var CONFIG = {
                    "Active Landmark Historic Review Permits"],
     // The district column now holds a number, not a name. (It used to read
     // like "2 Third Lake Ridge Local Historic District"; that still works.)
+    // Task names as they appear in the report's open-tasks column (TASKS).
+    TASK_LANDMARK: "Landmark Review",
+    TASK_HISTORIC: "Local Historic Review",
     DISTRICT_CODES: {
       "1": "Mansion Hill", "2": "Third Lake Ridge", "3": "University Heights",
       "4": "Marquette Bungalows", "5": "First Settlement"
@@ -62,6 +65,11 @@ var CONFIG = {
       DESCRIPTION: "cell4",
       DESIGNER_NAME: "cell5", DESIGNER_PHONE: "cell6", DESIGNER_EMAIL: "cell7",
       BALANCE: "cell8", TASKS: "cell9", INTAKE_DATE: "cell10",
+      // The report carries TWO review tasks side by side: Landmark Review
+      // (cell11-14) and Local Historic Review (cell15-18). A permit may have
+      // either or both active; REVIEWER/STATUS/... below are the Local
+      // Historic Review ones, LAND_* the Landmark Review ones.
+      LAND_REVIEWER: "cell11", LAND_STATUS: "cell12", LAND_COMMENTS: "cell13", LAND_STATUS_DATE: "cell14",
       REVIEWER: "cell15", STATUS: "cell16", COMMENTS: "cell17", STATUS_DATE: "cell18",
       CONTRACTOR_NAME: "cell19", CONTRACTOR_PHONE: "cell20", CONTRACTOR_EMAIL: "cell21",
       ACCELA_ID1: "cell22", ACCELA_ID2: "cell23", ACCELA_ID3: "cell24"

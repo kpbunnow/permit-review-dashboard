@@ -267,8 +267,8 @@ async function main() {
       const labels = await p.locator('.seg-opt span').allInnerTexts();
       assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
-      // 5 active historic permits (the Not Required one is inactive).
-      await count(p, 5);
+      // 8 active historic permits (the Not Required one is inactive).
+      await count(p, 8);
       const text = await p.locator('.rec:not(.hidden)').allInnerTexts();
       assert.ok(text.some(t => /BLDRPR-2026-90001/.test(t) && /Third Lake Ridge/.test(t)));
       // A permit that is in both reports shows its Historic review here.
@@ -279,27 +279,40 @@ async function main() {
       assert.doesNotMatch(text.join(" "), /Task:/);      // the Task line is gone
       const groupPills = await p.locator('#histGroupList .revpill span').allInnerTexts();
       assert.deepEqual(groupPills, ["Marquette Bungalows", "Third Lake Ridge", "First Settlement", "Mansion Hill", "University Heights", "Landmark", "Adjacent to Landmark"]);
-      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await count(p, 1);        // TEST-2026-0002
-      await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click(); await count(p, 2);   // either group
+      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await count(p, 3);        // TEST-2026-0002, -90007, -90008
+      await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click(); await count(p, 4);   // either group
       await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click();
-      await count(p, 5);
+      await count(p, 8);
       // The group row and bubbles belong to this view only.
       await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
       assert.equal(await p.locator('#histGroupList').isVisible(), false);
       assert.equal(await p.locator('.rec:not(.hidden) .badge.hist-grp').first().isVisible(), false);
-      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 5);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // The reviewer filter lists the Historic reviewers, and narrows the list.
       await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
-      await count(p, 3);      // her three active ones; the Not Required one is inactive
+      await count(p, 4);      // her four active ones; the Not Required one is inactive
       // Reset goes back to the Building tab (as for every view); return to Historic.
       await p.locator('#clear').click(); await count(p, 4);
-      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 5);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // Status cards work on this view; Approved is labelled plainly.
       assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Approved$/);
-      await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 1);
+      await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 2);      // TEST-2026-0002 and -90008 (its Historic task wants a resubmit)
       // The other views never show a Historic-only permit.
       await p.locator('#clear').click(); await count(p, 4);
       assert.doesNotMatch(await p.locator('#list').innerText(), /BLDRPR-2026-90001/);
+      // Two tasks: Landmark Review and Local Historic Review, told apart by label.
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      const rec8 = p.locator('.rec', { hasText: 'BLDRPR-2026-90008' });
+      const labels8 = await rec8.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts();
+      assert.deepEqual(labels8, ["Landmark Review", "Local Historic Review"]);      // both have data: both show
+      const rec7 = p.locator('.rec', { hasText: 'BLDRPR-2026-90007' });
+      assert.deepEqual(await rec7.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts(), ["Landmark Review"]);   // only Landmark has data
+      const rec9 = p.locator('.rec', { hasText: 'BLDRPR-2026-90009' });
+      assert.deepEqual(await rec9.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts(), ["Local Historic Review"]);   // neither: one block
+      // A reviewer on either task finds the permit.
+      await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);   // -90007 and -90008
+      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // Header line names what was set aside.
       const health = await p.locator('#dataHealth').innerText();
       assert.match(health, /1 inactive-only permits excluded from active views \(BLDRPR-2026-90004\)/);

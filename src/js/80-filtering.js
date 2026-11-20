@@ -73,7 +73,10 @@ function apply(opts){
       if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
     }
     if (ok && anyRevChecked) {
-      if (!trackRev || revs.indexOf(trackRev) < 0) ok = false;
+      // On the Historic view a permit can have two open tasks with two
+      // reviewers; it matches if either one is selected.
+      var theirs = (activeTrack === "hist" ? (r.getAttribute("data-hist-revs") || trackRev) : trackRev).split("|");
+      if (!theirs.some(function(n){ return n && revs.indexOf(n) >= 0; })) ok = false;
     }
 
     // Everything except the category test has now been applied.
@@ -135,14 +138,15 @@ function layoutTracks(rt){
   recs.forEach(function(r){
     var plan = r.querySelector(".t-plan");
     var zon  = r.querySelector(".t-zon");
-    var hist = r.querySelector(".t-hist");
+    var hists = Array.prototype.slice.call(r.querySelectorAll(".t-hist"));   // one per open task
     var primary, alt;
     if (rt === "plan")      { primary = plan; alt = zon; }
-    else if (rt === "hist") { primary = hist; alt = null; }   // no expander
+    else if (rt === "hist") { primary = hists[0] || null; alt = null; }   // no expander
     else                    { primary = zon;  alt = plan; }
-    [plan, zon, hist].forEach(function(t){
+    [plan, zon].concat(hists).forEach(function(t){
       if (t) { t.classList.add("hidden"); t.classList.remove("is-alt"); }
     });
+    if (rt === "hist") hists.forEach(function(t){ t.classList.remove("hidden"); });
     if (primary) primary.classList.remove("hidden");
     if (alt) alt.classList.add("is-alt");
     // Collapse the other review and reset its expander whenever the view

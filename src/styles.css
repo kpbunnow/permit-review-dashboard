@@ -530,6 +530,9 @@
   .kv-none { color:var(--muted); font-style:italic; }
   .kv { display:inline; }
   .kv b { color:var(--muted); font-weight:500; }
+  /* The two Historic tasks, told apart at a glance by the left edge. */
+  .track.t-hist-land { border-left:4px solid var(--accent); }
+  .track.t-hist-hld  { border-left:4px solid var(--success); }
   .trk-c {
     margin-top:7px; font-size:13px; color:var(--body);
     line-height:1.5; padding:8px 10px;

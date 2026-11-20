@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.22
+
+- **The Historic view shows both review tasks.** The report carries two
+  separate tasks, Landmark Review and Local Historic Review, each with its own
+  reviewer, status, comments and date. A task is shown when it has data; if
+  both do, both are shown, one under the other, labelled and edged in
+  different colours (blue for Landmark, green for Local Historic). Until
+  either has data, one "not started" block stands for the permit: the Local
+  Historic task if the report lists it as open, otherwise the Landmark task.
+  (Before this the dashboard read only the Local Historic columns and ignored
+  the Landmark ones.)
+- **When both tasks are open, the permit is judged by the one that needs
+  attention most** for the status cards, the age colour and the Metrics panel:
+  Needs Review, then In Line, then Revisions Needed, then Approved. A task
+  that is Not Required never counts.
+- **The reviewer filter finds a permit by either task's reviewer.**
+
 ## 5.21
 
 - **The Historic report has moved.** It is now
