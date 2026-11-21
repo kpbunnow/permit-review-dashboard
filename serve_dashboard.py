@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.27"
+VERSION = "5.28"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -140,6 +140,16 @@ SSRS_TIMEOUT = 120
 # Historic report (see HISTORIC_URL).
 PROXY_PATH = "/ssrs.xml"
 HISTORIC_PROXY_PATH = "/historic.xml"
+
+# Each report endpoint and the NAME of the function that fetches it. The name
+# is looked up when a request arrives (not bound here), so a test that
+# replaces fetch_ssrs_xml still takes effect. A new report for a new view is
+# one line here plus its URL, cache and fetch function (see "ADDING A REPORT"
+# in src/js/55-historic.js).
+REPORT_ENDPOINTS = {
+    PROXY_PATH: "fetch_ssrs_xml",
+    HISTORIC_PROXY_PATH: "fetch_historic_xml",
+}
 
 # Short server-side cache for the SSRS response. When several staff click
 # Refresh within a few seconds of each other, we serve them all from one
@@ -548,10 +558,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if not self._host_allowed():
             return
         path = self.path.split("?", 1)[0]
-        if path == PROXY_PATH:
-            self._serve_proxy(fetch_ssrs_xml)
-        elif path == HISTORIC_PROXY_PATH:
-            self._serve_proxy(fetch_historic_xml)
+        if path in REPORT_ENDPOINTS:
+            self._serve_proxy(globals()[REPORT_ENDPOINTS[path]])
         elif path in ("/", "", "/" + DASHBOARD_FILENAME):
             self._serve_dashboard()
         elif path == "/health":
@@ -572,8 +580,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if not self._host_allowed():
             return
         path = self.path.split("?", 1)[0]
-        if path in (PROXY_PATH, HISTORIC_PROXY_PATH, "/", "", "/" + DASHBOARD_FILENAME,
-                    "/health", "/version", "/ping"):
+        if path in REPORT_ENDPOINTS or path in ("/", "", "/" + DASHBOARD_FILENAME,
+                                                "/health", "/version", "/ping"):
             self.send_response(200)
             self.end_headers()
         else:

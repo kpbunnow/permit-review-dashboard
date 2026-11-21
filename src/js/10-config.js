@@ -497,8 +497,17 @@ var EMAIL_TEMPLATES = [
   }
 ];
 
-// Which templates a Review Type offers: the Historic view only the Historic
-// one, every other view the rest.
-function templateScope(t){ return t.scope === "hist" ? "hist" : "main"; }
-function templateScopeFor(rt){ return rt === "hist" ? "hist" : "main"; }
+// Which templates a Review Type offers: a template's `scope` matches a view's
+// REVIEW_TYPES `templateScope` (templateScopeFor); no scope means "main",
+// the templates every ordinary view shares.
+function templateScope(t){ return t.scope || "main"; }
+
+// A scoped template is only built into the records it can apply to.
+var TEMPLATE_SCOPE_APPLIES = {
+  hist: function(p){ return p.has_hist; }
+};
+function templateOfferedFor(t, p){
+  var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];
+  return test ? !!test(p) : true;
+}
 
