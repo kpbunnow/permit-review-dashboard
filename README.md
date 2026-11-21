@@ -2,7 +2,8 @@
 
 A searchable, filterable view of every permit in active plan review for
 City of Madison Building Inspection, built from the SSRS
-`Permit_Active_Workflow` report.
+`Permit_Active_Workflow` report, with a Historic view built from the
+`ActiveLandmarkHistoricReviewPermits` report.
 
 Each staff member runs their own copy on their own Windows PC. A small
 Python program listens on `http://localhost:8765/`, fetches the report with
@@ -12,14 +13,17 @@ shared server.
 
 ```
 Browser ──► http://localhost:8765/          Permit_Review_Dashboard.html
-Browser ──► http://localhost:8765/ssrs.xml  ──► serve_dashboard.py ──► PowerShell ──► SSRS (XML)
+Browser ──► http://localhost:8765/ssrs.xml      ──► serve_dashboard.py ──► PowerShell ──► SSRS (XML)
+Browser ──► http://localhost:8765/historic.xml  ──► (same, the Historic report)
 ```
 
 ## For staff: install and use
 
-See **[INSTALL_SERVICE.md](INSTALL_SERVICE.md)**. Short version: install
-Python 3.14+ with "Add Python to PATH" ticked, unzip the release into a
-folder, double-click `Start_Dashboard.bat`, leave the black window open.
+Staff install once with `Install_Dashboard.bat` from the update folder and
+then open the dashboard from its desktop shortcut, like any other program;
+it updates itself. See **[docs/DESKTOP_APP.md](docs/DESKTOP_APP.md)** (for
+whoever publishes releases) and **[INSTALL_SERVICE.md](INSTALL_SERVICE.md)**
+(the older console launcher, `Start_Dashboard.bat`, which still works).
 
 ## For developers
 

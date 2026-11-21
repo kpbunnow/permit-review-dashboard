@@ -12,12 +12,17 @@ Two runtime pieces, both deliberately dependency-free:
   `127.0.0.1:8765`. Serves the dashboard HTML and proxies `/ssrs.xml` to the
   SSRS report, fetching it via PowerShell `Invoke-WebRequest
   -UseDefaultCredentials` (Windows-integrated auth, which `urllib` can't do).
-- `Permit_Review_Dashboard.html` — a single self-contained file (~4,400
+- `Permit_Review_Dashboard.html` — a single self-contained file (~5,700
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
   from `src/`** (see below); edit the sources, never this file.
 
-Staff run their own copy on their own Windows PC via `Start_Dashboard.bat`.
+Staff run their own copy on their own Windows PC, opened from a desktop
+shortcut (the desktop app: `Permit_Dashboard.pyw` / `launch_app.py`, which
+updates itself from a shared folder; see `docs/DESKTOP_APP.md`).
+`Start_Dashboard.bat` is the older console launcher and still works.
+The dashboard reads two SSRS reports: the main active-workflow report and
+the Historic report (proxied at `/ssrs.xml` and `/historic.xml`).
 There is no shared server, and staff need no build step: they receive the
 built HTML. (Developers rebuild it from `src/`; see Hard rule 4.)
 
@@ -148,7 +153,7 @@ must say what to *do*, not just what failed (see `_hint_for_code`).
 
 **JavaScript** (inside the HTML): match existing style — `var`, `function`
 declarations, no ES modules, no classes, no arrow functions, no
-`let`/`const`/template literals (the existing ~3,300 lines use none of
+`let`/`const`/template literals (the existing ~4,600 lines use none of
 these; stay consistent; `tests/test_repo_invariants.py` enforces it). Section banners look like
 `// ====` lines; keep new code in the right section. All user-configurable
 values live in the `CONFIG` object near the top of the script. Escape
@@ -248,6 +253,7 @@ not add `if (rt === ...)` branches elsewhere.
 - Do not reformat unrelated code. The HTML is large; whitespace-only diffs
   make review impossible.
 
-## Good first tasks
+## Planned work
 
-See `docs/BACKLOG.md`.
+See `docs/ROADMAP.md` (what is planned and why) and `docs/BACKLOG.md`
+(older items and decisions).
