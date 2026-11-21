@@ -17,20 +17,14 @@ a view" in `AGENTS.md`.
 | `Install\Check_Update_Folder.bat` (catches the 5.19 mistake) and `tools/make_update_package.py` | 5.26 |
 | `--diagnose` checks the Historic report; server-side report failures named | 5.27 |
 | One table defines the views (`REVIEW_TYPES`); Historic code in its own file; server report table (`REPORT_ENDPOINTS`) | 5.28 |
+| The report server's own reason shown when a report fails (tested with the real fetch script on the Windows CI runner) | 5.29 |
 
 ## Next
 
-1. **Show the report server's real reason when a report fails.** Today the
-   header says "(HTTP 500)"; finding "rsProcessingAborted" took a manual test
-   in Edge. The PowerShell fetch would read the error page's text on failure
-   only (the success path untouched), and the dashboard would show its first
-   meaningful line. This touches the fetch, which cannot run outside Windows,
-   so it ships with a test that runs on the Windows CI runner against a local
-   server returning a 500 page. Size: M.
-2. **Historic metrics per task.** The metrics panel credits a permit with both
+1. **Historic metrics per task.** The metrics panel credits a permit with both
    tasks open to the reviewer of the more urgent one; the reviewer filter
    already counts both. Make the panel match. Size: S.
-3. **"New version waiting" notice.** Opening the shortcut while an older copy
+2. **"New version waiting" notice.** Opening the shortcut while an older copy
    is still running opens a window onto the old version, with no sign that
    an update is waiting. The launcher can compare versions and say "Close
    all dashboard windows to finish updating to X". Size: M.
