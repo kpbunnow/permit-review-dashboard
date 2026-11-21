@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.26"
+VERSION = "5.27"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -774,27 +774,52 @@ def _diagnostic_powershell():
         return False
 
 
-def _diagnostic_ssrs():
-    """Use normal integrated authentication, retaining no report or error text."""
+# The XML root each report starts with ({namespace}Report). The Historic
+# report was renamed once, so both of its spellings are accepted.
+_MAIN_REPORT_ROOTS = ("{Permit_Active_Workflow}Report",)
+_HISTORIC_REPORT_ROOTS = ("{ActiveLandmarkHistoricReviewPermits}Report",
+                          "{Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits}Report")
+
+
+def _diagnostic_report(fetch, roots, label):
+    """Fetch one report with integrated authentication and say whether it was
+    recognized, retaining no report or error text (support output must not
+    carry report data, URLs or raw errors)."""
     try:
-        data = _run_powershell_fetch()
+        data = fetch()
         parser = ET.XMLPullParser(events=("start",))
         parser.feed(data[:8192])
         for _event, root in parser.read_events():
-            if root.tag == "{Permit_Active_Workflow}Report":
-                return "pass", "The active workflow report was reached and recognized."
+            if root.tag in roots:
+                return "pass", "The %s was reached and recognized." % label
             break
-        return "fail", "The response was not recognized as the active workflow report. Download it from the report portal to check its format."
+        return "fail", "The response was not recognized as the %s. Download it from the report portal to check its format." % label
     except SSRSError as exc:
         messages = {
             401: "Windows authentication was refused. Confirm this account can open the report in the portal.",
             403: "Report access was refused. Ask the report administrator to check your access.",
             404: "The report was not found. Ask the dashboard maintainer to check the configured report address.",
+            # What the Historic report did in November 2026 (rsProcessingAborted):
+            # the server was reached and the report itself failed to run.
+            500: "The report server could not run the %s (a problem inside the report or its database). "
+                 "Open it in the report portal to confirm, and ask the report's owner to check it." % label,
             504: "The report request timed out. Check city network or VPN access and retry later.",
         }
         return "fail", messages.get(exc.http_code, "The report could not be retrieved. Check city network or VPN access and try the report portal.")
     except Exception:  # report/parser/OS details must not enter support output
         return "fail", "The report check could not complete. Ask the dashboard maintainer for help."
+
+
+def _diagnostic_ssrs():
+    """The main (active workflow) report."""
+    return _diagnostic_report(lambda: _run_powershell_fetch(), _MAIN_REPORT_ROOTS,
+                              "active workflow report")
+
+
+def _diagnostic_historic():
+    """The Historic report (only the Historic view depends on it)."""
+    return _diagnostic_report(lambda: _run_powershell_fetch(HISTORIC_URL), _HISTORIC_REPORT_ROOTS,
+                              "Historic report")
 
 
 def collect_diagnostics(skip_ssrs=False):
@@ -830,9 +855,12 @@ def collect_diagnostics(skip_ssrs=False):
         "The running dashboard matches this release." if version else "The running release could not be verified. Restart the dashboard from this release folder and rerun.")
     if skip_ssrs or not windows or not powershell:
         add("ssrs", "skipped", "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access.")
+        add("ssrs_historic", "skipped", "The Historic report was not checked, for the same reason.")
     else:
         status, message = _diagnostic_ssrs()
         add("ssrs", status, message)
+        status, message = _diagnostic_historic()
+        add("ssrs_historic", status, message)
     statuses = {item["status"] for item in checks}
     result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
     return {"schema_version": 1, "dashboard_version": VERSION,

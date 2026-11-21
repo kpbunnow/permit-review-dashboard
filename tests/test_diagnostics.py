@@ -26,20 +26,30 @@ class DiagnosticTests(unittest.TestCase):
         stack.enter_context(mock.patch.object(sd.os.path, "isfile", return_value=True))
         stack.enter_context(mock.patch.object(sd, "_diagnostic_powershell", return_value=True))
         stack.enter_context(mock.patch.object(sd, "_diagnostic_local_probe", return_value=True))
-        upstream = stack.enter_context(mock.patch.object(sd, "_run_powershell_fetch",
-            return_value=b'<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="PRIVATE-123" Prof_Email="secret@example.com"/></Report>', **overrides))
+        # Each report answers with its own root, as the real ones do.
+        def fake_fetch(url=None):
+            if url == sd.HISTORIC_URL:
+                return (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits">'
+                        b'<Details cell0="PRIVATE-456" cell21="hist-secret@example.com"/></Report>')
+            return b'<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="PRIVATE-123" Prof_Email="secret@example.com"/></Report>'
+        if not overrides:
+            overrides = {"side_effect": fake_fetch}
+        upstream = stack.enter_context(mock.patch.object(sd, "_run_powershell_fetch", **overrides))
         return upstream
 
     def test_success_has_only_allowlisted_results_not_report_values(self):
         upstream = self.windows_checks()
         report = sd.collect_diagnostics()
         self.assertEqual(report["result"], "pass")
-        self.assertEqual(len(report["checks"]), 7)
+        # 8 checks since 5.27: the Historic report is checked too.
+        self.assertEqual(len(report["checks"]), 8)
+        self.assertEqual(report["checks"][-1]["check"], "ssrs_historic")
         self.assertTrue(all(c["status"] == "pass" for c in report["checks"]))
         text = json.dumps(report)
-        for secret in ("PRIVATE-123", "secret@example.com", sd.SSRS_URL, "RECORD_ID"):
+        for secret in ("PRIVATE-123", "secret@example.com", sd.SSRS_URL, "RECORD_ID",
+                       "PRIVATE-456", "hist-secret@example.com", sd.HISTORIC_URL, "cell0"):
             self.assertNotIn(secret, text)
-        upstream.assert_called_once_with()
+        self.assertEqual(upstream.call_args_list, [mock.call(), mock.call(sd.HISTORIC_URL)])
 
     def test_skip_is_incomplete_and_never_fetches(self):
         upstream = self.windows_checks()
@@ -73,6 +83,7 @@ class DiagnosticTests(unittest.TestCase):
         with mock.patch.object(sd, "_diagnostic_powershell", return_value=False):
             report = sd.collect_diagnostics()
         self.assertEqual(report["result"], "fail")
+        self.assertEqual(report["checks"][-2]["status"], "skipped")
         self.assertEqual(report["checks"][-1]["status"], "skipped")
         upstream.assert_not_called()
 
@@ -90,8 +101,8 @@ class DiagnosticTests(unittest.TestCase):
         with mock.patch.object(sd, '_diagnostic_local_probe', side_effect=[True, False]):
             report = sd.collect_diagnostics()
         self.assertEqual(report['result'], 'fail')
-        self.assertEqual(report['checks'][-2]['check'], 'local_version')
-        self.assertEqual(report['checks'][-2]['status'], 'fail')
+        by_name = {c['check']: c for c in report['checks']}
+        self.assertEqual(by_name['local_version']['status'], 'fail')
 
     def test_invalid_cli_combinations_do_not_start_server(self):
         for flags in (['--skip-ssrs'], ['--diagnostics-output', 'unused.json'],
@@ -181,6 +192,52 @@ class LocalDiagnosticTests(unittest.TestCase):
             server.server_close()
             thread.join()
         self.assertEqual(paths, ['/health', '/version'])
+
+
+class HistoricDiagnosticTests(unittest.TestCase):
+    """The Historic report has its own check (5.27)."""
+
+    def test_both_spellings_of_the_historic_report_are_recognized(self):
+        for root in (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits"/>',
+                     b'<Report xmlns="Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits"/>'):
+            with mock.patch.object(sd, "_run_powershell_fetch", return_value=root) as fetch:
+                self.assertEqual(sd._diagnostic_historic()[0], "pass")
+            fetch.assert_called_once_with(sd.HISTORIC_URL)
+
+    def test_the_main_report_is_not_mistaken_for_the_historic_one(self):
+        with mock.patch.object(sd, "_run_powershell_fetch",
+                               return_value=b'<Report xmlns="Permit_Active_Workflow"/>'):
+            status, message = sd._diagnostic_historic()
+        self.assertEqual(status, "fail")
+        self.assertIn("Historic report", message)
+
+    def test_a_server_side_report_failure_says_so_without_echoing_it(self):
+        err = sd.SSRSError(500, "rsProcessingAborted PRIVATE-SQL dataset ActiveReviewPermits https://private.invalid")
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=err):
+            status, message = sd._diagnostic_historic()
+        self.assertEqual(status, "fail")
+        self.assertIn("could not run the Historic report", message)
+        self.assertIn("report's owner", message)
+        for leak in ("PRIVATE", "rsProcessingAborted", "https://"):
+            self.assertNotIn(leak, message)
+
+    def test_only_the_historic_failing_fails_the_report_and_names_it(self):
+        def fetch(url=None):
+            if url == sd.HISTORIC_URL:
+                raise sd.SSRSError(500, "x")
+            return b'<Report xmlns="Permit_Active_Workflow"/>'
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
+            stack.enter_context(mock.patch.object(sd.sys, "version_info", (3, 14, 0)))
+            stack.enter_context(mock.patch.object(sd.os.path, "isfile", return_value=True))
+            stack.enter_context(mock.patch.object(sd, "_diagnostic_powershell", return_value=True))
+            stack.enter_context(mock.patch.object(sd, "_diagnostic_local_probe", return_value=True))
+            stack.enter_context(mock.patch.object(sd, "_run_powershell_fetch", side_effect=fetch))
+            report = sd.collect_diagnostics()
+        by_name = {c["check"]: c for c in report["checks"]}
+        self.assertEqual(by_name["ssrs"]["status"], "pass")
+        self.assertEqual(by_name["ssrs_historic"]["status"], "fail")
+        self.assertEqual(report["result"], "fail")
 
 
 if __name__ == '__main__':

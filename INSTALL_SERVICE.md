@@ -336,18 +336,21 @@ python serve_dashboard.py --diagnose --diagnostics-output support.json
 ```
 
 This checks the Python requirement, Windows, dashboard file, PowerShell 5.1+,
-local server health/version, and authenticated access to the configured SSRS
-report. Run it as the normal staff account on the City network or VPN. The
-SSRS step uses the same Windows credentials and fetch as the dashboard, can
-take up to 150 seconds, and checks report-root recognition rather than full
-data correctness. It does not contact Accela or Outlook or send any messages.
+local server health/version, and authenticated access to both configured SSRS
+reports: the main report (check `ssrs`) and, since 5.27, the Historic report
+(check `ssrs_historic`; only the Historic view depends on it). Run it as the
+normal staff account on the City network or VPN. Each SSRS step uses the same
+Windows credentials and fetch as the dashboard, can take up to 150 seconds, and
+checks report-root recognition rather than full data correctness. A report the
+server reaches but cannot run (HTTP 500, as the Historic report did in November
+2026) is reported as a problem for the report's owner. It does not contact Accela or Outlook or send any messages.
 
 The JSON report includes check results, versions and fixed guidance. It excludes
 permit data, response bodies, credentials, account/device names, machine paths,
 connection addresses and raw errors. Nothing is uploaded. The optional output
 file is created only if that filename does not already exist; choose a new
 filename for another run. Omitting `--diagnostics-output` prints to the terminal
-only. Add `--skip-ssrs` for an offline/local check; SSRS is then marked skipped.
+only. Add `--skip-ssrs` for an offline/local check; both SSRS checks are then marked skipped.
 Running from another folder also works when you provide the script's path.
 
 Exit status: 0 = every check passed; 1 = a check failed; 2 = checks incomplete
