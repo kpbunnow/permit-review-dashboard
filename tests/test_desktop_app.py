@@ -979,13 +979,13 @@ class ActiveReleaseSafetyTests(Base):
         self.install_local('5.33')
         source = os.path.join(self.tmp, 'src-5.33')
         installed = os.path.join(self.root, 'versions', '5.33', 'Permit_Review_Dashboard.html')
-        original = read_file(installed)
+        original = read_file(installed, encoding="utf-8")
         with open(os.path.join(source, 'Permit_Review_Dashboard.html'), 'w') as fh:
             fh.write('changed code without a version bump')
         with la.FileLease(self.root, 'version-5.33'):
             with self.assertRaises(ValueError):
                 la.install_version(source, self.root, '5.33')
-        self.assertEqual(read_file(installed), original)
+        self.assertEqual(read_file(installed, encoding="utf-8"), original)
 
     def test_bootstrap_skips_damaged_current_release(self):
         self.install_local('5.33')
