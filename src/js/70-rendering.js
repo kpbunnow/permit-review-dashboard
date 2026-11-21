@@ -27,11 +27,14 @@ function restoreFilterState(state){
 function renderAll(data){
   STATE.permits = Array.from(data.permits.values());
   STATE.historic = data.historic || null;
+  STATE.reports = data.reports || {};
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
   _fitCache = {};               // new rows: column widths must be measured again
 
-  var genTime = new Date().toLocaleString("en-US", {
+  var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
+  var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
+  var genTime = loadedAt.toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", hour12: true,
     timeZone: "America/Chicago"

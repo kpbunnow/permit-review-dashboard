@@ -53,6 +53,7 @@ function apply(opts){
   var anyRevChecked = revs.length > 0;
   var rt = reviewType();
   var view = reviewTypeDef(rt);
+  document.getElementById("viewReportStatus").textContent = reportStatusText(view.report, (STATE.reports || {})[view.report]);
   var activeTrack = view.track;
   // District / landmark groups: a permit matches if it is in ANY selected
   // group. Only on a view with groupFilter, which also shows the pills and
@@ -119,7 +120,7 @@ function apply(opts){
   empty.classList.toggle("hidden", shown !== 0);
   var histDown = reportDownNotice(view.report);
   document.getElementById("emptyStateText").textContent = histDown
-    ? histDown + "."
+    ? histDown + (/\.$/.test(histDown) ? "" : ".")
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No permits match this review type and your filters. Reset filters or select another review type.";

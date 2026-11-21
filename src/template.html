@@ -25,6 +25,7 @@
           <strong>Download today's report.</strong>
           <a id="openReportLink" class="steplink" href="#" target="_blank" rel="noopener noreferrer">
             Open the permit report &#x2197;</a>
+          <a id="openHistoricReportLink" href="#" target="_blank" rel="noopener noreferrer">Open the Historic report &#x2197;</a>
           <div class="stepnote">Opens in a new tab and downloads an XML file
             (your browser may put it straight in Downloads).</div>
         </li>
@@ -35,7 +36,7 @@
             <span class="dz-icon" aria-hidden="true">&#x21e9;</span>
             <span class="dz-text">Drop the downloaded file here, or
               <span class="dz-link">choose a file</span></span>
-            <input id="fileInput" type="file" accept=".xml,text/xml,application/xml" hidden>
+            <input id="fileInput" type="file" accept=".xml,text/xml,application/xml" multiple hidden>
           </div>
         </li>
       </ol>
@@ -77,6 +78,7 @@
         <span aria-hidden="true">&#x1F4CA;</span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
+      <button id="manualLoadBtn" class="hdr-btn" type="button">Load XML reports</button>
       <button id="saveFiltersBtn" class="hdr-btn" type="button"
         aria-pressed="false"
         title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
@@ -113,6 +115,7 @@
 
 <main id="main-content">
   <p id="dataHealth" class="meta" role="status"></p>
+  <p id="viewReportStatus" class="meta" role="status" aria-live="polite"></p>
   <p id="loadNotice" class="load-notice hidden" role="status"></p>
   <details id="loadFailure" class="hidden">
     <summary>Load error and recovery</summary>

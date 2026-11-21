@@ -218,8 +218,7 @@ not add `if (rt === ...)` branches elsewhere.
   example).
 - **Data from another report**: follow "ADDING A REPORT" at the top of
   `55-historic.js` (server: `REPORT_ENDPOINTS` plus a URL, cache, fetch
-  function, URL-sync test and `--diagnose` check; page: a fetch that never
-  rejects, a parser that refuses the wrong report, a merge).
+  function, URL-sync test and `--diagnose` check; page: a descriptor in `REPORT_SOURCES` with URL, root matcher, parser and merge adapter).
 - Tests: `tests/js/review-types.test.js` checks every entry is complete; add a
   browser scenario in `tools/browser_smoke.cjs` and synthetic fixture data.
 - Never rename a shipped view `id`: saved filters store it.
