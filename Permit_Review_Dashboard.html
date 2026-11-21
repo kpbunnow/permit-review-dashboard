@@ -1145,6 +1145,18 @@ var CONFIG = {
       "1": "Mansion Hill", "2": "Third Lake Ridge", "3": "University Heights",
       "4": "Marquette Bungalows", "5": "First Settlement"
     },
+    // Preferred future SSRS data-element names. Positional exports remain
+    // supported, but cannot prove text-to-text column swaps are safe.
+    NAMED_COLUMNS: {
+      RECORD_ID: "RecordID", ADDRESS: "Address", DISTRICT: "District", DESIGNATION: "Designation",
+      DESCRIPTION: "Description", DESIGNER_NAME: "DesignerName", DESIGNER_PHONE: "DesignerPhone",
+      DESIGNER_EMAIL: "DesignerEmail", BALANCE: "Balance", TASKS: "Tasks", INTAKE_DATE: "IntakeDate",
+      LAND_REVIEWER: "LandmarkReviewer", LAND_STATUS: "LandmarkStatus", LAND_COMMENTS: "LandmarkComments",
+      LAND_STATUS_DATE: "LandmarkStatusDate", REVIEWER: "HistoricReviewer", STATUS: "HistoricStatus",
+      COMMENTS: "HistoricComments", STATUS_DATE: "HistoricStatusDate", CONTRACTOR_NAME: "ContractorName",
+      CONTRACTOR_PHONE: "ContractorPhone", CONTRACTOR_EMAIL: "ContractorEmail",
+      ACCELA_ID1: "AccelaID1", ACCELA_ID2: "AccelaID2", ACCELA_ID3: "AccelaID3"
+    },
     COLUMNS: {
       RECORD_ID: "cell0", ADDRESS: "cell1", DISTRICT: "cell2", DESIGNATION: "cell3",
       DESCRIPTION: "cell4",
@@ -2568,10 +2580,14 @@ function parseReportXmlContent(text, sourceLabel){
 // for at once (each is a separate fetch on the server): waiting for the main
 // report before even starting the Historic one made every Refresh take the
 // two fetch times added together.
-function fetchAndParse(){
+function fetchAndParse(seq){
   var historic = fetchHistoricText();
   return fetchMainReport().then(function(data){
-    return historic.then(function(got){ return mergeHistoricResult(data, got); });
+    return historic.then(function(got){
+      // A discarded load must not change the fallback cache either.
+      if (seq !== undefined && seq !== _loadSeq) return data;
+      return mergeHistoricResult(data, got);
+    });
   });
 }
 
@@ -2696,8 +2712,7 @@ function mergeHistoricRow(p, row){
   takeFirst(p, "accela_id3", cellVal(row, C.ACCELA_ID3));
   takeFirst(p, "address", fmtAddress(cellVal(row, C.ADDRESS)));
 
-  var descVal = cellVal(row, C.DESCRIPTION);
-  if (descVal && descVal.length > p.description.length) p.description = descVal;
+  takeFirst(p, "description", cellVal(row, C.DESCRIPTION));
 
   if (!p.intake_raw) {
     var raw = cellVal(row, C.INTAKE_DATE);
@@ -2870,6 +2885,15 @@ function parseHistoricXmlContent(text, where){
   for (var i = 0; i < details.length; i++) {
     var row = {}, attrs = details[i].attributes;
     for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    if (Object.prototype.hasOwnProperty.call(row, H.NAMED_COLUMNS.RECORD_ID)) {
+      var normalized = {};
+      Object.keys(H.NAMED_COLUMNS).forEach(function(field){
+        if (Object.prototype.hasOwnProperty.call(row, H.NAMED_COLUMNS[field])) {
+          normalized[H.COLUMNS[field]] = row[H.NAMED_COLUMNS[field]];
+        }
+      });
+      row = normalized;
+    }
     rows.push(row);
   }
   var problem = historicLayoutProblem(rows);
@@ -2890,11 +2914,16 @@ var HISTORIC_ID_RE = /^[A-Za-z]+-\d{2,4}-\d+$/;
 function historicLayoutProblem(rows){
   if (!rows.length) return "";
   var C = CONFIG.HISTORIC.COLUMNS;
+  var allowed = Object.keys(C).map(function(k){ return C[k]; });
+  if (rows.some(function(row){ return Object.keys(row).some(function(k){
+    return /^cell\d+$/.test(k) && allowed.indexOf(k) < 0;
+  }); })) return "Unexpected positional columns were found.";
   var badId = 0, badDate = 0, badStatus = 0;
   rows.forEach(function(row){
     if (!HISTORIC_ID_RE.test(cellVal(row, C.RECORD_ID))) badId++;
-    var d = cellVal(row, C.INTAKE_DATE);
-    if (d && !parseDate(d)) badDate++;
+    if ([C.INTAKE_DATE, C.STATUS_DATE, C.LAND_STATUS_DATE].some(function(k){
+      var d = cellVal(row, k); return d && !parseDate(d);
+    })) badDate++;
     var s = cellVal(row, C.STATUS);
     if (s && (parseDate(s) || /^[\d.,$ -]+$/.test(s))) badStatus++;
   });
@@ -5687,7 +5716,7 @@ function loadData(){
   var seq = ++_loadSeq;
   setRefreshBusy(true);
   showStatusLoading();
-  fetchAndParse()
+  fetchAndParse(seq)
     .then(function(data){
       if (seq !== _loadSeq) return;   // a newer load already rendered
       presentLoadedData(data, "server");

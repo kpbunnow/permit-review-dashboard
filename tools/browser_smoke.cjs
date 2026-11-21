@@ -472,6 +472,31 @@ async function main() {
       const r2 = await reviewerCol();
       assert.ok(r2 > r1 + 50, "reviewer column should widen for the longer name: " + r1 + " -> " + r2 + "px");
     });
+
+    await scenario("superseded Historic responses cannot replace newer fallback data", async p => {
+      let held, calls = 0, ready;
+      const intercepted = new Promise(resolve => { ready = resolve; });
+      await p.route('**/historic.xml', r => {
+        calls++;
+        if (calls === 1) { held = r; ready(); return; }
+        return calls === 2
+          ? r.fulfill({contentType:'application/xml',body:historicXml.replace(/Hannah Historian/g,'New Reviewer')})
+          : r.fulfill({status:503,body:'synthetic outage'});
+      });
+      await p.goto(origin); await intercepted;
+      await p.locator('#fileInput').setInputFiles({name:'manual.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      const oldResponse = p.waitForResponse('**/historic.xml');
+      await held.fulfill({contentType:'application/xml',body:historicXml.replace(/Hannah Historian/g,'Old Reviewer')});
+      await (await oldResponse).finished(); await p.waitForTimeout(100);
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      assert.match(await p.locator('#list').innerText(), /New Reviewer/);
+      assert.doesNotMatch(await p.locator('#list').innerText(), /Old Reviewer/);
+    });
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

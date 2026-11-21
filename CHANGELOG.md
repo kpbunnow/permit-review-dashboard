@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.32
+
+- Reject extra positional Historic columns and misplaced task dates; support named Historic columns for the report owner's migration. Text-to-text swaps in positional exports remain impossible to prove safe without named columns or schema metadata.
+- Keep superseded network responses from changing the Historic fallback cache.
+- Keep the main report authoritative for descriptions when both reports contain a permit.
+
+
 ## 5.31
 
 - **"A new version is waiting" is now said out loud.** If the shortcut is
