@@ -43,3 +43,17 @@ test('an unassigned secondary task is counted and missing ages remain unknown',(
   D.STATE.permits=[p];assert.equal(D.collectMetrics('hist').unassigned,1);
   assert.equal(D.taskColour(D.reviewTasks(p,'hist')[0]),'unknown');
 });
+
+test('queue shortcuts use task ownership and do not call missing dates overdue',()=>{
+  const D=domain();
+  const p=D.makePermit('BLDRES-2026-88003');
+  D.mergeRow(p,{PlanReview_STATUS:'Assigned for Review',PlanReview_ACTION_BY_NAME_FML:'Pat Reviewer'});
+  let t=D.reviewTasks(p,'plan')[0];
+  assert.equal(D.taskMatchesQueue(t,'mine','Pat Reviewer'),true);
+  assert.equal(D.taskMatchesQueue(t,'mine',''),false);
+  assert.equal(D.taskMatchesQueue(t,'unassigned',''),false);
+  assert.equal(D.taskMatchesQueue(t,'overdue',''),false);
+  t.rev=''; assert.equal(D.taskMatchesQueue(t,'unassigned',''),true);
+  t.cat='Revisions Needed'; assert.equal(D.taskMatchesQueue(t,'applicant',''),true);
+  assert.equal(D.taskMatchesQueue(t,'unassigned',''),false);
+});

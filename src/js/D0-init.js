@@ -72,11 +72,19 @@ function init(){
   });
   buildReviewTypeOptions();         // before the change handlers below
   document.querySelectorAll('input[name=rt]').forEach(function(e){
-    e.addEventListener("change", apply);
+    e.addEventListener("change", switchReviewType);
   });
 
+  document.getElementById("queuePreset").addEventListener("change", apply);
+  document.getElementById("myReviewer").addEventListener("change", function(){
+    try { localStorage.setItem("permit-dash-my-reviewer", this.value); } catch (e) {}
+    apply();
+  });
+  startDayRefresh();
   document.getElementById("clear").addEventListener("click", function(){
     document.getElementById("q").value = "";
+    document.getElementById("queuePreset").value = "all";
+    _viewFilters = {};
     // Deselect every chip: with none selected the category filter is off
     // and all records show, which is where the dashboard starts.
     document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
@@ -99,7 +107,7 @@ function init(){
   // three: if what's on screen already matches what's saved, clicking
   // clears it; otherwise it saves or updates.
   document.getElementById("saveFiltersBtn").addEventListener("click", function(){
-    var saved = readSavedFilters();
+    var saved = readSavedFilters(reviewType());
     var now = currentFilterSnapshot();
     writeSavedFilters(sameFilters(saved, now) ? null : now);
     updateSaveFiltersBtn();
@@ -426,3 +434,20 @@ if (document.readyState === "loading") {
   init();
 }
 
+
+// Recalculate local working-day ages after midnight or returning to a tab.
+// This uses the existing snapshot and preserves the actual source timestamps.
+function startDayRefresh(){
+  function check(){
+    var today = new Date(); today.setHours(0,0,0,0);
+    if (_lastGoodData && STATE.today && today.getTime() !== STATE.today.getTime()) {
+      renderAll(_lastGoodData); updateDataHealth(_lastGoodData);
+    }
+  }
+  function schedule(){
+    var next = new Date(); next.setHours(24,0,0,50);
+    setTimeout(function(){ check(); schedule(); }, next.getTime() - Date.now());
+  }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) check(); });
+  schedule();
+}
