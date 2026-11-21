@@ -217,6 +217,7 @@ class RuntimeFilesTests(unittest.TestCase):
                      "Start_Dashboard.bat", "Start_Dashboard.ps1",
                      "Run_Service.bat", "Run_Service.ps1", "launch_app.py",
                      "install_dashboard.py", "Install_Dashboard.bat", "Uninstall_Dashboard.bat",
+                     "Check_Update_Folder.bat",
                      "Permit_Dashboard.pyw", "PermitDashboard.ico",
                      "launcher_settings.ini",
                      "INSTALL_SERVICE.md"):

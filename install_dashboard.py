@@ -241,6 +241,87 @@ def uninstall(root, dirs=("@Desktop", "@Programs")):
     return {"root": root, "shortcuts": removed}
 
 
+# ---------------------------------------------------------------------------
+# Checking an update folder (Check_Update_Folder.bat)
+# ---------------------------------------------------------------------------
+
+def default_check_folder():
+    """The update folder this installer belongs to: the one its settings
+    name, else the folder the Install folder sits in."""
+    named = template_update_source(os.path.join(HERE, "launcher_settings.ini"))
+    return named or os.path.dirname(HERE)
+
+
+def version_folder_problem(folder, version):
+    """'' if <folder>/<version> is a complete release of that version, else
+    what is wrong with it, in words an administrator can act on."""
+    path = os.path.join(folder, version)
+    if not os.path.isdir(path):
+        return "the folder %s is missing" % version
+    try:
+        names = launch_app.read_manifest(path)
+    except FileNotFoundError:
+        return ("%s is missing from it (copy the whole %s folder again)"
+                % (launch_app.MANIFEST_NAME, version))
+    except (OSError, ValueError) as exc:
+        return "its %s cannot be read (%s)" % (launch_app.MANIFEST_NAME, exc)
+    missing = [n for n in names if not os.path.isfile(os.path.join(path, n))]
+    if missing:
+        return "files are missing from it: %s (copy the whole folder again)" % ", ".join(missing)
+    empty = [n for n in names if os.path.getsize(os.path.join(path, n)) == 0]
+    if empty:
+        return "files in it are empty: %s (copy the whole folder again)" % ", ".join(empty)
+    inside = launch_app.read_version_from_file(os.path.join(path, "serve_dashboard.py"))
+    if inside != version:
+        return ("it holds version %s, not %s (the folder was renamed or mixed up)"
+                % (inside or "(unknown)", version))
+    return ""
+
+
+def check_update_folder(folder):
+    """Check an update folder the way staff computers will use it.
+
+    Returns (ok, lines). ok is False when computers could not update from it:
+    latest.txt missing or invalid, or the version it names incomplete. Every
+    version folder is checked, so a release copied in but not yet switched on
+    is checked BEFORE latest.txt is changed to it.
+    """
+    lines = ["Update folder: %s" % folder]
+    if not os.path.isdir(folder):
+        return False, lines + ["PROBLEM: the folder cannot be opened (wrong path, or no access)."]
+    live = launch_app.read_published(folder)
+    versions = sorted((n for n in os.listdir(folder)
+                       if launch_app.VERSION_RE.match(n) and os.path.isdir(os.path.join(folder, n))),
+                      key=launch_app.version_key, reverse=True)
+    ok = True
+    if not os.path.isfile(os.path.join(folder, launch_app.LATEST_NAME)):
+        ok = False
+        lines.append("PROBLEM: there is no latest.txt, so no computer will update.")
+    elif not live:
+        ok = False
+        lines.append("PROBLEM: latest.txt does not hold a version number on its first line "
+                     "(it should be one line, for example 5.25).")
+    else:
+        problem = version_folder_problem(folder, live)
+        if problem:
+            ok = False
+            lines.append("PROBLEM: latest.txt names %s, but %s. Computers keep their "
+                         "current version until this is fixed." % (live, problem))
+        else:
+            lines.append("OK: latest.txt names %s, and that release is complete. "
+                         "Computers update to it the next time they open the shortcut." % live)
+    for version in versions:
+        if version == live:
+            continue
+        problem = version_folder_problem(folder, version)
+        if problem:
+            lines.append("Not ready: %s (%s). Do not point latest.txt at it yet." % (version, problem))
+        else:
+            lines.append("Ready: %s (complete; latest.txt can be pointed at it, "
+                         "for an update or a rollback)." % version)
+    return ok, lines
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Install the Permit Review Dashboard.")
     parser.add_argument("--root", default=default_root(), help="Install folder.")
@@ -249,12 +330,20 @@ def main(argv=None):
     parser.add_argument("--no-shortcut", action="store_true", help="Do not create shortcuts.")
     parser.add_argument("--uninstall", action="store_true", help="Remove the app and its shortcuts.")
     parser.add_argument("--quiet", action="store_true", help="No dialog at the end.")
+    parser.add_argument("--check-folder", nargs="?", const="", metavar="FOLDER",
+                        help="Check an update folder instead of installing "
+                             "(default: the one this installer belongs to).")
     args = parser.parse_args(argv)
 
     def say(text, error=False):
         print(text)
         if not args.quiet:
             launch_app.show_message(text, error=error)
+
+    if args.check_folder is not None:
+        ok, lines = check_update_folder(args.check_folder or default_check_folder())
+        say("\n\n".join(lines), error=not ok)
+        return 0 if ok else 1
 
     try:
         if args.uninstall:
