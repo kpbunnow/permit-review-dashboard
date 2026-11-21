@@ -272,11 +272,26 @@ try {
     $code = 0
     $msg = $_.Exception.Message
     $errResp = $_.Exception.Response
+    # Windows PowerShell 5.1 reads the error page itself before throwing: the
+    # text is in the error record's ErrorDetails.Message and the response
+    # stream is already at its end (found by the Windows CI test, which saw
+    # an empty page). So take ErrorDetails first, and only then the stream,
+    # rewound when it can be.
+    $errText = $null
+    try { if ($_.ErrorDetails -ne $null) { $errText = $_.ErrorDetails.Message } } catch {}
     $detail = ""
     if ($errResp -ne $null) {
         try { $code = [int]$errResp.StatusCode } catch {}
+    }
+    if ($errText) {
+        try {
+            if ($errText.Length -gt 65536) { $errText = $errText.Substring(0, 65536) }
+            $detail = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($errText))
+        } catch {}
+    } elseif ($errResp -ne $null) {
         try {
             $stream = $errResp.GetResponseStream()
+            if ($stream.CanSeek) { $stream.Position = 0 }
             $buf = New-Object byte[] 65536
             $total = 0
             while ($total -lt $buf.Length) {

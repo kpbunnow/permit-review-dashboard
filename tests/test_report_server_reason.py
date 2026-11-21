@@ -155,7 +155,9 @@ class RealPowerShellTests(unittest.TestCase):
         with self.assertRaises(sd.SSRSError) as cm:
             sd._run_powershell_fetch(self.base + "/fail")
         self.assertEqual(cm.exception.http_code, 500)
-        self.assertEqual(cm.exception.message.split("\n", 1)[0], "Report server: " + REASON)
+        # The whole message on failure, so a CI run shows what PowerShell gave.
+        self.assertEqual(cm.exception.message.split("\n", 1)[0], "Report server: " + REASON,
+                         cm.exception.message)
 
 
 if __name__ == "__main__":
