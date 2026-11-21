@@ -196,9 +196,11 @@ function wireRecordHandlers(){
       ev.preventDefault();
       ev.stopPropagation();
       var panel = cBtn.parentNode.querySelector(".cpanel");
+      hydrateContactPanel(panel);
       var open = panel.classList.toggle("hidden") === false;
       cBtn.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) {
+        applyHighlight(document.getElementById("q").value.trim().toLowerCase());
         var first = panel.querySelector("button, a[href], input:not(:disabled)");
         if (first) first.focus();
       }

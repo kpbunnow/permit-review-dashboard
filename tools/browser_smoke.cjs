@@ -95,6 +95,9 @@ async function main() {
     await scenario("returning after midnight refreshes ages without fetching reports", async p => {
       await p.clock.install({time:new Date('2026-11-20T14:00:00Z')});
       await p.goto(origin); await count(p, 4);
+      await p.locator('#fileInput').setInputFiles({name:'daily.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
+      await count(p, 4);
+      assert.match(await p.locator('#genTimeMeta').innerText(), /daily.xml/);
       const before = await p.locator('.rec:not(.hidden) .age').first().innerText();
       const timestamp = await p.locator('#genTimeMeta').innerText();
       let requests = 0;
@@ -113,6 +116,34 @@ async function main() {
       await p.locator('.m-drill[data-rev="Pat Reviewer"][data-bucket="ours"]').click();
       await p.locator('#mDrill .m-jump').click(); await count(p, 4);
       assert.equal(await p.locator('#q').inputValue(), '');
+    });
+
+    await scenario("contact controls hydrate once and remain searchable before opening", async p => {
+      await p.goto(origin); await count(p, 4);
+      assert.equal(await p.locator('.cpanel input').count(), 0);
+      await p.locator('#q').fill('builder@example.com'); await count(p, 1);
+      const rec = p.locator('.rec:not(.hidden)');
+      await rec.locator('.cbtn').click();
+      assert.equal(await rec.locator('.cpanel').getAttribute('data-hydrated'), '1');
+      assert.ok(await rec.locator('.cpanel input').count() > 0);
+      assert.ok(await rec.locator('.cpanel mark').count() > 0);
+      const controls = await rec.locator('.cpanel input').count();
+      await rec.locator('.cbtn').click(); await rec.locator('.cbtn').click();
+      assert.equal(await rec.locator('.cpanel input').count(), controls);
+      await p.locator('#clear').click();
+      await p.locator('#q').fill('Deck'); await count(p, 1);
+      const highlighted = await p.locator('.rec:not(.hidden) mark').first().elementHandle();
+      await p.locator('#queuePreset').selectOption('unassigned'); await count(p, 1);
+      assert.equal(await highlighted.evaluate(el => el.isConnected), true);
+    });
+
+    await scenario("Historic reviewer and category must match the same review task", async p => {
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);
+      await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 0);
     });
 
     await scenario("network failure offers file fallback", async p => {
@@ -540,6 +571,18 @@ async function main() {
       await held.fulfill({contentType:'application/xml',body:historicXml});
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+    });
+    await scenario("source failure updates health without replacing working rows or open contacts", async p => {
+      let held, ready; const waiting = new Promise(resolve => { ready = resolve; });
+      await p.route('**/historic.xml', r => { held = r; ready(); });
+      await p.goto(origin); await waiting; await count(p, 4);
+      const rec = p.locator('.rec:not(.hidden)').first();
+      await rec.locator('.cbtn').click();
+      const panel = await rec.locator('.cpanel').elementHandle();
+      await held.fulfill({status:503,body:'synthetic outage'});
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await panel.evaluate(el => el.isConnected && !el.classList.contains('hidden')), true);
+      assert.match(await p.locator('#dataHealth').innerText(), /Historic report could not be loaded/);
     });
     await scenario("Historic remains usable when the main report fails", async p => {
       await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'synthetic main outage'}));

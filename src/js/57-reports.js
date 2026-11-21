@@ -61,9 +61,27 @@ function combineReports(){
   return data;
 }
 
+var _paintedSnapshots = null;
+function updateReportMetadata(){
+  Object.keys(REPORT_SOURCES).forEach(function(id){
+    var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
+    meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
+    _lastGoodData.reports[id] = meta;
+  });
+  _lastGoodData.historic = _lastGoodData.reports.historic;
+  STATE.reports = _lastGoodData.reports;
+  STATE.historic = _lastGoodData.historic;
+  updateDataHealth(_lastGoodData); apply(); updateSupportSummary();
+}
 function paintAvailableReports(source, filename){
   if (Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].snapshot !== null; })) {
-    presentLoadedData(combineReports(), source || "server", filename);
+    var ids = Object.keys(REPORT_SOURCES);
+    var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
+    if (changed || !_lastGoodData) {
+      presentLoadedData(combineReports(), source || "server", filename);
+      _paintedSnapshots = {};
+      ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
+    } else updateReportMetadata();
     // Main recovery remains available without putting every working view
     // under a global warning for an unavailable supplemental report.
     if (REPORT_SOURCES.main.error) showStatusError(REPORT_SOURCES.main.error);
@@ -77,6 +95,7 @@ function paintAvailableReports(source, filename){
 
 function loadReports(seq){
   Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = true; });
+  if (_lastGoodData) updateReportMetadata();
   return Promise.all(Object.keys(REPORT_SOURCES).map(function(id){
     var provider = REPORT_SOURCES[id];
     return fetchReportText(provider).then(function(text){ return provider.parse(text, provider.label + " report"); })

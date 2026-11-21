@@ -15,7 +15,7 @@ No real reports or credentials were used in development or committed.
 | Inactive-only records | PR 11: consistently exclude them from active lists and metrics, including signs; show their count; update the old characterization and backlog. |
 | Empty results and metrics scope | [PR 12](https://github.com/kpbunnow/permit-review-dashboard/pull/12), v5.12: visible guidance and reset; explicitly explain that metrics ignore list filters. |
 | Keyboard and support | PR 12: modal focus containment/return, contact and drill-down Escape/focus behavior, panel associations, copy-control semantics, privacy-safe support summaries and explicit saved-view clearing. |
-| Branch/CI/release maintenance | Both main and the current default branch receive push checks. Only main push runs produce staff artifacts after all tests pass. Packaging tests prohibit developer files in the ZIP and verify Windows line endings. Default-branch synchronization uses a checked PR. |
+| Branch/CI/release maintenance | Main is the default and release branch. The legacy branch still receives push checks for existing checkouts. Only main push runs produce staff artifacts after all tests pass. Packaging tests prohibit developer files in the ZIP and verify Windows line endings. Default-branch synchronization uses a checked PR. |
 | Windows acceptance and rollback | [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) supplies the repeatable procedure and records the remaining city-machine verification explicitly. |
 
 ## Verification
@@ -48,9 +48,7 @@ settings were changed or bypassed. Follow-up recovery verification in v5.13 cove
 recovery and help that matches the failing load step.
 
 Every implementation PR is merged only
-after its checks pass. Main remains the release branch; the existing default
-branch is supported rather than changing repository settings through an
-unavailable administration capability.
+after its checks pass. Main is now the default and release branch, verified through repository metadata. The legacy branch remains supported for existing checkouts.
 
 Optional structural rewrites and replacing the unit harness were deliberately
 not needed: the plan called for correctness, recovery, coverage and usability
@@ -62,5 +60,26 @@ The follow-up diagnostic command checks the installed runtime, dashboard file,
 local health/version and authenticated report access. Output is an allowlisted
 JSON report with optional new-file-only saving. The City acceptance template
 records each integration separately; live checks remain NOT RUN until a staff
-tester performs them. Default-branch administration is not exposed by the
-connected tools, so the settings change is documented in RELEASE_ACCEPTANCE.md.
+tester performs them. Default-branch administration was not exposed by the connected tools; the repository now reports main as its default branch.
+
+## November 21 review — completed development phases
+
+| Gap | Delivered |
+|---|---|
+| Historic input trust and superseded-load race | v5.32, [PR 36](https://github.com/kpbunnow/permit-review-dashboard/pull/36): named-column adapter, positional bounds/date checks, main-description precedence, generation checks before source-cache updates. |
+| Active-release deletion and damaged bootstrap choice | v5.33, [PR 37](https://github.com/kpbunnow/permit-review-dashboard/pull/37): shared OS version leases, exclusive update/prune leases, immutable healthy releases, unique staging and healthy fallback selection. |
+| Multi-task age, blocker and future-view inconsistencies | v5.34, [PR 38](https://github.com/kpbunnow/permit-review-dashboard/pull/38): shared task selectors, intake fallback, all unfinished blockers, metadata-driven rendering/metrics and per-track policy overrides. |
+| Reports blocking one another; incomplete manual recovery | v5.35, [PR 39](https://github.com/kpbunnow/permit-review-dashboard/pull/39): independent snapshots/deadlines/progressive display, source-specific freshness/errors and main/Historic XML detection with multi-file recovery. |
+| Department workflow and stale overnight ages | v5.36, [PR 40](https://github.com/kpbunnow/permit-review-dashboard/pull/40): separate saved/current filters per view, explicit local reviewer identity, shared queue presets, same-task filter matching, midnight/visibility age recalculation. |
+| Rendering/filter overhead and future-track search | v5.37: deferred contacts/templates, cached task projections, narrower filter passes, incremental highlights and metadata-based extra-track/comment search. |
+
+The updated automated suite has 178 Python tests (nine platform-dependent skips locally), 121 JavaScript tests and 33 synthetic Chromium scenarios, plus build/syntax/lint and release packaging checks. CI runs Python 3.14 on Windows and Ubuntu and Node 22. No city endpoints were contacted.
+
+The same Chromium/Linux synthetic benchmark measured 480 permits at 177–217 ms render / 3 ms filter versus the original 329–387 ms / 11–13 ms; 2,000 permits at 525–952 ms / 9–10 ms versus 859–910 ms / 58–60 ms. DOM elements fell from about 28,000/116,000 to 20,838/86,198 before contact panels open. Timings vary by hardware; broad search still walks matching text and measured 33/132–164 ms. Use `tools/benchmark_dashboard.cjs` for reproducible comparisons before considering virtualization.
+
+### Remaining integration and rollout work
+
+- The report owner must export stable named Historic columns to remove dependence on positional text fields. The adapter is ready; structural/date checks cannot detect every text-to-text positional swap. No server-owned SSRS definition was modified here.
+- Rerun the current desktop installer once on existing PCs to deliver the stable-bootstrap validation change. Older, unleased releases are intentionally retained; close their windows before manually removing them.
+- City-machine acceptance remains required for actual integrated authentication, representative live reports, Accela, Outlook, clipboard and desktop update/rollback behavior. Automated Windows CI verifies the local locking/launcher behavior; it does not establish city integration. Record results in RELEASE_ACCEPTANCE.md and the acceptance template before staff rollout.
+- Additional business-specific views can now declare track tasks/policies and a view entry; a genuinely new report also needs an adapter/endpoint. Future department definitions and template wording require their actual workflow rules, rather than placeholder views.

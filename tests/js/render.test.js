@@ -171,8 +171,11 @@ test("recordAgeState / row HTML: raw intake text is escaped exactly once", () =>
 });
 
 test("phone button: dials the number without its extension, and plain text for junk", () => {
-  const html = (phone) => D.renderOneRecord(permit({ ...base, RECORD_ID: "BLDRES-2026-10020",
-    PlanReview_STATUS: "Assigned for Review", Prof_Business_Name: "Acme", Prof_Phone1: phone }));
+  const html = (phone) => {
+    const p = permit({ ...base, RECORD_ID: "BLDRES-2026-10020",
+      PlanReview_STATUS: "Assigned for Review", Prof_Business_Name: "Acme", Prof_Phone1: phone });
+    return D.renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers));
+  };
   const ext = html("+1 (608) 555-0101 x123");
   assert.match(ext, /data-dial="96085550101"/);                       // 10 digits + dial prefix, no "123"
   assert.match(ext, /extension 123 is not included/);
@@ -182,4 +185,11 @@ test("phone button: dials the number without its extension, and plain text for j
     const h = html(junk);
     assert.ok(!/data-dial=/.test(h), "no button for " + junk);
   }
+});
+
+test("deferred contact content escapes report markup", () => {
+  const p=permit(PERMITS["hostile markup in every text field"]);
+  const html=D.renderContactPanel(p,Object.values(p.contacts),Object.values(p.designers));
+  assert.doesNotMatch(html, /<i>Acme<\/i>|<b>Eve<\/b>|<script>1<\/script>/);
+  assert.match(html, /&lt;i&gt;Acme&lt;\/i&gt;/);
 });

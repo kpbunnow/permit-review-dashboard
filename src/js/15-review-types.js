@@ -11,14 +11,12 @@
 // ADDING A VIEW
 //   * that reuses an existing review track (as Sign reuses Zoning's): add an
 //     entry to REVIEW_TYPES. That is all.
-//   * with a new review track (as Historic added "hist"): also add the track
-//     to REVIEW_TRACKS, give the permit model its fields and a <name>Track(p)
-//     function, have recordFilterState / recordAgeState / recordDataAttrs
-//     emit its data-<track>-* attributes and data-has<track>, and render its
-//     block with renderTrackBlock(p, "<track>", ...). Historic is the worked
-//     example: see 55-historic.js.
-//   * whose data comes from another report: see "ADDING A REPORT" in
-//     55-historic.js (a server endpoint, a fetch and a merge).
+//   * with a new review track: declare tasks (id/prefix/present/label) and
+//     optional statusCategories, stageOwner, ageThresholds and priority in
+//     REVIEW_TRACKS. Its report adapter fills those fields on the permit.
+//     Shared selectors, rendering, search, filters and metrics use them.
+//   * whose data comes from another report: register a REPORT_SOURCES
+//     descriptor in 57-reports.js and a server endpoint (55-historic.js).
 // Then add the view to tests/js/review-types.test.js and a browser scenario.
 
 // Review tracks: one per kind of review a permit can have. A track is what a
@@ -26,12 +24,9 @@
 //   name       how the metrics panel names this review ("Building review ...")
 //   otherName  how it names the review(s) a finished permit is still waiting on
 //   others     those tracks, in the order to look for one that is open
-//   reviewersAttr  (optional) a row attribute listing EVERY reviewer on the
-//              track ("a|b"), when one permit can have several (Historic has
-//              two tasks); the reviewer filter matches any of them
-//   tasksAttr  (optional) a row attribute holding each open task as JSON
-//              ([{v, rev, cat, sub, days}]) when a permit has more than one;
-//              the metrics panel counts each under its own reviewer
+//   tasks      field-prefix/presence descriptors for each review task
+//   statusCategories / stageOwner / ageThresholds / priority override the
+//              shared defaults only for this track.
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },

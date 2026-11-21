@@ -14,11 +14,12 @@
 //            fetch_<name>_xml() and a branch in do_GET / do_HEAD; a test that
 //            the URL matches the dashboard's CONFIG value (test_repo_invariants)
 //            and a --diagnose check (_diagnostic_report).
-//   page:    a fetch that never rejects (fetchHistoricText), a parser that
-//            refuses the wrong report (parseHistoricXml), a merge into the
-//            permits (mergeHistoricRows), and a call from fetchAndParse.
-//   Copy this file's shape; keep the main report the only one that can fail
-//   the whole load.
+//   page:    a REPORT_SOURCES descriptor (57-reports.js) with URL, root
+//            matcher, parser and merge adapter. Each source has independent
+//            snapshots, freshness, deadlines and errors. Merges must not
+//            mutate another source's snapshot. Add synthetic file-detection,
+//            outage and progressive-load browser tests.
+
 
 // The district as a name. The report now holds a number (see
 // CONFIG.HISTORIC.DISTRICT_CODES; 0 = none); a number we do not know is shown

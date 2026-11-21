@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.37
+
+- Create contact and email-template controls only when a contact panel is first opened; keep search available for all contact details.
+- Update failure/loading metadata without replacing working rows or open contact panels when report data is unchanged.
+- Cache normalized task projections per snapshot/day and reuse unchanged search highlights across list filter changes.
+- Include registered future review tracks and review comments in search.
+- Retain downloaded-file source labels when daily ages recalculate.
+
 ## 5.36
 
 - Keep a separate saved filter set for each review view, with current-session selections restored when switching departments.

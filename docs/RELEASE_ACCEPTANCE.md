@@ -1,9 +1,6 @@
 # Release acceptance
 
-`main` is the release branch. The current default branch
-`claude/nifty-cerf-lidff2` is supported for existing links/checkouts and receives
-the same push checks. Keep it synchronized through a checked pull request
-from main. Do not ship a feature-branch or untested checkout to staff.
+`main` is the default and release branch (verified in repository metadata). The legacy `claude/nifty-cerf-lidff2` branch remains for existing links/checkouts and receives push checks. New development and release artifacts use main. Do not ship a feature-branch or untested checkout to staff.
 
 ## Automated release gate
 
@@ -42,7 +39,7 @@ its privacy-safe output locally with that record; do not commit staff reports.
    Windows account. Compare representative permit IDs, track statuses,
    reviewer assignments and counts with the active workflow report. Include
    two same-day status updates if that data is available.
-4. Check Building, Zoning and Sign views; categories and subcategories;
+4. Check Building, Zoning, Sign and Historic views; categories and subcategories;
    reviewer filters; search; save/reopen; refresh preservation; and a metrics
    drill-down. Inactive-only permits should be excluded, with an exclusion
    count. Metrics include all active permits in the selected review type.
@@ -82,18 +79,19 @@ its privacy-safe output locally with that record; do not commit staff reports.
 |---|---|---|---|---|---|
 | 5.14 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
-## Making main the default branch
+## Current development release acceptance (5.37)
 
-The connected GitHub tools expose repository reads and PR/commit writes, but
-no repository-settings update capability. The default remains the synchronized
-`claude/nifty-cerf-lidff2` branch; CI continues to cover it and main.
+Before distribution, also verify:
 
-A repository administrator can complete the setting change at GitHub:
-Settings → General → Default branch → switch to `main` → confirm the change.
-Keep the existing branch while existing links/checkouts are in use. Changing
-the default does not move existing local checkouts; use `git switch main` for
-those. Confirm a fresh clone selects main and that main CI/artifacts remain
-green. No new credentials are needed in this application.
+- Load Building/Zoning/Sign while Historic is slow/unavailable, and load Historic while the main source fails. Check each view's source time and stale/error notice. Load downloaded main and Historic XML together and separately.
+- Compare both Historic tasks, missing-date age fallback, secondary-task category counts and completed-review blockers against the report. Have the report owner verify the named-column mapping before switching export layouts.
+- Save different queues for Building, Zoning, Sign and Historic; switch and reopen. Select the reviewer name explicitly for My review queue, and check Unassigned/Overdue/Waiting on Applicant. Reviewer/category criteria must match the same task.
+- Leave the window overnight or return the next working day. Ages should advance while report load timestamps stay unchanged. Open contact controls, generate a draft without sending, then change department and verify the offered template scope.
+- Rerun the current installer once to update the stable bootstrap. With two windows open, perform an update/cleanup and confirm the active release remains intact. Verify a damaged current version falls back to a complete version. Close pre-5.33 windows before manually deleting legacy releases.
+
+| Version | Date | Tester | Windows/SSRS | Accela/Outlook/clipboard | Result |
+|---|---|---|---|---|---|
+| 5.37 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
 ## Rollback
 
