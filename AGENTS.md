@@ -199,10 +199,11 @@ Input column names the code reads from the SSRS `<Details>` elements:
 
 The **Historic view** reads a second report ("ActiveLandmarkHistoricReviewPermits",
 `/historic.xml`, `HISTORIC_URL`). Its columns are named by position
-(`cell0`...); `CONFIG.HISTORIC.COLUMNS` says what each holds, and
+(`cell0`...) or stable semantic names (`CONFIG.HISTORIC.NAMED_COLUMNS`);
+`CONFIG.HISTORIC.COLUMNS` maps positional columns, and
 `parseHistoricXml` refuses the report if the layout stops looking right. Its
 code is in `55-historic.js`; the generic parts of the `hist` track are in
-70/80/90. Its fixture is `tests/fixtures/historic_report.xml` (synthetic;
+35/70/80/90; independent source loading is in 57-reports.js. Its fixture is `tests/fixtures/historic_report.xml` (synthetic;
 never commit a real export).
 
 ## Adding a view

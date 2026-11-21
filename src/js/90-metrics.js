@@ -424,16 +424,17 @@ function highlightIn(el, regex){
   }
 }
 
-function applyHighlight(term){
+function applyHighlight(term, incremental){
   var recs = document.querySelectorAll(".rec");
-  for (var i = 0; i < recs.length; i++) {
-    if (recs[i].querySelector("mark")) clearHighlight(recs[i]);
-  }
-  if (!term) return;
-  var regex = new RegExp(escapeRe(term), "gi");
+  var key = reviewType() + "|" + term;
+  var regex = term ? new RegExp(escapeRe(term), "gi") : null;
   for (var j = 0; j < recs.length; j++) {
     var rec = recs[j];
     if (rec.classList.contains("hidden")) continue;
+    if (incremental && rec._highlightKey === key) continue;
+    if (rec.querySelector("mark")) clearHighlight(rec);
+    rec._highlightKey = key;
+    if (!regex) continue;
     var targets = rec.querySelectorAll(HIGHLIGHT_SELECTORS);
     for (var k = 0; k < targets.length; k++) {
       regex.lastIndex = 0;

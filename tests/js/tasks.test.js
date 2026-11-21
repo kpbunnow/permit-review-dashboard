@@ -28,11 +28,12 @@ test('additional task tracks use registered policies without HTML or new selecto
   const D=domain('fire');
   D.REVIEW_TRACKS.fire={name:'Fire',others:[],tasks:[{id:'fire',prefix:'fire',present:'has_fire',label:'Fire Review'}],statusCategories:{inspected:['Needs Review','Revision Received']},ageThresholds:[{cat:'Needs Review',warn:1,alert:2}]};
   D.REVIEW_TYPES.push({id:'fire',label:'Fire',track:'fire',requires:['hasfire'],excludes:[]});
-  const p=D.makePermit('TEST-2026-1');Object.assign(p,{has_fire:true,fire_status:'Inspected',fire_reviewer:'Test Reviewer',intake_date:new Date(2026,10,2)});
+  const p=D.makePermit('TEST-2026-1');Object.assign(p,{has_fire:true,fire_status:'Inspected',fire_reviewer:'Test Reviewer',fire_comments:'Sprinkler layout missing',intake_date:new Date(2026,10,2)});
   D.STATE.permits=[p];assert.equal(D.permitInReviewType(p,'fire'),true);
   assert.equal(D.collectMetrics('fire').byReviewer['Test Reviewer'].red,1);
   const html=D.renderOneRecord(p);
   assert.match(html,/data-hasfire="1"/);
+  assert.match(html,/data-search="[^"]*sprinkler layout missing/);
   assert.match(html,/t-fire/);
   assert.match(html,/Fire Review/);
   assert.deepEqual(Array.from(D.permitCategories(p)),['Needs Review']);

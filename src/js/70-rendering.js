@@ -31,6 +31,12 @@ function renderAll(data){
   STATE.reports = data.reports || {};
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
+  STATE.tasks = new Map();
+  STATE.permits.forEach(function(p){
+    var tracks = {};
+    Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
+    STATE.tasks.set(p.record_id, tracks);
+  });
   _appliedView = null;
   _fitCache = {};               // new rows: column widths must be measured again
 
@@ -46,6 +52,10 @@ function renderAll(data){
   metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
+
+  var fileSources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; })
+    .filter(function(r){ return r.at && r.source === "file" && r.filename; });
+  if (fileSources.length) setDataSourceNote("Loaded from file: " + fileSources.map(function(r){ return r.filename; }).join(", "));
 
   var savedFilters = captureFilterState();
   buildSummaryCards();
@@ -254,8 +264,7 @@ function updateSaveFiltersBtn(){
   btn.classList.toggle("is-on", !!saved);
   if (on) {
     if (label) label.textContent = "Filters saved";
-    btn.title = "These are your saved filters. Click to clear them and go " +
-                "back to opening on the full list.";
+    btn.title = "Click to clear the saved filters for this review view.";
     btn.setAttribute("aria-pressed", "true");
   } else {
     if (label) label.textContent = saved ? "Update saved" : "Save my filters";
@@ -479,7 +488,7 @@ function renderPermitIdLink(p){
 
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
-  var contactPanel = renderContactPanel(p, contacts, designers);
+
   var contactCount = contacts.length + designers.length;
   var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
@@ -487,10 +496,19 @@ function renderContactBubble(p, contacts, designers){
         'Contact (' + contactCount + ') ▾' +
       '</button>' +
       '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
-        contactPanel +
-        '<button class="emailsel" type="button">Generate Template</button>' +
+
       '</div>' +
     '</div>';
+}
+
+function hydrateContactPanel(panel){
+  if (panel.getAttribute("data-hydrated") === "1") return;
+  var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
+  if (!p) return;
+  panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
+    '<button class="emailsel" type="button">Generate Template</button>';
+  panel.setAttribute("data-hydrated", "1");
+  syncTemplateChoices(reviewType(), true);
 }
 
 // The data-* attributes on a row, which the filters, sort and search read.
@@ -777,6 +795,12 @@ function buildSearchBlob(p, contacts, designers){
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
    p.hist_tasks, p.land_reviewer, p.land_status].forEach(function(v){ if (v) parts.push(v); });
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    reviewTasks(p, track).forEach(function(task){
+      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status);
+      if (task.comments) parts.push(task.comments);
+    });
+  });
   var bucket = function(list){
     for (var i = 0; i < list.length; i++) {
       var c = list[i];

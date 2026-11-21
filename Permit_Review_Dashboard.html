@@ -1620,14 +1620,12 @@ function templateOfferedFor(t, p){
 // ADDING A VIEW
 //   * that reuses an existing review track (as Sign reuses Zoning's): add an
 //     entry to REVIEW_TYPES. That is all.
-//   * with a new review track (as Historic added "hist"): also add the track
-//     to REVIEW_TRACKS, give the permit model its fields and a <name>Track(p)
-//     function, have recordFilterState / recordAgeState / recordDataAttrs
-//     emit its data-<track>-* attributes and data-has<track>, and render its
-//     block with renderTrackBlock(p, "<track>", ...). Historic is the worked
-//     example: see 55-historic.js.
-//   * whose data comes from another report: see "ADDING A REPORT" in
-//     55-historic.js (a server endpoint, a fetch and a merge).
+//   * with a new review track: declare tasks (id/prefix/present/label) and
+//     optional statusCategories, stageOwner, ageThresholds and priority in
+//     REVIEW_TRACKS. Its report adapter fills those fields on the permit.
+//     Shared selectors, rendering, search, filters and metrics use them.
+//   * whose data comes from another report: register a REPORT_SOURCES
+//     descriptor in 57-reports.js and a server endpoint (55-historic.js).
 // Then add the view to tests/js/review-types.test.js and a browser scenario.
 
 // Review tracks: one per kind of review a permit can have. A track is what a
@@ -1635,12 +1633,9 @@ function templateOfferedFor(t, p){
 //   name       how the metrics panel names this review ("Building review ...")
 //   otherName  how it names the review(s) a finished permit is still waiting on
 //   others     those tracks, in the order to look for one that is open
-//   reviewersAttr  (optional) a row attribute listing EVERY reviewer on the
-//              track ("a|b"), when one permit can have several (Historic has
-//              two tasks); the reviewer filter matches any of them
-//   tasksAttr  (optional) a row attribute holding each open task as JSON
-//              ([{v, rev, cat, sub, days}]) when a permit has more than one;
-//              the metrics panel counts each under its own reviewer
+//   tasks      field-prefix/presence descriptors for each review task
+//   statusCategories / stageOwner / ageThresholds / priority override the
+//              shared defaults only for this track.
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
@@ -2764,11 +2759,12 @@ function ingestDetailsElements(detailsList){
 //            fetch_<name>_xml() and a branch in do_GET / do_HEAD; a test that
 //            the URL matches the dashboard's CONFIG value (test_repo_invariants)
 //            and a --diagnose check (_diagnostic_report).
-//   page:    a fetch that never rejects (fetchHistoricText), a parser that
-//            refuses the wrong report (parseHistoricXml), a merge into the
-//            permits (mergeHistoricRows), and a call from fetchAndParse.
-//   Copy this file's shape; keep the main report the only one that can fail
-//   the whole load.
+//   page:    a REPORT_SOURCES descriptor (57-reports.js) with URL, root
+//            matcher, parser and merge adapter. Each source has independent
+//            snapshots, freshness, deadlines and errors. Merges must not
+//            mutate another source's snapshot. Add synthetic file-detection,
+//            outage and progressive-load browser tests.
+
 
 // The district as a name. The report now holds a number (see
 // CONFIG.HISTORIC.DISTRICT_CODES; 0 = none); a number we do not know is shown
@@ -3184,9 +3180,27 @@ function combineReports(){
   return data;
 }
 
+var _paintedSnapshots = null;
+function updateReportMetadata(){
+  Object.keys(REPORT_SOURCES).forEach(function(id){
+    var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
+    meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
+    _lastGoodData.reports[id] = meta;
+  });
+  _lastGoodData.historic = _lastGoodData.reports.historic;
+  STATE.reports = _lastGoodData.reports;
+  STATE.historic = _lastGoodData.historic;
+  updateDataHealth(_lastGoodData); apply(); updateSupportSummary();
+}
 function paintAvailableReports(source, filename){
   if (Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].snapshot !== null; })) {
-    presentLoadedData(combineReports(), source || "server", filename);
+    var ids = Object.keys(REPORT_SOURCES);
+    var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
+    if (changed || !_lastGoodData) {
+      presentLoadedData(combineReports(), source || "server", filename);
+      _paintedSnapshots = {};
+      ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
+    } else updateReportMetadata();
     // Main recovery remains available without putting every working view
     // under a global warning for an unavailable supplemental report.
     if (REPORT_SOURCES.main.error) showStatusError(REPORT_SOURCES.main.error);
@@ -3200,6 +3214,7 @@ function paintAvailableReports(source, filename){
 
 function loadReports(seq){
   Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = true; });
+  if (_lastGoodData) updateReportMetadata();
   return Promise.all(Object.keys(REPORT_SOURCES).map(function(id){
     var provider = REPORT_SOURCES[id];
     return fetchReportText(provider).then(function(text){ return provider.parse(text, provider.label + " report"); })
@@ -3286,6 +3301,12 @@ function renderAll(data){
   STATE.reports = data.reports || {};
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
+  STATE.tasks = new Map();
+  STATE.permits.forEach(function(p){
+    var tracks = {};
+    Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
+    STATE.tasks.set(p.record_id, tracks);
+  });
   _appliedView = null;
   _fitCache = {};               // new rows: column widths must be measured again
 
@@ -3301,6 +3322,10 @@ function renderAll(data){
   metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
+
+  var fileSources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; })
+    .filter(function(r){ return r.at && r.source === "file" && r.filename; });
+  if (fileSources.length) setDataSourceNote("Loaded from file: " + fileSources.map(function(r){ return r.filename; }).join(", "));
 
   var savedFilters = captureFilterState();
   buildSummaryCards();
@@ -3509,8 +3534,7 @@ function updateSaveFiltersBtn(){
   btn.classList.toggle("is-on", !!saved);
   if (on) {
     if (label) label.textContent = "Filters saved";
-    btn.title = "These are your saved filters. Click to clear them and go " +
-                "back to opening on the full list.";
+    btn.title = "Click to clear the saved filters for this review view.";
     btn.setAttribute("aria-pressed", "true");
   } else {
     if (label) label.textContent = saved ? "Update saved" : "Save my filters";
@@ -3734,7 +3758,7 @@ function renderPermitIdLink(p){
 
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
-  var contactPanel = renderContactPanel(p, contacts, designers);
+
   var contactCount = contacts.length + designers.length;
   var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
@@ -3742,10 +3766,19 @@ function renderContactBubble(p, contacts, designers){
         'Contact (' + contactCount + ') ▾' +
       '</button>' +
       '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
-        contactPanel +
-        '<button class="emailsel" type="button">Generate Template</button>' +
+
       '</div>' +
     '</div>';
+}
+
+function hydrateContactPanel(panel){
+  if (panel.getAttribute("data-hydrated") === "1") return;
+  var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
+  if (!p) return;
+  panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
+    '<button class="emailsel" type="button">Generate Template</button>';
+  panel.setAttribute("data-hydrated", "1");
+  syncTemplateChoices(reviewType(), true);
 }
 
 // The data-* attributes on a row, which the filters, sort and search read.
@@ -4032,6 +4065,12 @@ function buildSearchBlob(p, contacts, designers){
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
    p.hist_tasks, p.land_reviewer, p.land_status].forEach(function(v){ if (v) parts.push(v); });
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    reviewTasks(p, track).forEach(function(task){
+      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status);
+      if (task.comments) parts.push(task.comments);
+    });
+  });
   var bucket = function(list){
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
@@ -4063,8 +4102,8 @@ function reviewType(){
 // sees selected is what Generate Template sends. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
-function syncTemplateChoices(rt){
-  if (rt === _tmplRt) return;
+function syncTemplateChoices(rt, force){
+  if (rt === _tmplRt && !force) return;
   _tmplRt = rt;
   var scope = templateScopeFor(rt);
   document.querySelectorAll(".tmpl-opt").forEach(function(opt){
@@ -4139,7 +4178,7 @@ function apply(opts){
     if (ok) inType++;
 
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var tasks = reviewTasks(permit, activeTrack).filter(function(t){
+    var tasks = ((STATE.tasks.get(permit.record_id) || {})[activeTrack] || []).filter(function(t){
       return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0);
     });
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
@@ -4176,7 +4215,7 @@ function apply(opts){
     : "No permits match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
-  applyHighlight(term);
+  applyHighlight(term, true);
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
   updateSaveFiltersBtn();
@@ -4793,16 +4832,17 @@ function highlightIn(el, regex){
   }
 }
 
-function applyHighlight(term){
+function applyHighlight(term, incremental){
   var recs = document.querySelectorAll(".rec");
-  for (var i = 0; i < recs.length; i++) {
-    if (recs[i].querySelector("mark")) clearHighlight(recs[i]);
-  }
-  if (!term) return;
-  var regex = new RegExp(escapeRe(term), "gi");
+  var key = reviewType() + "|" + term;
+  var regex = term ? new RegExp(escapeRe(term), "gi") : null;
   for (var j = 0; j < recs.length; j++) {
     var rec = recs[j];
     if (rec.classList.contains("hidden")) continue;
+    if (incremental && rec._highlightKey === key) continue;
+    if (rec.querySelector("mark")) clearHighlight(rec);
+    rec._highlightKey = key;
+    if (!regex) continue;
     var targets = rec.querySelectorAll(HIGHLIGHT_SELECTORS);
     for (var k = 0; k < targets.length; k++) {
       regex.lastIndex = 0;
@@ -5009,9 +5049,11 @@ function wireRecordHandlers(){
       ev.preventDefault();
       ev.stopPropagation();
       var panel = cBtn.parentNode.querySelector(".cpanel");
+      hydrateContactPanel(panel);
       var open = panel.classList.toggle("hidden") === false;
       cBtn.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) {
+        applyHighlight(document.getElementById("q").value.trim().toLowerCase());
         var first = panel.querySelector("button, a[href], input:not(:disabled)");
         if (first) first.focus();
       }
@@ -5758,7 +5800,7 @@ function presentLoadedData(data, source, filename){
   var focusInRecovery = failure.contains(document.activeElement);
   failure.classList.add("hidden");
   if (focusInRecovery) document.getElementById("q").focus();
-  if (source === "file") setDataSourceNote("Loaded from file: " + filename);
+
   updateDataHealth(data);
 }
 

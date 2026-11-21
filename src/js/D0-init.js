@@ -329,7 +329,7 @@ function presentLoadedData(data, source, filename){
   var focusInRecovery = failure.contains(document.activeElement);
   failure.classList.add("hidden");
   if (focusInRecovery) document.getElementById("q").focus();
-  if (source === "file") setDataSourceNote("Loaded from file: " + filename);
+
   updateDataHealth(data);
 }
 

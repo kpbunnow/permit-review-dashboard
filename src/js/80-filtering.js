@@ -13,8 +13,8 @@ function reviewType(){
 // sees selected is what Generate Template sends. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
-function syncTemplateChoices(rt){
-  if (rt === _tmplRt) return;
+function syncTemplateChoices(rt, force){
+  if (rt === _tmplRt && !force) return;
   _tmplRt = rt;
   var scope = templateScopeFor(rt);
   document.querySelectorAll(".tmpl-opt").forEach(function(opt){
@@ -89,7 +89,7 @@ function apply(opts){
     if (ok) inType++;
 
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var tasks = reviewTasks(permit, activeTrack).filter(function(t){
+    var tasks = ((STATE.tasks.get(permit.record_id) || {})[activeTrack] || []).filter(function(t){
       return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0);
     });
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
@@ -126,7 +126,7 @@ function apply(opts){
     : "No permits match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
-  applyHighlight(term);
+  applyHighlight(term, true);
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
   updateSaveFiltersBtn();

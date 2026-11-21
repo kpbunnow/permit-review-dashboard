@@ -204,3 +204,9 @@ The recovery overlay is a labelled dialog. Background controls are inert while o
 ### Department queues and daily ages (5.36)
 
 Each view has its own explicit saved-filter snapshot. Switching views restores the current session snapshot or that view's saved snapshot. The legacy storage key remains the last saved startup view; existing snapshots normalize to the All permits preset. Search remains temporary. Reviewer identity for My review queue is explicitly selected and stored locally. Category, reviewer and queue predicates match the same task, including secondary Historic tasks; counts count each permit once per matching category. Metrics continue to cover the full selected view. A local-midnight timer and visibility check recalculate ages from the retained snapshot without fetching or changing source freshness.
+
+### Rendering and search (5.37)
+
+The snapshot/day projection caches task lists for filtering. Changing list filters does not repeat view layout, age sorting, width measurement or unfiltered metrics. Contact panels retain their labelled region and trigger immediately, but create contact/template controls on first opening. Search indexes contact data before opening and registered task fields/comments independently of the DOM. Unchanged visible-row highlights are reused; opening a panel or restoring copied text forces the appropriate highlight refresh. Golden rows deliberately replace eager panel content with its empty region; metrics golden output is unchanged.
+
+Run the optional synthetic benchmark with the same development Playwright setup as browser checks: `node tools/benchmark_dashboard.cjs [path-to-older-dashboard.html]`. It reports timings without flaky performance assertions and intercepts every browser request. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when using a system Chromium.
