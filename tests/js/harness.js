@@ -19,7 +19,7 @@ const HTML_PATH = path.join(__dirname, "..", "..", "Permit_Review_Dashboard.html
 const TAIL = "})();";
 
 const EXPORTS = [
-  "REPORT_SOURCES", "combineReports", "parseReportFile", "reviewTasks", "taskAge", "taskColour", "primaryReviewTask", "blockingReviews", "permitInReviewType", "collectMetrics", "clean", "collapse", "esc", "parseDate", "workflowTime", "weekdaysBetween", "cityHolidays",
+  "taskMatchesQueue", "REPORT_SOURCES", "combineReports", "parseReportFile", "reviewTasks", "taskAge", "taskColour", "primaryReviewTask", "blockingReviews", "permitInReviewType", "collectMetrics", "clean", "collapse", "esc", "parseDate", "workflowTime", "weekdaysBetween", "cityHolidays",
   "daysBetween", "calendarDaysBetween", "dayStart", "fmtAddress", "celebrationFor", "fmtPhone", "phoneDigits", "phoneDialDigits", "phoneExtension", "healthCounts", "healthIdList", "REVIEW_TYPES", "REVIEW_TRACKS", "reviewTypeDef", "reviewTypeIds", "inReviewType", "categoryLabel", "templateOfferedFor", "errorSummary", "histTaskList", "planEmail", "mergeHistoricResult", "templateScope", "templateScopeFor", "defaultTemplate", "histTrack", "landTrack", "hldTrack", "histPrimary", "histReviewersFor", "histGroupsFor", "histDistrictName", "parseHistoricXml", "mergeHistoricRows", "historicLayoutProblem", "trackFor", "historicNotice", "mergeHistoricRow",
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",

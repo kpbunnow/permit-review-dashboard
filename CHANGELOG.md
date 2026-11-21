@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.36
+
+- Keep a separate saved filter set for each review view, with current-session selections restored when switching departments.
+- Add shared My review queue, Unassigned, Overdue and Waiting on Applicant presets. Reviewer identity is explicitly selected and stored only in this browser.
+- Match reviewer, queue and category on the same task; secondary Historic tasks now contribute to category counts and filtering.
+- Refresh ages at midnight and when returning to an older tab, without requesting reports or changing their load times.
+- Reuse layout, sorting, column measurements and metrics when only list filters change.
+
 ## 5.35
 
 - Load and display each report independently; main-report failures no longer block Historic, and slow Historic requests no longer delay Building/Zoning/Sign.

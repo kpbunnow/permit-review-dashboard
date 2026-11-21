@@ -73,6 +73,39 @@ async function main() {
       assert.equal(await p.locator('#statusOverlay').isVisible(), false);
     });
 
+    await scenario("department filters and queue presets survive switching and saved reloads", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#queuePreset').selectOption('mine'); await count(p, 0);
+      assert.match(await p.locator('#emptyStateText').innerText(), /Choose your reviewer name/);
+      await p.locator('#myReviewer').selectOption('Pat Reviewer'); await count(p, 1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'all');
+      await p.locator('#queuePreset').selectOption('unassigned'); await count(p, 1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'mine');
+      await p.reload(); await count(p, 1);
+      assert.equal(await p.locator('input[name=rt]:checked').inputValue(), 'zon');
+      await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'mine');
+      assert.equal(await p.locator('#myReviewer').inputValue(), 'Pat Reviewer');
+    });
+
+    await scenario("returning after midnight refreshes ages without fetching reports", async p => {
+      await p.clock.install({time:new Date('2026-11-20T14:00:00Z')});
+      await p.goto(origin); await count(p, 4);
+      const before = await p.locator('.rec:not(.hidden) .age').first().innerText();
+      const timestamp = await p.locator('#genTimeMeta').innerText();
+      let requests = 0;
+      p.on('request', r => { if (/ssrs.xml|historic.xml/.test(r.url())) requests++; });
+      await p.clock.setSystemTime(new Date('2026-11-23T14:00:00Z'));
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await p.waitForFunction(before => document.querySelector('.rec:not(.hidden) .age').textContent !== before, before);
+      assert.equal(await p.locator('#genTimeMeta').innerText(), timestamp);
+      assert.equal(requests, 0);
+    });
+
     await scenario("metrics drill-down reveals a filtered-out permit", async p => {
       await p.goto(origin); await count(p, 4);
       await p.locator('#q').fill('no such permit'); await count(p, 0);

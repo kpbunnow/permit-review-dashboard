@@ -40,8 +40,9 @@ function checkedVals(cls){
 // order, column widths, category labels and the metrics panel all depend on
 // the data and the review type, never on the search term, so recomputing
 // them on every keystroke was work whose result could not differ.
+var _appliedView = null;
 function apply(opts){
-  var textOnly = !!(opts && opts.textOnly === true);
+
   var term = document.getElementById("q").value.trim().toLowerCase();
   var cats = checkedVals("f-cat");
   // Sub-chips only bite while their parent chip is selected. Without this
@@ -52,6 +53,11 @@ function apply(opts){
   var revs = checkedVals("f-rev");
   var anyRevChecked = revs.length > 0;
   var rt = reviewType();
+  var viewChanged = _appliedView !== rt;
+  _activeFilterView = rt;
+  var preset = document.getElementById("queuePreset").value;
+  var myReviewer = document.getElementById("myReviewer").value;
+  document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
   var view = reviewTypeDef(rt);
   document.getElementById("viewReportStatus").textContent = reportStatusText(view.report, (STATE.reports || {})[view.report]);
   var activeTrack = view.track;
@@ -62,7 +68,7 @@ function apply(opts){
   document.getElementById("histGroupList").classList.toggle("hidden", !view.groupFilter);
   document.getElementById("list").setAttribute("data-rt", rt);
   document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
-  var reviewersAttr = (REVIEW_TRACKS[activeTrack] || {}).reviewersAttr;
+
 
 
   var recs = document.querySelectorAll(".rec");
@@ -82,34 +88,26 @@ function apply(opts){
     var ok = inReviewType(r, rt);
     if (ok) inType++;
 
-    var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
-    var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";
-    var trackRev = r.getAttribute("data-" + activeTrack + "-rev") || "";
-
+    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
+    var tasks = reviewTasks(permit, activeTrack).filter(function(t){
+      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0);
+    });
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
     if (ok && groups.length) {
       var mine = (r.getAttribute("data-hist-groups") || "").split("|");
       if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
     }
-    if (ok && anyRevChecked) {
-      // A track can carry several reviewers on one permit (Historic's two
-      // tasks: REVIEW_TRACKS reviewersAttr); it matches if any is selected.
-      var theirs = ((reviewersAttr && r.getAttribute(reviewersAttr)) || trackRev).split("|");
-      if (!theirs.some(function(n){ return n && revs.indexOf(n) >= 0; })) ok = false;
-    }
-
-    // Everything except the category test has now been applied.
-    if (ok && trackCat) chipCounts[trackCat] = (chipCounts[trackCat] || 0) + 1;
-    if (ok && trackCat === CAT_NEEDS_REV && trackSub) {
-      subChipCounts[trackSub] = (subChipCounts[trackSub] || 0) + 1;
-    }
-
-    if (ok && cats.length > 0) {
-      if (!trackCat || cats.indexOf(trackCat) < 0) ok = false;
-    }
-    // Sub-chips refine Needs Review only, and only when some are selected.
-    if (ok && needSubs.length > 0 && trackCat === CAT_NEEDS_REV) {
-      if (!trackSub || needSubs.indexOf(trackSub) < 0) ok = false;
+    if (ok && !tasks.length) ok = false;
+    if (ok) {
+      var counted = {}, subCounted = {};
+      tasks.forEach(function(t){
+        if (!counted[t.cat]) { chipCounts[t.cat] = (chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
+        if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
+          subChipCounts[t.sub] = (subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
+        }
+      });
+      ok = tasks.some(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
+        (!(needSubs.length && t.cat === CAT_NEEDS_REV) || needSubs.indexOf(t.sub) >= 0); });
     }
 
     r.classList.toggle("hidden", !ok);
@@ -121,6 +119,8 @@ function apply(opts){
   var histDown = reportDownNotice(view.report);
   document.getElementById("emptyStateText").textContent = histDown
     ? histDown + (/\.$/.test(histDown) ? "" : ".")
+    : preset === "mine" && !myReviewer
+    ? "Choose your reviewer name to show your review queue."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No permits match this review type and your filters. Reset filters or select another review type.";
@@ -130,7 +130,8 @@ function apply(opts){
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
   updateSaveFiltersBtn();
-  if (textOnly) return;
+  if (!viewChanged) return;
+  _appliedView = rt;
 
   layoutTracks(rt);
   syncTemplateChoices(rt);

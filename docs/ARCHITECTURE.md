@@ -200,3 +200,7 @@ The recovery overlay is a labelled dialog. Background controls are inert while o
 ## Independent reports (5.35)
 
 `57-reports.js` defines provider URL, label, parser, root matching and merge adapter. Each provider retains its own immutable input snapshot, source, successful timestamp, error and loading state. Generation checks guard every state commit. Each settlement renders available sources immediately; one source can fail while another remains usable. Merge adapters receive a fresh permit map, with main fields authoritative. Browser fetches have a deadline. File imports identify the source by XML metadata, accept one file per source in an atomic selection, and supersede older network generations. No report data is persisted.
+
+### Department queues and daily ages (5.36)
+
+Each view has its own explicit saved-filter snapshot. Switching views restores the current session snapshot or that view's saved snapshot. The legacy storage key remains the last saved startup view; existing snapshots normalize to the All permits preset. Search remains temporary. Reviewer identity for My review queue is explicitly selected and stored locally. Category, reviewer and queue predicates match the same task, including secondary Historic tasks; counts count each permit once per matching category. Metrics continue to cover the full selected view. A local-midnight timer and visibility check recalculate ages from the retained snapshot without fetching or changing source freshness.

@@ -102,3 +102,13 @@ function extraTrackAttrs(p){
       }).join("");
     }).join("");
 }
+
+// Queue predicates always apply to the same task as reviewer/category filters.
+function taskMatchesQueue(task, preset, reviewer){
+  var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
+  if (preset === "mine") return !!reviewer && task.rev === reviewer && ours;
+  if (preset === "unassigned") return !task.rev && ours;
+  if (preset === "overdue") return taskColour(task) === "red";
+  if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
+  return true;
+}

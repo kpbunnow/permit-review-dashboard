@@ -1030,6 +1030,11 @@
   <div class="fb-row">
     <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions. -->
     <div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div>
+    <label>Queue <select id="queuePreset" aria-label="Review queue">
+      <option value="all">All permits</option><option value="mine">My review queue</option>
+      <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
+      <option value="applicant">Waiting on Applicant</option></select></label>
+    <label id="myReviewerLabel" class="hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
     <div class="fb-revs" id="reviewerList" role="group" aria-label="Reviewer"></div>
     <button id="clear" class="fb-clear" type="button"
       aria-label="Reset all filters">Reset</button>
@@ -2433,6 +2438,16 @@ function extraTrackAttrs(p){
       }).join("");
     }).join("");
 }
+
+// Queue predicates always apply to the same task as reviewer/category filters.
+function taskMatchesQueue(task, preset, reviewer){
+  var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
+  if (preset === "mine") return !!reviewer && task.rev === reviewer && ours;
+  if (preset === "unassigned") return !task.rev && ours;
+  if (preset === "overdue") return taskColour(task) === "red";
+  if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
+  return true;
+}
 // ============================================================================
 // ACCELA LINKING
 // ============================================================================
@@ -3266,10 +3281,12 @@ function restoreFilterState(state){
 
 function renderAll(data){
   STATE.permits = Array.from(data.permits.values());
+  STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
+  _appliedView = null;
   _fitCache = {};               // new rows: column widths must be measured again
 
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
@@ -3372,6 +3389,20 @@ function buildNeedsReviewSubChips(){
 // The search box is deliberately NOT saved: it's a momentary lookup, not a
 // standing preference, and restoring an old search term would look broken.
 var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
+var VIEW_FILTERS_KEY = "permit-dash-view-filters";
+var _viewFilters = {};
+var _activeFilterView = null;
+function savedViewMap(){
+  try { var value = JSON.parse(localStorage.getItem(VIEW_FILTERS_KEY) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch (e) { return {}; }
+}
+function switchReviewType(){
+  var next = reviewType(), previous = _activeFilterView;
+  if (previous) { var snap = currentFilterSnapshot(); snap.rt = previous; _viewFilters[previous] = snap; }
+  applySavedFilters(_viewFilters[next] || readSavedFilters(next) || {rt:next});
+  apply();
+}
 
 // Browser storage can outlive a release or be edited independently of the UI.
 // Treat it as input, never as a trusted selector or array of selections.
@@ -3387,15 +3418,20 @@ function normalizeSavedFilters(snap){
   }
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
-    revs: values(snap.revs), groups: values(snap.groups) };
+    revs: values(snap.revs), groups: values(snap.groups),
+    preset: ["all", "mine", "unassigned", "overdue", "applicant"].indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
-function readSavedFilters(){
+function readSavedFilters(rt){
+  if (rt) {
+    var perView = normalizeSavedFilters(savedViewMap()[rt]);
+    if (perView && perView.rt === rt) return perView;
+  }
   try {
     var raw = localStorage.getItem(SAVED_FILTERS_KEY);
     var snap = raw ? normalizeSavedFilters(JSON.parse(raw)) : null;
     if (raw && !snap) localStorage.removeItem(SAVED_FILTERS_KEY);
-    return snap;
+    return rt && snap && snap.rt !== rt ? null : snap;
   } catch (e) {
     try { localStorage.removeItem(SAVED_FILTERS_KEY); } catch (ignored) {}
     return null;
@@ -3404,14 +3440,17 @@ function readSavedFilters(){
 
 function writeSavedFilters(obj){
   try {
+    var views = savedViewMap(), rt = obj ? obj.rt : reviewType();
+    if (obj) views[rt] = normalizeSavedFilters(obj); else delete views[rt];
+    localStorage.setItem(VIEW_FILTERS_KEY, JSON.stringify(views));
     if (obj) localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(obj));
-    else localStorage.removeItem(SAVED_FILTERS_KEY);
+    else { var last = readSavedFilters(); if (last && last.rt === rt) localStorage.removeItem(SAVED_FILTERS_KEY); }
   } catch (e) {}
 }
 
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [] };
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], preset: document.getElementById("queuePreset").value };
   document.querySelectorAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
   });
@@ -3440,6 +3479,7 @@ function applySavedFilters(snap){
   if (!snap) return false;
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
+  document.getElementById("queuePreset").value = snap.preset;
   if (snap.cats) {
     document.querySelectorAll(".f-cat").forEach(function(e){
       e.checked = snap.cats.indexOf(e.value) >= 0;
@@ -3463,7 +3503,7 @@ function applySavedFilters(snap){
 function updateSaveFiltersBtn(){
   var btn = document.getElementById("saveFiltersBtn");
   if (!btn) return;
-  var saved = readSavedFilters();
+  var saved = readSavedFilters(reviewType());
   var label = btn.querySelector(".hdr-btn-label");
   var on = saved && sameFilters(saved, currentFilterSnapshot());
   btn.classList.toggle("is-on", !!saved);
@@ -3484,6 +3524,12 @@ function updateSaveFiltersBtn(){
 
 function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
+  var mine = document.getElementById("myReviewer"), selected = mine.value;
+  if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
+  mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
+    return '<option value="' + esc(name) + '">' + esc(name) + '</option>';
+  }).join("");
+  mine.value = selected;
   var reviewers = roster.reviewers;
   var parts = [];
   for (var i = 0; i < reviewers.length; i++) {
@@ -4044,8 +4090,9 @@ function checkedVals(cls){
 // order, column widths, category labels and the metrics panel all depend on
 // the data and the review type, never on the search term, so recomputing
 // them on every keystroke was work whose result could not differ.
+var _appliedView = null;
 function apply(opts){
-  var textOnly = !!(opts && opts.textOnly === true);
+
   var term = document.getElementById("q").value.trim().toLowerCase();
   var cats = checkedVals("f-cat");
   // Sub-chips only bite while their parent chip is selected. Without this
@@ -4056,6 +4103,11 @@ function apply(opts){
   var revs = checkedVals("f-rev");
   var anyRevChecked = revs.length > 0;
   var rt = reviewType();
+  var viewChanged = _appliedView !== rt;
+  _activeFilterView = rt;
+  var preset = document.getElementById("queuePreset").value;
+  var myReviewer = document.getElementById("myReviewer").value;
+  document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
   var view = reviewTypeDef(rt);
   document.getElementById("viewReportStatus").textContent = reportStatusText(view.report, (STATE.reports || {})[view.report]);
   var activeTrack = view.track;
@@ -4066,7 +4118,7 @@ function apply(opts){
   document.getElementById("histGroupList").classList.toggle("hidden", !view.groupFilter);
   document.getElementById("list").setAttribute("data-rt", rt);
   document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
-  var reviewersAttr = (REVIEW_TRACKS[activeTrack] || {}).reviewersAttr;
+
 
 
   var recs = document.querySelectorAll(".rec");
@@ -4086,34 +4138,26 @@ function apply(opts){
     var ok = inReviewType(r, rt);
     if (ok) inType++;
 
-    var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
-    var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";
-    var trackRev = r.getAttribute("data-" + activeTrack + "-rev") || "";
-
+    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
+    var tasks = reviewTasks(permit, activeTrack).filter(function(t){
+      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0);
+    });
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
     if (ok && groups.length) {
       var mine = (r.getAttribute("data-hist-groups") || "").split("|");
       if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
     }
-    if (ok && anyRevChecked) {
-      // A track can carry several reviewers on one permit (Historic's two
-      // tasks: REVIEW_TRACKS reviewersAttr); it matches if any is selected.
-      var theirs = ((reviewersAttr && r.getAttribute(reviewersAttr)) || trackRev).split("|");
-      if (!theirs.some(function(n){ return n && revs.indexOf(n) >= 0; })) ok = false;
-    }
-
-    // Everything except the category test has now been applied.
-    if (ok && trackCat) chipCounts[trackCat] = (chipCounts[trackCat] || 0) + 1;
-    if (ok && trackCat === CAT_NEEDS_REV && trackSub) {
-      subChipCounts[trackSub] = (subChipCounts[trackSub] || 0) + 1;
-    }
-
-    if (ok && cats.length > 0) {
-      if (!trackCat || cats.indexOf(trackCat) < 0) ok = false;
-    }
-    // Sub-chips refine Needs Review only, and only when some are selected.
-    if (ok && needSubs.length > 0 && trackCat === CAT_NEEDS_REV) {
-      if (!trackSub || needSubs.indexOf(trackSub) < 0) ok = false;
+    if (ok && !tasks.length) ok = false;
+    if (ok) {
+      var counted = {}, subCounted = {};
+      tasks.forEach(function(t){
+        if (!counted[t.cat]) { chipCounts[t.cat] = (chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
+        if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
+          subChipCounts[t.sub] = (subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
+        }
+      });
+      ok = tasks.some(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
+        (!(needSubs.length && t.cat === CAT_NEEDS_REV) || needSubs.indexOf(t.sub) >= 0); });
     }
 
     r.classList.toggle("hidden", !ok);
@@ -4125,6 +4169,8 @@ function apply(opts){
   var histDown = reportDownNotice(view.report);
   document.getElementById("emptyStateText").textContent = histDown
     ? histDown + (/\.$/.test(histDown) ? "" : ".")
+    : preset === "mine" && !myReviewer
+    ? "Choose your reviewer name to show your review queue."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No permits match this review type and your filters. Reset filters or select another review type.";
@@ -4134,7 +4180,8 @@ function apply(opts){
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
   updateSaveFiltersBtn();
-  if (textOnly) return;
+  if (!viewChanged) return;
+  _appliedView = rt;
 
   layoutTracks(rt);
   syncTemplateChoices(rt);
@@ -5454,11 +5501,19 @@ function init(){
   });
   buildReviewTypeOptions();         // before the change handlers below
   document.querySelectorAll('input[name=rt]').forEach(function(e){
-    e.addEventListener("change", apply);
+    e.addEventListener("change", switchReviewType);
   });
 
+  document.getElementById("queuePreset").addEventListener("change", apply);
+  document.getElementById("myReviewer").addEventListener("change", function(){
+    try { localStorage.setItem("permit-dash-my-reviewer", this.value); } catch (e) {}
+    apply();
+  });
+  startDayRefresh();
   document.getElementById("clear").addEventListener("click", function(){
     document.getElementById("q").value = "";
+    document.getElementById("queuePreset").value = "all";
+    _viewFilters = {};
     // Deselect every chip: with none selected the category filter is off
     // and all records show, which is where the dashboard starts.
     document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
@@ -5481,7 +5536,7 @@ function init(){
   // three: if what's on screen already matches what's saved, clicking
   // clears it; otherwise it saves or updates.
   document.getElementById("saveFiltersBtn").addEventListener("click", function(){
-    var saved = readSavedFilters();
+    var saved = readSavedFilters(reviewType());
     var now = currentFilterSnapshot();
     writeSavedFilters(sameFilters(saved, now) ? null : now);
     updateSaveFiltersBtn();
@@ -5808,6 +5863,23 @@ if (document.readyState === "loading") {
   init();
 }
 
+
+// Recalculate local working-day ages after midnight or returning to a tab.
+// This uses the existing snapshot and preserves the actual source timestamps.
+function startDayRefresh(){
+  function check(){
+    var today = new Date(); today.setHours(0,0,0,0);
+    if (_lastGoodData && STATE.today && today.getTime() !== STATE.today.getTime()) {
+      renderAll(_lastGoodData); updateDataHealth(_lastGoodData);
+    }
+  }
+  function schedule(){
+    var next = new Date(); next.setHours(24,0,0,50);
+    setTimeout(function(){ check(); schedule(); }, next.getTime() - Date.now());
+  }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) check(); });
+  schedule();
+}
 })();
 </script>
 </body>

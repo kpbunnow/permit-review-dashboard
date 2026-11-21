@@ -101,6 +101,11 @@
   <div class="fb-row">
     <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions. -->
     <div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div>
+    <label>Queue <select id="queuePreset" aria-label="Review queue">
+      <option value="all">All permits</option><option value="mine">My review queue</option>
+      <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
+      <option value="applicant">Waiting on Applicant</option></select></label>
+    <label id="myReviewerLabel" class="hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
     <div class="fb-revs" id="reviewerList" role="group" aria-label="Reviewer"></div>
     <button id="clear" class="fb-clear" type="button"
       aria-label="Reset all filters">Reset</button>
