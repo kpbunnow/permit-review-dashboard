@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.26
+
+For whoever publishes releases.
+
+- **`Install\Check_Update_Folder.bat`** checks an update folder the way staff
+  computers use it, and says in plain words what is wrong: no `latest.txt`, a
+  version that is not there, a release copied without `RELEASE_FILES.txt` or
+  with files missing (what stalled the 5.19 update), or a renamed folder. It
+  also lists every other version as "Ready" or "Not ready", so a release can
+  be checked BEFORE `latest.txt` is switched to it, and shows which versions a
+  rollback can use. It only reads.
+- **`tools/make_update_package.py`** builds the zip for an update folder
+  (`--target production` / `--target test`, or `--update-source PATH`), with
+  the release, the Install folder and a README listing what is new
+  (`--since 5.24`). It never contains `latest.txt`.
+
 ## 5.25
 
 - **A failed Historic refresh keeps the last good Historic data.** If the

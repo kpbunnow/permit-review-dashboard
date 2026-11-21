@@ -55,7 +55,25 @@ Leave it blank and updates are off: staff keep the version they installed.
 
 ## Publishing a release (after the first install)
 
-From a checkout of `main` (after CI is green and the release is accepted; see
+**When you copy releases by hand** (the usual case: whoever builds the release
+cannot write to the update folder), build a package per update folder:
+
+```
+python tools/make_update_package.py --target production --since 5.24
+python tools/make_update_package.py --target test --since 5.24
+```
+
+Each zip holds the version folder, `Install\` (with the folder's path preset)
+and a README, and deliberately **no** `latest.txt`. Copy its contents in, then
+double-click `Install\Check_Update_Folder.bat`: it checks every version
+folder the way staff computers will use it and must list the new version as
+"Ready". Only then change `latest.txt`, and run the check once more ("OK:
+latest.txt names ..."). The check catches the mistake that stalled 5.19 (a
+release copied without its `RELEASE_FILES.txt`, so every computer silently
+kept the old version). `--target` names are in `TARGETS` in the tool;
+`--update-source PATH --name NAME` builds for any other folder.
+
+**When you can write to the update folder** from a checkout of `main` (after CI is green and the release is accepted; see
 `RELEASE_ACCEPTANCE.md`):
 
 ```
@@ -138,6 +156,8 @@ the windows have closed.
 - `%LOCALAPPDATA%\PermitDashboard\logs\launcher_error.log` appears only if the
   launcher itself failed unexpectedly. `permit_dashboard.log` records starts,
   updates (`Updated 5.15 -> 5.16 from ...`) and failed update attempts.
+- Computers not updating? Double-click `Install\Check_Update_Folder.bat` in
+  the update folder. It says whether `latest.txt` names a complete release.
 - To reinstall or repair: run `Install_Dashboard.bat` again from any release
   folder. To remove: `Install_Dashboard.bat --uninstall`.
 - To check the privacy-safe environment diagnostics, console mode still works:
