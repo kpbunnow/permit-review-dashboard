@@ -227,17 +227,17 @@ class UpdateTests(Base):
         self.assertIsNone(la.check_for_update(self.root, self.settings(), "5.1"))
 
     def test_old_versions_are_pruned_but_current_and_one_fallback_stay(self):
-        for v in ("5.1", "5.2", "5.3"):
+        for v in ("5.33", "5.34", "5.35"):
             self.install_local(v)
         la.prune_versions(self.root)
-        self.assertEqual(sorted(os.listdir(os.path.join(self.root, "versions"))), ["5.2", "5.3"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, "versions"))), ["5.34", "5.35"])
 
-    def test_leftover_staging_folders_are_cleaned(self):
+    def test_staging_folders_are_not_deleted_under_an_active_worker(self):
         self.install_local("5.1")
         leftover = os.path.join(self.root, "versions", ".incoming-9.9-123")
         os.makedirs(leftover)
         la.prune_versions(self.root)
-        self.assertFalse(os.path.exists(leftover))
+        self.assertTrue(os.path.exists(leftover))
 
 
 class PublishTests(Base):
@@ -953,6 +953,47 @@ class WindowsShortcutTests(Base):
         created = inst.create_shortcuts(weird, dirs=(os.path.join(self.tmp, "D"),))
         self.assertIn("Permit_Dashboard.pyw", self.read_back(created[0])[1])
 
+
+
+class ActiveReleaseSafetyTests(Base):
+    def test_active_release_is_retained_until_all_leases_close(self):
+        for version in ('5.33', '5.34', '5.35'):
+            self.install_local(version)
+        page = os.path.join(self.root, 'versions', '5.33', 'Permit_Review_Dashboard.html')
+        with la.FileLease(self.root, 'version-5.33'):
+            with la.FileLease(self.root, 'version-5.33'):
+                la.prune_versions(self.root)
+                self.assertTrue(os.path.isfile(page))
+            la.prune_versions(self.root)
+            self.assertTrue(os.path.isfile(page))
+        la.prune_versions(self.root)
+        self.assertFalse(os.path.exists(page))
+
+    def test_cleanup_never_deletes_an_unleased_legacy_release(self):
+        for version in ('5.31', '5.34', '5.35'):
+            self.install_local(version)
+        la.prune_versions(self.root)
+        self.assertTrue(os.path.isfile(os.path.join(self.root, 'versions', '5.31', 'Permit_Review_Dashboard.html')))
+
+    def test_healthy_code_is_never_replaced_in_place(self):
+        self.install_local('5.33')
+        source = os.path.join(self.tmp, 'src-5.33')
+        installed = os.path.join(self.root, 'versions', '5.33', 'Permit_Review_Dashboard.html')
+        original = read_file(installed, encoding="utf-8")
+        with open(os.path.join(source, 'Permit_Review_Dashboard.html'), 'w') as fh:
+            fh.write('changed code without a version bump')
+        with la.FileLease(self.root, 'version-5.33'):
+            with self.assertRaises(ValueError):
+                la.install_version(source, self.root, '5.33')
+        self.assertEqual(read_file(installed, encoding="utf-8"), original)
+
+    def test_bootstrap_skips_damaged_current_release(self):
+        self.install_local('5.33')
+        self.install_local('5.34')
+        os.unlink(os.path.join(self.root, 'versions', '5.34', 'Permit_Review_Dashboard.html'))
+        boot = load_bootstrap()
+        with mock.patch.object(boot, 'ROOT', self.root):
+            self.assertEqual(os.path.basename(boot.pick_version_dir()), '5.33')
 
 if __name__ == "__main__":
     unittest.main()

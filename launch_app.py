@@ -40,6 +40,7 @@ import sys
 import threading
 import time
 import webbrowser
+import uuid
 
 # A pythonw process has no console: sys.stdout / sys.stderr are None, and any
 # print() or sys.stderr.write() would crash. Give them somewhere harmless.
@@ -218,16 +219,68 @@ def current_version(root):
     return available[0] if available else None
 
 
+class FileLease:
+    """OS-released lock: shared for active versions, exclusive for updates.
+
+    Locks live outside version directories. A crash releases the lock; the
+    small marker file may remain and is safe to reuse. Never infer liveness
+    from Windows refusing to remove a directory after its files are deleted.
+    """
+    def __init__(self, root, name, exclusive=False):
+        folder = os.path.join(root, "data", "locks")
+        os.makedirs(folder, exist_ok=True)
+        self.file = open(os.path.join(folder, name + ".lock"), "a+b")
+        try:
+            if os.fstat(self.file.fileno()).st_size == 0:
+                self.file.write(b"1")
+                self.file.flush()
+            self.file.seek(0)
+            if sys.platform == "win32":
+                import msvcrt
+                from ctypes import wintypes
+
+                class Overlapped(ctypes.Structure):
+                    _fields_ = [("internal", ctypes.c_size_t), ("internal_high", ctypes.c_size_t),
+                                ("offset", wintypes.DWORD), ("offset_high", wintypes.DWORD),
+                                ("event", wintypes.HANDLE)]
+
+                self.overlapped = Overlapped()
+                lock = ctypes.WinDLL("kernel32", use_last_error=True).LockFileEx
+                lock.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD,
+                                 wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(Overlapped)]
+                lock.restype = wintypes.BOOL
+                if not lock(msvcrt.get_osfhandle(self.file.fileno()), 1 | (2 if exclusive else 0),
+                            0, 1, 0, ctypes.byref(self.overlapped)):
+                    raise ctypes.WinError(ctypes.get_last_error())
+            else:
+                import fcntl
+                fcntl.flock(self.file, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+        except BaseException:
+            self.file.close()
+            raise
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.file.close()
+
+
 def set_current(root, version):
     """Point current.txt at `version`. Written to a temp file and swapped in
     so a crash can never leave it empty or half-written."""
-    tmp = os.path.join(root, CURRENT_NAME + ".tmp")
+    tmp = os.path.join(root, CURRENT_NAME + "." + uuid.uuid4().hex + ".tmp")
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.write(version + "\n")
     os.replace(tmp, os.path.join(root, CURRENT_NAME))
 
 
 def install_version(source_dir, root, version):
+    with FileLease(root, "update", exclusive=True):
+        return _install_version(source_dir, root, version)
+
+
+def _install_version(source_dir, root, version):
     """Copy the release in source_dir into root/versions/<version>.
 
     Copies into a staging folder first and renames it into place only when
@@ -240,11 +293,17 @@ def install_version(source_dir, root, version):
     versions = os.path.join(root, "versions")
     os.makedirs(versions, exist_ok=True)
     final = os.path.join(versions, version)
-    staging = os.path.join(versions, ".incoming-%s-%d" % (version, os.getpid()))
-    shutil.rmtree(staging, ignore_errors=True)
+    staging = os.path.join(versions, ".incoming-%s-%s" % (version, uuid.uuid4().hex))
     os.makedirs(staging)
     try:
         names = read_manifest(source_dir)
+        if is_valid_version_dir(final, version):
+            # Immutable healthy installs: reinstalling identical bytes is an
+            # idempotent repair, different bytes require a new version.
+            if all(n == DEFAULT_SETTINGS_NAME or _same_file(os.path.join(source_dir, n), os.path.join(final, n)) for n in names):
+                shutil.rmtree(staging)
+                return final
+            raise ValueError("This release number already contains different files. Publish a new version number.")
         for required in REQUIRED_FILES:
             if required not in names:
                 raise ValueError("release manifest does not list %s" % required)
@@ -252,15 +311,32 @@ def install_version(source_dir, root, version):
             shutil.copyfile(os.path.join(source_dir, name), os.path.join(staging, name))
         if not is_valid_version_dir(staging, version):
             raise ValueError("release folder is not a complete %s" % version)
-        shutil.rmtree(final, ignore_errors=True)         # an older, damaged copy
-        os.replace(staging, final)
+        with FileLease(root, "version-" + version, exclusive=True):
+            shutil.rmtree(final, ignore_errors=True)     # inactive damaged copy only
+            os.replace(staging, final)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
     return final
 
 
+def _same_file(a, b):
+    try:
+        with open(a, "rb") as left, open(b, "rb") as right:
+            return left.read() == right.read()
+    except OSError:
+        return False
+
+
 def prune_versions(root, keep=KEEP_VERSIONS):
+    try:
+        with FileLease(root, "update", exclusive=True):
+            _prune_versions(root, keep)
+    except OSError:
+        return                          # another install/cleanup owns the lock
+
+
+def _prune_versions(root, keep):
     """Delete old installed versions, keeping the current one and the newest
     others. A folder still in use by another running copy simply stays."""
     current = current_version(root)
@@ -275,9 +351,18 @@ def prune_versions(root, keep=KEEP_VERSIONS):
     except OSError:
         return
     for name in entries:
-        stale_staging = name.startswith(".incoming-")
-        if stale_staging or (VERSION_RE.match(name) and name not in keep_names):
-            shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+        # Staging may belong to a timed-out worker that is still copying.
+        # Only its owner removes it; abandoned staging is harmless.
+        if VERSION_RE.match(name) and name not in keep_names:
+            # Older launchers did not hold leases. Retain those directories
+            # even after upgrading; an old window may still be serving them.
+            if version_key(name) < (5, 33):
+                continue
+            try:
+                with FileLease(root, "version-" + name, exclusive=True):
+                    shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+            except OSError:
+                pass                    # still running: retain every file
 
 
 # ---------------------------------------------------------------------------
@@ -529,6 +614,11 @@ def run_app(root, settings):
 
 
 def main(root, version_dir, argv=None):
+    with FileLease(root, "version-" + os.path.basename(version_dir)):
+        return _main(root, version_dir, argv)
+
+
+def _main(root, version_dir, argv=None):
     """Entry point called by Permit_Dashboard.pyw. Returns an exit code."""
     argv = list(argv or [])
     if sd is None:

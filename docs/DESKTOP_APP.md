@@ -178,3 +178,7 @@ open the shortcut again to switch (5.31).
   inline PowerShell command (no `.ps1` file is run). Where PowerShell is
   restricted so that this fails, the installer still copies everything and
   reports that the shortcut could not be created.
+
+## Active-release safety (5.33)
+
+New launchers hold an OS-released version lease while running. Cleanup skips locked versions and never removes another installer's staging folder. Releases older than 5.33 remain installed because their code did not hold leases; remove them manually only after closing all old windows. Identical reinstalls are idempotent and update-source changes still update machine settings, but changed code needs a new release number. The stable bootstrap now validates all three essential files; rerun the current installer once to install this bootstrap improvement on existing PCs.
