@@ -29,11 +29,14 @@
 //   reviewersAttr  (optional) a row attribute listing EVERY reviewer on the
 //              track ("a|b"), when one permit can have several (Historic has
 //              two tasks); the reviewer filter matches any of them
+//   tasksAttr  (optional) a row attribute holding each open task as JSON
+//              ([{v, rev, cat, sub, days}]) when a permit has more than one;
+//              the metrics panel counts each under its own reviewer
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"] },
   zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"] },
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
-          reviewersAttr: "data-hist-revs" }
+          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks" }
 };
 
 // The views, in button order. The first is where the dashboard opens and

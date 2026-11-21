@@ -364,6 +364,23 @@ async function main() {
       assert.ok(other.length >= 3 && !other.some(s => /Historic or Landmark/.test(s)));
     });
 
+    await scenario("Historic view: the metrics count each open task under its own reviewer", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      await p.locator('#metricsBtn').click();
+      const rowFor = async name => (await p.locator('#metricsPanel tr', { hasText: name }).first().innerText())
+        .split(/\t/).map(s => s.trim());
+      const head = (await p.locator('#metricsPanel thead tr').first().innerText()).split(/\t/).map(s => s.trim());
+      const done = head.findIndex(h => /review done/i.test(h));
+      assert.ok(done > 0, head.join("|"));
+      // BLDRPR-2026-90008: Lena's Landmark task is approved, Hannah's Local
+      // Historic task wants a resubmit. Lena's approved task now counts for her.
+      assert.equal((await rowFor("Lena Landmark"))[done], "1");
+      // ...and the permit-level totals still count that permit once.
+      assert.match(await p.locator('#metricsPanel').innerText(), /Lena Landmark/);
+    });
+
     await scenario("Historic view: a long email whose copy fails is not opened as a paste note", async p => {
       // If the clipboard write is refused, the draft must NOT open saying
       // "paste" (that would paste whatever was copied before); the full link
