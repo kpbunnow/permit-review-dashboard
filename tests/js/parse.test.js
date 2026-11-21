@@ -453,7 +453,7 @@ test("historic: a failed refresh keeps the last good Historic copy, marked stale
   // First load fails and there is nothing to fall back on.
   const a = D2.mergeHistoricResult(fresh(), { error: new Error("HTTP 500\n\ndetail") });
   assert.equal(a.historic.ok, false);
-  assert.equal(a.historic.stale, undefined);
+  assert.equal(a.historic.stale, false);
   assert.equal(a.permits.has("BLDRPR-2026-90001"), false);
   // A good load, then a failed one: the good rows are merged in again.
   const b = D2.mergeHistoricResult(fresh(), { text: HIST });

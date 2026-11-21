@@ -78,8 +78,8 @@
   header h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; }
   header .meta { margin-top:4px; font-size:13px; color:rgba(255,255,255,.7); font-weight:400; }
   header #versionMeta { margin-top:2px; font-size:12px; color:rgba(255,255,255,.55); }
-  .hdr-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-  .hdr-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
+  .hdr-row { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .hdr-actions { display:flex; flex-wrap:wrap; max-width:100%; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
   .hdr-btn, .theme-toggle {
     background:rgba(255,255,255,.12);
     border:1px solid rgba(255,255,255,.2);

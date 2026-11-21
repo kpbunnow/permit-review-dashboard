@@ -436,7 +436,7 @@ async function main() {
       const health = await p.locator('#dataHealth').innerText();
       assert.match(health, /The Historic report could not be loaded \(HTTP 404\)/);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
-      assert.match(await p.locator('#emptyStateText').innerText(), /Historic report could not be loaded/);
+      assert.match(await p.locator('#emptyStateText').innerText(), /Historic report is unavailable/);
       await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
     });
 
@@ -496,6 +496,46 @@ async function main() {
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       assert.match(await p.locator('#list').innerText(), /New Reviewer/);
       assert.doesNotMatch(await p.locator('#list').innerText(), /Old Reviewer/);
+    });
+
+    await scenario("main data renders while Historic is still pending", async p => {
+      let held, ready; const waiting = new Promise(resolve => { ready = resolve; });
+      await p.route('**/historic.xml', r => { held = r; ready(); });
+      await p.goto(origin); await waiting; await count(p, 4);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      assert.equal(await p.locator('#refreshBtn').isDisabled(), true);
+      await held.fulfill({contentType:'application/xml',body:historicXml});
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+    });
+    await scenario("Historic remains usable when the main report fails", async p => {
+      await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'synthetic main outage'}));
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.goto(origin); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      assert.match(await p.locator('#viewReportStatus').innerText(), /report server/);
+    });
+    await scenario("both downloaded reports can recover an offline dashboard", async p => {
+      await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'synthetic offline'}));
+      await p.goto(origin); await p.waitForSelector('#statusActions:not(.hidden)');
+      await p.locator('#fileInput').setInputFiles([
+        {name:'main.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)},
+        {name:'historic.xml',mimeType:'application/xml',buffer:Buffer.from(historicXml)}]);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      assert.match(await p.locator('#viewReportStatus').innerText(), /downloaded file/);
+    });
+
+    await scenario("a stalled supplemental request times out without blocking the main views", async p => {
+      const shortDeadline = fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace('REPORT_TIMEOUT_MS: 160000','REPORT_TIMEOUT_MS: 300');
+      await p.route(origin+'/', r => r.fulfill({contentType:'text/html',body:shortDeadline}));
+      await p.route('**/historic.xml', () => {});
+      await p.goto(origin); await count(p,4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#dataHealth').innerText(), /timed out/);
+      assert.equal(await p.locator('#statusOverlay').isVisible(),false);
     });
   } finally {
     if (browser) await browser.close();

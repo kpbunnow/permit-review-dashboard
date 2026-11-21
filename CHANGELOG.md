@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.35
+
+- Load and display each report independently; main-report failures no longer block Historic, and slow Historic requests no longer delay Building/Zoning/Sign.
+- Keep generation-checked snapshots, timestamps, source and errors per report; merge from clean main copies to prevent cross-source cache mutation. Requests have a client deadline.
+- Accept downloaded main and Historic XML files separately or together, and display view-specific report freshness plus privacy-safe per-source support status.
+
+
 ## 5.34
 
 - Add shared review-task selectors with per-track status, deadline and ownership policies; calculate metrics directly from permit/task data rather than rendered HTML.

@@ -288,50 +288,19 @@ function mergeHistoricRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
-// Fetch the Historic report's text. NEVER rejects: if the Historic report is
-// unavailable the other views must still work, so a failure is returned as
-// { error } and recorded by mergeHistoricResult instead of failing the load.
-function fetchHistoricText(){
-  return fetch(CONFIG.HISTORIC_PROXY_URL, { credentials: "include", cache: "no-store" })
-    .then(function(resp){
-      if (!resp.ok) {
-        return resp.text().then(function(errBody){
-          var detail = errBody && errBody.trim() ? errBody.trim() : (resp.statusText || "");
-          throw new Error("HTTP " + resp.status + "\n\n" + detail);
-        });
-      }
-      return resp.text();
-    })
-    .then(function(text){ return { text: text }; },
-          function(err){ return { error: err }; });
-}
-
-// Merge a fetched Historic report into `data` (from the main report), and
-// record the outcome on data.historic for the header line and the tab.
-//
-// If this fetch failed but an earlier one worked, the earlier Historic rows
-// are merged in again and marked stale, so a passing report-server problem
-// does not empty the Historic view (the main report already keeps its last
-// good copy the same way). Nothing is stored on disk: the copy lives only
-// as long as the window.
-var _historicLastGood = null;      // { rows, at } from the last good fetch
+// Adapter used by isolated parser tests and callers with already-fetched
+// Historic text. The application commits generation-checked results through
+// 57-reports.js; both paths share the same report state.
 function mergeHistoricResult(data, got){
+  var provider = REPORT_SOURCES.historic;
   try {
     if (got.error) throw got.error;
-    var rows = parseHistoricXml(got.text);
-    var merged = mergeHistoricRows(data.permits, rows);
-    _historicLastGood = { rows: rows, at: new Date() };
-    data.historic = { ok: true, rows: merged.rows, skipped: merged.skipped };
-  } catch (err) {
-    console.error("Historic report not loaded:", err);
-    var message = String(err && err.message || err);
-    if (_historicLastGood) {
-      var kept = mergeHistoricRows(data.permits, _historicLastGood.rows);
-      data.historic = { ok: false, stale: true, at: _historicLastGood.at,
-                        rows: kept.rows, message: message };
-    } else {
-      data.historic = { ok: false, message: message };
-    }
+    provider.snapshot = parseHistoricXml(got.text); provider.at = new Date(); provider.error = null;
+  } catch (err) { provider.error = err; }
+  data.historic = reportMeta(provider);
+  if (provider.snapshot) {
+    var kept = mergeHistoricRows(data.permits, provider.snapshot);
+    data.historic.rows = kept.rows;
   }
   return data;
 }
@@ -377,16 +346,13 @@ function errorSummary(message){
 }
 
 function historicNotice(data){
-  if (_lastGoodSource === "file") {
-    return "The Historic view needs the report server and is not available from a downloaded file";
-  }
   var h = data && data.historic;
   if (!h || h.ok) return "";
   var reason = errorSummary(h.message);
   if (h.stale) {
     return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
            "; the Historic view is showing the copy loaded at " +
-           (h.at ? h.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "an earlier time") +
+           (h.at ? h.at.toLocaleString() : "an earlier time") +
            ". Click Refresh data to try again";
   }
   return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
@@ -396,6 +362,9 @@ function historicNotice(data){
 // Why a view that depends on an extra report (REVIEW_TYPES `report`) is
 // empty, or "" when that report loaded (or a stale copy is being shown).
 function reportDownNotice(report){
+  var state = (STATE.reports || {})[report];
+  if (state) return state.loading && !state.at ? reportStatusText(report, state) :
+    state.ok || state.stale || state.loading ? "" : reportStatusText(report, state);
   if (report === "historic") {
     if (STATE.historic && STATE.historic.stale) return "";
     return historicNotice({ historic: STATE.historic });

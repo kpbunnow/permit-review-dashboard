@@ -77,47 +77,7 @@ function parseReportXmlContent(text, sourceLabel){
   return ingestDetailsElements(details);
 }
 
-// Path 1: automatic fetch through the local server (serve_dashboard.py)
-// running on this machine. The server fetches SSRS using your Windows
-// credentials and hands the XML back same-origin, so the browser is happy.
-// This is the normal path - staff just click Refresh. The main report is
-// required; the Historic report is added if it can be had. Both are asked
-// for at once (each is a separate fetch on the server): waiting for the main
-// report before even starting the Historic one made every Refresh take the
-// two fetch times added together.
-function fetchAndParse(seq){
-  var historic = fetchHistoricText();
-  return fetchMainReport().then(function(data){
-    return historic.then(function(got){
-      // A discarded load must not change the fallback cache either.
-      if (seq !== undefined && seq !== _loadSeq) return data;
-      return mergeHistoricResult(data, got);
-    });
-  });
-}
-
-function fetchMainReport(){
-  return fetch(CONFIG.PROXY_URL, {
-    credentials: "include",
-    cache: "no-store"
-  }).then(function(resp){
-    if (!resp.ok) {
-      // The local server returns a plain-text body explaining exactly what
-      // went wrong (SSRS HTTP code, network error, etc.). Surface that
-      // rather than a bare "HTTP 502".
-      return resp.text().then(function(errBody){
-        var detail = errBody && errBody.trim() ? errBody.trim() : (resp.statusText || "");
-        throw new Error("HTTP " + resp.status + "\n\n" + detail);
-      });
-    }
-    return resp.text();
-  }).then(function(text){
-    return parseReportXml(text, "The report");
-  }).catch(function(err){
-    if (!err.stage) err.stage = "fetch";
-    throw err;
-  });
-}
+// Network coordination lives in 57-reports.js; each source settles independently.
 
 // Path 2: a file the user downloaded and handed us. Always works, no
 // network involved at all.
@@ -127,8 +87,9 @@ function readFileAndParse(file){
     var reader = new FileReader();
     reader.onload = function(){
       try {
-        resolve(parseReportXml(String(reader.result), "That file"));
+        resolve(parseReportFile(String(reader.result), file.name));
       } catch (err) {
+        if (!err.stage) err.stage = "parse";
         reject(err);
       }
     };

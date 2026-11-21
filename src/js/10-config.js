@@ -4,6 +4,7 @@
 // ============================================================================
 
 var CONFIG = {
+  REPORT_TIMEOUT_MS: 160000,
   // --- Where the data comes from ---
   //
   // PROXY_URL: the dashboard is served by serve_dashboard.py running on

@@ -59,14 +59,14 @@ var REVIEW_TRACKS = {
 //   report     the extra report the view depends on ("historic"), so an
 //              empty view can say that report did not load
 var REVIEW_TYPES = [
-  { id: "plan", label: "Building Code", track: "plan", alt: "zon",
+  { id: "plan", label: "Building Code", track: "plan", alt: "zon", report: "main",
     requires: ["hasplan"], excludes: [],
     approvedLabel: "Approved – Zoning Review Due" },
-  { id: "zon", label: "Zoning", track: "zon", alt: "plan",
+  { id: "zon", label: "Zoning", track: "zon", alt: "plan", report: "main",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", label: "Sign", track: "zon", alt: "plan",
+  { id: "sign", label: "Sign", track: "zon", alt: "plan", report: "main",
     // Sign permits are zoning reviews, so the view reads the zoning track.
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },

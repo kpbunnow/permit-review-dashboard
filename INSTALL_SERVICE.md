@@ -358,3 +358,7 @@ or the optional report file could not be saved (the printed report explains
 check results). Start the dashboard and rerun if local-health checks fail.
 Restart it from the current release folder if its version does not match.
 A passing diagnostic does not replace the release acceptance checks.
+
+## Report availability and downloaded XML (5.35+)
+
+Each view shows the source and full successful-load date for its report. Building, Zoning and Sign can be used while Historic is loading; Historic can be used when the main report fails. Failed refreshes retain that report's previous copy with a stale notice. Choose Load XML reports to load a downloaded main or Historic report, or select both files together. Their XML metadata determines the report type, not the filename. File data is explicitly labelled and lasts only for the open window.

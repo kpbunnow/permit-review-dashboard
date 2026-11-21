@@ -91,6 +91,9 @@ function init(){
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
   });
+  document.getElementById("manualLoadBtn").addEventListener("click", function(){
+    document.getElementById("fileInput").click();
+  });
 
   // Save / update / clear the person's usual view. One button covers all
   // three: if what's on screen already matches what's saved, clicking
@@ -182,11 +185,16 @@ function updateSupportSummary(){
   var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
   var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
     "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
-    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : "none"),
+    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : _lastGoodSource === "mixed" ? "mixed sources" : "none"),
     "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
     "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
     "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
     "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
+  Object.keys(STATE.reports || {}).forEach(function(id){
+    var state = STATE.reports[id];
+    lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : "report server"));
+  });
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.textContent = lines.join("\n");
@@ -201,6 +209,7 @@ function wireFileLoading(){
   // Point the "Open the permit report" link at the real report URL.
   var link = document.getElementById("openReportLink");
   if (link) link.href = CONFIG.REPORT_XML_URL;
+  document.getElementById("openHistoricReportLink").href = CONFIG.HISTORIC_XML_URL;
 
   // A hand-loaded file is a load like any other, and takes a place in the
   // same sequence. Without that, dropping a file while an automatic fetch
@@ -208,16 +217,17 @@ function wireFileLoading(){
   // file the user had just chosen - or bury it under a stale error.
   // Deliberately NOT gated on _loadInFlight: the user asked for this file,
   // so it supersedes whatever is running rather than being ignored.
-  function handleFile(file){
-    if (!file) return;
+  function handleFiles(files){
+    files = Array.prototype.slice.call(files || []);
+    if (!files.length) return;
     var seq = ++_loadSeq;
     _loadInFlight = true;
     setRefreshBusy(true);
-    showStatusLoading("Reading " + file.name + "\u2026");
-    readFileAndParse(file)
-      .then(function(data){
+    showStatusLoading("Reading downloaded report files\u2026");
+    Promise.all(files.map(readFileAndParse))
+      .then(function(results){
         if (seq !== _loadSeq) return;     // superseded by a newer load
-        presentLoadedData(data, "file", file.name);
+        commitFileReports(results, seq);
       })
       .catch(function(err){
         if (seq !== _loadSeq) return;
@@ -233,7 +243,7 @@ function wireFileLoading(){
   }
 
   input.addEventListener("change", function(){
-    handleFile(this.files && this.files[0]);
+    handleFiles(this.files);
     this.value = "";   // allow re-loading the same filename later
   });
 
@@ -258,7 +268,7 @@ function wireFileLoading(){
   });
   document.addEventListener("drop", function(ev){
     var files = ev.dataTransfer && ev.dataTransfer.files;
-    if (files && files.length) handleFile(files[0]);
+    if (files && files.length) handleFiles(files);
   });
 }
 
@@ -301,8 +311,10 @@ function presentLoadedData(data, source, filename){
     throw err;
   }
   _lastGoodData = data;
-  _lastGoodSource = source;
-  _lastGoodAt = new Date();
+  var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });
+  var kinds = sources.map(function(r){ return r.source; }).filter(function(s, i, list){ return list.indexOf(s) === i; });
+  _lastGoodSource = kinds.length > 1 ? "mixed" : (kinds[0] || source);
+  _lastGoodAt = sources.length ? new Date(Math.max.apply(null, sources.map(function(r){ return r.at.getTime(); }))) : new Date();
   _lastLoadError = null;
   document.getElementById("loadNotice").classList.add("hidden");
   var failure = document.getElementById("loadFailure");
@@ -360,7 +372,7 @@ function updateDataHealth(data){
   var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
   var suppressed = counts.suppressed;
   var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
-  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
+  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : _lastGoodSource === "mixed" ? "Source: mixed downloaded files and report server" : "Source: report server");
   if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
   var histNote = historicNotice(data);
   if (histNote) notes.push(histNote);
@@ -393,11 +405,7 @@ function loadData(){
   var seq = ++_loadSeq;
   setRefreshBusy(true);
   showStatusLoading();
-  fetchAndParse(seq)
-    .then(function(data){
-      if (seq !== _loadSeq) return;   // a newer load already rendered
-      presentLoadedData(data, "server");
-    })
+  loadReports(seq)
     .catch(function(err){
       if (seq !== _loadSeq) return;
       console.error("Permit dashboard load failed:", err);

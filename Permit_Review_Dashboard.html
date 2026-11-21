@@ -86,8 +86,8 @@
   header h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; }
   header .meta { margin-top:4px; font-size:13px; color:rgba(255,255,255,.7); font-weight:400; }
   header #versionMeta { margin-top:2px; font-size:12px; color:rgba(255,255,255,.55); }
-  .hdr-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-  .hdr-actions { display:flex; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
+  .hdr-row { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .hdr-actions { display:flex; flex-wrap:wrap; max-width:100%; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
   .hdr-btn, .theme-toggle {
     background:rgba(255,255,255,.12);
     border:1px solid rgba(255,255,255,.2);
@@ -954,6 +954,7 @@
           <strong>Download today's report.</strong>
           <a id="openReportLink" class="steplink" href="#" target="_blank" rel="noopener noreferrer">
             Open the permit report &#x2197;</a>
+          <a id="openHistoricReportLink" href="#" target="_blank" rel="noopener noreferrer">Open the Historic report &#x2197;</a>
           <div class="stepnote">Opens in a new tab and downloads an XML file
             (your browser may put it straight in Downloads).</div>
         </li>
@@ -964,7 +965,7 @@
             <span class="dz-icon" aria-hidden="true">&#x21e9;</span>
             <span class="dz-text">Drop the downloaded file here, or
               <span class="dz-link">choose a file</span></span>
-            <input id="fileInput" type="file" accept=".xml,text/xml,application/xml" hidden>
+            <input id="fileInput" type="file" accept=".xml,text/xml,application/xml" multiple hidden>
           </div>
         </li>
       </ol>
@@ -1006,6 +1007,7 @@
         <span aria-hidden="true">&#x1F4CA;</span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
+      <button id="manualLoadBtn" class="hdr-btn" type="button">Load XML reports</button>
       <button id="saveFiltersBtn" class="hdr-btn" type="button"
         aria-pressed="false"
         title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
@@ -1042,6 +1044,7 @@
 
 <main id="main-content">
   <p id="dataHealth" class="meta" role="status"></p>
+  <p id="viewReportStatus" class="meta" role="status" aria-live="polite"></p>
   <p id="loadNotice" class="load-notice hidden" role="status"></p>
   <details id="loadFailure" class="hidden">
     <summary>Load error and recovery</summary>
@@ -1079,6 +1082,7 @@
 // ============================================================================
 
 var CONFIG = {
+  REPORT_TIMEOUT_MS: 160000,
   // --- Where the data comes from ---
   //
   // PROXY_URL: the dashboard is served by serve_dashboard.py running on
@@ -1659,14 +1663,14 @@ var REVIEW_TRACKS = {
 //   report     the extra report the view depends on ("historic"), so an
 //              empty view can say that report did not load
 var REVIEW_TYPES = [
-  { id: "plan", label: "Building Code", track: "plan", alt: "zon",
+  { id: "plan", label: "Building Code", track: "plan", alt: "zon", report: "main",
     requires: ["hasplan"], excludes: [],
     approvedLabel: "Approved – Zoning Review Due" },
-  { id: "zon", label: "Zoning", track: "zon", alt: "plan",
+  { id: "zon", label: "Zoning", track: "zon", alt: "plan", report: "main",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", label: "Sign", track: "zon", alt: "plan",
+  { id: "sign", label: "Sign", track: "zon", alt: "plan", report: "main",
     // Sign permits are zoning reviews, so the view reads the zoning track.
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
@@ -2677,47 +2681,7 @@ function parseReportXmlContent(text, sourceLabel){
   return ingestDetailsElements(details);
 }
 
-// Path 1: automatic fetch through the local server (serve_dashboard.py)
-// running on this machine. The server fetches SSRS using your Windows
-// credentials and hands the XML back same-origin, so the browser is happy.
-// This is the normal path - staff just click Refresh. The main report is
-// required; the Historic report is added if it can be had. Both are asked
-// for at once (each is a separate fetch on the server): waiting for the main
-// report before even starting the Historic one made every Refresh take the
-// two fetch times added together.
-function fetchAndParse(seq){
-  var historic = fetchHistoricText();
-  return fetchMainReport().then(function(data){
-    return historic.then(function(got){
-      // A discarded load must not change the fallback cache either.
-      if (seq !== undefined && seq !== _loadSeq) return data;
-      return mergeHistoricResult(data, got);
-    });
-  });
-}
-
-function fetchMainReport(){
-  return fetch(CONFIG.PROXY_URL, {
-    credentials: "include",
-    cache: "no-store"
-  }).then(function(resp){
-    if (!resp.ok) {
-      // The local server returns a plain-text body explaining exactly what
-      // went wrong (SSRS HTTP code, network error, etc.). Surface that
-      // rather than a bare "HTTP 502".
-      return resp.text().then(function(errBody){
-        var detail = errBody && errBody.trim() ? errBody.trim() : (resp.statusText || "");
-        throw new Error("HTTP " + resp.status + "\n\n" + detail);
-      });
-    }
-    return resp.text();
-  }).then(function(text){
-    return parseReportXml(text, "The report");
-  }).catch(function(err){
-    if (!err.stage) err.stage = "fetch";
-    throw err;
-  });
-}
+// Network coordination lives in 57-reports.js; each source settles independently.
 
 // Path 2: a file the user downloaded and handed us. Always works, no
 // network involved at all.
@@ -2727,8 +2691,9 @@ function readFileAndParse(file){
     var reader = new FileReader();
     reader.onload = function(){
       try {
-        resolve(parseReportXml(String(reader.result), "That file"));
+        resolve(parseReportFile(String(reader.result), file.name));
       } catch (err) {
+        if (!err.stage) err.stage = "parse";
         reject(err);
       }
     };
@@ -3058,50 +3023,19 @@ function mergeHistoricRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
-// Fetch the Historic report's text. NEVER rejects: if the Historic report is
-// unavailable the other views must still work, so a failure is returned as
-// { error } and recorded by mergeHistoricResult instead of failing the load.
-function fetchHistoricText(){
-  return fetch(CONFIG.HISTORIC_PROXY_URL, { credentials: "include", cache: "no-store" })
-    .then(function(resp){
-      if (!resp.ok) {
-        return resp.text().then(function(errBody){
-          var detail = errBody && errBody.trim() ? errBody.trim() : (resp.statusText || "");
-          throw new Error("HTTP " + resp.status + "\n\n" + detail);
-        });
-      }
-      return resp.text();
-    })
-    .then(function(text){ return { text: text }; },
-          function(err){ return { error: err }; });
-}
-
-// Merge a fetched Historic report into `data` (from the main report), and
-// record the outcome on data.historic for the header line and the tab.
-//
-// If this fetch failed but an earlier one worked, the earlier Historic rows
-// are merged in again and marked stale, so a passing report-server problem
-// does not empty the Historic view (the main report already keeps its last
-// good copy the same way). Nothing is stored on disk: the copy lives only
-// as long as the window.
-var _historicLastGood = null;      // { rows, at } from the last good fetch
+// Adapter used by isolated parser tests and callers with already-fetched
+// Historic text. The application commits generation-checked results through
+// 57-reports.js; both paths share the same report state.
 function mergeHistoricResult(data, got){
+  var provider = REPORT_SOURCES.historic;
   try {
     if (got.error) throw got.error;
-    var rows = parseHistoricXml(got.text);
-    var merged = mergeHistoricRows(data.permits, rows);
-    _historicLastGood = { rows: rows, at: new Date() };
-    data.historic = { ok: true, rows: merged.rows, skipped: merged.skipped };
-  } catch (err) {
-    console.error("Historic report not loaded:", err);
-    var message = String(err && err.message || err);
-    if (_historicLastGood) {
-      var kept = mergeHistoricRows(data.permits, _historicLastGood.rows);
-      data.historic = { ok: false, stale: true, at: _historicLastGood.at,
-                        rows: kept.rows, message: message };
-    } else {
-      data.historic = { ok: false, message: message };
-    }
+    provider.snapshot = parseHistoricXml(got.text); provider.at = new Date(); provider.error = null;
+  } catch (err) { provider.error = err; }
+  data.historic = reportMeta(provider);
+  if (provider.snapshot) {
+    var kept = mergeHistoricRows(data.permits, provider.snapshot);
+    data.historic.rows = kept.rows;
   }
   return data;
 }
@@ -3147,16 +3081,13 @@ function errorSummary(message){
 }
 
 function historicNotice(data){
-  if (_lastGoodSource === "file") {
-    return "The Historic view needs the report server and is not available from a downloaded file";
-  }
   var h = data && data.historic;
   if (!h || h.ok) return "";
   var reason = errorSummary(h.message);
   if (h.stale) {
     return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
            "; the Historic view is showing the copy loaded at " +
-           (h.at ? h.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "an earlier time") +
+           (h.at ? h.at.toLocaleString() : "an earlier time") +
            ". Click Refresh data to try again";
   }
   return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
@@ -3166,11 +3097,135 @@ function historicNotice(data){
 // Why a view that depends on an extra report (REVIEW_TYPES `report`) is
 // empty, or "" when that report loaded (or a stale copy is being shown).
 function reportDownNotice(report){
+  var state = (STATE.reports || {})[report];
+  if (state) return state.loading && !state.at ? reportStatusText(report, state) :
+    state.ok || state.stale || state.loading ? "" : reportStatusText(report, state);
   if (report === "historic") {
     if (STATE.historic && STATE.historic.stale) return "";
     return historicNotice({ historic: STATE.historic });
   }
   return "";
+}
+// Independent report providers. Snapshots are committed only for the current
+// load generation. Combining providers always starts from clean main records,
+// so supplemental fields can never mutate a cached main snapshot.
+var REPORT_SOURCES = {
+  main: { label: "Active workflow", url: CONFIG.PROXY_URL, parse: parseReportXml, merge: mergeMainSnapshot,
+    matches: function(root){ return root && root.localName === "Report" &&
+      (root.namespaceURI === SSRS_NS || root.getAttribute("Name") === SSRS_NS || (!root.namespaceURI && !root.getAttribute("Name"))); },
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, parse: parseHistoricXml, merge: mergeHistoricRows,
+    matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
+      CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
+    snapshot: null, at: null, error: null, loading: false, source: "server" }
+};
+
+function mergeMainSnapshot(permits, snapshot){
+  snapshot.permits.forEach(function(p, id){
+    permits.set(id, Object.assign({}, p, {contacts: Object.assign({}, p.contacts), designers: Object.assign({}, p.designers)}));
+  });
+  return {rows: snapshot.total, skipped: snapshot.skipped};
+}
+
+function parseReportFile(text, filename){
+  var root = readXmlDocument(text, "That file").documentElement;
+  var id = Object.keys(REPORT_SOURCES).filter(function(key){ return REPORT_SOURCES[key].matches(root); })[0];
+  if (!id) throw new Error("That file is not a recognized dashboard report. Download the XML report and try again.");
+  return {report: id, filename: filename, snapshot: REPORT_SOURCES[id].parse(text, "That file")};
+}
+
+function fetchReportText(provider){
+  var controller = new AbortController();
+  var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
+  return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal})
+    .then(function(response){ return response.text().then(function(text){
+      if (!response.ok) throw new Error("HTTP " + response.status + "\n\n" + text);
+      return text;
+    }); }).catch(function(err){
+      if (err.name === "AbortError") err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report.");
+      if (!err.stage) err.stage = "fetch";
+      throw err;
+    }).then(function(text){ clearTimeout(timer); return text; }, function(err){ clearTimeout(timer); throw err; });
+}
+
+function reportMeta(provider){
+  return {ok: !!provider.snapshot && !provider.error, loading: provider.loading,
+    stale: !!provider.snapshot && !!provider.error, at: provider.at, source: provider.source,
+    filename: provider.filename || "", message: provider.error ? provider.error.message : ""};
+}
+
+function combineReports(){
+  var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
+  Object.keys(REPORT_SOURCES).forEach(function(id){
+    var provider = REPORT_SOURCES[id];
+    var meta = data.reports[id] = reportMeta(provider);
+    if (provider.snapshot !== null) {
+      var merged = provider.merge(data.permits, provider.snapshot);
+      data.total += merged.rows; data.skipped += merged.skipped;
+      meta.rows = merged.rows; meta.skipped = merged.skipped;
+    }
+  });
+  data.historic = data.reports.historic;
+  return data;
+}
+
+function paintAvailableReports(source, filename){
+  if (Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].snapshot !== null; })) {
+    presentLoadedData(combineReports(), source || "server", filename);
+    // Main recovery remains available without putting every working view
+    // under a global warning for an unavailable supplemental report.
+    if (REPORT_SOURCES.main.error) showStatusError(REPORT_SOURCES.main.error);
+  } else if (!Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].loading; })) {
+    throw REPORT_SOURCES.main.error || REPORT_SOURCES.historic.error || new Error("No report data is available.");
+  } else if (REPORT_SOURCES.main.error) {
+    // Offer file recovery immediately even if another report is still slow.
+    showStatusError(REPORT_SOURCES.main.error);
+  }
+}
+
+function loadReports(seq){
+  Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = true; });
+  return Promise.all(Object.keys(REPORT_SOURCES).map(function(id){
+    var provider = REPORT_SOURCES[id];
+    return fetchReportText(provider).then(function(text){ return provider.parse(text, provider.label + " report"); })
+      .then(function(snapshot){
+        if (seq !== _loadSeq) return;
+        provider.snapshot = snapshot; provider.at = new Date(); provider.error = null;
+        provider.source = "server"; provider.filename = "";
+      }, function(err){ if (seq === _loadSeq) provider.error = err; })
+      .then(function(){
+        if (seq !== _loadSeq) return;
+        provider.loading = false;
+        paintAvailableReports();
+      });
+  }));
+}
+
+function commitFileReports(results, seq){
+  if (seq !== _loadSeq) return;
+  var seen = {};
+  results.forEach(function(result){
+    if (seen[result.report]) throw new Error("Choose one file per report, then try again.");
+    seen[result.report] = true;
+  });
+  Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = false; });
+  results.forEach(function(result){
+    var provider = REPORT_SOURCES[result.report];
+    provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
+    provider.source = "file"; provider.filename = result.filename;
+  });
+  paintAvailableReports("file", results.map(function(r){ return r.filename; }).join(", "));
+}
+
+function reportStatusText(id, meta){
+  var provider = REPORT_SOURCES[id];
+  if (!provider || !meta) return "";
+  var label = provider.label;
+  var time = meta.at ? meta.at.toLocaleString() : "";
+  if (meta.loading) return label + " is refreshing" + (time ? "; showing the copy loaded " + time : "") + ".";
+  if (!meta.ok) return label + " report is unavailable" + (meta.message ? " (" + errorSummary(meta.message) + ")" : "") +
+    (meta.stale ? "; showing the copy loaded " + time : "") + ". Retry or load its downloaded XML file.";
+  return label + ": " + (meta.source === "file" ? "downloaded file" : "report server") + (time ? ", loaded " + time : "") + ".";
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change
@@ -3212,11 +3267,14 @@ function restoreFilterState(state){
 function renderAll(data){
   STATE.permits = Array.from(data.permits.values());
   STATE.historic = data.historic || null;
+  STATE.reports = data.reports || {};
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
   _fitCache = {};               // new rows: column widths must be measured again
 
-  var genTime = new Date().toLocaleString("en-US", {
+  var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
+  var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
+  var genTime = loadedAt.toLocaleString("en-US", {
     month: "long", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", hour12: true,
     timeZone: "America/Chicago"
@@ -3999,6 +4057,7 @@ function apply(opts){
   var anyRevChecked = revs.length > 0;
   var rt = reviewType();
   var view = reviewTypeDef(rt);
+  document.getElementById("viewReportStatus").textContent = reportStatusText(view.report, (STATE.reports || {})[view.report]);
   var activeTrack = view.track;
   // District / landmark groups: a permit matches if it is in ANY selected
   // group. Only on a view with groupFilter, which also shows the pills and
@@ -4065,7 +4124,7 @@ function apply(opts){
   empty.classList.toggle("hidden", shown !== 0);
   var histDown = reportDownNotice(view.report);
   document.getElementById("emptyStateText").textContent = histDown
-    ? histDown + "."
+    ? histDown + (/\.$/.test(histDown) ? "" : ".")
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No permits match this review type and your filters. Reset filters or select another review type.";
@@ -5414,6 +5473,9 @@ function init(){
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
   });
+  document.getElementById("manualLoadBtn").addEventListener("click", function(){
+    document.getElementById("fileInput").click();
+  });
 
   // Save / update / clear the person's usual view. One button covers all
   // three: if what's on screen already matches what's saved, clicking
@@ -5505,11 +5567,16 @@ function updateSupportSummary(){
   var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
   var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
     "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
-    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : "none"),
+    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : _lastGoodSource === "mixed" ? "mixed sources" : "none"),
     "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
     "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
     "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
     "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
+  Object.keys(STATE.reports || {}).forEach(function(id){
+    var state = STATE.reports[id];
+    lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : "report server"));
+  });
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.textContent = lines.join("\n");
@@ -5524,6 +5591,7 @@ function wireFileLoading(){
   // Point the "Open the permit report" link at the real report URL.
   var link = document.getElementById("openReportLink");
   if (link) link.href = CONFIG.REPORT_XML_URL;
+  document.getElementById("openHistoricReportLink").href = CONFIG.HISTORIC_XML_URL;
 
   // A hand-loaded file is a load like any other, and takes a place in the
   // same sequence. Without that, dropping a file while an automatic fetch
@@ -5531,16 +5599,17 @@ function wireFileLoading(){
   // file the user had just chosen - or bury it under a stale error.
   // Deliberately NOT gated on _loadInFlight: the user asked for this file,
   // so it supersedes whatever is running rather than being ignored.
-  function handleFile(file){
-    if (!file) return;
+  function handleFiles(files){
+    files = Array.prototype.slice.call(files || []);
+    if (!files.length) return;
     var seq = ++_loadSeq;
     _loadInFlight = true;
     setRefreshBusy(true);
-    showStatusLoading("Reading " + file.name + "\u2026");
-    readFileAndParse(file)
-      .then(function(data){
+    showStatusLoading("Reading downloaded report files\u2026");
+    Promise.all(files.map(readFileAndParse))
+      .then(function(results){
         if (seq !== _loadSeq) return;     // superseded by a newer load
-        presentLoadedData(data, "file", file.name);
+        commitFileReports(results, seq);
       })
       .catch(function(err){
         if (seq !== _loadSeq) return;
@@ -5556,7 +5625,7 @@ function wireFileLoading(){
   }
 
   input.addEventListener("change", function(){
-    handleFile(this.files && this.files[0]);
+    handleFiles(this.files);
     this.value = "";   // allow re-loading the same filename later
   });
 
@@ -5581,7 +5650,7 @@ function wireFileLoading(){
   });
   document.addEventListener("drop", function(ev){
     var files = ev.dataTransfer && ev.dataTransfer.files;
-    if (files && files.length) handleFile(files[0]);
+    if (files && files.length) handleFiles(files);
   });
 }
 
@@ -5624,8 +5693,10 @@ function presentLoadedData(data, source, filename){
     throw err;
   }
   _lastGoodData = data;
-  _lastGoodSource = source;
-  _lastGoodAt = new Date();
+  var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });
+  var kinds = sources.map(function(r){ return r.source; }).filter(function(s, i, list){ return list.indexOf(s) === i; });
+  _lastGoodSource = kinds.length > 1 ? "mixed" : (kinds[0] || source);
+  _lastGoodAt = sources.length ? new Date(Math.max.apply(null, sources.map(function(r){ return r.at.getTime(); }))) : new Date();
   _lastLoadError = null;
   document.getElementById("loadNotice").classList.add("hidden");
   var failure = document.getElementById("loadFailure");
@@ -5683,7 +5754,7 @@ function updateDataHealth(data){
   var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
   var suppressed = counts.suppressed;
   var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
-  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : "Source: report server");
+  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : _lastGoodSource === "mixed" ? "Source: mixed downloaded files and report server" : "Source: report server");
   if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
   var histNote = historicNotice(data);
   if (histNote) notes.push(histNote);
@@ -5716,11 +5787,7 @@ function loadData(){
   var seq = ++_loadSeq;
   setRefreshBusy(true);
   showStatusLoading();
-  fetchAndParse(seq)
-    .then(function(data){
-      if (seq !== _loadSeq) return;   // a newer load already rendered
-      presentLoadedData(data, "server");
-    })
+  loadReports(seq)
     .catch(function(err){
       if (seq !== _loadSeq) return;
       console.error("Permit dashboard load failed:", err);
