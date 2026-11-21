@@ -269,6 +269,8 @@ async function main() {
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);
+      // "N of M" counts the permits in THIS review type, not every permit loaded.
+      assert.equal(await p.locator('#countbar').innerText(), "8 of 8 permits shown");
       const text = await p.locator('.rec:not(.hidden)').allInnerTexts();
       assert.ok(text.some(t => /BLDRPR-2026-90001/.test(t) && /Third Lake Ridge/.test(t)));
       // A permit that is in both reports shows its Historic review here.
@@ -360,6 +362,37 @@ async function main() {
       await rec2.locator('.tmpl-toggle').click();
       const other = (await rec2.locator('.tmpl-opt:visible').allInnerTexts()).map(s => s.trim());
       assert.ok(other.length >= 3 && !other.some(s => /Historic or Landmark/.test(s)));
+    });
+
+    await scenario("Historic view: a long email whose copy fails is not opened as a paste note", async p => {
+      // If the clipboard write is refused, the draft must NOT open saying
+      // "paste" (that would paste whatever was copied before); the full link
+      // is tried instead, with an explanation.
+      await p.addInitScript(() => {
+        window.__mail = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } });
+        document.execCommand = () => false;
+      });
+      const dialogs = [];
+      p.on("dialog", d => { dialogs.push(d.message()); d.accept(); });
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
+      await rec.locator('.cbtn').click();
+      await rec.locator('.pick').first().check();
+      await rec.locator('.emailsel').click();
+      await p.waitForFunction(() => window.__mail.length === 1);
+      const url = decodeURIComponent(await p.evaluate(() => window.__mail[0]));
+      assert.doesNotMatch(url, /Paste the message here/);
+      assert.match(url, /Certificate of Approval/);
+      assert.equal(dialogs.length, 1);
+      assert.match(dialogs[0], /could not be copied/);
     });
 
     await scenario("Historic view: when its report fails, the other three keep working and it says why", async p => {

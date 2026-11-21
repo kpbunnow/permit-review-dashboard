@@ -416,3 +416,17 @@ test("email: a message too long for a link is sent by copy-and-paste", () => {
   assert.equal(q.copyText, null);
   assert.equal(q.url, q.longUrl);
 });
+
+test("historic layout check: tolerates up to one odd row in ten, even in a short report", () => {
+  const mk = (n) => Array.from({ length: n }, (_, i) => ({ cell0: "BLDRPR-2026-" + (10000 + i), cell10: "2026-03-01T00:00:00", cell16: "" }));
+  const r15 = mk(15); r15[3].cell0 = "SOMETHING ODD";
+  assert.equal(D.historicLayoutProblem(r15), "");                 // 1 in 15: tolerated (was refused)
+  r15[4].cell0 = "ALSO ODD";
+  assert.match(D.historicLayoutProblem(r15), /permit-number column/);   // 2 in 15 (13%): refused
+  const r10 = mk(10); r10[0].cell0 = "ODD";
+  assert.equal(D.historicLayoutProblem(r10), "");                 // exactly 10%: tolerated
+  const r1 = mk(1); r1[0].cell0 = "ODD";
+  assert.match(D.historicLayoutProblem(r1), /permit-number column/);    // a one-row report with a bad id
+  const d15 = mk(15); d15[0].cell10 = "not a date"; d15[1].cell10 = "nope";
+  assert.match(D.historicLayoutProblem(d15), /intake-date column/);
+});

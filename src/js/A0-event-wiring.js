@@ -50,6 +50,22 @@ function syncCopy(text){
   }
   return legacyCopy(text);
 }
+// Copy, and say whether it worked: done(true|false). syncCopy above answers
+// "true" as soon as the modern clipboard API accepts the request, before it
+// has actually written anything. That is fine for a "Copied!" flash, but not
+// for a message the user is about to paste into an email to an applicant:
+// a write that failed after the fact would paste whatever was on the
+// clipboard before.
+function copyText(text, done){
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(
+      function(){ done(true); },
+      function(){ done(legacyCopy(text)); });
+    return;
+  }
+  done(legacyCopy(text));
+}
+
 function legacyCopy(text){
   var ta = document.createElement("textarea");
   ta.value = text;
@@ -408,25 +424,30 @@ function sendSelectedEmails(btn){
   var plan = planEmail(picks, subject, body);
   if (plan.copyText === null) { launchMail(plan.url); return; }
 
-  // Too long for a link. Copy first, in this same click (the browser only
-  // allows it while the click is fresh), then open the draft.
-  if (syncCopy(plan.copyText)) {
-    launchMail(plan.url);
-    var shown = btn.dataset.sendLabel || btn.textContent;
-    btn.dataset.sendLabel = shown;
-    btn.textContent = "Message copied - paste it into the draft (Ctrl+V)";
-    clearTimeout(btn._tSend);
-    btn._tSend = setTimeout(function(){
-      btn.textContent = btn.dataset.sendLabel;
-      delete btn.dataset.sendLabel;
-    }, 10000);
-  } else {
+  // Too long for a link. Copy first, starting in this same click (the
+  // browser only allows it while the click is fresh), and open the draft only
+  // once the copy has really succeeded, so "paste" never pastes something
+  // else. The write takes milliseconds, well inside the click's allowance
+  // for opening the mail program.
+  copyText(plan.copyText, function(ok){
+    if (ok) {
+      launchMail(plan.url);
+      var shown = btn.dataset.sendLabel || btn.textContent;
+      btn.dataset.sendLabel = shown;
+      btn.textContent = "Message copied - paste it into the draft (Ctrl+V)";
+      clearTimeout(btn._tSend);
+      btn._tSend = setTimeout(function(){
+        btn.textContent = btn.dataset.sendLabel;
+        delete btn.dataset.sendLabel;
+      }, 10000);
+      return;
+    }
     // Could not reach the clipboard: try the whole message as a link anyway
     // (it may still work on this machine) and say what to do if it does not.
     launchMail(plan.longUrl);
     alert("This message is too long to be sure Outlook will open it, and it " +
           "could not be copied for you.\n\nIf the draft does not appear, or " +
           "its text is cut short, write the message by hand.");
-  }
+  });
 }
 
