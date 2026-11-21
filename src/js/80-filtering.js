@@ -124,7 +124,8 @@ function apply(opts){
   document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
-  var histDown = (rt === "hist") ? historicNotice({ historic: STATE.historic }) : "";
+  var histDown = (rt === "hist" && !(STATE.historic && STATE.historic.stale))
+    ? historicNotice({ historic: STATE.historic }) : "";
   document.getElementById("emptyStateText").textContent = histDown
     ? histDown + "."
     : STATE.permits.length === 0
