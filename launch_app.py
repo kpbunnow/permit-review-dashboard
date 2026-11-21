@@ -403,6 +403,24 @@ def dashboard_responding(port, tries=3, delay=0.4):
     return False
 
 
+def running_version(port):
+    """The version the dashboard already running on this port reports at
+    /version, or None (not running, not answering, or not a version)."""
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        try:
+            conn.request("GET", "/version")
+            resp = conn.getresponse()
+            text = resp.read(64).decode("ascii", "replace").strip()
+            if resp.status == 200 and VERSION_RE.match(text):
+                return text
+        finally:
+            conn.close()
+    except (OSError, http.client.HTTPException):
+        pass
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Waiting for the window to close
 # ---------------------------------------------------------------------------
@@ -465,7 +483,18 @@ def run_app(root, settings):
             # window onto it. The copy that owns the server keeps it alive
             # until every window has closed.
             log.info("Dashboard already running; opening another window")
+            running = running_version(sd.PORT)
             open_app_window(url, root, settings)
+            if running and running != sd.VERSION:
+                # The copy already open is not the one this shortcut just
+                # loaded (typically: an update was installed while a window
+                # was open). The new window shows the OLD version, which used
+                # to happen with no sign at all. Say how to finish switching.
+                log.info("Version %s is installed but %s is still running", sd.VERSION, running)
+                show_message("The dashboard is already open, running version %s.\n\n"
+                             "Version %s has been installed. To switch to it, close "
+                             "every Permit Review Dashboard window, then open the "
+                             "shortcut again." % (running, sd.VERSION), error=False)
             return 0
         show_message("The dashboard could not start because port %d is in use by "
                      "another program (%s).\n\nClose that program, or ask your "

@@ -19,13 +19,13 @@ a view" in `AGENTS.md`.
 | One table defines the views (`REVIEW_TYPES`); Historic code in its own file; server report table (`REPORT_ENDPOINTS`) | 5.28 |
 | The report server's own reason shown when a report fails (tested with the real fetch script on the Windows CI runner) | 5.29 |
 | Historic metrics count each task under its own reviewer | 5.30 |
+| "New version waiting" message when an older copy is still running | 5.31 |
 
 ## Next
 
-1. **"New version waiting" notice.** Opening the shortcut while an older copy
-   is still running opens a window onto the old version, with no sign that
-   an update is waiting. The launcher can compare versions and say "Close
-   all dashboard windows to finish updating to X". Size: M.
+Nothing is scheduled. Everything planned on 2026-11-21 is done (table
+above). New work starts from a request: a new view (below), the items that
+need someone else, or the optional item.
 
 ## When a new view is requested
 
