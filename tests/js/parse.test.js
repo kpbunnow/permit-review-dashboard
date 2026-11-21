@@ -430,3 +430,26 @@ test("historic layout check: tolerates up to one odd row in ten, even in a short
   const d15 = mk(15); d15[0].cell10 = "not a date"; d15[1].cell10 = "nope";
   assert.match(D.historicLayoutProblem(d15), /intake-date column/);
 });
+
+test("historic: a failed refresh keeps the last good Historic copy, marked stale", () => {
+  const D2 = load();                                   // fresh page: no earlier copy
+  const fresh = () => D2.parseReportXml(FIXTURE, "The report");
+  // First load fails and there is nothing to fall back on.
+  const a = D2.mergeHistoricResult(fresh(), { error: new Error("HTTP 500\n\ndetail") });
+  assert.equal(a.historic.ok, false);
+  assert.equal(a.historic.stale, undefined);
+  assert.equal(a.permits.has("BLDRPR-2026-90001"), false);
+  // A good load, then a failed one: the good rows are merged in again.
+  const b = D2.mergeHistoricResult(fresh(), { text: HIST });
+  assert.equal(b.historic.ok, true);
+  const c = D2.mergeHistoricResult(fresh(), { error: new Error("HTTP 500\n\ndetail") });
+  assert.equal(c.historic.ok, false);
+  assert.equal(c.historic.stale, true);
+  assert.ok(c.historic.at instanceof Object);
+  assert.equal(c.permits.get("BLDRPR-2026-90001").has_hist, true);
+  assert.equal(c.permits.get("TEST-2026-0002").hist_status, "Resubmit");
+  // A broken report (not just a failed fetch) also falls back.
+  const d = D2.mergeHistoricResult(fresh(), { text: "<html>sign in</html>" });
+  assert.equal(d.historic.stale, true);
+  assert.equal(d.permits.has("BLDRPR-2026-90001"), true);
+});

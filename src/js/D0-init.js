@@ -366,6 +366,12 @@ function historicNotice(data){
   var h = data && data.historic;
   if (!h || h.ok) return "";
   var reason = String(h.message || "").split("\n")[0].trim();
+  if (h.stale) {
+    return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
+           "; the Historic view is showing the copy loaded at " +
+           (h.at ? h.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "an earlier time") +
+           ". Click Refresh data to try again";
+  }
   return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
          ". Click Refresh data to try again";
 }

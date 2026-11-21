@@ -181,14 +181,30 @@ function fetchHistoricText(){
 
 // Merge a fetched Historic report into `data` (from the main report), and
 // record the outcome on data.historic for the header line and the tab.
+//
+// If this fetch failed but an earlier one worked, the earlier Historic rows
+// are merged in again and marked stale, so a passing report-server problem
+// does not empty the Historic view (the main report already keeps its last
+// good copy the same way). Nothing is stored on disk: the copy lives only
+// as long as the window.
+var _historicLastGood = null;      // { rows, at } from the last good fetch
 function mergeHistoricResult(data, got){
   try {
     if (got.error) throw got.error;
-    var merged = mergeHistoricRows(data.permits, parseHistoricXml(got.text));
+    var rows = parseHistoricXml(got.text);
+    var merged = mergeHistoricRows(data.permits, rows);
+    _historicLastGood = { rows: rows, at: new Date() };
     data.historic = { ok: true, rows: merged.rows, skipped: merged.skipped };
   } catch (err) {
     console.error("Historic report not loaded:", err);
-    data.historic = { ok: false, message: String(err && err.message || err) };
+    var message = String(err && err.message || err);
+    if (_historicLastGood) {
+      var kept = mergeHistoricRows(data.permits, _historicLastGood.rows);
+      data.historic = { ok: false, stale: true, at: _historicLastGood.at,
+                        rows: kept.rows, message: message };
+    } else {
+      data.historic = { ok: false, message: message };
+    }
   }
   return data;
 }

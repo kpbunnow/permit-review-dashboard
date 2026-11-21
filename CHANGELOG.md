@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.25
+
+- **A failed Historic refresh keeps the last good Historic data.** If the
+  Historic report worked earlier in the session and a later Refresh cannot
+  get it, the Historic view keeps showing the earlier copy instead of
+  emptying, and the line under the header says so ("The Historic report could
+  not be refreshed (HTTP 500); the Historic view is showing the copy loaded at
+  10:45 AM"). The main report already behaved this way. Nothing is saved to
+  disk; the copy lasts as long as the window.
+
 ## 5.24
 
 Fixes from a full code review.

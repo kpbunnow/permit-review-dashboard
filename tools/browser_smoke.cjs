@@ -395,6 +395,24 @@ async function main() {
       assert.match(dialogs[0], /could not be copied/);
     });
 
+    await scenario("Historic view: a failed refresh keeps the last good Historic data", async p => {
+      let historicUp = true;
+      await p.route("**/historic.xml", route => historicUp
+        ? route.fulfill({contentType:"application/xml",body:historicXml})
+        : route.fulfill({status:500,contentType:"text/plain",body:"The report server returned HTTP 500."}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      historicUp = false;
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => /could not be refreshed/.test(document.getElementById("dataHealth").textContent));
+      await count(p, 8);                                     // still there
+      assert.match(await p.locator('#dataHealth').innerText(), /could not be refreshed \(HTTP 500\); the Historic view is showing the copy loaded at/);
+      historicUp = true;
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !/could not be refreshed/.test(document.getElementById("dataHealth").textContent));
+      await count(p, 8);
+    });
+
     await scenario("Historic view: when its report fails, the other three keep working and it says why", async p => {
       // (the default route already answers 404)
       await p.goto(origin); await count(p, 4);
