@@ -4,18 +4,22 @@
 
 function reviewType(){
   var el = document.querySelector('input[name=rt]:checked');
-  return el ? el.value : "plan";
+  return el ? el.value : REVIEW_TYPES[0].id;
 }
 
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
-// `scope`). CSS hides the other view's options; this makes sure a visible
-// one is the ticked one, so what the user sees selected is what Generate
-// Template sends. Runs when the Review Type changes or the list is rebuilt.
+// `scope` and REVIEW_TYPES templateScope). This hides the other views'
+// options and makes sure a visible one is the ticked one, so what the user
+// sees selected is what Generate Template sends. Runs when the Review Type
+// changes or the list is rebuilt.
 var _tmplRt = null;
 function syncTemplateChoices(rt){
   if (rt === _tmplRt) return;
   _tmplRt = rt;
   var scope = templateScopeFor(rt);
+  document.querySelectorAll(".tmpl-opt").forEach(function(opt){
+    opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
+  });
   document.querySelectorAll(".tmpl-body").forEach(function(body){
     var first = null, ok = false;
     Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
@@ -25,13 +29,6 @@ function syncTemplateChoices(rt){
     });
     if (!ok && first) first.checked = true;
   });
-}
-
-// Which review track a Review Type reads its status, reviewer and dates
-// from. Sign Review lives on the zoning track (sign permits are zoning
-// reviews); Historic has its own.
-function trackFor(rt){
-  return rt === "plan" ? "plan" : (rt === "hist" ? "hist" : "zon");
 }
 
 function checkedVals(cls){
@@ -54,14 +51,17 @@ function apply(opts){
     ? checkedVals("f-needsub") : [];
   var revs = checkedVals("f-rev");
   var anyRevChecked = revs.length > 0;
-  // Historic district / landmark groups: a permit matches if it is in ANY
-  // selected group. Only meaningful on the Historic view.
-  var groups = (reviewType() === "hist") ? checkedVals("f-hgrp") : [];
   var rt = reviewType();
-  var activeTrack = trackFor(rt);
-  // The group filter row and the header bubbles belong to the Historic view.
-  document.getElementById("histGroupList").classList.toggle("hidden", rt !== "hist");
+  var view = reviewTypeDef(rt);
+  var activeTrack = view.track;
+  // District / landmark groups: a permit matches if it is in ANY selected
+  // group. Only on a view with groupFilter, which also shows the pills and
+  // the header bubbles.
+  var groups = view.groupFilter ? checkedVals("f-hgrp") : [];
+  document.getElementById("histGroupList").classList.toggle("hidden", !view.groupFilter);
   document.getElementById("list").setAttribute("data-rt", rt);
+  document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
+  var reviewersAttr = (REVIEW_TRACKS[activeTrack] || {}).reviewersAttr;
 
 
   var recs = document.querySelectorAll(".rec");
@@ -77,15 +77,8 @@ function apply(opts){
   var chipCounts = {};
   var subChipCounts = {};
   recs.forEach(function(r){
-    var hp = r.getAttribute("data-hasplan") === "1";
-    var hz = r.getAttribute("data-haszon") === "1";
-    var sg = r.getAttribute("data-sign")   === "1";
-    var hh = r.getAttribute("data-hashist") === "1";
-    var ok = true;
-    if (rt === "plan" && !hp) ok = false;
-    if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
-    if (rt === "sign" && (!sg || !hz)) ok = false;
-    if (rt === "hist" && !hh) ok = false;
+    // Which permits a view lists: REVIEW_TYPES requires / excludes.
+    var ok = inReviewType(r, rt);
     if (ok) inType++;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
@@ -98,9 +91,9 @@ function apply(opts){
       if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
     }
     if (ok && anyRevChecked) {
-      // On the Historic view a permit can have two open tasks with two
-      // reviewers; it matches if either one is selected.
-      var theirs = (activeTrack === "hist" ? (r.getAttribute("data-hist-revs") || trackRev) : trackRev).split("|");
+      // A track can carry several reviewers on one permit (Historic's two
+      // tasks: REVIEW_TRACKS reviewersAttr); it matches if any is selected.
+      var theirs = ((reviewersAttr && r.getAttribute(reviewersAttr)) || trackRev).split("|");
       if (!theirs.some(function(n){ return n && revs.indexOf(n) >= 0; })) ok = false;
     }
 
@@ -124,8 +117,7 @@ function apply(opts){
   document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
-  var histDown = (rt === "hist" && !(STATE.historic && STATE.historic.stale))
-    ? historicNotice({ historic: STATE.historic }) : "";
+  var histDown = reportDownNotice(view.report);
   document.getElementById("emptyStateText").textContent = histDown
     ? histDown + "."
     : STATE.permits.length === 0
@@ -158,23 +150,20 @@ function onSearchInput(){
   _searchTimer = setTimeout(function(){ apply({ textOnly: true }); }, 120);
 }
 
-// Decide which track is the visible "primary" box and which sits behind expander.
-// Sign Review uses zoning track (sign permits live there).
+// Decide which track is the visible "primary" box and which sits behind the
+// expander (REVIEW_TYPES track / alt). A track can have several blocks on one
+// permit (Historic's two tasks): all of them show. Every other track hides.
 function layoutTracks(rt){
+  var view = reviewTypeDef(rt);
   var recs = document.querySelectorAll(".rec");
   recs.forEach(function(r){
-    var plan = r.querySelector(".t-plan");
-    var zon  = r.querySelector(".t-zon");
-    var hists = Array.prototype.slice.call(r.querySelectorAll(".t-hist"));   // one per open task
-    var primary, alt;
-    if (rt === "plan")      { primary = plan; alt = zon; }
-    else if (rt === "hist") { primary = hists[0] || null; alt = null; }   // no expander
-    else                    { primary = zon;  alt = plan; }
-    [plan, zon].concat(hists).forEach(function(t){
-      if (t) { t.classList.add("hidden"); t.classList.remove("is-alt"); }
+    var primaries = Array.prototype.slice.call(r.querySelectorAll(".t-" + view.track));
+    var primary = primaries[0] || null;
+    var alt = view.alt ? r.querySelector(".t-" + view.alt) : null;
+    r.querySelectorAll(".track").forEach(function(t){
+      t.classList.add("hidden"); t.classList.remove("is-alt");
     });
-    if (rt === "hist") hists.forEach(function(t){ t.classList.remove("hidden"); });
-    if (primary) primary.classList.remove("hidden");
+    primaries.forEach(function(t){ t.classList.remove("hidden"); });
     if (alt) alt.classList.add("is-alt");
     // Collapse the other review and reset its expander whenever the view
     // changes, so a record never opens showing yesterday's expansion.
@@ -209,22 +198,13 @@ function updateHeaderDates(rt){
   recs.forEach(function(r){
     var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
     var intakeTxt  = r.getAttribute("data-intake-txt") || "";
-    var planDays   = r.getAttribute("data-plan-days");
-    var planStxt   = r.getAttribute("data-plan-stxt") || "";
-    var planWait   = r.getAttribute("data-plan-waiting") === "1";
-    var zonDays    = r.getAttribute("data-zon-days");
-    var zonStxt    = r.getAttribute("data-zon-stxt") || "";
-    var zonWait    = r.getAttribute("data-zon-waiting") === "1";
-    var histDays   = r.getAttribute("data-hist-days");
-    var histStxt   = r.getAttribute("data-hist-stxt") || "";
-    var histWait   = r.getAttribute("data-hist-waiting") === "1";
-
     // The review being looked at decides which clock runs: its own status
-    // date once someone has acted, the intake date until then.
-    var tDays, tStxt, tWait;
-    if (rt === "plan")      { tDays = planDays; tStxt = planStxt; tWait = planWait; }
-    else if (rt === "hist") { tDays = histDays; tStxt = histStxt; tWait = histWait; }
-    else                    { tDays = zonDays;  tStxt = zonStxt;  tWait = zonWait; }
+    // date once someone has acted, the intake date until then. Every track
+    // writes the same three attributes (data-<track>-days / -stxt / -waiting).
+    var trk   = trackFor(rt);
+    var tDays = r.getAttribute("data-" + trk + "-days");
+    var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
+    var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
 
     var days, dateLabel;
     if (!tWait && tDays !== "" && tDays !== null) {
@@ -240,7 +220,7 @@ function updateHeaderDates(rt){
     // Thresholds depend on the stage this permit is in, so a plan sitting
     // with a reviewer turns yellow far sooner than one waiting on the
     // applicant. Read the stage off the active track's data attributes.
-    var track = trackFor(rt);
+    var track = trk;
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
     var th = thresholdsFor(stageCat, stageSub);

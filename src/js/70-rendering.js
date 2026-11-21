@@ -61,12 +61,10 @@ function renderAll(data){
 // clearer when it names which review is actually outstanding.
 function categoryLabel(cat, rt){
   if (cat !== CAT_REV_DONE) return cat;
-  // Historic is its own approval, not one of two reviews on the same
-  // permit, so "approved" needs no "other review due" suffix there.
-  if (rt === "hist") return "Approved";
-  // Sign Review lives on the zoning track, so its counterpart is Building.
-  var other = (rt === "plan") ? "Zoning" : "Building";
-  return "Approved \u2013 " + other + " Review Due";
+  // Each view names it (REVIEW_TYPES approvedLabel): Building's counterpart
+  // is Zoning and vice versa; Sign lives on the zoning track; Historic is
+  // its own approval with no "other review due".
+  return reviewTypeDef(rt).approvedLabel;
 }
 
 // Review-type changes don't rebuild the sidebar or the cards, so refresh
@@ -136,7 +134,7 @@ var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
 // Treat it as input, never as a trusted selector or array of selections.
 function normalizeSavedFilters(snap){
   if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
-  if (["plan", "zon", "sign", "hist"].indexOf(snap.rt) < 0) return null;
+  if (reviewTypeIds().indexOf(snap.rt) < 0) return null;
   function values(v, allowed){
     if (!Array.isArray(v)) return [];
     return v.filter(function(x, i){
@@ -257,25 +255,6 @@ function buildReviewerOptions(){
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
   buildHistGroupOptions();
-}
-
-// The Historic district / landmark filter: the configured groups, always, in
-// their configured order, then any other group the report produced.
-function buildHistGroupOptions(){
-  var box = document.getElementById("histGroupList");
-  if (!box) return;
-  var labels = CONFIG.HISTORIC.GROUPS.map(function(g){ return g.label; });
-  STATE.permits.forEach(function(p){
-    histGroupsFor(p).forEach(function(g){
-      if (labels.indexOf(g) < 0) labels.push(g);
-    });
-  });
-  box.innerHTML = labels.map(function(g){
-    return '<label class="revpill">' +
-      '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
-      '<span>' + esc(g) + '</span>' +
-    '</label>';
-  }).join("");
 }
 
 function countCategories(plist){
@@ -549,8 +528,8 @@ function renderOneRecord(p){
     renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_HISTORIC, f.hasHldActive,
       p.hist_reviewer, p.hist_status, p.hist_status_date ? fmtDate(p.hist_status_date) : "",
       p.hist_comments, hldTr[0], hldTr[1], "", "hld");
-  // The district / landmark bubbles in the header. Shown on the Historic
-  // view only (CSS keys on #list[data-rt]).
+  // The district / landmark bubbles in the header. Shown only on a view with
+  // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
     return '<span class="badge hist-grp">' + esc(g) + '</span>';
   }).join("");
@@ -660,18 +639,18 @@ function renderContactPanel(p, contacts, designers){
   var firstUsable = defaultTemplate();
   for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
     var tmpl = EMAIL_TEMPLATES[t];
-    // The Historic template is offered only on permits that have a Historic
-    // review (and only shown on the Historic view; see syncTemplateChoices).
-    if (templateScope(tmpl) === "hist" && !p.has_hist) continue;
+    // A scoped template (the Historic one) is built only into records it can
+    // apply to, and shown only on its view (see syncTemplateChoices).
+    if (!templateOfferedFor(tmpl, p)) continue;
     // An unfinished template stays visible but disabled, so it is obvious
     // the option exists and is not ready, rather than appearing to have
     // been removed.
     bits.push(
       '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
-      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
+      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
       '<input type="radio" name="tmpl-' + esc(p.record_id) + '" value="' + esc(tmpl.id) + '"' +
-      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
+      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' disabled' : '') +
       (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
       esc(tmpl.label) +
@@ -722,7 +701,7 @@ function mailtoHref(rawEmail){
 // The first template a user is allowed to choose. Unfinished templates are
 // disabled, so the default selection has to skip them.
 function defaultTemplate(rt){
-  var scope = templateScopeFor(rt || "plan");
+  var scope = templateScopeFor(rt || REVIEW_TYPES[0].id);
   for (var i = 0; i < EMAIL_TEMPLATES.length; i++) {
     if (!EMAIL_TEMPLATES[i].unavailable && templateScope(EMAIL_TEMPLATES[i]) === scope) {
       return EMAIL_TEMPLATES[i];

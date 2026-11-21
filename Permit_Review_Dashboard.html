@@ -493,7 +493,7 @@
     display:none; background:var(--accent-bg); color:var(--accent-text);
     text-transform:none; letter-spacing:0; font-size:11px;
   }
-  #list[data-rt="hist"] .badge.hist-grp { display:inline-block; }
+  #list[data-groups="1"] .badge.hist-grp { display:inline-block; }
 
   .rec-body { border-top:1px solid var(--line); padding:11px 18px; }
   .tracks { display:block; }
@@ -755,8 +755,7 @@
      option exists, but not selectable. */
   /* Each Review Type offers its own templates: the Historic one only on the
      Historic view, the others everywhere else. */
-  #list[data-rt="hist"] .tmpl-opt:not([data-scope="hist"]) { display:none; }
-  #list:not([data-rt="hist"]) .tmpl-opt[data-scope="hist"] { display:none; }
+  .tmpl-opt.tmpl-off { display:none; }      /* another view's template (syncTemplateChoices) */
   .tmpl-opt.is-disabled { color:var(--muted); cursor:not-allowed; }
   .tmpl-na { font-size:11px; font-style:italic; color:var(--muted); }
   .emailsel {
@@ -1027,20 +1026,8 @@
      screen to hold controls people touch a few times a day. -->
 <div class="filterbar">
   <div class="fb-row">
-    <div class="seg" role="radiogroup" aria-label="Review Type">
-      <label class="seg-opt">
-        <input type="radio" name="rt" value="plan" checked>
-        <span>Building Code</span></label>
-      <label class="seg-opt">
-        <input type="radio" name="rt" value="zon">
-        <span>Zoning</span></label>
-      <label class="seg-opt">
-        <input type="radio" name="rt" value="sign">
-        <span>Sign</span></label>
-      <label class="seg-opt">
-        <input type="radio" name="rt" value="hist">
-        <span>Historic</span></label>
-    </div>
+    <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions. -->
+    <div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div>
     <div class="fb-revs" id="reviewerList" role="group" aria-label="Reviewer"></div>
     <button id="clear" class="fb-clear" type="button"
       aria-label="Reset all filters">Reset</button>
@@ -1585,11 +1572,136 @@ var EMAIL_TEMPLATES = [
   }
 ];
 
-// Which templates a Review Type offers: the Historic view only the Historic
-// one, every other view the rest.
-function templateScope(t){ return t.scope === "hist" ? "hist" : "main"; }
-function templateScopeFor(rt){ return rt === "hist" ? "hist" : "main"; }
+// Which templates a Review Type offers: a template's `scope` matches a view's
+// REVIEW_TYPES `templateScope` (templateScopeFor); no scope means "main",
+// the templates every ordinary view shares.
+function templateScope(t){ return t.scope || "main"; }
 
+// A scoped template is only built into the records it can apply to.
+var TEMPLATE_SCOPE_APPLIES = {
+  hist: function(p){ return p.has_hist; }
+};
+function templateOfferedFor(t, p){
+  var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];
+  return test ? !!test(p) : true;
+}
+
+// ============================================================================
+// REVIEW TYPES — the views along the top (Building Code, Zoning, Sign, Historic)
+// ============================================================================
+//
+// Everything that differs between the views lives in the two tables below;
+// the filters, the record layout, the age, the metrics panel, saved filters
+// and the buttons themselves all read them. Before this table each of those
+// had its own if/else chain over "plan" / "zon" / "sign" / "hist", and adding
+// the Historic view meant finding and editing every one.
+//
+// ADDING A VIEW
+//   * that reuses an existing review track (as Sign reuses Zoning's): add an
+//     entry to REVIEW_TYPES. That is all.
+//   * with a new review track (as Historic added "hist"): also add the track
+//     to REVIEW_TRACKS, give the permit model its fields and a <name>Track(p)
+//     function, have recordFilterState / recordAgeState / recordDataAttrs
+//     emit its data-<track>-* attributes and data-has<track>, and render its
+//     block with renderTrackBlock(p, "<track>", ...). Historic is the worked
+//     example: see 55-historic.js.
+//   * whose data comes from another report: see "ADDING A REPORT" in
+//     55-historic.js (a server endpoint, a fetch and a merge).
+// Then add the view to tests/js/review-types.test.js and a browser scenario.
+
+// Review tracks: one per kind of review a permit can have. A track is what a
+// view reads its category, reviewer, status date and comments from.
+//   name       how the metrics panel names this review ("Building review ...")
+//   otherName  how it names the review(s) a finished permit is still waiting on
+//   others     those tracks, in the order to look for one that is open
+//   reviewersAttr  (optional) a row attribute listing EVERY reviewer on the
+//              track ("a|b"), when one permit can have several (Historic has
+//              two tasks); the reviewer filter matches any of them
+var REVIEW_TRACKS = {
+  plan: { name: "Building", otherName: "Zoning", others: ["zon"] },
+  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"] },
+  hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
+          reviewersAttr: "data-hist-revs" }
+};
+
+// The views, in button order. The first is where the dashboard opens and
+// where Reset returns.
+//   id         stored in saved filters: never rename one that has shipped
+//   label      the button text
+//   track      which REVIEW_TRACKS entry it reads
+//   alt        the track shown dimmed behind the "Details" expander (or null)
+//   requires   row flags (data-<flag>="1") a permit must have to be listed
+//   excludes   row flags it must NOT have
+//   approvedLabel  what "Approved - awaiting other review" is called here
+//   templateScope  which email templates it offers (EMAIL_TEMPLATES `scope`;
+//              default "main")
+//   groupFilter  shows the district / landmark group pills and bubbles
+//   report     the extra report the view depends on ("historic"), so an
+//              empty view can say that report did not load
+var REVIEW_TYPES = [
+  { id: "plan", label: "Building Code", track: "plan", alt: "zon",
+    requires: ["hasplan"], excludes: [],
+    approvedLabel: "Approved – Zoning Review Due" },
+  { id: "zon", label: "Zoning", track: "zon", alt: "plan",
+    // ZON-prefix permits are signs: they are listed under Sign instead.
+    requires: ["haszon"], excludes: ["sign"],
+    approvedLabel: "Approved – Building Review Due" },
+  { id: "sign", label: "Sign", track: "zon", alt: "plan",
+    // Sign permits are zoning reviews, so the view reads the zoning track.
+    requires: ["haszon", "sign"], excludes: [],
+    approvedLabel: "Approved – Building Review Due" },
+  { id: "hist", label: "Historic", track: "hist", alt: null,
+    requires: ["hashist"], excludes: [],
+    // Its own approval, not one of a pair: no "other review due" suffix.
+    approvedLabel: "Approved",
+    templateScope: "hist", groupFilter: true, report: "historic" }
+];
+
+function reviewTypeDef(rt){
+  for (var i = 0; i < REVIEW_TYPES.length; i++) {
+    if (REVIEW_TYPES[i].id === rt) return REVIEW_TYPES[i];
+  }
+  return REVIEW_TYPES[0];
+}
+
+function reviewTypeIds(){
+  return REVIEW_TYPES.map(function(t){ return t.id; });
+}
+
+// Which review track a Review Type reads its status, reviewer and dates from.
+function trackFor(rt){
+  return reviewTypeDef(rt).track;
+}
+
+// Which email templates a Review Type offers (see EMAIL_TEMPLATES `scope`).
+function templateScopeFor(rt){
+  return reviewTypeDef(rt).templateScope || "main";
+}
+
+// Does this record row belong to the Review Type? The ONE membership test:
+// the list filter and the metrics panel both use it, so they cannot disagree.
+function inReviewType(r, rt){
+  var def = reviewTypeDef(rt);
+  var flag = function(name){ return r.getAttribute("data-" + name) === "1"; };
+  for (var i = 0; i < def.requires.length; i++) {
+    if (!flag(def.requires[i])) return false;
+  }
+  for (var j = 0; j < def.excludes.length; j++) {
+    if (flag(def.excludes[j])) return false;
+  }
+  return true;
+}
+
+// The Review Type buttons, built from REVIEW_TYPES (once, from init()).
+function buildReviewTypeOptions(){
+  var box = document.getElementById("reviewTypes");
+  if (!box) return;
+  box.innerHTML = REVIEW_TYPES.map(function(t, i){
+    return '<label class="seg-opt">' +
+      '<input type="radio" name="rt" value="' + esc(t.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
+      '<span>' + esc(t.label) + '</span></label>';
+  }).join("");
+}
 // ============================================================================
 // PURE HELPERS — originally ported from the v2 Python generator (docs/archive/)
 // ============================================================================
@@ -2173,85 +2285,6 @@ function mergeRow(p, row){
     cellVal(row, "ASI_EMAIL"));
 }
 
-// The district as a name. The report now holds a number (see
-// CONFIG.HISTORIC.DISTRICT_CODES; 0 = none); a number we do not know is shown
-// as "District N" rather than dropped, and anything that is already text (the
-// older "2 Third Lake Ridge Local Historic District") passes through.
-function histDistrictName(raw){
-  var v = clean(raw);
-  var m = v.match(/^(\d+)(?:\.0+)?$/);
-  if (!m) return v;
-  var code = String(parseInt(m[1], 10));
-  // 0 means "no district" (the permit is not in one), so it has no bubble and
-  // no filter pill; it is NOT shown as "District 0".
-  if (code === "0") return "";
-  return CONFIG.HISTORIC.DISTRICT_CODES[code] || ("District " + code);
-}
-
-// Merge one row of the Historic report into a permit (which may be new: a
-// permit can appear in this report without being in the main one). Only the
-// Historic track is its own; address, description, balance, contacts and
-// Accela ids are filled in only where the main report left them empty, so
-// the main report stays authoritative for everything it supplies.
-function mergeHistoricRow(p, row){
-  var C = CONFIG.HISTORIC.COLUMNS;
-  takeFirst(p, "accela_id1", cellVal(row, C.ACCELA_ID1));
-  takeFirst(p, "accela_id2", cellVal(row, C.ACCELA_ID2));
-  takeFirst(p, "accela_id3", cellVal(row, C.ACCELA_ID3));
-  takeFirst(p, "address", fmtAddress(cellVal(row, C.ADDRESS)));
-
-  var descVal = cellVal(row, C.DESCRIPTION);
-  if (descVal && descVal.length > p.description.length) p.description = descVal;
-
-  if (!p.intake_raw) {
-    var raw = cellVal(row, C.INTAKE_DATE);
-    if (raw) { p.intake_raw = raw; p.intake_date = parseDate(raw); }
-  }
-  var bal = cellVal(row, C.BALANCE);
-  if (bal && !p.balance_due) p.balance_due = bal;
-
-  takeFirst(p, "hist_district", histDistrictName(cellVal(row, C.DISTRICT)));
-  takeFirst(p, "hist_designation", cellVal(row, C.DESIGNATION));
-  takeFirst(p, "hist_tasks", cellVal(row, C.TASKS));
-
-  // Every row in this report is a permit with an active Landmark and/or
-  // Local Historic review task, so the track exists even before anyone has
-  // acted on it (blank status). Each task is shown when IT HAS DATA (a
-  // reviewer, status or comments): one with data shows alone, both with data
-  // show both. When neither has any data yet, one block stands for "not
-  // started": the Local Historic task if the report lists it as open, else
-  // the Landmark task if that is listed, else (an older export that names no
-  // task) the Local Historic task. In the live report the Landmark columns
-  // are usually empty, so showing a task merely for being open would put a
-  // blank Landmark block on every permit that lists it.
-  var tasksTxt = cellVal(row, C.TASKS);
-  var hldStatus = cellVal(row, C.STATUS), hldRev = cellVal(row, C.REVIEWER);
-  var hldComm = cellVal(row, C.COMMENTS), hldRaw = cellVal(row, C.STATUS_DATE);
-  var landStatus = cellVal(row, C.LAND_STATUS), landRev = cellVal(row, C.LAND_REVIEWER);
-  var landComm = cellVal(row, C.LAND_COMMENTS), landRaw = cellVal(row, C.LAND_STATUS_DATE);
-  var landHas = !!(landStatus || landRev || landComm);
-  var hldHas  = !!(hldStatus || hldRev || hldComm);
-  if (!landHas && !hldHas) {
-    var landListed = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_LANDMARK) >= 0;
-    var hldListed  = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_HISTORIC) >= 0;
-    if (landListed && !hldListed) landHas = true; else hldHas = true;
-  }
-  if (landHas) {
-    p.has_land = true;
-    adoptTrack(p, "land", landStatus, landRev, parseDate(landRaw), landComm, landRaw);
-  }
-  if (hldHas) {
-    p.has_hld = true;
-    adoptTrack(p, "hist", hldStatus, hldRev, parseDate(hldRaw), hldComm, hldRaw);
-  }
-  p.has_hist = p.has_land || p.has_hld;
-
-  addContact(p.contacts, cellVal(row, C.CONTRACTOR_NAME),
-    fmtPhone(cellVal(row, C.CONTRACTOR_PHONE)), cellVal(row, C.CONTRACTOR_EMAIL));
-  addContact(p.designers, cellVal(row, C.DESIGNER_NAME),
-    fmtPhone(cellVal(row, C.DESIGNER_PHONE)), cellVal(row, C.DESIGNER_EMAIL));
-}
-
 // Derived properties (computed on-demand)
 function planTrack(p){
   if (!p.has_plan) return [null, null];
@@ -2262,78 +2295,6 @@ function planTrack(p){
 function zonTrack(p){
   if (!p.has_zon) return [null, null];
   return categorizeStatus(p.zon_status);
-}
-// The Historic groups a permit belongs to (see CONFIG.HISTORIC.GROUPS), in
-// the configured order, then any district the report names that is not
-// configured. Empty for a permit with neither a district nor a designation.
-function histGroupsFor(p){
-  var district = collapse(p.hist_district);
-  var designation = collapse(p.hist_designation);
-  var out = [];
-  var explained = { district: false, designation: false };
-  CONFIG.HISTORIC.GROUPS.forEach(function(g){
-    var hit = g.field === "district"
-      ? (district && district.indexOf(g.match) >= 0)
-      : (designation && designation === g.match);
-    if (hit) { out.push(g.label); explained[g.field] = true; }
-  });
-  if (district && !explained.district) {
-    out.push(clean(p.hist_district).replace(/^\d+\s+/, "").replace(/\s+Local Historic District$/i, ""));
-  }
-  if (designation && !explained.designation) out.push(clean(p.hist_designation));
-  return out;
-}
-
-// The two Historic-view tasks, each as [category, sub] ([null, null] when
-// absent or inactive, i.e. Not Required / Withdrawn / Closed).
-function landTrack(p){
-  if (!p.has_land) return [null, null];
-  return categorizeStatus(p.land_status);
-}
-function hldTrack(p){
-  if (!p.has_hld) return [null, null];
-  return categorizeStatus(p.hist_status);
-}
-
-// Which task a permit is judged by on the Historic view when BOTH are open:
-// the one that most needs someone's attention. Waiting for a reviewer comes
-// before not yet started, then revisions with the applicant, then anything
-// unrecognised, then finished. A tie goes to Landmark Review. Returns "land",
-// "hld" or null (neither task is active).
-var HIST_PRIORITY = [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE];
-function histPrimary(p){
-  var l = landTrack(p)[0], h = hldTrack(p)[0];
-  if (l === null && h === null) return null;
-  if (l === null) return "hld";
-  if (h === null) return "land";
-  var li = HIST_PRIORITY.indexOf(l), hi = HIST_PRIORITY.indexOf(h);
-  return (hi >= 0 && (li < 0 || hi < li)) ? "hld" : "land";
-}
-
-// The Historic view's category for the permit: that of its primary task.
-function histTrack(p){
-  var which = histPrimary(p);
-  if (which === "land") return landTrack(p);
-  if (which === "hld") return hldTrack(p);
-  return [null, null];
-}
-
-// The primary task's own fields (what the age and the reviewer filter use).
-function histPrimaryFields(p){
-  var which = histPrimary(p);
-  if (which === "land") return { status: p.land_status, date: p.land_status_date, reviewer: p.land_reviewer };
-  if (which === "hld")  return { status: p.hist_status, date: p.hist_status_date, reviewer: p.hist_reviewer };
-  return { status: "", date: null, reviewer: "" };
-}
-
-// Every reviewer on an ACTIVE Historic task (either task), for the filter.
-function histReviewersFor(p){
-  var out = [];
-  if (landTrack(p)[0] !== null && clean(p.land_reviewer)) out.push(clean(p.land_reviewer));
-  if (hldTrack(p)[0] !== null && clean(p.hist_reviewer) && out.indexOf(clean(p.hist_reviewer)) < 0) {
-    out.push(clean(p.hist_reviewer));
-  }
-  return out;
 }
 function permitCategories(p){
   if (p.ready) return [CAT_READY];
@@ -2596,6 +2557,267 @@ function parseReportXmlContent(text, sourceLabel){
   return ingestDetailsElements(details);
 }
 
+// Path 1: automatic fetch through the local server (serve_dashboard.py)
+// running on this machine. The server fetches SSRS using your Windows
+// credentials and hands the XML back same-origin, so the browser is happy.
+// This is the normal path - staff just click Refresh. The main report is
+// required; the Historic report is added if it can be had. Both are asked
+// for at once (each is a separate fetch on the server): waiting for the main
+// report before even starting the Historic one made every Refresh take the
+// two fetch times added together.
+function fetchAndParse(){
+  var historic = fetchHistoricText();
+  return fetchMainReport().then(function(data){
+    return historic.then(function(got){ return mergeHistoricResult(data, got); });
+  });
+}
+
+function fetchMainReport(){
+  return fetch(CONFIG.PROXY_URL, {
+    credentials: "include",
+    cache: "no-store"
+  }).then(function(resp){
+    if (!resp.ok) {
+      // The local server returns a plain-text body explaining exactly what
+      // went wrong (SSRS HTTP code, network error, etc.). Surface that
+      // rather than a bare "HTTP 502".
+      return resp.text().then(function(errBody){
+        var detail = errBody && errBody.trim() ? errBody.trim() : (resp.statusText || "");
+        throw new Error("HTTP " + resp.status + "\n\n" + detail);
+      });
+    }
+    return resp.text();
+  }).then(function(text){
+    return parseReportXml(text, "The report");
+  }).catch(function(err){
+    if (!err.stage) err.stage = "fetch";
+    throw err;
+  });
+}
+
+// Path 2: a file the user downloaded and handed us. Always works, no
+// network involved at all.
+function readFileAndParse(file){
+  return new Promise(function(resolve, reject){
+    if (!file) { reject(new Error("No file was selected.")); return; }
+    var reader = new FileReader();
+    reader.onload = function(){
+      try {
+        resolve(parseReportXml(String(reader.result), "That file"));
+      } catch (err) {
+        reject(err);
+      }
+    };
+    reader.onerror = function(){
+      var err = new Error("Could not read \"" + file.name + "\" from disk. " +
+        "If the file is open in another program, close it and try again.");
+      err.stage = "file";
+      reject(err);
+    };
+    reader.readAsText(file);
+  });
+}
+
+function ingestDetailsElements(detailsList){
+  // Use a Map to preserve insertion order while allowing fast lookup.
+  // Multiple Details elements can share a RECORD_ID; they merge into one permit.
+  var permits = new Map();
+  var skipped = 0;
+
+  for (var i = 0; i < detailsList.length; i++) {
+    var el = detailsList[i];
+    // Convert all attributes to a plain row object
+    var row = {};
+    var attrs = el.attributes;
+    for (var a = 0; a < attrs.length; a++) {
+      row[attrs[a].name] = attrs[a].value;
+    }
+    var rid = cellVal(row, "RECORD_ID");
+    if (!rid) { skipped++; continue; }
+    var p = permits.get(rid);
+    if (!p) {
+      p = makePermit(rid);
+      permits.set(rid, p);
+    }
+    mergeRow(p, row);
+  }
+  return { permits: permits, skipped: skipped, total: detailsList.length };
+}
+
+// ============================================================================
+// HISTORIC — the Landmark / Local Historic review view and its report
+// ============================================================================
+//
+// Everything specific to the Historic view, gathered in one place: reading
+// its report (named by column position, see CONFIG.HISTORIC), merging it
+// into the permits, its two review tasks, its district / landmark groups,
+// and what the page says when that report is unavailable. The generic view
+// machinery is in 15-review-types.js; the "hist" entries there point here.
+//
+// ADDING A REPORT (for a future view whose data comes from another report)
+//   server:  a URL constant and proxy path in serve_dashboard.py (next to
+//            HISTORIC_URL / HISTORIC_PROXY_PATH), its own _SSRSCache, a
+//            fetch_<name>_xml() and a branch in do_GET / do_HEAD; a test that
+//            the URL matches the dashboard's CONFIG value (test_repo_invariants)
+//            and a --diagnose check (_diagnostic_report).
+//   page:    a fetch that never rejects (fetchHistoricText), a parser that
+//            refuses the wrong report (parseHistoricXml), a merge into the
+//            permits (mergeHistoricRows), and a call from fetchAndParse.
+//   Copy this file's shape; keep the main report the only one that can fail
+//   the whole load.
+
+// The district as a name. The report now holds a number (see
+// CONFIG.HISTORIC.DISTRICT_CODES; 0 = none); a number we do not know is shown
+// as "District N" rather than dropped, and anything that is already text (the
+// older "2 Third Lake Ridge Local Historic District") passes through.
+function histDistrictName(raw){
+  var v = clean(raw);
+  var m = v.match(/^(\d+)(?:\.0+)?$/);
+  if (!m) return v;
+  var code = String(parseInt(m[1], 10));
+  // 0 means "no district" (the permit is not in one), so it has no bubble and
+  // no filter pill; it is NOT shown as "District 0".
+  if (code === "0") return "";
+  return CONFIG.HISTORIC.DISTRICT_CODES[code] || ("District " + code);
+}
+
+// Merge one row of the Historic report into a permit (which may be new: a
+// permit can appear in this report without being in the main one). Only the
+// Historic track is its own; address, description, balance, contacts and
+// Accela ids are filled in only where the main report left them empty, so
+// the main report stays authoritative for everything it supplies.
+function mergeHistoricRow(p, row){
+  var C = CONFIG.HISTORIC.COLUMNS;
+  takeFirst(p, "accela_id1", cellVal(row, C.ACCELA_ID1));
+  takeFirst(p, "accela_id2", cellVal(row, C.ACCELA_ID2));
+  takeFirst(p, "accela_id3", cellVal(row, C.ACCELA_ID3));
+  takeFirst(p, "address", fmtAddress(cellVal(row, C.ADDRESS)));
+
+  var descVal = cellVal(row, C.DESCRIPTION);
+  if (descVal && descVal.length > p.description.length) p.description = descVal;
+
+  if (!p.intake_raw) {
+    var raw = cellVal(row, C.INTAKE_DATE);
+    if (raw) { p.intake_raw = raw; p.intake_date = parseDate(raw); }
+  }
+  var bal = cellVal(row, C.BALANCE);
+  if (bal && !p.balance_due) p.balance_due = bal;
+
+  takeFirst(p, "hist_district", histDistrictName(cellVal(row, C.DISTRICT)));
+  takeFirst(p, "hist_designation", cellVal(row, C.DESIGNATION));
+  takeFirst(p, "hist_tasks", cellVal(row, C.TASKS));
+
+  // Every row in this report is a permit with an active Landmark and/or
+  // Local Historic review task, so the track exists even before anyone has
+  // acted on it (blank status). Each task is shown when IT HAS DATA (a
+  // reviewer, status or comments): one with data shows alone, both with data
+  // show both. When neither has any data yet, one block stands for "not
+  // started": the Local Historic task if the report lists it as open, else
+  // the Landmark task if that is listed, else (an older export that names no
+  // task) the Local Historic task. In the live report the Landmark columns
+  // are usually empty, so showing a task merely for being open would put a
+  // blank Landmark block on every permit that lists it.
+  var tasksTxt = cellVal(row, C.TASKS);
+  var hldStatus = cellVal(row, C.STATUS), hldRev = cellVal(row, C.REVIEWER);
+  var hldComm = cellVal(row, C.COMMENTS), hldRaw = cellVal(row, C.STATUS_DATE);
+  var landStatus = cellVal(row, C.LAND_STATUS), landRev = cellVal(row, C.LAND_REVIEWER);
+  var landComm = cellVal(row, C.LAND_COMMENTS), landRaw = cellVal(row, C.LAND_STATUS_DATE);
+  var landHas = !!(landStatus || landRev || landComm);
+  var hldHas  = !!(hldStatus || hldRev || hldComm);
+  if (!landHas && !hldHas) {
+    var landListed = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_LANDMARK) >= 0;
+    var hldListed  = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_HISTORIC) >= 0;
+    if (landListed && !hldListed) landHas = true; else hldHas = true;
+  }
+  if (landHas) {
+    p.has_land = true;
+    adoptTrack(p, "land", landStatus, landRev, parseDate(landRaw), landComm, landRaw);
+  }
+  if (hldHas) {
+    p.has_hld = true;
+    adoptTrack(p, "hist", hldStatus, hldRev, parseDate(hldRaw), hldComm, hldRaw);
+  }
+  p.has_hist = p.has_land || p.has_hld;
+
+  addContact(p.contacts, cellVal(row, C.CONTRACTOR_NAME),
+    fmtPhone(cellVal(row, C.CONTRACTOR_PHONE)), cellVal(row, C.CONTRACTOR_EMAIL));
+  addContact(p.designers, cellVal(row, C.DESIGNER_NAME),
+    fmtPhone(cellVal(row, C.DESIGNER_PHONE)), cellVal(row, C.DESIGNER_EMAIL));
+}
+
+// The Historic groups a permit belongs to (see CONFIG.HISTORIC.GROUPS), in
+// the configured order, then any district the report names that is not
+// configured. Empty for a permit with neither a district nor a designation.
+function histGroupsFor(p){
+  var district = collapse(p.hist_district);
+  var designation = collapse(p.hist_designation);
+  var out = [];
+  var explained = { district: false, designation: false };
+  CONFIG.HISTORIC.GROUPS.forEach(function(g){
+    var hit = g.field === "district"
+      ? (district && district.indexOf(g.match) >= 0)
+      : (designation && designation === g.match);
+    if (hit) { out.push(g.label); explained[g.field] = true; }
+  });
+  if (district && !explained.district) {
+    out.push(clean(p.hist_district).replace(/^\d+\s+/, "").replace(/\s+Local Historic District$/i, ""));
+  }
+  if (designation && !explained.designation) out.push(clean(p.hist_designation));
+  return out;
+}
+
+// The two Historic-view tasks, each as [category, sub] ([null, null] when
+// absent or inactive, i.e. Not Required / Withdrawn / Closed).
+function landTrack(p){
+  if (!p.has_land) return [null, null];
+  return categorizeStatus(p.land_status);
+}
+function hldTrack(p){
+  if (!p.has_hld) return [null, null];
+  return categorizeStatus(p.hist_status);
+}
+
+// Which task a permit is judged by on the Historic view when BOTH are open:
+// the one that most needs someone's attention. Waiting for a reviewer comes
+// before not yet started, then revisions with the applicant, then anything
+// unrecognised, then finished. A tie goes to Landmark Review. Returns "land",
+// "hld" or null (neither task is active).
+var HIST_PRIORITY = [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE];
+function histPrimary(p){
+  var l = landTrack(p)[0], h = hldTrack(p)[0];
+  if (l === null && h === null) return null;
+  if (l === null) return "hld";
+  if (h === null) return "land";
+  var li = HIST_PRIORITY.indexOf(l), hi = HIST_PRIORITY.indexOf(h);
+  return (hi >= 0 && (li < 0 || hi < li)) ? "hld" : "land";
+}
+
+// The Historic view's category for the permit: that of its primary task.
+function histTrack(p){
+  var which = histPrimary(p);
+  if (which === "land") return landTrack(p);
+  if (which === "hld") return hldTrack(p);
+  return [null, null];
+}
+
+// The primary task's own fields (what the age and the reviewer filter use).
+function histPrimaryFields(p){
+  var which = histPrimary(p);
+  if (which === "land") return { status: p.land_status, date: p.land_status_date, reviewer: p.land_reviewer };
+  if (which === "hld")  return { status: p.hist_status, date: p.hist_status_date, reviewer: p.hist_reviewer };
+  return { status: "", date: null, reviewer: "" };
+}
+
+// Every reviewer on an ACTIVE Historic task (either task), for the filter.
+function histReviewersFor(p){
+  var out = [];
+  if (landTrack(p)[0] !== null && clean(p.land_reviewer)) out.push(clean(p.land_reviewer));
+  if (hldTrack(p)[0] !== null && clean(p.hist_reviewer) && out.indexOf(clean(p.hist_reviewer)) < 0) {
+    out.push(clean(p.hist_reviewer));
+  }
+  return out;
+}
+
 // ----------------------------------------------------------------------------
 // The Historic report
 // ----------------------------------------------------------------------------
@@ -2728,93 +2950,55 @@ function mergeHistoricResult(data, got){
   return data;
 }
 
-// Path 1: automatic fetch through the local server (serve_dashboard.py)
-// running on this machine. The server fetches SSRS using your Windows
-// credentials and hands the XML back same-origin, so the browser is happy.
-// This is the normal path - staff just click Refresh. The main report is
-// required; the Historic report is added if it can be had. Both are asked
-// for at once (each is a separate fetch on the server): waiting for the main
-// report before even starting the Historic one made every Refresh take the
-// two fetch times added together.
-function fetchAndParse(){
-  var historic = fetchHistoricText();
-  return fetchMainReport().then(function(data){
-    return historic.then(function(got){ return mergeHistoricResult(data, got); });
+// The Historic district / landmark filter: the configured groups, always, in
+// their configured order, then any other group the report produced.
+function buildHistGroupOptions(){
+  var box = document.getElementById("histGroupList");
+  if (!box) return;
+  var labels = CONFIG.HISTORIC.GROUPS.map(function(g){ return g.label; });
+  STATE.permits.forEach(function(p){
+    histGroupsFor(p).forEach(function(g){
+      if (labels.indexOf(g) < 0) labels.push(g);
+    });
   });
+  box.innerHTML = labels.map(function(g){
+    return '<label class="revpill">' +
+      '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
+      '<span>' + esc(g) + '</span>' +
+    '</label>';
+  }).join("");
 }
 
-function fetchMainReport(){
-  return fetch(CONFIG.PROXY_URL, {
-    credentials: "include",
-    cache: "no-store"
-  }).then(function(resp){
-    if (!resp.ok) {
-      // The local server returns a plain-text body explaining exactly what
-      // went wrong (SSRS HTTP code, network error, etc.). Surface that
-      // rather than a bare "HTTP 502".
-      return resp.text().then(function(errBody){
-        var detail = errBody && errBody.trim() ? errBody.trim() : (resp.statusText || "");
-        throw new Error("HTTP " + resp.status + "\n\n" + detail);
-      });
-    }
-    return resp.text();
-  }).then(function(text){
-    return parseReportXml(text, "The report");
-  }).catch(function(err){
-    if (!err.stage) err.stage = "fetch";
-    throw err;
-  });
-}
-
-// Path 2: a file the user downloaded and handed us. Always works, no
-// network involved at all.
-function readFileAndParse(file){
-  return new Promise(function(resolve, reject){
-    if (!file) { reject(new Error("No file was selected.")); return; }
-    var reader = new FileReader();
-    reader.onload = function(){
-      try {
-        resolve(parseReportXml(String(reader.result), "That file"));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    reader.onerror = function(){
-      var err = new Error("Could not read \"" + file.name + "\" from disk. " +
-        "If the file is open in another program, close it and try again.");
-      err.stage = "file";
-      reject(err);
-    };
-    reader.readAsText(file);
-  });
-}
-
-function ingestDetailsElements(detailsList){
-  // Use a Map to preserve insertion order while allowing fast lookup.
-  // Multiple Details elements can share a RECORD_ID; they merge into one permit.
-  var permits = new Map();
-  var skipped = 0;
-
-  for (var i = 0; i < detailsList.length; i++) {
-    var el = detailsList[i];
-    // Convert all attributes to a plain row object
-    var row = {};
-    var attrs = el.attributes;
-    for (var a = 0; a < attrs.length; a++) {
-      row[attrs[a].name] = attrs[a].value;
-    }
-    var rid = cellVal(row, "RECORD_ID");
-    if (!rid) { skipped++; continue; }
-    var p = permits.get(rid);
-    if (!p) {
-      p = makePermit(rid);
-      permits.set(rid, p);
-    }
-    mergeRow(p, row);
+// Why the Historic view has nothing to show, or "" when it loaded. Used by
+// the header line and by the Historic tab's empty message, so the two always
+// say the same thing. The first line of an error is the short reason; the
+// rest is detail for the log.
+function historicNotice(data){
+  if (_lastGoodSource === "file") {
+    return "The Historic view needs the report server and is not available from a downloaded file";
   }
-  return { permits: permits, skipped: skipped, total: detailsList.length };
+  var h = data && data.historic;
+  if (!h || h.ok) return "";
+  var reason = String(h.message || "").split("\n")[0].trim();
+  if (h.stale) {
+    return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
+           "; the Historic view is showing the copy loaded at " +
+           (h.at ? h.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "an earlier time") +
+           ". Click Refresh data to try again";
+  }
+  return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
+         ". Click Refresh data to try again";
 }
 
+// Why a view that depends on an extra report (REVIEW_TYPES `report`) is
+// empty, or "" when that report loaded (or a stale copy is being shown).
+function reportDownNotice(report){
+  if (report === "historic") {
+    if (STATE.historic && STATE.historic.stale) return "";
+    return historicNotice({ historic: STATE.historic });
+  }
+  return "";
+}
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change
 // ============================================================================
@@ -2889,12 +3073,10 @@ function renderAll(data){
 // clearer when it names which review is actually outstanding.
 function categoryLabel(cat, rt){
   if (cat !== CAT_REV_DONE) return cat;
-  // Historic is its own approval, not one of two reviews on the same
-  // permit, so "approved" needs no "other review due" suffix there.
-  if (rt === "hist") return "Approved";
-  // Sign Review lives on the zoning track, so its counterpart is Building.
-  var other = (rt === "plan") ? "Zoning" : "Building";
-  return "Approved \u2013 " + other + " Review Due";
+  // Each view names it (REVIEW_TYPES approvedLabel): Building's counterpart
+  // is Zoning and vice versa; Sign lives on the zoning track; Historic is
+  // its own approval with no "other review due".
+  return reviewTypeDef(rt).approvedLabel;
 }
 
 // Review-type changes don't rebuild the sidebar or the cards, so refresh
@@ -2964,7 +3146,7 @@ var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
 // Treat it as input, never as a trusted selector or array of selections.
 function normalizeSavedFilters(snap){
   if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
-  if (["plan", "zon", "sign", "hist"].indexOf(snap.rt) < 0) return null;
+  if (reviewTypeIds().indexOf(snap.rt) < 0) return null;
   function values(v, allowed){
     if (!Array.isArray(v)) return [];
     return v.filter(function(x, i){
@@ -3085,25 +3267,6 @@ function buildReviewerOptions(){
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
   buildHistGroupOptions();
-}
-
-// The Historic district / landmark filter: the configured groups, always, in
-// their configured order, then any other group the report produced.
-function buildHistGroupOptions(){
-  var box = document.getElementById("histGroupList");
-  if (!box) return;
-  var labels = CONFIG.HISTORIC.GROUPS.map(function(g){ return g.label; });
-  STATE.permits.forEach(function(p){
-    histGroupsFor(p).forEach(function(g){
-      if (labels.indexOf(g) < 0) labels.push(g);
-    });
-  });
-  box.innerHTML = labels.map(function(g){
-    return '<label class="revpill">' +
-      '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
-      '<span>' + esc(g) + '</span>' +
-    '</label>';
-  }).join("");
 }
 
 function countCategories(plist){
@@ -3377,8 +3540,8 @@ function renderOneRecord(p){
     renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_HISTORIC, f.hasHldActive,
       p.hist_reviewer, p.hist_status, p.hist_status_date ? fmtDate(p.hist_status_date) : "",
       p.hist_comments, hldTr[0], hldTr[1], "", "hld");
-  // The district / landmark bubbles in the header. Shown on the Historic
-  // view only (CSS keys on #list[data-rt]).
+  // The district / landmark bubbles in the header. Shown only on a view with
+  // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
     return '<span class="badge hist-grp">' + esc(g) + '</span>';
   }).join("");
@@ -3488,18 +3651,18 @@ function renderContactPanel(p, contacts, designers){
   var firstUsable = defaultTemplate();
   for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
     var tmpl = EMAIL_TEMPLATES[t];
-    // The Historic template is offered only on permits that have a Historic
-    // review (and only shown on the Historic view; see syncTemplateChoices).
-    if (templateScope(tmpl) === "hist" && !p.has_hist) continue;
+    // A scoped template (the Historic one) is built only into records it can
+    // apply to, and shown only on its view (see syncTemplateChoices).
+    if (!templateOfferedFor(tmpl, p)) continue;
     // An unfinished template stays visible but disabled, so it is obvious
     // the option exists and is not ready, rather than appearing to have
     // been removed.
     bits.push(
       '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
-      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
+      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
       '<input type="radio" name="tmpl-' + esc(p.record_id) + '" value="' + esc(tmpl.id) + '"' +
-      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
+      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' disabled' : '') +
       (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
       esc(tmpl.label) +
@@ -3550,7 +3713,7 @@ function mailtoHref(rawEmail){
 // The first template a user is allowed to choose. Unfinished templates are
 // disabled, so the default selection has to skip them.
 function defaultTemplate(rt){
-  var scope = templateScopeFor(rt || "plan");
+  var scope = templateScopeFor(rt || REVIEW_TYPES[0].id);
   for (var i = 0; i < EMAIL_TEMPLATES.length; i++) {
     if (!EMAIL_TEMPLATES[i].unavailable && templateScope(EMAIL_TEMPLATES[i]) === scope) {
       return EMAIL_TEMPLATES[i];
@@ -3637,18 +3800,22 @@ function buildSearchBlob(p, contacts, designers){
 
 function reviewType(){
   var el = document.querySelector('input[name=rt]:checked');
-  return el ? el.value : "plan";
+  return el ? el.value : REVIEW_TYPES[0].id;
 }
 
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
-// `scope`). CSS hides the other view's options; this makes sure a visible
-// one is the ticked one, so what the user sees selected is what Generate
-// Template sends. Runs when the Review Type changes or the list is rebuilt.
+// `scope` and REVIEW_TYPES templateScope). This hides the other views'
+// options and makes sure a visible one is the ticked one, so what the user
+// sees selected is what Generate Template sends. Runs when the Review Type
+// changes or the list is rebuilt.
 var _tmplRt = null;
 function syncTemplateChoices(rt){
   if (rt === _tmplRt) return;
   _tmplRt = rt;
   var scope = templateScopeFor(rt);
+  document.querySelectorAll(".tmpl-opt").forEach(function(opt){
+    opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
+  });
   document.querySelectorAll(".tmpl-body").forEach(function(body){
     var first = null, ok = false;
     Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
@@ -3658,13 +3825,6 @@ function syncTemplateChoices(rt){
     });
     if (!ok && first) first.checked = true;
   });
-}
-
-// Which review track a Review Type reads its status, reviewer and dates
-// from. Sign Review lives on the zoning track (sign permits are zoning
-// reviews); Historic has its own.
-function trackFor(rt){
-  return rt === "plan" ? "plan" : (rt === "hist" ? "hist" : "zon");
 }
 
 function checkedVals(cls){
@@ -3687,14 +3847,17 @@ function apply(opts){
     ? checkedVals("f-needsub") : [];
   var revs = checkedVals("f-rev");
   var anyRevChecked = revs.length > 0;
-  // Historic district / landmark groups: a permit matches if it is in ANY
-  // selected group. Only meaningful on the Historic view.
-  var groups = (reviewType() === "hist") ? checkedVals("f-hgrp") : [];
   var rt = reviewType();
-  var activeTrack = trackFor(rt);
-  // The group filter row and the header bubbles belong to the Historic view.
-  document.getElementById("histGroupList").classList.toggle("hidden", rt !== "hist");
+  var view = reviewTypeDef(rt);
+  var activeTrack = view.track;
+  // District / landmark groups: a permit matches if it is in ANY selected
+  // group. Only on a view with groupFilter, which also shows the pills and
+  // the header bubbles.
+  var groups = view.groupFilter ? checkedVals("f-hgrp") : [];
+  document.getElementById("histGroupList").classList.toggle("hidden", !view.groupFilter);
   document.getElementById("list").setAttribute("data-rt", rt);
+  document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
+  var reviewersAttr = (REVIEW_TRACKS[activeTrack] || {}).reviewersAttr;
 
 
   var recs = document.querySelectorAll(".rec");
@@ -3710,15 +3873,8 @@ function apply(opts){
   var chipCounts = {};
   var subChipCounts = {};
   recs.forEach(function(r){
-    var hp = r.getAttribute("data-hasplan") === "1";
-    var hz = r.getAttribute("data-haszon") === "1";
-    var sg = r.getAttribute("data-sign")   === "1";
-    var hh = r.getAttribute("data-hashist") === "1";
-    var ok = true;
-    if (rt === "plan" && !hp) ok = false;
-    if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
-    if (rt === "sign" && (!sg || !hz)) ok = false;
-    if (rt === "hist" && !hh) ok = false;
+    // Which permits a view lists: REVIEW_TYPES requires / excludes.
+    var ok = inReviewType(r, rt);
     if (ok) inType++;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
@@ -3731,9 +3887,9 @@ function apply(opts){
       if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
     }
     if (ok && anyRevChecked) {
-      // On the Historic view a permit can have two open tasks with two
-      // reviewers; it matches if either one is selected.
-      var theirs = (activeTrack === "hist" ? (r.getAttribute("data-hist-revs") || trackRev) : trackRev).split("|");
+      // A track can carry several reviewers on one permit (Historic's two
+      // tasks: REVIEW_TRACKS reviewersAttr); it matches if any is selected.
+      var theirs = ((reviewersAttr && r.getAttribute(reviewersAttr)) || trackRev).split("|");
       if (!theirs.some(function(n){ return n && revs.indexOf(n) >= 0; })) ok = false;
     }
 
@@ -3757,8 +3913,7 @@ function apply(opts){
   document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
-  var histDown = (rt === "hist" && !(STATE.historic && STATE.historic.stale))
-    ? historicNotice({ historic: STATE.historic }) : "";
+  var histDown = reportDownNotice(view.report);
   document.getElementById("emptyStateText").textContent = histDown
     ? histDown + "."
     : STATE.permits.length === 0
@@ -3791,23 +3946,20 @@ function onSearchInput(){
   _searchTimer = setTimeout(function(){ apply({ textOnly: true }); }, 120);
 }
 
-// Decide which track is the visible "primary" box and which sits behind expander.
-// Sign Review uses zoning track (sign permits live there).
+// Decide which track is the visible "primary" box and which sits behind the
+// expander (REVIEW_TYPES track / alt). A track can have several blocks on one
+// permit (Historic's two tasks): all of them show. Every other track hides.
 function layoutTracks(rt){
+  var view = reviewTypeDef(rt);
   var recs = document.querySelectorAll(".rec");
   recs.forEach(function(r){
-    var plan = r.querySelector(".t-plan");
-    var zon  = r.querySelector(".t-zon");
-    var hists = Array.prototype.slice.call(r.querySelectorAll(".t-hist"));   // one per open task
-    var primary, alt;
-    if (rt === "plan")      { primary = plan; alt = zon; }
-    else if (rt === "hist") { primary = hists[0] || null; alt = null; }   // no expander
-    else                    { primary = zon;  alt = plan; }
-    [plan, zon].concat(hists).forEach(function(t){
-      if (t) { t.classList.add("hidden"); t.classList.remove("is-alt"); }
+    var primaries = Array.prototype.slice.call(r.querySelectorAll(".t-" + view.track));
+    var primary = primaries[0] || null;
+    var alt = view.alt ? r.querySelector(".t-" + view.alt) : null;
+    r.querySelectorAll(".track").forEach(function(t){
+      t.classList.add("hidden"); t.classList.remove("is-alt");
     });
-    if (rt === "hist") hists.forEach(function(t){ t.classList.remove("hidden"); });
-    if (primary) primary.classList.remove("hidden");
+    primaries.forEach(function(t){ t.classList.remove("hidden"); });
     if (alt) alt.classList.add("is-alt");
     // Collapse the other review and reset its expander whenever the view
     // changes, so a record never opens showing yesterday's expansion.
@@ -3842,22 +3994,13 @@ function updateHeaderDates(rt){
   recs.forEach(function(r){
     var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
     var intakeTxt  = r.getAttribute("data-intake-txt") || "";
-    var planDays   = r.getAttribute("data-plan-days");
-    var planStxt   = r.getAttribute("data-plan-stxt") || "";
-    var planWait   = r.getAttribute("data-plan-waiting") === "1";
-    var zonDays    = r.getAttribute("data-zon-days");
-    var zonStxt    = r.getAttribute("data-zon-stxt") || "";
-    var zonWait    = r.getAttribute("data-zon-waiting") === "1";
-    var histDays   = r.getAttribute("data-hist-days");
-    var histStxt   = r.getAttribute("data-hist-stxt") || "";
-    var histWait   = r.getAttribute("data-hist-waiting") === "1";
-
     // The review being looked at decides which clock runs: its own status
-    // date once someone has acted, the intake date until then.
-    var tDays, tStxt, tWait;
-    if (rt === "plan")      { tDays = planDays; tStxt = planStxt; tWait = planWait; }
-    else if (rt === "hist") { tDays = histDays; tStxt = histStxt; tWait = histWait; }
-    else                    { tDays = zonDays;  tStxt = zonStxt;  tWait = zonWait; }
+    // date once someone has acted, the intake date until then. Every track
+    // writes the same three attributes (data-<track>-days / -stxt / -waiting).
+    var trk   = trackFor(rt);
+    var tDays = r.getAttribute("data-" + trk + "-days");
+    var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
+    var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
 
     var days, dateLabel;
     if (!tWait && tDays !== "" && tDays !== null) {
@@ -3873,7 +4016,7 @@ function updateHeaderDates(rt){
     // Thresholds depend on the stage this permit is in, so a plan sitting
     // with a reviewer turns yellow far sooner than one waiting on the
     // applicant. Read the stage off the active track's data attributes.
-    var track = trackFor(rt);
+    var track = trk;
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
     var th = thresholdsFor(stageCat, stageSub);
@@ -3996,18 +4139,8 @@ function stageLabel(cat, sub){
   return sub ? sub : (cat || "Unknown");
 }
 
-// Does this record belong to the selected Review Type? Mirrors the
-// review-type test in apply(), and only that test.
-function inReviewType(r, rt){
-  var hp = r.getAttribute("data-hasplan") === "1";
-  var hz = r.getAttribute("data-haszon")  === "1";
-  var sg = r.getAttribute("data-sign")    === "1";
-  if (rt === "plan") return hp;
-  if (rt === "zon")  return hz && !sg;      // ZON records sit under Sign Review
-  if (rt === "sign") return sg && hz;
-  if (rt === "hist") return r.getAttribute("data-hashist") === "1";
-  return true;
-}
+// Which records belong to the selected Review Type: inReviewType
+// (15-review-types.js), the same test apply() uses.
 
 function collectMetrics(activeTrack){
   var m = {
@@ -4048,13 +4181,13 @@ function collectMetrics(activeTrack){
     // This review is finished. The permit is held by the OTHER track (or
     // by payment), so record what that is - "I'm done, who has it now?"
     if (own === "done") {
-      // For Building/Zoning the "other" review is the other one of the
-      // pair. For Historic it is whichever of those the permit still has
-      // open (Building first); a Historic-only permit has none.
-      var otherTrack = (activeTrack === "plan") ? "zon" : "plan";
-      if (activeTrack === "hist") {
-        otherTrack = (r.getAttribute("data-plan-cat")) ? "plan" : "zon";
-      }
+      // The "other" review is the first of REVIEW_TRACKS `others` the
+      // permit still has open: for Building/Zoning the other of the pair;
+      // for Historic Building, then Zoning (a Historic-only permit has none).
+      var others = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).others;
+      var otherTrack = others.filter(function(t){
+        return r.getAttribute("data-" + t + "-cat");
+      })[0] || others[0];
       var oCat = r.getAttribute("data-" + otherTrack + "-cat") || "";
       var oSub = r.getAttribute("data-" + otherTrack + "-sub") || "";
       var key = oCat ? stageLabel(oCat, oSub) : "Not started / not required";
@@ -4105,8 +4238,7 @@ function collectMetrics(activeTrack){
 function metricsHtml(m, activeTrack){
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
-  var trackName = (activeTrack === "plan") ? "Building"
-                : (activeTrack === "hist") ? "Historic" : "Zoning";
+  var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
   var doneLabel = trackName + " Review Done";
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
@@ -4176,8 +4308,7 @@ function metricsHtml(m, activeTrack){
     return m.doneBlockedBy[b] - m.doneBlockedBy[a];
   });
   if (blockKeys.length) {
-    var otherName = (activeTrack === "plan") ? "Zoning"
-                  : (activeTrack === "hist") ? "Building / Zoning" : "Building Code";
+    var otherName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).otherName;
     bits.push('<h3 class="m-h">' + esc(trackName) + ' review complete \u2014 ' +
       'what is still holding these ' + m.done + '</h3>');
     bits.push('<table class="m-table"><thead><tr>' +
@@ -5165,6 +5296,7 @@ function init(){
   document.getElementById("subChips").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-needsub")) apply();
   });
+  buildReviewTypeOptions();         // before the change handlers below
   document.querySelectorAll('input[name=rt]').forEach(function(e){
     e.addEventListener("change", apply);
   });
@@ -5177,7 +5309,7 @@ function init(){
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    var planRadio = document.querySelector('input[name=rt][value=plan]');
+    var planRadio = document.querySelector('input[name=rt][value="' + REVIEW_TYPES[0].id + '"]');
     if (planRadio) planRadio.checked = true;
     apply();
   });
@@ -5448,27 +5580,6 @@ function healthIdList(ids){
   var shown = ids.slice(0, HEALTH_LIST_MAX).join(", ");
   var more = ids.length - HEALTH_LIST_MAX;
   return " (" + shown + (more > 0 ? ", +" + more + " more" : "") + ")";
-}
-
-// Why the Historic view has nothing to show, or "" when it loaded. Used by
-// the header line and by the Historic tab's empty message, so the two always
-// say the same thing. The first line of an error is the short reason; the
-// rest is detail for the log.
-function historicNotice(data){
-  if (_lastGoodSource === "file") {
-    return "The Historic view needs the report server and is not available from a downloaded file";
-  }
-  var h = data && data.historic;
-  if (!h || h.ok) return "";
-  var reason = String(h.message || "").split("\n")[0].trim();
-  if (h.stale) {
-    return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
-           "; the Historic view is showing the copy loaded at " +
-           (h.at ? h.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "an earlier time") +
-           ". Click Refresh data to try again";
-  }
-  return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
-         ". Click Refresh data to try again";
 }
 
 function updateDataHealth(data){

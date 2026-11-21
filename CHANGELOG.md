@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.28
+
+Groundwork for more views. Nothing changes on screen.
+
+- **The views are now defined by one table** (`REVIEW_TYPES` in
+  `src/js/15-review-types.js`). The view buttons are built from it, and the
+  filters, record layout, ages, metrics panel, email-template choice and saved
+  filters all read it instead of each repeating its own Building / Zoning /
+  Sign / Historic checks. A view that reuses an existing review is one table
+  entry; one with its own report follows a checklist. Verified unchanged: every
+  test, the recorded record and metrics output, all browser scenarios, and a
+  check that the table's rules match the old ones for every combination.
+- The Historic code is gathered into its own file (`55-historic.js`), and the
+  server's report endpoints are a table (`REPORT_ENDPOINTS`).
+
 ## 5.27
 
 - **`--diagnose` checks the Historic report too** (new check

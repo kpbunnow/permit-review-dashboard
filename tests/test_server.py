@@ -351,6 +351,14 @@ class HandlerTests(unittest.TestCase):
             self.assertEqual((status, body), (404, b"moved"))
             self.assertEqual(self._req(sd.PROXY_PATH)[0], 200)
 
+    def test_every_report_endpoint_has_a_fetch_function_and_is_answered(self):
+        self.assertEqual(set(sd.REPORT_ENDPOINTS), {sd.PROXY_PATH, sd.HISTORIC_PROXY_PATH})
+        for path, name in sd.REPORT_ENDPOINTS.items():
+            self.assertTrue(callable(getattr(sd, name, None)), name)
+            with mock.patch.object(sd, name, return_value=b"<Report x/>"):
+                self.assertEqual(self._req(path)[2], b"<Report x/>", path)
+            self.assertEqual(self._req(path, "HEAD")[0], 200, path)
+
     def test_historic_endpoint_refuses_foreign_hosts(self):
         with mock.patch.object(sd, "fetch_historic_xml", return_value=b"<Report/>") as fetch:
             status, _h, _b = self._req(sd.HISTORIC_PROXY_PATH, host="evil.example")

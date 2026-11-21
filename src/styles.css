@@ -485,7 +485,7 @@
     display:none; background:var(--accent-bg); color:var(--accent-text);
     text-transform:none; letter-spacing:0; font-size:11px;
   }
-  #list[data-rt="hist"] .badge.hist-grp { display:inline-block; }
+  #list[data-groups="1"] .badge.hist-grp { display:inline-block; }
 
   .rec-body { border-top:1px solid var(--line); padding:11px 18px; }
   .tracks { display:block; }
@@ -747,8 +747,7 @@
      option exists, but not selectable. */
   /* Each Review Type offers its own templates: the Historic one only on the
      Historic view, the others everywhere else. */
-  #list[data-rt="hist"] .tmpl-opt:not([data-scope="hist"]) { display:none; }
-  #list:not([data-rt="hist"]) .tmpl-opt[data-scope="hist"] { display:none; }
+  .tmpl-opt.tmpl-off { display:none; }      /* another view's template (syncTemplateChoices) */
   .tmpl-opt.is-disabled { color:var(--muted); cursor:not-allowed; }
   .tmpl-na { font-size:11px; font-style:italic; color:var(--muted); }
   .emailsel {

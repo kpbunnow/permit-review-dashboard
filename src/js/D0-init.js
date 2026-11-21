@@ -70,6 +70,7 @@ function init(){
   document.getElementById("subChips").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-needsub")) apply();
   });
+  buildReviewTypeOptions();         // before the change handlers below
   document.querySelectorAll('input[name=rt]').forEach(function(e){
     e.addEventListener("change", apply);
   });
@@ -82,7 +83,7 @@ function init(){
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    var planRadio = document.querySelector('input[name=rt][value=plan]');
+    var planRadio = document.querySelector('input[name=rt][value="' + REVIEW_TYPES[0].id + '"]');
     if (planRadio) planRadio.checked = true;
     apply();
   });
@@ -353,27 +354,6 @@ function healthIdList(ids){
   var shown = ids.slice(0, HEALTH_LIST_MAX).join(", ");
   var more = ids.length - HEALTH_LIST_MAX;
   return " (" + shown + (more > 0 ? ", +" + more + " more" : "") + ")";
-}
-
-// Why the Historic view has nothing to show, or "" when it loaded. Used by
-// the header line and by the Historic tab's empty message, so the two always
-// say the same thing. The first line of an error is the short reason; the
-// rest is detail for the log.
-function historicNotice(data){
-  if (_lastGoodSource === "file") {
-    return "The Historic view needs the report server and is not available from a downloaded file";
-  }
-  var h = data && data.historic;
-  if (!h || h.ok) return "";
-  var reason = String(h.message || "").split("\n")[0].trim();
-  if (h.stale) {
-    return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
-           "; the Historic view is showing the copy loaded at " +
-           (h.at ? h.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "an earlier time") +
-           ". Click Refresh data to try again";
-  }
-  return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
-         ". Click Refresh data to try again";
 }
 
 function updateDataHealth(data){

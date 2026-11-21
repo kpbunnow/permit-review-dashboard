@@ -170,11 +170,13 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Area | Find it by |
 |---|---|
 | All configuration | `10-config.js` — `var CONFIG = {` |
+| The views (Building Code, Zoning, Sign, Historic) | `15-review-types.js` — `REVIEW_TYPES`, `REVIEW_TRACKS`, `inReviewType` |
 | Status → category mapping | `10-config.js` — `STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
 | Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween` |
 | Permit model, tracks, categories | `30-permit-model.js` — `mergeRow`, `permitCategories` |
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
+| Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
 | Email (mailto / Outlook web) | `buildComposeUrl`, `sendSelectedEmails`, `CONFIG.EMAIL_*` |
 | Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderContactPanel` |
 | Filters / saved filters | `80-filtering.js` — `apply`, `currentFilterSnapshot`, `applySavedFilters` |
@@ -193,11 +195,29 @@ Input column names the code reads from the SSRS `<Details>` elements:
 The **Historic view** reads a second report ("ActiveLandmarkHistoricReviewPermits",
 `/historic.xml`, `HISTORIC_URL`). Its columns are named by position
 (`cell0`...); `CONFIG.HISTORIC.COLUMNS` says what each holds, and
-`parseHistoricXml` refuses the report if the layout stops looking right. The
-code is `mergeHistoricRow` (30-permit-model), `parseHistoricXml` /
-`fetchHistoricText` / `mergeHistoricResult` (50-xml-ingest) and the `hist` track in 70/80/90. Its
-fixture is `tests/fixtures/historic_report.xml` (synthetic; never commit a
-real export).
+`parseHistoricXml` refuses the report if the layout stops looking right. Its
+code is in `55-historic.js`; the generic parts of the `hist` track are in
+70/80/90. Its fixture is `tests/fixtures/historic_report.xml` (synthetic;
+never commit a real export).
+
+## Adding a view
+
+More views are planned. Every view is an entry in `REVIEW_TYPES`
+(`src/js/15-review-types.js`); the buttons, filters, record layout, age,
+metrics, email-template scope and saved filters all read that table, so do
+not add `if (rt === ...)` branches elsewhere.
+
+- **Reuses an existing review track** (as Sign reuses Zoning): add the entry.
+- **New review track**: also add it to `REVIEW_TRACKS` and follow the steps
+  in the comment at the top of `15-review-types.js` (Historic is the worked
+  example).
+- **Data from another report**: follow "ADDING A REPORT" at the top of
+  `55-historic.js` (server: `REPORT_ENDPOINTS` plus a URL, cache, fetch
+  function, URL-sync test and `--diagnose` check; page: a fetch that never
+  rejects, a parser that refuses the wrong report, a merge).
+- Tests: `tests/js/review-types.test.js` checks every entry is complete; add a
+  browser scenario in `tools/browser_smoke.cjs` and synthetic fixture data.
+- Never rename a shipped view `id`: saved filters store it.
 
 ## Versioning and changelog
 
