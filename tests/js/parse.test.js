@@ -465,3 +465,21 @@ test("errors: the header shows the report server's own reason when the server pa
   assert.match(D.historicNotice({ historic: { ok: false, message: msg } }),
     /^The Historic report could not be loaded \(HTTP 500: An error has occurred .*rsErrorExecutingCommand\)\)\. Click Refresh/);
 });
+
+test("historic metrics: each open task is listed with its own reviewer, stage and age", () => {
+  const { permits } = loadHistoric(null);
+  D.STATE.today = new Date(2026, 3, 1);                     // 1 April 2026, fixed
+  const tasks = Array.from(D.histTaskList(permits.get("BLDRPR-2026-90008"), 30), t => Object.assign({}, t));
+  assert.equal(tasks.length, 2);
+  assert.deepEqual(tasks.map(t => [t.v, t.rev, t.cat]), [
+    ["land", "Lena Landmark", "Approved – Awaiting Other Review"],
+    ["hld", "Hannah Historian", "Revisions Needed"],
+  ]);
+  assert.ok(tasks.every(t => typeof t.days === "number" && t.days > 0));
+  // A not-yet-started task is aged from intake, as the row is.
+  const notStarted = Array.from(D.histTaskList(permits.get("BLDRPR-2026-90001"), 42));
+  assert.equal(notStarted.length, 1);
+  assert.equal(notStarted[0].days, 42);
+  // An inactive task (Not Required) is not listed.
+  assert.equal(D.histTaskList(permits.get("BLDRPR-2026-90004"), 1).length, 0);
+});

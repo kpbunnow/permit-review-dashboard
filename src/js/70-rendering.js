@@ -400,6 +400,7 @@ function recordAgeState(p){
   // Historic follows the same rule. (The report carries no date for when the
   // historic task became active, so intake is the best start until a
   // reviewer acts; then the status date takes over.)
+  var histTasks  = histTaskList(p, intakeDays);   // each open task, for the metrics
   var hp         = histPrimaryFields(p);      // the task that most needs attention
   var histDays   = daysBetween(hp.date, STATE.today);
   var histSTxt   = hp.date ? fmtDate(hp.date) : "";
@@ -408,7 +409,8 @@ function recordAgeState(p){
     intakeDays: intakeDays, intakeTxt: intakeTxt,
     planDays: planDays, planSTxt: planSTxt, planWait: planWait,
     zonDays: zonDays, zonSTxt: zonSTxt, zonWait: zonWait,
-    histDays: histDays, histSTxt: histSTxt, histWait: histWait
+    histDays: histDays, histSTxt: histSTxt, histWait: histWait,
+    histTasks: histTasks
   };
 }
 
@@ -484,6 +486,9 @@ function recordDataAttrs(p, f, a, searchBlob){
     // Only when there are some, so rows without Historic groups render as before.
     (f.histGroups.length ? ' data-hist-groups="' + esc(f.histGroups.join("|")) + '"' : '') +
     (f.histReviewers.length ? ' data-hist-revs="' + esc(f.histReviewers.join("|")) + '"' : '') +
+    // Only when a permit has two open Historic tasks: then the metrics count
+    // each under its own reviewer (REVIEW_TRACKS tasksAttr).
+    (a.histTasks && a.histTasks.length > 1 ? ' data-hist-tasks="' + esc(JSON.stringify(a.histTasks)) + '"' : '') +
     ' data-plan-rev="' + esc(f.planReviewer) + '"' +
     ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +

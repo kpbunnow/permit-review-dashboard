@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.30
+
+- **Historic metrics count each task under its own reviewer.** When a permit
+  has both a Landmark Review and a Local Historic Review open, the Metrics
+  panel's "who is working on what" table now counts each task under its own
+  reviewer, with that task's stage, age colour and comment (and clicking a
+  count lists it). Before, the permit counted only under the reviewer of the
+  more urgent task, although the reviewer filter already found it under both.
+  The totals at the top still count each permit once.
+
 ## 5.29
 
 - **When a report fails, the dashboard shows the report server's own

@@ -162,6 +162,25 @@ function histPrimaryFields(p){
   return { status: "", date: null, reviewer: "" };
 }
 
+// Each ACTIVE Historic task on its own: who has it, its stage and its age
+// (same rule as the row: from intake until a reviewer acts, then from the
+// task's status date). The metrics panel's per-reviewer table counts every
+// task under its own reviewer; before 5.30 a permit with both tasks open
+// counted only under the reviewer of the more urgent one, while the reviewer
+// filter already found it under both.
+function histTaskList(p, intakeDays){
+  var out = [];
+  var add = function(variant, tr, reviewer, status, date){
+    if (tr[0] === null) return;
+    var days = countFromIntake(status) ? intakeDays : daysBetween(date, STATE.today);
+    out.push({ v: variant, rev: clean(reviewer), cat: tr[0], sub: tr[1] || "",
+               days: (days === null || days === undefined) ? null : days });
+  };
+  if (p.has_land) add("land", landTrack(p), p.land_reviewer, p.land_status, p.land_status_date);
+  if (p.has_hld)  add("hld",  hldTrack(p),  p.hist_reviewer, p.hist_status, p.hist_status_date);
+  return out;
+}
+
 // Every reviewer on an ACTIVE Historic task (either task), for the filter.
 function histReviewersFor(p){
   var out = [];
