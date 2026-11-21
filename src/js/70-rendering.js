@@ -315,6 +315,7 @@ function renderRecordList(){
     rows.push(renderOneRecord(STATE.permits[i]));
   }
   document.getElementById("list").innerHTML = rows.join("");
+  _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
   // live on #list and document, not on the per-record elements.
@@ -659,13 +660,18 @@ function renderContactPanel(p, contacts, designers){
   var firstUsable = defaultTemplate();
   for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
     var tmpl = EMAIL_TEMPLATES[t];
+    // The Historic template is offered only on permits that have a Historic
+    // review (and only shown on the Historic view; see syncTemplateChoices).
+    if (templateScope(tmpl) === "hist" && !p.has_hist) continue;
     // An unfinished template stays visible but disabled, so it is obvious
     // the option exists and is not ready, rather than appearing to have
     // been removed.
     bits.push(
       '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
+      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
       (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
       '<input type="radio" name="tmpl-' + esc(p.record_id) + '" value="' + esc(tmpl.id) + '"' +
+      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
       (tmpl.unavailable ? ' disabled' : '') +
       (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
       esc(tmpl.label) +
@@ -715,9 +721,12 @@ function mailtoHref(rawEmail){
 
 // The first template a user is allowed to choose. Unfinished templates are
 // disabled, so the default selection has to skip them.
-function defaultTemplate(){
+function defaultTemplate(rt){
+  var scope = templateScopeFor(rt || "plan");
   for (var i = 0; i < EMAIL_TEMPLATES.length; i++) {
-    if (!EMAIL_TEMPLATES[i].unavailable) return EMAIL_TEMPLATES[i];
+    if (!EMAIL_TEMPLATES[i].unavailable && templateScope(EMAIL_TEMPLATES[i]) === scope) {
+      return EMAIL_TEMPLATES[i];
+    }
   }
   return null;
 }

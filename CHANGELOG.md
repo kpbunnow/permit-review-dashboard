@@ -1,5 +1,27 @@
 # Changelog
 
+## 5.23
+
+- **Historic email template: "Historic or Landmark Application Instructions".**
+  It is the only template the Historic view offers (the other views keep
+  theirs and never show it). It uses the Preservation Planning team's wording
+  and fills in the permit number, address and description; the four links
+  (Certificate of Approval, Secretary of the Interior's Standards, Historic
+  District Standards, Illustrated Design Standards) and the Preservation
+  contact details are in `CONFIG.HISTORIC`. Pick it under "Email templates" in
+  a record's Contact panel, as for the others.
+- **Long messages are sent by copy-and-paste.** This message is about 2,450
+  characters as a link, past the roughly 2,000 that Outlook will take (a
+  longer link is refused silently, the window never opens). So when a message
+  is too long, "Generate Template" copies the full text, opens the draft with
+  the recipients and subject already filled in and a one-line note, and the
+  button says "Message copied - paste it into the draft (Ctrl+V)". Click in
+  the message area and press Ctrl+V. Shorter templates work exactly as
+  before. (`CONFIG.EMAIL_MAX_LINK`, `planEmail`.)
+- **District 0 is removed.** A district of 0 now means "none": no "District
+  0" bubble and no filter pill. (Districts 1-5 are unchanged; a number above 5
+  still shows as "District N".)
+
 ## 5.22
 
 - **The Historic view shows both review tasks.** The report carries two

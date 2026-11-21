@@ -319,6 +319,49 @@ async function main() {
       assert.match(health, /unrecognized statuses/);
     });
 
+    await scenario("Historic view: its own email template, sent by copy-and-paste", async p => {
+      await p.addInitScript(() => {
+        window.__mail = []; window.__clip = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
+      });
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+      const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
+      await rec.locator('.cbtn').click();
+      await rec.locator('.tmpl-toggle').click();
+      // Only the Historic template is offered here, and it is the ticked one.
+      const shown = await rec.locator('.tmpl-opt:visible').allInnerTexts();
+      assert.deepEqual(shown.map(s => s.trim()), ["Historic or Landmark Application Instructions"]);
+      assert.equal(await rec.locator('.tmpl-opt:visible input').isChecked(), true);
+      await rec.locator('.pick').first().check();
+      await rec.locator('.emailsel').click();
+      const mail = await p.evaluate(() => window.__mail);
+      const clip = await p.evaluate(() => window.__clip);
+      assert.equal(mail.length, 1);
+      const url = decodeURIComponent(mail[0]);
+      assert.match(url, /windows@example\.com/);
+      assert.match(url, /BLDRPR-2026-90001 - 10 1 EXAMPLE ST - Historic or Landmark Application Instructions/);
+      assert.match(url, /Paste the message here \(Ctrl\+V\)/);
+      assert.ok(mail[0].length <= 1900);
+      assert.equal(clip.length, 1);
+      assert.match(clip[0], /We have received your online application BLDRPR-2026-90001 at 10 1 EXAMPLE ST for:\n\nReplace 3 windows/);
+      assert.match(clip[0], /Illustrated Design Standards \(PDF\)/);
+      assert.match(await rec.locator('.emailsel').innerText(), /Message copied/);
+      // On another view the same permit offers the ordinary templates, not this one.
+      await p.locator('#clear').click(); await count(p, 4);
+      const rec2 = p.locator('.rec', { hasText: 'TEST-2026-0002' });
+      await rec2.locator('.cbtn').click();
+      await rec2.locator('.tmpl-toggle').click();
+      const other = (await rec2.locator('.tmpl-opt:visible').allInnerTexts()).map(s => s.trim());
+      assert.ok(other.length >= 3 && !other.some(s => /Historic or Landmark/.test(s)));
+    });
+
     await scenario("Historic view: when its report fails, the other three keep working and it says why", async p => {
       // (the default route already answers 404)
       await p.goto(origin); await count(p, 4);

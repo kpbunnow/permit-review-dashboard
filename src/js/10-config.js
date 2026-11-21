@@ -53,6 +53,16 @@ var CONFIG = {
                    "Active Landmark Historic Review Permits"],
     // The district column now holds a number, not a name. (It used to read
     // like "2 Third Lake Ridge Local Historic District"; that still works.)
+    // Where the "Historic or Landmark Application Instructions" email points
+    // applicants (from the Preservation Planning team's own wording).
+    PRESERVATION_EMAIL: "landmarkscommission@cityofmadison.com",
+    PRESERVATION_PHONE: "608-266-6552",
+    LINKS: {
+      COA: "https://www.cityofmadison.com/dpced/planning/historic-preservation",
+      LANDMARK_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf",
+      DISTRICT_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf",
+      DESIGN_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"
+    },
     // Task names as they appear in the report's open-tasks column (TASKS).
     TASK_LANDMARK: "Landmark Review",
     TASK_HISTORIC: "Local Historic Review",
@@ -223,6 +233,16 @@ var CONFIG = {
   // Set to false only if every machine handles Unicode correctly.
   EMAIL_FORCE_ASCII: true,
 
+  // The longest compose link that is handed to the mail program as it is.
+  // Longer ones are commonly refused SILENTLY (the window just never opens, or
+  // opens cut off; about 2,000 characters is the usual ceiling), so for a
+  // message past this the full text is copied to the clipboard instead and
+  // the draft opens with the recipients and subject filled in and a one-line
+  // note in the body telling the user to paste. See planEmail.
+  EMAIL_MAX_LINK: 1900,
+  EMAIL_PASTE_NOTE: "Paste the message here (Ctrl+V). It was copied for you " +
+                    "because it is too long to open in Outlook directly.",
+
   // Use CRLF line breaks in the body. Outlook expects %0D%0A; with bare
   // %0A some versions run the whole message together on one line.
   EMAIL_USE_CRLF: true,
@@ -373,6 +393,9 @@ CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
 // body(p) receives the merged Permit object and returns the message text.
 // A template with an "unavailable" string is not finished: it is shown
 // disabled in the selector and refused by sendSelectedEmails.
+// `scope` says which Review Type offers a template: "hist" for the Historic
+// view only; leave it off for the other three views. (Only the Historic view
+// has a template of its own, for now.)
 var EMAIL_TEMPLATES = [
   {
     id: "in_line",
@@ -440,6 +463,42 @@ var EMAIL_TEMPLATES = [
         "Book Permit Counter Appointment:\n" + CONFIG.COUNTER_BOOKING_URL
       );
     }
+  },
+  {
+    // Historic view only. Wording from the Preservation Planning team's
+    // "Historic or Landmark Application Instructions". Mail goes out as
+    // plain text, so each link is written out under its name.
+    id: "historic_instructions",
+    scope: "hist",
+    longMessage: true,           // past EMAIL_MAX_LINK: sent by copy-and-paste, see planEmail
+    label: "Historic or Landmark Application Instructions",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Historic or Landmark Application Instructions"; },
+    body: function(p){
+      var H = CONFIG.HISTORIC;
+      var rid  = p.record_id || "[RECORD NUMBER]";
+      var addr = p.address   || "[ADDRESS]";
+      var desc = clean(p.description) || "[DESCRIPTION]";
+      return (
+        "We have received your online application " + rid + " at " + addr + " for:\n\n" +
+        desc + "\n\n" +
+        "This property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\n" +
+        "Please review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at " + H.PRESERVATION_EMAIL + ".\n\n" +
+        "How to Apply for a Certificate of Approval (COA)\n" + H.LINKS.COA + "\n\n" +
+        "Local Landmarks:\n" +
+        "Secretary of the Interior's Standards for Rehabilitation (PDF)\n" + H.LINKS.LANDMARK_STANDARDS + "\n\n" +
+        "Local Historic Districts:\n" +
+        "Historic District Standards (PDF)\n" + H.LINKS.DISTRICT_STANDARDS + "\n" +
+        "Illustrated Design Standards (PDF)\n" + H.LINKS.DESIGN_STANDARDS + "\n\n" +
+        "You may contact the Preservation team at " + H.PRESERVATION_EMAIL + " or " + H.PRESERVATION_PHONE + " (email is preferred).\n\n" +
+        "Please be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\n" +
+        "Thank you,"
+      );
+    }
   }
 ];
+
+// Which templates a Review Type offers: the Historic view only the Historic
+// one, every other view the rest.
+function templateScope(t){ return t.scope === "hist" ? "hist" : "main"; }
+function templateScopeFor(rt){ return rt === "hist" ? "hist" : "main"; }
 
