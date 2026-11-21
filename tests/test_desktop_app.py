@@ -387,6 +387,53 @@ class AppRunTests(Base):
             first.shutdown()
             first.server_close()
 
+    def test_an_older_copy_still_running_is_explained_after_the_window_opens(self):
+        first = sd.create_server()
+        threading.Thread(target=first.serve_forever, daemon=True).start()
+        order = []
+        try:
+            with mock.patch.object(la, "open_app_window", side_effect=lambda *a: order.append("window")), \
+                    mock.patch.object(la, "running_version", return_value="5.0"):
+                self.show.side_effect = lambda *a, **k: order.append("message")
+                code = la.run_app(self.root, self.settings)
+            self.assertEqual(code, 0)
+            self.assertEqual(order, ["window", "message"])       # work is never blocked by the note
+            text = self.show.call_args[0][0]
+            self.assertIn("running version 5.0", text)
+            self.assertIn("Version %s has been installed" % sd.VERSION, text)
+            self.assertIn("close every Permit Review Dashboard window", text)
+            self.assertEqual(self.show.call_args[1].get("error"), False)
+        finally:
+            first.shutdown()
+            first.server_close()
+
+    def test_running_version_reads_the_running_dashboard(self):
+        self.assertIsNone(la.running_version(self.port))            # nothing running
+        first = sd.create_server()
+        threading.Thread(target=first.serve_forever, daemon=True).start()
+        try:
+            self.assertEqual(la.running_version(self.port), sd.VERSION)
+        finally:
+            first.shutdown()
+            first.server_close()
+
+    def test_running_version_ignores_an_answer_that_is_not_a_version(self):
+        import http.server
+        class Junk(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"<html>not a version</html>")
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", self.port), Junk)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            self.assertIsNone(la.running_version(self.port))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     def test_port_held_by_another_program_is_reported(self):
         with socket.socket() as blocker:
             blocker.bind(("127.0.0.1", self.port))

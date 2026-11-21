@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.31
+
+- **"A new version is waiting" is now said out loud.** If the shortcut is
+  opened while an older copy of the dashboard is still running (typically: an
+  update was installed while a window was open), the new window still opens
+  onto the running copy so work is not interrupted, and a message then
+  explains: "The dashboard is already open, running version 5.29. Version
+  5.31 has been installed. To switch to it, close every Permit Review
+  Dashboard window, then open the shortcut again." Before, the old version
+  simply opened with no sign that an update was waiting.
+
 ## 5.30
 
 - **Historic metrics count each task under its own reviewer.** When a permit

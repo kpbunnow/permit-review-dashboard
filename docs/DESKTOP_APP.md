@@ -147,7 +147,10 @@ appeared. The heartbeat carries no report data and is not logged.
 
 Opening the shortcut while the dashboard is already running opens another
 window onto the same program; the first launcher keeps the server alive until
-the windows have closed.
+the windows have closed. If the running copy is a different version from the
+one the shortcut just installed (an update arrived while a window was open),
+a message after the window opens says to close every dashboard window and
+open the shortcut again to switch (5.31).
 
 ## Support
 
