@@ -195,7 +195,7 @@ The **Historic view** reads a second report ("ActiveLandmarkHistoricReviewPermit
 (`cell0`...); `CONFIG.HISTORIC.COLUMNS` says what each holds, and
 `parseHistoricXml` refuses the report if the layout stops looking right. The
 code is `mergeHistoricRow` (30-permit-model), `parseHistoricXml` /
-`fetchHistoricInto` (50-xml-ingest) and the `hist` track in 70/80/90. Its
+`fetchHistoricText` / `mergeHistoricResult` (50-xml-ingest) and the `hist` track in 70/80/90. Its
 fixture is `tests/fixtures/historic_report.xml` (synthetic; never commit a
 real export).
 

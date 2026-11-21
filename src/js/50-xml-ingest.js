@@ -135,10 +135,13 @@ function historicLayoutProblem(rows){
     var s = cellVal(row, C.STATUS);
     if (s && (parseDate(s) || /^[\d.,$ -]+$/.test(s))) badStatus++;
   });
-  var limit = Math.max(1, Math.floor(rows.length / 10));
-  if (badId >= limit) return "The permit-number column (" + C.RECORD_ID + ") does not hold permit numbers.";
-  if (badDate >= limit) return "The intake-date column (" + C.INTAKE_DATE + ") does not hold dates.";
-  if (badStatus >= limit) return "The status column (" + C.STATUS + ") does not hold statuses.";
+  // More than one row in ten wrong means the column holds something else.
+  // (An earlier "at least max(1, n/10)" test refused a report of under 20
+  // rows over a single odd permit number, contradicting the 10% promise.)
+  var tooMany = function(bad){ return bad * 10 > rows.length; };
+  if (tooMany(badId)) return "The permit-number column (" + C.RECORD_ID + ") does not hold permit numbers.";
+  if (tooMany(badDate)) return "The intake-date column (" + C.INTAKE_DATE + ") does not hold dates.";
+  if (tooMany(badStatus)) return "The status column (" + C.STATUS + ") does not hold statuses.";
   return "";
 }
 
@@ -158,11 +161,10 @@ function mergeHistoricRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
-// Fetch the Historic report and merge it into `data` (from the main report).
-// NEVER rejects: if the Historic report is unavailable the other views must
-// still work, so the outcome is recorded on data.historic and the dashboard
-// says so, instead of failing the whole load.
-function fetchHistoricInto(data){
+// Fetch the Historic report's text. NEVER rejects: if the Historic report is
+// unavailable the other views must still work, so a failure is returned as
+// { error } and recorded by mergeHistoricResult instead of failing the load.
+function fetchHistoricText(){
   return fetch(CONFIG.HISTORIC_PROXY_URL, { credentials: "include", cache: "no-store" })
     .then(function(resp){
       if (!resp.ok) {
@@ -173,26 +175,37 @@ function fetchHistoricInto(data){
       }
       return resp.text();
     })
-    .then(function(text){
-      var rows = parseHistoricXml(text);
-      var merged = mergeHistoricRows(data.permits, rows);
-      data.historic = { ok: true, rows: merged.rows, skipped: merged.skipped };
-      return data;
-    })
-    .catch(function(err){
-      console.error("Historic report not loaded:", err);
-      data.historic = { ok: false, message: String(err && err.message || err) };
-      return data;
-    });
+    .then(function(text){ return { text: text }; },
+          function(err){ return { error: err }; });
+}
+
+// Merge a fetched Historic report into `data` (from the main report), and
+// record the outcome on data.historic for the header line and the tab.
+function mergeHistoricResult(data, got){
+  try {
+    if (got.error) throw got.error;
+    var merged = mergeHistoricRows(data.permits, parseHistoricXml(got.text));
+    data.historic = { ok: true, rows: merged.rows, skipped: merged.skipped };
+  } catch (err) {
+    console.error("Historic report not loaded:", err);
+    data.historic = { ok: false, message: String(err && err.message || err) };
+  }
+  return data;
 }
 
 // Path 1: automatic fetch through the local server (serve_dashboard.py)
 // running on this machine. The server fetches SSRS using your Windows
 // credentials and hands the XML back same-origin, so the browser is happy.
 // This is the normal path - staff just click Refresh. The main report is
-// required; the Historic report is added if it can be had.
+// required; the Historic report is added if it can be had. Both are asked
+// for at once (each is a separate fetch on the server): waiting for the main
+// report before even starting the Historic one made every Refresh take the
+// two fetch times added together.
 function fetchAndParse(){
-  return fetchMainReport().then(fetchHistoricInto);
+  var historic = fetchHistoricText();
+  return fetchMainReport().then(function(data){
+    return historic.then(function(got){ return mergeHistoricResult(data, got); });
+  });
 }
 
 function fetchMainReport(){

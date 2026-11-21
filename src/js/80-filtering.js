@@ -66,6 +66,10 @@ function apply(opts){
 
   var recs = document.querySelectorAll(".rec");
   var shown = 0;
+  // "N of M": M is the permits in THIS review type, not every permit
+  // loaded. (A Historic-only permit is not one of the Building permits,
+  // and counting it made the Building view say "of 600" with 450 in it.)
+  var inType = 0;
   // Chip counts are computed with every filter applied EXCEPT the category
   // checkboxes themselves. A deselected chip therefore still shows how many
   // permits it is holding back, instead of collapsing to zero and hiding
@@ -82,6 +86,7 @@ function apply(opts){
     if (rt === "zon"  && (!hz || sg)) ok = false;     // ZON excluded from Zoning Review
     if (rt === "sign" && (!sg || !hz)) ok = false;
     if (rt === "hist" && !hh) ok = false;
+    if (ok) inType++;
 
     var trackCat = r.getAttribute("data-" + activeTrack + "-cat") || "";
     var trackSub = r.getAttribute("data-" + activeTrack + "-sub") || "";
@@ -116,7 +121,7 @@ function apply(opts){
     r.classList.toggle("hidden", !ok);
     if (ok) shown++;
   });
-  document.getElementById("countbar").textContent = shown + " of " + recs.length + " permits shown";
+  document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
   var histDown = (rt === "hist") ? historicNotice({ historic: STATE.historic }) : "";

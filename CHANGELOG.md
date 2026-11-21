@@ -1,5 +1,25 @@
 # Changelog
 
+## 5.24
+
+Fixes from a full code review.
+
+- **A long email no longer risks pasting the wrong text.** For a message too
+  long for an Outlook link, the draft (with its "paste the message here"
+  note) now opens only after the copy has really succeeded. Before, it opened
+  as soon as the copy was requested, so if the browser then refused the copy,
+  Ctrl+V pasted whatever had been copied earlier, into an email to an
+  applicant. If the copy fails, the full message is tried as a link instead,
+  with an explanation.
+- **A short Historic report is no longer refused over one odd row.** The
+  layout check is meant to tolerate one odd row in ten, but under 20 rows a
+  single unusual permit number rejected the whole report.
+- **"N of M permits shown" counts the permits in the view you are on.** It
+  counted every permit loaded, so Historic-only permits inflated the
+  Building, Zoning and Sign counts (and the reverse on the Historic tab).
+- **Refresh is faster:** the main and Historic reports are now requested at
+  the same time instead of one after the other.
+
 ## 5.23
 
 - **Historic email template: "Historic or Landmark Application Instructions".**
