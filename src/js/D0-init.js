@@ -394,7 +394,7 @@ function loadData(){
   var seq = ++_loadSeq;
   setRefreshBusy(true);
   showStatusLoading();
-  fetchAndParse()
+  fetchAndParse(seq)
     .then(function(data){
       if (seq !== _loadSeq) return;   // a newer load already rendered
       presentLoadedData(data, "server");

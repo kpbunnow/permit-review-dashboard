@@ -47,8 +47,7 @@ function mergeHistoricRow(p, row){
   takeFirst(p, "accela_id3", cellVal(row, C.ACCELA_ID3));
   takeFirst(p, "address", fmtAddress(cellVal(row, C.ADDRESS)));
 
-  var descVal = cellVal(row, C.DESCRIPTION);
-  if (descVal && descVal.length > p.description.length) p.description = descVal;
+  takeFirst(p, "description", cellVal(row, C.DESCRIPTION));
 
   if (!p.intake_raw) {
     var raw = cellVal(row, C.INTAKE_DATE);
@@ -221,6 +220,15 @@ function parseHistoricXmlContent(text, where){
   for (var i = 0; i < details.length; i++) {
     var row = {}, attrs = details[i].attributes;
     for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    if (Object.prototype.hasOwnProperty.call(row, H.NAMED_COLUMNS.RECORD_ID)) {
+      var normalized = {};
+      Object.keys(H.NAMED_COLUMNS).forEach(function(field){
+        if (Object.prototype.hasOwnProperty.call(row, H.NAMED_COLUMNS[field])) {
+          normalized[H.COLUMNS[field]] = row[H.NAMED_COLUMNS[field]];
+        }
+      });
+      row = normalized;
+    }
     rows.push(row);
   }
   var problem = historicLayoutProblem(rows);
@@ -241,11 +249,16 @@ var HISTORIC_ID_RE = /^[A-Za-z]+-\d{2,4}-\d+$/;
 function historicLayoutProblem(rows){
   if (!rows.length) return "";
   var C = CONFIG.HISTORIC.COLUMNS;
+  var allowed = Object.keys(C).map(function(k){ return C[k]; });
+  if (rows.some(function(row){ return Object.keys(row).some(function(k){
+    return /^cell\d+$/.test(k) && allowed.indexOf(k) < 0;
+  }); })) return "Unexpected positional columns were found.";
   var badId = 0, badDate = 0, badStatus = 0;
   rows.forEach(function(row){
     if (!HISTORIC_ID_RE.test(cellVal(row, C.RECORD_ID))) badId++;
-    var d = cellVal(row, C.INTAKE_DATE);
-    if (d && !parseDate(d)) badDate++;
+    if ([C.INTAKE_DATE, C.STATUS_DATE, C.LAND_STATUS_DATE].some(function(k){
+      var d = cellVal(row, k); return d && !parseDate(d);
+    })) badDate++;
     var s = cellVal(row, C.STATUS);
     if (s && (parseDate(s) || /^[\d.,$ -]+$/.test(s))) badStatus++;
   });

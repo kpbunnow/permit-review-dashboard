@@ -85,10 +85,14 @@ function parseReportXmlContent(text, sourceLabel){
 // for at once (each is a separate fetch on the server): waiting for the main
 // report before even starting the Historic one made every Refresh take the
 // two fetch times added together.
-function fetchAndParse(){
+function fetchAndParse(seq){
   var historic = fetchHistoricText();
   return fetchMainReport().then(function(data){
-    return historic.then(function(got){ return mergeHistoricResult(data, got); });
+    return historic.then(function(got){
+      // A discarded load must not change the fallback cache either.
+      if (seq !== undefined && seq !== _loadSeq) return data;
+      return mergeHistoricResult(data, got);
+    });
   });
 }
 

@@ -13,6 +13,22 @@ const path = require("path");
 const { load } = require("./harness");
 
 const D = load();
+test("Historic schema rejects inserted columns and accepts named data elements", () => {
+  const row = {cell0:'BLDRES-2026-88001',cell10:'2026-03-01',cell15:'Test Reviewer',cell16:'Approved',cell24:'88001'};
+  const moved = Object.fromEntries(Object.entries(row).map(([k,v]) => [+k.slice(4)>=11 ? 'cell'+(+k.slice(4)+1) : k,v]));
+  assert.match(D.historicLayoutProblem([moved]), /Unexpected positional/);
+  const named = '<Report xmlns="ActiveLandmarkHistoricReviewPermits"><Details RecordID="BLDRES-2026-88001" IntakeDate="2026-03-01" HistoricReviewer="Test Reviewer" HistoricStatus="Approved"/></Report>';
+  const rows = D.parseHistoricXml(named);
+  assert.equal(rows[0].cell15, 'Test Reviewer');
+  assert.equal(rows[0].cell16, 'Approved');
+});
+
+test("Historic only fills a missing main description", () => {
+  const p = D.makePermit('TEST-2026-1');
+  p.description = 'Current main description';
+  D.mergeHistoricRow(p, {cell4:'An older Historic description that happens to be much longer'});
+  assert.equal(p.description, 'Current main description');
+});
 const FIXTURE = fs.readFileSync(
   path.join(__dirname, "..", "fixtures", "sample_report.xml"), "utf8");
 

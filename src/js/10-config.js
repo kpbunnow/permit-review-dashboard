@@ -70,6 +70,18 @@ var CONFIG = {
       "1": "Mansion Hill", "2": "Third Lake Ridge", "3": "University Heights",
       "4": "Marquette Bungalows", "5": "First Settlement"
     },
+    // Preferred future SSRS data-element names. Positional exports remain
+    // supported, but cannot prove text-to-text column swaps are safe.
+    NAMED_COLUMNS: {
+      RECORD_ID: "RecordID", ADDRESS: "Address", DISTRICT: "District", DESIGNATION: "Designation",
+      DESCRIPTION: "Description", DESIGNER_NAME: "DesignerName", DESIGNER_PHONE: "DesignerPhone",
+      DESIGNER_EMAIL: "DesignerEmail", BALANCE: "Balance", TASKS: "Tasks", INTAKE_DATE: "IntakeDate",
+      LAND_REVIEWER: "LandmarkReviewer", LAND_STATUS: "LandmarkStatus", LAND_COMMENTS: "LandmarkComments",
+      LAND_STATUS_DATE: "LandmarkStatusDate", REVIEWER: "HistoricReviewer", STATUS: "HistoricStatus",
+      COMMENTS: "HistoricComments", STATUS_DATE: "HistoricStatusDate", CONTRACTOR_NAME: "ContractorName",
+      CONTRACTOR_PHONE: "ContractorPhone", CONTRACTOR_EMAIL: "ContractorEmail",
+      ACCELA_ID1: "AccelaID1", ACCELA_ID2: "AccelaID2", ACCELA_ID3: "AccelaID3"
+    },
     COLUMNS: {
       RECORD_ID: "cell0", ADDRESS: "cell1", DISTRICT: "cell2", DESIGNATION: "cell3",
       DESCRIPTION: "cell4",
