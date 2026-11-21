@@ -465,6 +465,14 @@ _REASON_SKIP = re.compile(
     r"^(get online help|report server error|for more information about this error"
     r"|power bi report server|sql server reporting services|reporting services error"
     r"|home|back|close)\b", re.I)
+# Page titles and footers. Windows PowerShell 5.1 hands the error page over
+# with the tags removed and NO line breaks ("Report Server ErrorAn error has
+# occurred ...", as the Windows CI test showed), gluing these onto the real
+# sentences, so they are removed wherever they appear. None of them is ever
+# part of an SSRS error sentence.
+_REASON_BOILERPLATE = re.compile(
+    r"report server error|power bi report server|sql server reporting services"
+    r"|reporting services error", re.I)
 
 
 def report_server_reason(body):
@@ -492,10 +500,17 @@ def report_server_reason(body):
     text = re.sub(r"<[^>]+>", " ", text)
     text = (text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
                 .replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'"))
+    # Text that arrives already flattened (Windows PowerShell 5.1) has no
+    # structure left, so cut it at what SSRS itself marks: the end of each
+    # error, "(rsCode)", and its "Get Online Help" link. Leftover style rules
+    # ("body{...}") go too.
+    text = _REASON_BOILERPLATE.sub("\n", text)
+    text = re.sub(r"[A-Za-z0-9_.#:,-]*\{[^{}]*\}", " ", text)
+    text = re.sub(r"(?i)get online help", "\n", text)
+    text = re.sub(r"(\(rs[A-Za-z]+\))", "\\1\n", text)
     lines = []
     for raw in text.splitlines():
         line = re.sub(r"\s+", " ", raw).strip(" \t-*\u2022")
-        line = re.sub(r"\s*Get Online Help\s*$", "", line, flags=re.I).strip()
         if len(line) < 3 or _REASON_SKIP.match(line) or line in lines:
             continue
         lines.append(line)

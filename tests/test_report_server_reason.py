@@ -49,6 +49,16 @@ class ReasonFromPageTests(unittest.TestCase):
     def test_the_november_2026_page(self):
         self.assertEqual(sd.report_server_reason(SSRS_500_PAGE), REASON)
 
+    def test_the_page_as_windows_powershell_5_1_hands_it_over(self):
+        # Exactly what the Windows CI runner got from ErrorDetails.Message:
+        # tags removed, no line breaks, the title and a style rule glued on.
+        flat = ("Report Server Errorbody{}Report Server ErrorAn error has occurred during report "
+                "processing. (rsProcessingAborted) Get Online HelpQuery execution failed for dataset "
+                "'ActiveReviewPermits'. (rsErrorExecutingCommand) Get Online HelpFor more information "
+                "about this error navigate to the report server on the local server machine, or enable "
+                "remote errorsPower BI Report Server")
+        self.assertEqual(sd.report_server_reason(flat.encode("utf-8")), REASON)
+
     def test_a_page_without_ssrs_codes_gives_its_first_meaningful_line(self):
         page = b"<html><body><h1>Service Unavailable</h1><p>The service is temporarily unavailable.</p></body></html>"
         self.assertEqual(sd.report_server_reason(page), "Service Unavailable")
