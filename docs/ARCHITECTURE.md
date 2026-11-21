@@ -192,3 +192,7 @@ A fourth Review Type, Historic, reads a second SSRS report ("ActiveLandmarkHisto
 ### Keyboard access and support (5.12)
 
 The recovery overlay is a labelled dialog. Background controls are inert while open; Tab stays inside, and Escape returns to the previous control when a last-good report is available. Contact panels and metrics drill-downs support Escape and restore their trigger focus. Metrics explicitly include all active permits for the selected review type, regardless of list filters. Support details expose version, load state, timestamps and counts only, never report values, filenames or connection details. No diagnostic uploads occur.
+
+## Shared tasks (5.34)
+
+`35-review-tasks.js` projects configured fields into review tasks (track, task ID, reviewer, category, date, age and comments). Metrics read those objects rather than HTML. `REVIEW_TRACKS` declares each task's field prefix and presence flag, with optional statusCategories, ageThresholds and stageOwner policies. Additional tracks render and emit filter/age attributes automatically; their report adapter supplies the fields. Existing plan/zon/hist helpers remain compatibility adapters. Headline metrics count permits once; reviewer metrics count individual tasks. Missing dates consistently fall back to intake, and completed tasks are excluded from blocking-review explanations.

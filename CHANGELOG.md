@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.34
+
+- Add shared review-task selectors with per-track status, deadline and ownership policies; calculate metrics directly from permit/task data rather than rendered HTML.
+- Use the same missing-date intake fallback for task and permit ages. Overdue/unassigned permit totals account for every active task; reviewer workload counts each task.
+- Identify all unfinished blocking reviews and exclude reviews that are already approved.
+
+
 ## 5.33
 
 - Hold OS-released shared leases for active desktop releases; serialize installation and cleanup, and never prune active versions or another worker's staging folder. Pre-5.33 releases are retained because their launchers did not hold leases.

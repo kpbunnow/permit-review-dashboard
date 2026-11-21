@@ -176,8 +176,8 @@ function layoutTracks(rt){
 // review track is in. First matching rule wins; specific rules (with a
 // sub-status) are listed before general ones in CONFIG.AGE_THRESHOLDS.
 // Returns { warn, alert, label } - label names the stage for the tooltip.
-function thresholdsFor(cat, sub){
-  var rules = CONFIG.AGE_THRESHOLDS || [];
+function thresholdsFor(cat, sub, track){
+  var rules = (REVIEW_TRACKS[track] || {}).ageThresholds || CONFIG.AGE_THRESHOLDS || [];
   for (var i = 0; i < rules.length; i++) {
     var r = rules[i];
     if (r.cat !== cat) continue;
@@ -223,7 +223,7 @@ function updateHeaderDates(rt){
     var track = trk;
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
-    var th = thresholdsFor(stageCat, stageSub);
+    var th = thresholdsFor(stageCat, stageSub, trk);
     // Record them so the metrics panel can reuse the same decision.
     r.setAttribute("data-warn-at",  th.none ? "" : th.warn);
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);

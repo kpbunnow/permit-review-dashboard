@@ -213,7 +213,7 @@ metrics, email-template scope and saved filters all read that table, so do
 not add `if (rt === ...)` branches elsewhere.
 
 - **Reuses an existing review track** (as Sign reuses Zoning): add the entry.
-- **New review track**: also add it to `REVIEW_TRACKS` and follow the steps
+- **New review track**: also declare its task fields and policies in `REVIEW_TRACKS`; shared task selectors, rendering, data attributes and metrics use that metadata. Follow the steps
   in the comment at the top of `15-review-types.js` (Historic is the worked
   example).
 - **Data from another report**: follow "ADDING A REPORT" at the top of
