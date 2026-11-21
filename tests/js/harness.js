@@ -20,7 +20,7 @@ const TAIL = "})();";
 
 const EXPORTS = [
   "clean", "collapse", "esc", "parseDate", "workflowTime", "weekdaysBetween", "cityHolidays",
-  "daysBetween", "calendarDaysBetween", "dayStart", "fmtAddress", "celebrationFor", "fmtPhone", "phoneDigits", "phoneDialDigits", "phoneExtension", "healthCounts", "healthIdList", "histTrack", "landTrack", "hldTrack", "histPrimary", "histReviewersFor", "histGroupsFor", "histDistrictName", "parseHistoricXml", "mergeHistoricRows", "historicLayoutProblem", "trackFor", "historicNotice", "mergeHistoricRow",
+  "daysBetween", "calendarDaysBetween", "dayStart", "fmtAddress", "celebrationFor", "fmtPhone", "phoneDigits", "phoneDialDigits", "phoneExtension", "healthCounts", "healthIdList", "planEmail", "templateScope", "templateScopeFor", "defaultTemplate", "histTrack", "landTrack", "hldTrack", "histPrimary", "histReviewersFor", "histGroupsFor", "histDistrictName", "parseHistoricXml", "mergeHistoricRows", "historicLayoutProblem", "trackFor", "historicNotice", "mergeHistoricRow",
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",

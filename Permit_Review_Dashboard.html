@@ -753,6 +753,10 @@
   .tmpl-opt input { vertical-align:-1px; margin-right:6px; accent-color:var(--accent); }
   /* A template with no approved wording yet: visible, so it's clear the
      option exists, but not selectable. */
+  /* Each Review Type offers its own templates: the Historic one only on the
+     Historic view, the others everywhere else. */
+  #list[data-rt="hist"] .tmpl-opt:not([data-scope="hist"]) { display:none; }
+  #list:not([data-rt="hist"]) .tmpl-opt[data-scope="hist"] { display:none; }
   .tmpl-opt.is-disabled { color:var(--muted); cursor:not-allowed; }
   .tmpl-na { font-size:11px; font-style:italic; color:var(--muted); }
   .emailsel {
@@ -1137,6 +1141,16 @@ var CONFIG = {
                    "Active Landmark Historic Review Permits"],
     // The district column now holds a number, not a name. (It used to read
     // like "2 Third Lake Ridge Local Historic District"; that still works.)
+    // Where the "Historic or Landmark Application Instructions" email points
+    // applicants (from the Preservation Planning team's own wording).
+    PRESERVATION_EMAIL: "landmarkscommission@cityofmadison.com",
+    PRESERVATION_PHONE: "608-266-6552",
+    LINKS: {
+      COA: "https://www.cityofmadison.com/dpced/planning/historic-preservation",
+      LANDMARK_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf",
+      DISTRICT_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf",
+      DESIGN_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"
+    },
     // Task names as they appear in the report's open-tasks column (TASKS).
     TASK_LANDMARK: "Landmark Review",
     TASK_HISTORIC: "Local Historic Review",
@@ -1307,6 +1321,16 @@ var CONFIG = {
   // Set to false only if every machine handles Unicode correctly.
   EMAIL_FORCE_ASCII: true,
 
+  // The longest compose link that is handed to the mail program as it is.
+  // Longer ones are commonly refused SILENTLY (the window just never opens, or
+  // opens cut off; about 2,000 characters is the usual ceiling), so for a
+  // message past this the full text is copied to the clipboard instead and
+  // the draft opens with the recipients and subject filled in and a one-line
+  // note in the body telling the user to paste. See planEmail.
+  EMAIL_MAX_LINK: 1900,
+  EMAIL_PASTE_NOTE: "Paste the message here (Ctrl+V). It was copied for you " +
+                    "because it is too long to open in Outlook directly.",
+
   // Use CRLF line breaks in the body. Outlook expects %0D%0A; with bare
   // %0A some versions run the whole message together on one line.
   EMAIL_USE_CRLF: true,
@@ -1457,6 +1481,9 @@ CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
 // body(p) receives the merged Permit object and returns the message text.
 // A template with an "unavailable" string is not finished: it is shown
 // disabled in the selector and refused by sendSelectedEmails.
+// `scope` says which Review Type offers a template: "hist" for the Historic
+// view only; leave it off for the other three views. (Only the Historic view
+// has a template of its own, for now.)
 var EMAIL_TEMPLATES = [
   {
     id: "in_line",
@@ -1524,8 +1551,44 @@ var EMAIL_TEMPLATES = [
         "Book Permit Counter Appointment:\n" + CONFIG.COUNTER_BOOKING_URL
       );
     }
+  },
+  {
+    // Historic view only. Wording from the Preservation Planning team's
+    // "Historic or Landmark Application Instructions". Mail goes out as
+    // plain text, so each link is written out under its name.
+    id: "historic_instructions",
+    scope: "hist",
+    longMessage: true,           // past EMAIL_MAX_LINK: sent by copy-and-paste, see planEmail
+    label: "Historic or Landmark Application Instructions",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Historic or Landmark Application Instructions"; },
+    body: function(p){
+      var H = CONFIG.HISTORIC;
+      var rid  = p.record_id || "[RECORD NUMBER]";
+      var addr = p.address   || "[ADDRESS]";
+      var desc = clean(p.description) || "[DESCRIPTION]";
+      return (
+        "We have received your online application " + rid + " at " + addr + " for:\n\n" +
+        desc + "\n\n" +
+        "This property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\n" +
+        "Please review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at " + H.PRESERVATION_EMAIL + ".\n\n" +
+        "How to Apply for a Certificate of Approval (COA)\n" + H.LINKS.COA + "\n\n" +
+        "Local Landmarks:\n" +
+        "Secretary of the Interior's Standards for Rehabilitation (PDF)\n" + H.LINKS.LANDMARK_STANDARDS + "\n\n" +
+        "Local Historic Districts:\n" +
+        "Historic District Standards (PDF)\n" + H.LINKS.DISTRICT_STANDARDS + "\n" +
+        "Illustrated Design Standards (PDF)\n" + H.LINKS.DESIGN_STANDARDS + "\n\n" +
+        "You may contact the Preservation team at " + H.PRESERVATION_EMAIL + " or " + H.PRESERVATION_PHONE + " (email is preferred).\n\n" +
+        "Please be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\n" +
+        "Thank you,"
+      );
+    }
   }
 ];
+
+// Which templates a Review Type offers: the Historic view only the Historic
+// one, every other view the rest.
+function templateScope(t){ return t.scope === "hist" ? "hist" : "main"; }
+function templateScopeFor(rt){ return rt === "hist" ? "hist" : "main"; }
 
 // ============================================================================
 // PURE HELPERS — originally ported from the v2 Python generator (docs/archive/)
@@ -2111,14 +2174,17 @@ function mergeRow(p, row){
 }
 
 // The district as a name. The report now holds a number (see
-// CONFIG.HISTORIC.DISTRICT_CODES); a number we do not know is shown as
-// "District N" rather than dropped, and anything that is already text (the
+// CONFIG.HISTORIC.DISTRICT_CODES; 0 = none); a number we do not know is shown
+// as "District N" rather than dropped, and anything that is already text (the
 // older "2 Third Lake Ridge Local Historic District") passes through.
 function histDistrictName(raw){
   var v = clean(raw);
   var m = v.match(/^(\d+)(?:\.0+)?$/);
   if (!m) return v;
   var code = String(parseInt(m[1], 10));
+  // 0 means "no district" (the permit is not in one), so it has no bubble and
+  // no filter pill; it is NOT shown as "District 0".
+  if (code === "0") return "";
   return CONFIG.HISTORIC.DISTRICT_CODES[code] || ("District " + code);
 }
 
@@ -3048,6 +3114,7 @@ function renderRecordList(){
     rows.push(renderOneRecord(STATE.permits[i]));
   }
   document.getElementById("list").innerHTML = rows.join("");
+  _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
   // live on #list and document, not on the per-record elements.
@@ -3392,13 +3459,18 @@ function renderContactPanel(p, contacts, designers){
   var firstUsable = defaultTemplate();
   for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
     var tmpl = EMAIL_TEMPLATES[t];
+    // The Historic template is offered only on permits that have a Historic
+    // review (and only shown on the Historic view; see syncTemplateChoices).
+    if (templateScope(tmpl) === "hist" && !p.has_hist) continue;
     // An unfinished template stays visible but disabled, so it is obvious
     // the option exists and is not ready, rather than appearing to have
     // been removed.
     bits.push(
       '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
+      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
       (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
       '<input type="radio" name="tmpl-' + esc(p.record_id) + '" value="' + esc(tmpl.id) + '"' +
+      (templateScope(tmpl) === "hist" ? ' data-scope="hist"' : '') +
       (tmpl.unavailable ? ' disabled' : '') +
       (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
       esc(tmpl.label) +
@@ -3448,9 +3520,12 @@ function mailtoHref(rawEmail){
 
 // The first template a user is allowed to choose. Unfinished templates are
 // disabled, so the default selection has to skip them.
-function defaultTemplate(){
+function defaultTemplate(rt){
+  var scope = templateScopeFor(rt || "plan");
   for (var i = 0; i < EMAIL_TEMPLATES.length; i++) {
-    if (!EMAIL_TEMPLATES[i].unavailable) return EMAIL_TEMPLATES[i];
+    if (!EMAIL_TEMPLATES[i].unavailable && templateScope(EMAIL_TEMPLATES[i]) === scope) {
+      return EMAIL_TEMPLATES[i];
+    }
   }
   return null;
 }
@@ -3534,6 +3609,26 @@ function buildSearchBlob(p, contacts, designers){
 function reviewType(){
   var el = document.querySelector('input[name=rt]:checked');
   return el ? el.value : "plan";
+}
+
+// Each Review Type offers its own email templates (see EMAIL_TEMPLATES
+// `scope`). CSS hides the other view's options; this makes sure a visible
+// one is the ticked one, so what the user sees selected is what Generate
+// Template sends. Runs when the Review Type changes or the list is rebuilt.
+var _tmplRt = null;
+function syncTemplateChoices(rt){
+  if (rt === _tmplRt) return;
+  _tmplRt = rt;
+  var scope = templateScopeFor(rt);
+  document.querySelectorAll(".tmpl-body").forEach(function(body){
+    var first = null, ok = false;
+    Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
+      if ((radio.getAttribute("data-scope") || "main") !== scope) return;
+      if (!first) first = radio;
+      if (radio.checked) ok = true;
+    });
+    if (!ok && first) first.checked = true;
+  });
 }
 
 // Which review track a Review Type reads its status, reviewer and dates
@@ -3643,6 +3738,7 @@ function apply(opts){
   if (textOnly) return;
 
   layoutTracks(rt);
+  syncTemplateChoices(rt);
   updateHeaderDates(rt);
   sortByAge();
   fitTrackColumns();
@@ -4664,6 +4760,20 @@ function buildComposeUrl(picks, subject, body){
          "&body="    + encodeURIComponent(text);
 }
 
+// Decide how a message reaches the mail program. Short enough: the compose
+// link carries everything. Too long for a link (CONFIG.EMAIL_MAX_LINK): the
+// link carries only the recipients, the subject and a note to paste, and the
+// full text is returned as copyText for the clipboard. Pure: no page access.
+function planEmail(picks, subject, body){
+  var url = buildComposeUrl(picks, subject, body);
+  if (url.length <= CONFIG.EMAIL_MAX_LINK) return { url: url, copyText: null, longUrl: url };
+  return {
+    url: buildComposeUrl(picks, subject, CONFIG.EMAIL_PASTE_NOTE),
+    copyText: asciiFold(body),
+    longUrl: url
+  };
+}
+
 // Open the user's mail client (or Outlook on the web, in "owa" mode).
 //
 // NOTE: a web page cannot detect whether a mailto: handler actually opened.
@@ -4717,10 +4827,14 @@ function sendSelectedEmails(btn){
   if (!p) return;
   // Find chosen template (radio selected in this bubble)
   var radio = box.querySelector('input[name^="tmpl-"]:checked');
-  var tmpl = defaultTemplate();
+  var rtNow = reviewType();
+  var tmpl = defaultTemplate(rtNow);
   if (radio) {
     for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
-      if (EMAIL_TEMPLATES[k].id === radio.value) { tmpl = EMAIL_TEMPLATES[k]; break; }
+      // Only a template this Review Type offers: a tick left over from
+      // another view must not decide what is sent.
+      if (EMAIL_TEMPLATES[k].id === radio.value &&
+          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rtNow)) { tmpl = EMAIL_TEMPLATES[k]; break; }
     }
   }
   // Belt and braces: the selector disables unfinished templates, but the
@@ -4735,7 +4849,29 @@ function sendSelectedEmails(btn){
   var subject = asciiFold(tmpl.subjectFn(p));
   var body    = asciiFold(tmpl.body(p));
 
-  launchMail(buildComposeUrl(picks, subject, body));
+  var plan = planEmail(picks, subject, body);
+  if (plan.copyText === null) { launchMail(plan.url); return; }
+
+  // Too long for a link. Copy first, in this same click (the browser only
+  // allows it while the click is fresh), then open the draft.
+  if (syncCopy(plan.copyText)) {
+    launchMail(plan.url);
+    var shown = btn.dataset.sendLabel || btn.textContent;
+    btn.dataset.sendLabel = shown;
+    btn.textContent = "Message copied - paste it into the draft (Ctrl+V)";
+    clearTimeout(btn._tSend);
+    btn._tSend = setTimeout(function(){
+      btn.textContent = btn.dataset.sendLabel;
+      delete btn.dataset.sendLabel;
+    }, 10000);
+  } else {
+    // Could not reach the clipboard: try the whole message as a link anyway
+    // (it may still work on this machine) and say what to do if it does not.
+    launchMail(plan.longUrl);
+    alert("This message is too long to be sure Outlook will open it, and it " +
+          "could not be copied for you.\n\nIf the draft does not appear, or " +
+          "its text is cut short, write the message by hand.");
+  }
 }
 
 // ============================================================================

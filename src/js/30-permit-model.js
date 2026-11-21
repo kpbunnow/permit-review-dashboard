@@ -212,14 +212,17 @@ function mergeRow(p, row){
 }
 
 // The district as a name. The report now holds a number (see
-// CONFIG.HISTORIC.DISTRICT_CODES); a number we do not know is shown as
-// "District N" rather than dropped, and anything that is already text (the
+// CONFIG.HISTORIC.DISTRICT_CODES; 0 = none); a number we do not know is shown
+// as "District N" rather than dropped, and anything that is already text (the
 // older "2 Third Lake Ridge Local Historic District") passes through.
 function histDistrictName(raw){
   var v = clean(raw);
   var m = v.match(/^(\d+)(?:\.0+)?$/);
   if (!m) return v;
   var code = String(parseInt(m[1], 10));
+  // 0 means "no district" (the permit is not in one), so it has no bubble and
+  // no filter pill; it is NOT shown as "District 0".
+  if (code === "0") return "";
   return CONFIG.HISTORIC.DISTRICT_CODES[code] || ("District " + code);
 }
 

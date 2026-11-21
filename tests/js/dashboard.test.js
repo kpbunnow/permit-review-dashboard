@@ -233,6 +233,15 @@ test("every email template stays under a safe link length (both delivery modes)"
       for (const t of D.EMAIL_TEMPLATES) {
         if (t.unavailable) continue;
         const url = D.buildComposeUrl(picks, t.subjectFn(p), t.body(p));
+        if (t.longMessage) {
+          // Declared too long for a link: it is sent by copy-and-paste, so what
+          // must stay short is the link that is actually opened.
+          const plan = D.planEmail(picks, t.subjectFn(p), t.body(p));
+          assert.ok(url.length > LIMIT, t.id + " is marked longMessage but fits in a link; remove the marker");
+          assert.ok(plan.copyText && plan.url.length <= LIMIT,
+            mode + " / " + t.id + ": the paste-note link is " + plan.url.length + " characters");
+          continue;
+        }
         assert.ok(url.length <= LIMIT,
           mode + " / " + t.id + ": link is " + url.length + " characters (limit " + LIMIT + ")");
       }

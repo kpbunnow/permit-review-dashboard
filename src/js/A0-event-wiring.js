@@ -316,6 +316,20 @@ function buildComposeUrl(picks, subject, body){
          "&body="    + encodeURIComponent(text);
 }
 
+// Decide how a message reaches the mail program. Short enough: the compose
+// link carries everything. Too long for a link (CONFIG.EMAIL_MAX_LINK): the
+// link carries only the recipients, the subject and a note to paste, and the
+// full text is returned as copyText for the clipboard. Pure: no page access.
+function planEmail(picks, subject, body){
+  var url = buildComposeUrl(picks, subject, body);
+  if (url.length <= CONFIG.EMAIL_MAX_LINK) return { url: url, copyText: null, longUrl: url };
+  return {
+    url: buildComposeUrl(picks, subject, CONFIG.EMAIL_PASTE_NOTE),
+    copyText: asciiFold(body),
+    longUrl: url
+  };
+}
+
 // Open the user's mail client (or Outlook on the web, in "owa" mode).
 //
 // NOTE: a web page cannot detect whether a mailto: handler actually opened.
@@ -369,10 +383,14 @@ function sendSelectedEmails(btn){
   if (!p) return;
   // Find chosen template (radio selected in this bubble)
   var radio = box.querySelector('input[name^="tmpl-"]:checked');
-  var tmpl = defaultTemplate();
+  var rtNow = reviewType();
+  var tmpl = defaultTemplate(rtNow);
   if (radio) {
     for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
-      if (EMAIL_TEMPLATES[k].id === radio.value) { tmpl = EMAIL_TEMPLATES[k]; break; }
+      // Only a template this Review Type offers: a tick left over from
+      // another view must not decide what is sent.
+      if (EMAIL_TEMPLATES[k].id === radio.value &&
+          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rtNow)) { tmpl = EMAIL_TEMPLATES[k]; break; }
     }
   }
   // Belt and braces: the selector disables unfinished templates, but the
@@ -387,6 +405,28 @@ function sendSelectedEmails(btn){
   var subject = asciiFold(tmpl.subjectFn(p));
   var body    = asciiFold(tmpl.body(p));
 
-  launchMail(buildComposeUrl(picks, subject, body));
+  var plan = planEmail(picks, subject, body);
+  if (plan.copyText === null) { launchMail(plan.url); return; }
+
+  // Too long for a link. Copy first, in this same click (the browser only
+  // allows it while the click is fresh), then open the draft.
+  if (syncCopy(plan.copyText)) {
+    launchMail(plan.url);
+    var shown = btn.dataset.sendLabel || btn.textContent;
+    btn.dataset.sendLabel = shown;
+    btn.textContent = "Message copied - paste it into the draft (Ctrl+V)";
+    clearTimeout(btn._tSend);
+    btn._tSend = setTimeout(function(){
+      btn.textContent = btn.dataset.sendLabel;
+      delete btn.dataset.sendLabel;
+    }, 10000);
+  } else {
+    // Could not reach the clipboard: try the whole message as a link anyway
+    // (it may still work on this machine) and say what to do if it does not.
+    launchMail(plan.longUrl);
+    alert("This message is too long to be sure Outlook will open it, and it " +
+          "could not be copied for you.\n\nIf the draft does not appear, or " +
+          "its text is cut short, write the message by hand.");
+  }
 }
 

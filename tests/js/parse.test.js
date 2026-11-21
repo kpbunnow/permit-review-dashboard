@@ -342,3 +342,77 @@ test("two tasks: the reviewer filter knows both reviewers", () => {
   assert.deepEqual(Array.from(D.histReviewersFor(permits.get("BLDRPR-2026-90008"))), ["Lena Landmark", "Hannah Historian"]);
   assert.deepEqual(Array.from(D.histReviewersFor(permits.get("BLDRPR-2026-90007"))), ["Lena Landmark"]);
 });
+
+test("district 0 means none: no name, no bubble, no 'District 0'", () => {
+  assert.equal(D.histDistrictName("0"), "");
+  assert.equal(D.histDistrictName(" 0 "), "");
+  assert.equal(D.histDistrictName("0.0"), "");
+  assert.equal(D.histDistrictName("00"), "");
+  const row = { cell0: "BLDRPR-2026-99010", cell2: "0", cell3: "", cell10: "2026-03-01T00:00:00" };
+  const permits = new Map();
+  D.mergeHistoricRows(permits, [row]);
+  const p = permits.get("BLDRPR-2026-99010");
+  assert.equal(p.hist_district, "");
+  assert.deepEqual(Array.from(D.histGroupsFor(p)), []);
+  // Landmark designation still works when the district is 0.
+  const row2 = { cell0: "BLDRPR-2026-99011", cell2: "0", cell3: "Landmark", cell10: "2026-03-01T00:00:00" };
+  D.mergeHistoricRows(permits, [row2]);
+  assert.deepEqual(Array.from(D.histGroupsFor(permits.get("BLDRPR-2026-99011"))), ["Landmark"]);
+});
+
+// ---------------------------------------------------------------------------
+// The Historic email template.
+// ---------------------------------------------------------------------------
+test("email: the Historic template is the only one the Historic view offers", () => {
+  const hist = D.EMAIL_TEMPLATES.filter(t => D.templateScope(t) === "hist");
+  assert.equal(hist.length, 1);
+  assert.equal(hist[0].label, "Historic or Landmark Application Instructions");
+  assert.equal(D.defaultTemplate("hist").id, hist[0].id);
+  assert.notEqual(D.defaultTemplate("plan").id, hist[0].id);        // the other views never default to it
+  assert.equal(D.defaultTemplate("zon").id, D.defaultTemplate("plan").id);
+  assert.equal(D.defaultTemplate().id, D.defaultTemplate("sign").id);
+  assert.equal(D.templateScopeFor("hist"), "hist");
+  assert.equal(D.templateScopeFor("plan"), "main");
+});
+
+test("email: the Historic template fills in the permit and carries the Preservation wording", () => {
+  const t = D.EMAIL_TEMPLATES.find(x => x.id === "historic_instructions");
+  const p = D.makePermit("BLDRPR-2026-12345");
+  p.address = "100 EXAMPLE ST";
+  p.description = "Replace 3 windows";
+  assert.equal(t.subjectFn(p), "BLDRPR-2026-12345 - 100 EXAMPLE ST - Historic or Landmark Application Instructions");
+  const body = t.body(p);
+  assert.match(body, /^We have received your online application BLDRPR-2026-12345 at 100 EXAMPLE ST for:\n\nReplace 3 windows\n\n/);
+  assert.match(body, /may require a Certificate of Approval \(COA\) before the permit application can be approved and issued\./);
+  assert.match(body, /landmarkscommission@cityofmadison\.com/);
+  assert.match(body, /608-266-6552 \(email is preferred\)/);
+  assert.match(body, /Building Inspection staff cannot grant this approval\./);
+  assert.match(body, /Thank you,$/);
+  // The four links, each written out under its name.
+  assert.match(body, /How to Apply for a Certificate of Approval \(COA\)\nhttps:\/\/www\.cityofmadison\.com\/dpced\/planning\/historic-preservation\n/);
+  assert.match(body, /Local Landmarks:\nSecretary of the Interior's Standards for Rehabilitation \(PDF\)\nhttps:\/\/\S+\/SOI\.pdf\n/);
+  assert.match(body, /Historic District Standards \(PDF\)\nhttps:\/\/\S+\/Historic%20Districts%20Standards\.pdf\n/);
+  assert.match(body, /Illustrated Design Standards \(PDF\)\nhttps:\/\/\S+\/2025_MadisonWI_DesignGuideline_r\.pdf\n/);
+  assert.doesNotMatch(body, /<<|>>/);                              // no template placeholders left
+  // Missing fields never leave a hole.
+  const bare = D.makePermit("BLDRPR-2026-12346");
+  assert.match(t.body(bare), /at \[ADDRESS\] for:\n\n\[DESCRIPTION\]\n\n/);
+});
+
+test("email: a message too long for a link is sent by copy-and-paste", () => {
+  const t = D.EMAIL_TEMPLATES.find(x => x.id === "historic_instructions");
+  const p = D.makePermit("BLDRPR-2026-12345");
+  p.address = "100 EXAMPLE ST"; p.description = "Replace 3 windows";
+  const picks = ["builder@example.com"];
+  const plan = D.planEmail(picks, t.subjectFn(p), t.body(p));
+  assert.ok(plan.longUrl.length > D.CONFIG.EMAIL_MAX_LINK);         // would not have fit
+  assert.ok(plan.url.length <= D.CONFIG.EMAIL_MAX_LINK);            // what is opened does
+  assert.ok(plan.copyText.indexOf("Certificate of Approval") > 0);  // the full text goes to the clipboard
+  assert.ok(plan.url.indexOf(encodeURIComponent("Ctrl+V")) > 0);
+  assert.ok(plan.url.indexOf("builder@example.com") > 0);
+  // A short message is passed through untouched, with nothing to copy.
+  const short = D.EMAIL_TEMPLATES.find(x => x.id === "reminder");
+  const q = D.planEmail(picks, short.subjectFn(p), short.body(p));
+  assert.equal(q.copyText, null);
+  assert.equal(q.url, q.longUrl);
+});

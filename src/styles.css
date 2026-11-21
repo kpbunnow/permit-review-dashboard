@@ -745,6 +745,10 @@
   .tmpl-opt input { vertical-align:-1px; margin-right:6px; accent-color:var(--accent); }
   /* A template with no approved wording yet: visible, so it's clear the
      option exists, but not selectable. */
+  /* Each Review Type offers its own templates: the Historic one only on the
+     Historic view, the others everywhere else. */
+  #list[data-rt="hist"] .tmpl-opt:not([data-scope="hist"]) { display:none; }
+  #list:not([data-rt="hist"]) .tmpl-opt[data-scope="hist"] { display:none; }
   .tmpl-opt.is-disabled { color:var(--muted); cursor:not-allowed; }
   .tmpl-na { font-size:11px; font-style:italic; color:var(--muted); }
   .emailsel {

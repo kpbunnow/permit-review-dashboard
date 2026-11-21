@@ -7,6 +7,26 @@ function reviewType(){
   return el ? el.value : "plan";
 }
 
+// Each Review Type offers its own email templates (see EMAIL_TEMPLATES
+// `scope`). CSS hides the other view's options; this makes sure a visible
+// one is the ticked one, so what the user sees selected is what Generate
+// Template sends. Runs when the Review Type changes or the list is rebuilt.
+var _tmplRt = null;
+function syncTemplateChoices(rt){
+  if (rt === _tmplRt) return;
+  _tmplRt = rt;
+  var scope = templateScopeFor(rt);
+  document.querySelectorAll(".tmpl-body").forEach(function(body){
+    var first = null, ok = false;
+    Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
+      if ((radio.getAttribute("data-scope") || "main") !== scope) return;
+      if (!first) first = radio;
+      if (radio.checked) ok = true;
+    });
+    if (!ok && first) first.checked = true;
+  });
+}
+
 // Which review track a Review Type reads its status, reviewer and dates
 // from. Sign Review lives on the zoning track (sign permits are zoning
 // reviews); Historic has its own.
@@ -114,6 +134,7 @@ function apply(opts){
   if (textOnly) return;
 
   layoutTracks(rt);
+  syncTemplateChoices(rt);
   updateHeaderDates(rt);
   sortByAge();
   fitTrackColumns();
