@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.33
+
+- Hold OS-released shared leases for active desktop releases; serialize installation and cleanup, and never prune active versions or another worker's staging folder. Pre-5.33 releases are retained because their launchers did not hold leases.
+- Healthy installed releases are immutable (reinstalling identical code is safe); per-machine update-source changes remain supported.
+- Use unique atomic current-pointer files and staging directories. Validate essential bootstrap files and declared version before selecting a release, allowing a healthy fallback when the selected release is damaged. New bootstrap checks reach existing installs when their installer is rerun.
+
+
 ## 5.32
 
 - Reject extra positional Historic columns and misplaced task dates; support named Historic columns for the report owner's migration. Text-to-text swaps in positional exports remain impossible to prove safe without named columns or schema metadata.

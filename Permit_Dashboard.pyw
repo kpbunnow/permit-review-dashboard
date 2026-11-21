@@ -33,7 +33,15 @@ def fail(text):
 
 
 def has_program(folder):
-    return os.path.isfile(os.path.join(folder, "launch_app.py"))
+    try:
+        if any(os.path.getsize(os.path.join(folder, name)) == 0 for name in
+               ("launch_app.py", "serve_dashboard.py", "Permit_Review_Dashboard.html")):
+            return False
+        with open(os.path.join(folder, "serve_dashboard.py"), encoding="utf-8") as fh:
+            found = re.search(r'^VERSION\s*=\s*"([^"]+)"', fh.read(), re.M)
+        return bool(found and found.group(1) == os.path.basename(folder))
+    except (OSError, UnicodeError):
+        return False
 
 
 def pick_version_dir():
