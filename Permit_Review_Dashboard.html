@@ -5219,951 +5219,596 @@ function sendSelectedEmails(btn){
 
 // ============================================================================
 // THEME TOGGLE
-// ===============…13427 tokens truncated…ew old files are kept for history.
-LOG_DIR = "logs"
-LOG_FILENAME = "permit_dashboard.log"
-LOG_MAX_BYTES = 2 * 1024 * 1024     # 2 MB per file
-LOG_BACKUP_COUNT = 5                # keep 5 rotated files (~10 MB total)
+// ============================================================================
 
-
-log = logging.getLogger("permit_dashboard")
-
-# The dashboard page sends a tiny request to /ping every few seconds while it
-# is open. The desktop launcher uses it only as a FALLBACK way to notice that
-# the window has gone (when it cannot watch the browser process itself); see
-# launch_app.py. Nothing about the report is involved.
-_last_ping = time.monotonic()
-_ping_count = 0
-
-
-def note_ping():
-    """A page heartbeat arrived."""
-    global _last_ping, _ping_count
-    _last_ping = time.monotonic()
-    _ping_count += 1
-
-
-def reset_ping_clock():
-    """Start the 'time since last ping' clock now, without counting a ping."""
-    global _last_ping
-    _last_ping = time.monotonic()
-
-
-def ping_count():
-    return _ping_count
-
-
-def seconds_since_ping():
-    return time.monotonic() - _last_ping
-
-
-# ----------------------------------------------------------------------------
-# Error type
-# ----------------------------------------------------------------------------
-
-class SSRSError(Exception):
-    """An error fetching SSRS, carrying the HTTP status to return to the browser."""
-
-    def __init__(self, http_code, message):
-        super().__init__(message)
-        self.http_code = http_code
-        self.message = message
-
-
-# ----------------------------------------------------------------------------
-# SSRS fetch via PowerShell (handles NTLM/Kerberos transparently)
-# ----------------------------------------------------------------------------
-
-# PowerShell does the actual HTTP request. It authenticates as the account this
-# process runs under, then writes either "OK:<base64-bytes>" or
-# "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
-# On an HTTP error it ALSO sends the error page the report server returned,
-# after a line "BODY64:<base64>": SSRS puts the real reason there
-# ("An error has occurred during report processing. (rsProcessingAborted)"),
-# while the .NET message only says "(500) Internal Server Error". In November
-# 2026 that difference cost a round of manual testing in a browser. Reading
-# the page is wrapped in its own try, so a problem there can never hide the
-# error itself; the success path is untouched.
-_PS_FETCH_SCRIPT = r"""
-$ErrorActionPreference = "Stop"
-$ProgressPreference = "SilentlyContinue"
-# Windows PowerShell 5.1 still defaults to TLS 1.0/1.1, which modern
-# HTTPS servers refuse. Force TLS 1.2 (and 1.3 where available) or the
-# request fails with a vague "underlying connection was closed" error.
-try {
-    [Net.ServicePointManager]::SecurityProtocol =
-        [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
-} catch {}
-try {
-    $timeout = [int]$env:SSRS_TIMEOUT_SEC
-    $resp = Invoke-WebRequest -Uri $env:SSRS_URL `
-        -UseDefaultCredentials `
-        -UseBasicParsing `
-        -TimeoutSec $timeout `
-        -ErrorAction Stop
-    $bytes = $resp.Content
-    if ($bytes -is [string]) {
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($bytes)
-    }
-    [Console]::Out.Write("OK:")
-    [Console]::Out.Write([Convert]::ToBase64String($bytes))
-} catch [System.Net.WebException] {
-    $code = 0
-    $msg = $_.Exception.Message
-    $errResp = $_.Exception.Response
-    # Windows PowerShell 5.1 reads the error page itself before throwing: the
-    # text is in the error record's ErrorDetails.Message and the response
-    # stream is already at its end (found by the Windows CI test, which saw
-    # an empty page). So take ErrorDetails first, and only then the stream,
-    # rewound when it can be.
-    $errText = $null
-    try { if ($_.ErrorDetails -ne $null) { $errText = $_.ErrorDetails.Message } } catch {}
-    $detail = ""
-    if ($errResp -ne $null) {
-        try { $code = [int]$errResp.StatusCode } catch {}
-    }
-    if ($errText) {
-        try {
-            if ($errText.Length -gt 65536) { $errText = $errText.Substring(0, 65536) }
-            $detail = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($errText))
-        } catch {}
-    } elseif ($errResp -ne $null) {
-        try {
-            $stream = $errResp.GetResponseStream()
-            if ($stream.CanSeek) { $stream.Position = 0 }
-            $buf = New-Object byte[] 65536
-            $total = 0
-            while ($total -lt $buf.Length) {
-                $n = $stream.Read($buf, $total, $buf.Length - $total)
-                if ($n -le 0) { break }
-                $total += $n
-            }
-            if ($total -gt 0) { $detail = [Convert]::ToBase64String($buf, 0, $total) }
-        } catch {}
-    }
-    [Console]::Out.Write("ERR:" + $code + ":" + $msg)
-    if ($detail) { [Console]::Out.Write("`nBODY64:" + $detail) }
-} catch {
-    [Console]::Out.Write("ERR:0:" + $_.Exception.Message)
+function setupTheme(){
+  var btn = document.getElementById("themeToggle");
+  var icon = btn.querySelector(".theme-icon");
+  function setTheme(t){
+    document.documentElement.setAttribute("data-theme", t);
+    var isLight = (t === "light");
+    icon.textContent = isLight ? "\u2600\ufe0f" : "\ud83c\udf19";
+    btn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
+    try { localStorage.setItem("permit-dash-theme", t); } catch (e) {}
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("permit-dash-theme"); } catch (e) {}
+  if (saved) setTheme(saved);
+  else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark");
+  else setTheme("light");
+  btn.addEventListener("click", function(){
+    var cur = document.documentElement.getAttribute("data-theme") || "light";
+    setTheme(cur === "light" ? "dark" : "light");
+  });
 }
-"""
 
-
-def host_is_local(host_header):
-    """True if an HTTP Host header names this computer's loopback address.
-
-    Accepts "localhost", "127.0.0.1" and "[::1]", with or without a port and
-    in any letter case. A missing header is accepted: browsers always send
-    one, so only simple non-browser tools (and old HTTP/1.0 probes) omit it.
-    """
-    if not host_header:
-        return True
-    host = host_header.strip().lower()
-    if host.startswith("["):                       # bracketed IPv6 literal
-        end = host.find("]")
-        name = host[1:end] if end > 0 else host
-    else:
-        name = host.rsplit(":", 1)[0] if ":" in host else host
-    return name.rstrip(".") in LOCAL_HOSTNAMES
-
-
-def _hint_for_code(code, url=None):
-    """Friendly, actionable guidance appended to an SSRS HTTP error."""
-    url = url or SSRS_URL
-    if code == 401:
-        return (
-            "\n\nHTTP 401 means Windows authentication wasn't accepted.\n"
-            "  - Confirm your account can open the report in the report portal.\n"
-            "  - If it can, the report server may not be treated as a trusted\n"
-            "    intranet site for this account.\n"
-            "  - Try the report URL directly in a browser:\n"
-            "    " + url
-        )
-    if code == 403:
-        return ("\n\nYour account does not have permission to read this report.\n"
-                "Ask the report administrator for access.")
-    if code == 404:
-        return ("\n\nThe report has moved or been renamed. SSRS_URL (or "
-                "HISTORIC_URL) near the top of serve_dashboard.py needs "
-                "updating (and REPORT_XML_URL / HISTORIC_XML_URL in the "
-                "dashboard HTML to match).")
-    if code == 500:
-        return ("\n\nThe report server hit an internal error. Open the URL in a "
-                "browser to see the underlying message.")
-    return ""
-
-
-# When the dashboard runs as a desktop app there is no console window at all
-# (see launch_app.py). A child console program started from such a process
-# gets a NEW visible console window - one black flash per Refresh - unless it
-# is started with CREATE_NO_WINDOW. Harmless when a console already exists,
-# and 0 (no flag) on every other platform.
-_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
-
-
-def _run_powershell_fetch(url=None):
-    """Invoke PowerShell once and return raw bytes, or raise SSRSError.
-
-    url is the report to fetch; the main report when omitted.
-    """
-    url = url or SSRS_URL
-    env = os.environ.copy()
-    env["SSRS_URL"] = url
-    env["SSRS_TIMEOUT_SEC"] = str(SSRS_TIMEOUT)
-
-    try:
-        result = subprocess.run(
-            [
-                "powershell.exe",
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy", "Bypass",
-                "-Command", _PS_FETCH_SCRIPT,
-            ],
-            capture_output=True,
-            timeout=SSRS_TIMEOUT + 30,
-            env=env,
-            creationflags=_NO_WINDOW,
-        )
-    except FileNotFoundError:
-        raise SSRSError(
-            500,
-            "powershell.exe was not found. This server requires PowerShell, "
-            "which ships with every supported version of Windows.",
-        )
-    except subprocess.TimeoutExpired:
-        raise SSRSError(
-            504,
-            "PowerShell did not return within %d seconds while fetching SSRS."
-            % (SSRS_TIMEOUT + 30),
-        )
-
-    stdout = result.stdout.decode("utf-8", errors="replace").strip()
-    stderr = result.stderr.decode("utf-8", errors="replace").strip()
-
-    if stdout.startswith("OK:"):
-        try:
-            return base64.b64decode(stdout[3:])
-        except Exception as exc:  # pylint: disable=broad-except
-            raise SSRSError(500, "Could not decode the PowerShell response (%s)." % exc)
-
-    if stdout.startswith("ERR:"):
-        parts = stdout[4:].split(":", 1)        # split once; messages contain colons
-        try:
-            code = int(parts[0])
-        except (ValueError, IndexError):
-            code = 0
-        message = parts[1] if len(parts) > 1 else "(no message)"
-        reason = ""
-        if "\nBODY64:" in message:
-            message, body64 = message.rsplit("\nBODY64:", 1)
-            try:
-                reason = report_server_reason(base64.b64decode(body64))
-            except Exception:  # pylint: disable=broad-except
-                reason = ""          # an unreadable page must never hide the error
-        if code == 0:
-            raise SSRSError(
-                502,
-                "Could not reach the SSRS server.\n\nURL: %s\n\nReason: %s\n\n"
-                "Most common causes:\n"
-                "  - This machine is off the city network or VPN.\n"
-                "  - The report server is down or unreachable.\n"
-                "  - DNS can't resolve the report server's name.\n"
-                "  - A TLS/certificate problem (the report server is HTTPS;\n"
-                "    very old PowerShell versions can fail the handshake)."
-                % (url, message),
-            )
-        # The reason goes FIRST: the dashboard's header line shows only the
-        # first line of an error, and the reason is what tells staff (and
-        # the report's owner) what actually went wrong.
-        raise SSRSError(
-            code,
-            "%sThe report server returned HTTP %d.\n\nURL: %s\n\nMessage: %s%s"
-            % (("Report server: %s\n\n" % reason) if reason else "",
-               code, url, message, _hint_for_code(code, url)),
-        )
-
-    if result.returncode != 0:
-        raise SSRSError(
-            500,
-            "PowerShell exited with code %d.\n\nstderr:\n%s"
-            % (result.returncode, stderr or "(empty)"),
-        )
-    raise SSRSError(
-        500,
-        "Unexpected PowerShell output.\n\nstdout (first 400 chars):\n%s\n\nstderr:\n%s"
-        % (stdout[:400], stderr or "(empty)"),
-    )
-
-
-# Report-server error pages: what to keep. SSRS lists the error and its causes
-# as "<li>Text. (rsSomeCode)</li>" items, outermost first, with links ("Get
-# Online Help") and boilerplate around them.
-_REASON_MAX_CHARS = 400
-_REASON_SKIP = re.compile(
-    r"^(get online help|report server error|for more information about this error"
-    r"|power bi report server|sql server reporting services|reporting services error"
-    r"|home|back|close)\b", re.I)
-# Page titles and footers. Windows PowerShell 5.1 hands the error page over
-# with the tags removed and NO line breaks ("Report Server ErrorAn error has
-# occurred ...", as the Windows CI test showed), gluing these onto the real
-# sentences, so they are removed wherever they appear. None of them is ever
-# part of an SSRS error sentence.
-_REASON_BOILERPLATE = re.compile(
-    r"report server error|power bi report server|sql server reporting services"
-    r"|reporting services error", re.I)
-
-
-def report_server_reason(body):
-    """The report server's own explanation from an error page, as one line.
-
-    Returns '' when the page has nothing recognisable. Takes the lines that
-    carry an SSRS error code ("(rsProcessingAborted)"), innermost cause last,
-    else the first meaningful line; strips markup and boilerplate; caps the
-    length. Only error-page text is kept: an error page holds no report data.
-    """
-    if isinstance(body, bytes):
-        text = None
-        for enc in ("utf-8", "utf-16"):
-            try:
-                text = body.decode(enc)
-                break
-            except UnicodeDecodeError:
-                continue
-        if text is None:
-            text = body.decode("latin-1")
-    else:
-        text = str(body)
-    text = re.sub(r"(?is)<(script|style|head)\b.*?</\1>", " ", text)
-    text = re.sub(r"(?i)<br\s*/?>|</?(li|ul|ol|p|div|h\d|tr|td|table|title)\b[^>]*>", "\n", text)
-    text = re.sub(r"<[^>]+>", " ", text)
-    text = (text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
-                .replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'"))
-    # Text that arrives already flattened (Windows PowerShell 5.1) has no
-    # structure left, so cut it at what SSRS itself marks: the end of each
-    # error, "(rsCode)", and its "Get Online Help" link. Leftover style rules
-    # ("body{...}") go too.
-    text = _REASON_BOILERPLATE.sub("\n", text)
-    text = re.sub(r"[A-Za-z0-9_.#:,-]*\{[^{}]*\}", " ", text)
-    text = re.sub(r"(?i)get online help", "\n", text)
-    text = re.sub(r"(\(rs[A-Za-z]+\))", "\\1\n", text)
-    lines = []
-    for raw in text.splitlines():
-        line = re.sub(r"\s+", " ", raw).strip(" \t-*\u2022")
-        if len(line) < 3 or _REASON_SKIP.match(line) or line in lines:
-            continue
-        lines.append(line)
-    coded = [l for l in lines if re.search(r"\(rs[A-Za-z]+\)", l)]
-    picked = coded or lines[:1]
-    reason = " ".join(picked)
-    if len(reason) > _REASON_MAX_CHARS:
-        reason = reason[:_REASON_MAX_CHARS - 3].rstrip() + "..."
-    return reason
-
-
-# -- Short response cache, with single-flight de-duplication -----------------
-
-class _SSRSCache:
-    """Caches the SSRS bytes for a few seconds and collapses concurrent fetches.
-
-    Three protections in one:
-      * Time cache: within CACHE_TTL_SECONDS, return the stored copy instead of
-        re-fetching - cheap protection against rapid repeated Refresh clicks.
-      * Single-flight: if a fetch is already in progress, other threads wait for
-        and share its result instead of launching their own PowerShell process.
-        This stops a thundering herd from spawning N PowerShell processes at once.
-      * Error cache: a failed fetch is remembered for ERROR_CACHE_TTL_SECONDS
-        and re-raised, so an SSRS outage doesn't turn every Refresh click into
-        a fresh 2-minute PowerShell timeout.
-    """
-
-    def __init__(self, ttl, error_ttl, wait_timeout, url=None):
-        self.url = url              # None = the main report
-        self.ttl = ttl
-        self.error_ttl = error_ttl
-        self.wait_timeout = wait_timeout
-        self._lock = threading.Lock()
-        self._fetch_lock = threading.Lock()
-        self._data = None
-        self._ts = 0.0
-        self._error = None          # (http_code, message), not an exception
-        self._error_ts = 0.0
-
-    def _check_cached(self):
-        """Return (data, True) if fresh, raise a fresh error, or return None."""
-        now = time.monotonic()
-        with self._lock:
-            if (self.ttl > 0 and self._data is not None
-                    and (now - self._ts) < self.ttl):
-                return self._data, True
-            error = None
-            if (self.error_ttl > 0 and self._error is not None
-                    and (now - self._error_ts) < self.error_ttl):
-                error = self._error
-        if error is not None:
-            # Cache the facts, not the exception. Re-raising one shared
-            # SSRSError instance across requests appends a new traceback to
-            # it every time, so a burst of failures grows an ever-longer
-            # chain of frames - and the request handling them all shares
-            # mutable state on one object. A fresh exception per caller is
-            # both cheaper and honest about where it came from.
-            raise SSRSError(error[0], error[1])
-        return None
-
-    def get(self):
-        cached = self._check_cached()
-        if cached is not None:
-            return cached
-
-        # Only one thread fetches at a time; others wait here, then re-check
-        # the cache so they pick up the just-fetched copy (or error) for free.
-        # The wait is bounded: without a timeout, a slow upstream would park
-        # every waiting request for the full fetch duration with nothing to
-        # show for it. Better to fail one request quickly than to hold it.
-        if not self._fetch_lock.acquire(timeout=self.wait_timeout):
-            raise SSRSError(
-                503,
-                "The dashboard is already fetching the report and that fetch "
-                "has not finished within %d seconds.\n\n"
-                "Wait a moment and click Refresh again. If this keeps "
-                "happening, the report server is responding very slowly."
-                % self.wait_timeout,
-            )
-        try:
-            cached = self._check_cached()
-            if cached is not None:
-                return cached
-
-            try:
-                data = (_run_powershell_fetch() if self.url is None
-                        else _run_powershell_fetch(self.url))
-            except SSRSError as exc:
-                with self._lock:
-                    self._error = (exc.http_code, exc.message)
-                    self._error_ts = time.monotonic()
-                raise
-            with self._lock:
-                self._data = data
-                self._ts = time.monotonic()
-                self._error = None
-            return data, False                  # freshly fetched from SSRS
-        finally:
-            self._fetch_lock.release()
-
-
-_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECONDS)
-# The Historic report has its own cache, so one report's failure or slowness
-# never holds the other back.
-_historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
-                             PROXY_WAIT_SECONDS, url=HISTORIC_URL)
-
-
-def fetch_ssrs_xml():
-    """Return SSRS XML bytes (cached/de-duplicated). Raise SSRSError on failure."""
-    data, from_cache = _cache.get()
-    log.info("SSRS fetch -> %d bytes (%s)",
-             len(data), "cache" if from_cache else "live")
-    return data
-
-
-def fetch_historic_xml():
-    """Return the Historic report's XML bytes. Raise SSRSError on failure."""
-    data, from_cache = _historic_cache.get()
-    log.info("SSRS historic fetch -> %d bytes (%s)",
-             len(data), "cache" if from_cache else "live")
-    return data
-
-
-# ----------------------------------------------------------------------------
-# Request handler
-# ----------------------------------------------------------------------------
-
-class DashboardHandler(http.server.BaseHTTPRequestHandler):
-    """Serves exactly two things: the dashboard HTML and the SSRS proxy.
-
-    Deliberately does NOT inherit SimpleHTTPRequestHandler's directory serving -
-    the server folder (which holds the source code and logs) must not be
-    browsable over the network. Only the dashboard file, the proxy endpoint,
-    and the tiny /health and /version probes are reachable; everything else
-    is 404.
-    """
-
-    server_version = "PermitDashboard/" + VERSION
-
-    # Drop connections that go silent so a stalled client can't pin a worker
-    # thread indefinitely.
-    timeout = 60
-
-    def _host_allowed(self):
-        """Refuse requests not addressed to this computer (see LOCAL_HOSTNAMES)."""
-        host = self.headers.get("Host")
-        if host_is_local(host):
-            return True
-        log.warning("Refused a request addressed to host %r", host)
-        self._send_text(403, "This dashboard only answers requests addressed "
-                             "to localhost. Open http://localhost:%d/ instead."
-                             % PORT)
-        return False
-
-    def do_GET(self):
-        if not self._host_allowed():
-            return
-        path = self.path.split("?", 1)[0]
-        if path in REPORT_ENDPOINTS:
-            self._serve_proxy(globals()[REPORT_ENDPOINTS[path]])
-        elif path in ("/", "", "/" + DASHBOARD_FILENAME):
-            self._serve_dashboard()
-        elif path == "/health":
-            # Tiny health endpoint for monitoring / quick "is it up?" checks.
-            self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
-        elif path == "/version":
-            # Lets you confirm from any browser which build is deployed.
-            self._send_bytes(200, "text/plain; charset=utf-8",
-                             VERSION.encode("utf-8"))
-        elif path == "/ping":
-            note_ping()
-            self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
-        else:
-            self.send_error(404, "Not found")
-
-    def do_HEAD(self):
-        # Monitoring tools often probe with HEAD; answer cheaply instead of 501.
-        if not self._host_allowed():
-            return
-        path = self.path.split("?", 1)[0]
-        if path in REPORT_ENDPOINTS or path in ("/", "", "/" + DASHBOARD_FILENAME,
-                                                "/health", "/version", "/ping"):
-            self.send_response(200)
-            self.end_headers()
-        else:
-            self.send_error(404, "Not found")
-
-    def _serve_dashboard(self):
-        # Re-read from disk on every request, on purpose: overwriting the HTML
-        # file is the zero-downtime way to deploy dashboard changes.
-        try:
-            with open(DASHBOARD_FILENAME, "rb") as fh:
-                body = fh.read()
-        except OSError as exc:
-            log.error("Could not read %s: %s", DASHBOARD_FILENAME, exc)
-            self._send_text(500, "Could not read %s: %s" % (DASHBOARD_FILENAME, exc))
-            return
-        self._send_bytes(200, "text/html; charset=utf-8", body)
-
-    def _serve_proxy(self, fetch):
-        # `fetch` is looked up by the caller at request time (not bound at
-        # import), so tests that replace fetch_ssrs_xml still take effect.
-        try:
-            body = fetch()
-        except SSRSError as exc:
-            log.warning("SSRS proxy error %d: %s",
-                        exc.http_code, exc.message.split("\n", 1)[0])
-            self._send_text(exc.http_code, exc.message)
-            return
-        except Exception as exc:  # pylint: disable=broad-except
-            log.exception("Unexpected error proxying SSRS")
-            self._send_text(500, "Unexpected error proxying SSRS: %s" % exc)
-            return
-        self._send_bytes(200, "application/xml; charset=utf-8", body)
-
-    # -- low-level response helpers -----------------------------------------
-
-    def _send_bytes(self, code, content_type, body):
-        try:
-            self.send_response(code)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
-            self.send_header("Pragma", "no-cache")
-            self.end_headers()
-            self.wfile.write(body)
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            # Browser closed the connection mid-response. Harmless.
-            pass
-
-    def _send_text(self, code, message):
-        self._send_bytes(code, "text/plain; charset=utf-8", message.encode("utf-8"))
-
-    # Route handler log lines through our rotating file logger.
-    def log_message(self, fmt, *args):
-        # The page pings every few seconds; that would drown the real entries.
-        if args and isinstance(args[0], str) and args[0].split(" ")[1:2] == ["/ping"]:
-            return
-        log.info("%s - %s", self.address_string(), fmt % args)
-
-
-class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
-    """Threaded so simultaneous requests don't block one another - but only
-    so many at a time.
-
-    ThreadingTCPServer on its own starts a thread per accepted connection and
-    never says no. Combined with a proxy endpoint that can wait on a slow
-    upstream, that means a burst of requests turns into a matching burst of
-    threads and sockets, all idle, all holding memory. The semaphore caps how
-    many are alive at once; anything past the cap gets an immediate 503,
-    which is a far better answer than a connection that hangs.
-    """
-
-    # SO_REUSEADDR means "I may restart straight after stopping" on Linux, but
-    # on Windows it ALSO lets a second program bind a port that another is
-    # already listening on: a second copy would start serving on the same
-    # port instead of failing with "already running". Windows servers do not
-    # need the flag to restart, so it is simply not set there.
-    allow_reuse_address = sys.platform != "win32"
-    daemon_threads = True
-
-    _BUSY_BODY = b"The dashboard server is busy. Wait a moment and try again.\r\n"
-    # Content-Length comes from the body, so editing the message can't leave
-    # a stale hard-coded length that truncates it or hangs the browser.
-    _BUSY_RESPONSE = (
-        b"HTTP/1.1 503 Service Unavailable\r\n"
-        b"Content-Type: text/plain; charset=utf-8\r\n"
-        b"Content-Length: " + str(len(_BUSY_BODY)).encode("ascii") + b"\r\n"
-        b"Connection: close\r\n"
-        b"\r\n" + _BUSY_BODY
-    )
-
-    def __init__(self, *args, **kwargs):
-        self._slots = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
-        socketserver.ThreadingTCPServer.__init__(self, *args, **kwargs)
-
-    def _refuse_busy(self, request):
-        """Send the 503, then close without provoking a connection reset.
-
-        Closing a socket that still holds unread request bytes makes Windows
-        send a TCP RST, which can destroy the 503 before the browser reads
-        it (WinError 10053 / 10054). So: send, half-close our side, read and
-        discard the request (briefly), then close.
-        """
-        try:
-            request.sendall(self._BUSY_RESPONSE)
-            request.shutdown(socket.SHUT_WR)
-            request.settimeout(0.5)
-            request.recv(65536)
-        except OSError:
-            pass
-        self.shutdown_request(request)
-
-    def process_request(self, request, client_address):
-        if not self._slots.acquire(blocking=False):
-            log.warning("Refused a connection from %s: %d requests already "
-                        "in flight", client_address[0], MAX_CONCURRENT_REQUESTS)
-            self._refuse_busy(request)
-            return
-        try:
-            socketserver.ThreadingTCPServer.process_request(
-                self, request, client_address)
-        except Exception:
-            # The worker thread never started, so nothing else will release.
-            self._slots.release()
-            raise
-
-    def process_request_thread(self, request, client_address):
-        try:
-            socketserver.ThreadingTCPServer.process_request_thread(
-                self, request, client_address)
-        finally:
-            self._slots.release()
-
-
-# ----------------------------------------------------------------------------
-# Logging setup
-# ----------------------------------------------------------------------------
-
-def setup_logging(to_console):
-    log.setLevel(logging.INFO)
-    fmt = logging.Formatter("%(asctime)s %(levelname)-7s %(message)s",
-                            datefmt="%Y-%m-%d %H:%M:%S")
-
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    # PERMIT_DASH_LOG_DIR lets the desktop app keep one log folder that
-    # survives updates; otherwise logs sit next to this script as before.
-    log_dir = os.environ.get("PERMIT_DASH_LOG_DIR") or os.path.join(script_dir, LOG_DIR)
-    try:
-        os.makedirs(log_dir, exist_ok=True)
-        fileh = logging.handlers.RotatingFileHandler(
-            os.path.join(log_dir, LOG_FILENAME),
-            maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUP_COUNT,
-            encoding="utf-8",
-        )
-        fileh.setFormatter(fmt)
-        log.addHandler(fileh)
-    except OSError as exc:
-        # If the log file can't be opened (permissions, disk), keep running -
-        # logging is important but not worth refusing to serve over.
-        sys.stderr.write("WARNING: could not open log file: %s\n" % exc)
-
-    if to_console:
-        conh = logging.StreamHandler(sys.stderr)
-        conh.setFormatter(fmt)
-        log.addHandler(conh)
-
-
-# ----------------------------------------------------------------------------
-# Bootstrap
-# ----------------------------------------------------------------------------
-
-def _diagnostic_local_probe(path, expected):
-    """Probe loopback directly, without proxies, redirects or response logging."""
-    connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=3)
-    try:
-        connection.request("GET", path)
-        response = connection.getresponse()
-        return response.status == 200 and response.read(128) == expected
-    except (OSError, http.client.HTTPException):
-        return False
-    finally:
-        connection.close()
-
-
-def _diagnostic_powershell():
-    """Read only a validated version; never expose subprocess output/errors."""
-    try:
-        result = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-             "[Console]::Out.Write($PSVersionTable.PSVersion.ToString())"],
-            capture_output=True, timeout=10, creationflags=_NO_WINDOW,
-        )
-        version = result.stdout.decode("ascii", errors="replace").strip()
-        if result.returncode or not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,10}){1,3}", version):
-            return False
-        parts = tuple(int(part) for part in version.split("."))
-        return parts >= (5, 1)
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
-# The XML root each report starts with ({namespace}Report). The Historic
-# report was renamed once, so both of its spellings are accepted.
-_MAIN_REPORT_ROOTS = ("{Permit_Active_Workflow}Report",)
-_HISTORIC_REPORT_ROOTS = ("{ActiveLandmarkHistoricReviewPermits}Report",
-                          "{Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits}Report")
-
-
-def _diagnostic_report(fetch, roots, label):
-    """Fetch one report with integrated authentication and say whether it was
-    recognized, retaining no report or error text (support output must not
-    carry report data, URLs or raw errors)."""
-    try:
-        data = fetch()
-        parser = ET.XMLPullParser(events=("start",))
-        parser.feed(data[:8192])
-        for _event, root in parser.read_events():
-            if root.tag in roots:
-                return "pass", "The %s was reached and recognized." % label
-            break
-        return "fail", "The response was not recognized as the %s. Download it from the report portal to check its format." % label
-    except SSRSError as exc:
-        messages = {
-            401: "Windows authentication was refused. Confirm this account can open the report in the portal.",
-            403: "Report access was refused. Ask the report administrator to check your access.",
-            404: "The report was not found. Ask the dashboard maintainer to check the configured report address.",
-            # What the Historic report did in November 2026 (rsProcessingAborted):
-            # the server was reached and the report itself failed to run.
-            500: "The report server could not run the %s (a problem inside the report or its database). "
-                 "Open it in the report portal to confirm, and ask the report's owner to check it." % label,
-            504: "The report request timed out. Check city network or VPN access and retry later.",
+// ============================================================================
+// STATUS OVERLAY
+// ============================================================================
+
+function showStatusError(err, forceOverlay){
+  _lastLoadError = err;
+  var stage = (err && err.stage) || "fetch";
+  var titles = { fetch: "Could not download the report", parse: "Could not read the report data",
+    file: "Could not read the selected file", render: "Could not display the report" };
+  if (_lastGoodData && !forceOverlay) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent =
+      (titles[stage] || "Could not load the report") + ". Showing the last successful load; data may be stale. Retry with Refresh data, or open recovery below to load a file.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    document.getElementById("loadFailure").classList.remove("hidden");
+    document.getElementById("loadFailureText").textContent = err.message || String(err);
+    return;
+  }
+  var overlay = document.getElementById("statusOverlay");
+  var title   = document.getElementById("statusTitle");
+  var msg     = document.getElementById("statusMsg");
+  var errBox  = document.getElementById("statusErr");
+  var actions = document.getElementById("statusActions");
+  var manual  = document.getElementById("manualLoad");
+  openStatusOverlay();
+  document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
+  title.textContent = titles[stage] || "Could not load the report";
+  msg.textContent = stage === "render"
+    ? "The report was received, but the page could not display it. Clear saved preferences below and retry. If it continues, report the version and failing step from Support details."
+    : stage === "parse"
+      ? "The file or response was not a recognized active workflow report. Download a fresh XML report and load it below."
+      : stage === "file"
+        ? "Check that the file is available, then choose or drop it again."
+        : "Check your city network or VPN connection and retry. You can also download the report and load the XML file below.";
+  errBox.textContent = (err && err.message) ? err.message : String(err);
+  errBox.classList.remove("hidden");
+  actions.classList.remove("hidden");
+  manual.classList.remove("hidden");   // offer the always-works fallback
+  document.getElementById("statusSupport").classList.remove("hidden");
+}
+
+function showStatusLoading(customMsg){
+  if (_lastGoodData) {
+    hideStatusOverlay();
+    document.getElementById("loadNotice").textContent = "Refreshing report data; showing the last successful load until it is ready.";
+    document.getElementById("loadNotice").classList.remove("hidden");
+    return;
+  }
+  var overlay = document.getElementById("statusOverlay");
+  var title   = document.getElementById("statusTitle");
+  var msg     = document.getElementById("statusMsg");
+  var errBox  = document.getElementById("statusErr");
+  var actions = document.getElementById("statusActions");
+  var manual  = document.getElementById("manualLoad");
+  openStatusOverlay();
+  title.innerHTML = '<span class="spinner"></span>Loading permit data\u2026';
+  // textContent, not innerHTML: the caller passes a filename here, and a
+  // filename is data. The spinner lives in the title, which is separately
+  // controlled, so this line never needs to carry markup.
+  msg.textContent = customMsg ||
+    "Fetching the latest data from the report server. This usually takes a few seconds.";
+  errBox.classList.add("hidden");
+  errBox.textContent = "";
+  actions.classList.add("hidden");
+  manual.classList.add("hidden");
+  document.getElementById("statusSupport").classList.add("hidden");
+}
+
+var _statusReturnFocus = null;
+function openStatusOverlay(){
+  var overlay = document.getElementById("statusOverlay");
+  if (!overlay.contains(document.activeElement)) _statusReturnFocus = document.activeElement;
+  overlay.classList.remove("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = true; });
+  document.getElementById("statusTitle").focus();
+}
+
+function hideStatusOverlay(){
+  var overlay = document.getElementById("statusOverlay");
+  var wasOpen = !overlay.classList.contains("hidden");
+  overlay.classList.add("hidden");
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = false; });
+  if (wasOpen) {
+    var target = _statusReturnFocus;
+    if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
+    target.focus();
+  }
+}
+
+function statusKeyboard(ev){
+  if (ev.key === "Escape" && _lastGoodData) { ev.preventDefault(); hideStatusOverlay(); return; }
+  if (ev.key !== "Tab") return;
+  var nodes = Array.prototype.slice.call(document.getElementById("statusOverlay")
+    .querySelectorAll('button:not(:disabled), a[href], summary, [tabindex="0"]'))
+    .filter(function(el){ return el.getClientRects().length > 0; });
+  if (!nodes.length) { ev.preventDefault(); return; }
+  var index = nodes.indexOf(document.activeElement);
+  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
+    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
+  }
+}
+
+function showHelp(){
+  var msg = document.getElementById("statusMsg");
+  var stage = _lastLoadError && _lastLoadError.stage;
+  if (stage === "parse") {
+    msg.textContent = "The download or file was received, but its contents were not a recognized active workflow XML report. Download a fresh report using the link above, then choose that XML file. A sign-in page saved as XML will not work.";
+    return;
+  }
+  if (stage === "render") {
+    msg.textContent = "The report was received and read, but the dashboard could not display it. Clear saved preferences and retry. If it continues, share the version and failing step from Support details with the dashboard maintainer.";
+    return;
+  }
+  if (stage === "file") {
+    msg.textContent = "The selected file could not be read from disk. Make sure it is downloaded and available on this PC, close any program locking it, then choose it again.";
+    return;
+  }
+  msg.innerHTML =
+    "<strong>Common causes:</strong><br>" +
+    "1. <em>You're not on the city network or VPN.</em> The report server " +
+    "can't be reached from home without VPN. Connect, then click " +
+    "\u201cTry automatic fetch again\u201d.<br>" +
+    "2. <em>Your account doesn't have access to the report</em> (shows as " +
+    "HTTP 401 or 403 above). You need the same read access required to " +
+    "open the report in the report portal \u2014 ask the report " +
+    "administrator.<br>" +
+    "3. <em>The report was moved or renamed</em> (shows as HTTP 404). " +
+    "Whoever maintains the dashboard needs to update the report address " +
+    "in both <code>serve_dashboard.py</code> and the dashboard file.<br>" +
+    "4. <em>The report server is down.</em> Quick check: can you open the " +
+    "report normally in the report portal right now? If not, it's a " +
+    "server-side outage.<br><br>" +
+    "<strong>Either way, the two steps above still work.</strong> " +
+    "Downloading the report yourself and dropping the file here bypasses " +
+    "the local server entirely. The black Command Prompt window that " +
+    "started the dashboard also logs what went wrong, if you want detail.";
+}
+
+// ============================================================================
+// INIT
+// ============================================================================
+
+// Accept only text that looks like a version number ("5.3", "5.3.1",
+// "5.4-beta"). /version is plain text, but if something else answers that
+// path (an error page, a sign-in page) it must never be shown in the header.
+function cleanServerVersion(text){
+  var t = String(text == null ? "" : text).trim();
+  return /^[0-9][0-9A-Za-z.\-]{0,15}$/.test(t) ? t : "";
+}
+
+// Show which server build is running, so staff can quote it when reporting
+// a problem without having to visit /version. Purely informational: when
+// the page is opened as a file (no server) or the request fails, the line
+// simply stays hidden.
+function showServerVersion(){
+  if (window.location.protocol === "file:") return;
+  fetch("/version", { cache: "no-store" })
+    .then(function(resp){ return resp.ok ? resp.text() : ""; })
+    .then(function(text){
+      var v = cleanServerVersion(text);
+      var el = document.getElementById("versionMeta");
+      if (!v || !el) return;
+      el.textContent = "Server v" + v;
+      STATE.serverVersion = v;
+      el.classList.remove("hidden");
+      updateSupportSummary();
+    })
+    .catch(function(){ /* informational only */ });
+}
+
+// Tell the local server this window is still open. Harmless when nobody is
+// listening (a failed request is ignored) and skipped for a file opened
+// straight from disk, which has no server to tell.
+function startHeartbeat(){
+  var every = CONFIG.HEARTBEAT_SECONDS;
+  if (!every || window.location.protocol === "file:") return;
+  var beat = function(){
+    fetch("/ping", { cache: "no-store" }).catch(function(){ /* nobody to tell */ });
+  };
+  window.setInterval(beat, every * 1000);
+}
+
+function init(){
+  setupTheme();
+  showServerVersion();
+  startHeartbeat();
+
+  // Apply any per-machine overrides before the first render.
+  var moduleOverride = applyModuleOverride();
+  var emailOverride  = applyEmailModeOverride();
+  var notes = [];
+  if (emailOverride === "owa")    notes.push("Email: new Outlook (web)");
+  if (emailOverride === "mailto") notes.push("Email: classic Outlook");
+  if (moduleOverride)             notes.push("Accela module: " + moduleOverride);
+  if (notes.length) {
+    document.getElementById("genTimeMeta")
+      .setAttribute("data-module-note", notes.join(" \u00b7 "));
+  }
+
+  // Wire all delegated record/reviewer handlers exactly once.
+  wireRecordHandlers();
+
+  document.getElementById("q").addEventListener("input", onSearchInput);
+  // The summary chips ARE the category filter now - clicking one toggles it.
+  document.getElementById("cardsArea").addEventListener("change", function(ev){
+    if (ev.target.classList.contains("f-cat")) apply();
+  });
+  document.getElementById("subChips").addEventListener("change", function(ev){
+    if (ev.target.classList.contains("f-needsub")) apply();
+  });
+  buildReviewTypeOptions();         // before the change handlers below
+  document.querySelectorAll('input[name=rt]').forEach(function(e){
+    e.addEventListener("change", apply);
+  });
+
+  document.getElementById("clear").addEventListener("click", function(){
+    document.getElementById("q").value = "";
+    // Deselect every chip: with none selected the category filter is off
+    // and all records show, which is where the dashboard starts.
+    document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
+    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
+    document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
+    var planRadio = document.querySelector('input[name=rt][value="' + REVIEW_TYPES[0].id + '"]');
+    if (planRadio) planRadio.checked = true;
+    apply();
+  });
+
+  document.getElementById("refreshBtn").addEventListener("click", function(){
+    loadData();
+  });
+  document.getElementById("manualLoadBtn").addEventListener("click", function(){
+    document.getElementById("fileInput").click();
+  });
+
+  // Save / update / clear the person's usual view. One button covers all
+  // three: if what's on screen already matches what's saved, clicking
+  // clears it; otherwise it saves or updates.
+  document.getElementById("saveFiltersBtn").addEventListener("click", function(){
+    var saved = readSavedFilters();
+    var now = currentFilterSnapshot();
+    writeSavedFilters(sameFilters(saved, now) ? null : now);
+    updateSaveFiltersBtn();
+  });
+
+  // Metrics panel: hidden by default so the permit list stays the focus.
+  // Clicking a permit number in the attention list jumps to that record.
+  document.getElementById("metricsPanel").addEventListener("click", function(ev){
+    var jump = ev.target.closest(".m-jump");
+    if (jump) { jumpToRecord(jump.getAttribute("data-id")); return; }
+    var drill = ev.target.closest(".m-drill");
+    if (drill) {
+      _drillTrigger = drill;
+      renderDrill(trackFor(reviewType()),
+                  drill.getAttribute("data-rev"),
+                  drill.getAttribute("data-bucket"));
+      return;
+    }
+    if (ev.target.closest(".m-drill-close")) {
+      closeDrill();
+    }
+  });
+  document.getElementById("metricsPanel").addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && ev.target.closest("#mDrill")) {
+      ev.preventDefault(); closeDrill();
+    }
+  });
+
+  document.getElementById("metricsBtn").addEventListener("click", function(){
+    var panel = document.getElementById("metricsPanel");
+    var open = panel.classList.toggle("hidden") === false;
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+    this.classList.toggle("is-on", open);
+    document.getElementById("metricsScope").classList.toggle("hidden", !open);
+
+    if (open) {
+      renderMetrics(trackFor(reviewType()));
+      if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
+    }
+  });
+
+  document.getElementById("retryBtn").addEventListener("click", loadData);
+  document.getElementById("helpBtn").addEventListener("click", showHelp);
+  document.getElementById("openRecoveryBtn").addEventListener("click", function(){
+    showStatusError(_lastLoadError, true);
+  });
+  document.getElementById("returnToDataBtn").addEventListener("click", hideStatusOverlay);
+  document.getElementById("clearPreferencesBtn").addEventListener("click", function(){
+    clearSavedView();
+    if (_lastGoodData) document.getElementById("clear").click();
+    else loadData();
+  });
+  document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
+  document.getElementById("emptyResetBtn").addEventListener("click", function(){
+    document.getElementById("clear").click();
+    document.getElementById("q").focus();
+  });
+  document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
+  document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
+
+  wireFileLoading();
+
+  // Column widths depend on the viewport, so re-fit when it changes.
+  var resizeTimer = null;
+  window.addEventListener("resize", function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitTrackColumns, 150);
+  });
+
+  loadData();
+}
+
+function clearSavedView(){
+  writeSavedFilters(null);
+  updateSaveFiltersBtn();
+  updateSupportSummary();
+}
+
+// Support output intentionally contains no permit IDs, filenames, addresses,
+// reviewer/contact names, report text, URLs or authentication information.
+function updateSupportSummary(){
+  var stage = _lastLoadError && _lastLoadError.stage;
+  var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
+  var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
+    "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
+    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : _lastGoodSource === "mixed" ? "mixed sources" : "none"),
+    "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
+    "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
+    "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
+    "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
+  Object.keys(STATE.reports || {}).forEach(function(id){
+    var state = STATE.reports[id];
+    lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : "report server"));
+  });
+  ["supportSummary", "errorSupportSummary"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.textContent = lines.join("\n");
+  });
+}
+
+// --- Manual file loading (fallback when the local server can't reach SSRS)
+function wireFileLoading(){
+  var input = document.getElementById("fileInput");
+  var zone  = document.getElementById("dropZone");
+
+  // Point the "Open the permit report" link at the real report URL.
+  var link = document.getElementById("openReportLink");
+  if (link) link.href = CONFIG.REPORT_XML_URL;
+  document.getElementById("openHistoricReportLink").href = CONFIG.HISTORIC_XML_URL;
+
+  // A hand-loaded file is a load like any other, and takes a place in the
+  // same sequence. Without that, dropping a file while an automatic fetch
+  // was still running let the older fetch land afterwards and replace the
+  // file the user had just chosen - or bury it under a stale error.
+  // Deliberately NOT gated on _loadInFlight: the user asked for this file,
+  // so it supersedes whatever is running rather than being ignored.
+  function handleFiles(files){
+    files = Array.prototype.slice.call(files || []);
+    if (!files.length) return;
+    var seq = ++_loadSeq;
+    _loadInFlight = true;
+    setRefreshBusy(true);
+    showStatusLoading("Reading downloaded report files\u2026");
+    Promise.all(files.map(readFileAndParse))
+      .then(function(results){
+        if (seq !== _loadSeq) return;     // superseded by a newer load
+        commitFileReports(results, seq);
+      })
+      .catch(function(err){
+        if (seq !== _loadSeq) return;
+        console.error("File load failed:", err);
+        showStatusError(err);
+      })
+      .then(function(){
+        if (seq === _loadSeq) {
+          _loadInFlight = false;
+          setRefreshBusy(false);
         }
-        return "fail", messages.get(exc.http_code, "The report could not be retrieved. Check city network or VPN access and try the report portal.")
-    except Exception:  # report/parser/OS details must not enter support output
-        return "fail", "The report check could not complete. Ask the dashboard maintainer for help."
+      });
+  }
 
+  input.addEventListener("change", function(){
+    handleFiles(this.files);
+    this.value = "";   // allow re-loading the same filename later
+  });
 
-def _diagnostic_ssrs():
-    """The main (active workflow) report."""
-    return _diagnostic_report(lambda: _run_powershell_fetch(), _MAIN_REPORT_ROOTS,
-                              "active workflow report")
+  zone.addEventListener("click", function(){ input.click(); });
+  zone.addEventListener("keydown", function(ev){
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); input.click(); }
+  });
 
+  // Drag-and-drop, both on the drop zone and anywhere on the page.
+  ["dragenter", "dragover"].forEach(function(evt){
+    document.addEventListener(evt, function(ev){
+      ev.preventDefault();
+      zone.classList.add("dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach(function(evt){
+    document.addEventListener(evt, function(ev){
+      ev.preventDefault();
+      if (evt === "dragleave" && ev.relatedTarget) return;
+      zone.classList.remove("dragover");
+    });
+  });
+  document.addEventListener("drop", function(ev){
+    var files = ev.dataTransfer && ev.dataTransfer.files;
+    if (files && files.length) handleFiles(files);
+  });
+}
 
-def _diagnostic_historic():
-    """The Historic report (only the Historic view depends on it)."""
-    return _diagnostic_report(lambda: _run_powershell_fetch(HISTORIC_URL), _HISTORIC_REPORT_ROOTS,
-                              "Historic report")
+// Appends a note to the header line so it's obvious when the data on screen
+// came from a hand-loaded file rather than a live fetch.
+function setDataSourceNote(note){
+  var meta = document.getElementById("genTimeMeta");
+  meta.textContent = meta.textContent + " \u00b7 " + note;
+}
 
+// Load (or reload) permit data.
+//
+// Every load - automatic fetch or hand-loaded file - takes a number from
+// _loadSeq, and only the newest number is allowed to render, show an error,
+// or clear the busy state. That single rule covers all three races:
+//   * Duplicate work - a second Refresh click while a fetch is running is
+//     ignored rather than launching another PowerShell fetch upstream.
+//   * Stale renders - a slow response that arrives after a newer one has
+//     already rendered is discarded instead of overwriting fresher data.
+//   * Competing sources - a dropped file supersedes a pending fetch (see
+//     handleFile), so the data the user chose is the data that stays.
+// The Refresh button is disabled while a load is in flight so the state is
+// visible rather than the click seeming to do nothing.
+var _loadSeq = 0;
+var _loadInFlight = false;
+var _lastGoodData = null;
+var _lastGoodSource = null;
+var _lastGoodAt = null;
+var _lastLoadError = null;
 
-def collect_diagnostics(skip_ssrs=False):
-    """Build an allowlisted report without env, paths, bodies or raw errors.
+function presentLoadedData(data, source, filename){
+  try { renderAll(data); }
+  catch (err) {
+    err.stage = "render";
+    // Restore the previous model and DOM if rendering failed part-way.
+    if (_lastGoodData) {
+      try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
+      catch (ignored) { /* the original error is the useful diagnosis */ }
+    }
+    throw err;
+  }
+  _lastGoodData = data;
+  var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });
+  var kinds = sources.map(function(r){ return r.source; }).filter(function(s, i, list){ return list.indexOf(s) === i; });
+  _lastGoodSource = kinds.length > 1 ? "mixed" : (kinds[0] || source);
+  _lastGoodAt = sources.length ? new Date(Math.max.apply(null, sources.map(function(r){ return r.at.getTime(); }))) : new Date();
+  _lastLoadError = null;
+  document.getElementById("loadNotice").classList.add("hidden");
+  var failure = document.getElementById("loadFailure");
+  var focusInRecovery = failure.contains(document.activeElement);
+  failure.classList.add("hidden");
+  if (focusInRecovery) document.getElementById("q").focus();
+  if (source === "file") setDataSourceNote("Loaded from file: " + filename);
+  updateDataHealth(data);
+}
 
-    Runs before server logging/browser startup. Only loopback health/version
-    and, on Windows, the configured SSRS fetch are probed. Nothing is uploaded
-    or cached; upstream bytes are used in memory only.
-    """
-    checks = []
+// How many permits fall outside the active views, and why. Three different
+// reasons, reported separately so the health line never mislabels one as
+// another:
+//   noStatus - the report row carried no review status columns at all, so
+//              there is nothing to say whether a review is active (the
+//              normal report writes the literal "NULL" instead, which
+//              counts as a review that has not started)
+//   inactive - every review that exists is Withdrawn / Closed / Not Required
+//   unknown  - a review has a status this dashboard does not recognise
+// A fourth reason is reported separately too:
+//   suppressed - the only review that is still open is a Building Code review
+//              on a ZON / BLDCRZ / BLDRRZ permit, which never has one by design
+//              (CONFIG.PLAN_SUPPRESS_PREFIXES). It is NOT inactive, and it was
+//              once lumped in with "inactive-only", which sent staff looking
+//              for Withdrawn/Closed reviews that were not there.
+// The *Ids lists carry the permit numbers so staff can find the permits
+// instead of hunting through the report (the health line shows them).
+function healthCounts(permits){
+  var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
+              noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
+  permits.forEach(function(p){
+    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return (REVIEW_TRACKS[track].tasks || []).some(function(t){ return p[t.present]; }); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
+    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length; })) {
+      var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
+                                  categorizeStatus(p.plan_status)[0] !== null;
+      if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
+      else { out.inactive++; out.inactiveIds.push(p.record_id); }
+    }
+    if (Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
+  });
+  return out;
+}
 
-    def add(name, status, message):
-        checks.append({"check": name, "status": status, "message": message})
+// "BLDRES-1, BLDRES-2 (+3 more)" - enough to find them, short enough for the header.
+var HEALTH_LIST_MAX = 5;
+function healthIdList(ids){
+  if (!ids || !ids.length) return "";
+  var shown = ids.slice(0, HEALTH_LIST_MAX).join(", ");
+  var more = ids.length - HEALTH_LIST_MAX;
+  return " (" + shown + (more > 0 ? ", +" + more + " more" : "") + ")";
+}
 
-    supported = sys.version_info >= (3, 14)
-    add("python", "pass" if supported else "fail",
-        "Python meets the minimum requirement." if supported
-        else "Install Python 3.14 or newer and run the command again.")
-    windows = os.name == "nt"
-    add("windows", "pass" if windows else "fail",
-        "Running on Windows." if windows else "Run this diagnostic on the staff Windows PC for integrated-authentication checks.")
-    dashboard = os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), DASHBOARD_FILENAME))
-    add("dashboard_file", "pass" if dashboard else "fail",
-        "Dashboard file is present." if dashboard else "Extract the complete staff ZIP into one folder and try again.")
-    powershell = _diagnostic_powershell() if windows else False
-    add("powershell", ("pass" if powershell else "fail") if windows else "skipped",
-        "PowerShell 5.1 or newer runs." if powershell else "Windows PowerShell could not be verified. Run on Windows and ask support to check PowerShell 5.1 or newer.")
-    health = _diagnostic_local_probe("/health", b"ok")
-    add("local_health", "pass" if health else "fail",
-        "The local dashboard answers health checks." if health else "Start the dashboard on this PC and rerun. If already running, check the configured port with the maintainer.")
-    version = _diagnostic_local_probe("/version", VERSION.encode("ascii")) if health else False
-    add("local_version", "pass" if version else "fail",
-        "The running dashboard matches this release." if version else "The running release could not be verified. Restart the dashboard from this release folder and rerun.")
-    if skip_ssrs or not windows or not powershell:
-        add("ssrs", "skipped", "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access.")
-        add("ssrs_historic", "skipped", "The Historic report was not checked, for the same reason.")
-    else:
-        status, message = _diagnostic_ssrs()
-        add("ssrs", status, message)
-        status, message = _diagnostic_historic()
-        add("ssrs_historic", status, message)
-    statuses = {item["status"] for item in checks}
-    result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
-    return {"schema_version": 1, "dashboard_version": VERSION,
-            "python_version": "%d.%d.%d" % tuple(sys.version_info[:3]),
-            "result": result, "checks": checks}
+function updateDataHealth(data){
+  var counts = healthCounts(data.permits);
+  var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
+  var suppressed = counts.suppressed;
+  var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
+  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : _lastGoodSource === "mixed" ? "Source: mixed downloaded files and report server" : "Source: report server");
+  if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
+  var histNote = historicNotice(data);
+  if (histNote) notes.push(histNote);
+  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)" + healthIdList(counts.unknownIds));
+  if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
+  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views" + healthIdList(counts.inactiveIds));
+  if (suppressed) notes.push(suppressed + " zoning-type permits with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
+  document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
+}
 
+var _refreshHadFocus = false;
+function setRefreshBusy(busy){
+  var btn = document.getElementById("refreshBtn");
+  if (!btn) return;
+  if (busy && document.activeElement === btn) _refreshHadFocus = true;
+  btn.disabled = busy;
+  if (!busy && _refreshHadFocus) {
+    if (document.activeElement === document.body) btn.focus();
+    _refreshHadFocus = false;
+  }
+  btn.setAttribute("aria-busy", busy ? "true" : "false");
+  var label = btn.querySelector(".hdr-btn-label");
+  if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+  updateSupportSummary();
+}
 
-def run_diagnostics(skip_ssrs=False, output=None):
-    report = collect_diagnostics(skip_ssrs=skip_ssrs)
-    text = json.dumps(report, indent=2, ensure_ascii=True) + "\n"
-    print(text, end="")
-    if output:
-        try:
-            # Never overwrite a source file or an earlier acceptance report.
-            with open(output, "x", encoding="utf-8") as fh:
-                fh.write(text)
-        except OSError:
-            sys.stderr.write("Could not save diagnostics. Choose a new filename in a writable folder; the report is still printed above.\n")
-            return 2
-    return {"pass": 0, "fail": 1, "incomplete": 2}[report["result"]]
+function loadData(){
+  if (_loadInFlight) return;          // a fetch is already running
+  _loadInFlight = true;
+  var seq = ++_loadSeq;
+  setRefreshBusy(true);
+  showStatusLoading();
+  loadReports(seq)
+    .catch(function(err){
+      if (seq !== _loadSeq) return;
+      console.error("Permit dashboard load failed:", err);
+      showStatusError(err);
+    })
+    .then(function(){
+      if (seq === _loadSeq) {
+        _loadInFlight = false;
+        setRefreshBusy(false);
+      }
+    });
+}
 
+// Boot when DOM is ready
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
 
-def create_server():
-    """Bind the dashboard server on loopback; raises OSError if the port is taken.
-
-    main() and the desktop launcher (launch_app.py) both build the server here,
-    so the one place that names the bind address and handler stays this file.
-    """
-    return ThreadingHTTPServer((BIND_HOST, PORT), DashboardHandler)
-
-
-def _url_for(host):
-    return "http://%s/" % host if PORT == 80 else "http://%s:%d/" % (host, PORT)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Permit Review Dashboard server")
-    parser.add_argument("--service", action="store_true",
-                        help="Run unattended: no browser launch, log to file only.")
-    parser.add_argument("--no-browser", action="store_true",
-                        help="Don't auto-open a browser (interactive mode).")
-    parser.add_argument("--print-port", action="store_true",
-                        help="Print the configured port and exit. Useful in "
-                             "scripts that need to know which port this "
-                             "machine is set to before opening a browser.")
-    parser.add_argument("--diagnose", action="store_true",
-                        help="Print privacy-safe Windows/local-server/SSRS diagnostics and exit. SSRS can take up to 150 seconds.")
-    parser.add_argument("--skip-ssrs", action="store_true",
-                        help="With --diagnose, skip the authenticated report check.")
-    parser.add_argument("--diagnostics-output", metavar="NEW_FILE",
-                        help="With --diagnose, also save to a new file (never overwrite).")
-    args = parser.parse_args()
-    if (args.skip_ssrs or args.diagnostics_output) and not args.diagnose:
-        parser.error("--skip-ssrs and --diagnostics-output require --diagnose")
-    if args.diagnose:
-        if args.service or args.no_browser or args.print_port:
-            parser.error("--diagnose cannot be combined with server-start or --print-port options")
-        sys.exit(run_diagnostics(args.skip_ssrs, args.diagnostics_output))
-
-    if args.print_port:
-        print(PORT)
-        return
-
-    service_mode = args.service
-    open_browser = not service_mode and not args.no_browser
-
-    setup_logging(to_console=not service_mode)
-
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    os.chdir(script_dir)
-
-    if not os.path.exists(DASHBOARD_FILENAME):
-        msg = "%s was not found in %s" % (DASHBOARD_FILENAME, script_dir)
-        log.error(msg)
-        if not service_mode:
-            print("ERROR: " + msg)
-            print("       Put the dashboard HTML next to this script and try again.")
-        sys.exit(1)
-
-    try:
-        server = create_server()
-    except PermissionError:
-        msg = ("Could not bind to port %d - Windows refused permission. "
-               "Ports below 1024 need Administrator; %d should not. "
-               "Try a different port by setting the PERMIT_DASH_PORT "
-               "environment variable (e.g. 8766)." % (PORT, PORT))
-        log.error(msg)
-        if not service_mode:
-            print("ERROR: " + msg)
-        sys.exit(1)
-    except OSError as exc:
-        msg = ("Could not bind to port %d: %s.\n\n"
-               "Most likely the dashboard is ALREADY RUNNING on this "
-               "computer - look for another Command Prompt window, or just "
-               "open http://localhost:%d/ in your browser.\n"
-               "If that's not it, another program is using the port; set "
-               "PERMIT_DASH_PORT to a different number (e.g. 8766)."
-               % (PORT, exc, PORT))
-        log.error(msg)
-        if not service_mode:
-            print("ERROR: " + msg)
-        sys.exit(1)
-
-    hostname = socket.gethostname()
-    log.info("Permit Dashboard server v%s starting on port %d (host %s)",
-             VERSION, PORT, hostname)
-
-    if not service_mode:
-        line = "=" * 62
-        print(line)
-        print(" Permit Review Dashboard   v%s" % VERSION)
-        print(line)
-        print()
-        print("   Your dashboard:  %s" % _url_for("localhost"))
-        print()
-        print(" A browser tab should open automatically.")
-        print(" If it doesn't, copy the address above into your browser.")
-        print()
-        print(" LEAVE THIS WINDOW OPEN while you use the dashboard.")
-        print(" Closing it (or pressing Ctrl+C) shuts the dashboard down.")
-        print()
-        print(line)
-        print()
-
-    if open_browser:
-        def _open():
-            time.sleep(0.5)
-            try:
-                webbrowser.open(_url_for("localhost"))
-            except Exception:  # pylint: disable=broad-except
-                pass
-        threading.Thread(target=_open, daemon=True).start()
-
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        if not service_mode:
-            print("\nShutting down.")
-        log.info("Shutting down (keyboard interrupt).")
-    finally:
-        server.shutdown()
-        server.server_close()
-        log.info("Server stopped.")
-
-
-if __name__ == "__main__":
-    main()
+})();
+</script>
+</body>
+</html>
