@@ -15,8 +15,8 @@
 
 // Which bucket a category belongs to: "ours", "applicant", "pickup",
 // "done", or "other".
-function stageOwner(cat, sub){
-  var map = CONFIG.STAGE_OWNER || {};
+function stageOwner(cat, sub, track){
+  var map = (REVIEW_TRACKS[track] || {}).stageOwner || CONFIG.STAGE_OWNER || {};
   if (sub && map[cat + "|" + sub]) return map[cat + "|" + sub];
   if (map[cat]) return map[cat];
   return "other";
@@ -30,115 +30,39 @@ function stageLabel(cat, sub){
 // (15-review-types.js), the same test apply() uses.
 
 function collectMetrics(activeTrack){
-  var m = {
-    total: 0,
-    ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
-    unassigned: 0,          // in "ours" with nobody assigned
-    oursRed: 0, oursYellow: 0,
-    doneBlockedBy: {},      // this review finished -> what still holds it
-    byReviewer: {}
-  };
-
+  var m = { total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
+    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {} };
   var rt = reviewType();
-  document.querySelectorAll(".rec").forEach(function(r){
-    if (!inReviewType(r, rt)) return;
+  STATE.permits.forEach(function(p){
+    if (!permitInReviewType(p, rt)) return;
+    var tasks = reviewTasks(p, activeTrack);
+    var primary = primaryReviewTask(tasks, activeTrack);
+    if (!primary) return;
     m.total++;
-
-    var cat  = r.getAttribute("data-" + activeTrack + "-cat") || "";
-    var sub  = r.getAttribute("data-" + activeTrack + "-sub") || "";
-    var rev  = r.getAttribute("data-" + activeTrack + "-rev") || "";
-    var own  = stageOwner(cat, sub);
-    var raw  = r.getAttribute("data-age");
-    var age  = raw === "" ? null : parseInt(raw, 10);
-    if (isNaN(age)) age = null;
-    var rWarn  = parseInt(r.getAttribute("data-warn-at")  || "", 10);
-    var rAlert = parseInt(r.getAttribute("data-alert-at") || "", 10);
-    var colour = (age !== null && !isNaN(rAlert) && age >= rAlert) ? "red"
-               : (age !== null && !isNaN(rWarn)  && age >= rWarn)  ? "yellow"
-               : "green";
-
-    m[own === "other" ? "other" : own]++;
-
-    if (own === "ours") {
-      if (colour === "red") m.oursRed++;
-      else if (colour === "yellow") m.oursYellow++;
-      if (!rev) m.unassigned++;
-    }
-
-    // This review is finished. The permit is held by the OTHER track (or
-    // by payment), so record what that is - "I'm done, who has it now?"
-    if (own === "done") {
-      // The "other" review is the first of REVIEW_TRACKS `others` the
-      // permit still has open: for Building/Zoning the other of the pair;
-      // for Historic Building, then Zoning (a Historic-only permit has none).
-      var others = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).others;
-      var otherTrack = others.filter(function(t){
-        return r.getAttribute("data-" + t + "-cat");
-      })[0] || others[0];
-      var oCat = r.getAttribute("data-" + otherTrack + "-cat") || "";
-      var oSub = r.getAttribute("data-" + otherTrack + "-sub") || "";
-      var key = oCat ? stageLabel(oCat, oSub) : "Not started / not required";
+    var owner = stageOwner(primary.cat, primary.sub, activeTrack);
+    m[owner === "other" ? "other" : owner]++;
+    var ours = tasks.filter(function(t){ return stageOwner(t.cat, t.sub, activeTrack) === "ours"; });
+    if (ours.some(function(t){ return !t.rev; })) m.unassigned++;
+    if (ours.some(function(t){ return taskColour(t) === "red"; })) m.oursRed++;
+    else if (ours.some(function(t){ return taskColour(t) === "yellow"; })) m.oursYellow++;
+    if (owner === "done") {
+      var blockers = blockingReviews(p, activeTrack);
+      var key = blockers.join("; ") || "No outstanding review";
       m.doneBlockedBy[key] = (m.doneBlockedBy[key] || 0) + 1;
     }
-
-    // Reviewer workload, split by who is waiting. One entry per open task:
-    // normally the row's own reviewer and stage; for a permit with several
-    // open tasks on this track (Historic), each task under its own reviewer,
-    // with that task's stage, age and comment.
-    var commentEl0 = r.querySelector(".t-" + activeTrack + " .trk-c");
-    var assignments = [{ rev: rev, cat: cat, sub: sub, own: own, age: age, colour: colour,
-                         comment: commentEl0 ? commentEl0.textContent : "" }];
-    var tasksAttr = (REVIEW_TRACKS[activeTrack] || {}).tasksAttr;
-    var tasksRaw = tasksAttr ? r.getAttribute(tasksAttr) : null;
-    if (tasksRaw) {
-      try {
-        assignments = JSON.parse(tasksRaw).map(function(t){
-          var th = thresholdsFor(t.cat, t.sub);
-          var tAge = (t.days === null || t.days === undefined) ? null : t.days;
-          var tColour = (tAge === null || th.none) ? "green"
-                      : (th.alert !== null && tAge >= th.alert) ? "red"
-                      : (th.warn !== null && tAge >= th.warn) ? "yellow" : "green";
-          var cEl = r.querySelector(".t-" + activeTrack + "-" + t.v + " .trk-c");
-          return { rev: t.rev, cat: t.cat, sub: t.sub, own: stageOwner(t.cat, t.sub),
-                   age: tAge, colour: tColour, comment: cEl ? cEl.textContent : "" };
-        });
-      } catch (e) { /* keep the row's own entry */ }
-    }
-    assignments.forEach(function(a){
-      var rev = a.rev, own = a.own;
-      if (rev) {
-        if (!m.byReviewer[rev]) {
-          m.byReviewer[rev] = { ours: 0, applicant: 0, pickup: 0, done: 0,
-                                red: 0,
-                                // The permits behind each number, so clicking
-                                // a count can show exactly which records it is.
-                                items: { ours: [], applicant: [], pickup: [],
-                                         done: [], red: [] } };
-        }
-        var d = m.byReviewer[rev];
-        var descEl = r.querySelector(".rec-desc");
-        var item = {
-          id: r.getAttribute("data-record-id") || "",
-          addr: (r.querySelector(".addr") || {}).textContent || "",
-          desc: descEl ? descEl.textContent : "",
-          stage: stageLabel(a.cat, a.sub),
-          age: a.age === null ? -1 : a.age,
-          colour: a.colour,
-          comment: a.comment
-        };
-        if (own === "ours" || own === "applicant" ||
-            own === "pickup" || own === "done") {
-          d[own]++;
-          d.items[own].push(item);
-        }
-        if (own === "ours" && a.colour === "red") {
-          d.red++;
-          d.items.red.push(item);
-        }
-      }
+    tasks.forEach(function(t){
+      if (!t.rev) return;
+      if (!m.byReviewer[t.rev]) m.byReviewer[t.rev] = {
+        ours: 0, applicant: 0, pickup: 0, done: 0, red: 0,
+        items: {ours: [], applicant: [], pickup: [], done: [], red: []} };
+      var d = m.byReviewer[t.rev], own = stageOwner(t.cat, t.sub, activeTrack);
+      var item = {id: p.record_id, addr: p.address, desc: p.description,
+        stage: stageLabel(t.cat, t.sub), age: t.days === null ? -1 : t.days,
+        colour: taskColour(t), comment: t.comments};
+      if (d.items[own]) { d[own]++; d.items[own].push(item); }
+      if (own === "ours" && item.colour === "red") { d.red++; d.items.red.push(item); }
     });
   });
-
   return m;
 }
 

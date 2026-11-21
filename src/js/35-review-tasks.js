@@ -1,0 +1,104 @@
+// Shared domain calculations. Views are projections of tasks, not HTML.
+// A new track declares task fields and policies in REVIEW_TRACKS; its report
+// adapter fills those fields. The selectors below are shared by lists and
+// metrics, including missing-date fallback and per-track deadlines.
+function taskCategory(status, track){
+  var def = REVIEW_TRACKS[track] || {};
+  var key = collapse(status);
+  if (def.statusCategories && Object.prototype.hasOwnProperty.call(def.statusCategories, key)) {
+    return def.statusCategories[key];
+  }
+  return categorizeStatus(status);
+}
+
+function taskAge(status, date, intake){
+  return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
+}
+
+function reviewTasks(p, track){
+  var def = REVIEW_TRACKS[track] || {};
+  if (def.suppress && def.suppress(p)) return [];
+  var out = [];
+  (def.tasks || []).forEach(function(spec){
+    if (!p[spec.present]) return;
+    var prefix = spec.prefix, status = clean(p[prefix + "_status"]);
+    var tr = taskCategory(status, track);
+    if (p.ready && def.readyOverride) tr = [CAT_READY, null];
+    if (tr[0] === null) return;
+    var date = p[prefix + "_status_date"] || null;
+    out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
+      rev: taskCategory(status, track)[0] === null ? "" : clean(p[prefix + "_reviewer"]), status: status, date: date,
+      cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
+      days: taskAge(status, date, p.intake_date) });
+  });
+  return out;
+}
+
+function primaryReviewTask(tasks, track){
+  var priority = (REVIEW_TRACKS[track] || {}).priority ||
+    [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE, CAT_READY];
+  return tasks.reduce(function(best, task){
+    if (!best) return task;
+    var a = priority.indexOf(task.cat), b = priority.indexOf(best.cat);
+    return a >= 0 && (b < 0 || a < b) ? task : best;
+  }, null);
+}
+
+function taskColour(task){
+  if (task.days === null) return "unknown";
+  var th = thresholdsFor(task.cat, task.sub, task.track);
+  if (th.none) return "green";
+  if (th.alert !== null && task.days >= th.alert) return "red";
+  if (th.warn !== null && task.days >= th.warn) return "yellow";
+  return "green";
+}
+
+function permitInReviewType(p, rt){
+  return inReviewType({getAttribute: function(name){
+    if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
+    var match = name.match(/^data-has(.+)$/);
+    return match && reviewTasks(p, match[1]).length ? "1" : "0";
+  }}, rt);
+}
+
+function blockingReviews(p, track){
+  var others = (REVIEW_TRACKS[track] || {}).others || [];
+  var labels = [];
+  others.forEach(function(other){
+    reviewTasks(p, other).forEach(function(t){
+      if (stageOwner(t.cat, t.sub, other) === "done" || t.cat === CAT_READY) return;
+      var label = (others.length > 1 ? REVIEW_TRACKS[other].name + ": " : "") + stageLabel(t.cat, t.sub);
+      if (labels.indexOf(label) < 0) labels.push(label);
+    });
+  });
+  return labels;
+}
+
+function renderReviewBlocks(p){
+  return Object.keys(REVIEW_TRACKS).map(function(track){
+    var def = REVIEW_TRACKS[track];
+    if (def.suppress && def.suppress(p)) return "";
+    var other = def.readyOverride ? (def.others || []).filter(function(t){ return reviewTasks(p, t).length; })[0] : null;
+    return (def.tasks || []).map(function(spec){
+      var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
+      var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
+      return renderTrackBlock(p, track, spec.label || def.name, !!p[spec.present],
+        clean(p[prefix + "_reviewer"]), raw, date ? fmtDate(date) : "",
+        clean(p[prefix + "_comments"]), tr[0], tr[1], other ? REVIEW_TRACKS[other].name : "",
+        def.tasks.length > 1 ? spec.id : "");
+    }).join("");
+  }).join("");
+}
+
+function extraTrackAttrs(p){
+  return Object.keys(REVIEW_TRACKS).filter(function(t){ return ["plan", "zon", "hist"].indexOf(t) < 0; })
+    .map(function(track){
+      var tasks = reviewTasks(p, track), task = primaryReviewTask(tasks, track);
+      var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
+        days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
+        waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};
+      return ' data-has' + track + '="' + (tasks.length ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
+        return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
+      }).join("");
+    }).join("");
+}

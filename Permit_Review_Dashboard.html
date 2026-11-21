@@ -1055,7 +1055,7 @@
       aria-label="Search permits by number, address, or name">
     <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
-  <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals.</p>
+  <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals. Headline totals count permits once; reviewer rows count individual review tasks.</p>
   <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
   <div id="emptyState" class="empty-state hidden" role="status">
     <p id="emptyStateText"></p>
@@ -1633,10 +1633,15 @@ function templateOfferedFor(t, p){
 //              ([{v, rev, cat, sub, days}]) when a permit has more than one;
 //              the metrics panel counts each under its own reviewer
 var REVIEW_TRACKS = {
-  plan: { name: "Building", otherName: "Zoning", others: ["zon"] },
-  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"] },
+  plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
+    suppress: function(p){ return suppressesPlanTrack(p.record_id); },
+    tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }] },
+  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
+    tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }] },
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
-          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks" }
+          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks",
+          tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
+                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] }
 };
 
 // The views, in button order. The first is where the dashboard opens and
@@ -2305,25 +2310,125 @@ function planTrack(p){
   if (!p.has_plan) return [null, null];
   // Prefix-based suppression (ZON, BLDCRZ, BLDRRZ) — no Building Code Review
   if (suppressesPlanTrack(p.record_id)) return [null, null];
-  return categorizeStatus(p.plan_status);
+  return taskCategory(p.plan_status, "plan");
 }
 function zonTrack(p){
   if (!p.has_zon) return [null, null];
-  return categorizeStatus(p.zon_status);
+  return taskCategory(p.zon_status, "zon");
 }
 function permitCategories(p){
-  if (p.ready) return [CAT_READY];
   var cats = [];
-  var pc = planTrack(p)[0];
-  var zc = zonTrack(p)[0];
-  var hc = histTrack(p)[0];
-  if (pc && cats.indexOf(pc) < 0) cats.push(pc);
-  if (zc && cats.indexOf(zc) < 0) cats.push(zc);
-  if (hc && cats.indexOf(hc) < 0) cats.push(hc);
-  // Inactive-only records are excluded from active lists and summary counts.
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    reviewTasks(p, track).forEach(function(task){
+      if (cats.indexOf(task.cat) < 0) cats.push(task.cat);
+    });
+  });
   return cats;
 }
+// Shared domain calculations. Views are projections of tasks, not HTML.
+// A new track declares task fields and policies in REVIEW_TRACKS; its report
+// adapter fills those fields. The selectors below are shared by lists and
+// metrics, including missing-date fallback and per-track deadlines.
+function taskCategory(status, track){
+  var def = REVIEW_TRACKS[track] || {};
+  var key = collapse(status);
+  if (def.statusCategories && Object.prototype.hasOwnProperty.call(def.statusCategories, key)) {
+    return def.statusCategories[key];
+  }
+  return categorizeStatus(status);
+}
 
+function taskAge(status, date, intake){
+  return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
+}
+
+function reviewTasks(p, track){
+  var def = REVIEW_TRACKS[track] || {};
+  if (def.suppress && def.suppress(p)) return [];
+  var out = [];
+  (def.tasks || []).forEach(function(spec){
+    if (!p[spec.present]) return;
+    var prefix = spec.prefix, status = clean(p[prefix + "_status"]);
+    var tr = taskCategory(status, track);
+    if (p.ready && def.readyOverride) tr = [CAT_READY, null];
+    if (tr[0] === null) return;
+    var date = p[prefix + "_status_date"] || null;
+    out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
+      rev: taskCategory(status, track)[0] === null ? "" : clean(p[prefix + "_reviewer"]), status: status, date: date,
+      cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
+      days: taskAge(status, date, p.intake_date) });
+  });
+  return out;
+}
+
+function primaryReviewTask(tasks, track){
+  var priority = (REVIEW_TRACKS[track] || {}).priority ||
+    [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE, CAT_READY];
+  return tasks.reduce(function(best, task){
+    if (!best) return task;
+    var a = priority.indexOf(task.cat), b = priority.indexOf(best.cat);
+    return a >= 0 && (b < 0 || a < b) ? task : best;
+  }, null);
+}
+
+function taskColour(task){
+  if (task.days === null) return "unknown";
+  var th = thresholdsFor(task.cat, task.sub, task.track);
+  if (th.none) return "green";
+  if (th.alert !== null && task.days >= th.alert) return "red";
+  if (th.warn !== null && task.days >= th.warn) return "yellow";
+  return "green";
+}
+
+function permitInReviewType(p, rt){
+  return inReviewType({getAttribute: function(name){
+    if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
+    var match = name.match(/^data-has(.+)$/);
+    return match && reviewTasks(p, match[1]).length ? "1" : "0";
+  }}, rt);
+}
+
+function blockingReviews(p, track){
+  var others = (REVIEW_TRACKS[track] || {}).others || [];
+  var labels = [];
+  others.forEach(function(other){
+    reviewTasks(p, other).forEach(function(t){
+      if (stageOwner(t.cat, t.sub, other) === "done" || t.cat === CAT_READY) return;
+      var label = (others.length > 1 ? REVIEW_TRACKS[other].name + ": " : "") + stageLabel(t.cat, t.sub);
+      if (labels.indexOf(label) < 0) labels.push(label);
+    });
+  });
+  return labels;
+}
+
+function renderReviewBlocks(p){
+  return Object.keys(REVIEW_TRACKS).map(function(track){
+    var def = REVIEW_TRACKS[track];
+    if (def.suppress && def.suppress(p)) return "";
+    var other = def.readyOverride ? (def.others || []).filter(function(t){ return reviewTasks(p, t).length; })[0] : null;
+    return (def.tasks || []).map(function(spec){
+      var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
+      var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
+      return renderTrackBlock(p, track, spec.label || def.name, !!p[spec.present],
+        clean(p[prefix + "_reviewer"]), raw, date ? fmtDate(date) : "",
+        clean(p[prefix + "_comments"]), tr[0], tr[1], other ? REVIEW_TRACKS[other].name : "",
+        def.tasks.length > 1 ? spec.id : "");
+    }).join("");
+  }).join("");
+}
+
+function extraTrackAttrs(p){
+  return Object.keys(REVIEW_TRACKS).filter(function(t){ return ["plan", "zon", "hist"].indexOf(t) < 0; })
+    .map(function(track){
+      var tasks = reviewTasks(p, track), task = primaryReviewTask(tasks, track);
+      var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
+        days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
+        waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};
+      return ' data-has' + track + '="' + (tasks.length ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
+        return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
+      }).join("");
+    }).join("");
+}
 // ============================================================================
 // ACCELA LINKING
 // ============================================================================
@@ -2788,11 +2893,11 @@ function histGroupsFor(p){
 // absent or inactive, i.e. Not Required / Withdrawn / Closed).
 function landTrack(p){
   if (!p.has_land) return [null, null];
-  return categorizeStatus(p.land_status);
+  return taskCategory(p.land_status, "hist");
 }
 function hldTrack(p){
   if (!p.has_hld) return [null, null];
-  return categorizeStatus(p.hist_status);
+  return taskCategory(p.hist_status, "hist");
 }
 
 // Which task a permit is judged by on the Historic view when BOTH are open:
@@ -2836,7 +2941,7 @@ function histTaskList(p, intakeDays){
   var out = [];
   var add = function(variant, tr, reviewer, status, date){
     if (tr[0] === null) return;
-    var days = countFromIntake(status) ? intakeDays : daysBetween(date, STATE.today);
+    var days = countFromIntake(status) || !date ? intakeDays : daysBetween(date, STATE.today);
     out.push({ v: variant, rev: clean(reviewer), cat: tr[0], sub: tr[1] || "",
                days: (days === null || days === undefined) ? null : days });
   };
@@ -3348,20 +3453,11 @@ function countCategories(plist){
 }
 
 function buildReviewerRoster(plist){
-  var rs = {};
-  for (var i = 0; i < plist.length; i++) {
-    var p = plist[i];
-    if (planTrack(p)[0]) {
-      var pr = clean(p.plan_reviewer);
-      if (pr) rs[pr] = true;
-    }
-    if (zonTrack(p)[0]) {
-      var zr = clean(p.zon_reviewer);
-      if (zr) rs[zr] = true;
-    }
-    histReviewersFor(p).forEach(function(name){ rs[name] = true; });
-  }
-  return { reviewers: Object.keys(rs).sort() };
+  var names = {};
+  plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
+    reviewTasks(p, track).forEach(function(t){ if (t.rev) names[t.rev] = true; });
+  }); });
+  return { reviewers: Object.keys(names).sort() };
 }
 
 // ----------------------------------------------------------------------------
@@ -3583,7 +3679,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-hist-days="' + (a.histDays != null ? a.histDays : "") + '"' +
     ' data-hist-stxt="' + esc(a.histSTxt) + '"' +
     ' data-hist-waiting="' + (a.histWait ? "1" : "0") + '"' +
-    ' data-search="' + esc(searchBlob) + '"';
+    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p);
 }
 
 function renderOneRecord(p){
@@ -3593,26 +3689,7 @@ function renderOneRecord(p){
   var contacts  = Object.values(p.contacts);
   var designers = Object.values(p.designers);
 
-  // Track blocks
-  var planBlock = renderTrackBlock(p, "plan", "Building Code Review",
-    f.hasPlanActive, p.plan_reviewer, p.plan_status, ages.planSTxt, p.plan_comments,
-    f.planCat, f.planSub, f.hasZonActive ? "Zoning" : "");
-  var zonBlock = renderTrackBlock(p, "zon", "Zoning Review",
-    p.has_zon, p.zon_reviewer, p.zon_status, ages.zonSTxt, p.zon_comments,
-    f.zonCat, f.zonSub, f.hasPlanActive ? "Building" : "");
-
-  // No "other review" expander on the Historic block: that button belongs
-  // to the Building/Zoning pair.
-  // The two tasks are separate workflow tasks: each shows when it is open,
-  // with its own label and colour, so a permit with both shows both.
-  var landTr = landTrack(p), hldTr = hldTrack(p);
-  var histBlock =
-    renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_LANDMARK, f.hasLandActive,
-      p.land_reviewer, p.land_status, p.land_status_date ? fmtDate(p.land_status_date) : "",
-      p.land_comments, landTr[0], landTr[1], "", "land") +
-    renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_HISTORIC, f.hasHldActive,
-      p.hist_reviewer, p.hist_status, p.hist_status_date ? fmtDate(p.hist_status_date) : "",
-      p.hist_comments, hldTr[0], hldTr[1], "", "hld");
+  var trackBlocks = renderReviewBlocks(p);
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
@@ -3645,7 +3722,7 @@ function renderOneRecord(p){
         '</div>' +
       '</div>' +
       '<div class="rec-body">' +
-        '<div class="tracks">' + planBlock + zonBlock + histBlock + '</div>' +
+        '<div class="tracks">' + trackBlocks + '</div>' +
       '</div>' +
     '</div>'
   );
@@ -3655,7 +3732,7 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
-  if (trkType !== "hist" && p.ready && !status.trim()) return "";
+  if ((REVIEW_TRACKS[trkType] || {}).readyOverride && p.ready && !status.trim()) return "";
   if (cat === null && status.trim()) return "";
 
   // Everything sits on ONE row: review type, reviewer, status, status date.
@@ -4045,8 +4122,8 @@ function layoutTracks(rt){
 // review track is in. First matching rule wins; specific rules (with a
 // sub-status) are listed before general ones in CONFIG.AGE_THRESHOLDS.
 // Returns { warn, alert, label } - label names the stage for the tooltip.
-function thresholdsFor(cat, sub){
-  var rules = CONFIG.AGE_THRESHOLDS || [];
+function thresholdsFor(cat, sub, track){
+  var rules = (REVIEW_TRACKS[track] || {}).ageThresholds || CONFIG.AGE_THRESHOLDS || [];
   for (var i = 0; i < rules.length; i++) {
     var r = rules[i];
     if (r.cat !== cat) continue;
@@ -4092,7 +4169,7 @@ function updateHeaderDates(rt){
     var track = trk;
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
-    var th = thresholdsFor(stageCat, stageSub);
+    var th = thresholdsFor(stageCat, stageSub, trk);
     // Record them so the metrics panel can reuse the same decision.
     r.setAttribute("data-warn-at",  th.none ? "" : th.warn);
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);
@@ -4201,8 +4278,8 @@ function recountCards(counts){
 
 // Which bucket a category belongs to: "ours", "applicant", "pickup",
 // "done", or "other".
-function stageOwner(cat, sub){
-  var map = CONFIG.STAGE_OWNER || {};
+function stageOwner(cat, sub, track){
+  var map = (REVIEW_TRACKS[track] || {}).stageOwner || CONFIG.STAGE_OWNER || {};
   if (sub && map[cat + "|" + sub]) return map[cat + "|" + sub];
   if (map[cat]) return map[cat];
   return "other";
@@ -4216,115 +4293,39 @@ function stageLabel(cat, sub){
 // (15-review-types.js), the same test apply() uses.
 
 function collectMetrics(activeTrack){
-  var m = {
-    total: 0,
-    ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
-    unassigned: 0,          // in "ours" with nobody assigned
-    oursRed: 0, oursYellow: 0,
-    doneBlockedBy: {},      // this review finished -> what still holds it
-    byReviewer: {}
-  };
-
+  var m = { total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
+    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {} };
   var rt = reviewType();
-  document.querySelectorAll(".rec").forEach(function(r){
-    if (!inReviewType(r, rt)) return;
+  STATE.permits.forEach(function(p){
+    if (!permitInReviewType(p, rt)) return;
+    var tasks = reviewTasks(p, activeTrack);
+    var primary = primaryReviewTask(tasks, activeTrack);
+    if (!primary) return;
     m.total++;
-
-    var cat  = r.getAttribute("data-" + activeTrack + "-cat") || "";
-    var sub  = r.getAttribute("data-" + activeTrack + "-sub") || "";
-    var rev  = r.getAttribute("data-" + activeTrack + "-rev") || "";
-    var own  = stageOwner(cat, sub);
-    var raw  = r.getAttribute("data-age");
-    var age  = raw === "" ? null : parseInt(raw, 10);
-    if (isNaN(age)) age = null;
-    var rWarn  = parseInt(r.getAttribute("data-warn-at")  || "", 10);
-    var rAlert = parseInt(r.getAttribute("data-alert-at") || "", 10);
-    var colour = (age !== null && !isNaN(rAlert) && age >= rAlert) ? "red"
-               : (age !== null && !isNaN(rWarn)  && age >= rWarn)  ? "yellow"
-               : "green";
-
-    m[own === "other" ? "other" : own]++;
-
-    if (own === "ours") {
-      if (colour === "red") m.oursRed++;
-      else if (colour === "yellow") m.oursYellow++;
-      if (!rev) m.unassigned++;
-    }
-
-    // This review is finished. The permit is held by the OTHER track (or
-    // by payment), so record what that is - "I'm done, who has it now?"
-    if (own === "done") {
-      // The "other" review is the first of REVIEW_TRACKS `others` the
-      // permit still has open: for Building/Zoning the other of the pair;
-      // for Historic Building, then Zoning (a Historic-only permit has none).
-      var others = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).others;
-      var otherTrack = others.filter(function(t){
-        return r.getAttribute("data-" + t + "-cat");
-      })[0] || others[0];
-      var oCat = r.getAttribute("data-" + otherTrack + "-cat") || "";
-      var oSub = r.getAttribute("data-" + otherTrack + "-sub") || "";
-      var key = oCat ? stageLabel(oCat, oSub) : "Not started / not required";
+    var owner = stageOwner(primary.cat, primary.sub, activeTrack);
+    m[owner === "other" ? "other" : owner]++;
+    var ours = tasks.filter(function(t){ return stageOwner(t.cat, t.sub, activeTrack) === "ours"; });
+    if (ours.some(function(t){ return !t.rev; })) m.unassigned++;
+    if (ours.some(function(t){ return taskColour(t) === "red"; })) m.oursRed++;
+    else if (ours.some(function(t){ return taskColour(t) === "yellow"; })) m.oursYellow++;
+    if (owner === "done") {
+      var blockers = blockingReviews(p, activeTrack);
+      var key = blockers.join("; ") || "No outstanding review";
       m.doneBlockedBy[key] = (m.doneBlockedBy[key] || 0) + 1;
     }
-
-    // Reviewer workload, split by who is waiting. One entry per open task:
-    // normally the row's own reviewer and stage; for a permit with several
-    // open tasks on this track (Historic), each task under its own reviewer,
-    // with that task's stage, age and comment.
-    var commentEl0 = r.querySelector(".t-" + activeTrack + " .trk-c");
-    var assignments = [{ rev: rev, cat: cat, sub: sub, own: own, age: age, colour: colour,
-                         comment: commentEl0 ? commentEl0.textContent : "" }];
-    var tasksAttr = (REVIEW_TRACKS[activeTrack] || {}).tasksAttr;
-    var tasksRaw = tasksAttr ? r.getAttribute(tasksAttr) : null;
-    if (tasksRaw) {
-      try {
-        assignments = JSON.parse(tasksRaw).map(function(t){
-          var th = thresholdsFor(t.cat, t.sub);
-          var tAge = (t.days === null || t.days === undefined) ? null : t.days;
-          var tColour = (tAge === null || th.none) ? "green"
-                      : (th.alert !== null && tAge >= th.alert) ? "red"
-                      : (th.warn !== null && tAge >= th.warn) ? "yellow" : "green";
-          var cEl = r.querySelector(".t-" + activeTrack + "-" + t.v + " .trk-c");
-          return { rev: t.rev, cat: t.cat, sub: t.sub, own: stageOwner(t.cat, t.sub),
-                   age: tAge, colour: tColour, comment: cEl ? cEl.textContent : "" };
-        });
-      } catch (e) { /* keep the row's own entry */ }
-    }
-    assignments.forEach(function(a){
-      var rev = a.rev, own = a.own;
-      if (rev) {
-        if (!m.byReviewer[rev]) {
-          m.byReviewer[rev] = { ours: 0, applicant: 0, pickup: 0, done: 0,
-                                red: 0,
-                                // The permits behind each number, so clicking
-                                // a count can show exactly which records it is.
-                                items: { ours: [], applicant: [], pickup: [],
-                                         done: [], red: [] } };
-        }
-        var d = m.byReviewer[rev];
-        var descEl = r.querySelector(".rec-desc");
-        var item = {
-          id: r.getAttribute("data-record-id") || "",
-          addr: (r.querySelector(".addr") || {}).textContent || "",
-          desc: descEl ? descEl.textContent : "",
-          stage: stageLabel(a.cat, a.sub),
-          age: a.age === null ? -1 : a.age,
-          colour: a.colour,
-          comment: a.comment
-        };
-        if (own === "ours" || own === "applicant" ||
-            own === "pickup" || own === "done") {
-          d[own]++;
-          d.items[own].push(item);
-        }
-        if (own === "ours" && a.colour === "red") {
-          d.red++;
-          d.items.red.push(item);
-        }
-      }
+    tasks.forEach(function(t){
+      if (!t.rev) return;
+      if (!m.byReviewer[t.rev]) m.byReviewer[t.rev] = {
+        ours: 0, applicant: 0, pickup: 0, done: 0, red: 0,
+        items: {ours: [], applicant: [], pickup: [], done: [], red: []} };
+      var d = m.byReviewer[t.rev], own = stageOwner(t.cat, t.sub, activeTrack);
+      var item = {id: p.record_id, addr: p.address, desc: p.description,
+        stage: stageLabel(t.cat, t.sub), age: t.days === null ? -1 : t.days,
+        colour: taskColour(t), comment: t.comments};
+      if (d.items[own]) { d[own]++; d.items[own].push(item); }
+      if (own === "ours" && item.colour === "red") { d.red++; d.items.red.push(item); }
     });
   });
-
   return m;
 }
 
@@ -5656,15 +5657,14 @@ function healthCounts(permits){
   var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
-    var f = recordFilterState(p);
-    if (!p.has_plan && !p.has_zon && !p.has_hist) { out.noStatus++; out.noStatusIds.push(p.record_id); }
-    else if (!f.hasPlanActive && !f.hasZonActive && !f.hasHistActive) {
+    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return (REVIEW_TRACKS[track].tasks || []).some(function(t){ return p[t.present]; }); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
+    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
       if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
-    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER || f.histCat === CAT_OTHER) { out.unknown++; out.unknownIds.push(p.record_id); }
+    if (Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
   });
   return out;
 }

@@ -123,11 +123,11 @@ function histGroupsFor(p){
 // absent or inactive, i.e. Not Required / Withdrawn / Closed).
 function landTrack(p){
   if (!p.has_land) return [null, null];
-  return categorizeStatus(p.land_status);
+  return taskCategory(p.land_status, "hist");
 }
 function hldTrack(p){
   if (!p.has_hld) return [null, null];
-  return categorizeStatus(p.hist_status);
+  return taskCategory(p.hist_status, "hist");
 }
 
 // Which task a permit is judged by on the Historic view when BOTH are open:
@@ -171,7 +171,7 @@ function histTaskList(p, intakeDays){
   var out = [];
   var add = function(variant, tr, reviewer, status, date){
     if (tr[0] === null) return;
-    var days = countFromIntake(status) ? intakeDays : daysBetween(date, STATE.today);
+    var days = countFromIntake(status) || !date ? intakeDays : daysBetween(date, STATE.today);
     out.push({ v: variant, rev: clean(reviewer), cat: tr[0], sub: tr[1] || "",
                days: (days === null || days === undefined) ? null : days });
   };

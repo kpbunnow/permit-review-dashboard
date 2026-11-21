@@ -216,22 +216,18 @@ function planTrack(p){
   if (!p.has_plan) return [null, null];
   // Prefix-based suppression (ZON, BLDCRZ, BLDRRZ) — no Building Code Review
   if (suppressesPlanTrack(p.record_id)) return [null, null];
-  return categorizeStatus(p.plan_status);
+  return taskCategory(p.plan_status, "plan");
 }
 function zonTrack(p){
   if (!p.has_zon) return [null, null];
-  return categorizeStatus(p.zon_status);
+  return taskCategory(p.zon_status, "zon");
 }
 function permitCategories(p){
-  if (p.ready) return [CAT_READY];
   var cats = [];
-  var pc = planTrack(p)[0];
-  var zc = zonTrack(p)[0];
-  var hc = histTrack(p)[0];
-  if (pc && cats.indexOf(pc) < 0) cats.push(pc);
-  if (zc && cats.indexOf(zc) < 0) cats.push(zc);
-  if (hc && cats.indexOf(hc) < 0) cats.push(hc);
-  // Inactive-only records are excluded from active lists and summary counts.
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    reviewTasks(p, track).forEach(function(task){
+      if (cats.indexOf(task.cat) < 0) cats.push(task.cat);
+    });
+  });
   return cats;
 }
-

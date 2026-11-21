@@ -334,15 +334,14 @@ function healthCounts(permits){
   var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
-    var f = recordFilterState(p);
-    if (!p.has_plan && !p.has_zon && !p.has_hist) { out.noStatus++; out.noStatusIds.push(p.record_id); }
-    else if (!f.hasPlanActive && !f.hasZonActive && !f.hasHistActive) {
+    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return (REVIEW_TRACKS[track].tasks || []).some(function(t){ return p[t.present]; }); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
+    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
       if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
-    if (f.planCat === CAT_OTHER || f.zonCat === CAT_OTHER || f.histCat === CAT_OTHER) { out.unknown++; out.unknownIds.push(p.record_id); }
+    if (Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
   });
   return out;
 }

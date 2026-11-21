@@ -268,20 +268,11 @@ function countCategories(plist){
 }
 
 function buildReviewerRoster(plist){
-  var rs = {};
-  for (var i = 0; i < plist.length; i++) {
-    var p = plist[i];
-    if (planTrack(p)[0]) {
-      var pr = clean(p.plan_reviewer);
-      if (pr) rs[pr] = true;
-    }
-    if (zonTrack(p)[0]) {
-      var zr = clean(p.zon_reviewer);
-      if (zr) rs[zr] = true;
-    }
-    histReviewersFor(p).forEach(function(name){ rs[name] = true; });
-  }
-  return { reviewers: Object.keys(rs).sort() };
+  var names = {};
+  plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
+    reviewTasks(p, track).forEach(function(t){ if (t.rev) names[t.rev] = true; });
+  }); });
+  return { reviewers: Object.keys(names).sort() };
 }
 
 // ----------------------------------------------------------------------------
@@ -503,7 +494,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-hist-days="' + (a.histDays != null ? a.histDays : "") + '"' +
     ' data-hist-stxt="' + esc(a.histSTxt) + '"' +
     ' data-hist-waiting="' + (a.histWait ? "1" : "0") + '"' +
-    ' data-search="' + esc(searchBlob) + '"';
+    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p);
 }
 
 function renderOneRecord(p){
@@ -513,26 +504,7 @@ function renderOneRecord(p){
   var contacts  = Object.values(p.contacts);
   var designers = Object.values(p.designers);
 
-  // Track blocks
-  var planBlock = renderTrackBlock(p, "plan", "Building Code Review",
-    f.hasPlanActive, p.plan_reviewer, p.plan_status, ages.planSTxt, p.plan_comments,
-    f.planCat, f.planSub, f.hasZonActive ? "Zoning" : "");
-  var zonBlock = renderTrackBlock(p, "zon", "Zoning Review",
-    p.has_zon, p.zon_reviewer, p.zon_status, ages.zonSTxt, p.zon_comments,
-    f.zonCat, f.zonSub, f.hasPlanActive ? "Building" : "");
-
-  // No "other review" expander on the Historic block: that button belongs
-  // to the Building/Zoning pair.
-  // The two tasks are separate workflow tasks: each shows when it is open,
-  // with its own label and colour, so a permit with both shows both.
-  var landTr = landTrack(p), hldTr = hldTrack(p);
-  var histBlock =
-    renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_LANDMARK, f.hasLandActive,
-      p.land_reviewer, p.land_status, p.land_status_date ? fmtDate(p.land_status_date) : "",
-      p.land_comments, landTr[0], landTr[1], "", "land") +
-    renderTrackBlock(p, "hist", CONFIG.HISTORIC.TASK_HISTORIC, f.hasHldActive,
-      p.hist_reviewer, p.hist_status, p.hist_status_date ? fmtDate(p.hist_status_date) : "",
-      p.hist_comments, hldTr[0], hldTr[1], "", "hld");
+  var trackBlocks = renderReviewBlocks(p);
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
@@ -565,7 +537,7 @@ function renderOneRecord(p){
         '</div>' +
       '</div>' +
       '<div class="rec-body">' +
-        '<div class="tracks">' + planBlock + zonBlock + histBlock + '</div>' +
+        '<div class="tracks">' + trackBlocks + '</div>' +
       '</div>' +
     '</div>'
   );
@@ -575,7 +547,7 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
-  if (trkType !== "hist" && p.ready && !status.trim()) return "";
+  if ((REVIEW_TRACKS[trkType] || {}).readyOverride && p.ready && !status.trim()) return "";
   if (cat === null && status.trim()) return "";
 
   // Everything sits on ONE row: review type, reviewer, status, status date.

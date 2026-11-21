@@ -1,0 +1,45 @@
+"use strict";
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {load}=require('./harness');
+function domain(rt='hist') {
+  const D=load({document:{readyState:'loading',addEventListener(){},querySelector(){return {value:rt};}}});
+  D.STATE.today=new Date(2026,10,20);
+  return D;
+}
+test('Historic missing dates share intake fallback in permit and task metrics',()=>{
+  const D=domain();const p=D.makePermit('BLDRES-2026-88000');
+  D.mergeHistoricRow(p,{cell10:'2026-01-02',cell11:'Landmark Reviewer',cell12:'Revision Received',cell15:'Local Reviewer',cell16:'Revision Received'});
+  D.STATE.permits=[p];const tasks=D.reviewTasks(p,'hist');
+  assert.ok(tasks.every(t=>t.days>30));
+  const m=D.collectMetrics('hist');
+  assert.equal(m.oursRed,1);
+  assert.equal(m.byReviewer['Landmark Reviewer'].red,1);
+  assert.equal(m.byReviewer['Local Reviewer'].red,1);
+});
+test('Historic blockers skip completed Building and identify pending Zoning',()=>{
+  const D=domain();const p=D.makePermit('BLDRES-2026-88001');
+  D.mergeRow(p,{PlanReview_STATUS:'Approved',ZoningReview_STATUS:'Assigned for Review'});
+  D.mergeHistoricRow(p,{cell16:'Approved'});D.STATE.permits=[p];
+  assert.deepEqual(Array.from(D.blockingReviews(p,'hist')),['Zoning: Under Review']);
+  assert.equal(D.collectMetrics('hist').doneBlockedBy['Zoning: Under Review'],1);
+});
+test('additional task tracks use registered policies without HTML or new selectors',()=>{
+  const D=domain('fire');
+  D.REVIEW_TRACKS.fire={name:'Fire',others:[],tasks:[{id:'fire',prefix:'fire',present:'has_fire',label:'Fire Review'}],statusCategories:{inspected:['Needs Review','Revision Received']},ageThresholds:[{cat:'Needs Review',warn:1,alert:2}]};
+  D.REVIEW_TYPES.push({id:'fire',label:'Fire',track:'fire',requires:['hasfire'],excludes:[]});
+  const p=D.makePermit('TEST-2026-1');Object.assign(p,{has_fire:true,fire_status:'Inspected',fire_reviewer:'Test Reviewer',intake_date:new Date(2026,10,2)});
+  D.STATE.permits=[p];assert.equal(D.permitInReviewType(p,'fire'),true);
+  assert.equal(D.collectMetrics('fire').byReviewer['Test Reviewer'].red,1);
+  const html=D.renderOneRecord(p);
+  assert.match(html,/data-hasfire="1"/);
+  assert.match(html,/t-fire/);
+  assert.match(html,/Fire Review/);
+  assert.deepEqual(Array.from(D.permitCategories(p)),['Needs Review']);
+});
+test('an unassigned secondary task is counted and missing ages remain unknown',()=>{
+  const D=domain();const p=D.makePermit('TEST-2026-1');
+  D.mergeHistoricRow(p,{cell11:'Assigned Reviewer',cell12:'Revision Received',cell16:'Assigned for Review'});
+  D.STATE.permits=[p];assert.equal(D.collectMetrics('hist').unassigned,1);
+  assert.equal(D.taskColour(D.reviewTasks(p,'hist')[0]),'unknown');
+});

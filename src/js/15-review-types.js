@@ -33,10 +33,15 @@
 //              ([{v, rev, cat, sub, days}]) when a permit has more than one;
 //              the metrics panel counts each under its own reviewer
 var REVIEW_TRACKS = {
-  plan: { name: "Building", otherName: "Zoning", others: ["zon"] },
-  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"] },
+  plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
+    suppress: function(p){ return suppressesPlanTrack(p.record_id); },
+    tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }] },
+  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
+    tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }] },
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
-          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks" }
+          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks",
+          tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
+                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] }
 };
 
 // The views, in button order. The first is where the dashboard opens and
