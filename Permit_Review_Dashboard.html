@@ -2973,13 +2973,30 @@ function buildHistGroupOptions(){
 // the header line and by the Historic tab's empty message, so the two always
 // say the same thing. The first line of an error is the short reason; the
 // rest is detail for the log.
+// The short form of a load error for the header line: its first line
+// ("HTTP 500"), plus the report server's own explanation when the local
+// server passed one on (a line starting "Report server:"; see
+// report_server_reason in serve_dashboard.py). Without it, "HTTP 500" alone
+// sent staff to test the report by hand to learn it was rsProcessingAborted.
+function errorSummary(message){
+  var lines = String(message || "").split("\n").map(function(l){ return l.trim(); })
+    .filter(function(l){ return l; });
+  if (!lines.length) return "";
+  for (var i = 1; i < lines.length; i++) {
+    if (lines[i].indexOf("Report server:") === 0) {
+      return lines[0] + ": " + lines[i].slice("Report server:".length).trim();
+    }
+  }
+  return lines[0];
+}
+
 function historicNotice(data){
   if (_lastGoodSource === "file") {
     return "The Historic view needs the report server and is not available from a downloaded file";
   }
   var h = data && data.historic;
   if (!h || h.ok) return "";
-  var reason = String(h.message || "").split("\n")[0].trim();
+  var reason = errorSummary(h.message);
   if (h.stale) {
     return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
            "; the Historic view is showing the copy loaded at " +

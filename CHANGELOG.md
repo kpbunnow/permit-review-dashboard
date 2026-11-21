@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.29
+
+- **When a report fails, the dashboard shows the report server's own
+  reason**, not just "HTTP 500". The report server explains a failure in the
+  error page it sends back (for example "An error has occurred during report
+  processing. (rsProcessingAborted) Query execution failed for dataset
+  'ActiveReviewPermits'. (rsErrorExecutingCommand)"); the fetch now passes that
+  on. The Historic line under the header reads "The Historic report could not
+  be loaded (HTTP 500: An error has occurred ...)", the main report's error
+  screen starts with it, and the log records it. In November 2026 learning
+  that reason took a manual test in Edge. Only the error page's text is kept
+  (an error page holds no report data), capped at 400 characters; the
+  `--diagnose` output still uses its fixed wording.
+
 ## 5.28
 
 Groundwork for more views. Nothing changes on screen.

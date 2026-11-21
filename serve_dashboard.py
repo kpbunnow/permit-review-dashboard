@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.28"
+VERSION = "5.29"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -238,6 +238,13 @@ class SSRSError(Exception):
 # PowerShell does the actual HTTP request. It authenticates as the account this
 # process runs under, then writes either "OK:<base64-bytes>" or
 # "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
+# On an HTTP error it ALSO sends the error page the report server returned,
+# after a line "BODY64:<base64>": SSRS puts the real reason there
+# ("An error has occurred during report processing. (rsProcessingAborted)"),
+# while the .NET message only says "(500) Internal Server Error". In November
+# 2026 that difference cost a round of manual testing in a browser. Reading
+# the page is wrapped in its own try, so a problem there can never hide the
+# error itself; the success path is untouched.
 _PS_FETCH_SCRIPT = r"""
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -264,10 +271,24 @@ try {
 } catch [System.Net.WebException] {
     $code = 0
     $msg = $_.Exception.Message
-    if ($_.Exception.Response -ne $null) {
-        try { $code = [int]$_.Exception.Response.StatusCode } catch {}
+    $errResp = $_.Exception.Response
+    $detail = ""
+    if ($errResp -ne $null) {
+        try { $code = [int]$errResp.StatusCode } catch {}
+        try {
+            $stream = $errResp.GetResponseStream()
+            $buf = New-Object byte[] 65536
+            $total = 0
+            while ($total -lt $buf.Length) {
+                $n = $stream.Read($buf, $total, $buf.Length - $total)
+                if ($n -le 0) { break }
+                $total += $n
+            }
+            if ($total -gt 0) { $detail = [Convert]::ToBase64String($buf, 0, $total) }
+        } catch {}
     }
     [Console]::Out.Write("ERR:" + $code + ":" + $msg)
+    if ($detail) { [Console]::Out.Write("`nBODY64:" + $detail) }
 } catch {
     [Console]::Out.Write("ERR:0:" + $_.Exception.Message)
 }
@@ -379,6 +400,13 @@ def _run_powershell_fetch(url=None):
         except (ValueError, IndexError):
             code = 0
         message = parts[1] if len(parts) > 1 else "(no message)"
+        reason = ""
+        if "\nBODY64:" in message:
+            message, body64 = message.rsplit("\nBODY64:", 1)
+            try:
+                reason = report_server_reason(base64.b64decode(body64))
+            except Exception:  # pylint: disable=broad-except
+                reason = ""          # an unreadable page must never hide the error
         if code == 0:
             raise SSRSError(
                 502,
@@ -391,10 +419,14 @@ def _run_powershell_fetch(url=None):
                 "    very old PowerShell versions can fail the handshake)."
                 % (url, message),
             )
+        # The reason goes FIRST: the dashboard's header line shows only the
+        # first line of an error, and the reason is what tells staff (and
+        # the report's owner) what actually went wrong.
         raise SSRSError(
             code,
-            "The report server returned HTTP %d.\n\nURL: %s\n\nMessage: %s%s"
-            % (code, url, message, _hint_for_code(code, url)),
+            "%sThe report server returned HTTP %d.\n\nURL: %s\n\nMessage: %s%s"
+            % (("Report server: %s\n\n" % reason) if reason else "",
+               code, url, message, _hint_for_code(code, url)),
         )
 
     if result.returncode != 0:
@@ -408,6 +440,56 @@ def _run_powershell_fetch(url=None):
         "Unexpected PowerShell output.\n\nstdout (first 400 chars):\n%s\n\nstderr:\n%s"
         % (stdout[:400], stderr or "(empty)"),
     )
+
+
+# Report-server error pages: what to keep. SSRS lists the error and its causes
+# as "<li>Text. (rsSomeCode)</li>" items, outermost first, with links ("Get
+# Online Help") and boilerplate around them.
+_REASON_MAX_CHARS = 400
+_REASON_SKIP = re.compile(
+    r"^(get online help|report server error|for more information about this error"
+    r"|power bi report server|sql server reporting services|reporting services error"
+    r"|home|back|close)\b", re.I)
+
+
+def report_server_reason(body):
+    """The report server's own explanation from an error page, as one line.
+
+    Returns '' when the page has nothing recognisable. Takes the lines that
+    carry an SSRS error code ("(rsProcessingAborted)"), innermost cause last,
+    else the first meaningful line; strips markup and boilerplate; caps the
+    length. Only error-page text is kept: an error page holds no report data.
+    """
+    if isinstance(body, bytes):
+        text = None
+        for enc in ("utf-8", "utf-16"):
+            try:
+                text = body.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            text = body.decode("latin-1")
+    else:
+        text = str(body)
+    text = re.sub(r"(?is)<(script|style|head)\b.*?</\1>", " ", text)
+    text = re.sub(r"(?i)<br\s*/?>|</?(li|ul|ol|p|div|h\d|tr|td|table|title)\b[^>]*>", "\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = (text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
+                .replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'"))
+    lines = []
+    for raw in text.splitlines():
+        line = re.sub(r"\s+", " ", raw).strip(" \t-*\u2022")
+        line = re.sub(r"\s*Get Online Help\s*$", "", line, flags=re.I).strip()
+        if len(line) < 3 or _REASON_SKIP.match(line) or line in lines:
+            continue
+        lines.append(line)
+    coded = [l for l in lines if re.search(r"\(rs[A-Za-z]+\)", l)]
+    picked = coded or lines[:1]
+    reason = " ".join(picked)
+    if len(reason) > _REASON_MAX_CHARS:
+        reason = reason[:_REASON_MAX_CHARS - 3].rstrip() + "..."
+    return reason
 
 
 # -- Short response cache, with single-flight de-duplication -----------------

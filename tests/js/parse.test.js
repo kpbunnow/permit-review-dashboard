@@ -453,3 +453,15 @@ test("historic: a failed refresh keeps the last good Historic copy, marked stale
   assert.equal(d.historic.stale, true);
   assert.equal(d.permits.has("BLDRPR-2026-90001"), true);
 });
+
+test("errors: the header shows the report server's own reason when the server passed one on", () => {
+  const msg = "HTTP 500\n\nReport server: An error has occurred during report processing. (rsProcessingAborted) " +
+              "Query execution failed for dataset 'ActiveReviewPermits'. (rsErrorExecutingCommand)\n\n" +
+              "The report server returned HTTP 500.\n\nURL: https://example.invalid/x";
+  assert.equal(D.errorSummary(msg), "HTTP 500: An error has occurred during report processing. (rsProcessingAborted) " +
+               "Query execution failed for dataset 'ActiveReviewPermits'. (rsErrorExecutingCommand)");
+  assert.equal(D.errorSummary("HTTP 404\n\nThe report server returned HTTP 404."), "HTTP 404");   // no reason: as before
+  assert.equal(D.errorSummary(""), "");
+  assert.match(D.historicNotice({ historic: { ok: false, message: msg } }),
+    /^The Historic report could not be loaded \(HTTP 500: An error has occurred .*rsErrorExecutingCommand\)\)\. Click Refresh/);
+});
