@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.27
+
+- **`--diagnose` checks the Historic report too** (new check
+  `ssrs_historic`), with the same privacy rules: no report data, addresses or
+  raw errors in the output. A report the server reaches but cannot run (HTTP
+  500, what the Historic report did in November 2026) now gets its own
+  message pointing to the report's owner, for either report.
+
 ## 5.26
 
 For whoever publishes releases.
