@@ -21,6 +21,16 @@ a view" in `AGENTS.md`.
 | Historic metrics count each task under its own reviewer | 5.30 |
 | "New version waiting" message when an older copy is still running | 5.31 |
 
+## Done (2026-11-22): display improvements
+
+| Item | Version |
+|---|---|
+| Row hierarchy, urgency in words and icons (not colour alone), clock start shown, Compact / Comfortable density | 5.38 |
+| One-row filter bar; reviewer and district in a Filters area with a count; removable active-filter chips; Clear filters keeps the department | 5.39 |
+| Freshness badge per report; one banner scoped to the selected view's report with Refresh, file recovery and help; fixes a hidden main-report failure and duplicate Historic notices | 5.40 |
+| Permit detail drawer: non-modal beside the list on wide screens, modal on narrow ones; keyboard and focus; Accela, copy and email from the drawer | 5.41 |
+| Phones, tablets, touch targets, filter bar height, contrast fixes | 5.42 |
+
 ## Next
 
 Nothing is scheduled. Everything planned on 2026-11-21 is done (table
@@ -51,7 +61,9 @@ Follow "Adding a view" in `AGENTS.md`:
   Needed", "Plans Approved").
 - **City-machine checks** still outstanding: the Edge app window and close
   behaviour, no console flash, Accela links, the Outlook draft and paste flow
-  for long messages, the live Historic report (`docs/RELEASE_ACCEPTANCE.md`).
+  for long messages, the live Historic report, and the display checks for
+  5.38-5.42 (drawer actions, freshness banner with a real outage, narrow
+  window) (`docs/RELEASE_ACCEPTANCE.md`).
 - **Repository settings:** automatically delete merged branches; branch
   protection on `main`.
 

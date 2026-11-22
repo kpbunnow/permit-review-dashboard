@@ -205,7 +205,7 @@ async function main() {
       await p.locator('#fileInput').setInputFiles({name:'quality.xml',mimeType:'application/xml',buffer:Buffer.from(data)});
       await count(p, 1);
       const health = await p.locator('#dataHealth').innerText();
-      assert.match(health, /unrecognized statuses/); assert.match(health, /inactive-only/);
+      assert.match(health, /unrecognized status/); assert.match(health, /inactive-only/);
       await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 0);
     });
 
@@ -308,6 +308,37 @@ async function main() {
       assert.equal(metricsScrolls, "auto");     // a wide table scrolls inside its panel
     });
 
+    await scenario("phone, tablet and desktop: no sideways scroll, touch-sized controls, filters and bar that never dominate", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      for (const [width, height] of [[390, 844], [820, 1100], [1440, 900], [844, 390]]) {
+        await p.setViewportSize({width, height});
+        await p.goto(origin); await count(p, 4);
+        await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
+        await p.locator('#moreFilters').click();
+        await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
+        assert.ok(await p.locator('.rec:not(.hidden)').count() > 0);
+        await noSidewaysScroll(p, "filters open at " + width);
+        const bar = await p.locator('.filterbar').evaluate(el => ({h: el.getBoundingClientRect().height, pos: getComputedStyle(el).position}));
+        // Sticky only where there is room, and then never more than about half the window.
+        if (width <= 640 || height <= 560) assert.equal(bar.pos, "static", "bar at " + width + "x" + height);
+        else { assert.equal(bar.pos, "sticky"); assert.ok(bar.h <= height * 0.45 + 1, "sticky bar " + bar.h + "px of " + height); }
+        if (width <= 640) {
+          // Every button a finger needs is at least 36px tall; text links at least 24px.
+          const small = await p.evaluate(() => [...document.querySelectorAll('.filterbar button, .filterbar .seg-opt span, .rec:not(.hidden) button, #reportBadges ~ * button, header button')]
+            .filter(el => el.getClientRects().length && !el.closest('.hidden,.cpanel'))
+            .filter(el => el.getBoundingClientRect().height < 36).map(el => el.className + ":" + Math.round(el.getBoundingClientRect().height)));
+          assert.deepEqual(small, []);
+          const links = await p.evaluate(() => [...document.querySelectorAll('.rec:not(.hidden) a.pid')].map(el => el.getBoundingClientRect().height));
+          assert.ok(links.every(h => h >= 24), links.join(","));
+          // Status cards scroll sideways inside their strip, not the page.
+          assert.equal(await p.locator('#cardsArea').evaluate(el => getComputedStyle(el).overflowX), "auto");
+        }
+        await p.locator('.rec:not(.hidden) .drawer-btn').first().click();
+        await noSidewaysScroll(p, "drawer open at " + width);
+        await p.keyboard.press('Escape');
+      }
+    });
+
     await scenario("a very long unbroken address wraps instead of widening the page", async p => {
       const long = '<Report xmlns="Permit_Active_Workflow"><D><Details RECORD_ID="LONG-1" ADDR_LINE="' + "A".repeat(3000) +
         '" PlanReview_STATUS="Assigned for Review" /></D></Report>';
@@ -327,8 +358,8 @@ async function main() {
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:mixed}));
       await p.goto(origin); await count(p, 1);
       const health = await p.locator('#dataHealth').innerText();
-      assert.match(health, /1 permits with no review status in the report excluded/);
-      assert.match(health, /1 inactive-only permits excluded from active views \(H-3\)/);
+      assert.match(health, /1 permit with no review status in the report excluded/);
+      assert.match(health, /1 inactive-only permit excluded from active views \(H-3\)/);
       assert.match(health, /no review status in the report excluded from active views \(H-2\)/);
     });
 
@@ -396,8 +427,8 @@ async function main() {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // Header line names what was set aside.
       const health = await p.locator('#dataHealth').innerText();
-      assert.match(health, /1 inactive-only permits excluded from active views \(BLDRPR-2026-90004\)/);
-      assert.match(health, /unrecognized statuses/);
+      assert.match(health, /1 inactive-only permit excluded from active views \(BLDRPR-2026-90004\)/);
+      assert.match(health, /unrecognized status/);
     });
 
     await scenario("Historic view: its own email template, sent by copy-and-paste", async p => {

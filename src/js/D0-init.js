@@ -378,10 +378,11 @@ function updateDataHealth(data){
   // this line is only about the data's quality.
   var notes = [];
   if (data.skipped) notes.push(data.skipped + (data.skipped === 1 ? " row" : " rows") + " skipped: missing permit number");
-  if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)" + healthIdList(counts.unknownIds));
-  if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
-  if (inactive) notes.push(inactive + " inactive-only permits excluded from active views" + healthIdList(counts.inactiveIds));
-  if (suppressed) notes.push(suppressed + " zoning-type permits with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
+  function permits(n){ return n + (n === 1 ? " permit" : " permits"); }
+  if (unknown) notes.push(permits(unknown) + " with " + (unknown === 1 ? "an unrecognized status" : "unrecognized statuses") + " (Other)" + healthIdList(counts.unknownIds));
+  if (noStatus) notes.push(permits(noStatus) + " with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
+  if (inactive) notes.push(inactive + " inactive-only " + (inactive === 1 ? "permit" : "permits") + " excluded from active views" + healthIdList(counts.inactiveIds));
+  if (suppressed) notes.push(suppressed + " zoning-type " + (suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
   document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
 }
 
