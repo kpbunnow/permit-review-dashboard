@@ -281,13 +281,6 @@ function wireFileLoading(){
   });
 }
 
-// Appends a note to the header line so it's obvious when the data on screen
-// came from a hand-loaded file rather than a live fetch.
-function setDataSourceNote(note){
-  var meta = document.getElementById("genTimeMeta");
-  meta.textContent = meta.textContent + " \u00b7 " + note;
-}
-
 // Load (or reload) permit data.
 //
 // Every load - automatic fetch or hand-loaded file - takes a number from
@@ -380,11 +373,10 @@ function updateDataHealth(data){
   var counts = healthCounts(data.permits);
   var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
   var suppressed = counts.suppressed;
-  var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
-  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : _lastGoodSource === "mixed" ? "Source: mixed downloaded files and report server" : "Source: report server");
-  if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
-  var histNote = historicNotice(data);
-  if (histNote) notes.push(histNote);
+  // When and where each report came from is on its badge (renderReportStatus);
+  // this line is only about the data's quality.
+  var notes = [];
+  if (data.skipped) notes.push(data.skipped + (data.skipped === 1 ? " row" : " rows") + " skipped: missing permit number");
   if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)" + healthIdList(counts.unknownIds));
   if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
   if (inactive) notes.push(inactive + " inactive-only permits excluded from active views" + healthIdList(counts.inactiveIds));
@@ -405,6 +397,7 @@ function setRefreshBusy(busy){
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+  document.querySelectorAll("#sourceBanner [data-act=retry]").forEach(function(b){ b.disabled = busy; });
   updateSupportSummary();
 }
 
@@ -449,6 +442,12 @@ function startDayRefresh(){
     var next = new Date(); next.setHours(24,0,0,50);
     setTimeout(function(){ check(); schedule(); }, next.getTime() - Date.now());
   }
-  document.addEventListener("visibilitychange", function(){ if (!document.hidden) check(); });
+  // "Not refreshed recently" depends on the clock, not on a load, so the
+  // badges are re-read every minute and when the window comes back.
+  function freshness(){
+    if (_lastGoodData) renderReportStatus(reviewTypeDef(reviewType()).report || "main");
+  }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
+  setInterval(freshness, 60000);
   schedule();
 }

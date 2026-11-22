@@ -103,7 +103,7 @@ function loadReports(seq){
         if (seq !== _loadSeq) return;
         provider.snapshot = snapshot; provider.at = new Date(); provider.error = null;
         provider.source = "server"; provider.filename = "";
-      }, function(err){ if (seq === _loadSeq) provider.error = err; })
+      }, function(err){ if (seq === _loadSeq) { err.report = id; provider.error = err; } })
       .then(function(){
         if (seq !== _loadSeq) return;
         provider.loading = false;
@@ -128,13 +128,141 @@ function commitFileReports(results, seq){
   paintAvailableReports("file", results.map(function(r){ return r.filename; }).join(", "));
 }
 
-function reportStatusText(id, meta){
-  var provider = REPORT_SOURCES[id];
-  if (!provider || !meta) return "";
-  var label = provider.label;
-  var time = meta.at ? meta.at.toLocaleString() : "";
-  if (meta.loading) return label + " is refreshing" + (time ? "; showing the copy loaded " + time : "") + ".";
-  if (!meta.ok) return label + " report is unavailable" + (meta.message ? " (" + errorSummary(meta.message) + ")" : "") +
-    (meta.stale ? "; showing the copy loaded " + time : "") + ". Retry or load its downloaded XML file.";
-  return label + ": " + (meta.source === "file" ? "downloaded file" : "report server") + (time ? ", loaded " + time : "") + ".";
+// ---------------------------------------------------------------------------
+// Report freshness: one state per report, shown as a badge for every report
+// and, for the report the selected view reads, as a banner when something is
+// wrong. Each report is judged on its own, so a Historic outage never puts the
+// Building Code view under a warning (and a main-report outage is never
+// hidden behind a working Historic report, which the old single "Last
+// successful load" line did).
+//   loading     - first load still running, no copy yet
+//   refreshing  - a refresh is running; the earlier copy is still shown
+//   current     - loaded from the report server within REPORT_OLD_AFTER_MINUTES
+//   old         - loaded from the report server, but longer ago than that
+//                 (a window left open overnight)
+//   file        - from a downloaded XML file, which never updates itself
+//   stale       - the last refresh failed; the earlier copy is still shown
+//   unavailable - failed and no copy to show
+var FRESHNESS = {
+  loading:     {icon: "\u21bb", word: "Loading\u2026", banner: true},
+  refreshing:  {icon: "\u21bb", word: "Refreshing\u2026", banner: false},
+  current:     {icon: "\u2713", word: "Current", banner: false},
+  old:         {icon: "\u25f7", word: "Not refreshed recently", banner: true},
+  file:        {icon: "\u21e9", word: "Downloaded file", banner: true},
+  stale:       {icon: "\u26a0", word: "Refresh failed", banner: true},
+  unavailable: {icon: "\u2715", word: "Unavailable", banner: true}
+};
+
+function freshnessState(meta, now){
+  if (!meta || (meta.loading && !meta.at)) return "loading";
+  if (meta.loading) return "refreshing";
+  if (!meta.ok) return meta.stale ? "stale" : "unavailable";
+  if (meta.source === "file") return "file";
+  var limit = (CONFIG.REPORT_OLD_AFTER_MINUTES || 240) * 60000;
+  if (meta.at && now && now.getTime() - meta.at.getTime() >= limit) return "old";
+  return "current";
+}
+
+// "8:41 AM" today, "Nov 21, 8:41 AM" on another day - in Central time, as
+// the header's "Loaded ... CT" is, so the two never disagree on a PC set to
+// another zone.
+function freshTime(at, now){
+  if (!at) return "";
+  var tz = {timeZone: "America/Chicago"};
+  var sameDay = now && at.toLocaleDateString("en-US", tz) === now.toLocaleDateString("en-US", tz);
+  return sameDay ? at.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", timeZone: "America/Chicago"})
+    : at.toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago"});
+}
+
+function freshAgo(at, now){
+  var minutes = Math.max(0, Math.round((now.getTime() - at.getTime()) / 60000));
+  if (minutes < 120) return minutes + " minutes ago";
+  var hours = Math.round(minutes / 60);
+  return hours < 48 ? hours + " hours ago" : Math.round(hours / 24) + " days ago";
+}
+
+// Which views read a report ("Building Code, Zoning and Sign"), from REVIEW_TYPES.
+function reportViewNames(id){
+  var names = REVIEW_TYPES.filter(function(t){ return (t.report || "main") === id; })
+    .map(function(t){ return t.label; });
+  return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join("");
+}
+
+// Pure: everything the badge and banner say about one report. Text only;
+// callers escape it.
+function reportFreshness(id, meta, now){
+  var provider = REPORT_SOURCES[id] || {label: id};
+  var state = freshnessState(meta, now), def = FRESHNESS[state];
+  var name = provider.label + " report";
+  var at = meta && meta.at, time = freshTime(at, now);
+  var reason = meta && meta.message ? errorSummary(meta.message) : "";
+  var file = meta && meta.filename ? " (" + meta.filename + ")" : "";
+  var short = def.word, banner = "";
+  if (state === "current") short += " \u00b7 " + time;
+  else if (state === "refreshing") short += " showing the " + time + " copy";
+  else if (state === "old") short = "Loaded " + freshAgo(at, now);
+  else if (state === "file") short += " \u00b7 " + time;
+  else if (state === "stale") short += " \u00b7 showing " + time;
+  if (state === "loading") banner = "The " + name + " is still loading. Its permits appear here when it arrives.";
+  else if (state === "old") banner = "The " + name + " was last loaded " + freshAgo(at, now) + " (" + time +
+    "). Refresh data to see current statuses.";
+  else if (state === "file") banner = "Showing a downloaded copy of the " + name + file + ", loaded " + time +
+    ". It does not update by itself; use Refresh data when the report server is reachable.";
+  else if (state === "stale") banner = "The " + name + " could not be refreshed" + (reason ? " (" + reason + ")" : "") +
+    ". Showing the copy loaded " + time + "; statuses may be out of date. Retry, or load a downloaded copy of the report.";
+  else if (state === "unavailable") banner = "The " + name + " could not be loaded" + (reason ? " (" + reason + ")" : "") +
+    ". Retry, or load a downloaded copy of the report.";
+  var detail = provider.label + ": " + def.word + (time ? ", loaded " + time : "") + (state === "file" ? file : "") +
+    (reason && (state === "stale" || state === "unavailable") ? ". " + reason : "") + ". Used by the " + reportViewNames(id) + " view" +
+    (reportViewNames(id).indexOf(" and ") >= 0 ? "s" : "") + ".";
+  return {state: state, icon: def.icon, word: def.word, short: short, detail: detail,
+    banner: def.banner ? banner : "", error: state === "stale" || state === "unavailable", hasCopy: !!at};
+}
+
+// Draw the badges (every report) and the banner (the selected view's report).
+// Called from apply() and a once-a-minute timer, so both only touch the DOM
+// when their text changes: rewriting the banner under a focused Retry button
+// would drop keyboard focus.
+var _freshHtml = {badges: null, banner: null};
+function renderReportStatus(viewReport){
+  var now = new Date(), reports = STATE.reports || {};
+  var badges = Object.keys(REPORT_SOURCES).map(function(id){
+    var f = reportFreshness(id, reports[id], now);
+    return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') + '" data-report="' + esc(id) +
+      '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
+      '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
+      '<span class="src-name">' + esc(REPORT_SOURCES[id].label) + '</span> ' +
+      '<span class="src-t">' + esc(f.short) + '</span></span>';
+  }).join("");
+  var box = document.getElementById("reportBadges");
+  if (box && badges !== _freshHtml.badges) { box.innerHTML = badges; _freshHtml.badges = badges; }
+
+  // Mark the view buttons whose report has a problem, so the department you
+  // are not looking at still says something is wrong with it.
+  document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
+    var input = label.querySelector("input"), def = input ? reviewTypeDef(input.value) : null;
+    var f = def ? reportFreshness(def.report || "main", reports[def.report || "main"], now) : null;
+    var warn = !!f && (f.state === "stale" || f.state === "unavailable");
+    label.classList.toggle("src-warn", warn);
+    label.title = warn ? f.detail : "";
+  });
+
+  var id = viewReport || "main";
+  var f = reportFreshness(id, reports[id], now);
+  var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
+    '<span class="src-msg">' + esc(f.banner) + '</span>' +
+    '<span class="src-actions">' +
+    (f.state !== "loading" ? '<button type="button" class="src-act" data-act="retry"' + (_loadInFlight ? ' disabled' : '') + '>Refresh data</button>' : '') +
+    (f.state !== "loading" && f.state !== "old" ? '<button type="button" class="src-act" data-act="file">Load downloaded XML\u2026</button>' : '') +
+    (f.error ? '<button type="button" class="src-act" data-act="help">Recovery help</button>' : '') +
+    '</span>' +
+    (f.error && reports[id] && reports[id].message ? '<details class="src-details"><summary>Error details</summary><pre>' +
+      esc(reports[id].message) + '</pre></details>' : '') : "";
+  var banner = document.getElementById("sourceBanner");
+  if (!banner || html === _freshHtml.banner) return;
+  var hadFocus = banner.contains(document.activeElement);
+  banner.innerHTML = html; _freshHtml.banner = html;
+  banner.className = "src-banner src-" + f.state + (html ? "" : " hidden");
+  banner.setAttribute("data-report", id);
+  if (hadFocus) (html ? banner : document.getElementById("q")).focus();
 }

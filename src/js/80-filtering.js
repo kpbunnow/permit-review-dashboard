@@ -59,7 +59,7 @@ function apply(opts){
   var myReviewer = document.getElementById("myReviewer").value;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
   var view = reviewTypeDef(rt);
-  document.getElementById("viewReportStatus").textContent = reportStatusText(view.report, (STATE.reports || {})[view.report]);
+  renderReportStatus(view.report || "main");
   var activeTrack = view.track;
   // District / landmark groups: a permit matches if it is in ANY selected
   // group. Only on a view with groupFilter, which also shows the pills and
@@ -116,15 +116,19 @@ function apply(opts){
   document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
-  var histDown = reportDownNotice(view.report);
-  document.getElementById("emptyStateText").textContent = histDown
-    ? histDown + (/\.$/.test(histDown) ? "" : ".")
+  // A view whose report has no copy yet is empty for that reason; the
+  // banner above says why and offers recovery, so this only points to it.
+  var viewReport = (STATE.reports || {})[view.report || "main"];
+  var reportMissing = !viewReport || !viewReport.at;
+  document.getElementById("emptyStateText").textContent = reportMissing
+    ? "This view has no permits until the " + (REPORT_SOURCES[view.report || "main"] || {label: ""}).label +
+      " report loads. See the notice above."
     : preset === "mine" && !myReviewer
     ? "Choose your reviewer name to show your review queue."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No permits match this review type and your filters. Reset filters or select another review type.";
-  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 
   renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
   applyHighlight(term, true);

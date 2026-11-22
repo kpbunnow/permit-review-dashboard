@@ -5,6 +5,11 @@
 
 var CONFIG = {
   REPORT_TIMEOUT_MS: 160000,
+  // A report loaded from the report server longer ago than this is marked
+  // "Not refreshed recently": the dashboard is often left open all day (or
+  // overnight), and statuses change under it. Downloaded files are always
+  // marked, whatever their age, because they never update.
+  REPORT_OLD_AFTER_MINUTES: 240,
   // --- Where the data comes from ---
   //
   // PROXY_URL: the dashboard is served by serve_dashboard.py running on
