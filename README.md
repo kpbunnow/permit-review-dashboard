@@ -109,17 +109,21 @@ contains no credentials and no report data, and `.gitignore` blocks
 
 ## Browser regression tests (developers only)
 
-The runtime remains dependency-free. The CI browser job installs a pinned
-Playwright into a separate tooling folder, never into the staff release:
+The runtime remains dependency-free. The CI browser job installs Playwright
+from the integrity-locked developer manifest in `tools/browser`, never into the staff release:
 
 ```bash
-npm install --prefix .browser-tools --no-save --package-lock=false playwright@1.62.1
-.browser-tools/node_modules/.bin/playwright install chromium
-NODE_PATH=.browser-tools/node_modules node tools/browser_smoke.cjs
+npm ci --prefix tools/browser --ignore-scripts
+tools/browser/node_modules/.bin/playwright install chromium
+NODE_PATH=tools/browser/node_modules node tools/browser_smoke.cjs
 ```
 
-On PowerShell set `$env:NODE_PATH = "$PWD/.browser-tools/node_modules"` before
+On PowerShell set `$env:NODE_PATH = "$PWD/tools/browser/node_modules"` before
 running `node tools/browser_smoke.cjs`. On Linux with a preinstalled Chromium,
 set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. Tests serve
 the committed HTML on an ephemeral loopback port and intercept every report
 request with synthetic data; they never call SSRS or city applications.
+
+## Dependency maintenance and security
+
+See [the dependency/security review](docs/DEPENDENCIES_AND_SECURITY.md) for the runtime inventory, verified package versions, update-source trust boundary and staff-machine patch requirements. Install the development linter with `python -m pip install --require-hashes --only-binary=:all: -r tools/requirements-dev.txt`. Browser dependencies are checked with `npm audit --prefix tools/browser`. Dependabot proposes weekly updates for Actions, browser packages and lint requirements; merge only after review and CI.

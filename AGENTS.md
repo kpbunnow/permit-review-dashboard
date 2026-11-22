@@ -39,7 +39,7 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (pip install pyflakes)
+python -m pyflakes serve_dashboard.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
@@ -60,7 +60,7 @@ python tools/make_release.py                     # -> dist/PermitDashboard_v<VER
 ```
 
 There is no runtime `package.json` or `requirements.txt` on purpose.
-Browser regressions use development-only Playwright in `.browser-tools/`;
+Browser regressions use development-only Playwright in `tools/browser/` (locked manifest);
 see README. Run `node tools/browser_smoke.cjs` after DOM or event changes,
 with the documented NODE_PATH and browser installation. No bundler or npm
 build step may be added to the staff runtime.

@@ -1,0 +1,9 @@
+{
+  "name": "permit-dashboard-browser-checks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Development-only synthetic browser checks; never shipped to staff",
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

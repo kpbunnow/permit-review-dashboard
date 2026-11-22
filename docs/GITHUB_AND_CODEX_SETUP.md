@@ -57,7 +57,7 @@ Environment settings that matter:
 
 - **Setup script:**
   ```bash
-  pip install pyflakes
+  python -m pip install --require-hashes --only-binary=:all: -r tools/requirements-dev.txt
   ```
   Python 3 and Node are normally present in the default image. Nothing
   else is needed for unit checks — the runtime is standard-library only.
