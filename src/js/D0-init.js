@@ -63,6 +63,7 @@ function init(){
   // Wire all delegated record/reviewer handlers exactly once.
   wireRecordHandlers();
   wireDrawer();
+  wireDataHealth();
 
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.
@@ -370,20 +371,54 @@ function healthIdList(ids){
   return " (" + shown + (more > 0 ? ", +" + more + " more" : "") + ")";
 }
 
-function updateDataHealth(data){
-  var counts = healthCounts(data.permits);
-  var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
-  var suppressed = counts.suppressed;
-  // When and where each report came from is on its badge (renderReportStatus);
-  // this line is only about the data's quality.
-  var notes = [];
-  if (data.skipped) notes.push(data.skipped + (data.skipped === 1 ? " row" : " rows") + " skipped: missing permit number");
+// The data-quality notes: a one-line summary that stays visible, and the full
+// notes (with permit numbers) behind it. Staff open them when they need to
+// find a permit; the rest of the time a paragraph of them pushed the list
+// down by two or three lines. Pure; text only (the caller escapes nothing
+// because it writes text, never HTML).
+function healthNotes(counts, skipped){
   function permits(n){ return n + (n === 1 ? " permit" : " permits"); }
-  if (unknown) notes.push(permits(unknown) + " with " + (unknown === 1 ? "an unrecognized status" : "unrecognized statuses") + " (Other)" + healthIdList(counts.unknownIds));
-  if (noStatus) notes.push(permits(noStatus) + " with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
-  if (inactive) notes.push(inactive + " inactive-only " + (inactive === 1 ? "permit" : "permits") + " excluded from active views" + healthIdList(counts.inactiveIds));
-  if (suppressed) notes.push(suppressed + " zoning-type " + (suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
-  document.getElementById("dataHealth").textContent = notes.join(" \u00b7 ");
+  var items = [], parts = [];
+  if (skipped) {
+    items.push(skipped + (skipped === 1 ? " row" : " rows") + " skipped: missing permit number");
+    parts.push(skipped + (skipped === 1 ? " row" : " rows") + " skipped");
+  }
+  if (counts.unknown) {
+    items.push(permits(counts.unknown) + " with " + (counts.unknown === 1 ? "an unrecognized status" : "unrecognized statuses") + " (Other)" + healthIdList(counts.unknownIds));
+    parts.push(counts.unknown + (counts.unknown === 1 ? " unrecognized status" : " unrecognized statuses"));
+  }
+  if (counts.noStatus) items.push(permits(counts.noStatus) + " with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
+  if (counts.inactive) items.push(counts.inactive + " inactive-only " + (counts.inactive === 1 ? "permit" : "permits") + " excluded from active views" + healthIdList(counts.inactiveIds));
+  if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
+  var excluded = counts.noStatus + counts.inactive + counts.suppressed;
+  if (excluded) parts.push(excluded + " not shown in any view");
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items};
+}
+
+var HEALTH_OPEN_KEY = "permit-dash-health-open";
+function updateDataHealth(data){
+  // When and where each report came from is on its badge (renderReportStatus);
+  // these notes are only about the data's quality.
+  var notes = healthNotes(healthCounts(data.permits), data.skipped);
+  var box = document.getElementById("dataHealthBox");
+  box.classList.toggle("hidden", !notes.items.length);
+  document.getElementById("dataHealthSummary").textContent = notes.summary;
+  var list = document.getElementById("dataHealth");
+  list.textContent = "";
+  notes.items.forEach(function(text){
+    var li = document.createElement("li");
+    li.textContent = text;
+    list.appendChild(li);
+  });
+}
+
+// Open or closed is remembered in this browser, like the density choice.
+function wireDataHealth(){
+  var box = document.getElementById("dataHealthBox");
+  try { box.open = localStorage.getItem(HEALTH_OPEN_KEY) === "1"; } catch (e) { /* storage blocked: start closed */ }
+  box.addEventListener("toggle", function(){
+    try { localStorage.setItem(HEALTH_OPEN_KEY, box.open ? "1" : "0"); } catch (e) { /* not remembered */ }
+  });
 }
 
 var _refreshHadFocus = false;

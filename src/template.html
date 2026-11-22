@@ -149,18 +149,25 @@
 </div>
 
 <main id="main-content">
-  <div id="reportBadges" class="src-badges" role="group" aria-label="Report status"></div>
+  <!-- One line above the list: report freshness, data notes (summary only
+       until opened) and the permit count, so the permits start higher. -->
+  <div class="status-strip">
+    <div id="reportBadges" class="src-badges" role="group" aria-label="Report status"></div>
+    <details id="dataHealthBox" class="health hidden">
+      <summary><span id="dataHealthSummary" role="status"></span> <span class="health-more">Details</span></summary>
+      <ul id="dataHealth" class="health-list"></ul>
+    </details>
+    <div class="searchrow">
+      <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>
+  </div>
   <div id="sourceBanner" class="src-banner hidden" role="status" tabindex="-1"></div>
-  <p id="dataHealth" class="meta" role="status"></p>
   <p id="loadNotice" class="load-notice hidden" role="status"></p>
   <details id="loadFailure" class="hidden">
     <summary>Load error and recovery</summary>
     <pre id="loadFailureText"></pre>
     <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
   </details>
-  <div class="searchrow">
-    <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
-  </div>
   <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals. Headline totals count permits once; reviewer rows count individual review tasks.</p>
   <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
   <div id="emptyState" class="empty-state hidden" role="status">
