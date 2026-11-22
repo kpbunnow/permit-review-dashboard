@@ -387,3 +387,16 @@ test("drawer: every open review with its stage, clock and limit; text escaped; o
   assert.match(html, /name="tmpl-BLDRES-2026-90001-drawer"/);   // not the row panel's radio group
   assert.match(html, /class="emailsel"/);
 });
+
+test("data notes: a short summary, with the permit numbers only in the full notes", () => {
+  const none = D.healthNotes({ unknown: 0, noStatus: 0, inactive: 0, suppressed: 0 }, 0);
+  assert.equal(none.summary, "");
+  assert.equal(none.items.length, 0);
+  const n = D.healthNotes({ unknown: 1, unknownIds: ["X-1"], noStatus: 0, noStatusIds: [],
+    inactive: 2, inactiveIds: ["X-2", "X-3"], suppressed: 1, suppressedIds: ["ZON-1"] }, 1);
+  assert.equal(n.summary, "Data notes: 1 row skipped \u00b7 1 unrecognized status \u00b7 3 not shown in any view");
+  assert.doesNotMatch(n.summary, /X-1/);
+  assert.equal(n.items.length, 4);
+  assert.match(n.items[1], /1 permit with an unrecognized status \(Other\) \(X-1\)/);
+  assert.match(n.items[2], /2 inactive-only permits excluded from active views \(X-2, X-3\)/);
+});

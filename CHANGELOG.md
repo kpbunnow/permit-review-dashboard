@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.44
+
+- **More permits above the fold.** The data-quality notes (rows skipped,
+  unrecognized statuses, permits not shown in any view, with their permit
+  numbers) are now one summary line, "Data notes: 1 row skipped ·
+  1 unrecognized status · 1 not shown in any view", with **Details** to open
+  the full list. Whether it is open is remembered in this browser.
+- The report badges, the data notes and "N of M permits shown" now share
+  one line above the list. The first permit starts about 90px higher on a
+  desktop screen (401px to 307px at 1440 x 900; 521px to 436px at
+  1024 x 768) and about 40px higher on a phone.
+
 ## 5.43
 
 - Fix drawer mode, backdrop, background scroll locking and keyboard focus when resizing across the phone breakpoint, including recovery dialogs.

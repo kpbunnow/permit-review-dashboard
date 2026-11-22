@@ -174,7 +174,7 @@ async function main() {
     });
     await scenario("failed refresh keeps data, successful retry clears stale notice", async p => {
       await p.goto(origin); await count(p, 4);
-      assert.match(await p.locator('#dataHealth').innerText(), /1 row skipped/);
+      assert.match(await p.locator('#dataHealth').textContent(), /1 row skipped/);
       await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'Synthetic network failure'}));
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
@@ -204,9 +204,26 @@ async function main() {
       const data = '<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="TEST-UNKNOWN" PlanReview_STATUS="Synthetic unknown"/><Details RECORD_ID="ZON-TEST-INACTIVE" ZoningReview_STATUS="Withdrawn"/></Report>';
       await p.locator('#fileInput').setInputFiles({name:'quality.xml',mimeType:'application/xml',buffer:Buffer.from(data)});
       await count(p, 1);
-      const health = await p.locator('#dataHealth').innerText();
+      const health = await p.locator('#dataHealth').textContent();
       assert.match(health, /unrecognized status/); assert.match(health, /inactive-only/);
       await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 0);
+    });
+
+    await scenario("data notes start as one summary line, open on request, and stay as left", async p => {
+      await p.goto(origin); await count(p, 4);
+      const box = p.locator('#dataHealthBox');
+      assert.equal(await box.evaluate(el => el.open), false);
+      assert.match(await p.locator('#dataHealthSummary').innerText(), /^Data notes: 1 row skipped/);
+      assert.equal(await p.locator('#dataHealth').isVisible(), false);          // the long notes are tucked away
+      const height = await box.evaluate(el => el.getBoundingClientRect().height);
+      assert.ok(height < 40, "summary is one line: " + height);
+      await box.locator('summary').focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#dataHealth').isVisible(), true);
+      assert.match(await p.locator('#dataHealth li').first().innerText(), /1 row skipped: missing permit number/);
+      // The browser fires "toggle" a moment after the click; the choice is saved then.
+      await p.waitForFunction(() => localStorage.getItem('permit-dash-health-open') === '1');
+      await p.reload(); await count(p, 4);
+      assert.equal(await p.locator('#dataHealthBox').evaluate(el => el.open), true);   // remembered
     });
 
     await scenario("render failure restores the previous successful view", async p => {
@@ -357,7 +374,7 @@ async function main() {
         '<Details RECORD_ID="H-3" PlanReview_STATUS="Withdrawn" /></D></Report>';
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:mixed}));
       await p.goto(origin); await count(p, 1);
-      const health = await p.locator('#dataHealth').innerText();
+      const health = await p.locator('#dataHealth').textContent();
       assert.match(health, /1 permit with no review status in the report excluded/);
       assert.match(health, /1 inactive-only permit excluded from active views \(H-3\)/);
       assert.match(health, /no review status in the report excluded from active views \(H-2\)/);
@@ -426,7 +443,7 @@ async function main() {
       await p.locator('#clear').click(); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // Header line names what was set aside.
-      const health = await p.locator('#dataHealth').innerText();
+      const health = await p.locator('#dataHealth').textContent();
       assert.match(health, /1 inactive-only permit excluded from active views \(BLDRPR-2026-90004\)/);
       assert.match(health, /unrecognized status/);
     });
@@ -550,7 +567,7 @@ async function main() {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
       assert.match(await p.locator('#sourceBanner').innerText(), /Historic report could not be loaded \(HTTP 404\)/);
       assert.match(await p.locator('#emptyStateText').innerText(), /no permits until the Historic report loads/);
-      assert.doesNotMatch(await p.locator('#dataHealth').innerText(), /Historic/);   // said once, not twice
+      assert.doesNotMatch(await p.locator('#dataHealth').textContent(), /Historic/);   // said once, not twice
       await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
     });
 
