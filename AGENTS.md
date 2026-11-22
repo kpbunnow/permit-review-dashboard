@@ -184,6 +184,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
 | Email (mailto / Outlook web) | `buildComposeUrl`, `sendSelectedEmails`, `CONFIG.EMAIL_*` |
 | Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderContactPanel` |
+| Permit detail drawer | `75-drawer.js` — `drawerHtml` (pure), `openDrawer`, `closeDrawer`; its actions reuse `recordClick` (`A0-event-wiring.js`) |
 | Filters / saved filters | `80-filtering.js` — `apply`, `currentFilterSnapshot`, `applySavedFilters` |
 | Metrics panel | `90-metrics.js` — `collectMetrics` (reads the page), `metricsHtml` (pure), `renderMetrics` (DOM wrapper), `renderDrill` |
 | Event wiring, theme, status overlay | `A0-event-wiring.js`, `B0-theme.js`, `C0-status-overlay.js` |

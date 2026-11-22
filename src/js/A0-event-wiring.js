@@ -101,138 +101,143 @@ function flashCopied(btn, originalHTML){
 // wireRecordHandlers() so it survives reviewer-list rebuilds without
 // re-attaching listeners.
 
+// Clicks on a permit's controls, in a list row or in the detail drawer
+// (75-drawer.js). Both carry data-record-id on an ancestor, which is how
+// every action here finds its permit.
+function recordClick(ev){
+  var t = ev.target;
+
+  // Permit ID link: copy the number as it opens.
+  // The Accela record link is session-sensitive and sometimes lands on
+  // "Access is denied (capTabSummary 8395R)". Putting the permit number
+  // on the clipboard at click time means the recovery is always a single
+  // paste into Accela's search box - no going back to the dashboard.
+  var pidLink = t.closest("a.pid");
+  if (pidLink) {
+    var recEl0 = pidLink.closest("[data-record-id]");
+    if (recEl0) syncCopy(recEl0.getAttribute("data-record-id") || "");
+    // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
+    // leave those to the browser.
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+    ev.preventDefault();
+    openAccela(pidLink.getAttribute("href"));
+    return;
+  }
+
+  // Permit ID hover-menu "Copy Permit Number"
+  // Use closest() so clicking text inside the button still matches
+  var pidCopyBtn = t.closest(".pid-copy");
+  if (pidCopyBtn) {
+    ev.preventDefault();
+    var recEl = pidCopyBtn.closest("[data-record-id]");
+    syncCopy(recEl.getAttribute("data-record-id") || "");
+    // Guard against rapid re-clicks capturing "Copied!" as the label.
+    if (!pidCopyBtn.dataset.label) {
+      pidCopyBtn.dataset.label = pidCopyBtn.textContent;
+    }
+    pidCopyBtn.textContent = "Copied!";
+    pidCopyBtn.style.color = "var(--success)";
+    clearTimeout(pidCopyBtn._t);
+    pidCopyBtn._t = setTimeout(function(){
+      pidCopyBtn.textContent = pidCopyBtn.dataset.label;
+      pidCopyBtn.style.color = "";
+    }, 800);
+    return;
+  }
+  // Address / Balance click-to-copy
+  var addrBtn = t.closest(".addr");
+  var balBtn = !addrBtn ? t.closest(".balance") : null;
+  var copyBtn = addrBtn || balBtn;
+  if (copyBtn) {
+    // Read the value from the attribute, not from the button's text:
+    // flashCopied swaps that text to "Copied!" for 800ms, so a quick
+    // second click used to put the acknowledgement on the clipboard.
+    var copyText = copyBtn.getAttribute("data-copy");
+    if (copyText === null) copyText = copyBtn.textContent;
+    if (!copyText) return;
+    syncCopy(copyText);
+    flashCopied(copyBtn, esc(copyText));
+    return;
+  }
+  // Age chip — toggles sort direction
+  var ageBtn = t.closest("button.age");
+  if (ageBtn) {
+    ev.preventDefault();
+    STATE.ageDir = -STATE.ageDir;
+    sortByAge();
+    return;
+  }
+  // Phone copy
+  var phoneBtn = t.closest("button.cp");
+  if (phoneBtn) {
+    var dial = phoneBtn.getAttribute("data-dial") || "";
+    if (!dial) return;
+    syncCopy(dial);
+    if (!phoneBtn.dataset.label) {
+      phoneBtn.dataset.label = phoneBtn.textContent;
+    }
+    phoneBtn.textContent = "Copied " + dial;
+    phoneBtn.classList.add("copied");
+    clearTimeout(phoneBtn._t);
+    phoneBtn._t = setTimeout(function(){
+      phoneBtn.textContent = phoneBtn.dataset.label;
+      phoneBtn.classList.remove("copied");
+      var term = document.getElementById("q").value.trim().toLowerCase();
+      if (term) applyHighlight(term);
+    }, 1200);
+    return;
+  }
+  // Contact bubble toggle
+  var cBtn = t.closest(".cbtn");
+  if (cBtn) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    var panel = cBtn.parentNode.querySelector(".cpanel");
+    hydrateContactPanel(panel);
+    var open = panel.classList.toggle("hidden") === false;
+    cBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      applyHighlight(document.getElementById("q").value.trim().toLowerCase());
+      var first = panel.querySelector("button, a[href], input:not(:disabled)");
+      if (first) first.focus();
+    }
+    return;
+  }
+  // "Zoning Details" / "Building Details" - opens the other review
+  // beneath this one. The label doesn't change on expand; the caret
+  // rotating is enough, and swapping Show/Hide made the row jump.
+  var altBtn = t.closest(".alt-toggle");
+  if (altBtn) {
+    var rec = altBtn.closest(".rec");
+    var alt = rec.querySelector(".track.is-alt");
+    if (!alt) return;
+    var nowShown = alt.classList.toggle("hidden") === false;
+    altBtn.setAttribute("aria-expanded", nowShown ? "true" : "false");
+    return;
+  }
+  // Email template toggle
+  var tmplBtn = t.closest(".tmpl-toggle");
+  if (tmplBtn) {
+    var body = tmplBtn.parentNode.querySelector(".tmpl-body");
+    var openT = body.classList.toggle("open");
+    tmplBtn.setAttribute("aria-expanded", openT ? "true" : "false");
+    return;
+  }
+  // "Generate Template" — opens mailto with chosen template
+  var emailBtn = t.closest(".emailsel");
+  if (emailBtn) {
+    sendSelectedEmails(emailBtn);
+    return;
+  }
+}
+
 // Wired ONCE from init(). All record interactions are delegated from #list
 // (or document), so they keep working after every innerHTML rebuild without
 // ever stacking up duplicate listeners.
 function wireRecordHandlers(){
   var list = document.getElementById("list");
 
-  list.addEventListener("click", function(ev){
-    var t = ev.target;
-
-    // Permit ID link: copy the number as it opens.
-    // The Accela record link is session-sensitive and sometimes lands on
-    // "Access is denied (capTabSummary 8395R)". Putting the permit number
-    // on the clipboard at click time means the recovery is always a single
-    // paste into Accela's search box - no going back to the dashboard.
-    var pidLink = t.closest("a.pid");
-    if (pidLink) {
-      var recEl0 = pidLink.closest(".rec");
-      if (recEl0) syncCopy(recEl0.getAttribute("data-record-id") || "");
-      // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
-      // leave those to the browser.
-      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
-      ev.preventDefault();
-      openAccela(pidLink.getAttribute("href"));
-      return;
-    }
-
-    // Permit ID hover-menu "Copy Permit Number"
-    // Use closest() so clicking text inside the button still matches
-    var pidCopyBtn = t.closest(".pid-copy");
-    if (pidCopyBtn) {
-      ev.preventDefault();
-      var recEl = pidCopyBtn.closest(".rec");
-      syncCopy(recEl.getAttribute("data-record-id") || "");
-      // Guard against rapid re-clicks capturing "Copied!" as the label.
-      if (!pidCopyBtn.dataset.label) {
-        pidCopyBtn.dataset.label = pidCopyBtn.textContent;
-      }
-      pidCopyBtn.textContent = "Copied!";
-      pidCopyBtn.style.color = "var(--success)";
-      clearTimeout(pidCopyBtn._t);
-      pidCopyBtn._t = setTimeout(function(){
-        pidCopyBtn.textContent = pidCopyBtn.dataset.label;
-        pidCopyBtn.style.color = "";
-      }, 800);
-      return;
-    }
-    // Address / Balance click-to-copy
-    var addrBtn = t.closest(".addr");
-    var balBtn = !addrBtn ? t.closest(".balance") : null;
-    var copyBtn = addrBtn || balBtn;
-    if (copyBtn) {
-      // Read the value from the attribute, not from the button's text:
-      // flashCopied swaps that text to "Copied!" for 800ms, so a quick
-      // second click used to put the acknowledgement on the clipboard.
-      var copyText = copyBtn.getAttribute("data-copy");
-      if (copyText === null) copyText = copyBtn.textContent;
-      if (!copyText) return;
-      syncCopy(copyText);
-      flashCopied(copyBtn, esc(copyText));
-      return;
-    }
-    // Age chip — toggles sort direction
-    var ageBtn = t.closest(".age");
-    if (ageBtn) {
-      ev.preventDefault();
-      STATE.ageDir = -STATE.ageDir;
-      sortByAge();
-      return;
-    }
-    // Phone copy
-    var phoneBtn = t.closest("button.cp");
-    if (phoneBtn) {
-      var dial = phoneBtn.getAttribute("data-dial") || "";
-      if (!dial) return;
-      syncCopy(dial);
-      if (!phoneBtn.dataset.label) {
-        phoneBtn.dataset.label = phoneBtn.textContent;
-      }
-      phoneBtn.textContent = "Copied " + dial;
-      phoneBtn.classList.add("copied");
-      clearTimeout(phoneBtn._t);
-      phoneBtn._t = setTimeout(function(){
-        phoneBtn.textContent = phoneBtn.dataset.label;
-        phoneBtn.classList.remove("copied");
-        var term = document.getElementById("q").value.trim().toLowerCase();
-        if (term) applyHighlight(term);
-      }, 1200);
-      return;
-    }
-    // Contact bubble toggle
-    var cBtn = t.closest(".cbtn");
-    if (cBtn) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      var panel = cBtn.parentNode.querySelector(".cpanel");
-      hydrateContactPanel(panel);
-      var open = panel.classList.toggle("hidden") === false;
-      cBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) {
-        applyHighlight(document.getElementById("q").value.trim().toLowerCase());
-        var first = panel.querySelector("button, a[href], input:not(:disabled)");
-        if (first) first.focus();
-      }
-      return;
-    }
-    // "Zoning Details" / "Building Details" - opens the other review
-    // beneath this one. The label doesn't change on expand; the caret
-    // rotating is enough, and swapping Show/Hide made the row jump.
-    var altBtn = t.closest(".alt-toggle");
-    if (altBtn) {
-      var rec = altBtn.closest(".rec");
-      var alt = rec.querySelector(".track.is-alt");
-      if (!alt) return;
-      var nowShown = alt.classList.toggle("hidden") === false;
-      altBtn.setAttribute("aria-expanded", nowShown ? "true" : "false");
-      return;
-    }
-    // Email template toggle
-    var tmplBtn = t.closest(".tmpl-toggle");
-    if (tmplBtn) {
-      var body = tmplBtn.parentNode.querySelector(".tmpl-body");
-      var openT = body.classList.toggle("open");
-      tmplBtn.setAttribute("aria-expanded", openT ? "true" : "false");
-      return;
-    }
-    // "Generate Template" — opens mailto with chosen template
-    var emailBtn = t.closest(".emailsel");
-    if (emailBtn) {
-      sendSelectedEmails(emailBtn);
-      return;
-    }
-  });
+  list.addEventListener("click", recordClick);
 
   list.addEventListener("keydown", function(ev){
     if (ev.key !== "Escape") return;
@@ -266,7 +271,7 @@ function wireRecordHandlers(){
   // This prevents stale open panels from overlaying other records' buttons.
   document.addEventListener("click", function(ev){
     if (ev.target.closest(".cbubble")) return;
-    document.querySelectorAll(".cpanel:not(.hidden)").forEach(function(panel){
+    document.querySelectorAll(".cbubble > .cpanel:not(.hidden)").forEach(function(panel){
       panel.classList.add("hidden");
       var btn = panel.parentNode.querySelector(".cbtn");
       if (btn) btn.setAttribute("aria-expanded", "false");
@@ -421,7 +426,7 @@ function sendSelectedEmails(btn){
           "(If a box is ticked, the address on file may be incomplete.)");
     return;
   }
-  var rec = btn.closest(".rec");
+  var rec = btn.closest("[data-record-id]");
   var recordId = rec.getAttribute("data-record-id") || "";
   // Find permit object
   var p = null;

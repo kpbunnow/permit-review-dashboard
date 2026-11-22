@@ -62,6 +62,7 @@ function init(){
 
   // Wire all delegated record/reviewer handlers exactly once.
   wireRecordHandlers();
+  wireDrawer();
 
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.

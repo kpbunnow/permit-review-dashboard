@@ -1,5 +1,31 @@
 # Changelog
 
+## 5.41
+
+Display, part 4: a detail drawer for each permit.
+
+- **Full details** on every row opens everything about that permit in one
+  panel: every open review in every department (the selected view's
+  first), each with its stage and whose turn it is, status, reviewer,
+  status date, an "Overdue · 24 business days" style age, which date
+  starts its clock and the limit that applies, and comments; the permit's
+  intake date, balance, districts; Open in Accela, Copy Permit Number,
+  Copy address; and the contacts with the email templates for the
+  selected view, exactly as in the row's Contact panel.
+- **On a wide screen** the panel sits beside the list, which makes room for
+  it, so nothing is covered and the list stays usable: another row's Full
+  details switches the panel to that permit. **On a narrow screen** (under
+  900 pixels) it covers the page; the rest of the page is set aside until
+  it closes.
+- **Keyboard:** Enter on Full details opens it with focus on its title;
+  Escape or the close button closes it and returns focus to the button
+  that opened it. On a narrow screen Tab stays inside the panel.
+- The panel is built only when opened and is rebuilt if the data refreshes
+  while it is open.
+- Fixed: a row whose right-hand chips needed most of the width (several
+  district badges in a narrow window) could squeeze the address to one
+  letter per line; the chips now wrap instead.
+
 ## 5.40
 
 Display, part 3: how fresh each report is.
