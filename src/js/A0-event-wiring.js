@@ -296,6 +296,16 @@ function wireRecordHandlers(){
     removeFilter(null);
     document.getElementById("q").focus();
   });
+  // The report banner's recovery actions (see renderReportStatus).
+  document.getElementById("sourceBanner").addEventListener("click", function(ev){
+    var btn = ev.target.closest("[data-act]");
+    if (!btn || btn.disabled) return;
+    var act = btn.getAttribute("data-act");
+    var provider = REPORT_SOURCES[this.getAttribute("data-report")] || REPORT_SOURCES.main;
+    if (act === "retry") loadData();
+    else if (act === "file") document.getElementById("fileInput").click();
+    else if (act === "help") showStatusError(provider.error || _lastLoadError || new Error(provider.label + " report is unavailable."), true);
+  });
   document.getElementById("histGroupList").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-hgrp")) apply();
   });

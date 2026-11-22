@@ -7,6 +7,17 @@ function showStatusError(err, forceOverlay){
   var stage = (err && err.stage) || "fetch";
   var titles = { fetch: "Could not download the report", parse: "Could not read the report data",
     file: "Could not read the selected file", render: "Could not display the report" };
+  if (_lastGoodData && !forceOverlay && err && err.report) {
+    // One report failed but data is on screen: its badge and (in the views
+    // that read it) the banner say so, with Retry and file recovery. A second,
+    // page-wide notice here repeated it - and for a Historic failure, put
+    // the Building Code view under a warning that did not concern it.
+    hideStatusOverlay();
+    document.getElementById("loadNotice").classList.add("hidden");
+    document.getElementById("loadFailure").classList.add("hidden");
+    updateSupportSummary();
+    return;
+  }
   if (_lastGoodData && !forceOverlay) {
     hideStatusOverlay();
     document.getElementById("loadNotice").textContent =
@@ -41,9 +52,11 @@ function showStatusError(err, forceOverlay){
 
 function showStatusLoading(customMsg){
   if (_lastGoodData) {
+    // A refresh shows on each report's badge ("Refreshing..."); only a file
+    // being read, which has no badge yet, needs a notice of its own.
     hideStatusOverlay();
-    document.getElementById("loadNotice").textContent = "Refreshing report data; showing the last successful load until it is ready.";
-    document.getElementById("loadNotice").classList.remove("hidden");
+    document.getElementById("loadNotice").textContent = customMsg || "";
+    document.getElementById("loadNotice").classList.toggle("hidden", !customMsg);
     return;
   }
   var overlay = document.getElementById("statusOverlay");

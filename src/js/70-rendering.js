@@ -53,10 +53,6 @@ function renderAll(data){
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 
-  var fileSources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; })
-    .filter(function(r){ return r.at && r.source === "file" && r.filename; });
-  if (fileSources.length) setDataSourceNote("Loaded from file: " + fileSources.map(function(r){ return r.filename; }).join(", "));
-
   var savedFilters = captureFilterState();
   buildSummaryCards();
   buildReviewerOptions();

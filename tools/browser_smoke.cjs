@@ -101,7 +101,7 @@ async function main() {
       await p.goto(origin); await count(p, 4);
       await p.locator('#fileInput').setInputFiles({name:'daily.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
       await count(p, 4);
-      assert.match(await p.locator('#genTimeMeta').innerText(), /daily.xml/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /daily.xml/);
       const before = await p.locator('.rec:not(.hidden) .age').first().innerText();
       const timestamp = await p.locator('#genTimeMeta').innerText();
       let requests = 0;
@@ -155,7 +155,7 @@ async function main() {
       await p.goto(origin); await p.waitForSelector('#manualLoad:not(.hidden)');
       await p.locator('#fileInput').setInputFiles({name:'synthetic.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
       await count(p, 4);
-      assert.match(await p.locator('#genTimeMeta').innerText(), /synthetic.xml/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /synthetic.xml/);
     });
 
     await scenario("a manually loaded file supersedes a pending network response", async p => {
@@ -169,23 +169,26 @@ async function main() {
       const completed = p.waitForResponse('**/ssrs.xml');
       await route.fulfill({contentType:'application/xml',body:xml}); await completed;
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      assert.match(await p.locator('#genTimeMeta').innerText(), /chosen.xml/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /chosen.xml/);
       await count(p, 1);
     });
     await scenario("failed refresh keeps data, successful retry clears stale notice", async p => {
       await p.goto(origin); await count(p, 4);
-      assert.match(await p.locator('#dataHealth').innerText(), /1 rows skipped/);
+      assert.match(await p.locator('#dataHealth').innerText(), /1 row skipped/);
       await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'Synthetic network failure'}));
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
-      assert.match(await p.locator('#loadNotice').innerText(), /stale/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Active workflow report could not be refreshed \(HTTP 503\)\. Showing the copy loaded/);
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'stale');
+      assert.equal(await p.locator('#loadNotice').isVisible(), false);           // one notice, not two
       assert.equal(await p.locator('#refreshBtn').evaluate(el => el === document.activeElement), true);
       assert.equal(await p.locator('#statusOverlay').isVisible(), false);
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:xml}));
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      assert.equal(await p.locator('#loadNotice').isVisible(), false);
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
     });
 
     await scenario("empty report, wrong schema, and data quality notices", async p => {
@@ -197,7 +200,7 @@ async function main() {
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:'<Report xmlns="WrongReport"/>'}));
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      assert.match(await p.locator('#loadNotice').innerText(), /Could not read/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /could not be refreshed/);
       const data = '<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="TEST-UNKNOWN" PlanReview_STATUS="Synthetic unknown"/><Details RECORD_ID="ZON-TEST-INACTIVE" ZoningReview_STATUS="Withdrawn"/></Report>';
       await p.locator('#fileInput').setInputFiles({name:'quality.xml',mimeType:'application/xml',buffer:Buffer.from(data)});
       await count(p, 1);
@@ -256,8 +259,7 @@ async function main() {
       await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'Synthetic failure'}));
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      await p.locator('#loadFailure summary').click();
-      await p.locator('#openRecoveryBtn').click();
+      await p.locator('#sourceBanner [data-act=help]').click();
       assert.equal(await p.locator('main').evaluate(el => el.inert), true);
       for (let i = 0; i < 15; i++) {
         await p.keyboard.press('Tab');
@@ -265,12 +267,14 @@ async function main() {
       }
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#statusOverlay').isVisible(), false);
-      assert.equal(await p.locator('#openRecoveryBtn').evaluate(el => el === document.activeElement), true);
-      await p.locator('#openRecoveryBtn').click();
+      assert.equal(await p.locator('#sourceBanner [data-act=help]').evaluate(el => el === document.activeElement), true);
+      await p.locator('#sourceBanner [data-act=help]').click();
       await p.locator('#fileInput').setInputFiles({name:'recovered.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
       await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      assert.equal(await p.locator('#q').evaluate(el => el === document.activeElement), true);
+      // Focus lands on the banner that now names the downloaded copy, not on <body>.
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'sourceBanner');
+      assert.match(await p.locator('#sourceBanner').innerText(), /recovered\.xml/);
     });
 
     await scenario("parse recovery help diagnoses report content instead of the network", async p => {
@@ -496,22 +500,26 @@ async function main() {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       historicUp = false;
       await p.locator('#refreshBtn').click();
-      await p.waitForFunction(() => /could not be refreshed/.test(document.getElementById("dataHealth").textContent));
+      await p.waitForFunction(() => /could not be refreshed/.test(document.getElementById("sourceBanner").textContent));
       await count(p, 8);                                     // still there
-      assert.match(await p.locator('#dataHealth').innerText(), /could not be refreshed \(HTTP 500\); the Historic view is showing the copy loaded at/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Historic report could not be refreshed \(HTTP 500\)\. Showing the copy loaded/);
       historicUp = true;
       await p.locator('#refreshBtn').click();
-      await p.waitForFunction(() => !/could not be refreshed/.test(document.getElementById("dataHealth").textContent));
+      await p.waitForFunction(() => document.getElementById("sourceBanner").classList.contains("hidden"));
       await count(p, 8);
     });
 
     await scenario("Historic view: when its report fails, the other three keep working and it says why", async p => {
       // (the default route already answers 404)
       await p.goto(origin); await count(p, 4);
-      const health = await p.locator('#dataHealth').innerText();
-      assert.match(health, /The Historic report could not be loaded \(HTTP 404\)/);
+      // Working views carry no warning; the Historic badge and button do.
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      assert.match(await p.locator('.src-badge[data-report=historic]').getAttribute('title'), /Unavailable\. HTTP 404/);
+      assert.equal(await p.locator('input[name=rt][value=hist]').locator('..').evaluate(el => el.classList.contains('src-warn')), true);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
-      assert.match(await p.locator('#emptyStateText').innerText(), /Historic report is unavailable/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Historic report could not be loaded \(HTTP 404\)/);
+      assert.match(await p.locator('#emptyStateText').innerText(), /no permits until the Historic report loads/);
+      assert.doesNotMatch(await p.locator('#dataHealth').innerText(), /Historic/);   // said once, not twice
       await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
     });
 
@@ -519,7 +527,7 @@ async function main() {
       const moved = historicXml.replace(/cell0=/g, "cellX=").replace(/cell1=/g, "cell0=").replace(/cellX=/g, "cell1=");
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:moved}));
       await p.goto(origin); await count(p, 4);
-      assert.match(await p.locator('#dataHealth').innerText(), /different layout/);
+      assert.match(await p.locator('.src-badge[data-report=historic]').getAttribute('title'), /different layout/);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
     });
 
@@ -669,7 +677,7 @@ async function main() {
       await held.fulfill({status:503,body:'synthetic outage'});
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.equal(await panel.evaluate(el => el.isConnected && !el.classList.contains('hidden')), true);
-      assert.match(await p.locator('#dataHealth').innerText(), /Historic report could not be loaded/);
+      assert.equal(await p.locator('.src-badge[data-report=historic]').getAttribute('data-state'), 'unavailable');
     });
     await scenario("Historic remains usable when the main report fails", async p => {
       await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'synthetic main outage'}));
@@ -677,7 +685,12 @@ async function main() {
       await p.goto(origin); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('#statusOverlay').isVisible(), false);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
-      assert.match(await p.locator('#viewReportStatus').innerText(), /report server/);
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=historic]').getAttribute('data-state'), 'current');
+      // The main report's failure is not hidden behind the working Historic one.
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'unavailable');
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      assert.match(await p.locator('#sourceBanner').innerText(), /Active workflow report could not be loaded \(HTTP 503\)/);
     });
     await scenario("both downloaded reports can recover an offline dashboard", async p => {
       await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'synthetic offline'}));
@@ -688,7 +701,34 @@ async function main() {
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
-      assert.match(await p.locator('#viewReportStatus').innerText(), /downloaded file/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /downloaded copy of the Historic report \(historic\.xml\)/);
+    });
+
+    await scenario("report freshness: refreshing, current and not refreshed recently, per report", async p => {
+      await p.clock.install({time:new Date('2026-11-20T14:00:00Z')});
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
+      assert.match(await p.locator('.src-badge[data-report=main]').innerText(), /Active workflow\s+Current \u00b7 \d+:\d\d [AP]M/);
+      assert.equal(await p.locator('.src-badge.is-view').getAttribute('data-report'), 'main');
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      // Left open all afternoon: both reports say so, and the banner offers Refresh.
+      await p.clock.setSystemTime(new Date('2026-11-20T19:00:00Z'));
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'old');
+      assert.match(await p.locator('.src-badge[data-report=main]').innerText(), /Loaded 5 hours ago/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /last loaded 5 hours ago/);
+      // While refreshing, the old copy stays and the badge says so; the banner's button is disabled.
+      let held, ready; const waiting = new Promise(resolve => { ready = resolve; });
+      await p.route('**/ssrs.xml', r => { held = r; ready(); });
+      await p.locator('#sourceBanner [data-act=retry]').click(); await waiting;
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'refreshing');
+      await count(p, 4);
+      await held.fulfill({contentType:'application/xml',body:fixture});
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
     });
 
     await scenario("a stalled supplemental request times out without blocking the main views", async p => {
@@ -697,7 +737,7 @@ async function main() {
       await p.route('**/historic.xml', () => {});
       await p.goto(origin); await count(p,4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      assert.match(await p.locator('#dataHealth').innerText(), /timed out/);
+      assert.match(await p.locator('.src-badge[data-report=historic]').getAttribute('title'), /timed out/);
       assert.equal(await p.locator('#statusOverlay').isVisible(),false);
     });
   } finally {

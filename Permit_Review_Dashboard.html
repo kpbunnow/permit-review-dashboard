@@ -168,6 +168,34 @@
     white-space:pre-wrap; word-break:break-word;
   }
   .load-notice { padding:12px; border-left:4px solid var(--alert-bd); background:var(--alert-bg); color:var(--alert-ink); }
+  /* Report freshness: one badge per report; the selected view's report is
+     outlined. State is carried by icon and words, never colour alone. */
+  .src-badges { display:flex; flex-wrap:wrap; gap:6px 8px; margin:0 0 8px; }
+  .src-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px;
+    font-size:12px; color:var(--muted); background:var(--panel); border:1px solid var(--line); }
+  .src-badge.is-view { border-color:var(--accent); color:var(--ink); }
+  .src-badge .src-name { font-weight:700; }
+  .src-badge .src-ic { font-weight:700; }
+  .src-badge.src-current .src-ic { color:var(--success); }
+  .src-badge.src-old, .src-badge.src-file { background:var(--warn-bg); border-color:var(--warn-bd); color:var(--warn-ink); }
+  .src-badge.src-stale, .src-badge.src-unavailable { background:var(--alert-bg); border-color:var(--alert-bd); color:var(--alert-ink); }
+  .src-badge.src-loading .src-ic, .src-badge.src-refreshing .src-ic { display:inline-block; animation:src-spin 1.2s linear infinite; }
+  @keyframes src-spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .src-badge .src-ic { animation:none !important; } }
+  .src-banner { display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 10px; padding:10px 12px; margin:0 0 10px;
+    border-left:4px solid var(--warn-bd); background:var(--warn-bg); color:var(--warn-ink); border-radius:4px; }
+  .src-banner.src-stale, .src-banner.src-unavailable { border-left-color:var(--alert-bd); background:var(--alert-bg); color:var(--alert-ink); }
+  .src-banner:focus { outline:2px solid var(--accent); outline-offset:2px; }
+  .src-banner .src-ic { font-weight:700; }
+  .src-banner .src-msg { flex:1 1 20em; min-width:0; }
+  .src-actions { display:flex; flex-wrap:wrap; gap:6px; }
+  .src-act { font:inherit; font-size:13px; font-weight:600; min-height:32px; padding:4px 12px; border-radius:6px;
+    border:1px solid currentColor; background:var(--panel); color:inherit; cursor:pointer; }
+  .src-act:disabled { opacity:.6; cursor:default; }
+  .src-details { flex:1 1 100%; font-size:12px; }
+  .src-details pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; max-height:12em; overflow:auto; }
+  .seg-opt.src-warn span::after { content:" \26a0"; color:var(--alert-ink); }
+  .seg-opt.src-warn input:checked + span::after { color:inherit; }
   #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
   #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
   #supportDetails { margin:24px 0; }
@@ -1178,8 +1206,9 @@
 </div>
 
 <main id="main-content">
+  <div id="reportBadges" class="src-badges" role="group" aria-label="Report status"></div>
+  <div id="sourceBanner" class="src-banner hidden" role="status" tabindex="-1"></div>
   <p id="dataHealth" class="meta" role="status"></p>
-  <p id="viewReportStatus" class="meta" role="status" aria-live="polite"></p>
   <p id="loadNotice" class="load-notice hidden" role="status"></p>
   <details id="loadFailure" class="hidden">
     <summary>Load error and recovery</summary>
@@ -1214,6 +1243,11 @@
 
 var CONFIG = {
   REPORT_TIMEOUT_MS: 160000,
+  // A report loaded from the report server longer ago than this is marked
+  // "Not refreshed recently": the dashboard is often left open all day (or
+  // overnight), and statuses change under it. Downloaded files are always
+  // marked, whatever their age, because they never update.
+  REPORT_OLD_AFTER_MINUTES: 240,
   // --- Where the data comes from ---
   //
   // PROXY_URL: the dashboard is served by serve_dashboard.py running on
@@ -3200,11 +3234,7 @@ function buildHistGroupOptions(){
   }).join("");
 }
 
-// Why the Historic view has nothing to show, or "" when it loaded. Used by
-// the header line and by the Historic tab's empty message, so the two always
-// say the same thing. The first line of an error is the short reason; the
-// rest is detail for the log.
-// The short form of a load error for the header line: its first line
+// The short form of a load error for a report's badge and banner: its first line
 // ("HTTP 500"), plus the report server's own explanation when the local
 // server passed one on (a line starting "Report server:"; see
 // report_server_reason in serve_dashboard.py). Without it, "HTTP 500" alone
@@ -3221,32 +3251,6 @@ function errorSummary(message){
   return lines[0];
 }
 
-function historicNotice(data){
-  var h = data && data.historic;
-  if (!h || h.ok) return "";
-  var reason = errorSummary(h.message);
-  if (h.stale) {
-    return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
-           "; the Historic view is showing the copy loaded at " +
-           (h.at ? h.at.toLocaleString() : "an earlier time") +
-           ". Click Refresh data to try again";
-  }
-  return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
-         ". Click Refresh data to try again";
-}
-
-// Why a view that depends on an extra report (REVIEW_TYPES `report`) is
-// empty, or "" when that report loaded (or a stale copy is being shown).
-function reportDownNotice(report){
-  var state = (STATE.reports || {})[report];
-  if (state) return state.loading && !state.at ? reportStatusText(report, state) :
-    state.ok || state.stale || state.loading ? "" : reportStatusText(report, state);
-  if (report === "historic") {
-    if (STATE.historic && STATE.historic.stale) return "";
-    return historicNotice({ historic: STATE.historic });
-  }
-  return "";
-}
 // Independent report providers. Snapshots are committed only for the current
 // load generation. Combining providers always starts from clean main records,
 // so supplemental fields can never mutate a cached main snapshot.
@@ -3352,7 +3356,7 @@ function loadReports(seq){
         if (seq !== _loadSeq) return;
         provider.snapshot = snapshot; provider.at = new Date(); provider.error = null;
         provider.source = "server"; provider.filename = "";
-      }, function(err){ if (seq === _loadSeq) provider.error = err; })
+      }, function(err){ if (seq === _loadSeq) { err.report = id; provider.error = err; } })
       .then(function(){
         if (seq !== _loadSeq) return;
         provider.loading = false;
@@ -3377,15 +3381,143 @@ function commitFileReports(results, seq){
   paintAvailableReports("file", results.map(function(r){ return r.filename; }).join(", "));
 }
 
-function reportStatusText(id, meta){
-  var provider = REPORT_SOURCES[id];
-  if (!provider || !meta) return "";
-  var label = provider.label;
-  var time = meta.at ? meta.at.toLocaleString() : "";
-  if (meta.loading) return label + " is refreshing" + (time ? "; showing the copy loaded " + time : "") + ".";
-  if (!meta.ok) return label + " report is unavailable" + (meta.message ? " (" + errorSummary(meta.message) + ")" : "") +
-    (meta.stale ? "; showing the copy loaded " + time : "") + ". Retry or load its downloaded XML file.";
-  return label + ": " + (meta.source === "file" ? "downloaded file" : "report server") + (time ? ", loaded " + time : "") + ".";
+// ---------------------------------------------------------------------------
+// Report freshness: one state per report, shown as a badge for every report
+// and, for the report the selected view reads, as a banner when something is
+// wrong. Each report is judged on its own, so a Historic outage never puts the
+// Building Code view under a warning (and a main-report outage is never
+// hidden behind a working Historic report, which the old single "Last
+// successful load" line did).
+//   loading     - first load still running, no copy yet
+//   refreshing  - a refresh is running; the earlier copy is still shown
+//   current     - loaded from the report server within REPORT_OLD_AFTER_MINUTES
+//   old         - loaded from the report server, but longer ago than that
+//                 (a window left open overnight)
+//   file        - from a downloaded XML file, which never updates itself
+//   stale       - the last refresh failed; the earlier copy is still shown
+//   unavailable - failed and no copy to show
+var FRESHNESS = {
+  loading:     {icon: "\u21bb", word: "Loading\u2026", banner: true},
+  refreshing:  {icon: "\u21bb", word: "Refreshing\u2026", banner: false},
+  current:     {icon: "\u2713", word: "Current", banner: false},
+  old:         {icon: "\u25f7", word: "Not refreshed recently", banner: true},
+  file:        {icon: "\u21e9", word: "Downloaded file", banner: true},
+  stale:       {icon: "\u26a0", word: "Refresh failed", banner: true},
+  unavailable: {icon: "\u2715", word: "Unavailable", banner: true}
+};
+
+function freshnessState(meta, now){
+  if (!meta || (meta.loading && !meta.at)) return "loading";
+  if (meta.loading) return "refreshing";
+  if (!meta.ok) return meta.stale ? "stale" : "unavailable";
+  if (meta.source === "file") return "file";
+  var limit = (CONFIG.REPORT_OLD_AFTER_MINUTES || 240) * 60000;
+  if (meta.at && now && now.getTime() - meta.at.getTime() >= limit) return "old";
+  return "current";
+}
+
+// "8:41 AM" today, "Nov 21, 8:41 AM" on another day - in Central time, as
+// the header's "Loaded ... CT" is, so the two never disagree on a PC set to
+// another zone.
+function freshTime(at, now){
+  if (!at) return "";
+  var tz = {timeZone: "America/Chicago"};
+  var sameDay = now && at.toLocaleDateString("en-US", tz) === now.toLocaleDateString("en-US", tz);
+  return sameDay ? at.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", timeZone: "America/Chicago"})
+    : at.toLocaleString("en-US", {month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago"});
+}
+
+function freshAgo(at, now){
+  var minutes = Math.max(0, Math.round((now.getTime() - at.getTime()) / 60000));
+  if (minutes < 120) return minutes + " minutes ago";
+  var hours = Math.round(minutes / 60);
+  return hours < 48 ? hours + " hours ago" : Math.round(hours / 24) + " days ago";
+}
+
+// Which views read a report ("Building Code, Zoning and Sign"), from REVIEW_TYPES.
+function reportViewNames(id){
+  var names = REVIEW_TYPES.filter(function(t){ return (t.report || "main") === id; })
+    .map(function(t){ return t.label; });
+  return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join("");
+}
+
+// Pure: everything the badge and banner say about one report. Text only;
+// callers escape it.
+function reportFreshness(id, meta, now){
+  var provider = REPORT_SOURCES[id] || {label: id};
+  var state = freshnessState(meta, now), def = FRESHNESS[state];
+  var name = provider.label + " report";
+  var at = meta && meta.at, time = freshTime(at, now);
+  var reason = meta && meta.message ? errorSummary(meta.message) : "";
+  var file = meta && meta.filename ? " (" + meta.filename + ")" : "";
+  var short = def.word, banner = "";
+  if (state === "current") short += " \u00b7 " + time;
+  else if (state === "refreshing") short += " showing the " + time + " copy";
+  else if (state === "old") short = "Loaded " + freshAgo(at, now);
+  else if (state === "file") short += " \u00b7 " + time;
+  else if (state === "stale") short += " \u00b7 showing " + time;
+  if (state === "loading") banner = "The " + name + " is still loading. Its permits appear here when it arrives.";
+  else if (state === "old") banner = "The " + name + " was last loaded " + freshAgo(at, now) + " (" + time +
+    "). Refresh data to see current statuses.";
+  else if (state === "file") banner = "Showing a downloaded copy of the " + name + file + ", loaded " + time +
+    ". It does not update by itself; use Refresh data when the report server is reachable.";
+  else if (state === "stale") banner = "The " + name + " could not be refreshed" + (reason ? " (" + reason + ")" : "") +
+    ". Showing the copy loaded " + time + "; statuses may be out of date. Retry, or load a downloaded copy of the report.";
+  else if (state === "unavailable") banner = "The " + name + " could not be loaded" + (reason ? " (" + reason + ")" : "") +
+    ". Retry, or load a downloaded copy of the report.";
+  var detail = provider.label + ": " + def.word + (time ? ", loaded " + time : "") + (state === "file" ? file : "") +
+    (reason && (state === "stale" || state === "unavailable") ? ". " + reason : "") + ". Used by the " + reportViewNames(id) + " view" +
+    (reportViewNames(id).indexOf(" and ") >= 0 ? "s" : "") + ".";
+  return {state: state, icon: def.icon, word: def.word, short: short, detail: detail,
+    banner: def.banner ? banner : "", error: state === "stale" || state === "unavailable", hasCopy: !!at};
+}
+
+// Draw the badges (every report) and the banner (the selected view's report).
+// Called from apply() and a once-a-minute timer, so both only touch the DOM
+// when their text changes: rewriting the banner under a focused Retry button
+// would drop keyboard focus.
+var _freshHtml = {badges: null, banner: null};
+function renderReportStatus(viewReport){
+  var now = new Date(), reports = STATE.reports || {};
+  var badges = Object.keys(REPORT_SOURCES).map(function(id){
+    var f = reportFreshness(id, reports[id], now);
+    return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') + '" data-report="' + esc(id) +
+      '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
+      '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
+      '<span class="src-name">' + esc(REPORT_SOURCES[id].label) + '</span> ' +
+      '<span class="src-t">' + esc(f.short) + '</span></span>';
+  }).join("");
+  var box = document.getElementById("reportBadges");
+  if (box && badges !== _freshHtml.badges) { box.innerHTML = badges; _freshHtml.badges = badges; }
+
+  // Mark the view buttons whose report has a problem, so the department you
+  // are not looking at still says something is wrong with it.
+  document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
+    var input = label.querySelector("input"), def = input ? reviewTypeDef(input.value) : null;
+    var f = def ? reportFreshness(def.report || "main", reports[def.report || "main"], now) : null;
+    var warn = !!f && (f.state === "stale" || f.state === "unavailable");
+    label.classList.toggle("src-warn", warn);
+    label.title = warn ? f.detail : "";
+  });
+
+  var id = viewReport || "main";
+  var f = reportFreshness(id, reports[id], now);
+  var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
+    '<span class="src-msg">' + esc(f.banner) + '</span>' +
+    '<span class="src-actions">' +
+    (f.state !== "loading" ? '<button type="button" class="src-act" data-act="retry"' + (_loadInFlight ? ' disabled' : '') + '>Refresh data</button>' : '') +
+    (f.state !== "loading" && f.state !== "old" ? '<button type="button" class="src-act" data-act="file">Load downloaded XML\u2026</button>' : '') +
+    (f.error ? '<button type="button" class="src-act" data-act="help">Recovery help</button>' : '') +
+    '</span>' +
+    (f.error && reports[id] && reports[id].message ? '<details class="src-details"><summary>Error details</summary><pre>' +
+      esc(reports[id].message) + '</pre></details>' : '') : "";
+  var banner = document.getElementById("sourceBanner");
+  if (!banner || html === _freshHtml.banner) return;
+  var hadFocus = banner.contains(document.activeElement);
+  banner.innerHTML = html; _freshHtml.banner = html;
+  banner.className = "src-banner src-" + f.state + (html ? "" : " hidden");
+  banner.setAttribute("data-report", id);
+  if (hadFocus) (html ? banner : document.getElementById("q")).focus();
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change
@@ -3452,10 +3584,6 @@ function renderAll(data){
   metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
     STATE.permits.length + " permits" +
     (moduleNote ? " \u00b7 " + moduleNote : "");
-
-  var fileSources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; })
-    .filter(function(r){ return r.at && r.source === "file" && r.filename; });
-  if (fileSources.length) setDataSourceNote("Loaded from file: " + fileSources.map(function(r){ return r.filename; }).join(", "));
 
   var savedFilters = captureFilterState();
   buildSummaryCards();
@@ -4280,7 +4408,7 @@ function apply(opts){
   var myReviewer = document.getElementById("myReviewer").value;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
   var view = reviewTypeDef(rt);
-  document.getElementById("viewReportStatus").textContent = reportStatusText(view.report, (STATE.reports || {})[view.report]);
+  renderReportStatus(view.report || "main");
   var activeTrack = view.track;
   // District / landmark groups: a permit matches if it is in ANY selected
   // group. Only on a view with groupFilter, which also shows the pills and
@@ -4337,15 +4465,19 @@ function apply(opts){
   document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
-  var histDown = reportDownNotice(view.report);
-  document.getElementById("emptyStateText").textContent = histDown
-    ? histDown + (/\.$/.test(histDown) ? "" : ".")
+  // A view whose report has no copy yet is empty for that reason; the
+  // banner above says why and offers recovery, so this only points to it.
+  var viewReport = (STATE.reports || {})[view.report || "main"];
+  var reportMissing = !viewReport || !viewReport.at;
+  document.getElementById("emptyStateText").textContent = reportMissing
+    ? "This view has no permits until the " + (REPORT_SOURCES[view.report || "main"] || {label: ""}).label +
+      " report loads. See the notice above."
     : preset === "mine" && !myReviewer
     ? "Choose your reviewer name to show your review queue."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No permits match this review type and your filters. Reset filters or select another review type.";
-  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 
   renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
   applyHighlight(term, true);
@@ -5381,6 +5513,16 @@ function wireRecordHandlers(){
     removeFilter(null);
     document.getElementById("q").focus();
   });
+  // The report banner's recovery actions (see renderReportStatus).
+  document.getElementById("sourceBanner").addEventListener("click", function(ev){
+    var btn = ev.target.closest("[data-act]");
+    if (!btn || btn.disabled) return;
+    var act = btn.getAttribute("data-act");
+    var provider = REPORT_SOURCES[this.getAttribute("data-report")] || REPORT_SOURCES.main;
+    if (act === "retry") loadData();
+    else if (act === "file") document.getElementById("fileInput").click();
+    else if (act === "help") showStatusError(provider.error || _lastLoadError || new Error(provider.label + " report is unavailable."), true);
+  });
   document.getElementById("histGroupList").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-hgrp")) apply();
   });
@@ -5614,6 +5756,17 @@ function showStatusError(err, forceOverlay){
   var stage = (err && err.stage) || "fetch";
   var titles = { fetch: "Could not download the report", parse: "Could not read the report data",
     file: "Could not read the selected file", render: "Could not display the report" };
+  if (_lastGoodData && !forceOverlay && err && err.report) {
+    // One report failed but data is on screen: its badge and (in the views
+    // that read it) the banner say so, with Retry and file recovery. A second,
+    // page-wide notice here repeated it - and for a Historic failure, put
+    // the Building Code view under a warning that did not concern it.
+    hideStatusOverlay();
+    document.getElementById("loadNotice").classList.add("hidden");
+    document.getElementById("loadFailure").classList.add("hidden");
+    updateSupportSummary();
+    return;
+  }
   if (_lastGoodData && !forceOverlay) {
     hideStatusOverlay();
     document.getElementById("loadNotice").textContent =
@@ -5648,9 +5801,11 @@ function showStatusError(err, forceOverlay){
 
 function showStatusLoading(customMsg){
   if (_lastGoodData) {
+    // A refresh shows on each report's badge ("Refreshing..."); only a file
+    // being read, which has no badge yet, needs a notice of its own.
     hideStatusOverlay();
-    document.getElementById("loadNotice").textContent = "Refreshing report data; showing the last successful load until it is ready.";
-    document.getElementById("loadNotice").classList.remove("hidden");
+    document.getElementById("loadNotice").textContent = customMsg || "";
+    document.getElementById("loadNotice").classList.toggle("hidden", !customMsg);
     return;
   }
   var overlay = document.getElementById("statusOverlay");
@@ -6026,13 +6181,6 @@ function wireFileLoading(){
   });
 }
 
-// Appends a note to the header line so it's obvious when the data on screen
-// came from a hand-loaded file rather than a live fetch.
-function setDataSourceNote(note){
-  var meta = document.getElementById("genTimeMeta");
-  meta.textContent = meta.textContent + " \u00b7 " + note;
-}
-
 // Load (or reload) permit data.
 //
 // Every load - automatic fetch or hand-loaded file - takes a number from
@@ -6125,11 +6273,10 @@ function updateDataHealth(data){
   var counts = healthCounts(data.permits);
   var inactive = counts.inactive, unknown = counts.unknown, noStatus = counts.noStatus;
   var suppressed = counts.suppressed;
-  var notes = ["Last successful load: " + (_lastGoodAt ? _lastGoodAt.toLocaleString() : "unknown")];
-  notes.push(_lastGoodSource === "file" ? "Source: downloaded file (not live)" : _lastGoodSource === "mixed" ? "Source: mixed downloaded files and report server" : "Source: report server");
-  if (data.skipped) notes.push(data.skipped + " rows skipped: missing permit number");
-  var histNote = historicNotice(data);
-  if (histNote) notes.push(histNote);
+  // When and where each report came from is on its badge (renderReportStatus);
+  // this line is only about the data's quality.
+  var notes = [];
+  if (data.skipped) notes.push(data.skipped + (data.skipped === 1 ? " row" : " rows") + " skipped: missing permit number");
   if (unknown) notes.push(unknown + " permits with unrecognized statuses (Other)" + healthIdList(counts.unknownIds));
   if (noStatus) notes.push(noStatus + " permits with no review status in the report excluded from active views" + healthIdList(counts.noStatusIds));
   if (inactive) notes.push(inactive + " inactive-only permits excluded from active views" + healthIdList(counts.inactiveIds));
@@ -6150,6 +6297,7 @@ function setRefreshBusy(busy){
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   var label = btn.querySelector(".hdr-btn-label");
   if (label) label.textContent = busy ? "Refreshing\u2026" : "Refresh data";
+  document.querySelectorAll("#sourceBanner [data-act=retry]").forEach(function(b){ b.disabled = busy; });
   updateSupportSummary();
 }
 
@@ -6194,7 +6342,13 @@ function startDayRefresh(){
     var next = new Date(); next.setHours(24,0,0,50);
     setTimeout(function(){ check(); schedule(); }, next.getTime() - Date.now());
   }
-  document.addEventListener("visibilitychange", function(){ if (!document.hidden) check(); });
+  // "Not refreshed recently" depends on the clock, not on a load, so the
+  // badges are re-read every minute and when the window comes back.
+  function freshness(){
+    if (_lastGoodData) renderReportStatus(reviewTypeDef(reviewType()).report || "main");
+  }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
+  setInterval(freshness, 60000);
   schedule();
 }
 })();

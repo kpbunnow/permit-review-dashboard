@@ -222,10 +222,17 @@ test("historic: which track each review type reads", () => {
   assert.equal(D.trackFor("hist"), "hist");
 });
 
-test("historic: the Historic tab says why it is empty when the report did not load", () => {
-  assert.equal(D.historicNotice({ historic: { ok: true } }), "");
-  assert.match(D.historicNotice({ historic: { ok: false, message: "HTTP 404\n\nnot found" } }),
-    /could not be loaded \(HTTP 404\)/);
+test("freshness: each report is judged on its own state, age and source", () => {
+  const now = new Date(2026, 10, 22, 14, 0);
+  const at = new Date(2026, 10, 22, 13, 30);
+  assert.equal(D.freshnessState(undefined, now), "loading");
+  assert.equal(D.freshnessState({ loading: true }, now), "loading");
+  assert.equal(D.freshnessState({ loading: true, at, ok: true }, now), "refreshing");
+  assert.equal(D.freshnessState({ ok: true, at, source: "server" }, now), "current");
+  assert.equal(D.freshnessState({ ok: true, at: new Date(2026, 10, 22, 9, 59), source: "server" }, now), "old");
+  assert.equal(D.freshnessState({ ok: true, at, source: "file" }, now), "file");
+  assert.equal(D.freshnessState({ ok: false, stale: true, at, message: "HTTP 500" }, now), "stale");
+  assert.equal(D.freshnessState({ ok: false, message: "HTTP 404" }, now), "unavailable");
 });
 
 test("historic: saved filters may name the Historic view", () => {
@@ -478,8 +485,8 @@ test("errors: the header shows the report server's own reason when the server pa
                "Query execution failed for dataset 'ActiveReviewPermits'. (rsErrorExecutingCommand)");
   assert.equal(D.errorSummary("HTTP 404\n\nThe report server returned HTTP 404."), "HTTP 404");   // no reason: as before
   assert.equal(D.errorSummary(""), "");
-  assert.match(D.historicNotice({ historic: { ok: false, message: msg } }),
-    /^The Historic report could not be loaded \(HTTP 500: An error has occurred .*rsErrorExecutingCommand\)\)\. Click Refresh/);
+  assert.match(D.reportFreshness("historic", { ok: false, message: msg }, new Date()).banner,
+    /^The Historic report could not be loaded \(HTTP 500: An error has occurred .*rsErrorExecutingCommand\)\)\. Retry/);
 });
 
 test("historic metrics: each open task is listed with its own reviewer, stage and age", () => {

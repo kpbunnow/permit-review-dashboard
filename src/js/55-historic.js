@@ -325,11 +325,7 @@ function buildHistGroupOptions(){
   }).join("");
 }
 
-// Why the Historic view has nothing to show, or "" when it loaded. Used by
-// the header line and by the Historic tab's empty message, so the two always
-// say the same thing. The first line of an error is the short reason; the
-// rest is detail for the log.
-// The short form of a load error for the header line: its first line
+// The short form of a load error for a report's badge and banner: its first line
 // ("HTTP 500"), plus the report server's own explanation when the local
 // server passed one on (a line starting "Report server:"; see
 // report_server_reason in serve_dashboard.py). Without it, "HTTP 500" alone
@@ -346,29 +342,3 @@ function errorSummary(message){
   return lines[0];
 }
 
-function historicNotice(data){
-  var h = data && data.historic;
-  if (!h || h.ok) return "";
-  var reason = errorSummary(h.message);
-  if (h.stale) {
-    return "The Historic report could not be refreshed" + (reason ? " (" + reason + ")" : "") +
-           "; the Historic view is showing the copy loaded at " +
-           (h.at ? h.at.toLocaleString() : "an earlier time") +
-           ". Click Refresh data to try again";
-  }
-  return "The Historic report could not be loaded" + (reason ? " (" + reason + ")" : "") +
-         ". Click Refresh data to try again";
-}
-
-// Why a view that depends on an extra report (REVIEW_TYPES `report`) is
-// empty, or "" when that report loaded (or a stale copy is being shown).
-function reportDownNotice(report){
-  var state = (STATE.reports || {})[report];
-  if (state) return state.loading && !state.at ? reportStatusText(report, state) :
-    state.ok || state.stale || state.loading ? "" : reportStatusText(report, state);
-  if (report === "historic") {
-    if (STATE.historic && STATE.historic.stale) return "";
-    return historicNotice({ historic: STATE.historic });
-  }
-  return "";
-}

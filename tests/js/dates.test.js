@@ -102,3 +102,23 @@ test("workflow time validates components and preserves DST wall clocks and offse
   assert.equal(D.workflowTime('1/2/2026'), D.workflowTime('2026-01-02'));
   for (const bad of ['', 'bad', '2026-02-31T12:00:00', '2026-01-01T25:00:00', '2026-01-01T12:60:00', '2026-01-01T12:00:00+99:00']) assert.equal(D.workflowTime(bad), null);
 });
+
+test("freshness: badge and banner text (times in Central, like the header)", () => {
+  const now = new Date(2026, 10, 22, 14, 0);
+  const at = new Date(2026, 10, 22, 13, 30);
+  const ok = D.reportFreshness("main", { ok: true, at, source: "server" }, now);
+  assert.equal(ok.banner, "");
+  assert.match(ok.short, /^Current \u00b7 1:30\sPM$/);
+  assert.match(ok.detail, /Used by the Building Code, Zoning and Sign views\.$/);
+  const down = D.reportFreshness("historic", { ok: false, message: "HTTP 404\n\nnot found" }, now);
+  assert.equal(down.error, true);
+  assert.match(down.banner, /^The Historic report could not be loaded \(HTTP 404\)\. Retry, or load a downloaded copy/);
+  assert.match(down.detail, /Used by the Historic view\.$/);
+  const stale = D.reportFreshness("historic", { ok: false, stale: true, at, message: "HTTP 500" }, now);
+  assert.match(stale.banner, /could not be refreshed \(HTTP 500\)\. Showing the copy loaded 1:30\sPM; statuses may be out of date/);
+  const file = D.reportFreshness("main", { ok: true, at, source: "file", filename: "main.xml" }, now);
+  assert.match(file.banner, /downloaded copy of the Active workflow report \(main\.xml\)/);
+  const old = D.reportFreshness("main", { ok: true, at: new Date(2026, 10, 22, 8, 0), source: "server" }, now);
+  assert.equal(old.short, "Loaded 6 hours ago");
+  assert.match(old.banner, /last loaded 6 hours ago/);
+});

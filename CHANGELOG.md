@@ -1,5 +1,30 @@
 # Changelog
 
+## 5.40
+
+Display, part 3: how fresh each report is.
+
+- **A status badge for each report** above the list: "Active workflow ·
+  Current · 8:41 AM", "Historic · Refreshing...", "Refresh failed · showing
+  8:41 AM", "Unavailable", "Downloaded file" or "Loaded 5 hours ago" (a
+  window left open, configurable as `REPORT_OLD_AFTER_MINUTES`). Icons and
+  words, not colour alone; the badge's tooltip names the views that use
+  that report. The report the selected view reads is outlined.
+- **A banner only where it matters.** When the selected view's report is
+  still loading, failed, is a downloaded copy or has not been refreshed
+  recently, one banner says so, with **Refresh data**, **Load downloaded
+  XML...**, **Recovery help** and the error details. A Historic outage no
+  longer puts the Building Code, Zoning and Sign views under a warning; the
+  Historic button shows a warning mark instead.
+- Fixed: when the main report failed but Historic loaded, the page said
+  "Last successful load ... Source: report server" with no sign of the main
+  failure. Each report now shows its own state.
+- Fixed: a Historic failure was reported twice in different words (on the
+  health line and on the Historic tab); it is now said once.
+- The health line now only describes the data ("1 row skipped: missing
+  permit number", unrecognized statuses). Load times are on the badges, in
+  Central time like the header.
+
 ## 5.39
 
 Display, part 2: a simpler filter bar.
