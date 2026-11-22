@@ -244,6 +244,57 @@
     display:flex; align-items:center; flex-wrap:wrap;
     gap:10px 14px; margin-bottom:11px;
   }
+  /* Department buttons scroll sideways instead of wrapping, so the bar keeps
+     its height as views are added. */
+  .seg-wrap { max-width:100%; overflow-x:auto; flex:0 1 auto; scrollbar-width:thin; }
+  .fb-field { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--muted); }
+  .fb-field select {
+    font:inherit; font-weight:500; color:var(--ink); background:var(--panel);
+    border:1px solid var(--line); border-radius:var(--radius-xs);
+    padding:6px 8px; min-height:34px;
+  }
+  .fb-field select:focus-visible { outline:3px solid var(--focus); outline-offset:1px; }
+  .fb-search { flex:1 1 260px; min-width:200px; display:flex; }
+  .fb-search .search { flex:1 1 auto; padding:7px 12px; min-height:34px; }
+  .fb-btn {
+    display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
+    border:1px solid var(--line); background:var(--panel);
+    border-radius:var(--radius-xs); padding:6px 12px; min-height:34px;
+    font:inherit; font-size:13px; font-weight:600; color:var(--body); cursor:pointer;
+  }
+  .fb-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .fb-btn[aria-expanded="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent-text); }
+  .fb-btn:focus-visible, .fb-clear:focus-visible, .fchip:focus-visible, .fb-link:focus-visible {
+    outline:3px solid var(--focus); outline-offset:2px;
+  }
+  .fb-count {
+    min-width:20px; padding:0 6px; border-radius:100px; text-align:center;
+    background:var(--accent); color:#fff; font-size:12px; line-height:20px;
+  }
+  .fb-more {
+    display:grid; gap:8px; margin:-3px 0 11px; padding:10px 12px;
+    border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg);
+  }
+  .fb-group { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .fb-label { font-size:12px; font-weight:700; color:var(--muted); min-width:9em; }
+  .fb-active { display:flex; align-items:center; gap:6px 8px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
+  .fb-active .fb-label { min-width:0; }
+  #activeFilterChips { display:contents; }
+  .fchip {
+    display:inline-flex; align-items:center; gap:6px; min-height:28px;
+    padding:2px 10px; border-radius:100px; cursor:pointer;
+    border:1px solid var(--accent); background:var(--accent-bg); color:var(--accent-text);
+    font:inherit; font-size:12px; font-weight:600;
+  }
+  .fchip:hover { background:var(--accent); color:#fff; }
+  .fb-link {
+    background:none; border:none; padding:4px 6px; cursor:pointer;
+    font:inherit; font-size:12px; font-weight:600; color:var(--accent); text-decoration:underline;
+  }
+  .visually-hidden {
+    position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+  }
 
   /* Review Type: a segmented control - one choice, always visible */
   .seg {
@@ -271,7 +322,6 @@
      so they read as a refinement rather than a competing choice. */
   .fb-revs {
     display:flex; flex-wrap:wrap; gap:6px; flex:1 1 340px;
-    padding-left:14px; border-left:1px solid var(--line);
   }
   .revpill { position:relative; display:inline-flex; }
   .revpill input { position:absolute; opacity:0; width:0; height:0; }
@@ -923,7 +973,7 @@
 
   @media (max-width:960px) {
     .filterbar { padding:10px 16px 8px; }
-    .fb-revs { padding-left:0; border-left:none; flex-basis:100%; }
+    .fb-revs { flex-basis:100%; }
     main { padding:14px 16px 30px; }
     main { padding:16px; }
     .rec-top { grid-template-columns:1fr; padding:12px 14px; }
@@ -1083,24 +1133,48 @@
      the old left column - a fixed sidebar cost ~264px of width on every
      screen to hold controls people touch a few times a day. -->
 <div class="filterbar">
-  <div class="fb-row">
-    <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions. -->
-    <div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div>
-    <label>Queue <select id="queuePreset" aria-label="Review queue">
+  <!-- Always at hand: department, queue and search. Less-used filters
+       (reviewer, district) are one click away under "Filters". -->
+  <div class="fb-row fb-primary">
+    <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions.
+         Scrolls sideways rather than wrapping when more views are added. -->
+    <div class="seg-wrap"><div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div></div>
+    <label class="fb-field">Queue <select id="queuePreset" aria-label="Review queue">
       <option value="all">All permits</option><option value="mine">My review queue</option>
       <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
       <option value="applicant">Waiting on Applicant</option></select></label>
-    <label id="myReviewerLabel" class="hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
-    <div class="fb-revs" id="reviewerList" role="group" aria-label="Reviewer"></div>
+    <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
+    <div class="fb-search">
+      <label for="q" class="visually-hidden">Search permits</label>
+      <input id="q" class="search" type="search"
+        placeholder="Search permit, address, description, reviewer, contact…"
+        aria-label="Search permits by number, address, or name">
+    </div>
+    <button id="moreFilters" class="fb-btn" type="button" aria-expanded="false" aria-controls="moreFilterArea">
+      <span aria-hidden="true">&#x2630;</span> Filters <span class="fb-count hidden" id="moreFiltersCount"></span>
+    </button>
     <button id="clear" class="fb-clear" type="button"
-      aria-label="Reset all filters">Reset</button>
+      aria-label="Reset all filters and return to the first view">Reset</button>
   </div>
-  <!-- Historic only: which district or landmark group. Shown by apply(). -->
-  <div class="fb-row hidden" id="histGroupList" role="group"
-       aria-label="Historic district or landmark"></div>
+  <div id="moreFilterArea" class="fb-more hidden" role="region" aria-label="More filters">
+    <div class="fb-group">
+      <span class="fb-label" id="reviewerListLabel">Reviewer</span>
+      <div class="fb-revs" id="reviewerList" role="group" aria-labelledby="reviewerListLabel"></div>
+    </div>
+    <!-- Only on a view with groupFilter (Historic). Shown by apply(). -->
+    <div class="fb-group hidden" id="histGroupWrap">
+      <span class="fb-label" id="histGroupLabel">District or landmark</span>
+      <div class="fb-revs" id="histGroupList" role="group" aria-labelledby="histGroupLabel"></div>
+    </div>
+  </div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter"></div>
   <div class="subchips hidden" id="subChips" role="group"
        aria-label="Needs Review breakdown"></div>
+  <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
+    <span class="fb-label">Active filters:</span>
+    <span id="activeFilterChips"></span>
+    <button id="clearFilters" class="fb-link" type="button">Clear filters</button>
+  </div>
 </div>
 
 <main id="main-content">
@@ -1113,10 +1187,6 @@
     <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
   </details>
   <div class="searchrow">
-    <label for="q" class="hidden">Search permits</label>
-    <input id="q" class="search" type="text"
-      placeholder="Search permit, address, description, reviewer, contact…"
-      aria-label="Search permits by number, address, or name">
     <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
   <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals. Headline totals count permits once; reviewer rows count individual review tasks.</p>
@@ -4216,7 +4286,7 @@ function apply(opts){
   // group. Only on a view with groupFilter, which also shows the pills and
   // the header bubbles.
   var groups = view.groupFilter ? checkedVals("f-hgrp") : [];
-  document.getElementById("histGroupList").classList.toggle("hidden", !view.groupFilter);
+  document.getElementById("histGroupWrap").classList.toggle("hidden", !view.groupFilter);
   document.getElementById("list").setAttribute("data-rt", rt);
   document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
 
@@ -4277,6 +4347,7 @@ function apply(opts){
     : "No permits match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
+  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
   applyHighlight(term, true);
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
@@ -4411,6 +4482,66 @@ function updateHeaderDates(rt){
     // nothing after it looks like a rendering fault to staff.
     dateSpan.textContent = /\d/.test(dateLabel) ? dateLabel : "";
   });
+}
+
+// ---------------------------------------------------------------------------
+// Active filters: one removable chip per filter in force, so nothing hides
+// the list without saying so, even when the "Filters" area is collapsed.
+// ---------------------------------------------------------------------------
+function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups){
+  var out = [];
+  if (term) out.push({ kind: "search", value: "",
+    label: "Search: \u201c" + document.getElementById("q").value.trim() + "\u201d" });
+  if (preset && preset !== "all") {
+    var opt = document.querySelector('#queuePreset option[value="' + preset + '"]');
+    var name = opt ? opt.textContent : preset;
+    out.push({ kind: "queue", value: preset,
+      label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
+  }
+  cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
+  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
+  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: "Reviewer: " + r }); });
+  groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: "District: " + g }); });
+  return out;
+}
+
+var FILTER_INPUT_CLASS = { cat: "f-cat", needsub: "f-needsub", rev: "f-rev", hgrp: "f-hgrp" };
+
+function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups){
+  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups);
+  var box = document.getElementById("activeFilters");
+  box.classList.toggle("hidden", !list.length);
+  document.getElementById("activeFilterChips").innerHTML = list.map(function(f){
+    return '<button type="button" class="fchip" data-kind="' + esc(f.kind) + '" data-value="' + esc(f.value) +
+      '" aria-label="Remove filter: ' + esc(f.label) + '">' + esc(f.label) +
+      ' <span aria-hidden="true">\u00d7</span></button>';
+  }).join("");
+  // How many filters sit inside the collapsed "Filters" area.
+  var inside = revs.length + groups.length;
+  var count = document.getElementById("moreFiltersCount");
+  count.textContent = inside ? String(inside) : "";
+  count.classList.toggle("hidden", !inside);
+  document.getElementById("moreFilters").setAttribute("aria-label",
+    "Filters" + (inside ? ", " + inside + " active" : ""));
+}
+
+// Remove one filter (a chip's kind/value), or every filter when kind is null.
+// The department stays as it is: that is a view, not a filter.
+function removeFilter(kind, value){
+  if (!kind || kind === "search") document.getElementById("q").value = "";
+  if (!kind || kind === "queue") document.getElementById("queuePreset").value = "all";
+  Object.keys(FILTER_INPUT_CLASS).forEach(function(k){
+    if (kind && kind !== k) return;
+    document.querySelectorAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
+      if (!kind || el.value === value) el.checked = false;
+    });
+  });
+  apply();
+}
+
+function setMoreFilters(open){
+  document.getElementById("moreFilterArea").classList.toggle("hidden", !open);
+  document.getElementById("moreFilters").setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 // How an age reads. The colour classes stay as they were (age-warn /
@@ -5230,6 +5361,26 @@ function wireRecordHandlers(){
   // Reviewer top-level checkbox: expand/collapse its sub-statuses and
   // mirror the checked state down to them. Delegated so it survives
   // reviewer-list rebuilds. Sub-status checkboxes re-run apply().
+  document.getElementById("moreFilters").addEventListener("click", function(){
+    setMoreFilters(this.getAttribute("aria-expanded") !== "true");
+  });
+  document.getElementById("activeFilterChips").addEventListener("click", function(ev){
+    var chip = ev.target.closest(".fchip");
+    if (!chip) return;
+    var chips = Array.prototype.slice.call(this.querySelectorAll(".fchip"));
+    var at = chips.indexOf(chip);
+    removeFilter(chip.getAttribute("data-kind"), chip.getAttribute("data-value"));
+    // Keep keyboard users in place: the next chip, else Clear, else search.
+    var left = this.querySelectorAll(".fchip");
+    var next = left[Math.min(at, left.length - 1)] ||
+      (!document.getElementById("activeFilters").classList.contains("hidden") ? document.getElementById("clearFilters") : null) ||
+      document.getElementById("q");
+    next.focus();
+  });
+  document.getElementById("clearFilters").addEventListener("click", function(){
+    removeFilter(null);
+    document.getElementById("q").focus();
+  });
   document.getElementById("histGroupList").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-hgrp")) apply();
   });

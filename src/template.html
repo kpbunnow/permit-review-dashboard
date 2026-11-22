@@ -104,24 +104,48 @@
      the old left column - a fixed sidebar cost ~264px of width on every
      screen to hold controls people touch a few times a day. -->
 <div class="filterbar">
-  <div class="fb-row">
-    <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions. -->
-    <div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div>
-    <label>Queue <select id="queuePreset" aria-label="Review queue">
+  <!-- Always at hand: department, queue and search. Less-used filters
+       (reviewer, district) are one click away under "Filters". -->
+  <div class="fb-row fb-primary">
+    <!-- Built from REVIEW_TYPES (15-review-types.js) by buildReviewTypeOptions.
+         Scrolls sideways rather than wrapping when more views are added. -->
+    <div class="seg-wrap"><div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div></div>
+    <label class="fb-field">Queue <select id="queuePreset" aria-label="Review queue">
       <option value="all">All permits</option><option value="mine">My review queue</option>
       <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
       <option value="applicant">Waiting on Applicant</option></select></label>
-    <label id="myReviewerLabel" class="hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
-    <div class="fb-revs" id="reviewerList" role="group" aria-label="Reviewer"></div>
+    <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
+    <div class="fb-search">
+      <label for="q" class="visually-hidden">Search permits</label>
+      <input id="q" class="search" type="search"
+        placeholder="Search permit, address, description, reviewer, contact…"
+        aria-label="Search permits by number, address, or name">
+    </div>
+    <button id="moreFilters" class="fb-btn" type="button" aria-expanded="false" aria-controls="moreFilterArea">
+      <span aria-hidden="true">&#x2630;</span> Filters <span class="fb-count hidden" id="moreFiltersCount"></span>
+    </button>
     <button id="clear" class="fb-clear" type="button"
-      aria-label="Reset all filters">Reset</button>
+      aria-label="Reset all filters and return to the first view">Reset</button>
   </div>
-  <!-- Historic only: which district or landmark group. Shown by apply(). -->
-  <div class="fb-row hidden" id="histGroupList" role="group"
-       aria-label="Historic district or landmark"></div>
+  <div id="moreFilterArea" class="fb-more hidden" role="region" aria-label="More filters">
+    <div class="fb-group">
+      <span class="fb-label" id="reviewerListLabel">Reviewer</span>
+      <div class="fb-revs" id="reviewerList" role="group" aria-labelledby="reviewerListLabel"></div>
+    </div>
+    <!-- Only on a view with groupFilter (Historic). Shown by apply(). -->
+    <div class="fb-group hidden" id="histGroupWrap">
+      <span class="fb-label" id="histGroupLabel">District or landmark</span>
+      <div class="fb-revs" id="histGroupList" role="group" aria-labelledby="histGroupLabel"></div>
+    </div>
+  </div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter"></div>
   <div class="subchips hidden" id="subChips" role="group"
        aria-label="Needs Review breakdown"></div>
+  <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
+    <span class="fb-label">Active filters:</span>
+    <span id="activeFilterChips"></span>
+    <button id="clearFilters" class="fb-link" type="button">Clear filters</button>
+  </div>
 </div>
 
 <main id="main-content">
@@ -134,10 +158,6 @@
     <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
   </details>
   <div class="searchrow">
-    <label for="q" class="hidden">Search permits</label>
-    <input id="q" class="search" type="text"
-      placeholder="Search permit, address, description, reviewer, contact…"
-      aria-label="Search permits by number, address, or name">
     <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
   <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals. Headline totals count permits once; reviewer rows count individual review tasks.</p>

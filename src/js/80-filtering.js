@@ -65,7 +65,7 @@ function apply(opts){
   // group. Only on a view with groupFilter, which also shows the pills and
   // the header bubbles.
   var groups = view.groupFilter ? checkedVals("f-hgrp") : [];
-  document.getElementById("histGroupList").classList.toggle("hidden", !view.groupFilter);
+  document.getElementById("histGroupWrap").classList.toggle("hidden", !view.groupFilter);
   document.getElementById("list").setAttribute("data-rt", rt);
   document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
 
@@ -126,6 +126,7 @@ function apply(opts){
     : "No permits match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0);
 
+  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
   applyHighlight(term, true);
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
@@ -260,6 +261,66 @@ function updateHeaderDates(rt){
     // nothing after it looks like a rendering fault to staff.
     dateSpan.textContent = /\d/.test(dateLabel) ? dateLabel : "";
   });
+}
+
+// ---------------------------------------------------------------------------
+// Active filters: one removable chip per filter in force, so nothing hides
+// the list without saying so, even when the "Filters" area is collapsed.
+// ---------------------------------------------------------------------------
+function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups){
+  var out = [];
+  if (term) out.push({ kind: "search", value: "",
+    label: "Search: \u201c" + document.getElementById("q").value.trim() + "\u201d" });
+  if (preset && preset !== "all") {
+    var opt = document.querySelector('#queuePreset option[value="' + preset + '"]');
+    var name = opt ? opt.textContent : preset;
+    out.push({ kind: "queue", value: preset,
+      label: "Queue: " + name + (preset === "mine" && myReviewer ? " (" + myReviewer + ")" : "") });
+  }
+  cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
+  needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
+  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: "Reviewer: " + r }); });
+  groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: "District: " + g }); });
+  return out;
+}
+
+var FILTER_INPUT_CLASS = { cat: "f-cat", needsub: "f-needsub", rev: "f-rev", hgrp: "f-hgrp" };
+
+function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups){
+  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups);
+  var box = document.getElementById("activeFilters");
+  box.classList.toggle("hidden", !list.length);
+  document.getElementById("activeFilterChips").innerHTML = list.map(function(f){
+    return '<button type="button" class="fchip" data-kind="' + esc(f.kind) + '" data-value="' + esc(f.value) +
+      '" aria-label="Remove filter: ' + esc(f.label) + '">' + esc(f.label) +
+      ' <span aria-hidden="true">\u00d7</span></button>';
+  }).join("");
+  // How many filters sit inside the collapsed "Filters" area.
+  var inside = revs.length + groups.length;
+  var count = document.getElementById("moreFiltersCount");
+  count.textContent = inside ? String(inside) : "";
+  count.classList.toggle("hidden", !inside);
+  document.getElementById("moreFilters").setAttribute("aria-label",
+    "Filters" + (inside ? ", " + inside + " active" : ""));
+}
+
+// Remove one filter (a chip's kind/value), or every filter when kind is null.
+// The department stays as it is: that is a view, not a filter.
+function removeFilter(kind, value){
+  if (!kind || kind === "search") document.getElementById("q").value = "";
+  if (!kind || kind === "queue") document.getElementById("queuePreset").value = "all";
+  Object.keys(FILTER_INPUT_CLASS).forEach(function(k){
+    if (kind && kind !== k) return;
+    document.querySelectorAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
+      if (!kind || el.value === value) el.checked = false;
+    });
+  });
+  apply();
+}
+
+function setMoreFilters(open){
+  document.getElementById("moreFilterArea").classList.toggle("hidden", !open);
+  document.getElementById("moreFilters").setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 // How an age reads. The colour classes stay as they were (age-warn /
