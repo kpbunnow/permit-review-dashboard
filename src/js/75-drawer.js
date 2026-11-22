@@ -179,6 +179,15 @@ function wireDrawer(){
   drawer.addEventListener("keydown", drawerKeydown);
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
+  // Not modal on a wide screen, so focus may be in the list or the filters:
+  // Escape still closes the drawer there, unless something nearer (a contact
+  // panel, the copy menu, a metrics drill-down, the recovery dialog) already
+  // used that Escape to close itself.
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && !ev.defaultPrevented && drawerIsOpen() && !drawer.contains(ev.target)) {
+      ev.preventDefault(); closeDrawer();
+    }
+  });
   document.getElementById("list").addEventListener("click", function(ev){
     var btn = ev.target.closest(".drawer-btn");
     if (!btn) return;

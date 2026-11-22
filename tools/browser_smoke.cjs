@@ -801,6 +801,11 @@ async function main() {
       await second.click();
       assert.equal(await p.locator('#drawerTitle').innerText(), 'Permit TEST-2026-0004');
       assert.equal(await first.getAttribute('aria-expanded'), 'false');
+      // Changing department with the drawer open puts that department's review first.
+      assert.match(await p.locator('#drawer .dr-task-h').first().innerText(), /Building Code/);
+      await p.locator('input[name=rt][value=zon]').locator('..').click();
+      assert.match(await p.locator('#drawer .dr-task-h').first().innerText(), /Zoning/);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#drawer').isVisible(), false);
       assert.equal(await second.evaluate(el => el === document.activeElement), true);

@@ -19,6 +19,10 @@ Display, part 5: phones, tablets, touch and contrast.
   muted colours at 4.5:1 or better with a dashed outline, and a selected
   card has an accent outline. In dark mode, text on the selected view
   button was white on light purple (2.5:1); it is now dark.
+- Changing department while a permit's Full details panel is open puts
+  that department's review first in the panel.
+- On a wide screen, Escape closes the Full details panel even when focus
+  is in the list or filters (unless it just closed a contact panel or menu).
 - The plain buttons in the page body (Reset filters, Clear saved view,
   Open recovery) are styled like the others.
 - Wording: "1 permit with an unrecognized status", "1 inactive-only permit",
