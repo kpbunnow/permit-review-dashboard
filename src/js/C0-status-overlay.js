@@ -97,6 +97,11 @@ function hideStatusOverlay(){
   if (wasOpen) {
     var target = _statusReturnFocus;
     if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
+    // A refresh can rebuild the original trigger, or the window can become
+    // narrow while recovery is open. Never return focus to inert content.
+    if (_drawer.id !== null && _drawer.modal && !document.getElementById("drawer").contains(target)) {
+      target = document.getElementById("drawerTitle");
+    }
     target.focus();
   }
 }

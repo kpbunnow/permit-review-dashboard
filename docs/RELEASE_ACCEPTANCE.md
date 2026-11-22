@@ -130,3 +130,9 @@ retain the previously accepted ZIP. Stop the local server, replace its runtime
 files with that ZIP, and restart; confirm the displayed server version. No
 report data or schema migration is involved. Clear the saved view through
 Support details if a stored preference interferes with an older release.
+
+## Final display sweep (5.43)
+
+Automated synthetic browser checks cover resizing an open drawer between wide and phone modes, actual review-block overflow at 900/1024px, recovery focus after a resize, fallback clipboard focus, selecting a different permit after scrolling its details, and reading/urgency text contrast in both themes. Review the quieter urgency surfaces and selected status cards at the staff member's usual density and zoom.
+
+Before staff distribution, repeat the existing city acceptance steps, including clipboard, Accela and Outlook actions; mocked browser checks do not establish those external integrations. Also open a drawer, resize the window in both directions, and confirm keyboard focus and background scrolling behave correctly.

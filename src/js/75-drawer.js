@@ -89,17 +89,20 @@ function openDrawer(recordId, trigger){
   var p = STATE.byId && STATE.byId.get(recordId);
   if (!p) return;
   var drawer = document.getElementById("drawer");
-  if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
+  var changedRecord = _drawer.id !== recordId;
+  if (_drawer.id !== null && changedRecord) markDrawerRow(_drawer.id, false);
   _drawer.id = recordId;
   // Remember where to come back to: the "Full details" button, found again by
   // permit number on close in case a refresh rebuilt the list meanwhile.
   _drawer.returnTo = trigger || document.activeElement;
   _drawer.modal = !!(window.matchMedia && window.matchMedia(DRAWER_MODAL_QUERY).matches);
   fillDrawer();
+  if (changedRecord) document.getElementById("drawerBody").scrollTop = 0;
   drawer.classList.remove("hidden");
   drawer.setAttribute("aria-modal", _drawer.modal ? "true" : "false");
   document.getElementById("drawerBackdrop").classList.toggle("hidden", !_drawer.modal);
   document.body.classList.toggle("drawer-open", !_drawer.modal);
+  document.body.classList.toggle("drawer-modal", _drawer.modal);
   syncDrawerInert();
   markDrawerRow(recordId, true);
   if (!_drawer.modal) { _fitCache = {}; fitTrackColumns(); }   // the list just got narrower
@@ -123,7 +126,7 @@ function closeDrawer(){
   _drawer.id = null;
   document.getElementById("drawer").classList.add("hidden");
   document.getElementById("drawerBackdrop").classList.add("hidden");
-  document.body.classList.remove("drawer-open");
+  document.body.classList.remove("drawer-open", "drawer-modal");
   document.getElementById("drawerBody").innerHTML = "";
   syncDrawerInert();
   markDrawerRow(id, false);
@@ -144,6 +147,26 @@ function markDrawerRow(id, open){
 // Modal (narrow) drawer: everything else is inert, as under the status overlay.
 // Called again when that overlay closes, so it cannot re-enable the page
 // under a modal drawer.
+// CSS changes width at the breakpoint; focus, inertness and the backdrop
+// must change with it, including when a recovery dialog is above the drawer.
+function syncDrawerMode(){
+  if (!drawerIsOpen()) return;
+  var modal = !!(window.matchMedia && window.matchMedia(DRAWER_MODAL_QUERY).matches);
+  if (modal === _drawer.modal) return;
+  _drawer.modal = modal;
+  var drawer = document.getElementById("drawer");
+  drawer.setAttribute("aria-modal", modal ? "true" : "false");
+  document.getElementById("drawerBackdrop").classList.toggle("hidden", !modal);
+  document.body.classList.toggle("drawer-open", !modal);
+  document.body.classList.toggle("drawer-modal", modal);
+  syncDrawerInert();
+  if (modal && !drawer.contains(document.activeElement) &&
+      document.getElementById("statusOverlay").classList.contains("hidden")) {
+    document.getElementById("drawerTitle").focus();
+  }
+  _fitCache = {}; fitTrackColumns();
+}
+
 function syncDrawerInert(){
   var inert = _drawer.id !== null && _drawer.modal;
   if (!document.getElementById("statusOverlay").classList.contains("hidden")) return;
@@ -175,6 +198,7 @@ function cssEscape(s){
 
 function wireDrawer(){
   var drawer = document.getElementById("drawer");
+  window.addEventListener("resize", syncDrawerMode);
   drawer.addEventListener("click", recordClick);
   drawer.addEventListener("keydown", drawerKeydown);
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
