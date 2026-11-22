@@ -68,8 +68,10 @@ jobs:
           node-version: "22"
           check-latest: true
           package-manager-cache: false
-      - run: npm ci --prefix tools/browser --ignore-scripts
-      - run: npm audit --prefix tools/browser --audit-level=low
+      - name: Install integrity-locked browser tooling
+        run: npm ci --prefix tools/browser --ignore-scripts
+      - name: Audit locked browser dependencies
+        run: npm audit --prefix tools/browser --audit-level=low
       - run: tools/browser/node_modules/.bin/playwright install --with-deps chromium
       - name: Synthetic report browser scenarios
         run: node tools/browser_smoke.cjs
