@@ -839,6 +839,99 @@ async function main() {
       assert.equal(await btn.evaluate(el => el === document.activeElement), true);
     });
 
+    await scenario("drawer resizing updates modality, focus, scrolling and actual-width review layout", async p => {
+      await p.setViewportSize({width:1280,height:800});
+      await p.goto(origin); await count(p,4);
+      await p.locator('.rec:not(.hidden) .drawer-btn').first().click();
+      for (const width of [1024,900]) {
+        await p.setViewportSize({width,height:800});
+        await p.waitForFunction(() => Array.from(document.querySelectorAll('.rec:not(.hidden) .track:not(.hidden) .trk-r'))
+          .every(el => el.scrollWidth <= el.clientWidth + 1));
+      }
+      await p.locator('#q').focus();
+      await p.setViewportSize({width:390,height:844});
+      await p.waitForFunction(() => document.getElementById('drawer').getAttribute('aria-modal') === 'true');
+      assert.equal(await p.locator('main').evaluate(el => el.inert),true);
+      assert.equal(await p.locator('#drawerBackdrop').isVisible(),true);
+      assert.equal(await p.evaluate(() => getComputedStyle(document.body).overflow),'hidden');
+      assert.equal(await p.evaluate(() => document.activeElement.id),'drawerTitle');
+      await p.setViewportSize({width:1280,height:800});
+      await p.waitForFunction(() => document.getElementById('drawer').getAttribute('aria-modal') === 'false');
+      assert.equal(await p.locator('main').evaluate(el => el.inert),false);
+      assert.equal(await p.locator('#drawerBackdrop').isVisible(),false);
+      assert.notEqual(await p.evaluate(() => getComputedStyle(document.body).overflow),'hidden');
+      await p.locator('#drawerClose').click();
+    });
+
+    await scenario("recovery returns focus inside a drawer that became modal while recovery was open", async p => {
+      await p.setViewportSize({width:1280,height:800});
+      await p.goto(origin); await count(p,4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('.rec:not(.hidden) .drawer-btn').first().click();
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      await p.locator('#sourceBanner [data-act=help]').click();
+      assert.equal(await p.locator('#statusOverlay').isVisible(),true);
+      await p.setViewportSize({width:390,height:844});
+      await p.locator('#returnToDataBtn').click();
+      assert.equal(await p.evaluate(() => document.activeElement.id),'drawerTitle');
+      assert.equal(await p.locator('main').evaluate(el => el.inert),true);
+      await p.keyboard.press('Tab');
+      assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')),true);
+    });
+
+    await scenario("new permit details start at the top and fallback clipboard preserves focus", async p => {
+      await p.addInitScript(() => {
+        Object.defineProperty(navigator,'clipboard',{value:undefined});
+        document.execCommand = command => command === 'copy';
+      });
+      await p.setViewportSize({width:1280,height:620});
+      await p.goto(origin); await count(p,4);
+      await p.locator('.rec[data-record-id="TEST-2026-0001"] .drawer-btn').click();
+      const copy = p.locator('#drawer .pid-copy');
+      await copy.click();
+      assert.equal(await copy.evaluate(el => el === document.activeElement),true);
+      await p.locator('#drawerBody').evaluate(el => { el.scrollTop = el.scrollHeight; });
+      assert.ok(await p.locator('#drawerBody').evaluate(el => el.scrollTop > 0));
+      await p.locator('.rec[data-record-id="TEST-2026-0004"] .drawer-btn').click();
+      assert.equal(await p.locator('#drawerBody').evaluate(el => el.scrollTop),0);
+    });
+
+    await scenario("reading surfaces and urgency text retain contrast in both themes", async p => {
+      await p.goto(origin); await count(p,4);
+      for (const theme of ['light','dark']) {
+        await p.evaluate(theme => document.documentElement.setAttribute('data-theme',theme),theme);
+        await p.waitForTimeout(250); // allow the existing colour transitions to settle
+        await p.locator('#refreshBtn').focus();
+        const contrast = await p.evaluate(() => {
+          function rgba(value){ return value.match(/[\d.]+/g).map(Number); }
+          function background(el){
+            if (!el) return [255,255,255];
+            const style=getComputedStyle(el);
+            let c=rgba(style.backgroundColor);
+            // The navy header is a gradient over a transparent background.
+            // Use its lightest stop for the conservative white-ring check.
+            const stops=(style.backgroundImage.match(/rgba?\([^)]*\)/g)||[]).map(rgba);
+            if (stops.length) c=stops.reduce((a,b)=>luminance(a)>luminance(b) ? a : b);
+            const a=c.length>3 ? c[3] : 1;
+            const base=a<1 ? background(el.parentElement) : c;
+            return c.slice(0,3).map((v,i)=>v*a+base[i]*(1-a));
+          }
+          function luminance(rgb){
+            const c=rgb.slice(0,3).map(v=>{v/=255;return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;});
+            return .2126*c[0]+.7152*c[1]+.0722*c[2];
+          }
+          const focus = document.getElementById('refreshBtn');
+          const ring=luminance(rgba(getComputedStyle(focus).outlineColor)),surface=luminance(background(focus));
+          const focusRatio=(Math.max(ring,surface)+.05)/(Math.min(ring,surface)+.05);
+          if (focusRatio<3) throw new Error('Header focus ring contrast: '+focusRatio);
+          return Array.from(document.querySelectorAll('.card-l, .rec:not(.hidden) .age-t, .rec:not(.hidden) .pid, .rec:not(.hidden) .addr'))
+            .map(el=>{const fg=luminance(rgba(getComputedStyle(el).color)),bg=luminance(background(el));
+              return {text:el.textContent,ratio:(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)};});
+        });
+        assert.ok(contrast.every(c=>c.ratio>=4.5),JSON.stringify({theme,failures:contrast.filter(c=>c.ratio<4.5)}));
+      }
+    });
+
     await scenario("a stalled supplemental request times out without blocking the main views", async p => {
       const shortDeadline = fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace('REPORT_TIMEOUT_MS: 160000','REPORT_TIMEOUT_MS: 300');
       await p.route(origin+'/', r => r.fulfill({contentType:'text/html',body:shortDeadline}));

@@ -8,7 +8,9 @@ function setupTheme(){
   function setTheme(t){
     document.documentElement.setAttribute("data-theme", t);
     var isLight = (t === "light");
-    icon.textContent = isLight ? "\u2600\ufe0f" : "\ud83c\udf19";
+    icon.innerHTML = isLight
+      ? '<svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="3.5"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4M3.6 16.4 5 15M15 5l1.4-1.4"/></svg>'
+      : '<svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M16.6 12.4A7 7 0 0 1 7.6 3.4a7 7 0 1 0 9 9z"/></svg>';
     btn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
     try { localStorage.setItem("permit-dash-theme", t); } catch (e) {}
   }

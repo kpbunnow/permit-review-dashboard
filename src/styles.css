@@ -10,11 +10,12 @@
     --on-accent:#fff;   /* text on an accent-coloured fill */
     --warn-bg:#fef3c7; --warn-bd:#f59e0b; --warn-ink:#78350f;
     --alert-bg:#fee2e2; --alert-bd:#f87171; --alert-ink:#7f1d1d;
+    --row-warn-bg:#fffcf5; --row-alert-bg:#fff8f8;
     --success:#065f46; --success-bg:#d1fae5;
     --focus:#4338ca;
     --chip-bg:#eef2ff; --chip-ink:#3730a3;
-    --warn-chip-bg:#fbbf24; --warn-chip-ink:#451a03;
-    --alert-chip-bg:#fca5a5; --alert-chip-ink:#450a0a;
+    --warn-chip-bg:#fef3c7; --warn-chip-ink:#78350f;
+    --alert-chip-bg:#ffe4e6; --alert-chip-ink:#9f1239;
     --track-bg:#f8fafc; --track-alt-bg:#ffffff;
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
     color-scheme:light;
@@ -28,11 +29,12 @@
     --on-accent:#0b1222;   /* the dark accent is light: dark text on it */
     --warn-bg:rgba(245,158,11,.08); --warn-bd:#fbbf24; --warn-ink:#fef3c7;
     --alert-bg:rgba(248,113,113,.08); --alert-bd:#fca5a5; --alert-ink:#fee2e2;
+    --row-warn-bg:#211f24; --row-alert-bg:#231d2a;
     --success:#34d399; --success-bg:rgba(52,211,153,.1);
     --focus:#a599ff;
     --chip-bg:rgba(165,153,255,.12); --chip-ink:#b4a7ff;
-    --warn-chip-bg:#fbbf24; --warn-chip-ink:#451a03;
-    --alert-chip-bg:#fca5a5; --alert-chip-ink:#450a0a;
+    --warn-chip-bg:#3a2e17; --warn-chip-ink:#fde68a;
+    --alert-chip-bg:#42262e; --alert-chip-ink:#fecaca;
     --track-bg:rgba(255,255,255,.03); --track-alt-bg:rgba(255,255,255,.02);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
     color-scheme:dark;
@@ -116,7 +118,7 @@
     outline:3px solid rgba(255,255,255,.8); outline-offset:2px;
   }
   .hdr-btn:disabled { opacity:.6; cursor:default; }
-  .theme-toggle { font-size:18px; padding:6px 10px; }
+  .theme-toggle { font-size:18px; padding:6px 10px; display:inline-flex; align-items:center; justify-content:center; min-height:32px; }
   /* Compact / Comfortable switch in the header. */
   .density {
     display:inline-flex; border:1px solid rgba(255,255,255,.25);
@@ -399,7 +401,7 @@
   .search::placeholder { color:var(--faint); }
   .search:focus {
     border-color:var(--accent); background:var(--panel);
-    box-shadow:0 0 0 3px var(--accent-bg); outline:none;
+    box-shadow:none; outline:none;
   }
 
   /* Summary cards */
@@ -438,12 +440,12 @@
      (an opacity of .5 here gave about 2.6:1, below the accessibility minimum,
      on what is every card's resting state). */
   .card:has(input.f-cat:not(:checked)) {
-    background:var(--bg); box-shadow:none; border-style:dashed;
+    background:var(--panel); box-shadow:none; border-style:solid;
   }
   .card:has(input.f-cat:not(:checked))::before { opacity:.12; }
   .card:has(input.f-cat:not(:checked)) .card-n { font-weight:600; color:var(--muted); }
   .card:has(input.f-cat:not(:checked)) .card-l { color:var(--muted); }
-  .card:has(input.f-cat:checked) { border-color:var(--accent); }
+  .card:has(input.f-cat:checked) { border-color:var(--accent); background:var(--accent-bg); }
   .card-n { display:inline; font-size:18px; font-weight:700; }
   .card-l { display:inline; font-size:12px; font-weight:600;
     margin-left:6px; color:var(--body); }
@@ -514,8 +516,10 @@
     display:flex; align-items:center; gap:10px; flex-wrap:wrap;
     justify-content:flex-end; flex-shrink:0;
   }
-  .rec-top.age-warn  { background:var(--warn-bg);  border-bottom-color:var(--warn-bd); }
-  .rec-top.age-alert { background:var(--alert-bg); border-bottom-color:var(--alert-bd); }
+  /* Keep the reading surface quiet; words, the badge and the edge carry
+     urgency without washing every overdue row in a saturated warning fill. */
+  .rec-top.age-warn  { background:var(--row-warn-bg); box-shadow:inset 3px 0 var(--warn-bd); }
+  .rec-top.age-alert { background:var(--row-alert-bg); box-shadow:inset 3px 0 var(--alert-bd); }
 
   /* Permit ID — wrapper with hover menu */
   .pid-wrap { position:relative; display:inline-block; }
@@ -1012,6 +1016,7 @@
     display:flex; flex-direction:column; background:var(--panel); color:var(--body);
     border-left:1px solid var(--line); box-shadow:var(--shadow-lg); }
   body.drawer-open { padding-right:var(--drawer-w); }
+  body.drawer-modal { overflow:hidden; }
   .drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(10,37,64,.45); }
   .drawer-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); }
   .drawer-head h2 { margin:0; flex:1 1 auto; font-size:18px; color:var(--ink); overflow-wrap:anywhere; }
@@ -1046,6 +1051,21 @@
     border:1px solid var(--line); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
   .drawer-btn:hover, .drawer-btn[aria-expanded="true"] { border-color:var(--accent); }
   .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
+  .age, .card-n, .rec-date, .src-t { font-variant-numeric:tabular-nums; }
+  .hdr-icon { display:block; width:16px; height:16px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* A drawer reduces the list width without reducing the window width.
+     Viewport-only breakpoints left fixed measured columns overflowing
+     their own review block. Base stacking on the actual available space. */
+  #list { container-type:inline-size; container-name:permit-list; }
+  @container permit-list (max-width:860px) {
+    .trk-r { grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; }
+  }
+  @container permit-list (max-width:640px) {
+    .rec-top { grid-template-columns:minmax(0,1fr); }
+    .rec-right { justify-content:flex-start; min-width:0; }
+    .trk-r { grid-template-columns:minmax(0,1fr) !important; }
+  }
   @media (max-width:899px) {
     :root { --drawer-w:100vw; }
     .drawer { border-left:none; }
@@ -1162,3 +1182,7 @@
     outline:3px solid var(--focus) !important;
     outline-offset:3px !important;
   }
+
+  /* Header controls sit on navy in either theme. The global focus rule
+     must not replace their white ring with low-contrast light-theme indigo. */
+  header :focus-visible { outline-color:#fff !important; }

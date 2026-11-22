@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.43
+
+- Fix drawer mode, backdrop, background scroll locking and keyboard focus when resizing across the phone breakpoint, including recovery dialogs.
+- Stack review fields according to actual list width, so opening the drawer cannot leave measured columns overflowing at tablet widths.
+- Start newly selected permit details at the top, and restore focus after the fallback clipboard operation.
+- Preserve a high-contrast white keyboard focus ring on navy header controls and remove the duplicate search focus halo.
+- Soften warning surfaces while preserving labelled urgency badges; clarify selected status cards with a tinted fill and use consistent monochrome header icons and tabular numerals.
+
 ## 5.42
 
 Display, part 5: phones, tablets, touch and contrast.

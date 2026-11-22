@@ -18,11 +18,12 @@
     --on-accent:#fff;   /* text on an accent-coloured fill */
     --warn-bg:#fef3c7; --warn-bd:#f59e0b; --warn-ink:#78350f;
     --alert-bg:#fee2e2; --alert-bd:#f87171; --alert-ink:#7f1d1d;
+    --row-warn-bg:#fffcf5; --row-alert-bg:#fff8f8;
     --success:#065f46; --success-bg:#d1fae5;
     --focus:#4338ca;
     --chip-bg:#eef2ff; --chip-ink:#3730a3;
-    --warn-chip-bg:#fbbf24; --warn-chip-ink:#451a03;
-    --alert-chip-bg:#fca5a5; --alert-chip-ink:#450a0a;
+    --warn-chip-bg:#fef3c7; --warn-chip-ink:#78350f;
+    --alert-chip-bg:#ffe4e6; --alert-chip-ink:#9f1239;
     --track-bg:#f8fafc; --track-alt-bg:#ffffff;
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
     color-scheme:light;
@@ -36,11 +37,12 @@
     --on-accent:#0b1222;   /* the dark accent is light: dark text on it */
     --warn-bg:rgba(245,158,11,.08); --warn-bd:#fbbf24; --warn-ink:#fef3c7;
     --alert-bg:rgba(248,113,113,.08); --alert-bd:#fca5a5; --alert-ink:#fee2e2;
+    --row-warn-bg:#211f24; --row-alert-bg:#231d2a;
     --success:#34d399; --success-bg:rgba(52,211,153,.1);
     --focus:#a599ff;
     --chip-bg:rgba(165,153,255,.12); --chip-ink:#b4a7ff;
-    --warn-chip-bg:#fbbf24; --warn-chip-ink:#451a03;
-    --alert-chip-bg:#fca5a5; --alert-chip-ink:#450a0a;
+    --warn-chip-bg:#3a2e17; --warn-chip-ink:#fde68a;
+    --alert-chip-bg:#42262e; --alert-chip-ink:#fecaca;
     --track-bg:rgba(255,255,255,.03); --track-alt-bg:rgba(255,255,255,.02);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
     color-scheme:dark;
@@ -124,7 +126,7 @@
     outline:3px solid rgba(255,255,255,.8); outline-offset:2px;
   }
   .hdr-btn:disabled { opacity:.6; cursor:default; }
-  .theme-toggle { font-size:18px; padding:6px 10px; }
+  .theme-toggle { font-size:18px; padding:6px 10px; display:inline-flex; align-items:center; justify-content:center; min-height:32px; }
   /* Compact / Comfortable switch in the header. */
   .density {
     display:inline-flex; border:1px solid rgba(255,255,255,.25);
@@ -407,7 +409,7 @@
   .search::placeholder { color:var(--faint); }
   .search:focus {
     border-color:var(--accent); background:var(--panel);
-    box-shadow:0 0 0 3px var(--accent-bg); outline:none;
+    box-shadow:none; outline:none;
   }
 
   /* Summary cards */
@@ -446,12 +448,12 @@
      (an opacity of .5 here gave about 2.6:1, below the accessibility minimum,
      on what is every card's resting state). */
   .card:has(input.f-cat:not(:checked)) {
-    background:var(--bg); box-shadow:none; border-style:dashed;
+    background:var(--panel); box-shadow:none; border-style:solid;
   }
   .card:has(input.f-cat:not(:checked))::before { opacity:.12; }
   .card:has(input.f-cat:not(:checked)) .card-n { font-weight:600; color:var(--muted); }
   .card:has(input.f-cat:not(:checked)) .card-l { color:var(--muted); }
-  .card:has(input.f-cat:checked) { border-color:var(--accent); }
+  .card:has(input.f-cat:checked) { border-color:var(--accent); background:var(--accent-bg); }
   .card-n { display:inline; font-size:18px; font-weight:700; }
   .card-l { display:inline; font-size:12px; font-weight:600;
     margin-left:6px; color:var(--body); }
@@ -522,8 +524,10 @@
     display:flex; align-items:center; gap:10px; flex-wrap:wrap;
     justify-content:flex-end; flex-shrink:0;
   }
-  .rec-top.age-warn  { background:var(--warn-bg);  border-bottom-color:var(--warn-bd); }
-  .rec-top.age-alert { background:var(--alert-bg); border-bottom-color:var(--alert-bd); }
+  /* Keep the reading surface quiet; words, the badge and the edge carry
+     urgency without washing every overdue row in a saturated warning fill. */
+  .rec-top.age-warn  { background:var(--row-warn-bg); box-shadow:inset 3px 0 var(--warn-bd); }
+  .rec-top.age-alert { background:var(--row-alert-bg); box-shadow:inset 3px 0 var(--alert-bd); }
 
   /* Permit ID — wrapper with hover menu */
   .pid-wrap { position:relative; display:inline-block; }
@@ -1020,6 +1024,7 @@
     display:flex; flex-direction:column; background:var(--panel); color:var(--body);
     border-left:1px solid var(--line); box-shadow:var(--shadow-lg); }
   body.drawer-open { padding-right:var(--drawer-w); }
+  body.drawer-modal { overflow:hidden; }
   .drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(10,37,64,.45); }
   .drawer-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); }
   .drawer-head h2 { margin:0; flex:1 1 auto; font-size:18px; color:var(--ink); overflow-wrap:anywhere; }
@@ -1054,6 +1059,21 @@
     border:1px solid var(--line); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
   .drawer-btn:hover, .drawer-btn[aria-expanded="true"] { border-color:var(--accent); }
   .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
+  .age, .card-n, .rec-date, .src-t { font-variant-numeric:tabular-nums; }
+  .hdr-icon { display:block; width:16px; height:16px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* A drawer reduces the list width without reducing the window width.
+     Viewport-only breakpoints left fixed measured columns overflowing
+     their own review block. Base stacking on the actual available space. */
+  #list { container-type:inline-size; container-name:permit-list; }
+  @container permit-list (max-width:860px) {
+    .trk-r { grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; }
+  }
+  @container permit-list (max-width:640px) {
+    .rec-top { grid-template-columns:minmax(0,1fr); }
+    .rec-right { justify-content:flex-start; min-width:0; }
+    .trk-r { grid-template-columns:minmax(0,1fr) !important; }
+  }
   @media (max-width:899px) {
     :root { --drawer-w:100vw; }
     .drawer { border-left:none; }
@@ -1170,6 +1190,10 @@
     outline:3px solid var(--focus) !important;
     outline-offset:3px !important;
   }
+
+  /* Header controls sit on navy in either theme. The global focus rule
+     must not replace their white ring with low-contrast light-theme indigo. */
+  header :focus-visible { outline-color:#fff !important; }
 </style>
 </head>
 <body>
@@ -1238,14 +1262,14 @@
       <button id="metricsBtn" class="hdr-btn" type="button"
         aria-label="Show workload and aging metrics" aria-expanded="false"
         title="Workload for the selected review type, including permits hidden by search and filters">
-        <span aria-hidden="true">&#x1F4CA;</span>
+        <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M3 3v14h14M7 13V9m4 4V5m4 8V7"/></svg></span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
       <button id="manualLoadBtn" class="hdr-btn" type="button">Load XML reports</button>
       <button id="saveFiltersBtn" class="hdr-btn" type="button"
         aria-pressed="false"
         title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
-        <span aria-hidden="true">&#x2691;</span>
+        <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M5 3h10v14l-5-3-5 3z"/></svg></span>
         <span class="hdr-btn-label">Save my filters</span>
       </button>
       <div class="density" role="radiogroup" aria-label="Display density">
@@ -1256,7 +1280,7 @@
       </div>
       <button id="themeToggle" class="theme-toggle" type="button"
         aria-label="Switch to dark theme" title="Toggle light/dark theme">
-        <span class="theme-icon" aria-hidden="true">&#x2600;&#xfe0f;</span>
+        <span class="theme-icon" aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="3.5"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4M3.6 16.4 5 15M15 5l1.4-1.4"/></svg></span>
       </button>
     </div>
   </div>
@@ -4558,17 +4582,20 @@ function openDrawer(recordId, trigger){
   var p = STATE.byId && STATE.byId.get(recordId);
   if (!p) return;
   var drawer = document.getElementById("drawer");
-  if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
+  var changedRecord = _drawer.id !== recordId;
+  if (_drawer.id !== null && changedRecord) markDrawerRow(_drawer.id, false);
   _drawer.id = recordId;
   // Remember where to come back to: the "Full details" button, found again by
   // permit number on close in case a refresh rebuilt the list meanwhile.
   _drawer.returnTo = trigger || document.activeElement;
   _drawer.modal = !!(window.matchMedia && window.matchMedia(DRAWER_MODAL_QUERY).matches);
   fillDrawer();
+  if (changedRecord) document.getElementById("drawerBody").scrollTop = 0;
   drawer.classList.remove("hidden");
   drawer.setAttribute("aria-modal", _drawer.modal ? "true" : "false");
   document.getElementById("drawerBackdrop").classList.toggle("hidden", !_drawer.modal);
   document.body.classList.toggle("drawer-open", !_drawer.modal);
+  document.body.classList.toggle("drawer-modal", _drawer.modal);
   syncDrawerInert();
   markDrawerRow(recordId, true);
   if (!_drawer.modal) { _fitCache = {}; fitTrackColumns(); }   // the list just got narrower
@@ -4592,7 +4619,7 @@ function closeDrawer(){
   _drawer.id = null;
   document.getElementById("drawer").classList.add("hidden");
   document.getElementById("drawerBackdrop").classList.add("hidden");
-  document.body.classList.remove("drawer-open");
+  document.body.classList.remove("drawer-open", "drawer-modal");
   document.getElementById("drawerBody").innerHTML = "";
   syncDrawerInert();
   markDrawerRow(id, false);
@@ -4613,6 +4640,26 @@ function markDrawerRow(id, open){
 // Modal (narrow) drawer: everything else is inert, as under the status overlay.
 // Called again when that overlay closes, so it cannot re-enable the page
 // under a modal drawer.
+// CSS changes width at the breakpoint; focus, inertness and the backdrop
+// must change with it, including when a recovery dialog is above the drawer.
+function syncDrawerMode(){
+  if (!drawerIsOpen()) return;
+  var modal = !!(window.matchMedia && window.matchMedia(DRAWER_MODAL_QUERY).matches);
+  if (modal === _drawer.modal) return;
+  _drawer.modal = modal;
+  var drawer = document.getElementById("drawer");
+  drawer.setAttribute("aria-modal", modal ? "true" : "false");
+  document.getElementById("drawerBackdrop").classList.toggle("hidden", !modal);
+  document.body.classList.toggle("drawer-open", !modal);
+  document.body.classList.toggle("drawer-modal", modal);
+  syncDrawerInert();
+  if (modal && !drawer.contains(document.activeElement) &&
+      document.getElementById("statusOverlay").classList.contains("hidden")) {
+    document.getElementById("drawerTitle").focus();
+  }
+  _fitCache = {}; fitTrackColumns();
+}
+
 function syncDrawerInert(){
   var inert = _drawer.id !== null && _drawer.modal;
   if (!document.getElementById("statusOverlay").classList.contains("hidden")) return;
@@ -4644,6 +4691,7 @@ function cssEscape(s){
 
 function wireDrawer(){
   var drawer = document.getElementById("drawer");
+  window.addEventListener("resize", syncDrawerMode);
   drawer.addEventListener("click", recordClick);
   drawer.addEventListener("keydown", drawerKeydown);
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
@@ -5603,6 +5651,7 @@ function copyText(text, done){
 }
 
 function legacyCopy(text){
+  var previousFocus = document.activeElement;
   var ta = document.createElement("textarea");
   ta.value = text;
   ta.setAttribute("readonly", "");
@@ -5614,6 +5663,7 @@ function legacyCopy(text){
   var ok = false;
   try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
   document.body.removeChild(ta);
+  if (previousFocus && previousFocus.isConnected) previousFocus.focus({preventScroll: true});
   return ok;
 }
 
@@ -6034,7 +6084,9 @@ function setupTheme(){
   function setTheme(t){
     document.documentElement.setAttribute("data-theme", t);
     var isLight = (t === "light");
-    icon.textContent = isLight ? "\u2600\ufe0f" : "\ud83c\udf19";
+    icon.innerHTML = isLight
+      ? '<svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="3.5"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4M3.6 16.4 5 15M15 5l1.4-1.4"/></svg>'
+      : '<svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M16.6 12.4A7 7 0 0 1 7.6 3.4a7 7 0 1 0 9 9z"/></svg>';
     btn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
     try { localStorage.setItem("permit-dash-theme", t); } catch (e) {}
   }
@@ -6170,6 +6222,11 @@ function hideStatusOverlay(){
   if (wasOpen) {
     var target = _statusReturnFocus;
     if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
+    // A refresh can rebuild the original trigger, or the window can become
+    // narrow while recovery is open. Never return focus to inert content.
+    if (_drawer.id !== null && _drawer.modal && !document.getElementById("drawer").contains(target)) {
+      target = document.getElementById("drawerTitle");
+    }
     target.focus();
   }
 }

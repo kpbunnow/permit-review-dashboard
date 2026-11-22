@@ -67,6 +67,7 @@ function copyText(text, done){
 }
 
 function legacyCopy(text){
+  var previousFocus = document.activeElement;
   var ta = document.createElement("textarea");
   ta.value = text;
   ta.setAttribute("readonly", "");
@@ -78,6 +79,7 @@ function legacyCopy(text){
   var ok = false;
   try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
   document.body.removeChild(ta);
+  if (previousFocus && previousFocus.isConnected) previousFocus.focus({preventScroll: true});
   return ok;
 }
 
