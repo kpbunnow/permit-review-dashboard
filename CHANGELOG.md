@@ -1,5 +1,11 @@
 # Changelog
 
+## Development dependency audit — 2026-11-22
+
+- Update GitHub Actions to current reviewed releases pinned by immutable commit SHA; avoid persisting checkout credentials and bound job durations.
+- Update development-only Playwright to 1.65.1 with an integrity lockfile, script-free installation and npm audit; pin Pyflakes 4.1.0 with verified hashes.
+- Add weekly Dependabot update proposals and document runtime patching and trusted update-folder permissions. Staff runtime/version is unchanged.
+
 ## 5.44
 
 - **More permits above the fold.** The data-quality notes (rows skipped,
