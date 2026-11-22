@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.40"
+VERSION = "5.41"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to

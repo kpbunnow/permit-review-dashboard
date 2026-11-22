@@ -474,7 +474,11 @@
 
   .rec-top {
     display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
+    /* The permit number and address keep at least 16em; when the right-hand
+       chips (districts, balance, contact, details, age) need more than is
+       left - a narrow window, or the detail drawer open beside the list -
+       they wrap, rather than squeezing the address to a letter per line. */
+    grid-template-columns:minmax(min(16em, 100%),1fr) auto;
     gap:6px 16px; align-items:start;
     padding:var(--row-pad-y) var(--row-pad-x);
     border-radius:var(--radius) var(--radius) 0 0;
@@ -982,6 +986,53 @@
   }
 
   .m-empty { font-size:13px; color:var(--muted); margin:0; }
+  /* Permit detail drawer (75-drawer.js). Wide: beside the list, which makes
+     room for it (body.drawer-open), so nothing is covered. Narrow: covers
+     the page over a backdrop, as a modal. */
+  :root { --drawer-w:min(480px, 42vw); }
+  .drawer { position:fixed; top:0; right:0; bottom:0; width:var(--drawer-w); z-index:200;
+    display:flex; flex-direction:column; background:var(--panel); color:var(--body);
+    border-left:1px solid var(--line); box-shadow:var(--shadow-lg); }
+  body.drawer-open { padding-right:var(--drawer-w); }
+  .drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(10,37,64,.45); }
+  .drawer-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .drawer-head h2 { margin:0; flex:1 1 auto; font-size:18px; color:var(--ink); overflow-wrap:anywhere; }
+  .drawer-head h2:focus { outline:none; }
+  .drawer-head h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .drawer-close { font:inherit; font-size:18px; line-height:1; min-width:40px; min-height:40px; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  .drawer-close:hover { border-color:var(--accent); }
+  .drawer-body { flex:1 1 auto; overflow:auto; padding:14px 16px 24px; font-size:var(--fs-row); }
+  .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
+  .dr-desc { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .dr-btn { font:inherit; font-size:13px; font-weight:600; display:inline-flex; align-items:center; min-height:36px;
+    padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--accent);
+    cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .dr-btn:hover { border-color:var(--accent); text-decoration:none; }
+  .dr-btn.copied { color:var(--success); }
+  .dr-sec { margin:18px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .dr-kv { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; }
+  .dr-kv dt { font-weight:700; color:var(--muted); }
+  .dr-kv dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+  .dr-facts { margin-top:4px; }
+  .dr-task { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:10px 12px; margin:0 0 10px; }
+  .dr-task-h { margin:0 0 6px; font-size:var(--fs-primary); color:var(--ink); }
+  .dr-age { margin:0 0 8px; cursor:default; }
+  .dr-muted { color:var(--muted); }
+  .dr-label { font-weight:700; color:var(--muted); }
+  .dr-comments p { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-comments { margin-top:8px; }
+  .cpanel.dr-contacts { position:static; min-width:0; max-width:none; box-shadow:none; padding:12px; }
+  .drawer-btn { font:inherit; font-size:12px; font-weight:600; color:var(--accent); background:var(--panel);
+    border:1px solid var(--line); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
+  .drawer-btn:hover, .drawer-btn[aria-expanded="true"] { border-color:var(--accent); }
+  .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
+  @media (max-width:899px) {
+    :root { --drawer-w:100vw; }
+    .drawer { border-left:none; }
+    body.drawer-open { padding-right:0; }
+  }
   @media print { .metrics { display:none; } }
 
   .muted { color:var(--muted); }
@@ -1034,7 +1085,8 @@
   @media print {
     header { background:#fff !important; color:#000 !important; border-bottom:2px solid #000; }
     .card,.rec { break-inside:avoid; box-shadow:none; }
-    .skip-link, .hdr-actions, .filterbar, .searchrow { display:none; }
+    .skip-link, .hdr-actions, .filterbar, .searchrow, .drawer, .drawer-backdrop, .drawer-btn { display:none; }
+    body.drawer-open { padding-right:0; }
     body { background:#fff !important; color:#000 !important; }
     /* Keep printed copies plain — a printout may go in a file or to an
        applicant, so the easter egg stays on screen only. */

@@ -731,6 +731,78 @@ async function main() {
       assert.equal(await p.locator('#sourceBanner').isVisible(), false);
     });
 
+    await scenario("detail drawer: beside the list on wide screens, keyboard and focus, copy and email", async p => {
+      await p.addInitScript(() => {
+        window.__mail = []; window.__clip = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
+      });
+      await p.setViewportSize({width:1280, height:900});
+      await p.goto(origin); await count(p, 4);
+      assert.equal(await p.locator('#drawerBody').innerHTML(), '');                 // nothing built until opened
+      const first = p.locator('.rec[data-record-id="TEST-2026-0001"] .drawer-btn');
+      await first.focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#drawer').isVisible(), true);
+      assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'false');
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'drawerTitle');
+      assert.equal(await p.locator('#drawerTitle').innerText(), 'Permit TEST-2026-0001');
+      assert.equal(await first.getAttribute('aria-expanded'), 'true');
+      assert.match(await p.locator('#drawerBody').innerText(), /Building Code Review[\s\S]*Counts from intake/);
+      // Not modal: the list stays usable and is not covered.
+      assert.equal(await p.locator('main').evaluate(el => el.inert), false);
+      const drawerLeft = await p.locator('#drawer').evaluate(el => el.getBoundingClientRect().left);
+      const listRight = await p.locator('#list').evaluate(el => el.getBoundingClientRect().right);
+      assert.ok(listRight <= drawerLeft + 1, listRight + " > " + drawerLeft);
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      // Copy and email work inside it, with the row's own rules.
+      await p.locator('#drawer .pid-copy').click();
+      assert.deepEqual(await p.evaluate(() => window.__clip), ['TEST-2026-0001']);
+      await p.locator('#drawer .pick').first().check();
+      await p.locator('#drawer .emailsel').click();
+      await p.waitForFunction(() => window.__mail.length === 1);
+      assert.match(decodeURIComponent(await p.evaluate(() => window.__mail[0])), /builder@example\.com/);
+      // Another permit's button swaps the content; Escape closes and returns focus.
+      const second = p.locator('.rec[data-record-id="TEST-2026-0004"] .drawer-btn');
+      await second.click();
+      assert.equal(await p.locator('#drawerTitle').innerText(), 'Permit TEST-2026-0004');
+      assert.equal(await first.getAttribute('aria-expanded'), 'false');
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#drawer').isVisible(), false);
+      assert.equal(await second.evaluate(el => el === document.activeElement), true);
+      assert.equal(await p.locator('#drawerBody').innerHTML(), '');
+      // A refresh while open rebuilds the drawer from the new data.
+      await second.click();
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#drawer').isVisible(), true);
+      assert.match(await p.locator('#drawerBody').innerText(), /Alex Zoner/);
+      await p.locator('#drawerClose').click();
+      assert.equal(await second.evaluate(el => el === document.activeElement), true);
+    });
+
+    await scenario("detail drawer: full width and modal on a phone", async p => {
+      await p.setViewportSize({width:390, height:844});
+      await p.goto(origin); await count(p, 4);
+      const btn = p.locator('.rec[data-record-id="TEST-2026-0001"] .drawer-btn');
+      await btn.click();
+      assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'true');
+      const box = await p.locator('#drawer').boundingBox();
+      assert.ok(box.x <= 0.5 && box.width >= 389, JSON.stringify(box));
+      assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+      for (let i = 0; i < 12; i++) {
+        await p.keyboard.press('Tab');
+        assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')), true);
+      }
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('main').evaluate(el => el.inert), false);
+      assert.equal(await btn.evaluate(el => el === document.activeElement), true);
+    });
+
     await scenario("a stalled supplemental request times out without blocking the main views", async p => {
       const shortDeadline = fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace('REPORT_TIMEOUT_MS: 160000','REPORT_TIMEOUT_MS: 300');
       await p.route(origin+'/', r => r.fulfill({contentType:'text/html',body:shortDeadline}));

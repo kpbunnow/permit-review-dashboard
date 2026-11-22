@@ -84,7 +84,7 @@ function openStatusOverlay(){
   var overlay = document.getElementById("statusOverlay");
   if (!overlay.contains(document.activeElement)) _statusReturnFocus = document.activeElement;
   overlay.classList.remove("hidden");
-  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = true; });
+  document.querySelectorAll("header, .filterbar, main, .skip-link, #drawer").forEach(function(el){ el.inert = true; });
   document.getElementById("statusTitle").focus();
 }
 
@@ -92,7 +92,8 @@ function hideStatusOverlay(){
   var overlay = document.getElementById("statusOverlay");
   var wasOpen = !overlay.classList.contains("hidden");
   overlay.classList.add("hidden");
-  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = false; });
+  document.querySelectorAll("header, .filterbar, main, .skip-link, #drawer").forEach(function(el){ el.inert = false; });
+  syncDrawerInert();   // a modal drawer underneath keeps the page inert
   if (wasOpen) {
     var target = _statusReturnFocus;
     if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");

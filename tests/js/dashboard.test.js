@@ -363,3 +363,27 @@ test("threshold text says which limit applies, or that the stage never becomes o
     "Limit for Needs Review: due soon at 5, overdue at 10 business days.");
   assert.match(D.thresholdText({ none: true }), /never becomes overdue/);
 });
+
+test("drawer: every open review with its stage, clock and limit; text escaped; own template group", () => {
+  D.STATE.today = new Date(2026, 2, 20);
+  const p = D.makePermit("BLDRES-2026-90001");
+  D.mergeRow(p, { RECORD_ID: "BLDRES-2026-90001", ADDR_LINE: "1 <b>Fake</b> St", DESCRIPTION: "Deck & stairs",
+    Intake_STATUS_DATE: "2026-03-02T00:00:00",
+    PlanReview_STATUS: "Assigned for Review", PlanReview_ACTION_BY_NAME_FML: "Pat Reviewer",
+    ZoningReview_STATUS: "Resubmit", ZoningReview_STATUS_DATE: "2026-03-10T00:00:00",
+    ZoningReview_COMMENTS: "Need <setback> plan",
+    Prof_Business_Name: "Example Builders", Prof_Email: "builder@example.com" });
+  const html = D.drawerHtml(p, "zon");
+  assert.match(html, /data-record-id="BLDRES-2026-90001"/);
+  assert.match(html, /1 &lt;b&gt;Fake&lt;\/b&gt; St/);
+  assert.match(html, /Need &lt;setback&gt; plan/);
+  assert.doesNotMatch(html, /<b>Fake/);
+  // The selected view's review comes first.
+  assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
+  assert.match(html, /Counts from the status date/);         // Resubmit: clock from its status date
+  assert.match(html, /Counts from intake/);                  // Assigned: still waiting, clock from intake
+  assert.match(html, /With the applicant/);
+  assert.match(html, /Pat Reviewer/);
+  assert.match(html, /name="tmpl-BLDRES-2026-90001-drawer"/);   // not the row panel's radio group
+  assert.match(html, /class="emailsel"/);
+});

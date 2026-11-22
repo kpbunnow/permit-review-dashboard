@@ -482,7 +482,11 @@
 
   .rec-top {
     display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
+    /* The permit number and address keep at least 16em; when the right-hand
+       chips (districts, balance, contact, details, age) need more than is
+       left - a narrow window, or the detail drawer open beside the list -
+       they wrap, rather than squeezing the address to a letter per line. */
+    grid-template-columns:minmax(min(16em, 100%),1fr) auto;
     gap:6px 16px; align-items:start;
     padding:var(--row-pad-y) var(--row-pad-x);
     border-radius:var(--radius) var(--radius) 0 0;
@@ -990,6 +994,53 @@
   }
 
   .m-empty { font-size:13px; color:var(--muted); margin:0; }
+  /* Permit detail drawer (75-drawer.js). Wide: beside the list, which makes
+     room for it (body.drawer-open), so nothing is covered. Narrow: covers
+     the page over a backdrop, as a modal. */
+  :root { --drawer-w:min(480px, 42vw); }
+  .drawer { position:fixed; top:0; right:0; bottom:0; width:var(--drawer-w); z-index:200;
+    display:flex; flex-direction:column; background:var(--panel); color:var(--body);
+    border-left:1px solid var(--line); box-shadow:var(--shadow-lg); }
+  body.drawer-open { padding-right:var(--drawer-w); }
+  .drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(10,37,64,.45); }
+  .drawer-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .drawer-head h2 { margin:0; flex:1 1 auto; font-size:18px; color:var(--ink); overflow-wrap:anywhere; }
+  .drawer-head h2:focus { outline:none; }
+  .drawer-head h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .drawer-close { font:inherit; font-size:18px; line-height:1; min-width:40px; min-height:40px; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  .drawer-close:hover { border-color:var(--accent); }
+  .drawer-body { flex:1 1 auto; overflow:auto; padding:14px 16px 24px; font-size:var(--fs-row); }
+  .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
+  .dr-desc { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .dr-btn { font:inherit; font-size:13px; font-weight:600; display:inline-flex; align-items:center; min-height:36px;
+    padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--accent);
+    cursor:pointer; text-decoration:none; white-space:nowrap; }
+  .dr-btn:hover { border-color:var(--accent); text-decoration:none; }
+  .dr-btn.copied { color:var(--success); }
+  .dr-sec { margin:18px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .dr-kv { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; }
+  .dr-kv dt { font-weight:700; color:var(--muted); }
+  .dr-kv dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+  .dr-facts { margin-top:4px; }
+  .dr-task { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:10px 12px; margin:0 0 10px; }
+  .dr-task-h { margin:0 0 6px; font-size:var(--fs-primary); color:var(--ink); }
+  .dr-age { margin:0 0 8px; cursor:default; }
+  .dr-muted { color:var(--muted); }
+  .dr-label { font-weight:700; color:var(--muted); }
+  .dr-comments p { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-comments { margin-top:8px; }
+  .cpanel.dr-contacts { position:static; min-width:0; max-width:none; box-shadow:none; padding:12px; }
+  .drawer-btn { font:inherit; font-size:12px; font-weight:600; color:var(--accent); background:var(--panel);
+    border:1px solid var(--line); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
+  .drawer-btn:hover, .drawer-btn[aria-expanded="true"] { border-color:var(--accent); }
+  .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
+  @media (max-width:899px) {
+    :root { --drawer-w:100vw; }
+    .drawer { border-left:none; }
+    body.drawer-open { padding-right:0; }
+  }
   @media print { .metrics { display:none; } }
 
   .muted { color:var(--muted); }
@@ -1042,7 +1093,8 @@
   @media print {
     header { background:#fff !important; color:#000 !important; border-bottom:2px solid #000; }
     .card,.rec { break-inside:avoid; box-shadow:none; }
-    .skip-link, .hdr-actions, .filterbar, .searchrow { display:none; }
+    .skip-link, .hdr-actions, .filterbar, .searchrow, .drawer, .drawer-backdrop, .drawer-btn { display:none; }
+    body.drawer-open { padding-right:0; }
     body { background:#fff !important; color:#000 !important; }
     /* Keep printed copies plain — a printout may go in a file or to an
        applicant, so the easter egg stays on screen only. */
@@ -1231,6 +1283,15 @@
     <button id="clearSavedViewBtn" type="button">Clear saved view</button>
   </details>
 </main>
+
+<div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+<aside id="drawer" class="drawer hidden" role="dialog" aria-labelledby="drawerTitle" aria-modal="false">
+  <div class="drawer-head">
+    <h2 id="drawerTitle" tabindex="-1"></h2>
+    <button id="drawerClose" type="button" class="drawer-close" aria-label="Close permit details">✕</button>
+  </div>
+  <div id="drawerBody" class="drawer-body"></div>
+</aside>
 
 <script>
 (function(){
@@ -3596,6 +3657,7 @@ function renderAll(data){
   renderRecordList();
   hideStatusOverlay();
   apply(); // run initial filter/sort/highlight pass
+  if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
 }
 
 // What a category should be CALLED for the review type currently selected.
@@ -4112,6 +4174,8 @@ function renderOneRecord(p){
         '</div>' +
         '<div class="rec-right">' +
           groupBadges + signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
+          '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
+            ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -4177,7 +4241,9 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   return parts.join("");
 }
 
-function renderContactPanel(p, contacts, designers){
+// nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
+// group from the same permit's row panel.
+function renderContactPanel(p, contacts, designers, nameSuffix){
   var bits = [];
   if (contacts.length) {
     bits.push('<div class="csection">Contractor</div>');
@@ -4208,7 +4274,7 @@ function renderContactPanel(p, contacts, designers){
       '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
       (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
-      '<input type="radio" name="tmpl-' + esc(p.record_id) + '" value="' + esc(tmpl.id) + '"' +
+      '<input type="radio" name="tmpl-' + esc(p.record_id + (nameSuffix || "")) + '" value="' + esc(tmpl.id) + '"' +
       (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' disabled' : '') +
       (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
@@ -4347,6 +4413,195 @@ function buildSearchBlob(p, contacts, designers){
   return parts.join(" ").toLowerCase();
 }
 
+// ============================================================================
+// PERMIT DETAIL DRAWER
+// ============================================================================
+// Everything about one permit in one place: every open review task in every
+// department (stage, reviewer, age and the limit that applies, which date
+// starts the clock, comments), the permit's facts, and its contacts with the
+// email templates. Built only when opened, so the list stays as light as
+// before, and rebuilt when the data refreshes.
+//
+// Wide windows: a panel beside the list that does NOT block it - the list
+// stays usable, and another permit's "Full details" swaps the content.
+// Narrow windows: it covers the page, so it is modal - the rest of the page
+// is inert and Tab stays inside. Either way Escape or the close button shuts
+// it and focus returns to the button that opened it.
+//
+// The actions inside reuse the row's own handlers (recordClick): the Accela
+// link opens the one shared Accela window and copies the number, copy
+// buttons flash "Copied!", and "Generate Template" offers only the selected
+// view's templates, exactly as in the row's Contact panel.
+var DRAWER_MODAL_QUERY = "(max-width: 899px)";
+var _drawer = {id: null, modal: false, returnTo: null};
+
+// One task, as a block of plain facts. Text is escaped here, once.
+function drawerTaskHtml(task){
+  var th = thresholdsFor(task.cat, task.sub, task.track);
+  var u = ageUrgency(task.days, th);
+  var fromIntake = countFromIntake(task.status) || !task.date;
+  var owner = stageOwner(task.cat, task.sub, task.track);
+  var whose = owner === "ours" ? "With the City" : owner === "applicant" ? "With the applicant" :
+    owner === "pickup" ? "Ready for the applicant" : owner === "done" ? "This review is done" : "";
+  return '<section class="dr-task" data-track="' + esc(task.track) + '">' +
+    '<h3 class="dr-task-h">' + esc(task.label) + '</h3>' +
+    '<p class="dr-age age ' + u.cls + '">' +
+      (u.icon ? '<span class="age-ic" aria-hidden="true">' + u.icon + '</span>' : '') +
+      '<span class="age-t">' + esc(u.text) + '</span></p>' +
+    '<dl class="dr-kv">' +
+      '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
+      '<dt>Status</dt><dd>' + esc(statusDisplay(task.status) || "Application In Line") + '</dd>' +
+      '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
+      '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
+      '<dt>Clock</dt><dd>' + (fromIntake ? "Counts from intake" : "Counts from the status date") + '. ' + esc(thresholdText(th)) + '</dd>' +
+    '</dl>' +
+    (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
+  '</section>';
+}
+
+// The whole drawer body for permit p, with the selected view's review first.
+// Pure: reads only p, STATE.today (through reviewTasks) and config.
+function drawerHtml(p, rt){
+  var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
+  var tracks = Object.keys(REVIEW_TRACKS);
+  tracks.sort(function(a, b){ return (a === view.track ? 0 : 1) - (b === view.track ? 0 : 1); });
+  var tasks = [];
+  tracks.forEach(function(track){ tasks = tasks.concat(reviewTasks(p, track)); });
+  var accela = accelaLinkFor(p);
+  var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
+  var groups = histGroupsFor(p);
+  var balance = formatBalance(p.balance_due);
+  var facts = [
+    ['Intake', p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
+    ['Balance due', balance || ""],
+    ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
+    ['Permit Issuance', p.ready ? "Ready to issue" : ""],
+    ['District or landmark', groups.join(", ")]
+  ].filter(function(f){ return f[1]; });
+  return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
+    '<p class="dr-addr">' + (p.address ? esc(p.address) : '<span class="dr-muted">No address</span>') + '</p>' +
+    (p.description ? '<p class="dr-desc">' + esc(p.description) + '</p>' : '') +
+    '<div class="dr-actions">' +
+      (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
+        ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
+      '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
+      (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '">Copy address</button>' : '') +
+    '</div>' +
+    (facts.length ? '<dl class="dr-kv dr-facts">' + facts.map(function(f){
+      return '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>';
+    }).join("") + '</dl>' : '') +
+    '<h3 class="dr-sec">Reviews</h3>' +
+    (tasks.length ? tasks.map(drawerTaskHtml).join("") : '<p class="dr-muted">No open review tasks.</p>') +
+    '<h3 class="dr-sec">Contacts and email</h3>' +
+    '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
+      '<button class="emailsel" type="button">Generate Template</button></div>' +
+  '</div>';
+}
+
+function drawerIsOpen(){ return _drawer.id !== null; }
+
+function openDrawer(recordId, trigger){
+  var p = STATE.byId && STATE.byId.get(recordId);
+  if (!p) return;
+  var drawer = document.getElementById("drawer");
+  if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
+  _drawer.id = recordId;
+  // Remember where to come back to: the "Full details" button, found again by
+  // permit number on close in case a refresh rebuilt the list meanwhile.
+  _drawer.returnTo = trigger || document.activeElement;
+  _drawer.modal = !!(window.matchMedia && window.matchMedia(DRAWER_MODAL_QUERY).matches);
+  fillDrawer();
+  drawer.classList.remove("hidden");
+  drawer.setAttribute("aria-modal", _drawer.modal ? "true" : "false");
+  document.getElementById("drawerBackdrop").classList.toggle("hidden", !_drawer.modal);
+  document.body.classList.toggle("drawer-open", !_drawer.modal);
+  syncDrawerInert();
+  markDrawerRow(recordId, true);
+  if (!_drawer.modal) { _fitCache = {}; fitTrackColumns(); }   // the list just got narrower
+  document.getElementById("drawerTitle").focus();
+}
+
+function fillDrawer(){
+  var p = STATE.byId && STATE.byId.get(_drawer.id);
+  var body = document.getElementById("drawerBody");
+  var hadFocus = body.contains(document.activeElement);
+  document.getElementById("drawerTitle").textContent = "Permit " + _drawer.id;
+  body.innerHTML = p ? drawerHtml(p, reviewType())
+    : '<p class="dr-muted">This permit is no longer in the report.</p>';
+  syncTemplateChoices(reviewType(), true);
+  if (hadFocus) document.getElementById("drawerTitle").focus();
+}
+
+function closeDrawer(){
+  if (_drawer.id === null) return;
+  var id = _drawer.id, wasModal = _drawer.modal;
+  _drawer.id = null;
+  document.getElementById("drawer").classList.add("hidden");
+  document.getElementById("drawerBackdrop").classList.add("hidden");
+  document.body.classList.remove("drawer-open");
+  document.getElementById("drawerBody").innerHTML = "";
+  syncDrawerInert();
+  markDrawerRow(id, false);
+  if (!wasModal) { _fitCache = {}; fitTrackColumns(); }
+  var target = _drawer.returnTo;
+  if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .drawer-btn');
+  if (!target || target.getClientRects().length === 0) target = document.getElementById("q");
+  _drawer.returnTo = null;
+  target.focus();
+}
+
+function markDrawerRow(id, open){
+  var btn = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .drawer-btn');
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (btn) btn.closest(".rec").classList.toggle("is-drawer", open);
+}
+
+// Modal (narrow) drawer: everything else is inert, as under the status overlay.
+// Called again when that overlay closes, so it cannot re-enable the page
+// under a modal drawer.
+function syncDrawerInert(){
+  var inert = _drawer.id !== null && _drawer.modal;
+  if (!document.getElementById("statusOverlay").classList.contains("hidden")) return;
+  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = inert; });
+}
+
+function drawerKeydown(ev){
+  if (ev.key === "Escape") {
+    // A copy menu or template list open inside? Escape still closes the drawer:
+    // there is nothing nested here that Escape should close first.
+    ev.preventDefault(); closeDrawer(); return;
+  }
+  if (ev.key !== "Tab" || !_drawer.modal) return;
+  var nodes = Array.prototype.slice.call(document.getElementById("drawer")
+    .querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]'))
+    .filter(function(el){ return el.getClientRects().length > 0; });
+  if (!nodes.length) { ev.preventDefault(); return; }
+  var index = nodes.indexOf(document.activeElement);
+  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
+    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
+  }
+}
+
+// Permit numbers are plain text, but a selector built from one must not be
+// able to break out of its quotes.
+function cssEscape(s){
+  return window.CSS && CSS.escape ? CSS.escape(String(s)) : String(s).replace(/["\\]/g, "\\$&");
+}
+
+function wireDrawer(){
+  var drawer = document.getElementById("drawer");
+  drawer.addEventListener("click", recordClick);
+  drawer.addEventListener("keydown", drawerKeydown);
+  document.getElementById("drawerClose").addEventListener("click", closeDrawer);
+  document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
+  document.getElementById("list").addEventListener("click", function(ev){
+    var btn = ev.target.closest(".drawer-btn");
+    if (!btn) return;
+    var id = btn.closest(".rec").getAttribute("data-record-id");
+    if (_drawer.id === id) closeDrawer();
+    else openDrawer(id, btn);
+  });
+}
 // ============================================================================
 // FILTERING / SORTING / SEARCH HIGHLIGHT
 // ============================================================================
@@ -5318,138 +5573,143 @@ function flashCopied(btn, originalHTML){
 // wireRecordHandlers() so it survives reviewer-list rebuilds without
 // re-attaching listeners.
 
+// Clicks on a permit's controls, in a list row or in the detail drawer
+// (75-drawer.js). Both carry data-record-id on an ancestor, which is how
+// every action here finds its permit.
+function recordClick(ev){
+  var t = ev.target;
+
+  // Permit ID link: copy the number as it opens.
+  // The Accela record link is session-sensitive and sometimes lands on
+  // "Access is denied (capTabSummary 8395R)". Putting the permit number
+  // on the clipboard at click time means the recovery is always a single
+  // paste into Accela's search box - no going back to the dashboard.
+  var pidLink = t.closest("a.pid");
+  if (pidLink) {
+    var recEl0 = pidLink.closest("[data-record-id]");
+    if (recEl0) syncCopy(recEl0.getAttribute("data-record-id") || "");
+    // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
+    // leave those to the browser.
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+    ev.preventDefault();
+    openAccela(pidLink.getAttribute("href"));
+    return;
+  }
+
+  // Permit ID hover-menu "Copy Permit Number"
+  // Use closest() so clicking text inside the button still matches
+  var pidCopyBtn = t.closest(".pid-copy");
+  if (pidCopyBtn) {
+    ev.preventDefault();
+    var recEl = pidCopyBtn.closest("[data-record-id]");
+    syncCopy(recEl.getAttribute("data-record-id") || "");
+    // Guard against rapid re-clicks capturing "Copied!" as the label.
+    if (!pidCopyBtn.dataset.label) {
+      pidCopyBtn.dataset.label = pidCopyBtn.textContent;
+    }
+    pidCopyBtn.textContent = "Copied!";
+    pidCopyBtn.style.color = "var(--success)";
+    clearTimeout(pidCopyBtn._t);
+    pidCopyBtn._t = setTimeout(function(){
+      pidCopyBtn.textContent = pidCopyBtn.dataset.label;
+      pidCopyBtn.style.color = "";
+    }, 800);
+    return;
+  }
+  // Address / Balance click-to-copy
+  var addrBtn = t.closest(".addr");
+  var balBtn = !addrBtn ? t.closest(".balance") : null;
+  var copyBtn = addrBtn || balBtn;
+  if (copyBtn) {
+    // Read the value from the attribute, not from the button's text:
+    // flashCopied swaps that text to "Copied!" for 800ms, so a quick
+    // second click used to put the acknowledgement on the clipboard.
+    var copyText = copyBtn.getAttribute("data-copy");
+    if (copyText === null) copyText = copyBtn.textContent;
+    if (!copyText) return;
+    syncCopy(copyText);
+    flashCopied(copyBtn, esc(copyText));
+    return;
+  }
+  // Age chip — toggles sort direction
+  var ageBtn = t.closest("button.age");
+  if (ageBtn) {
+    ev.preventDefault();
+    STATE.ageDir = -STATE.ageDir;
+    sortByAge();
+    return;
+  }
+  // Phone copy
+  var phoneBtn = t.closest("button.cp");
+  if (phoneBtn) {
+    var dial = phoneBtn.getAttribute("data-dial") || "";
+    if (!dial) return;
+    syncCopy(dial);
+    if (!phoneBtn.dataset.label) {
+      phoneBtn.dataset.label = phoneBtn.textContent;
+    }
+    phoneBtn.textContent = "Copied " + dial;
+    phoneBtn.classList.add("copied");
+    clearTimeout(phoneBtn._t);
+    phoneBtn._t = setTimeout(function(){
+      phoneBtn.textContent = phoneBtn.dataset.label;
+      phoneBtn.classList.remove("copied");
+      var term = document.getElementById("q").value.trim().toLowerCase();
+      if (term) applyHighlight(term);
+    }, 1200);
+    return;
+  }
+  // Contact bubble toggle
+  var cBtn = t.closest(".cbtn");
+  if (cBtn) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    var panel = cBtn.parentNode.querySelector(".cpanel");
+    hydrateContactPanel(panel);
+    var open = panel.classList.toggle("hidden") === false;
+    cBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      applyHighlight(document.getElementById("q").value.trim().toLowerCase());
+      var first = panel.querySelector("button, a[href], input:not(:disabled)");
+      if (first) first.focus();
+    }
+    return;
+  }
+  // "Zoning Details" / "Building Details" - opens the other review
+  // beneath this one. The label doesn't change on expand; the caret
+  // rotating is enough, and swapping Show/Hide made the row jump.
+  var altBtn = t.closest(".alt-toggle");
+  if (altBtn) {
+    var rec = altBtn.closest(".rec");
+    var alt = rec.querySelector(".track.is-alt");
+    if (!alt) return;
+    var nowShown = alt.classList.toggle("hidden") === false;
+    altBtn.setAttribute("aria-expanded", nowShown ? "true" : "false");
+    return;
+  }
+  // Email template toggle
+  var tmplBtn = t.closest(".tmpl-toggle");
+  if (tmplBtn) {
+    var body = tmplBtn.parentNode.querySelector(".tmpl-body");
+    var openT = body.classList.toggle("open");
+    tmplBtn.setAttribute("aria-expanded", openT ? "true" : "false");
+    return;
+  }
+  // "Generate Template" — opens mailto with chosen template
+  var emailBtn = t.closest(".emailsel");
+  if (emailBtn) {
+    sendSelectedEmails(emailBtn);
+    return;
+  }
+}
+
 // Wired ONCE from init(). All record interactions are delegated from #list
 // (or document), so they keep working after every innerHTML rebuild without
 // ever stacking up duplicate listeners.
 function wireRecordHandlers(){
   var list = document.getElementById("list");
 
-  list.addEventListener("click", function(ev){
-    var t = ev.target;
-
-    // Permit ID link: copy the number as it opens.
-    // The Accela record link is session-sensitive and sometimes lands on
-    // "Access is denied (capTabSummary 8395R)". Putting the permit number
-    // on the clipboard at click time means the recovery is always a single
-    // paste into Accela's search box - no going back to the dashboard.
-    var pidLink = t.closest("a.pid");
-    if (pidLink) {
-      var recEl0 = pidLink.closest(".rec");
-      if (recEl0) syncCopy(recEl0.getAttribute("data-record-id") || "");
-      // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
-      // leave those to the browser.
-      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
-      ev.preventDefault();
-      openAccela(pidLink.getAttribute("href"));
-      return;
-    }
-
-    // Permit ID hover-menu "Copy Permit Number"
-    // Use closest() so clicking text inside the button still matches
-    var pidCopyBtn = t.closest(".pid-copy");
-    if (pidCopyBtn) {
-      ev.preventDefault();
-      var recEl = pidCopyBtn.closest(".rec");
-      syncCopy(recEl.getAttribute("data-record-id") || "");
-      // Guard against rapid re-clicks capturing "Copied!" as the label.
-      if (!pidCopyBtn.dataset.label) {
-        pidCopyBtn.dataset.label = pidCopyBtn.textContent;
-      }
-      pidCopyBtn.textContent = "Copied!";
-      pidCopyBtn.style.color = "var(--success)";
-      clearTimeout(pidCopyBtn._t);
-      pidCopyBtn._t = setTimeout(function(){
-        pidCopyBtn.textContent = pidCopyBtn.dataset.label;
-        pidCopyBtn.style.color = "";
-      }, 800);
-      return;
-    }
-    // Address / Balance click-to-copy
-    var addrBtn = t.closest(".addr");
-    var balBtn = !addrBtn ? t.closest(".balance") : null;
-    var copyBtn = addrBtn || balBtn;
-    if (copyBtn) {
-      // Read the value from the attribute, not from the button's text:
-      // flashCopied swaps that text to "Copied!" for 800ms, so a quick
-      // second click used to put the acknowledgement on the clipboard.
-      var copyText = copyBtn.getAttribute("data-copy");
-      if (copyText === null) copyText = copyBtn.textContent;
-      if (!copyText) return;
-      syncCopy(copyText);
-      flashCopied(copyBtn, esc(copyText));
-      return;
-    }
-    // Age chip — toggles sort direction
-    var ageBtn = t.closest(".age");
-    if (ageBtn) {
-      ev.preventDefault();
-      STATE.ageDir = -STATE.ageDir;
-      sortByAge();
-      return;
-    }
-    // Phone copy
-    var phoneBtn = t.closest("button.cp");
-    if (phoneBtn) {
-      var dial = phoneBtn.getAttribute("data-dial") || "";
-      if (!dial) return;
-      syncCopy(dial);
-      if (!phoneBtn.dataset.label) {
-        phoneBtn.dataset.label = phoneBtn.textContent;
-      }
-      phoneBtn.textContent = "Copied " + dial;
-      phoneBtn.classList.add("copied");
-      clearTimeout(phoneBtn._t);
-      phoneBtn._t = setTimeout(function(){
-        phoneBtn.textContent = phoneBtn.dataset.label;
-        phoneBtn.classList.remove("copied");
-        var term = document.getElementById("q").value.trim().toLowerCase();
-        if (term) applyHighlight(term);
-      }, 1200);
-      return;
-    }
-    // Contact bubble toggle
-    var cBtn = t.closest(".cbtn");
-    if (cBtn) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      var panel = cBtn.parentNode.querySelector(".cpanel");
-      hydrateContactPanel(panel);
-      var open = panel.classList.toggle("hidden") === false;
-      cBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) {
-        applyHighlight(document.getElementById("q").value.trim().toLowerCase());
-        var first = panel.querySelector("button, a[href], input:not(:disabled)");
-        if (first) first.focus();
-      }
-      return;
-    }
-    // "Zoning Details" / "Building Details" - opens the other review
-    // beneath this one. The label doesn't change on expand; the caret
-    // rotating is enough, and swapping Show/Hide made the row jump.
-    var altBtn = t.closest(".alt-toggle");
-    if (altBtn) {
-      var rec = altBtn.closest(".rec");
-      var alt = rec.querySelector(".track.is-alt");
-      if (!alt) return;
-      var nowShown = alt.classList.toggle("hidden") === false;
-      altBtn.setAttribute("aria-expanded", nowShown ? "true" : "false");
-      return;
-    }
-    // Email template toggle
-    var tmplBtn = t.closest(".tmpl-toggle");
-    if (tmplBtn) {
-      var body = tmplBtn.parentNode.querySelector(".tmpl-body");
-      var openT = body.classList.toggle("open");
-      tmplBtn.setAttribute("aria-expanded", openT ? "true" : "false");
-      return;
-    }
-    // "Generate Template" — opens mailto with chosen template
-    var emailBtn = t.closest(".emailsel");
-    if (emailBtn) {
-      sendSelectedEmails(emailBtn);
-      return;
-    }
-  });
+  list.addEventListener("click", recordClick);
 
   list.addEventListener("keydown", function(ev){
     if (ev.key !== "Escape") return;
@@ -5483,7 +5743,7 @@ function wireRecordHandlers(){
   // This prevents stale open panels from overlaying other records' buttons.
   document.addEventListener("click", function(ev){
     if (ev.target.closest(".cbubble")) return;
-    document.querySelectorAll(".cpanel:not(.hidden)").forEach(function(panel){
+    document.querySelectorAll(".cbubble > .cpanel:not(.hidden)").forEach(function(panel){
       panel.classList.add("hidden");
       var btn = panel.parentNode.querySelector(".cbtn");
       if (btn) btn.setAttribute("aria-expanded", "false");
@@ -5638,7 +5898,7 @@ function sendSelectedEmails(btn){
           "(If a box is ticked, the address on file may be incomplete.)");
     return;
   }
-  var rec = btn.closest(".rec");
+  var rec = btn.closest("[data-record-id]");
   var recordId = rec.getAttribute("data-record-id") || "";
   // Find permit object
   var p = null;
@@ -5833,7 +6093,7 @@ function openStatusOverlay(){
   var overlay = document.getElementById("statusOverlay");
   if (!overlay.contains(document.activeElement)) _statusReturnFocus = document.activeElement;
   overlay.classList.remove("hidden");
-  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = true; });
+  document.querySelectorAll("header, .filterbar, main, .skip-link, #drawer").forEach(function(el){ el.inert = true; });
   document.getElementById("statusTitle").focus();
 }
 
@@ -5841,7 +6101,8 @@ function hideStatusOverlay(){
   var overlay = document.getElementById("statusOverlay");
   var wasOpen = !overlay.classList.contains("hidden");
   overlay.classList.add("hidden");
-  document.querySelectorAll("header, .filterbar, main, .skip-link").forEach(function(el){ el.inert = false; });
+  document.querySelectorAll("header, .filterbar, main, .skip-link, #drawer").forEach(function(el){ el.inert = false; });
+  syncDrawerInert();   // a modal drawer underneath keeps the page inert
   if (wasOpen) {
     var target = _statusReturnFocus;
     if (!target || !target.isConnected || target.disabled || target === document.body) target = document.getElementById("q");
@@ -5962,6 +6223,7 @@ function init(){
 
   // Wire all delegated record/reviewer handlers exactly once.
   wireRecordHandlers();
+  wireDrawer();
 
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.

@@ -64,6 +64,7 @@ function renderAll(data){
   renderRecordList();
   hideStatusOverlay();
   apply(); // run initial filter/sort/highlight pass
+  if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
 }
 
 // What a category should be CALLED for the review type currently selected.
@@ -580,6 +581,8 @@ function renderOneRecord(p){
         '</div>' +
         '<div class="rec-right">' +
           groupBadges + signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
+          '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
+            ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -645,7 +648,9 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   return parts.join("");
 }
 
-function renderContactPanel(p, contacts, designers){
+// nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
+// group from the same permit's row panel.
+function renderContactPanel(p, contacts, designers, nameSuffix){
   var bits = [];
   if (contacts.length) {
     bits.push('<div class="csection">Contractor</div>');
@@ -676,7 +681,7 @@ function renderContactPanel(p, contacts, designers){
       '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
       (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
-      '<input type="radio" name="tmpl-' + esc(p.record_id) + '" value="' + esc(tmpl.id) + '"' +
+      '<input type="radio" name="tmpl-' + esc(p.record_id + (nameSuffix || "")) + '" value="' + esc(tmpl.id) + '"' +
       (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
       (tmpl.unavailable ? ' disabled' : '') +
       (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
