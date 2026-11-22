@@ -79,13 +79,17 @@ function renderReviewBlocks(p){
     var def = REVIEW_TRACKS[track];
     if (def.suppress && def.suppress(p)) return "";
     var other = def.readyOverride ? (def.others || []).filter(function(t){ return reviewTasks(p, t).length; })[0] : null;
+    // With several open tasks on one track (Historic), mark the one that
+    // decides the permit's status, age and queue, so the two read differently.
+    var openTasks = (def.tasks || []).length > 1 ? reviewTasks(p, track) : [];
+    var leadId = openTasks.length > 1 ? (primaryReviewTask(openTasks, track) || {}).id : null;
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       return renderTrackBlock(p, track, spec.label || def.name, !!p[spec.present],
         clean(p[prefix + "_reviewer"]), raw, date ? fmtDate(date) : "",
         clean(p[prefix + "_comments"]), tr[0], tr[1], other ? REVIEW_TRACKS[other].name : "",
-        def.tasks.length > 1 ? spec.id : "");
+        def.tasks.length > 1 ? spec.id : "", leadId !== null && leadId === spec.id);
     }).join("");
   }).join("");
 }

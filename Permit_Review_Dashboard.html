@@ -59,6 +59,22 @@
     --shadow-lg: 0 8px 32px rgba(0,0,0,.6),  0 0 1px rgba(255,255,255,.05);
   }
 
+  /* Display density (setDensity in B0-theme.js). Every row measurement reads
+     these, so the two modes differ only here. Sizes are in px so browser
+     zoom scales them like everything else. */
+  :root, [data-density="comfortable"] {
+    --fs-row:15px; --fs-primary:16px; --fs-meta:13px; --fs-track:14px;
+    --row-pad-y:14px; --row-pad-x:18px; --row-gap:12px;
+    --body-pad-y:11px; --track-pad-y:9px; --track-pad-x:13px; --track-gap:8px;
+    --chip-pad-y:4px;
+  }
+  [data-density="compact"] {
+    --fs-row:13px; --fs-primary:14px; --fs-meta:12px; --fs-track:13px;
+    --row-pad-y:7px; --row-pad-x:14px; --row-gap:6px;
+    --body-pad-y:6px; --track-pad-y:4px; --track-pad-x:10px; --track-gap:4px;
+    --chip-pad-y:2px;
+  }
+
   *,*::before,*::after { box-sizing:border-box; }
   body {
     margin:0; font-family:var(--sans); color:var(--body);
@@ -107,6 +123,19 @@
   }
   .hdr-btn:disabled { opacity:.6; cursor:default; }
   .theme-toggle { font-size:18px; padding:6px 10px; }
+  /* Compact / Comfortable switch in the header. */
+  .density {
+    display:inline-flex; border:1px solid rgba(255,255,255,.25);
+    border-radius:var(--radius-sm); overflow:hidden;
+  }
+  .density-opt { position:relative; display:inline-flex; }
+  .density-opt input { position:absolute; opacity:0; width:0; height:0; }
+  .density-opt span {
+    padding:7px 11px; font-size:13px; font-weight:600; cursor:pointer;
+    color:rgba(255,255,255,.8); min-height:36px; display:inline-flex; align-items:center;
+  }
+  .density-opt input:checked + span { background:rgba(255,255,255,.18); color:#fff; }
+  .density-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
 
   /* Loading / status overlay */
   .status-overlay {
@@ -366,7 +395,8 @@
   /* Records */
   .rec {
     background:var(--panel); border:1px solid var(--line);
-    border-radius:var(--radius); margin-bottom:12px;
+    border-radius:var(--radius); margin-bottom:var(--row-gap);
+    font-size:var(--fs-row);
     box-shadow:var(--shadow-sm); overflow:visible;
     transition:box-shadow .2s;
   }
@@ -375,15 +405,17 @@
   .rec-top {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
-    gap:8px 16px; align-items:start;
-    padding:14px 18px;
+    gap:6px 16px; align-items:start;
+    padding:var(--row-pad-y) var(--row-pad-x);
     border-radius:var(--radius) var(--radius) 0 0;
     border-bottom:1px solid transparent;
     transition:background .2s;
   }
+  /* Permit number and address are the anchor of the row, on the first
+     line; the description has a line of its own beneath them and wraps. */
   .rec-left {
     display:flex; flex-wrap:wrap;
-    align-items:baseline; column-gap:10px; row-gap:2px;
+    align-items:baseline; column-gap:12px; row-gap:2px;
     min-width:0;
   }
   .rec-right {
@@ -396,7 +428,7 @@
   /* Permit ID — wrapper with hover menu */
   .pid-wrap { position:relative; display:inline-block; }
   .pid {
-    font:inherit; font-weight:600; font-size:14px;
+    font:inherit; font-weight:700; font-size:var(--fs-primary);
     color:var(--accent); background:none; border:none; padding:0;
     cursor:pointer; text-align:left;
     text-decoration:none;
@@ -447,7 +479,7 @@
   }
 
   .addr {
-    font:inherit; font-weight:600; font-size:14px;
+    font:inherit; font-weight:600; font-size:var(--fs-primary);
     color:var(--ink); background:none; border:none; padding:0;
     cursor:pointer; text-align:left;
     /* Normally one line (the button is as wide as its text), but an address with no spaces - or a row narrower than the address - wraps within the row instead of running off the page. */
@@ -459,25 +491,30 @@
 
   /* Age chip (clickable to sort) */
   .age {
-    font:inherit; font-size:12px; font-weight:600; padding:3px 10px;
-    border:none; border-radius:100px; background:var(--chip-bg);
+    font:inherit; font-size:var(--fs-meta); font-weight:600; padding:var(--chip-pad-y) 10px;
+    border:1px solid transparent; border-radius:100px; background:var(--chip-bg);
     color:var(--chip-ink); white-space:nowrap; cursor:pointer;
     transition:transform .12s, opacity .12s;
+    display:inline-flex; align-items:center; gap:5px;
   }
+  .age-ic { font-size:1.05em; line-height:1; }
+  /* States beyond colour: done reads as finished, no-date as unknown. */
+  .age.age-done   { background:var(--success-bg); color:var(--success); }
+  .age.age-nodate { background:transparent; color:var(--muted); border-color:var(--line); border-style:dashed; }
   .age:hover { opacity:.85; }
   .age:active { transform:scale(.95); }
   .age.age-warn  { background:var(--warn-chip-bg);  color:var(--warn-chip-ink); }
   .age.age-alert { background:var(--alert-chip-bg); color:var(--alert-chip-ink); }
 
   .rec-date {
-    font-size:12px; color:var(--muted); white-space:nowrap;
+    font-size:var(--fs-meta); color:var(--muted); white-space:nowrap;
     font-weight:500;
   }
 
   .rec-desc {
-    font-size:13px; color:var(--muted);
-    line-height:1.45; flex:1 1 200px; min-width:0;
-    overflow-wrap:break-word; word-wrap:break-word;
+    font-size:var(--fs-row); color:var(--muted);
+    line-height:1.45; flex:1 1 100%; min-width:0;
+    overflow-wrap:anywhere; word-wrap:break-word;
   }
   .rec-desc:empty { display:none; }
 
@@ -495,13 +532,25 @@
   }
   #list[data-groups="1"] .badge.hist-grp { display:inline-block; }
 
-  .rec-body { border-top:1px solid var(--line); padding:11px 18px; }
+  .rec-body { border-top:1px solid var(--line); padding:var(--body-pad-y) var(--row-pad-x); }
   .tracks { display:block; }
   .track {
     display:block; border:1px solid var(--line);
-    border-radius:var(--radius-sm); padding:9px 13px;
-    background:var(--track-bg); margin-bottom:8px;
+    border-radius:var(--radius-sm); padding:var(--track-pad-y) var(--track-pad-x);
+    background:var(--track-bg); margin-bottom:var(--track-gap);
     transition:border-color .15s;
+  }
+  .track:last-child { margin-bottom:0; }
+  /* The review the selected view is about carries an accent edge; the other
+     department's review (is-alt, behind its "Details" expander) has none and
+     reads quieter, so primary and secondary never look alike. */
+  .track:not(.is-alt) { border-left:3px solid var(--accent); }
+  .track.is-alt { color:var(--muted); }
+  .track.is-alt .trk-h { color:var(--muted); font-weight:600; }
+  .lead-tag {
+    display:inline-block; margin-left:6px; padding:0 7px; border-radius:100px;
+    font-size:.78em; font-weight:700; letter-spacing:.02em; vertical-align:1px;
+    background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent);
   }
   .track:hover { border-color:var(--accent); }
   /* The secondary review - the one that isn't the selected Review Type.
@@ -515,7 +564,7 @@
      type reads as the row's heading but sits inline, so a permit takes a
      single line instead of two. */
   .trk-h {
-    font-weight:700; font-size:13px; color:var(--ink);
+    font-weight:700; font-size:var(--fs-track); color:var(--ink);
     flex:0 0 auto; margin-right:2px;
   }
   /* Columns are sized to their widest content across every visible row,
@@ -532,7 +581,7 @@
       auto
       max-content;   /* comment marker, secondary tracks only */
     align-items:baseline; column-gap:18px; row-gap:4px;
-    font-size:13px; color:var(--body);
+    font-size:var(--fs-track); color:var(--body);
   }
   .trk-r > * { min-width:0; overflow-wrap:break-word; }
   .kv-none { color:var(--muted); font-style:italic; }
@@ -542,7 +591,8 @@
   .track.t-hist-land { border-left:4px solid var(--accent); }
   .track.t-hist-hld  { border-left:4px solid var(--success); }
   .trk-c {
-    margin-top:7px; font-size:13px; color:var(--body);
+    margin-top:calc(var(--track-pad-y) + 2px); font-size:var(--fs-track); color:var(--body);
+    overflow-wrap:anywhere; white-space:pre-wrap;
     line-height:1.5; padding:8px 10px;
     background:var(--comment-bg); border-radius:var(--radius-xs);
     border-left:3px solid var(--comment-border);
@@ -1014,6 +1064,12 @@
         <span aria-hidden="true">&#x2691;</span>
         <span class="hdr-btn-label">Save my filters</span>
       </button>
+      <div class="density" role="radiogroup" aria-label="Display density">
+        <label class="density-opt"><input type="radio" name="density" value="compact">
+          <span>Compact</span></label>
+        <label class="density-opt"><input type="radio" name="density" value="comfortable" checked>
+          <span>Comfortable</span></label>
+      </div>
       <button id="themeToggle" class="theme-toggle" type="button"
         aria-label="Switch to dark theme" title="Toggle light/dark theme">
         <span class="theme-icon" aria-hidden="true">&#x2600;&#xfe0f;</span>
@@ -2410,13 +2466,17 @@ function renderReviewBlocks(p){
     var def = REVIEW_TRACKS[track];
     if (def.suppress && def.suppress(p)) return "";
     var other = def.readyOverride ? (def.others || []).filter(function(t){ return reviewTasks(p, t).length; })[0] : null;
+    // With several open tasks on one track (Historic), mark the one that
+    // decides the permit's status, age and queue, so the two read differently.
+    var openTasks = (def.tasks || []).length > 1 ? reviewTasks(p, track) : [];
+    var leadId = openTasks.length > 1 ? (primaryReviewTask(openTasks, track) || {}).id : null;
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       return renderTrackBlock(p, track, spec.label || def.name, !!p[spec.present],
         clean(p[prefix + "_reviewer"]), raw, date ? fmtDate(date) : "",
         clean(p[prefix + "_comments"]), tr[0], tr[1], other ? REVIEW_TRACKS[other].name : "",
-        def.tasks.length > 1 ? spec.id : "");
+        def.tasks.length > 1 ? spec.id : "", leadId !== null && leadId === spec.id);
     }).join("");
   }).join("");
 }
@@ -3865,7 +3925,7 @@ function renderOneRecord(p){
   );
 }
 
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, variant){
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, variant, lead){
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
@@ -3888,10 +3948,12 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   var bday = theme ? (" bday bday-" + theme) : "";
 
   var parts = [
-    '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + bday + ' hidden" data-trk="' + trkType +
+    '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + (lead ? ' is-lead' : '') + bday + ' hidden" data-trk="' + trkType +
       '" data-label="' + esc(label) + '">',
     '<div class="trk-r">',
-      '<span class="trk-h">' + esc(label) + '</span>',
+      '<span class="trk-h">' + esc(label) +
+        (lead ? ' <span class="lead-tag" title="This task decides the permit\u2019s status, age and queue">Most urgent</span>' : '') +
+        '</span>',
       '<span class="kv"><b>Reviewer:</b> ' +
         (clean(reviewer) ? esc(revTxt)
                          : '<span class="kv-none">' + esc(revTxt) + '</span>') +
@@ -4297,13 +4359,15 @@ function updateHeaderDates(rt){
     var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
     var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
 
-    var days, dateLabel;
+    var days, dateLabel, clockFrom;
     if (!tWait && tDays !== "" && tDays !== null) {
       days = parseInt(tDays, 10);
-      dateLabel = "Status: " + tStxt;
+      dateLabel = "Since status " + tStxt;
+      clockFrom = "the review's status date, " + tStxt;
     } else {
       days = isNaN(intakeDays) ? null : intakeDays;
-      dateLabel = "Intake: " + intakeTxt;
+      dateLabel = "Since intake " + intakeTxt;
+      clockFrom = "intake, " + intakeTxt + " (no review action recorded yet)";
     }
 
     r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
@@ -4320,33 +4384,26 @@ function updateHeaderDates(rt){
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);
 
     var ageBadge = r.querySelector(".age");
-    var ageCls = "";
-    // "1 day" reads better than "1 days"; the unit word makes it clear the
-    // count is business days, not calendar days.
-    var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
-    if (days === 1) unit = CONFIG.COUNT_BUSINESS_DAYS ? " business day" : " day";
-    var ageTxt = (days !== null && !isNaN(days)) ? (days + unit) : "\u2014";
-    if (days !== null && !isNaN(days) && !th.none) {
-      if (th.alert !== null && days >= th.alert) ageCls = "age-alert";
-      else if (th.warn !== null && days >= th.warn) ageCls = "age-warn";
-    }
-    ageBadge.textContent = ageTxt;
-    ageBadge.className = "age" + (ageCls ? " " + ageCls : "");
-    ageBadge.setAttribute("aria-label", ageTxt + " since last activity");
-    // The tooltip explains WHY a chip is the colour it is - the thresholds
-    // differ per stage, so the number alone isn't self-explanatory.
-    ageBadge.title =
-      ageTxt + " since last activity" +
-      (CONFIG.COUNT_BUSINESS_DAYS ? " (weekends and City holidays excluded)" : "") +
-      "\n" + (th.none
-        ? "This review is complete \u2014 the permit is waiting on the other " +
-          "review or on payment, so this is never flagged as overdue."
-        : th.label + ": yellow at " + th.warn + ", red at " + th.alert) +
-      "\nClick to toggle sort by age";
+    var hasDays = days !== null && !isNaN(days);
+    var urgency = ageUrgency(hasDays ? days : null, th);
+    var ageCls = urgency.cls;
+    var ageTxt = urgency.text;
+    // Colour is never the only signal: the chip says "Overdue" / "Due
+    // soon" / "Review done" / "No start date" in words, with an icon, and its
+    // label explains which date started the clock and which limit applies.
+    ageBadge.innerHTML = (urgency.icon
+      ? '<span class="age-ic" aria-hidden="true">' + urgency.icon + '</span>' : '') +
+      '<span class="age-t">' + esc(ageTxt) + '</span>';
+    ageBadge.className = "age " + ageCls;
+    var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
+      (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
+      " " + thresholdText(th);
+    ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
+    ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
 
     var top = r.querySelector(".rec-top");
     top.classList.remove("age-warn", "age-alert");
-    if (ageCls) top.classList.add(ageCls);
+    if (ageCls === "age-warn" || ageCls === "age-alert") top.classList.add(ageCls);
 
     var dateSpan = r.querySelector(".rec-date");
     // Only show a date label when there is a real date behind it. Echoing
@@ -4354,6 +4411,41 @@ function updateHeaderDates(rt){
     // nothing after it looks like a rendering fault to staff.
     dateSpan.textContent = /\d/.test(dateLabel) ? dateLabel : "";
   });
+}
+
+// How an age reads. The colour classes stay as they were (age-warn /
+// age-alert); every state also has words, and an icon where it matters, so
+// colour is never the only way to tell overdue from due soon from fine.
+var AGE_STATES = {
+  alert:  { cls: "age-alert",  icon: "\u26a0", word: "Overdue" },
+  warn:   { cls: "age-warn",   icon: "\u25f7", word: "Due soon" },
+  done:   { cls: "age-done",   icon: "\u2713", word: "Review done" },
+  ok:     { cls: "age-ok",     icon: "",        word: "" },
+  nodate: { cls: "age-nodate", icon: "?",       word: "No start date" }
+};
+function ageUnit(days){
+  if (CONFIG.COUNT_BUSINESS_DAYS) return days === 1 ? " business day" : " business days";
+  return days === 1 ? " day" : " days";
+}
+// days: a number, or null when there is no date to count from.
+// th: thresholdsFor(...). Returns {state, cls, icon, text}.
+function ageUrgency(days, th){
+  var state;
+  if (days === null || days === undefined) state = "nodate";
+  else if (th && th.none) state = "done";
+  else if (th && th.alert !== null && th.alert !== undefined && days >= th.alert) state = "alert";
+  else if (th && th.warn !== null && th.warn !== undefined && days >= th.warn) state = "warn";
+  else state = "ok";
+  var s = AGE_STATES[state];
+  var count = state === "nodate" ? "" : days + ageUnit(days);
+  var text = state === "nodate" ? s.word : (s.word ? s.word + " \u00b7 " + count : count);
+  return { state: state, cls: s.cls, icon: s.icon, text: text };
+}
+// Which limit applies, in a sentence.
+function thresholdText(th){
+  if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
+  var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
+  return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 
 function sortByAge(){
@@ -4718,18 +4810,21 @@ function _measurer(){
 // Width of one cell's text. The label ("Reviewer:") is rendered at weight
 // 500 and the value at 400, so they're measured separately - assuming one
 // weight for the whole string is off by enough to show as a ragged edge.
-function _cellWidth(ctx, el, family){
+function _cellWidth(ctx, el, family, size){
+  size = size || "13px";
   var label = el.querySelector("b");
   var w = 0;
   if (label) {
-    ctx.font = "500 13px " + family;
+    ctx.font = "500 " + size + " " + family;
     w += ctx.measureText(label.textContent).width;
-    ctx.font = "400 13px " + family;
+    ctx.font = "400 " + size + " " + family;
     w += ctx.measureText(el.textContent.slice(label.textContent.length)).width;
   } else {
-    // The review-type cell is bold throughout.
-    ctx.font = "700 13px " + family;
+    // The review-type cell is bold throughout. A "Most urgent" tag inside it
+    // is smaller text but has its own margin, padding and border.
+    ctx.font = "700 " + size + " " + family;
     w += ctx.measureText(el.textContent).width;
+    if (el.querySelector(".lead-tag")) w += 24;
   }
   return w;
 }
@@ -4751,20 +4846,26 @@ function fitTrackColumns(){
     var rows = [];
     for (var r = 0; r < recs.length; r++) {
       if (!inReviewType(recs[r], rt)) continue;
-      var row = recs[r].querySelector(".track:not(.hidden) .trk-r");
-      if (row) rows.push(row);
+      // Every visible task, not just the first: a permit can show two
+      // (Historic), and the second's heading was never measured.
+      var trackRows = recs[r].querySelectorAll(".track:not(.hidden) .trk-r");
+      for (var tr = 0; tr < trackRows.length; tr++) rows.push(trackRows[tr]);
     }
     if (!rows.length) return;
 
     var ctx = _measurer();
     if (!ctx) return;           // no canvas: keep the CSS fallback
     var family = window.getComputedStyle(document.body).fontFamily;
+    // Measure at the size the rows are really drawn at: it depends on the
+    // display density (a fixed 13px under-measured Comfortable, and long
+    // review names wrapped onto two lines).
+    var size = window.getComputedStyle(rows[0]).fontSize || "13px";
     max = [0, 0, 0];            // the last column takes what's left
 
     for (var i = 0; i < rows.length; i++) {
       var cells = rows[i].children;
       for (var c = 0; c < 3 && c < cells.length; c++) {
-        var w = _cellWidth(ctx, cells[c], family);
+        var w = _cellWidth(ctx, cells[c], family, size);
         if (w > max[c]) max[c] = w;
       }
     }
@@ -5331,6 +5432,28 @@ function setupTheme(){
   });
 }
 
+// Display density: Compact shows more permits; Comfortable has larger text
+// and more room. CSS reads data-density on the root element. Saved in this
+// browser only; a stored value that is not one of the two is ignored.
+var DENSITIES = ["compact", "comfortable"];
+var DENSITY_KEY = "permit-dash-density";
+function setDensity(d, remember){
+  if (DENSITIES.indexOf(d) < 0) d = "comfortable";
+  document.documentElement.setAttribute("data-density", d);
+  document.querySelectorAll('input[name=density]').forEach(function(el){ el.checked = el.value === d; });
+  if (remember) { try { localStorage.setItem(DENSITY_KEY, d); } catch (e) {} }
+  // Column widths depend on text size: measure again.
+  _fitCache = {};
+  if (document.querySelector(".rec")) fitTrackColumns();
+}
+function setupDensity(){
+  var saved = null;
+  try { saved = localStorage.getItem(DENSITY_KEY); } catch (e) {}
+  setDensity(saved || "comfortable", false);
+  document.querySelectorAll('input[name=density]').forEach(function(el){
+    el.addEventListener("change", function(){ if (el.checked) setDensity(el.value, true); });
+  });
+}
 // ============================================================================
 // STATUS OVERLAY
 // ============================================================================
@@ -5515,6 +5638,7 @@ function startHeartbeat(){
 
 function init(){
   setupTheme();
+  setupDensity();
   showServerVersion();
   startHeartbeat();
 

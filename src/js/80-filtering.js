@@ -208,13 +208,15 @@ function updateHeaderDates(rt){
     var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
     var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
 
-    var days, dateLabel;
+    var days, dateLabel, clockFrom;
     if (!tWait && tDays !== "" && tDays !== null) {
       days = parseInt(tDays, 10);
-      dateLabel = "Status: " + tStxt;
+      dateLabel = "Since status " + tStxt;
+      clockFrom = "the review's status date, " + tStxt;
     } else {
       days = isNaN(intakeDays) ? null : intakeDays;
-      dateLabel = "Intake: " + intakeTxt;
+      dateLabel = "Since intake " + intakeTxt;
+      clockFrom = "intake, " + intakeTxt + " (no review action recorded yet)";
     }
 
     r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
@@ -231,33 +233,26 @@ function updateHeaderDates(rt){
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);
 
     var ageBadge = r.querySelector(".age");
-    var ageCls = "";
-    // "1 day" reads better than "1 days"; the unit word makes it clear the
-    // count is business days, not calendar days.
-    var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
-    if (days === 1) unit = CONFIG.COUNT_BUSINESS_DAYS ? " business day" : " day";
-    var ageTxt = (days !== null && !isNaN(days)) ? (days + unit) : "\u2014";
-    if (days !== null && !isNaN(days) && !th.none) {
-      if (th.alert !== null && days >= th.alert) ageCls = "age-alert";
-      else if (th.warn !== null && days >= th.warn) ageCls = "age-warn";
-    }
-    ageBadge.textContent = ageTxt;
-    ageBadge.className = "age" + (ageCls ? " " + ageCls : "");
-    ageBadge.setAttribute("aria-label", ageTxt + " since last activity");
-    // The tooltip explains WHY a chip is the colour it is - the thresholds
-    // differ per stage, so the number alone isn't self-explanatory.
-    ageBadge.title =
-      ageTxt + " since last activity" +
-      (CONFIG.COUNT_BUSINESS_DAYS ? " (weekends and City holidays excluded)" : "") +
-      "\n" + (th.none
-        ? "This review is complete \u2014 the permit is waiting on the other " +
-          "review or on payment, so this is never flagged as overdue."
-        : th.label + ": yellow at " + th.warn + ", red at " + th.alert) +
-      "\nClick to toggle sort by age";
+    var hasDays = days !== null && !isNaN(days);
+    var urgency = ageUrgency(hasDays ? days : null, th);
+    var ageCls = urgency.cls;
+    var ageTxt = urgency.text;
+    // Colour is never the only signal: the chip says "Overdue" / "Due
+    // soon" / "Review done" / "No start date" in words, with an icon, and its
+    // label explains which date started the clock and which limit applies.
+    ageBadge.innerHTML = (urgency.icon
+      ? '<span class="age-ic" aria-hidden="true">' + urgency.icon + '</span>' : '') +
+      '<span class="age-t">' + esc(ageTxt) + '</span>';
+    ageBadge.className = "age " + ageCls;
+    var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
+      (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
+      " " + thresholdText(th);
+    ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
+    ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
 
     var top = r.querySelector(".rec-top");
     top.classList.remove("age-warn", "age-alert");
-    if (ageCls) top.classList.add(ageCls);
+    if (ageCls === "age-warn" || ageCls === "age-alert") top.classList.add(ageCls);
 
     var dateSpan = r.querySelector(".rec-date");
     // Only show a date label when there is a real date behind it. Echoing
@@ -265,6 +260,41 @@ function updateHeaderDates(rt){
     // nothing after it looks like a rendering fault to staff.
     dateSpan.textContent = /\d/.test(dateLabel) ? dateLabel : "";
   });
+}
+
+// How an age reads. The colour classes stay as they were (age-warn /
+// age-alert); every state also has words, and an icon where it matters, so
+// colour is never the only way to tell overdue from due soon from fine.
+var AGE_STATES = {
+  alert:  { cls: "age-alert",  icon: "\u26a0", word: "Overdue" },
+  warn:   { cls: "age-warn",   icon: "\u25f7", word: "Due soon" },
+  done:   { cls: "age-done",   icon: "\u2713", word: "Review done" },
+  ok:     { cls: "age-ok",     icon: "",        word: "" },
+  nodate: { cls: "age-nodate", icon: "?",       word: "No start date" }
+};
+function ageUnit(days){
+  if (CONFIG.COUNT_BUSINESS_DAYS) return days === 1 ? " business day" : " business days";
+  return days === 1 ? " day" : " days";
+}
+// days: a number, or null when there is no date to count from.
+// th: thresholdsFor(...). Returns {state, cls, icon, text}.
+function ageUrgency(days, th){
+  var state;
+  if (days === null || days === undefined) state = "nodate";
+  else if (th && th.none) state = "done";
+  else if (th && th.alert !== null && th.alert !== undefined && days >= th.alert) state = "alert";
+  else if (th && th.warn !== null && th.warn !== undefined && days >= th.warn) state = "warn";
+  else state = "ok";
+  var s = AGE_STATES[state];
+  var count = state === "nodate" ? "" : days + ageUnit(days);
+  var text = state === "nodate" ? s.word : (s.word ? s.word + " \u00b7 " + count : count);
+  return { state: state, cls: s.cls, icon: s.icon, text: text };
+}
+// Which limit applies, in a sentence.
+function thresholdText(th){
+  if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
+  var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
+  return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 
 function sortByAge(){

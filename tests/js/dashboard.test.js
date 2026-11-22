@@ -342,3 +342,24 @@ test("healthIdList: lists a few permit numbers, then says how many more", () => 
   assert.equal(D.healthIdList(["A-1", "A-2"]), " (A-1, A-2)");
   assert.equal(D.healthIdList(["1", "2", "3", "4", "5", "6", "7"]), " (1, 2, 3, 4, 5, +2 more)");
 });
+
+test("age urgency: every state has words, not only a colour", () => {
+  const th = { warn: 5, alert: 10, none: false, label: "Needs Review" };
+  const u = (d, t) => Object.assign({}, D.ageUrgency(d, t));
+  assert.deepEqual([u(12, th).state, u(12, th).cls, u(12, th).text], ["alert", "age-alert", "Overdue \u00b7 12 business days"]);
+  assert.deepEqual([u(6, th).state, u(6, th).text], ["warn", "Due soon \u00b7 6 business days"]);
+  assert.deepEqual([u(2, th).state, u(2, th).text, u(2, th).icon], ["ok", "2 business days", ""]);
+  assert.equal(u(1, th).text, "1 business day");
+  assert.deepEqual([u(40, { none: true }).state, u(40, { none: true }).text], ["done", "Review done \u00b7 40 business days"]);
+  assert.deepEqual([u(null, th).state, u(null, th).text], ["nodate", "No start date"]);
+  for (const s of ["alert", "warn", "done", "nodate"]) {
+    const x = D.ageUrgency(s === "nodate" ? null : 50, s === "done" ? { none: true } : th);
+    assert.ok(x.icon, s + " has an icon as well as a colour");
+  }
+});
+
+test("threshold text says which limit applies, or that the stage never becomes overdue", () => {
+  assert.equal(D.thresholdText({ warn: 5, alert: 10, none: false, label: "Needs Review" }),
+    "Limit for Needs Review: due soon at 5, overdue at 10 business days.");
+  assert.match(D.thresholdText({ none: true }), /never becomes overdue/);
+});

@@ -369,8 +369,15 @@ async function main() {
       // Two tasks: Landmark Review and Local Historic Review, told apart by label.
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       const rec8 = p.locator('.rec', { hasText: 'BLDRPR-2026-90008' });
-      const labels8 = await rec8.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts();
+      const labels8 = (await rec8.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts())
+        .map(t => t.replace(/\s*Most urgent$/, ""));
       assert.deepEqual(labels8, ["Landmark Review", "Local Historic Review"]);      // both have data: both show
+      // With two open tasks, the one that decides status, age and queue is marked
+      // (Local Historic: Revisions Needed outranks Landmark's Approved).
+      assert.equal(await rec8.locator('.track.is-lead .lead-tag').count(), 1);
+      assert.equal(await rec8.locator('.track.t-hist-hld.is-lead').count(), 1);
+      // A permit with one task has no tag.
+      assert.equal(await p.locator('.rec', { hasText: 'BLDRPR-2026-90007' }).locator('.lead-tag').count(), 0);
       const rec7 = p.locator('.rec', { hasText: 'BLDRPR-2026-90007' });
       assert.deepEqual(await rec7.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts(), ["Landmark Review"]);   // only Landmark has data
       const rec9 = p.locator('.rec', { hasText: 'BLDRPR-2026-90009' });
@@ -510,6 +517,36 @@ async function main() {
       await p.goto(origin); await count(p, 4);
       assert.match(await p.locator('#dataHealth').innerText(), /different layout/);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
+    });
+
+    await scenario("rows: urgency in words, clock explained, density remembered", async p => {
+      await p.goto(origin); await count(p, 4);
+      const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
+      assert.ok(chips.some(t => /Overdue \u00b7 \d+ business days/.test(t)), chips.join("|"));
+      assert.ok(chips.some(t => /No start date/.test(t)), chips.join("|"));      // TEST-2026-0004 has no date
+      const aria = await p.locator('.rec:not(.hidden) .age').first().getAttribute('aria-label');
+      assert.match(aria, /Counted from (intake|the review's status date)/);
+      assert.match(aria, /Limit for .*overdue at \d+/);
+      const dates = await p.locator('.rec:not(.hidden) .rec-date').allInnerTexts();
+      assert.ok(dates.every(d => d === "" || /^Since (intake|status) /.test(d)), dates.join("|"));
+      // Permit number and address lead; the description is on its own line below.
+      const top = await p.locator('.rec:not(.hidden)').first().locator('.pid').boundingBox();
+      const desc = await p.locator('.rec:not(.hidden)').first().locator('.rec-desc').boundingBox();
+      assert.ok(desc.y > top.y + top.height - 2, "description sits below the permit number");
+      // Density: Comfortable by default; Compact makes rows shorter and is remembered.
+      assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
+      const tall = (await p.locator('.rec:not(.hidden)').first().boundingBox()).height;
+      await p.locator('input[name=density][value=compact]').locator('..').click();
+      assert.equal(await p.locator('html').getAttribute('data-density'), "compact");
+      const short = (await p.locator('.rec:not(.hidden)').first().boundingBox()).height;
+      assert.ok(short < tall - 10, "compact " + short + " vs comfortable " + tall);
+      await p.reload(); await count(p, 4);
+      assert.equal(await p.locator('html').getAttribute('data-density'), "compact");
+      assert.equal(await p.locator('input[name=density][value=compact]').isChecked(), true);
+      // A stored value that is not a density is ignored.
+      await p.evaluate(() => localStorage.setItem("permit-dash-density", "huge"));
+      await p.reload(); await count(p, 4);
+      assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
     });
 
     await scenario("filtering keeps row order and column widths; new data re-measures columns", async p => {

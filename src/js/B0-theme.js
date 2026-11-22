@@ -23,3 +23,25 @@ function setupTheme(){
   });
 }
 
+// Display density: Compact shows more permits; Comfortable has larger text
+// and more room. CSS reads data-density on the root element. Saved in this
+// browser only; a stored value that is not one of the two is ignored.
+var DENSITIES = ["compact", "comfortable"];
+var DENSITY_KEY = "permit-dash-density";
+function setDensity(d, remember){
+  if (DENSITIES.indexOf(d) < 0) d = "comfortable";
+  document.documentElement.setAttribute("data-density", d);
+  document.querySelectorAll('input[name=density]').forEach(function(el){ el.checked = el.value === d; });
+  if (remember) { try { localStorage.setItem(DENSITY_KEY, d); } catch (e) {} }
+  // Column widths depend on text size: measure again.
+  _fitCache = {};
+  if (document.querySelector(".rec")) fitTrackColumns();
+}
+function setupDensity(){
+  var saved = null;
+  try { saved = localStorage.getItem(DENSITY_KEY); } catch (e) {}
+  setDensity(saved || "comfortable", false);
+  document.querySelectorAll('input[name=density]').forEach(function(el){
+    el.addEventListener("change", function(){ if (el.checked) setDensity(el.value, true); });
+  });
+}

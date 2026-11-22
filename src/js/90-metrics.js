@@ -310,18 +310,21 @@ function _measurer(){
 // Width of one cell's text. The label ("Reviewer:") is rendered at weight
 // 500 and the value at 400, so they're measured separately - assuming one
 // weight for the whole string is off by enough to show as a ragged edge.
-function _cellWidth(ctx, el, family){
+function _cellWidth(ctx, el, family, size){
+  size = size || "13px";
   var label = el.querySelector("b");
   var w = 0;
   if (label) {
-    ctx.font = "500 13px " + family;
+    ctx.font = "500 " + size + " " + family;
     w += ctx.measureText(label.textContent).width;
-    ctx.font = "400 13px " + family;
+    ctx.font = "400 " + size + " " + family;
     w += ctx.measureText(el.textContent.slice(label.textContent.length)).width;
   } else {
-    // The review-type cell is bold throughout.
-    ctx.font = "700 13px " + family;
+    // The review-type cell is bold throughout. A "Most urgent" tag inside it
+    // is smaller text but has its own margin, padding and border.
+    ctx.font = "700 " + size + " " + family;
     w += ctx.measureText(el.textContent).width;
+    if (el.querySelector(".lead-tag")) w += 24;
   }
   return w;
 }
@@ -343,20 +346,26 @@ function fitTrackColumns(){
     var rows = [];
     for (var r = 0; r < recs.length; r++) {
       if (!inReviewType(recs[r], rt)) continue;
-      var row = recs[r].querySelector(".track:not(.hidden) .trk-r");
-      if (row) rows.push(row);
+      // Every visible task, not just the first: a permit can show two
+      // (Historic), and the second's heading was never measured.
+      var trackRows = recs[r].querySelectorAll(".track:not(.hidden) .trk-r");
+      for (var tr = 0; tr < trackRows.length; tr++) rows.push(trackRows[tr]);
     }
     if (!rows.length) return;
 
     var ctx = _measurer();
     if (!ctx) return;           // no canvas: keep the CSS fallback
     var family = window.getComputedStyle(document.body).fontFamily;
+    // Measure at the size the rows are really drawn at: it depends on the
+    // display density (a fixed 13px under-measured Comfortable, and long
+    // review names wrapped onto two lines).
+    var size = window.getComputedStyle(rows[0]).fontSize || "13px";
     max = [0, 0, 0];            // the last column takes what's left
 
     for (var i = 0; i < rows.length; i++) {
       var cells = rows[i].children;
       for (var c = 0; c < 3 && c < cells.length; c++) {
-        var w = _cellWidth(ctx, cells[c], family);
+        var w = _cellWidth(ctx, cells[c], family, size);
         if (w > max[c]) max[c] = w;
       }
     }

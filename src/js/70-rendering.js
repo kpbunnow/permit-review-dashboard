@@ -595,7 +595,7 @@ function renderOneRecord(p){
   );
 }
 
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, variant){
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, variant, lead){
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
@@ -618,10 +618,12 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   var bday = theme ? (" bday bday-" + theme) : "";
 
   var parts = [
-    '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + bday + ' hidden" data-trk="' + trkType +
+    '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + (lead ? ' is-lead' : '') + bday + ' hidden" data-trk="' + trkType +
       '" data-label="' + esc(label) + '">',
     '<div class="trk-r">',
-      '<span class="trk-h">' + esc(label) + '</span>',
+      '<span class="trk-h">' + esc(label) +
+        (lead ? ' <span class="lead-tag" title="This task decides the permit\u2019s status, age and queue">Most urgent</span>' : '') +
+        '</span>',
       '<span class="kv"><b>Reviewer:</b> ' +
         (clean(reviewer) ? esc(revTxt)
                          : '<span class="kv-none">' + esc(revTxt) + '</span>') +

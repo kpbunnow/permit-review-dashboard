@@ -44,6 +44,7 @@ function startHeartbeat(){
 
 function init(){
   setupTheme();
+  setupDensity();
   showServerVersion();
   startHeartbeat();
 
