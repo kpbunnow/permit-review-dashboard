@@ -276,6 +276,26 @@ function wireRecordHandlers(){
   // Reviewer top-level checkbox: expand/collapse its sub-statuses and
   // mirror the checked state down to them. Delegated so it survives
   // reviewer-list rebuilds. Sub-status checkboxes re-run apply().
+  document.getElementById("moreFilters").addEventListener("click", function(){
+    setMoreFilters(this.getAttribute("aria-expanded") !== "true");
+  });
+  document.getElementById("activeFilterChips").addEventListener("click", function(ev){
+    var chip = ev.target.closest(".fchip");
+    if (!chip) return;
+    var chips = Array.prototype.slice.call(this.querySelectorAll(".fchip"));
+    var at = chips.indexOf(chip);
+    removeFilter(chip.getAttribute("data-kind"), chip.getAttribute("data-value"));
+    // Keep keyboard users in place: the next chip, else Clear, else search.
+    var left = this.querySelectorAll(".fchip");
+    var next = left[Math.min(at, left.length - 1)] ||
+      (!document.getElementById("activeFilters").classList.contains("hidden") ? document.getElementById("clearFilters") : null) ||
+      document.getElementById("q");
+    next.focus();
+  });
+  document.getElementById("clearFilters").addEventListener("click", function(){
+    removeFilter(null);
+    document.getElementById("q").focus();
+  });
   document.getElementById("histGroupList").addEventListener("change", function(ev){
     if (ev.target.classList.contains("f-hgrp")) apply();
   });

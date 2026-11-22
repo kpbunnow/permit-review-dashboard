@@ -12,6 +12,10 @@ const version = /VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, "serv
 const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xml"), "utf8");
 const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
 const historicXml = fs.readFileSync(path.join(root, "tests/fixtures/historic_report.xml"), "utf8");
+// Reviewer and district pills live in the collapsible "Filters" area.
+const openFilters = async p => {
+  if (await p.locator('#moreFilters').getAttribute('aria-expanded') !== 'true') await p.locator('#moreFilters').click();
+};
 const count = async (page, n) => {
   await page.waitForFunction(n => document.querySelectorAll(".rec:not(.hidden)").length === n, n);
   assert.equal(await page.locator(".rec:not(.hidden)").count(), n);
@@ -60,7 +64,7 @@ async function main() {
       await p.goto(origin); await count(p, 4);
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click(); await count(p, 1);
       await p.locator('.f-needsub').first().locator('..').click();
-      await p.locator('.f-rev[value="Pat Reviewer"]').locator('..').click();
+      await openFilters(p); await p.locator('.f-rev[value="Pat Reviewer"]').locator('..').click();
       await p.locator('#saveFiltersBtn').click();
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
@@ -142,7 +146,7 @@ async function main() {
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
-      await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);
+      await openFilters(p); await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);
       await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 0);
     });
 
@@ -343,11 +347,11 @@ async function main() {
       const bubbles = await p.locator('.rec:not(.hidden) .badge.hist-grp').allInnerTexts();
       assert.ok(bubbles.includes("Third Lake Ridge") && bubbles.includes("Landmark") && bubbles.includes("Adjacent to Landmark"));
       assert.doesNotMatch(text.join(" "), /Task:/);      // the Task line is gone
-      const groupPills = await p.locator('#histGroupList .revpill span').allInnerTexts();
+      await openFilters(p); const groupPills = await p.locator('#histGroupList .revpill span').allInnerTexts();
       assert.deepEqual(groupPills, ["Marquette Bungalows", "Third Lake Ridge", "First Settlement", "Mansion Hill", "University Heights", "Landmark", "Adjacent to Landmark"]);
-      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await count(p, 3);        // TEST-2026-0002, -90007, -90008
-      await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click(); await count(p, 4);   // either group
-      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click();
+      await openFilters(p); await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await count(p, 3);        // TEST-2026-0002, -90007, -90008
+      await openFilters(p); await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click(); await count(p, 4);   // either group
+      await openFilters(p); await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await openFilters(p); await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click();
       await count(p, 8);
       // The group row and bubbles belong to this view only.
       await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
@@ -355,7 +359,7 @@ async function main() {
       assert.equal(await p.locator('.rec:not(.hidden) .badge.hist-grp').first().isVisible(), false);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // The reviewer filter lists the Historic reviewers, and narrows the list.
-      await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
+      await openFilters(p); await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
       await count(p, 4);      // her four active ones; the Not Required one is inactive
       // Reset goes back to the Building tab (as for every view); return to Historic.
       await p.locator('#clear').click(); await count(p, 4);
@@ -383,7 +387,7 @@ async function main() {
       const rec9 = p.locator('.rec', { hasText: 'BLDRPR-2026-90009' });
       assert.deepEqual(await rec9.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts(), ["Local Historic Review"]);   // neither: one block
       // A reviewer on either task finds the permit.
-      await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);   // -90007 and -90008
+      await openFilters(p); await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);   // -90007 and -90008
       await p.locator('#clear').click(); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // Header line names what was set aside.
@@ -547,6 +551,52 @@ async function main() {
       await p.evaluate(() => localStorage.setItem("permit-dash-density", "huge"));
       await p.reload(); await count(p, 4);
       assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
+    });
+
+    await scenario("filter bar: collapsed extras, removable chips, counts and resets", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      // Department, queue and search are visible at once; reviewers are tucked away.
+      assert.equal(await p.locator('#q').isVisible(), true);
+      assert.equal(await p.locator('#queuePreset').isVisible(), true);
+      assert.equal(await p.locator('#reviewerList').isVisible(), false);
+      assert.equal(await p.locator('#moreFilters').getAttribute('aria-expanded'), "false");
+      assert.equal(await p.locator('#activeFilters').isVisible(), false);         // nothing active yet
+      // Pick a reviewer, collapse the area: the toggle counts it and a chip shows it.
+      await openFilters(p);
+      await p.locator('.f-rev[value="Pat Reviewer"]').locator('..').click(); await count(p, 1);
+      await p.locator('#moreFilters').click();
+      assert.equal(await p.locator('#reviewerList').isVisible(), false);
+      assert.equal(await p.locator('#moreFiltersCount').innerText(), "1");
+      assert.match(await p.locator('#moreFilters').getAttribute('aria-label'), /1 active/);
+      // Search, queue and status add chips too.
+      await p.locator('#q').fill('Garage'); await p.waitForTimeout(250);
+      await p.selectOption('#queuePreset', 'overdue'); await p.waitForTimeout(50);
+      const chips = await p.locator('.fchip').allInnerTexts();
+      assert.ok(chips.some(c => /^Search: \u201cGarage\u201d/.test(c)), chips.join("|"));
+      assert.ok(chips.some(c => /^Queue: Overdue/.test(c)), chips.join("|"));
+      assert.ok(chips.some(c => /^Reviewer: Pat Reviewer/.test(c)), chips.join("|"));
+      // Removing a chip by keyboard drops that filter and keeps focus in the chip row.
+      const revChip = p.locator('.fchip', { hasText: 'Reviewer: Pat Reviewer' });
+      assert.equal(await revChip.getAttribute('aria-label'), "Remove filter: Reviewer: Pat Reviewer");
+      await revChip.focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.locator('.f-rev[value="Pat Reviewer"]').isChecked(), false);
+      assert.equal(await p.locator('#moreFiltersCount').isVisible(), false);
+      assert.ok(await p.evaluate(() => document.activeElement.classList.contains("fchip") || document.activeElement.id === "clearFilters"));
+      // "Clear filters" clears every filter but keeps the department.
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      await openFilters(p);
+      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click();
+      assert.ok((await p.locator('.fchip').allInnerTexts()).some(c => /^District: Landmark/.test(c)));
+      await p.locator('#clearFilters').click();
+      assert.equal(await p.locator('input[name=rt][value=hist]').isChecked(), true);
+      assert.equal(await p.locator('#q').inputValue(), "");
+      assert.equal(await p.locator('#queuePreset').inputValue(), "all");
+      assert.equal(await p.locator('#activeFilters').isVisible(), false);
+      await count(p, 8);
+      // Reset still returns to the first view, as before.
+      await p.locator('#clear').click(); await count(p, 4);
+      assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(), true);
     });
 
     await scenario("filtering keeps row order and column widths; new data re-measures columns", async p => {

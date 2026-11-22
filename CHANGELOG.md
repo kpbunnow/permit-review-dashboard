@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.39
+
+Display, part 2: a simpler filter bar.
+
+- **One line of everyday controls.** Department (Building Code, Zoning,
+  Sign, Historic), Queue, search, a **Filters** button and **Reset** sit on
+  one row. Reviewer and (in Historic) District or landmark move into the
+  area the Filters button opens; while it is closed, the button shows how
+  many of those filters are on ("Filters 1").
+- **Active filters as removable chips.** Below the status cards, every
+  filter in effect (search, queue, status, Needs Review stage, reviewer,
+  district) is listed as a chip; click a chip to remove just that filter.
+  **Clear filters** removes them all but keeps the department you are in;
+  **Reset** also returns to the first view, as before.
+- Saved filters ("Save my filters"), queue presets, per-department filters
+  and Refresh data work as before.
+
 ## 5.38
 
 Display, part 1: rows, urgency and density.
