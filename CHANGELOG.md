@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.38
+
+Display, part 1: rows, urgency and density.
+
+- **Clearer rows.** The permit number and address lead each row in larger
+  type; the description has its own line beneath them and wraps in full. The
+  review the selected view is about carries an accent edge; the other
+  department's review (behind its "Details" expander) reads quieter. When a
+  permit has two open Historic tasks, the one that decides its status, age
+  and queue is marked "Most urgent".
+- **Urgency in words, not only colour.** The age chip reads "Overdue · 24
+  business days", "Due soon · ...", "Review done · ..." (stages that never
+  become overdue) or "No start date", with an icon. Beside it, "Since intake
+  03/02/2026" or "Since status 03/10/2026" says which date starts the clock;
+  the chip's tooltip and screen-reader label give the limit that applies
+  ("Limit for Needs Review: due soon at 5, overdue at 10 business days").
+  Business-day counting, thresholds and ownership rules are unchanged.
+- **Compact / Comfortable display**, a switch in the header, remembered in
+  this browser. Compact shows more permits; Comfortable has larger text and
+  more room. Both work in light and dark themes.
+- Fixed: review columns were measured at a fixed 13px and only from each
+  permit's first task, so long review names and a second Historic task's
+  heading could wrap onto two lines.
+
 ## 5.37
 
 - Create contact and email-template controls only when a contact panel is first opened; keep search available for all contact details.
