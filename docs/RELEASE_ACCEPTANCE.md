@@ -93,6 +93,34 @@ Before distribution, also verify:
 |---|---|---|---|---|---|
 | 5.37 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
+## Display release acceptance (5.38-5.42)
+
+Before distribution, also verify on a city machine, in the desktop app window:
+
+- Switch Compact / Comfortable; close and reopen the app and confirm the
+  choice is kept. Read a few rows aloud against the report: urgency words
+  ("Overdue · N business days"), "Since intake / Since status" dates and the
+  age chip's tooltip limit should match the business-day rules in use.
+- Open Filters, pick a reviewer and a district, remove one chip, then use
+  Clear filters (department kept) and Reset (back to the first view). Save
+  filters per department and reopen.
+- With the VPN off, refresh: the report badges should show "Refresh failed",
+  the Building Code view a banner with the report server's reason, and the
+  Historic button a warning mark only when Historic itself failed. Use the
+  banner's "Load downloaded XML..." and "Recovery help". Leave the app open
+  for more than four hours and confirm "Not refreshed recently".
+- Open Full details on several permits: from the drawer, open Accela (it must
+  reuse the one Accela window), paste the copied permit number, and generate
+  an email template draft without sending it (including the long-message
+  copy-and-paste path). Check Escape returns to the row's button.
+- Narrow the app window below 900px and below 640px (or use 200% zoom):
+  no sideways scrolling, the drawer covers the window, and the filter bar
+  does not cover the list. Repeat once in dark theme.
+
+| Version | Date | Tester | Windows/SSRS | Accela/Outlook/clipboard | Result |
+|---|---|---|---|---|---|
+| 5.42 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
+
 ## Rollback
 
 For desktop-app installs, point everyone back at an accepted version with

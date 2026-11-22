@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.42
+
+Display, part 5: phones, tablets, touch and contrast.
+
+- **The filter bar never takes over the window.** It stays at the top while
+  you scroll only where there is room, and then never more than about half
+  the window high (with many reviewers it scrolls inside itself). On
+  phones and short windows it scrolls away with the page.
+- **Smaller header on phones** (about 175px instead of 230px), with Filters
+  and Reset side by side under the search box, and the status cards in one
+  row that scrolls sideways.
+- **Touch-sized controls.** On touch screens and narrow windows every
+  button is at least 36px tall (header, view and status buttons, Contact,
+  Full details, age, balance, chips, banner and drawer buttons).
+- **Contrast.** Status cards that are not selected (every card, until you
+  pick one) were drawn at half opacity, about 2.6:1 contrast; they now use
+  muted colours at 4.5:1 or better with a dashed outline, and a selected
+  card has an accent outline. In dark mode, text on the selected view
+  button was white on light purple (2.5:1); it is now dark.
+- Changing department while a permit's Full details panel is open puts
+  that department's review first in the panel.
+- On a wide screen, Escape closes the Full details panel even when focus
+  is in the list or filters (unless it just closed a contact panel or menu).
+- The plain buttons in the page body (Reset filters, Clear saved view,
+  Open recovery) are styled like the others.
+- Wording: "1 permit with an unrecognized status", "1 inactive-only permit",
+  "1 row skipped".
+- Checked with no sideways page scrolling at 320, 390, 600, 820, 1024 and
+  1440 pixels wide (filters open, drawer open, metrics open).
+
 ## 5.41
 
 Display, part 4: a detail drawer for each permit.

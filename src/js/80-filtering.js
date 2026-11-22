@@ -137,6 +137,7 @@ function apply(opts){
   updateSaveFiltersBtn();
   if (!viewChanged) return;
   _appliedView = rt;
+  if (drawerIsOpen()) fillDrawer();   // the new view's review leads the drawer, with its templates
 
   layoutTracks(rt);
   syncTemplateChoices(rt);
