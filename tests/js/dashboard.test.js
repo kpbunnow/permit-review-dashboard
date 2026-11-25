@@ -375,9 +375,13 @@ test("details window: every open review with its stage and owner; text escaped; 
     Prof_Business_Name: "Example Builders", Prof_Email: "builder@example.com" });
   const html = D.drawerHtml(p, "zon");
   assert.match(html, /data-record-id="BLDRES-2026-90001"/);
-  assert.match(html, /1 &lt;b&gt;Fake&lt;\/b&gt; St/);
   assert.match(html, /Need &lt;setback&gt; plan/);
-  assert.doesNotMatch(html, /<b>Fake/);
+  // Address and description sit on the title line, escaped (5.47).
+  const ident = D.drawerIdentHtml(p);
+  assert.match(ident, /1 &lt;b&gt;Fake&lt;\/b&gt; St/);
+  assert.match(ident, /class="dr-desc">Deck &amp; stairs/);
+  assert.doesNotMatch(ident + html, /<b>Fake/);
+  assert.doesNotMatch(html, /With the City/);                 // removed at staff request (5.47)
   // The selected view's review comes first.
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
   assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request

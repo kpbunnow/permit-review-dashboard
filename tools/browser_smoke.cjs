@@ -594,10 +594,13 @@ async function main() {
       assert.match(aria, /Limit for .*overdue at \d+/);
       const dates = await p.locator('.rec:not(.hidden) .rec-date').allInnerTexts();
       assert.ok(dates.every(d => d === "" || /^Since (intake|status) /.test(d)), dates.join("|"));
-      // Permit number and address lead; the description is on its own line below.
+      // Permit number, address and description share the first line (5.47),
+      // the description after the address.
       const top = await p.locator('.rec:not(.hidden)').first().locator('.pid').boundingBox();
+      const addr = await p.locator('.rec:not(.hidden)').first().locator('.addr').boundingBox();
       const desc = await p.locator('.rec:not(.hidden)').first().locator('.rec-desc').boundingBox();
-      assert.ok(desc.y > top.y + top.height - 2, "description sits below the permit number");
+      assert.ok(Math.abs(desc.y - top.y) < top.height, "description is on the permit number's line");
+      assert.ok(desc.x >= addr.x + addr.width - 1, "description follows the address");
       // Density: Comfortable by default; Compact makes rows shorter and is remembered.
       assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
       const tall = (await p.locator('.rec:not(.hidden)').first().boundingBox()).height;
@@ -805,7 +808,14 @@ async function main() {
       assert.equal(await p.locator('#drawer').isVisible(), true);
       assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'true');
       assert.equal(await p.evaluate(() => document.activeElement.id), 'drawerTitle');
-      assert.equal(await p.locator('#drawerTitle').innerText(), 'Permit TEST-2026-0004');
+      assert.equal(await p.locator('#drawerTitle').textContent(), 'Permit TEST-2026-0004');
+      // Number, address and description on one line (5.47), and no "(With the City)".
+      const titleBox = await p.locator('#drawerTitle').boundingBox();
+      const addrBox = await p.locator('#drawerIdent .dr-addr').boundingBox();
+      assert.match(await p.locator('#drawerIdent').innerText(), /400 Mock Ct/);
+      assert.ok(Math.abs(addrBox.y + addrBox.height - (titleBox.y + titleBox.height)) < 12 && addrBox.x > titleBox.x + titleBox.width - 1,
+        JSON.stringify([titleBox, addrBox]));
+      assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /With the City/);
       // Nearly the whole width, as tall as the permit needs (never past the window);
       // the dashboard behind is dimmed, inert and does not scroll.
       const box = await p.locator('#drawer').boundingBox();

@@ -555,8 +555,9 @@
     border-bottom:1px solid transparent;
     transition:background .2s;
   }
-  /* Permit number and address are the anchor of the row, on the first
-     line; the description has a line of its own beneath them and wraps. */
+  /* Permit number, address and description share the first line (staff asked
+     for the space back); the description takes what is left of the line and
+     wraps inside it, and drops below only when too little is left. */
   .rec-left {
     display:flex; flex-wrap:wrap;
     align-items:baseline; column-gap:12px; row-gap:2px;
@@ -654,7 +655,7 @@
 
   .rec-desc {
     font-size:var(--fs-row); color:var(--muted);
-    line-height:1.45; flex:1 1 100%; min-width:0;
+    line-height:1.45; flex:1 1 14em; min-width:min(14em, 100%);
     overflow-wrap:anywhere; word-wrap:break-word;
   }
   .rec-desc:empty { display:none; }
@@ -1033,7 +1034,12 @@
   body.drawer-modal { overflow:hidden; }
   .drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(10,37,64,.55); }
   .drawer-head { display:flex; align-items:center; gap:8px; padding:12px 18px; border-bottom:1px solid var(--line); }
-  .drawer-head h2 { margin:0; flex:1 1 auto; font-size:20px; color:var(--ink); overflow-wrap:anywhere; }
+  /* Number, address and description on one line, wrapping when long. */
+  .drawer-ident { flex:1 1 auto; min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; }
+  .drawer-head h2 { margin:0; font-size:20px; color:var(--ink); overflow-wrap:anywhere; }
+  .drawer-ident-text { display:contents; }
+  .drawer-ident .dr-addr { font-size:17px; }
+  .drawer-ident .dr-desc { flex:1 1 16em; min-width:min(16em, 100%); color:var(--muted); }
   .drawer-head h2:focus { outline:none; }
   .drawer-head h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .drawer-close { font:inherit; font-size:18px; line-height:1; min-width:40px; min-height:40px; border-radius:8px;
@@ -1043,9 +1049,8 @@
   /* Top band: what the permit is, its actions and facts, on one wrapping line. */
   .dr-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; padding:14px 0;
     border-bottom:1px solid var(--line); margin-bottom:6px; }
-  .dr-what { flex:1 1 260px; min-width:0; }
   .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
-  .dr-desc { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-desc { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .dr-actions { display:flex; flex-wrap:wrap; gap:8px; }
   .dr-facts { display:flex; flex-wrap:wrap; gap:4px 18px; margin:0; flex:1 1 100%; }
   .dr-fact { display:flex; gap:6px; }
@@ -1393,7 +1398,10 @@
 <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
 <aside id="drawer" class="drawer hidden" role="dialog" aria-labelledby="drawerTitle" aria-modal="true">
   <div class="drawer-head">
-    <h2 id="drawerTitle" tabindex="-1"></h2>
+    <div class="drawer-ident">
+      <h2 id="drawerTitle" tabindex="-1"></h2>
+      <span id="drawerIdent" class="drawer-ident-text"></span>
+    </div>
     <button id="drawerClose" type="button" class="drawer-close" aria-label="Close permit details">✕</button>
   </div>
   <div id="drawerBody" class="drawer-body"></div>
@@ -4981,7 +4989,8 @@ function drawerTaskHtml(task){
   var th = thresholdsFor(task.cat, task.sub, task.track);
   var u = ageUrgency(task.days, th);
   var owner = stageOwner(task.cat, task.sub, task.track);
-  var whose = owner === "ours" ? "With the City" : owner === "applicant" ? "With the applicant" :
+  // "With the City" is left out: it is the normal case and the stage says so.
+  var whose = owner === "applicant" ? "With the applicant" :
     owner === "pickup" ? "Ready for the applicant" : owner === "done" ? "This review is done" : "";
   // The age badge carries the limit in its tooltip; the long "Clock" sentence
   // that used to sit here was dropped at staff request as noise.
@@ -4999,6 +5008,13 @@ function drawerTaskHtml(task){
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
   '</section>';
+}
+
+// What sits beside the number in the window's title line: the address and the
+// description (one line with the number, wrapping when long). Pure.
+function drawerIdentHtml(p){
+  return '<span class="dr-addr">' + (p.address ? esc(p.address) : '<span class="dr-muted">No address</span>') + '</span>' +
+    (p.description ? '<span class="dr-desc">' + esc(p.description) + '</span>' : '');
 }
 
 // The whole window body for permit p, with the selected view's review first:
@@ -5027,10 +5043,7 @@ function drawerHtml(p, rt){
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     '<div class="dr-top">' +
-      '<div class="dr-what">' +
-        '<p class="dr-addr">' + (p.address ? esc(p.address) : '<span class="dr-muted">No address</span>') + '</p>' +
-        (p.description ? '<p class="dr-desc">' + esc(p.description) + '</p>' : '') +
-      '</div>' +
+
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
@@ -5085,7 +5098,10 @@ function fillDrawer(){
   var hadFocus = body.contains(document.activeElement);
   // A land use record is a "record" (it is not a permit yet).
   var luOnly = p && p.has_lu && !p.has_plan && !p.has_zon && !p.has_hist;
-  document.getElementById("drawerTitle").textContent = (luOnly ? "Record " : "Permit ") + _drawer.id;
+  // The number reads on its own; "Permit" / "Record" is there for screen readers.
+  document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (luOnly ? "Record " : "Permit ") +
+    '</span>' + esc(_drawer.id);
+  document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   body.innerHTML = p ? drawerHtml(p, reviewType())
     : '<p class="dr-muted">This permit is no longer in the report.</p>';
   syncTemplateChoices(reviewType(), true);
@@ -5100,6 +5116,7 @@ function closeDrawer(){
   document.getElementById("drawerBackdrop").classList.add("hidden");
   document.body.classList.remove("drawer-modal");
   document.getElementById("drawerBody").innerHTML = "";
+  document.getElementById("drawerIdent").innerHTML = "";
   syncDrawerInert();
   markDrawerRow(id, false);
   var target = _drawer.returnTo;

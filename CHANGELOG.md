@@ -6,6 +6,15 @@
 - Update development-only Playwright to 1.65.1 with an integrity lockfile, script-free installation and npm audit; pin Pyflakes 4.1.0 with verified hashes.
 - Add weekly Dependabot update proposals and document runtime patching and trusted update-folder permissions. Staff runtime/version is unchanged.
 
+## 5.47
+
+- **More room on every row:** the description now sits on the same line as
+  the permit (or record) number and address, wrapping beside them when it is
+  long, instead of taking a line of its own. On a phone they still stack.
+- **Full details** shows the number, address and description together on its
+  title line, for building permits and land use records alike.
+- Full details no longer adds "(With the City)" after a review's stage.
+
 ## 5.46
 
 **Land Use Review**, a second section of the dashboard.
