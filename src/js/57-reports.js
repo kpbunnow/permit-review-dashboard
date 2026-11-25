@@ -57,7 +57,8 @@ function fetchReportText(provider){
 function reportMeta(provider){
   return {ok: !!provider.snapshot && !provider.error, loading: provider.loading,
     stale: !!provider.snapshot && !!provider.error, at: provider.at, source: provider.source,
-    filename: provider.filename || "", message: provider.error ? provider.error.message : ""};
+    filename: provider.filename || "", message: provider.error ? provider.error.message : "",
+    via: provider.source === "file" ? "" : (provider.via || "")};
 }
 
 function combineReports(){
@@ -116,7 +117,7 @@ function loadReports(seq){
       .then(function(snapshot){
         if (seq !== _loadSeq) return;
         provider.snapshot = snapshot; provider.at = new Date(); provider.error = null;
-        provider.source = "server"; provider.filename = "";
+        provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
       }, function(err){ if (seq === _loadSeq) { err.report = id; provider.error = err; } })
       .then(function(){
         if (seq !== _loadSeq) return;
@@ -212,7 +213,7 @@ function reportFreshness(id, meta, now){
   var reason = meta && meta.message ? errorSummary(meta.message) : "";
   var file = meta && meta.filename ? " (" + meta.filename + ")" : "";
   var short = def.word, banner = "";
-  if (state === "current") short += " \u00b7 " + time;
+  if (state === "current") short += " \u00b7 " + time + (meta.via === "database" ? " \u00b7 database" : "");
   else if (state === "refreshing") short += " showing the " + time + " copy";
   else if (state === "old") short = "Loaded " + freshAgo(at, now);
   else if (state === "file") short += " \u00b7 " + time;
@@ -227,6 +228,7 @@ function reportFreshness(id, meta, now){
   else if (state === "unavailable") banner = "The " + name + " could not be loaded" + (reason ? " (" + reason + ")" : "") +
     ". Retry, or load a downloaded copy of the report.";
   var detail = provider.label + ": " + def.word + (time ? ", loaded " + time : "") + (state === "file" ? file : "") +
+    (meta && meta.via === "database" && state !== "file" ? ", read straight from the database (the report is not published yet)" : "") +
     (reason && (state === "stale" || state === "unavailable") ? ". " + reason : "") + ". Used by the " + reportViewNames(id) + " view" +
     (reportViewNames(id).indexOf(" and ") >= 0 ? "s" : "") + ".";
   return {state: state, icon: def.icon, word: def.word, short: short, detail: detail,

@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.47"
+VERSION = "5.48"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -132,6 +132,123 @@ LAND_USE_URL = (
     "?/Prod/Local/Building+Inspection/Permits/Land+Use+Active+Workflow+Tasks"
     "&rs:Format=XML&rs:Command=Render"
 )
+
+# Until "Land Use Active Workflow Tasks" is published at LAND_USE_URL, the
+# dashboard runs the report's own query against its database instead, as the
+# person using the dashboard (Windows sign-in, the way SSMS and the report's
+# embedded connection do). Only people whose own account can read that
+# database see Land Use data this way; everyone else sees "report
+# unavailable" until the report is published.
+#   "auto"     - the report first; the database only while the report server
+#                says the report does not exist (rsItemNotFound / 404). Once
+#                it is published, the report is used with no change here.
+#   "report"   - the report only.
+#   "database" - the database only.
+LAND_USE_SOURCE = "auto"
+LAND_USE_SQL_SERVER = "sqlelam"
+LAND_USE_SQL_DATABASE = "AccelaReporting"
+LAND_USE_SQL_TIMEOUT = 120
+
+# The report's query, copied from the Land Use Active Workflow Tasks .rdl
+# (dataset ActiveTasks, 2026-11-25). It lives HERE, not read from the .rdl on
+# the shared drive, so that nobody can change what every computer runs against
+# the database by editing a file. Change it together with the report. The
+# column aliases are what the dashboard reads (56-land-use.js).
+LAND_USE_SQL = r"""
+SELECT
+    wf.RECORD_ID                        AS RecordId,
+    wf.AGENCY_ID                        AS AgencyId,
+    wf.T_ID1                            AS TID1,
+    wf.T_ID2                            AS TID2,
+    wf.T_ID3                            AS TID3,
+    wf.T_ID4                            AS TID4,
+    wf.T_ID5                            AS TID5,
+    wf.RECORD_TYPE                      AS RecordType,
+    bw.B1_WORK_DESC                     AS DetailedDescription,
+    wf.RECORD_STATUS                    AS RecordStatus,
+    wf.RECORD_OPEN_DATE                 AS RecordOpenDate,
+    ad.SiteAddress                      AS SiteAddress,
+    LTRIM(RTRIM(ISNULL(lu.CONTACT_RespParty_FirstName, '') + ' '
+              + ISNULL(lu.CONTACT_RespParty_LastName,  ''))) AS RespPartyName,
+    lu.CONTACT_RespParty_OrgName        AS RespPartyOrg,
+    lu.CONTACT_RespParty_Email          AS RespPartyEmail,
+    LTRIM(RTRIM(ISNULL(lu.CONTACT_Applicant_FirstName, '') + ' '
+              + ISNULL(lu.CONTACT_Applicant_LastName,  ''))) AS ApplicantName,
+    lu.CONTACT_Applicant_OrgName        AS ApplicantOrg,
+    lu.CONTACT_Applicant_Email          AS ApplicantEmail,
+    CASE
+        WHEN wf.[PARENT_TASK#] = 'LM Agency Verification'
+             THEN 'LM Agency Verification Subtask'
+        ELSE 'Other Active Task'
+    END                                 AS RowSource,
+    wf.[PARENT_TASK#]                   AS ParentTask,
+    wf.TASK                             AS Task,
+    wf.STATUS                           AS TaskStatus,
+    wf.TASK_IS_ACTIVE                   AS IsActive,
+    wf.TASK_IS_COMPLETE                 AS IsComplete,
+    wf.[ACTION_BY_NAME_FML#]            AS ActionBy,
+    wf.ACTION_BY_DEPT                   AS ActionByDept,
+    wf.[ASSIGNED_NAME_FML#]             AS AssignedTo,
+    wf.ASSIGNED_DEPT                    AS AssignedDept,
+    wf.DATE_ASSIGNED                    AS DateAssigned,
+    wf.DATE_STATUS                      AS DateStatus,
+    wf.COMMENTS                         AS Comments
+FROM dbo.PL_LAND_WORKFLOW AS wf
+LEFT JOIN dbo.PL_LNDUSE AS lu
+       ON lu.RECORD_RecordID = wf.RECORD_ID
+LEFT JOIN dbo.BWORKDES AS bw                       -- Detailed Description (B1_WORK_DESC)
+       ON  bw.SERV_PROV_CODE = wf.AGENCY_ID
+       AND bw.B1_PER_ID1     = wf.T_ID1
+       AND bw.B1_PER_ID2     = wf.T_ID2
+       AND bw.B1_PER_ID3     = wf.T_ID3
+OUTER APPLY (
+    -- Site address built from B3ADDRES, primary address first (one row per record)
+    SELECT TOP 1 LTRIM(RTRIM(
+        ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)), '') +
+        (CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START, '') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_DIR, '')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_NAME, '')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX, '')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR, '')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '') = '' AND ISNULL(y.B1_UNIT_START, '') <> ''
+              THEN ', #' + y.B1_UNIT_START ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '') <> ''
+              THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START, '') ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_CITY, '')  = '' THEN '' ELSE ', ' + y.B1_SITUS_CITY  END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_STATE, '') = '' THEN '' ELSE ', ' + y.B1_SITUS_STATE END) +
+        ' ' + ISNULL(y.B1_SITUS_ZIP, '')
+    )) AS SiteAddress
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = wf.AGENCY_ID
+      AND y.B1_PER_ID1     = wf.T_ID1
+      AND y.B1_PER_ID2     = wf.T_ID2
+      AND y.B1_PER_ID3     = wf.T_ID3
+      AND y.REC_STATUS     = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG, ''), 'N') DESC,
+             y.B1_ADDRESS_NBR
+) AS ad
+WHERE (   wf.RECORD_ID LIKE 'LNDUSE%'
+       OR wf.RECORD_ID LIKE 'LNDMAP%'
+       OR wf.RECORD_ID LIKE 'LNDMAC%'
+       OR wf.RECORD_ID LIKE 'LNDSPR%')
+  AND ISNULL(wf.RECORD_STATUS, '') <> 'Closed'
+  AND wf.RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date))
+  AND (
+        wf.TASK_IS_ACTIVE = 'Y'
+        OR (
+              wf.[PARENT_TASK#] = 'LM Agency Verification'
+          AND (wf.TASK_IS_ACTIVE = 'Y' OR wf.TASK_IS_COMPLETE = 'Y')
+          AND EXISTS (
+                SELECT 1
+                FROM dbo.PL_LAND_WORKFLOW AS p
+                WHERE p.RECORD_ID      = wf.RECORD_ID
+                  AND p.TASK           = 'LM Agency Verification'
+                  AND p.TASK_IS_ACTIVE = 'Y'
+              )
+           )
+      )
+ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK;
+"""
 
 # Hostnames this server will answer to (the Host header, port ignored).
 # Binding to 127.0.0.1 keeps other computers out, but a web page the user is
@@ -471,6 +588,175 @@ def _run_powershell_fetch(url=None):
     )
 
 
+# ----------------------------------------------------------------------------
+# Land Use straight from the database (see LAND_USE_SOURCE)
+# ----------------------------------------------------------------------------
+
+# Runs LAND_USE_SQL with the user's Windows sign-in through .NET's SqlClient,
+# which every Windows PowerShell 5.1 has (nothing to install), and writes the
+# rows as the report's own XML export would look - same namespace, same
+# Det_<column> attribute names - so the page reads it exactly like the
+# published report. Values go through XmlWriter (escaped); control
+# characters XML cannot hold become spaces. ASCII only, PowerShell 5.1 syntax.
+# LAND_USE_SQL_SELFTEST reads a small built-in table instead of the database,
+# so the Windows CI runner can check the XML writing without a SQL Server.
+_PS_SQL_SCRIPT = r"""
+$ErrorActionPreference = "Stop"
+$conn = $null
+try {
+    $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:LAND_USE_SQL_B64))
+    if ($env:LAND_USE_SQL_SELFTEST -eq "1") {
+        $table = New-Object System.Data.DataTable
+        [void]$table.Columns.Add("RecordId", [string])
+        [void]$table.Columns.Add("RecordOpenDate", [datetime])
+        [void]$table.Columns.Add("Comments", [string])
+        [void]$table.Rows.Add("LNDUSE-2026-1", (Get-Date -Year 2026 -Month 11 -Day 2 -Hour 0 -Minute 0 -Second 0), ("A & B <c> " + [char]7 + "d"))
+        [void]$table.Rows.Add("LNDUSE-2026-2", [System.DBNull]::Value, [System.DBNull]::Value)
+        $reader = $table.CreateDataReader()
+    } else {
+        $conn = New-Object System.Data.SqlClient.SqlConnection $env:LAND_USE_SQL_CONNECTION
+        $conn.Open()
+        $cmd = $conn.CreateCommand()
+        $cmd.CommandText = $sql
+        $cmd.CommandTimeout = [int]$env:LAND_USE_SQL_TIMEOUT_SEC
+        $reader = $cmd.ExecuteReader()
+    }
+    $ns = $env:LAND_USE_XML_NS
+    $settings = New-Object System.Xml.XmlWriterSettings
+    $settings.Encoding = New-Object System.Text.UTF8Encoding($false)
+    $ms = New-Object System.IO.MemoryStream
+    $w = [System.Xml.XmlWriter]::Create($ms, $settings)
+    $w.WriteStartElement("Report", $ns)
+    $w.WriteAttributeString("Name", $env:LAND_USE_REPORT_NAME)
+    $w.WriteAttributeString("DashboardSource", "database")
+    $w.WriteStartElement("TaskTablix", $ns)
+    $w.WriteStartElement("Details_Collection", $ns)
+    $bad = New-Object System.Text.RegularExpressions.Regex "[\x00-\x08\x0B\x0C\x0E-\x1F]"
+    $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    while ($reader.Read()) {
+        $w.WriteStartElement("Details", $ns)
+        for ($i = 0; $i -lt $reader.FieldCount; $i++) {
+            $v = ""
+            if (-not $reader.IsDBNull($i)) {
+                $o = $reader.GetValue($i)
+                if ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
+                else { $v = $bad.Replace([System.Convert]::ToString($o, $inv), " ") }
+            }
+            $w.WriteAttributeString("Det_" + $reader.GetName($i), $v)
+        }
+        $w.WriteEndElement()
+    }
+    $reader.Close()
+    $w.WriteEndElement()
+    $w.WriteEndElement()
+    $w.WriteEndElement()
+    $w.Flush()
+    [Console]::Out.Write("OK:" + [System.Convert]::ToBase64String($ms.ToArray()))
+} catch {
+    $e = $_.Exception
+    while ($e -and -not ($e -is [System.Data.SqlClient.SqlException]) -and $e.InnerException) { $e = $e.InnerException }
+    $code = 0
+    if ($e -is [System.Data.SqlClient.SqlException]) {
+        $n = $e.Number
+        if ($n -eq 18456 -or $n -eq 18452 -or $n -eq 229 -or $n -eq 230 -or $n -eq 4060 -or $n -eq 916) { $code = 403 }
+        elseif ($n -eq -2) { $code = 504 }
+        elseif ($n -eq 53 -or $n -eq -1 -or $n -eq 2 -or $n -eq 10054 -or $n -eq 10060 -or $n -eq 10061 -or $n -eq 11001) { $code = 0 }
+        else { $code = 500 }
+    }
+    $msg = ($e.Message -replace "[\r\n]+", " ")
+    [Console]::Out.Write("ERR:" + $code + ":" + $msg)
+} finally {
+    if ($conn) { $conn.Close() }
+}
+"""
+
+
+def _land_use_connection_string():
+    return ("Data Source=%s;Initial Catalog=%s;Integrated Security=SSPI;"
+            "Application Name=Permit Review Dashboard;Connect Timeout=15"
+            % (LAND_USE_SQL_SERVER, LAND_USE_SQL_DATABASE))
+
+
+def _run_powershell_sql(selftest=False):
+    """Run LAND_USE_SQL with the user's Windows sign-in and return the rows as
+    the Land Use report's XML (bytes), or raise SSRSError with what to do."""
+    env = os.environ.copy()
+    env["LAND_USE_SQL_B64"] = base64.b64encode(LAND_USE_SQL.encode("utf-8")).decode("ascii")
+    env["LAND_USE_SQL_CONNECTION"] = _land_use_connection_string()
+    env["LAND_USE_SQL_TIMEOUT_SEC"] = str(LAND_USE_SQL_TIMEOUT)
+    env["LAND_USE_XML_NS"] = "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"
+    env["LAND_USE_REPORT_NAME"] = "Land Use Active Workflow Tasks"
+    if selftest:
+        env["LAND_USE_SQL_SELFTEST"] = "1"
+    where = "the Land Use data in the %s database" % LAND_USE_SQL_DATABASE
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive",
+             "-ExecutionPolicy", "Bypass", "-Command", _PS_SQL_SCRIPT],
+            capture_output=True,
+            timeout=LAND_USE_SQL_TIMEOUT + 30,
+            env=env,
+            creationflags=_NO_WINDOW,
+        )
+    except FileNotFoundError:
+        raise SSRSError(500, "powershell.exe was not found. This server requires PowerShell, "
+                             "which ships with every supported version of Windows.")
+    except subprocess.TimeoutExpired:
+        raise SSRSError(504, "Database: the Land Use query did not finish within %d seconds. "
+                             "Try Refresh data again later." % (LAND_USE_SQL_TIMEOUT + 30))
+    stdout = result.stdout.decode("utf-8", errors="replace").strip()
+    if stdout.startswith("OK:"):
+        try:
+            return base64.b64decode(stdout[3:])
+        except Exception as exc:  # pylint: disable=broad-except
+            raise SSRSError(500, "Could not decode the database response (%s)." % exc)
+    if stdout.startswith("ERR:"):
+        parts = stdout[4:].split(":", 1)
+        try:
+            code = int(parts[0])
+        except (ValueError, IndexError):
+            code = 0
+        detail = parts[1] if len(parts) > 1 else "(no message)"
+        if code == 403:
+            raise SSRSError(403, "Database: your Windows account cannot read %s.\n\n"
+                            "The Land Use report is not published on the report server yet, so the "
+                            "dashboard reads the database directly, which needs your own read access. "
+                            "Ask for read access to that database, or for the report to be published; "
+                            "you can also load an exported XML file.\n\nDetail: %s" % (where, detail))
+        if code == 504:
+            raise SSRSError(504, "Database: the Land Use query timed out. Try Refresh data again "
+                                 "later.\n\nDetail: %s" % detail)
+        if code == 0:
+            raise SSRSError(502, "Database: could not reach the database server for the Land Use "
+                                 "data. Check the city network or VPN.\n\nDetail: %s" % detail)
+        raise SSRSError(500, "Database: the Land Use query failed. The query in serve_dashboard.py "
+                             "(LAND_USE_SQL) may no longer match the database.\n\nDetail: %s" % detail)
+    stderr = result.stderr.decode("utf-8", errors="replace").strip()
+    raise SSRSError(500, "Unexpected PowerShell output from the Land Use query.\n\n"
+                         "stdout (first 400 chars):\n%s\n\nstderr:\n%s"
+                    % (stdout[:400], stderr or "(empty)"))
+
+
+def _report_not_published(exc):
+    """Did the report server say the report does not exist (as opposed to
+    failing to run it)? SSRS answers rsItemNotFound with HTTP 500 or 404."""
+    return exc.http_code == 404 or "rsItemNotFound" in (exc.message or "")
+
+
+def fetch_land_use_upstream():
+    """The Land Use XML from the report, or - while it is not published - from
+    the database (LAND_USE_SOURCE). Raise SSRSError on failure."""
+    if LAND_USE_SOURCE == "database":
+        return _run_powershell_sql()
+    try:
+        return _run_powershell_fetch(LAND_USE_URL)
+    except SSRSError as exc:
+        if LAND_USE_SOURCE == "report" or not _report_not_published(exc):
+            raise
+        log.info("Land Use report is not published; reading the database instead")
+        return _run_powershell_sql()
+
+
 # Report-server error pages: what to keep. SSRS lists the error and its causes
 # as "<li>Text. (rsSomeCode)</li>" items, outermost first, with links ("Get
 # Online Help") and boilerplate around them.
@@ -552,8 +838,9 @@ class _SSRSCache:
         a fresh 2-minute PowerShell timeout.
     """
 
-    def __init__(self, ttl, error_ttl, wait_timeout, url=None):
+    def __init__(self, ttl, error_ttl, wait_timeout, url=None, fetcher=None):
         self.url = url              # None = the main report
+        self.fetcher = fetcher      # name of a module function to call instead
         self.ttl = ttl
         self.error_ttl = error_ttl
         self.wait_timeout = wait_timeout
@@ -610,8 +897,12 @@ class _SSRSCache:
                 return cached
 
             try:
-                data = (_run_powershell_fetch() if self.url is None
-                        else _run_powershell_fetch(self.url))
+                if self.fetcher:
+                    # Looked up by name at call time, so tests can replace it.
+                    data = globals()[self.fetcher]()
+                else:
+                    data = (_run_powershell_fetch() if self.url is None
+                            else _run_powershell_fetch(self.url))
             except SSRSError as exc:
                 with self._lock:
                     self._error = (exc.http_code, exc.message)
@@ -632,7 +923,8 @@ _cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECON
 _historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
                              PROXY_WAIT_SECONDS, url=HISTORIC_URL)
 _land_use_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
-                             PROXY_WAIT_SECONDS, url=LAND_USE_URL)
+                             PROXY_WAIT_SECONDS, url=LAND_USE_URL,
+                             fetcher="fetch_land_use_upstream")
 
 
 def fetch_ssrs_xml():
@@ -972,8 +1264,9 @@ def _diagnostic_historic():
 
 
 def _diagnostic_land_use():
-    """The Land Use report (only the Land Use Review section depends on it)."""
-    return _diagnostic_report(lambda: _run_powershell_fetch(LAND_USE_URL), _LAND_USE_REPORT_ROOTS,
+    """The Land Use report (only the Land Use Review section depends on it),
+    or the database while the report is not published (LAND_USE_SOURCE)."""
+    return _diagnostic_report(fetch_land_use_upstream, _LAND_USE_REPORT_ROOTS,
                               "Land Use report")
 
 

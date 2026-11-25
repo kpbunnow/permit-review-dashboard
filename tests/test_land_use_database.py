@@ -1,0 +1,169 @@
+"""Land Use straight from the database while its report is not published
+(serve_dashboard.py, LAND_USE_SOURCE, 5.48).
+
+The parsing and fallback tests run everywhere with subprocess mocked. The last
+class runs the REAL PowerShell script on Windows (the CI runner) in its
+self-test mode, which writes a small built-in table instead of querying the
+database, so the XML writing is checked on Windows PowerShell 5.1 itself.
+"""
+
+import base64
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import serve_dashboard as sd  # noqa: E402
+
+NS = "{Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks}"
+
+
+def _completed(stdout, returncode=0):
+    return subprocess.CompletedProcess(args=[], returncode=returncode,
+                                       stdout=stdout.encode("utf-8"), stderr=b"")
+
+
+class FallbackTests(unittest.TestCase):
+    def test_a_published_report_is_used_and_the_database_is_not_touched(self):
+        with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<Report r/>") as fetch, \
+             mock.patch.object(sd, "_run_powershell_sql") as sql:
+            self.assertEqual(sd.fetch_land_use_upstream(), b"<Report r/>")
+        fetch.assert_called_once_with(sd.LAND_USE_URL)
+        sql.assert_not_called()
+
+    def test_a_report_that_does_not_exist_falls_back_to_the_database(self):
+        # What the report server said in November 2026: HTTP 500, rsItemNotFound.
+        for err in (sd.SSRSError(500, "Report server: The item '/Prod/...' cannot be found. (rsItemNotFound)"),
+                    sd.SSRSError(404, "Not Found")):
+            with mock.patch.object(sd, "_run_powershell_fetch", side_effect=err), \
+                 mock.patch.object(sd, "_run_powershell_sql", return_value=b"<Report db/>") as sql:
+                self.assertEqual(sd.fetch_land_use_upstream(), b"<Report db/>")
+            sql.assert_called_once_with()
+
+    def test_a_published_report_that_fails_is_reported_not_hidden(self):
+        err = sd.SSRSError(500, "Report server: An error has occurred during report processing. (rsProcessingAborted)")
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=err), \
+             mock.patch.object(sd, "_run_powershell_sql") as sql:
+            with self.assertRaises(sd.SSRSError) as cm:
+                sd.fetch_land_use_upstream()
+        self.assertIn("rsProcessingAborted", cm.exception.message)
+        sql.assert_not_called()
+
+    def test_the_source_setting(self):
+        missing = sd.SSRSError(404, "Not Found")
+        with mock.patch.object(sd, "LAND_USE_SOURCE", "report"), \
+             mock.patch.object(sd, "_run_powershell_fetch", side_effect=missing), \
+             mock.patch.object(sd, "_run_powershell_sql") as sql:
+            with self.assertRaises(sd.SSRSError):
+                sd.fetch_land_use_upstream()
+            sql.assert_not_called()
+        with mock.patch.object(sd, "LAND_USE_SOURCE", "database"), \
+             mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
+             mock.patch.object(sd, "_run_powershell_sql", return_value=b"<db/>"):
+            self.assertEqual(sd.fetch_land_use_upstream(), b"<db/>")
+            fetch.assert_not_called()
+
+    def test_the_endpoint_uses_the_fallback(self):
+        fresh = sd._SSRSCache(0, 0, 5, url=sd.LAND_USE_URL, fetcher="fetch_land_use_upstream")
+        with mock.patch.object(sd, "_land_use_cache", fresh), \
+             mock.patch.object(sd, "fetch_land_use_upstream", return_value=b"<Report x/>"):
+            self.assertEqual(sd.fetch_land_use_xml(), b"<Report x/>")
+        self.assertEqual(sd._land_use_cache.fetcher, "fetch_land_use_upstream")
+
+
+class QueryTests(unittest.TestCase):
+    def test_the_query_returns_every_column_the_dashboard_reads(self):
+        aliases = set(re.findall(r"\bAS\s+(\w+)", sd.LAND_USE_SQL))
+        for col in ("RecordId", "TID1", "TID2", "TID3", "RecordType", "DetailedDescription",
+                    "RecordStatus", "RecordOpenDate", "SiteAddress", "RespPartyName",
+                    "RespPartyOrg", "RespPartyEmail", "ApplicantName", "ApplicantOrg",
+                    "ApplicantEmail", "ParentTask", "Task", "TaskStatus", "IsComplete",
+                    "ActionBy", "ActionByDept", "AssignedTo", "AssignedDept", "DateStatus", "Comments"):
+            self.assertIn(col, aliases, col)
+
+    def test_the_query_only_reads(self):
+        sql = re.sub(r"--[^\n]*", "", sd.LAND_USE_SQL).upper()
+        self.assertTrue(sql.strip().startswith("SELECT"))
+        for word in ("INSERT", "UPDATE ", "DELETE", "DROP", "ALTER", "EXEC", "MERGE ", "TRUNCATE", "GRANT"):
+            self.assertNotIn(word, sql, word)
+
+    def test_powershell_gets_the_query_and_a_windows_signin_connection(self):
+        captured = {}
+        def fake_run(cmd, **kw):
+            captured.update(kw)
+            captured["cmd"] = cmd
+            return _completed("OK:" + base64.b64encode(b"<Report/>").decode("ascii"))
+        with mock.patch.object(sd.subprocess, "run", side_effect=fake_run):
+            self.assertEqual(sd._run_powershell_sql(), b"<Report/>")
+        env = captured["env"]
+        self.assertEqual(base64.b64decode(env["LAND_USE_SQL_B64"]).decode("utf-8"), sd.LAND_USE_SQL)
+        conn = env["LAND_USE_SQL_CONNECTION"]
+        self.assertIn("Data Source=%s;" % sd.LAND_USE_SQL_SERVER, conn)
+        self.assertIn("Initial Catalog=%s;" % sd.LAND_USE_SQL_DATABASE, conn)
+        self.assertIn("Integrated Security=SSPI", conn)
+        self.assertNotIn("Password", conn)
+        self.assertNotIn("LAND_USE_SQL_SELFTEST", env)
+        # No console window on the desktop app (rule 10).
+        self.assertEqual(captured["creationflags"], sd._NO_WINDOW)
+        self.assertEqual(captured["cmd"][-1], sd._PS_SQL_SCRIPT)
+
+    def test_the_script_is_ascii_and_never_reads_the_rdl(self):
+        self.assertTrue(all(ord(c) < 128 for c in sd._PS_SQL_SCRIPT))
+        self.assertNotIn(".rdl", sd._PS_SQL_SCRIPT.lower())
+
+    def test_errors_say_what_to_do(self):
+        cases = {"ERR:403:Login failed for user 'X'.": (403, "cannot read"),
+                 "ERR:0:A network-related error occurred": (502, "city network or VPN"),
+                 "ERR:504:Execution Timeout Expired": (504, "timed out"),
+                 "ERR:500:Invalid object name 'dbo.PL_LAND_WORKFLOW'.": (500, "LAND_USE_SQL")}
+        for out, (code, words) in cases.items():
+            with mock.patch.object(sd.subprocess, "run", return_value=_completed(out)):
+                with self.assertRaises(sd.SSRSError) as cm:
+                    sd._run_powershell_sql()
+            self.assertEqual(cm.exception.http_code, code, out)
+            self.assertIn(words, cm.exception.message, out)
+            self.assertTrue(cm.exception.message.startswith("Database:"), out)   # the banner's first line
+
+
+class DiagnosticTests(unittest.TestCase):
+    def test_an_unpublished_report_with_a_readable_database_passes(self):
+        xml = b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" DashboardSource="database"/>'
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=sd.SSRSError(404, "x")), \
+             mock.patch.object(sd, "_run_powershell_sql", return_value=xml):
+            self.assertEqual(sd._diagnostic_land_use()[0], "pass")
+
+    def test_no_database_access_fails_without_names(self):
+        err = sd.SSRSError(403, "Database: ... Login failed for user 'CITY\\\\someone' on sqlelam")
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=sd.SSRSError(404, "x")), \
+             mock.patch.object(sd, "_run_powershell_sql", side_effect=err):
+            status, message = sd._diagnostic_land_use()
+        self.assertEqual(status, "fail")
+        for leak in ("someone", "sqlelam", "CITY"):
+            self.assertNotIn(leak, message)
+
+
+@unittest.skipUnless(sys.platform == "win32" and shutil.which("powershell.exe"),
+                     "runs the real PowerShell script, Windows only")
+class RealPowerShellTests(unittest.TestCase):
+    def test_the_rows_are_written_as_the_report_would_export_them(self):
+        data = sd._run_powershell_sql(selftest=True)
+        root = ET.fromstring(data)
+        self.assertEqual(root.tag, NS + "Report")
+        self.assertEqual(root.get("Name"), "Land Use Active Workflow Tasks")
+        self.assertEqual(root.get("DashboardSource"), "database")
+        rows = root.findall("./%sTaskTablix/%sDetails_Collection/%sDetails" % (NS, NS, NS))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0].get("Det_RecordId"), "LNDUSE-2026-1")
+        self.assertEqual(rows[0].get("Det_RecordOpenDate"), "2026-11-02T00:00:00")
+        self.assertEqual(rows[0].get("Det_Comments"), "A & B <c>  d")     # escaped; control character -> space
+        self.assertEqual(rows[1].get("Det_RecordOpenDate"), "")           # NULL -> empty
+        self.assertEqual(rows[1].get("Det_Comments"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

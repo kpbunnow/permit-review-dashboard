@@ -268,7 +268,10 @@ class LandUseDiagnosticTests(unittest.TestCase):
         self.assertIn("Land Use report", message)
 
     def test_not_published_yet_says_what_to_do_without_the_address(self):
-        with mock.patch.object(sd, "_run_powershell_fetch",
+        # 5.48: a missing report falls back to the database; with the report
+        # missing and the database setting it to "report only", the 404 shows.
+        with mock.patch.object(sd, "LAND_USE_SOURCE", "report"), \
+             mock.patch.object(sd, "_run_powershell_fetch",
                                side_effect=sd.SSRSError(404, "Not Found " + sd.LAND_USE_URL)):
             status, message = sd._diagnostic_land_use()
         self.assertEqual(status, "fail")

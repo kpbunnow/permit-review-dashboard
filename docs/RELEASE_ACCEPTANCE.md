@@ -141,8 +141,13 @@ Before distribution, also verify on a city machine, in the desktop app window:
   without sending it.
 - Building Code Review is unchanged: its views, reviewer list, data notes and
   report badges do not include land use records or the Land Use report.
-- Once the report is published: Refresh data loads it without a file, and
-  `--diagnose` reports `ssrs_land_use` as passing.
+- Before the report is published (5.48): on an account that can read
+  AccelaReporting in SSMS, Land Use Review loads by itself and its badge reads
+  "... · database"; on an account that cannot, the banner says so and an
+  exported XML file still loads. Confirm no console window flashes on Refresh.
+- Once the report is published: Refresh data loads it without a file (the
+  badge no longer says "database"), and `--diagnose` reports `ssrs_land_use`
+  as passing.
 
 | Version | Date | Tester | Windows/SSRS | Accela/Outlook/clipboard | Result |
 |---|---|---|---|---|---|

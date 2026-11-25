@@ -1075,6 +1075,18 @@ async function main() {
       await count(p, 4);
     });
 
+    await scenario("Land Use Review: data read straight from the database says so on its badge", async p => {
+      const fromDb = landUseXml.replace('Name="Land Use Active Workflow Tasks"', 'Name="Land Use Active Workflow Tasks" DashboardSource="database"');
+      await p.route("**/landuse.xml", route => route.fulfill({contentType:"application/xml",body:fromDb}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p, 4);
+      const badge = p.locator('.src-badge[data-report=landuse]');
+      assert.equal(await badge.getAttribute('data-state'), 'current');
+      assert.match(await badge.innerText(), /database/);
+      assert.match(await badge.getAttribute('title'), /read straight from the database \(the report is not published yet\)/);
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+    });
+
     await scenario("Land Use Review: saved filters reopen in Land Use Review", async p => {
       await p.route("**/landuse.xml", route => route.fulfill({contentType:"application/xml",body:landUseXml}));
       await p.goto(origin); await count(p, 4);
