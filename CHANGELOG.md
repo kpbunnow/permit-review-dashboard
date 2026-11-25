@@ -6,6 +6,24 @@
 - Update development-only Playwright to 1.65.1 with an integrity lockfile, script-free installation and npm audit; pin Pyflakes 4.1.0 with verified hashes.
 - Add weekly Dependabot update proposals and document runtime patching and trusted update-folder permissions. Staff runtime/version is unchanged.
 
+## 5.45
+
+- **Full details opens as a large window over the dashboard.** The
+  dashboard behind is dimmed and set aside (it cannot be clicked or
+  scrolled) until you close the window with the close button, Escape or a
+  click on the dimmed edge. The window uses nearly the full width of the
+  screen and is as tall as the permit needs: a band across the top with the
+  address, description, Open in Accela / Copy buttons and the permit's
+  facts; the reviews side by side as cards; contacts and email on the
+  right. On a narrow window it fills the screen and stacks.
+- Removed the "Zoning Details" / "Building Details" expanders on each row;
+  Full details shows every review at once.
+- Removed the "Clock" line from Full details. The age badge ("Overdue ·
+  24 business days") stays, and its tooltip still gives the limit.
+- Removed the note under "Copy Permit Number" in the permit number's menu.
+- Fixed: opening Full details for another permit could keep the previous
+  permit's scroll position instead of starting at the top.
+
 ## 5.44
 
 - **More permits above the fold.** The data-quality notes (rows skipped,

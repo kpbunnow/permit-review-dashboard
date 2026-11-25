@@ -109,12 +109,14 @@ Before distribution, also verify on a city machine, in the desktop app window:
   Historic button a warning mark only when Historic itself failed. Use the
   banner's "Load downloaded XML..." and "Recovery help". Leave the app open
   for more than four hours and confirm "Not refreshed recently".
-- Open Full details on several permits: from the drawer, open Accela (it must
+- Open Full details on several permits (5.45: a large window over the dimmed
+  dashboard; check it closes with Escape, the close button and a click on the
+  dimmed edge, and that the dashboard behind cannot be clicked): from it, open Accela (it must
   reuse the one Accela window), paste the copied permit number, and generate
   an email template draft without sending it (including the long-message
   copy-and-paste path). Check Escape returns to the row's button.
 - Narrow the app window below 900px and below 640px (or use 200% zoom):
-  no sideways scrolling, the drawer covers the window, and the filter bar
+  no sideways scrolling, Full details fills the window, and the filter bar
   does not cover the list. Repeat once in dark theme.
 
 | Version | Date | Tester | Windows/SSRS | Accela/Outlook/clipboard | Result |

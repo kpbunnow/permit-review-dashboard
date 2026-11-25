@@ -16,7 +16,7 @@
     --chip-bg:#eef2ff; --chip-ink:#3730a3;
     --warn-chip-bg:#fef3c7; --warn-chip-ink:#78350f;
     --alert-chip-bg:#ffe4e6; --alert-chip-ink:#9f1239;
-    --track-bg:#f8fafc; --track-alt-bg:#ffffff;
+    --track-bg:#f8fafc;
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
     color-scheme:light;
   }
@@ -35,7 +35,7 @@
     --chip-bg:rgba(165,153,255,.12); --chip-ink:#b4a7ff;
     --warn-chip-bg:#3a2e17; --warn-chip-ink:#fde68a;
     --alert-chip-bg:#42262e; --alert-chip-ink:#fecaca;
-    --track-bg:rgba(255,255,255,.03); --track-alt-bg:rgba(255,255,255,.02);
+    --track-bg:rgba(255,255,255,.03);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
     color-scheme:dark;
   }
@@ -515,7 +515,7 @@
     display:grid;
     /* The permit number and address keep at least 16em; when the right-hand
        chips (districts, balance, contact, details, age) need more than is
-       left - a narrow window, or the detail drawer open beside the list -
+       left in a narrow window -
        they wrap, rather than squeezing the address to a letter per line. */
     grid-template-columns:minmax(min(16em, 100%),1fr) auto;
     gap:6px 16px; align-items:start;
@@ -584,11 +584,6 @@
     color:var(--body); border-radius:var(--radius-xs);
     text-decoration:none;
   }
-  .pid-menu-note {
-    display:block; padding:6px 10px 4px; max-width:230px;
-    font-size:11px; line-height:1.35; color:var(--muted);
-    border-top:1px solid var(--line); margin-top:4px;
-  }
   .pid-menu button:hover, .pid-menu a:hover {
     background:var(--accent-bg); color:var(--accent);
   }
@@ -656,24 +651,15 @@
     transition:border-color .15s;
   }
   .track:last-child { margin-bottom:0; }
-  /* The review the selected view is about carries an accent edge; the other
-     department's review (is-alt, behind its "Details" expander) has none and
-     reads quieter, so primary and secondary never look alike. */
-  .track:not(.is-alt) { border-left:3px solid var(--accent); }
-  .track.is-alt { color:var(--muted); }
-  .track.is-alt .trk-h { color:var(--muted); font-weight:600; }
+  /* The review the selected view is about carries an accent edge. (The other
+     department's review is in Full details.) */
+  .track { border-left:3px solid var(--accent); }
   .lead-tag {
     display:inline-block; margin-left:6px; padding:0 7px; border-radius:100px;
     font-size:.78em; font-weight:700; letter-spacing:.02em; vertical-align:1px;
     background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent);
   }
   .track:hover { border-color:var(--accent); }
-  /* The secondary review - the one that isn't the selected Review Type.
-     Present but quieter, so the eye lands on the review being worked. */
-  .track.is-alt {
-    background:var(--track-alt-bg);
-    border-style:dashed; border-color:var(--line);
-  }
 
   /* One row per review: type, reviewer, status, status date. The review
      type reads as the row's heading but sits inline, so a permit takes a
@@ -736,7 +722,6 @@
   .track.bday .trk-c { position:relative; z-index:1; }
   .track.bday .trk-c { background:var(--panel); }
   /* A collapsed (alt) track keeps its plain dashed treatment */
-  .track.bday.is-alt { box-shadow:none; border-color:var(--line); }
 
   /* --- 8/21 · cake: rainbow and birthday cake ---------------------- */
   .track.bday-cake {
@@ -812,31 +797,10 @@
   .track.bday-dog .trk-h::before { content:"\1F415 "; }
   .track.bday-dog .trk-h::after  { content:" \1F43E"; }
 
-  /* Sits inline where the status date used to be, on the review being
-     viewed only. Opens the other review beneath it. */
-  .alt-toggle {
-    justify-self:start; align-self:baseline;
-    display:inline-flex; align-items:center; gap:5px;
-    background:none; border:1px solid var(--line);
-    border-radius:100px; padding:2px 11px;
-    font:inherit; font-size:12px; font-weight:600;
-    color:var(--accent); cursor:pointer; white-space:nowrap;
-    transition:all .15s;
-  }
-  .alt-toggle:hover {
-    border-color:var(--accent); background:var(--accent-bg);
-  }
-  .alt-caret { font-size:10px; transition:transform .15s; display:inline-block; }
-  .alt-toggle[aria-expanded="true"] {
-    background:var(--accent); border-color:var(--accent); color:var(--on-accent);
-  }
-  .alt-toggle[aria-expanded="true"] .alt-caret { transform:rotate(180deg); }
 
   /* On the review being viewed the status date is redundant - the record
-     header carries it - so the expander takes that column instead. On the
-     other review the date is shown and the expander is not. */
-  .track:not(.is-alt) .trk-date { display:none; }
-  .track.is-alt .alt-toggle { display:none; }
+     header carries it. (Full details shows every review's status date.) */
+  .track .trk-date { display:none; }
 
   /* Contact bubble */
   .cbubble { position:relative; }
@@ -1027,38 +991,56 @@
   }
 
   .m-empty { font-size:13px; color:var(--muted); margin:0; }
-  /* Permit detail drawer (75-drawer.js). Wide: beside the list, which makes
-     room for it (body.drawer-open), so nothing is covered. Narrow: covers
-     the page over a backdrop, as a modal. */
-  :root { --drawer-w:min(480px, 42vw); }
-  .drawer { position:fixed; top:0; right:0; bottom:0; width:var(--drawer-w); z-index:200;
+  /* Permit details window (75-drawer.js): a large window over the dimmed,
+     inert dashboard, using nearly the whole screen. Reviews sit side by side
+     with contacts on the right; under 900px everything stacks and the
+     window fills the screen. */
+  .drawer { position:fixed; z-index:200; top:2vh; left:2vw; right:2vw; margin:0 auto; max-width:1680px;
+    max-height:96vh;   /* as tall as the permit needs, up to nearly the whole screen */
     display:flex; flex-direction:column; background:var(--panel); color:var(--body);
-    border-left:1px solid var(--line); box-shadow:var(--shadow-lg); }
-  body.drawer-open { padding-right:var(--drawer-w); }
+    border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-lg); overflow:hidden; }
   body.drawer-modal { overflow:hidden; }
-  .drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(10,37,64,.45); }
-  .drawer-head { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); }
-  .drawer-head h2 { margin:0; flex:1 1 auto; font-size:18px; color:var(--ink); overflow-wrap:anywhere; }
+  .drawer-backdrop { position:fixed; inset:0; z-index:199; background:rgba(10,37,64,.55); }
+  .drawer-head { display:flex; align-items:center; gap:8px; padding:12px 18px; border-bottom:1px solid var(--line); }
+  .drawer-head h2 { margin:0; flex:1 1 auto; font-size:20px; color:var(--ink); overflow-wrap:anywhere; }
   .drawer-head h2:focus { outline:none; }
   .drawer-head h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .drawer-close { font:inherit; font-size:18px; line-height:1; min-width:40px; min-height:40px; border-radius:8px;
     border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
   .drawer-close:hover { border-color:var(--accent); }
-  .drawer-body { flex:1 1 auto; overflow:auto; padding:14px 16px 24px; font-size:var(--fs-row); }
+  .drawer-body { flex:1 1 auto; overflow:auto; padding:0 18px 20px; font-size:var(--fs-row); }
+  /* Top band: what the permit is, its actions and facts, on one wrapping line. */
+  .dr-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; padding:14px 0;
+    border-bottom:1px solid var(--line); margin-bottom:6px; }
+  .dr-what { flex:1 1 260px; min-width:0; }
   .dr-addr { margin:0; font-size:var(--fs-primary); font-weight:700; color:var(--ink); }
-  .dr-desc { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .dr-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .dr-desc { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .dr-facts { display:flex; flex-wrap:wrap; gap:4px 18px; margin:0; flex:1 1 100%; }
+  .dr-fact { display:flex; gap:6px; }
+  .dr-fact dt { font-weight:700; color:var(--muted); }
+  .dr-fact dd { margin:0; }
+  /* Reviews (cards side by side) and the contacts column. */
+  .dr-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,360px); gap:20px; align-items:start; }
+  .dr-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; align-items:start; }
+  .dr-side { position:sticky; top:0; }
+  @media (max-width:899px) {
+    .drawer { inset:0; max-height:none; border-radius:0; border:none; max-width:none; }
+    .dr-main { grid-template-columns:minmax(0,1fr); }
+    .dr-grid { grid-template-columns:minmax(0,1fr); }
+    .dr-side { position:static; }
+    .drawer-body { padding:0 14px 20px; }
+  }
   .dr-btn { font:inherit; font-size:13px; font-weight:600; display:inline-flex; align-items:center; min-height:36px;
     padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--accent);
     cursor:pointer; text-decoration:none; white-space:nowrap; }
   .dr-btn:hover { border-color:var(--accent); text-decoration:none; }
   .dr-btn.copied { color:var(--success); }
-  .dr-sec { margin:18px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .dr-sec { margin:14px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
   .dr-kv { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; }
   .dr-kv dt { font-weight:700; color:var(--muted); }
   .dr-kv dd { margin:0; min-width:0; overflow-wrap:anywhere; }
-  .dr-facts { margin-top:4px; }
-  .dr-task { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:10px 12px; margin:0 0 10px; }
+  .dr-task { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:10px 12px; margin:0; }
   .dr-task-h { margin:0 0 6px; font-size:var(--fs-primary); color:var(--ink); }
   .dr-age { margin:0 0 8px; cursor:default; }
   .dr-muted { color:var(--muted); }
@@ -1084,11 +1066,6 @@
     .rec-top { grid-template-columns:minmax(0,1fr); }
     .rec-right { justify-content:flex-start; min-width:0; }
     .trk-r { grid-template-columns:minmax(0,1fr) !important; }
-  }
-  @media (max-width:899px) {
-    :root { --drawer-w:100vw; }
-    .drawer { border-left:none; }
-    body.drawer-open { padding-right:0; }
   }
   @media print { .metrics { display:none; } }
 
@@ -1145,12 +1122,12 @@
     .filterbar { position:static; max-height:none; overflow:visible; }
   }
   @media (pointer:coarse), (max-width:640px) {
-    .hdr-btn, .theme-toggle, .density span, .cbtn, .drawer-btn, .age, .balance, .alt-toggle,
+    .hdr-btn, .theme-toggle, .density span, .cbtn, .drawer-btn, .age, .balance,
     .fchip, .fb-link, .fb-btn, .fb-clear, .src-act, .tmpl-toggle, button.cp, .pid-copy, .dr-btn, .seg-opt span,
     .empty-state button, #supportDetails button, #loadFailure button {
       min-height:36px;
     }
-    .cbtn, .drawer-btn, .age, .balance, .alt-toggle, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
+    .cbtn, .drawer-btn, .age, .balance, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
     .seg-opt span { justify-content:center; }
     .pid, .addr { padding-block:6px; }
     .rec-left { row-gap:0; }
@@ -1179,7 +1156,6 @@
     header { background:#fff !important; color:#000 !important; border-bottom:2px solid #000; }
     .card,.rec { break-inside:avoid; box-shadow:none; }
     .skip-link, .hdr-actions, .filterbar, .searchrow, .drawer, .drawer-backdrop, .drawer-btn { display:none; }
-    body.drawer-open { padding-right:0; }
     body { background:#fff !important; color:#000 !important; }
     /* Keep printed copies plain — a printout may go in a file or to an
        applicant, so the easter egg stays on screen only. */

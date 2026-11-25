@@ -30,6 +30,8 @@ a view" in `AGENTS.md`.
 | Freshness badge per report; one banner scoped to the selected view's report with Refresh, file recovery and help; fixes a hidden main-report failure and duplicate Historic notices | 5.40 |
 | Permit detail drawer: non-modal beside the list on wide screens, modal on narrow ones; keyboard and focus; Accela, copy and email from the drawer | 5.41 |
 | Phones, tablets, touch targets, filter bar height, contrast fixes | 5.42 |
+| Data notes collapsed to a one-line summary; badges, notes and count on one line | 5.44 |
+| Full details as a large window over the dimmed dashboard (reviews side by side); row expanders, Clock line and copy-menu note removed | 5.45 |
 
 ## Next
 

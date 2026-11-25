@@ -205,18 +205,6 @@ function recordClick(ev){
     }
     return;
   }
-  // "Zoning Details" / "Building Details" - opens the other review
-  // beneath this one. The label doesn't change on expand; the caret
-  // rotating is enough, and swapping Show/Hide made the row jump.
-  var altBtn = t.closest(".alt-toggle");
-  if (altBtn) {
-    var rec = altBtn.closest(".rec");
-    var alt = rec.querySelector(".track.is-alt");
-    if (!alt) return;
-    var nowShown = alt.classList.toggle("hidden") === false;
-    altBtn.setAttribute("aria-expanded", nowShown ? "true" : "false");
-    return;
-  }
   // Email template toggle
   var tmplBtn = t.closest(".tmpl-toggle");
   if (tmplBtn) {
