@@ -27,7 +27,8 @@ function drawerTaskHtml(task){
   var th = thresholdsFor(task.cat, task.sub, task.track);
   var u = ageUrgency(task.days, th);
   var owner = stageOwner(task.cat, task.sub, task.track);
-  var whose = owner === "ours" ? "With the City" : owner === "applicant" ? "With the applicant" :
+  // "With the City" is left out: it is the normal case and the stage says so.
+  var whose = owner === "applicant" ? "With the applicant" :
     owner === "pickup" ? "Ready for the applicant" : owner === "done" ? "This review is done" : "";
   // The age badge carries the limit in its tooltip; the long "Clock" sentence
   // that used to sit here was dropped at staff request as noise.
@@ -45,6 +46,13 @@ function drawerTaskHtml(task){
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
   '</section>';
+}
+
+// What sits beside the number in the window's title line: the address and the
+// description (one line with the number, wrapping when long). Pure.
+function drawerIdentHtml(p){
+  return '<span class="dr-addr">' + (p.address ? esc(p.address) : '<span class="dr-muted">No address</span>') + '</span>' +
+    (p.description ? '<span class="dr-desc">' + esc(p.description) + '</span>' : '');
 }
 
 // The whole window body for permit p, with the selected view's review first:
@@ -73,10 +81,7 @@ function drawerHtml(p, rt){
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     '<div class="dr-top">' +
-      '<div class="dr-what">' +
-        '<p class="dr-addr">' + (p.address ? esc(p.address) : '<span class="dr-muted">No address</span>') + '</p>' +
-        (p.description ? '<p class="dr-desc">' + esc(p.description) + '</p>' : '') +
-      '</div>' +
+
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
@@ -131,7 +136,10 @@ function fillDrawer(){
   var hadFocus = body.contains(document.activeElement);
   // A land use record is a "record" (it is not a permit yet).
   var luOnly = p && p.has_lu && !p.has_plan && !p.has_zon && !p.has_hist;
-  document.getElementById("drawerTitle").textContent = (luOnly ? "Record " : "Permit ") + _drawer.id;
+  // The number reads on its own; "Permit" / "Record" is there for screen readers.
+  document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (luOnly ? "Record " : "Permit ") +
+    '</span>' + esc(_drawer.id);
+  document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   body.innerHTML = p ? drawerHtml(p, reviewType())
     : '<p class="dr-muted">This permit is no longer in the report.</p>';
   syncTemplateChoices(reviewType(), true);
@@ -146,6 +154,7 @@ function closeDrawer(){
   document.getElementById("drawerBackdrop").classList.add("hidden");
   document.body.classList.remove("drawer-modal");
   document.getElementById("drawerBody").innerHTML = "";
+  document.getElementById("drawerIdent").innerHTML = "";
   syncDrawerInert();
   markDrawerRow(id, false);
   var target = _drawer.returnTo;
