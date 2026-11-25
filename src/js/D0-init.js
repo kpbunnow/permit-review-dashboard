@@ -77,6 +77,17 @@ function init(){
   document.querySelectorAll('input[name=rt]').forEach(function(e){
     e.addEventListener("change", switchReviewType);
   });
+  // The section switch opens the view last used in that section (this
+  // session), else its first view, through the same path as a view button.
+  var lastViewBySection = {};
+  document.querySelectorAll('input[name=section]').forEach(function(e){
+    e.addEventListener("change", function(){
+      lastViewBySection[sectionOf(reviewType())] = reviewType();
+      var target = lastViewBySection[this.value] || (viewsInSection(this.value)[0] || REVIEW_TYPES[0]).id;
+      var radio = document.querySelector('input[name=rt][value="' + target + '"]');
+      if (radio) { radio.checked = true; switchReviewType(); }
+    });
+  });
 
   document.getElementById("queuePreset").addEventListener("change", apply);
   document.getElementById("myReviewer").addEventListener("change", function(){
@@ -94,7 +105,10 @@ function init(){
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    var planRadio = document.querySelector('input[name=rt][value="' + REVIEW_TYPES[0].id + '"]');
+    // Back to the first view of the section you are in: Reset in Land Use
+    // Review stays in Land Use Review.
+    var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
+    var planRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
     if (planRadio) planRadio.checked = true;
     apply();
   });
@@ -350,7 +364,7 @@ function healthCounts(permits){
   var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
-    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return (REVIEW_TRACKS[track].tasks || []).some(function(t){ return p[t.present]; }); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
+    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return trackPresent(p, track); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
     else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
@@ -398,8 +412,15 @@ function healthNotes(counts, skipped){
 var HEALTH_OPEN_KEY = "permit-dash-health-open";
 function updateDataHealth(data){
   // When and where each report came from is on its badge (renderReportStatus);
-  // these notes are only about the data's quality.
-  var notes = healthNotes(healthCounts(data.permits), data.skipped);
+  // these notes are only about the data's quality - of the section on screen,
+  // so Land Use Review does not carry the building reports' notes.
+  if (!data) return;
+  var section = sectionOf(reviewType());
+  var permits = Array.from(data.permits.values()).filter(function(p){ return permitInSection(p, section); });
+  var skipped = 0;
+  reportsInSection(section).forEach(function(id){ skipped += ((data.reports || {})[id] || {}).skipped || 0; });
+  if (!data.reports) skipped = data.skipped;
+  var notes = healthNotes(healthCounts(permits), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
   document.getElementById("dataHealthSummary").textContent = notes.summary;

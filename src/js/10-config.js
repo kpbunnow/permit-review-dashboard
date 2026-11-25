@@ -23,6 +23,15 @@ var CONFIG = {
   // must match HISTORIC_URL near the top of serve_dashboard.py. If this
   // report cannot be loaded, the other views still work.
   HISTORIC_PROXY_URL: "/historic.xml",
+
+  // The Land Use report (Land Use Active Workflow Tasks): one row per active
+  // workflow task on a land use record. It feeds the Land Use Review section.
+  // LAND_USE_XML_URL must match LAND_USE_URL near the top of
+  // serve_dashboard.py. Until the report is published there, the Land Use
+  // section says the report is unavailable; an exported XML file can be
+  // loaded with "Load XML reports" instead.
+  LAND_USE_PROXY_URL: "/landuse.xml",
+  LAND_USE_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Land+Use+Active+Workflow+Tasks&rs:Format=XML&rs:Command=Render",
   HISTORIC_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/ActiveLandmarkHistoricReviewPermits&rs:Format=XML&rs:Command=Render",
 
   // What the Historic report's columns mean. That report names its columns
@@ -136,6 +145,35 @@ var CONFIG = {
   //
   // Only ONE route is offered (accelaLinkFor in 40-accela.js): the permit
   // number opens whichever MODE selects. To swap, change MODE below.
+  // --- Land Use Review (56-land-use.js) ----------------------------------
+  LAND_USE: {
+    // SSRS names the XML after the published report (spaces encoded as
+    // _x0020_). Any of these is accepted; add a name here if the report is
+    // published under another one.
+    REPORT_NAMES: ["Land Use Active Workflow Tasks", "LandUseActiveWorkflowTasks",
+                   "Land_Use_Active_Workflow_Tasks"],
+    NAMESPACES: ["Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
+                 "LandUseActiveWorkflowTasks", "Land_Use_Active_Workflow_Tasks"],
+    // Headings for the two contacts the report carries, in the Contact panel.
+    CONTACT_LABELS: { contacts: "Applicant", designers: "Responsible party" },
+    // How a land use task's status becomes a card category. PROVISIONAL:
+    // written before a real export was available, from the usual Accela
+    // workflow wording; check it against the report and adjust. The first
+    // rule whose pattern matches the (lowercased) status wins. A task the
+    // report marks complete is always "done". A blank status is "Needs
+    // Review" once someone is assigned, "In Line" before that; any other
+    // status not matched below counts as with the City ("needs").
+    //   needs     - with City staff (Needs Review); sub "received" = back
+    //               from the applicant, waiting to be looked at again
+    //   applicant - waiting on the applicant (Revisions Needed)
+    //   done      - this task is finished (shown as "Complete")
+    STATUS_RULES: [
+      { match: /received|resubmitted/, cat: "needs", sub: "received" },
+      { match: /approv|complete|no comment|comments? (provided|sent|submitted)|recommend|conditions|accepted|verified|signed off|denied|issued|\bdone\b/, cat: "done" },
+      { match: /resubmit|revision|revise|additional info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
+    ]
+  },
+
   ACCELA: {
     HOST: "https://madison-prod-av.accela.com",
     AGENCY: "madison",
@@ -201,6 +239,9 @@ var CONFIG = {
     DEFAULT_MODULE: "Enforcement",
     MODULE_BY_PREFIX: {
       // "ZON": "Contracts"
+      // Land use records use the same module as everything else. If they
+      // turn out to live in another one, map their prefix here, e.g.
+      // "LND": "Planning"
     },
 
     // Attribute names in the report XML that carry the three ID parts.
@@ -412,8 +453,8 @@ CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
 // A template with an "unavailable" string is not finished: it is shown
 // disabled in the selector and refused by sendSelectedEmails.
 // `scope` says which Review Type offers a template: "hist" for the Historic
-// view only; leave it off for the other three views. (Only the Historic view
-// has a template of its own, for now.)
+// view only, "lu" for Land Use Review; leave it off for the Building Code,
+// Zoning and Sign views.
 var EMAIL_TEMPLATES = [
   {
     id: "in_line",
@@ -512,6 +553,15 @@ var EMAIL_TEMPLATES = [
         "Thank you,"
       );
     }
+  },
+  {
+    // Land Use Review has no template wording yet: a plain draft addressed
+    // to the ticked contacts, with the record and address in the subject.
+    id: "lu_blank",
+    label: "Blank email",
+    scope: "lu",
+    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
+    body: function(){ return ""; }
   }
 ];
 
@@ -522,7 +572,8 @@ function templateScope(t){ return t.scope || "main"; }
 
 // A scoped template is only built into the records it can apply to.
 var TEMPLATE_SCOPE_APPLIES = {
-  hist: function(p){ return p.has_hist; }
+  hist: function(p){ return p.has_hist; },
+  lu: function(p){ return p.has_lu; }
 };
 function templateOfferedFor(t, p){
   var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];

@@ -15,6 +15,7 @@ shared server.
 Browser ──► http://localhost:8765/          Permit_Review_Dashboard.html
 Browser ──► http://localhost:8765/ssrs.xml      ──► serve_dashboard.py ──► PowerShell ──► SSRS (XML)
 Browser ──► http://localhost:8765/historic.xml  ──► (same, the Historic report)
+Browser ──► http://localhost:8765/landuse.xml   ──► (same, the Land Use report)
 ```
 
 ## For staff: install and use

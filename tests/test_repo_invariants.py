@@ -37,6 +37,18 @@ class UrlSyncTests(unittest.TestCase):
         self.assertEqual(m.group(1), sd.HISTORIC_URL)
         self.assertNotEqual(sd.HISTORIC_URL, sd.SSRS_URL)
 
+    def test_land_use_report_url_matches_between_server_and_dashboard(self):
+        # Rule 3 for the third report: change both or neither.
+        m = re.search(r'LAND_USE_XML_URL:\s*"([^"]+)"', _html())
+        self.assertIsNotNone(m, "LAND_USE_XML_URL not found in the dashboard HTML")
+        self.assertEqual(m.group(1), sd.LAND_USE_URL)
+        self.assertNotIn(sd.LAND_USE_URL, (sd.SSRS_URL, sd.HISTORIC_URL))
+
+    def test_land_use_proxy_path_matches(self):
+        m = re.search(r'LAND_USE_PROXY_URL:\s*"([^"]+)"', _html())
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1), sd.LAND_USE_PROXY_PATH)
+
     def test_historic_proxy_path_matches(self):
         m = re.search(r'HISTORIC_PROXY_URL:\s*"([^"]+)"', _html())
         self.assertIsNotNone(m)

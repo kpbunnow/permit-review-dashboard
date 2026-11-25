@@ -30,17 +30,39 @@ test("every view is complete: unique id and label, known tracks, membership rule
 
 test("every track is complete", () => {
   for (const [name, t] of Object.entries(D.REVIEW_TRACKS)) {
-    assert.ok(t.name && t.otherName, name);
-    assert.ok(t.others.length > 0, name);
+    assert.ok(t.name, name);
+    // A track that waits on others names them; one that stands alone (Land
+    // Use) has none.
+    if (t.others.length) assert.ok(t.otherName, name + ": otherName");
     for (const o of t.others) assert.ok(D.REVIEW_TRACKS[o] && o !== name, name + " -> " + o);
+    // Fixed task fields, or a task list with its own categories.
+    if (t.taskList) {
+      assert.equal(typeof t.categorize, "function", name + ": categorize");
+      assert.ok(t.present, name + ": present");
+    } else {
+      assert.ok(Array.isArray(t.tasks) && t.tasks.length > 0, name + ": tasks");
+    }
   }
 });
 
 test("the views, their order and labels are what staff see", () => {
-  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist"]);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign", "Historic"]);
+  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "lu"]);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign", "Historic", "Land Use"]);
   assert.equal(D.reviewTypeDef("nonsense").id, "plan");          // unknown: the first view
   assert.equal(D.trackFor("sign"), "zon");
+  assert.equal(D.trackFor("lu"), "lu");
+});
+
+test("sections: Building Code Review holds the four building views, Land Use Review its own", () => {
+  assert.deepEqual(Array.from(D.SECTIONS, s => s.label), ["Building Code Review", "Land Use Review"]);
+  const ids = D.SECTIONS.map(s => s.id);
+  for (const v of D.REVIEW_TYPES) assert.ok(ids.includes(v.section), v.id + ": section " + v.section);
+  assert.deepEqual(Array.from(D.viewsInSection("bcr"), v => v.id), ["plan", "zon", "sign", "hist"]);
+  assert.deepEqual(Array.from(D.viewsInSection("lu"), v => v.id), ["lu"]);
+  assert.equal(D.sectionOf("hist"), "bcr");
+  assert.equal(D.sectionOf("lu"), "lu");
+  assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic"]);
+  assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse"]);
 });
 
 test("membership matches the rules it replaced, for every combination of row flags", () => {
@@ -59,6 +81,11 @@ test("membership matches the rules it replaced, for every combination of row fla
       assert.equal(D.inReviewType(row(f), rt), !!old[rt](f), rt + " " + JSON.stringify(f));
     }
   }
+  // Land Use lists only records with land use tasks, and a land-use-only
+  // record is in none of the building views.
+  assert.equal(D.inReviewType(row({haslu: true}), "lu"), true);
+  assert.equal(D.inReviewType(row({hasplan: true}), "lu"), false);
+  for (const rt of ["plan", "zon", "sign", "hist"]) assert.equal(D.inReviewType(row({haslu: true}), rt), false, rt);
 });
 
 test("each view names 'approved, awaiting other review' as it did before", () => {

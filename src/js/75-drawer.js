@@ -38,7 +38,8 @@ function drawerTaskHtml(task){
       '<span class="age-t">' + esc(u.text) + '</span></p>' +
     '<dl class="dr-kv">' +
       '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
-      '<dt>Status</dt><dd>' + esc(statusDisplay(task.status) || "Application In Line") + '</dd>' +
+      '<dt>Status</dt><dd>' + esc(((REVIEW_TRACKS[task.track] || {}).taskList ? clean(task.status) : statusDisplay(task.status)) ||
+        (REVIEW_TRACKS[task.track] || {}).emptyStatus || "Application In Line") + '</dd>' +
       '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
@@ -60,8 +61,11 @@ function drawerHtml(p, rt){
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
+  var start = view.startLabel || "intake";
   var facts = [
-    ['Intake', p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
+    [start.charAt(0).toUpperCase() + start.slice(1), p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
+    ['Record type', p.lu_type || ""],
+    ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],
     ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
     ['Permit Issuance', p.ready ? "Ready to issue" : ""],
@@ -125,7 +129,9 @@ function fillDrawer(){
   var p = STATE.byId && STATE.byId.get(_drawer.id);
   var body = document.getElementById("drawerBody");
   var hadFocus = body.contains(document.activeElement);
-  document.getElementById("drawerTitle").textContent = "Permit " + _drawer.id;
+  // A land use record is a "record" (it is not a permit yet).
+  var luOnly = p && p.has_lu && !p.has_plan && !p.has_zon && !p.has_hist;
+  document.getElementById("drawerTitle").textContent = (luOnly ? "Record " : "Permit ") + _drawer.id;
   body.innerHTML = p ? drawerHtml(p, reviewType())
     : '<p class="dr-muted">This permit is no longer in the report.</p>';
   syncTemplateChoices(reviewType(), true);

@@ -32,6 +32,7 @@ a view" in `AGENTS.md`.
 | Phones, tablets, touch targets, filter bar height, contrast fixes | 5.42 |
 | Data notes collapsed to a one-line summary; badges, notes and count on one line | 5.44 |
 | Full details as a large window over the dimmed dashboard (reviews side by side); row expanders, Clock line and copy-menu note removed | 5.45 |
+| Land Use Review: a second section (header switch) built on the Land Use Active Workflow Tasks report | 5.46 |
 
 ## Next
 
@@ -52,6 +53,15 @@ Follow "Adding a view" in `AGENTS.md`:
   before building: it removes the column-position risk from the start.
 
 ## Needs someone else
+
+- **Land Use Review, before staff use it:** publish "Land Use Active Workflow
+  Tasks" at `/Prod/Local/Building Inspection/Permits/` on entreports (or tell
+  the maintainer its address; `LAND_USE_URL` and `LAND_USE_XML_URL` change
+  together); check the provisional status-to-category rules
+  (`CONFIG.LAND_USE.STATUS_RULES`) against a real export; agree time limits
+  per task if warnings are wanted; supply land use email wording; widen the
+  report's 30-day open-date limit once tested (the dashboard needs no change
+  for that).
 
 - **Named columns in the Historic report.** The report sends `cell0` to
   `cell24`, so the dashboard reads columns by position and must refuse the

@@ -41,6 +41,7 @@ function checkedVals(cls){
 // the data and the review type, never on the search term, so recomputing
 // them on every keystroke was work whose result could not differ.
 var _appliedView = null;
+var _healthSection = null;   // the section the data notes were last written for
 function apply(opts){
 
   var term = document.getElementById("q").value.trim().toLowerCase();
@@ -50,9 +51,16 @@ function apply(opts){
   // Needs Review was switched off, quietly dropping a record.
   var needSubs = (cats.indexOf(CAT_NEEDS_REV) >= 0)
     ? checkedVals("f-needsub") : [];
-  var revs = checkedVals("f-rev");
-  var anyRevChecked = revs.length > 0;
   var rt = reviewType();
+  // Reviewer names belong to a section (syncSectionPills): a name ticked in
+  // the other section's list must not filter this one.
+  var section = sectionOf(rt);
+  var revs = checkedVals("f-rev").filter(function(name){
+    var pill = document.querySelector('.f-rev[value="' + cssEscape(name) + '"]');
+    var sections = pill ? (pill.closest("label").getAttribute("data-sections") || "") : "";
+    return !sections || sections.split(" ").indexOf(section) >= 0;
+  });
+  var anyRevChecked = revs.length > 0;
   var viewChanged = _appliedView !== rt;
   _activeFilterView = rt;
   var preset = document.getElementById("queuePreset").value;
@@ -61,11 +69,17 @@ function apply(opts){
   var view = reviewTypeDef(rt);
   renderReportStatus(view.report || "main");
   var activeTrack = view.track;
-  // District / landmark groups: a permit matches if it is in ANY selected
-  // group. Only on a view with groupFilter, which also shows the pills and
-  // the header bubbles.
-  var groups = view.groupFilter ? checkedVals("f-hgrp") : [];
-  document.getElementById("histGroupWrap").classList.toggle("hidden", !view.groupFilter);
+  // Group filter, per view: Historic's district / landmark groups (a permit
+  // matches if it is in ANY selected group; groupFilter, which also shows the
+  // header bubbles), or a value per TASK (Land Use: the department a task is
+  // assigned to; taskGroup), which must hold for the same task as the queue,
+  // reviewer and status filters. Each view has its own pills.
+  var hasGroups = !!(view.groupFilter || view.taskGroup);
+  var groups = hasGroups ? Array.prototype.slice.call(document.querySelectorAll(
+    '#histGroupList label[data-view="' + rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
+  var recordGroups = view.groupFilter ? groups : [];
+  var taskGroups = view.taskGroup ? groups : [];
+  document.getElementById("histGroupWrap").classList.toggle("hidden", !hasGroups);
   document.getElementById("list").setAttribute("data-rt", rt);
   document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
 
@@ -90,12 +104,13 @@ function apply(opts){
 
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     var tasks = ((STATE.tasks.get(permit.record_id) || {})[activeTrack] || []).filter(function(t){
-      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0);
+      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
+        (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
     });
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
-    if (ok && groups.length) {
+    if (ok && recordGroups.length) {
       var mine = (r.getAttribute("data-hist-groups") || "").split("|");
-      if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
+      if (!recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
     }
     if (ok && !tasks.length) ok = false;
     if (ok) {
@@ -113,7 +128,7 @@ function apply(opts){
     r.classList.toggle("hidden", !ok);
     if (ok) shown++;
   });
-  document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
+  document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
   // A view whose report has no copy yet is empty for that reason; the
@@ -127,7 +142,7 @@ function apply(opts){
     ? "Choose your reviewer name to show your review queue."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
-    : "No permits match this review type and your filters. Reset filters or select another review type.";
+    : "No " + (view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 
   renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
@@ -137,6 +152,10 @@ function apply(opts){
   updateSaveFiltersBtn();
   if (!viewChanged) return;
   _appliedView = rt;
+  syncSectionUi(rt);
+  syncSectionPills(rt);
+  updateLoadedMeta(rt);
+  if (sectionOf(rt) !== _healthSection) { _healthSection = sectionOf(rt); updateDataHealth(_lastGoodData); }
   if (drawerIsOpen()) fillDrawer();   // the new view's review leads the drawer, with its templates
 
   layoutTracks(rt);
@@ -189,9 +208,11 @@ function thresholdsFor(cat, sub, track){
              none: (r.warn === null && r.alert === null),
              label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
   }
-  var d = CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
-  return { warn: d.warn, alert: d.alert,
-           label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
+  // A track may set its own default; {warn: null, alert: null} means a stage
+  // with no limit yet (Land Use): its age is shown and never flagged.
+  var d = (REVIEW_TRACKS[track] || {}).ageDefault || CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
+  return { warn: d.warn, alert: d.alert, unlimited: d.warn === null && d.alert === null,
+           track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
 }
 
 function updateHeaderDates(rt){
@@ -203,6 +224,7 @@ function updateHeaderDates(rt){
     // date once someone has acted, the intake date until then. Every track
     // writes the same three attributes (data-<track>-days / -stxt / -waiting).
     var trk   = trackFor(rt);
+    var start = reviewTypeDef(rt).startLabel || "intake";
     var tDays = r.getAttribute("data-" + trk + "-days");
     var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
     var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
@@ -214,8 +236,8 @@ function updateHeaderDates(rt){
       clockFrom = "the review's status date, " + tStxt;
     } else {
       days = isNaN(intakeDays) ? null : intakeDays;
-      dateLabel = "Since intake " + intakeTxt;
-      clockFrom = "intake, " + intakeTxt + " (no review action recorded yet)";
+      dateLabel = "Since " + start + " " + intakeTxt;
+      clockFrom = (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)";
     }
 
     r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
@@ -278,7 +300,8 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
   revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: "Reviewer: " + r }); });
-  groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: "District: " + g }); });
+  var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/, "");
+  groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
   return out;
 }
 
@@ -351,6 +374,7 @@ function ageUrgency(days, th){
 }
 // Which limit applies, in a sentence.
 function thresholdText(th){
+  if (th && th.unlimited) return "No time limit is set for " + ((REVIEW_TRACKS[th.track] || {}).name || "these") + " tasks yet, so this age is never flagged.";
   if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
   var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";

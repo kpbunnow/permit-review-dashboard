@@ -127,6 +127,29 @@
   }
   .hdr-btn:disabled { opacity:.6; cursor:default; }
   .theme-toggle { font-size:18px; padding:6px 10px; display:inline-flex; align-items:center; justify-content:center; min-height:32px; }
+  /* Section switch in the header: Building Code Review | Land Use Review. */
+  .section-switch { display:inline-flex; margin:10px 0 4px; border:1px solid rgba(255,255,255,.3);
+    border-radius:var(--radius-sm); overflow:hidden; max-width:100%; }
+  .section-opt { position:relative; display:inline-flex; }
+  .section-opt input { position:absolute; opacity:0; width:0; height:0; }
+  .section-opt span { padding:7px 14px; font-size:14px; font-weight:600; cursor:pointer; min-height:36px;
+    display:inline-flex; align-items:center; color:rgba(255,255,255,.85); white-space:nowrap; }
+  .section-opt + .section-opt span { border-left:1px solid rgba(255,255,255,.3); }
+  .section-opt input:checked + span { background:#fff; color:#0a1628; }
+  .section-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
+  .section-opt span:hover { background:rgba(255,255,255,.14); }
+  .section-opt input:checked + span:hover { background:#fff; }
+  .section-opt.src-warn span::after { content:" \26a0"; }
+  @media (max-width:640px) {
+    /* Two equal halves that wrap their words, never wider than the phone. */
+    .section-switch { display:flex; width:100%; }
+    .section-opt { flex:1 1 0; min-width:0; }
+    .section-opt span { width:100%; justify-content:center; text-align:center; white-space:normal;
+      font-size:13px; padding:6px 8px; line-height:1.2; }
+  }
+  /* Land Use tasks: each row says its own status date and department. */
+  .track.t-lu .trk-date { display:inline; }
+  .kv-dept { color:var(--muted); }
   /* Compact / Comfortable switch in the header. */
   .density {
     display:inline-flex; border:1px solid rgba(255,255,255,.25);
@@ -1244,6 +1267,9 @@
   <div class="hdr-row">
     <div>
       <h1>Permit Review Dashboard</h1>
+      <!-- Built from SECTIONS (15-review-types.js): Building Code Review |
+           Land Use Review. Each has its own views, filters and reports. -->
+      <div class="section-switch" id="sectionSwitch" role="radiogroup" aria-label="Review area"></div>
       <div class="meta" id="genTimeMeta">Loading…</div>
       <div class="meta hidden" id="versionMeta"></div>
     </div>
@@ -1307,7 +1333,7 @@
       <span aria-hidden="true">&#x2630;</span> Filters <span class="fb-count hidden" id="moreFiltersCount"></span>
     </button>
     <button id="clear" class="fb-clear" type="button"
-      aria-label="Reset all filters and return to the first view">Reset</button>
+      aria-label="Reset all filters and return to the first view of this section">Reset</button>
   </div>
   <div id="moreFilterArea" class="fb-more hidden" role="region" aria-label="More filters">
     <div class="fb-group">
@@ -1402,6 +1428,15 @@ var CONFIG = {
   // must match HISTORIC_URL near the top of serve_dashboard.py. If this
   // report cannot be loaded, the other views still work.
   HISTORIC_PROXY_URL: "/historic.xml",
+
+  // The Land Use report (Land Use Active Workflow Tasks): one row per active
+  // workflow task on a land use record. It feeds the Land Use Review section.
+  // LAND_USE_XML_URL must match LAND_USE_URL near the top of
+  // serve_dashboard.py. Until the report is published there, the Land Use
+  // section says the report is unavailable; an exported XML file can be
+  // loaded with "Load XML reports" instead.
+  LAND_USE_PROXY_URL: "/landuse.xml",
+  LAND_USE_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Land+Use+Active+Workflow+Tasks&rs:Format=XML&rs:Command=Render",
   HISTORIC_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/ActiveLandmarkHistoricReviewPermits&rs:Format=XML&rs:Command=Render",
 
   // What the Historic report's columns mean. That report names its columns
@@ -1515,6 +1550,35 @@ var CONFIG = {
   //
   // Only ONE route is offered (accelaLinkFor in 40-accela.js): the permit
   // number opens whichever MODE selects. To swap, change MODE below.
+  // --- Land Use Review (56-land-use.js) ----------------------------------
+  LAND_USE: {
+    // SSRS names the XML after the published report (spaces encoded as
+    // _x0020_). Any of these is accepted; add a name here if the report is
+    // published under another one.
+    REPORT_NAMES: ["Land Use Active Workflow Tasks", "LandUseActiveWorkflowTasks",
+                   "Land_Use_Active_Workflow_Tasks"],
+    NAMESPACES: ["Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
+                 "LandUseActiveWorkflowTasks", "Land_Use_Active_Workflow_Tasks"],
+    // Headings for the two contacts the report carries, in the Contact panel.
+    CONTACT_LABELS: { contacts: "Applicant", designers: "Responsible party" },
+    // How a land use task's status becomes a card category. PROVISIONAL:
+    // written before a real export was available, from the usual Accela
+    // workflow wording; check it against the report and adjust. The first
+    // rule whose pattern matches the (lowercased) status wins. A task the
+    // report marks complete is always "done". A blank status is "Needs
+    // Review" once someone is assigned, "In Line" before that; any other
+    // status not matched below counts as with the City ("needs").
+    //   needs     - with City staff (Needs Review); sub "received" = back
+    //               from the applicant, waiting to be looked at again
+    //   applicant - waiting on the applicant (Revisions Needed)
+    //   done      - this task is finished (shown as "Complete")
+    STATUS_RULES: [
+      { match: /received|resubmitted/, cat: "needs", sub: "received" },
+      { match: /approv|complete|no comment|comments? (provided|sent|submitted)|recommend|conditions|accepted|verified|signed off|denied|issued|\bdone\b/, cat: "done" },
+      { match: /resubmit|revision|revise|additional info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
+    ]
+  },
+
   ACCELA: {
     HOST: "https://madison-prod-av.accela.com",
     AGENCY: "madison",
@@ -1580,6 +1644,9 @@ var CONFIG = {
     DEFAULT_MODULE: "Enforcement",
     MODULE_BY_PREFIX: {
       // "ZON": "Contracts"
+      // Land use records use the same module as everything else. If they
+      // turn out to live in another one, map their prefix here, e.g.
+      // "LND": "Planning"
     },
 
     // Attribute names in the report XML that carry the three ID parts.
@@ -1791,8 +1858,8 @@ CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
 // A template with an "unavailable" string is not finished: it is shown
 // disabled in the selector and refused by sendSelectedEmails.
 // `scope` says which Review Type offers a template: "hist" for the Historic
-// view only; leave it off for the other three views. (Only the Historic view
-// has a template of its own, for now.)
+// view only, "lu" for Land Use Review; leave it off for the Building Code,
+// Zoning and Sign views.
 var EMAIL_TEMPLATES = [
   {
     id: "in_line",
@@ -1891,6 +1958,15 @@ var EMAIL_TEMPLATES = [
         "Thank you,"
       );
     }
+  },
+  {
+    // Land Use Review has no template wording yet: a plain draft addressed
+    // to the ticked contacts, with the record and address in the subject.
+    id: "lu_blank",
+    label: "Blank email",
+    scope: "lu",
+    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
+    body: function(){ return ""; }
   }
 ];
 
@@ -1901,7 +1977,8 @@ function templateScope(t){ return t.scope || "main"; }
 
 // A scoped template is only built into the records it can apply to.
 var TEMPLATE_SCOPE_APPLIES = {
-  hist: function(p){ return p.has_hist; }
+  hist: function(p){ return p.has_hist; },
+  lu: function(p){ return p.has_lu; }
 };
 function templateOfferedFor(t, p){
   var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];
@@ -1909,7 +1986,8 @@ function templateOfferedFor(t, p){
 }
 
 // ============================================================================
-// REVIEW TYPES — the views along the top (Building Code, Zoning, Sign, Historic)
+// REVIEW TYPES — the sections (Building Code Review, Land Use Review) and the
+// views within them (Building Code, Zoning, Sign, Historic; Land Use)
 // ============================================================================
 //
 // Everything that differs between the views lives in the two tables below;
@@ -1927,6 +2005,11 @@ function templateOfferedFor(t, p){
 //     Shared selectors, rendering, search, filters and metrics use them.
 //   * whose data comes from another report: register a REPORT_SOURCES
 //     descriptor in 57-reports.js and a server endpoint (55-historic.js).
+//   * in a new SECTION (the switch in the header): add it to SECTIONS and
+//     give its views that `section`. A section with one view shows no view
+//     buttons. Land Use Review is the worked example: its track (lu) has a
+//     task LIST per record (taskList / categorize) instead of fixed task
+//     fields, which is the pattern for any report with one row per task.
 // Then add the view to tests/js/review-types.test.js and a browser scenario.
 
 // Review tracks: one per kind of review a permit can have. A track is what a
@@ -1937,6 +2020,16 @@ function templateOfferedFor(t, p){
 //   tasks      field-prefix/presence descriptors for each review task
 //   statusCategories / stageOwner / ageThresholds / priority override the
 //              shared defaults only for this track.
+//   taskList(p) / categorize(task) / present  instead of `tasks`: the track's
+//              tasks are a list on the permit (any number of them), each
+//              already holding label, status, reviewer, dept, date and
+//              comments; categorize turns one into [category, sub].
+//   ageDefault the limits for a stage with no ageThresholds entry (default
+//              CONFIG.AGE_DEFAULT); {warn: null, alert: null} = never flag.
+//   reviewerLabel / emptyStatus  how a task row names its person, and what it
+//              says when the task has no status yet.
+//   pickup     false: nothing is ever "ready to issue" here, so the metrics
+//              panel leaves that tile and column out.
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
@@ -1946,8 +2039,24 @@ var REVIEW_TRACKS = {
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
           reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
-                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] }
+                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] },
+  // Land use workflow tasks (56-land-use.js). No time limits yet (staff
+  // asked for no warnings until they are agreed): ages are shown, never
+  // flagged. A finished task says "Review done", as elsewhere.
+  lu: { name: "Land Use", otherName: "", others: [], present: "has_lu", pickup: false,
+        reviewerLabel: "Assigned to", emptyStatus: "Not started",
+        taskList: function(p){ return p.lu_tasks || []; },
+        categorize: function(t){ return landUseCategory(t); },
+        ageThresholds: [{ cat: CAT_REV_DONE, warn: null, alert: null }],
+        ageDefault: { warn: null, alert: null } }
 };
+
+// The sections, in the order of the switch in the header. Each view below
+// belongs to one; the dashboard opens on the first.
+var SECTIONS = [
+  { id: "bcr", label: "Building Code Review" },
+  { id: "lu", label: "Land Use Review" }
+];
 
 // The views, in button order. The first is where the dashboard opens and
 // where Reset returns.
@@ -1962,15 +2071,22 @@ var REVIEW_TRACKS = {
 //   groupFilter  shows the district / landmark group pills and bubbles
 //   report     the extra report the view depends on ("historic"), so an
 //              empty view can say that report did not load
+//   section    which SECTIONS entry it sits under
+//   groupLabel the name of its group filter (groupFilter: district/landmark
+//              groups of the permit; taskGroup(task): a value per TASK, e.g.
+//              the department a land use task is assigned to)
+//   hideCategories  status cards that never apply to this view
+//   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
+//   noun / startLabel  "permits" / "intake" unless the view says otherwise
 var REVIEW_TYPES = [
-  { id: "plan", label: "Building Code", track: "plan", report: "main",
+  { id: "plan", label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
     approvedLabel: "Approved – Zoning Review Due" },
-  { id: "zon", label: "Zoning", track: "zon", report: "main",
+  { id: "zon", label: "Zoning", track: "zon", report: "main", section: "bcr",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", label: "Sign", track: "zon", report: "main",
+  { id: "sign", label: "Sign", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
@@ -1978,8 +2094,28 @@ var REVIEW_TYPES = [
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Approved",
-    templateScope: "hist", groupFilter: true, report: "historic" }
+    templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
+    report: "historic", section: "bcr" },
+  { id: "lu", label: "Land Use", track: "lu", section: "lu", report: "landuse",
+    requires: ["haslu"], excludes: [],
+    approvedLabel: "Complete", templateScope: "lu",
+    groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
+    hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_IN_LINE] = "Not started and not assigned to anyone yet.";
+      b[CAT_NEEDS_REV] = "With City staff: assigned, in review, or back from the applicant.";
+      b[CAT_ON_APPL] = "Waiting on the applicant.";
+      b[CAT_REV_DONE] = "This task is complete.";
+      b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() }
 ];
+
+function sectionOf(rt){ return reviewTypeDef(rt).section || SECTIONS[0].id; }
+function viewsInSection(section){
+  return REVIEW_TYPES.filter(function(t){ return (t.section || SECTIONS[0].id) === section; });
+}
 
 function reviewTypeDef(rt){
   for (var i = 0; i < REVIEW_TYPES.length; i++) {
@@ -2016,15 +2152,37 @@ function inReviewType(r, rt){
   return true;
 }
 
-// The Review Type buttons, built from REVIEW_TYPES (once, from init()).
+// The Review Type buttons and the section switch, built from REVIEW_TYPES and
+// SECTIONS (once, from init()). Every view's button exists; those of the
+// other section are hidden (syncSectionUi).
 function buildReviewTypeOptions(){
   var box = document.getElementById("reviewTypes");
   if (!box) return;
   box.innerHTML = REVIEW_TYPES.map(function(t, i){
-    return '<label class="seg-opt">' +
+    return '<label class="seg-opt" data-section="' + esc(t.section || SECTIONS[0].id) + '">' +
       '<input type="radio" name="rt" value="' + esc(t.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
       '<span>' + esc(t.label) + '</span></label>';
   }).join("");
+  var sw = document.getElementById("sectionSwitch");
+  if (sw) sw.innerHTML = SECTIONS.map(function(s, i){
+    return '<label class="section-opt">' +
+      '<input type="radio" name="section" value="' + esc(s.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
+      '<span>' + esc(s.label) + '</span></label>';
+  }).join("");
+}
+
+// Show the selected view's section: its switch position, and only its own
+// view buttons (none at all when the section has a single view).
+function syncSectionUi(rt){
+  var section = sectionOf(rt);
+  var radio = document.querySelector('input[name=section][value="' + section + '"]');
+  if (radio) radio.checked = true;
+  document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
+    label.classList.toggle("hidden", label.getAttribute("data-section") !== section);
+  });
+  var wrap = document.getElementById("reviewTypes");
+  if (wrap && wrap.parentNode) wrap.parentNode.classList.toggle("hidden", viewsInSection(section).length < 2);
+  document.documentElement.setAttribute("data-section", section);
 }
 // ============================================================================
 // PURE HELPERS — originally ported from the v2 Python generator (docs/archive/)
@@ -2649,6 +2807,18 @@ function taskAge(status, date, intake){
 function reviewTasks(p, track){
   var def = REVIEW_TRACKS[track] || {};
   if (def.suppress && def.suppress(p)) return [];
+  // A track whose tasks are a list on the permit (Land Use): each already
+  // carries its own fields; the track decides its category.
+  if (def.taskList) {
+    return def.taskList(p).map(function(t){
+      var tr = def.categorize(t);
+      if (tr[0] === null) return null;
+      return { id: t.id, v: t.id, track: track, label: t.label, rev: t.reviewer || "",
+        status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
+        comments: t.comments || "", dept: t.dept || "",
+        days: taskAge(t.status, t.date || null, p.intake_date) };
+    }).filter(function(t){ return t !== null; });
+  }
   var out = [];
   (def.tasks || []).forEach(function(spec){
     if (!p[spec.present]) return;
@@ -2705,10 +2875,27 @@ function blockingReviews(p, track){
   return labels;
 }
 
+// Does the permit have this track at all (whether or not a task is open)?
+function trackPresent(p, track){
+  var def = REVIEW_TRACKS[track] || {};
+  if (def.taskList) return !!(def.present ? p[def.present] : def.taskList(p).length);
+  return (def.tasks || []).some(function(t){ return p[t.present]; });
+}
+
 function renderReviewBlocks(p){
   return Object.keys(REVIEW_TRACKS).map(function(track){
     var def = REVIEW_TRACKS[track];
     if (def.suppress && def.suppress(p)) return "";
+    if (def.taskList) {
+      // One block per open task; with several, the one that decides the
+      // record's status, age and queue is marked, as on Historic.
+      var list = reviewTasks(p, track);
+      var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
+      return list.map(function(t, i){
+        return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
+          t.comments, t.cat, t.sub, "t" + i, lead !== null && lead === t.id, t.dept);
+      }).join("");
+    }
     // With several open tasks on one track (Historic), mark the one that
     // decides the permit's status, age and queue, so the two read differently.
     var openTasks = (def.tasks || []).length > 1 ? reviewTasks(p, track) : [];
@@ -3355,22 +3542,16 @@ function mergeHistoricResult(data, got){
 }
 
 // The Historic district / landmark filter: the configured groups, always, in
-// their configured order, then any other group the report produced.
-function buildHistGroupOptions(){
-  var box = document.getElementById("histGroupList");
-  if (!box) return;
+// their configured order, then any other group the report produced. (The
+// pills themselves are built with every view's by buildGroupOptions.)
+function histGroupOptionValues(){
   var labels = CONFIG.HISTORIC.GROUPS.map(function(g){ return g.label; });
   STATE.permits.forEach(function(p){
     histGroupsFor(p).forEach(function(g){
       if (labels.indexOf(g) < 0) labels.push(g);
     });
   });
-  box.innerHTML = labels.map(function(g){
-    return '<label class="revpill">' +
-      '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
-      '<span>' + esc(g) + '</span>' +
-    '</label>';
-  }).join("");
+  return labels;
 }
 
 // The short form of a load error for a report's badge and banner: its first line
@@ -3390,6 +3571,175 @@ function errorSummary(message){
   return lines[0];
 }
 
+// ============================================================================
+// LAND USE — the Land Use Review section and its report
+// ============================================================================
+//
+// The report "Land Use Active Workflow Tasks" has one row per active workflow
+// task on a land use record (LNDUSE / LNDMAP / LNDMAC / LNDSPR), plus the
+// "LM Agency Verification" subtasks while that parent task is active. Here the
+// rows become one record each, holding its tasks as a list (p.lu_tasks); the
+// lu track in REVIEW_TRACKS reads that list, and the generic list, filters,
+// metrics, drawer and email machinery do the rest.
+//
+// The report names its columns after its textboxes (Det_RecordId, Det_Task,
+// ...); a later version that names them after its fields (RecordId, Task) is
+// read the same way. Unlike the Historic report the names say what each
+// column holds, so a re-ordered report cannot be misread.
+//
+// The report currently returns records opened in the last 30 days only (a
+// limit in its query, kept while it is tested). Nothing here depends on that:
+// when the query is widened to every open land use record, older records
+// simply appear, and their ages count from their open date as usual.
+
+// A row's value by column name, with or without the textbox prefix.
+function luVal(row, name){
+  return cellVal(row, name);
+}
+
+// "123 N MAIN ST, #2, MADISON, WI 53703" -> "123 N MAIN ST, #2": the city,
+// state and ZIP are the same on every Madison record and cost a line.
+function luStreet(raw){
+  var s = clean(raw).replace(/\s{2,}/g, " ");
+  s = s.replace(/,\s*[^,]*,\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?\s*$/, "");
+  s = s.replace(/,\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?\s*$/, "");
+  return s.replace(/[,\s]+$/, "").trim();
+}
+
+// "Jane Doe" + "Example LLC" -> "Jane Doe (Example LLC)"; either alone as is.
+function luContactName(name, org){
+  name = clean(name); org = clean(org);
+  if (name && org && name.toLowerCase() !== org.toLowerCase()) return name + " (" + org + ")";
+  return name || org;
+}
+
+// A land use task's card category, as [category, sub] ([null, null] for a
+// task that no longer counts). See CONFIG.LAND_USE.STATUS_RULES.
+var LU_RULE_CATEGORIES = {
+  needs: function(sub){ return [CAT_NEEDS_REV, sub === "received" ? SUB_REV_RECEIVED : SUB_UNDER]; },
+  applicant: function(){ return [CAT_ON_APPL, SUB_REV_NEEDED]; },
+  done: function(){ return [CAT_REV_DONE, SUB_APPROVED]; }
+};
+function landUseCategory(t){
+  var status = collapse(t.status);
+  if (t.complete) return [CAT_REV_DONE, SUB_APPROVED];
+  if (STATUS_INACTIVE[status]) return [null, null];
+  if (!status) return t.reviewer ? [CAT_NEEDS_REV, SUB_UNDER] : [CAT_IN_LINE, null];
+  var rules = CONFIG.LAND_USE.STATUS_RULES || [];
+  for (var i = 0; i < rules.length; i++) {
+    if (rules[i].match.test(status)) return LU_RULE_CATEGORIES[rules[i].cat](rules[i].sub);
+  }
+  return [CAT_NEEDS_REV, SUB_UNDER];
+}
+
+// Is this XML root the Land Use report?
+function landUseRootMatches(root){
+  if (!root || root.localName !== "Report") return false;
+  var L = CONFIG.LAND_USE;
+  return L.NAMESPACES.indexOf(root.namespaceURI) >= 0 || L.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0;
+}
+
+// The report's XML as plain row objects (column -> value), refusing anything
+// that is not this report or no longer has the columns this view reads.
+function parseLandUseXml(text, sourceLabel){
+  try { return parseLandUseXmlContent(text, sourceLabel || "The Land Use report"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+var LAND_USE_ID_RE = /^[A-Za-z]+-\d{2,4}-\d+$/;
+function parseLandUseXmlContent(text, where){
+  var doc = readXmlDocument(text, where);
+  var root = doc.documentElement;
+  if (!landUseRootMatches(root)) {
+    throw new Error(where + " is XML from a different report. Expected \"" +
+      CONFIG.LAND_USE.REPORT_NAMES[0] + "\".");
+  }
+  var details = root.namespaceURI ? doc.getElementsByTagNameNS(root.namespaceURI, "Details") : [];
+  if (!details.length) details = doc.getElementsByTagName("Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = {}, attrs = details[i].attributes;
+    for (var a = 0; a < attrs.length; a++) row[attrs[a].name.replace(/^Det_/, "")] = attrs[a].value;
+    rows.push(row);
+  }
+  if (rows.length) {
+    var missing = ["RecordId", "Task"].filter(function(col){
+      return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
+    });
+    var badIds = rows.filter(function(r){ return !LAND_USE_ID_RE.test(luVal(r, "RecordId")); }).length;
+    if (missing.length || badIds * 10 > rows.length) {
+      throw new Error(where + " has a different layout than this dashboard expects, so it was not used. " +
+        (missing.length ? "Missing column(s): " + missing.join(", ") + "." : "The RecordId column does not hold record numbers.") +
+        " The report was probably edited; 56-land-use.js in the dashboard needs updating to match.");
+    }
+  }
+  return rows;
+}
+
+// Add the report's rows to the permits. A record found nowhere else becomes a
+// permit of its own (it shows under Land Use Review only); for one that is
+// already there, address, description and ids are only filled where empty.
+// The rows themselves are never changed (the snapshot is reused on refresh).
+function mergeLandUseRows(permits, rows){
+  var skipped = 0, seen = {};
+  rows.forEach(function(row){
+    var rid = luVal(row, "RecordId");
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid);
+    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    if (!seen[rid]) { seen[rid] = true; p.lu_tasks = []; }
+    mergeLandUseRow(p, row);
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
+function mergeLandUseRow(p, row){
+  p.has_lu = true;
+  takeFirst(p, "accela_id1", luVal(row, "TID1"));
+  takeFirst(p, "accela_id2", luVal(row, "TID2"));
+  takeFirst(p, "accela_id3", luVal(row, "TID3"));
+  takeFirst(p, "address", luStreet(luVal(row, "SiteAddress")));
+  takeFirst(p, "description", luVal(row, "DetailedDescription"));
+  takeFirst(p, "lu_type", luVal(row, "RecordType"));
+  takeFirst(p, "lu_record_status", luVal(row, "RecordStatus"));
+  if (!p.intake_raw) {
+    var opened = luVal(row, "RecordOpenDate");
+    if (opened) { p.intake_raw = opened; p.intake_date = parseDate(opened); }
+  }
+  if (!p.has_plan && !p.has_zon && !p.has_hist) p.contact_labels = CONFIG.LAND_USE.CONTACT_LABELS;
+  addContact(p.contacts, luContactName(luVal(row, "ApplicantName"), luVal(row, "ApplicantOrg")), "",
+    luVal(row, "ApplicantEmail"));
+  addContact(p.designers, luContactName(luVal(row, "RespPartyName"), luVal(row, "RespPartyOrg")), "",
+    luVal(row, "RespPartyEmail"));
+
+  var parent = luVal(row, "ParentTask"), task = luVal(row, "Task");
+  if (!task) return;
+  // The LM Agency Verification subtasks are named under their parent, so
+  // "Traffic Engineering" reads as the agency review it is.
+  var label = parent && parent !== task && parent === "LM Agency Verification" ? parent + " › " + task : task;
+  var rawDate = luVal(row, "DateStatus");
+  var t = { id: "", parent: parent, task: task, label: label,
+    status: luVal(row, "TaskStatus"),
+    complete: luVal(row, "IsComplete").toUpperCase() === "Y",
+    // Who has the task: the person it is assigned to; until it is assigned,
+    // the last person who acted on it.
+    reviewer: reviewerName(luVal(row, "AssignedTo") || luVal(row, "ActionBy")),
+    dept: luVal(row, "AssignedDept") || luVal(row, "ActionByDept"),
+    date: parseDate(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
+  // One entry per task: a repeated row (the report joins can duplicate one)
+  // keeps the later status date.
+  for (var i = 0; i < p.lu_tasks.length; i++) {
+    var old = p.lu_tasks[i];
+    if (old.parent === t.parent && old.task === t.task) {
+      if ((t.date && (!old.date || t.date > old.date)) || (!old.status && t.status)) {
+        t.id = old.id; p.lu_tasks[i] = t;
+      }
+      return;
+    }
+  }
+  t.id = "lu" + p.lu_tasks.length;
+  p.lu_tasks.push(t);
+}
 // Independent report providers. Snapshots are committed only for the current
 // load generation. Combining providers always starts from clean main records,
 // so supplemental fields can never mutate a cached main snapshot.
@@ -3401,8 +3751,22 @@ var REPORT_SOURCES = {
   historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, parse: parseHistoricXml, merge: mergeHistoricRows,
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  landuse: { label: "Land Use", url: CONFIG.LAND_USE_PROXY_URL, parse: parseLandUseXml, merge: mergeLandUseRows,
+    matches: landUseRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
+
+// The reports a section's views read, so its badges and warnings stay its own:
+// a Land Use outage is not Building Code Review's concern, and vice versa.
+function reportsInSection(section){
+  var ids = [];
+  viewsInSection(section).forEach(function(t){
+    var id = t.report || "main";
+    if (ids.indexOf(id) < 0) ids.push(id);
+  });
+  return ids;
+}
 
 function mergeMainSnapshot(permits, snapshot){
   snapshot.permits.forEach(function(p, id){
@@ -3618,7 +3982,8 @@ function reportFreshness(id, meta, now){
 var _freshHtml = {badges: null, banner: null};
 function renderReportStatus(viewReport){
   var now = new Date(), reports = STATE.reports || {};
-  var badges = Object.keys(REPORT_SOURCES).map(function(id){
+  var shown = reportsInSection(sectionOf(reviewType()));
+  var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){
     var f = reportFreshness(id, reports[id], now);
     return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') + '" data-report="' + esc(id) +
       '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
@@ -3637,6 +4002,15 @@ function renderReportStatus(viewReport){
     var warn = !!f && (f.state === "stale" || f.state === "unavailable");
     label.classList.toggle("src-warn", warn);
     label.title = warn ? f.detail : "";
+  });
+  // The section switch says the same for a section you are not in.
+  document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
+    var input = label.querySelector("input");
+    var bad = (input ? reportsInSection(input.value) : []).map(function(id){
+      return reportFreshness(id, reports[id], now);
+    }).filter(function(fr){ return fr.state === "stale" || fr.state === "unavailable"; });
+    label.classList.toggle("src-warn", bad.length > 0);
+    label.title = bad.map(function(fr){ return fr.detail; }).join(" ");
   });
 
   var id = viewReport || "main";
@@ -3718,11 +4092,8 @@ function renderAll(data){
     hour: "numeric", minute: "2-digit", hour12: true,
     timeZone: "America/Chicago"
   });
-  var metaEl = document.getElementById("genTimeMeta");
-  var moduleNote = metaEl.getAttribute("data-module-note");
-  metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
-    STATE.permits.length + " permits" +
-    (moduleNote ? " \u00b7 " + moduleNote : "");
+  STATE.loadedText = "Loaded " + genTime + " CT";
+  updateLoadedMeta(reviewType());
 
   var savedFilters = captureFilterState();
   buildSummaryCards();
@@ -3742,6 +4113,26 @@ function renderAll(data){
 // The stored value never changes - it keys AGE_THRESHOLDS, STAGE_OWNER and
 // saved filter snapshots - but "Approved, awaiting the other review" is
 // clearer when it names which review is actually outstanding.
+// Which permits belong to a section: those with a review its views read. A
+// permit with no review at all is the main report's, so Building Code Review's.
+function permitInSection(p, section){
+  var tracks = viewsInSection(section).map(function(t){ return t.track; });
+  var any = Object.keys(REVIEW_TRACKS).filter(function(t){ return trackPresent(p, t); });
+  if (!any.length) return section === SECTIONS[0].id;
+  return any.some(function(t){ return tracks.indexOf(t) >= 0; });
+}
+
+// "Loaded <time> CT · N permits": N counts the section on screen.
+function updateLoadedMeta(rt){
+  var metaEl = document.getElementById("genTimeMeta");
+  if (!metaEl || !STATE.loadedText) return;
+  var section = sectionOf(rt), view = reviewTypeDef(rt);
+  var n = (STATE.permits || []).filter(function(p){ return permitInSection(p, section); }).length;
+  var moduleNote = metaEl.getAttribute("data-module-note");
+  metaEl.textContent = STATE.loadedText + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
+    (moduleNote ? " \u00b7 " + moduleNote : "");
+}
+
 function categoryLabel(cat, rt){
   if (cat !== CAT_REV_DONE) return cat;
   // Each view names it (REVIEW_TYPES approvedLabel): Building's counterpart
@@ -3753,11 +4144,17 @@ function categoryLabel(cat, rt){
 // Review-type changes don't rebuild the sidebar or the cards, so refresh
 // the labels in place whenever the filter pass runs.
 function updateCategoryLabels(rt){
+  var view = reviewTypeDef(rt);
+  var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
   document.querySelectorAll("[data-cat-label]").forEach(function(el){
     el.textContent = categoryLabel(el.getAttribute("data-cat-label"), rt);
   });
   document.querySelectorAll(".card[data-cat]").forEach(function(el){
-    el.title = CATEGORY_BLURB[el.getAttribute("data-cat")] || "";
+    var cat = el.getAttribute("data-cat");
+    el.title = blurbs[cat] || CATEGORY_BLURB[cat] || "";
+    // A card that can never apply to this view (Land Use has no "Permit
+    // Ready To Issue") is hidden rather than showing a permanent 0.
+    el.classList.toggle("hidden", (view.hideCategories || []).indexOf(cat) >= 0);
   });
 }
 
@@ -3944,12 +4341,15 @@ function updateSaveFiltersBtn(){
   }
 }
 
+// The reviewer pills and "My review queue" names. Each name is tagged with
+// the section(s) it has tasks in, so Building Code Review lists its own
+// reviewers and Land Use Review its own (syncSectionPills shows one set).
 function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
   var mine = document.getElementById("myReviewer"), selected = mine.value;
   if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
   mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
-    return '<option value="' + esc(name) + '">' + esc(name) + '</option>';
+    return '<option value="' + esc(name) + '" data-sections="' + esc(roster.sections[name].join(" ")) + '">' + esc(name) + '</option>';
   }).join("");
   mine.value = selected;
   var reviewers = roster.reviewers;
@@ -3957,7 +4357,7 @@ function buildReviewerOptions(){
   for (var i = 0; i < reviewers.length; i++) {
     var r = reviewers[i];
     parts.push(
-      '<label class="revpill">' +
+      '<label class="revpill" data-sections="' + esc(roster.sections[r].join(" ")) + '">' +
         '<input type="checkbox" class="f-rev" value="' + esc(r) + '">' +
         '<span>' + esc(r) + '</span>' +
       '</label>'
@@ -3965,7 +4365,55 @@ function buildReviewerOptions(){
   }
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
-  buildHistGroupOptions();
+  buildGroupOptions();
+  if (_appliedView) syncSectionPills(_appliedView);
+}
+
+// Every view's group pills (Historic districts, Land Use departments), each
+// tagged with its view; only the selected view's are shown.
+function buildGroupOptions(){
+  var box = document.getElementById("histGroupList");
+  if (!box) return;
+  var html = [];
+  REVIEW_TYPES.forEach(function(view){
+    var values = [];
+    if (view.groupFilter) values = histGroupOptionValues();
+    else if (view.taskGroup) {
+      STATE.permits.forEach(function(p){
+        reviewTasks(p, view.track).forEach(function(t){
+          var g = view.taskGroup(t);
+          if (g && values.indexOf(g) < 0) values.push(g);
+        });
+      });
+      values.sort();
+    }
+    values.forEach(function(g){
+      html.push('<label class="revpill" data-view="' + esc(view.id) + '">' +
+        '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
+        '<span>' + esc(g) + '</span></label>');
+    });
+  });
+  box.innerHTML = html.join("");
+}
+
+// Show the pills and names that belong to the selected view's section.
+function syncSectionPills(rt){
+  var section = sectionOf(rt), view = reviewTypeDef(rt);
+  var inSection = function(el){
+    var s = el.getAttribute("data-sections") || "";
+    return !s || s.split(" ").indexOf(section) >= 0;
+  };
+  document.querySelectorAll("#reviewerList .revpill").forEach(function(label){
+    label.classList.toggle("hidden", !inSection(label));
+  });
+  document.querySelectorAll("#myReviewer option[data-sections]").forEach(function(opt){
+    opt.hidden = !inSection(opt);
+  });
+  document.querySelectorAll("#histGroupList .revpill").forEach(function(label){
+    label.classList.toggle("hidden", label.getAttribute("data-view") !== rt);
+  });
+  var groupLabel = document.getElementById("histGroupLabel");
+  if (groupLabel) groupLabel.textContent = view.groupLabel || "Group";
 }
 
 function countCategories(plist){
@@ -3980,10 +4428,22 @@ function countCategories(plist){
 
 function buildReviewerRoster(plist){
   var names = {};
+  // Which sections show each track (Zoning is read by two views, one section).
+  var trackSections = {};
+  REVIEW_TYPES.forEach(function(t){
+    var list = trackSections[t.track] = trackSections[t.track] || [];
+    var s = t.section || SECTIONS[0].id;
+    if (list.indexOf(s) < 0) list.push(s);
+  });
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(t){ if (t.rev) names[t.rev] = true; });
+    reviewTasks(p, track).forEach(function(t){
+      if (!t.rev) return;
+      var list = names[t.rev] = names[t.rev] || [];
+      (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
+    });
   }); });
-  return { reviewers: Object.keys(names).sort() };
+  Object.keys(names).forEach(function(n){ names[n].sort(); });
+  return { reviewers: Object.keys(names).sort(), sections: names };
 }
 
 // ----------------------------------------------------------------------------
@@ -4263,8 +4723,12 @@ function renderOneRecord(p){
   );
 }
 
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, variant, lead){
+// dept: the department a task is assigned to (Land Use), shown after the
+// person. The track's reviewerLabel / emptyStatus (REVIEW_TRACKS) name the
+// person and a task with no status yet.
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, variant, lead, dept){
   if (!has) return "";
+  var def = REVIEW_TRACKS[trkType] || {};
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
   if ((REVIEW_TRACKS[trkType] || {}).readyOverride && p.ready && !status.trim()) return "";
@@ -4277,7 +4741,9 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   var revTxt = clean(reviewer) || "Waiting To Be Assigned";
   // No status recorded yet means the application has been taken in but no
   // review has started - say so, rather than showing an empty dash.
-  var stTxt  = statusDisplay(status) || "Application In Line";
+  // Building statuses get their staff names (statusDisplay); a land use task
+  // shows Accela's own wording.
+  var stTxt  = (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
 
   // Easter egg: celebration styling on the Building Code Review track only,
   // when the permit's intake date lands on a date in CONFIG.CELEBRATIONS.
@@ -4290,11 +4756,12 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
       '" data-label="' + esc(label) + '">',
     '<div class="trk-r">',
       '<span class="trk-h">' + esc(label) +
-        (lead ? ' <span class="lead-tag" title="This task decides the permit\u2019s status, age and queue">Most urgent</span>' : '') +
+        (lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') + '\u2019s status, age and queue">Most urgent</span>' : '') +
         '</span>',
-      '<span class="kv"><b>Reviewer:</b> ' +
+      '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
         (clean(reviewer) ? esc(revTxt)
                          : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+        (dept ? ' <span class="kv-dept">(' + esc(dept) + ')</span>' : '') +
         '</span>',
       '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>',
       // The status date is hidden on the review being viewed - the record
@@ -4314,12 +4781,15 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
 // group from the same permit's row panel.
 function renderContactPanel(p, contacts, designers, nameSuffix){
   var bits = [];
+  // Building permits carry a contractor and a designer; a land use record
+  // its applicant and responsible party (p.contact_labels).
+  var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
   if (contacts.length) {
-    bits.push('<div class="csection">Contractor</div>');
+    bits.push('<div class="csection">' + esc(labels.contacts) + '</div>');
     for (var i = 0; i < contacts.length; i++) bits.push(renderOneContact(contacts[i], p.record_id));
   }
   if (designers.length) {
-    bits.push('<div class="csection">Designer</div>');
+    bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
     for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j], p.record_id));
   }
   if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
@@ -4459,10 +4929,10 @@ function buildSearchBlob(p, contacts, designers){
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
-   p.hist_tasks, p.land_reviewer, p.land_status].forEach(function(v){ if (v) parts.push(v); });
+   p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     reviewTasks(p, track).forEach(function(task){
-      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status);
+      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "");
       if (task.comments) parts.push(task.comments);
     });
   });
@@ -4522,7 +4992,8 @@ function drawerTaskHtml(task){
       '<span class="age-t">' + esc(u.text) + '</span></p>' +
     '<dl class="dr-kv">' +
       '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
-      '<dt>Status</dt><dd>' + esc(statusDisplay(task.status) || "Application In Line") + '</dd>' +
+      '<dt>Status</dt><dd>' + esc(((REVIEW_TRACKS[task.track] || {}).taskList ? clean(task.status) : statusDisplay(task.status)) ||
+        (REVIEW_TRACKS[task.track] || {}).emptyStatus || "Application In Line") + '</dd>' +
       '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
@@ -4544,8 +5015,11 @@ function drawerHtml(p, rt){
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
+  var start = view.startLabel || "intake";
   var facts = [
-    ['Intake', p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
+    [start.charAt(0).toUpperCase() + start.slice(1), p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
+    ['Record type', p.lu_type || ""],
+    ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],
     ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
     ['Permit Issuance', p.ready ? "Ready to issue" : ""],
@@ -4609,7 +5083,9 @@ function fillDrawer(){
   var p = STATE.byId && STATE.byId.get(_drawer.id);
   var body = document.getElementById("drawerBody");
   var hadFocus = body.contains(document.activeElement);
-  document.getElementById("drawerTitle").textContent = "Permit " + _drawer.id;
+  // A land use record is a "record" (it is not a permit yet).
+  var luOnly = p && p.has_lu && !p.has_plan && !p.has_zon && !p.has_hist;
+  document.getElementById("drawerTitle").textContent = (luOnly ? "Record " : "Permit ") + _drawer.id;
   body.innerHTML = p ? drawerHtml(p, reviewType())
     : '<p class="dr-muted">This permit is no longer in the report.</p>';
   syncTemplateChoices(reviewType(), true);
@@ -4727,6 +5203,7 @@ function checkedVals(cls){
 // the data and the review type, never on the search term, so recomputing
 // them on every keystroke was work whose result could not differ.
 var _appliedView = null;
+var _healthSection = null;   // the section the data notes were last written for
 function apply(opts){
 
   var term = document.getElementById("q").value.trim().toLowerCase();
@@ -4736,9 +5213,16 @@ function apply(opts){
   // Needs Review was switched off, quietly dropping a record.
   var needSubs = (cats.indexOf(CAT_NEEDS_REV) >= 0)
     ? checkedVals("f-needsub") : [];
-  var revs = checkedVals("f-rev");
-  var anyRevChecked = revs.length > 0;
   var rt = reviewType();
+  // Reviewer names belong to a section (syncSectionPills): a name ticked in
+  // the other section's list must not filter this one.
+  var section = sectionOf(rt);
+  var revs = checkedVals("f-rev").filter(function(name){
+    var pill = document.querySelector('.f-rev[value="' + cssEscape(name) + '"]');
+    var sections = pill ? (pill.closest("label").getAttribute("data-sections") || "") : "";
+    return !sections || sections.split(" ").indexOf(section) >= 0;
+  });
+  var anyRevChecked = revs.length > 0;
   var viewChanged = _appliedView !== rt;
   _activeFilterView = rt;
   var preset = document.getElementById("queuePreset").value;
@@ -4747,11 +5231,17 @@ function apply(opts){
   var view = reviewTypeDef(rt);
   renderReportStatus(view.report || "main");
   var activeTrack = view.track;
-  // District / landmark groups: a permit matches if it is in ANY selected
-  // group. Only on a view with groupFilter, which also shows the pills and
-  // the header bubbles.
-  var groups = view.groupFilter ? checkedVals("f-hgrp") : [];
-  document.getElementById("histGroupWrap").classList.toggle("hidden", !view.groupFilter);
+  // Group filter, per view: Historic's district / landmark groups (a permit
+  // matches if it is in ANY selected group; groupFilter, which also shows the
+  // header bubbles), or a value per TASK (Land Use: the department a task is
+  // assigned to; taskGroup), which must hold for the same task as the queue,
+  // reviewer and status filters. Each view has its own pills.
+  var hasGroups = !!(view.groupFilter || view.taskGroup);
+  var groups = hasGroups ? Array.prototype.slice.call(document.querySelectorAll(
+    '#histGroupList label[data-view="' + rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
+  var recordGroups = view.groupFilter ? groups : [];
+  var taskGroups = view.taskGroup ? groups : [];
+  document.getElementById("histGroupWrap").classList.toggle("hidden", !hasGroups);
   document.getElementById("list").setAttribute("data-rt", rt);
   document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
 
@@ -4776,12 +5266,13 @@ function apply(opts){
 
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     var tasks = ((STATE.tasks.get(permit.record_id) || {})[activeTrack] || []).filter(function(t){
-      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0);
+      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
+        (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
     });
     if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
-    if (ok && groups.length) {
+    if (ok && recordGroups.length) {
       var mine = (r.getAttribute("data-hist-groups") || "").split("|");
-      if (!groups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
+      if (!recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
     }
     if (ok && !tasks.length) ok = false;
     if (ok) {
@@ -4799,7 +5290,7 @@ function apply(opts){
     r.classList.toggle("hidden", !ok);
     if (ok) shown++;
   });
-  document.getElementById("countbar").textContent = shown + " of " + inType + " permits shown";
+  document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
   var empty = document.getElementById("emptyState");
   empty.classList.toggle("hidden", shown !== 0);
   // A view whose report has no copy yet is empty for that reason; the
@@ -4813,7 +5304,7 @@ function apply(opts){
     ? "Choose your reviewer name to show your review queue."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
-    : "No permits match this review type and your filters. Reset filters or select another review type.";
+    : "No " + (view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 
   renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
@@ -4823,6 +5314,10 @@ function apply(opts){
   updateSaveFiltersBtn();
   if (!viewChanged) return;
   _appliedView = rt;
+  syncSectionUi(rt);
+  syncSectionPills(rt);
+  updateLoadedMeta(rt);
+  if (sectionOf(rt) !== _healthSection) { _healthSection = sectionOf(rt); updateDataHealth(_lastGoodData); }
   if (drawerIsOpen()) fillDrawer();   // the new view's review leads the drawer, with its templates
 
   layoutTracks(rt);
@@ -4875,9 +5370,11 @@ function thresholdsFor(cat, sub, track){
              none: (r.warn === null && r.alert === null),
              label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
   }
-  var d = CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
-  return { warn: d.warn, alert: d.alert,
-           label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
+  // A track may set its own default; {warn: null, alert: null} means a stage
+  // with no limit yet (Land Use): its age is shown and never flagged.
+  var d = (REVIEW_TRACKS[track] || {}).ageDefault || CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
+  return { warn: d.warn, alert: d.alert, unlimited: d.warn === null && d.alert === null,
+           track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
 }
 
 function updateHeaderDates(rt){
@@ -4889,6 +5386,7 @@ function updateHeaderDates(rt){
     // date once someone has acted, the intake date until then. Every track
     // writes the same three attributes (data-<track>-days / -stxt / -waiting).
     var trk   = trackFor(rt);
+    var start = reviewTypeDef(rt).startLabel || "intake";
     var tDays = r.getAttribute("data-" + trk + "-days");
     var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
     var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
@@ -4900,8 +5398,8 @@ function updateHeaderDates(rt){
       clockFrom = "the review's status date, " + tStxt;
     } else {
       days = isNaN(intakeDays) ? null : intakeDays;
-      dateLabel = "Since intake " + intakeTxt;
-      clockFrom = "intake, " + intakeTxt + " (no review action recorded yet)";
+      dateLabel = "Since " + start + " " + intakeTxt;
+      clockFrom = (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)";
     }
 
     r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
@@ -4964,7 +5462,8 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
   revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: "Reviewer: " + r }); });
-  groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: "District: " + g }); });
+  var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/, "");
+  groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
   return out;
 }
 
@@ -5037,6 +5536,7 @@ function ageUrgency(days, th){
 }
 // Which limit applies, in a sentence.
 function thresholdText(th){
+  if (th && th.unlimited) return "No time limit is set for " + ((REVIEW_TRACKS[th.track] || {}).name || "these") + " tasks yet, so this age is never flagged.";
   if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
   var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
@@ -5167,6 +5667,7 @@ function metricsHtml(m, activeTrack){
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
+  var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
   var doneLabel = trackName + " Review Done";
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
@@ -5188,8 +5689,8 @@ function metricsHtml(m, activeTrack){
     (m.done
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
-    '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
-      '<span class="m-l">ready to issue</span></div>' +
+    (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
+      '<span class="m-l">ready to issue</span></div>' : '') +
   '</div>');
 
   // --- Who is working on what -----------------------------------------
@@ -5206,7 +5707,7 @@ function metricsHtml(m, activeTrack){
       '<th class="m-num">Overdue</th>' +
       '<th class="m-num">Revisions needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
-      '<th class="m-num">Ready to issue</th></tr></thead><tbody>');
+      (pickup ? '<th class="m-num">Ready to issue</th>' : '') + '</tr></thead><tbody>');
     revs.forEach(function(name){
       var d = m.byReviewer[name];
       // Every count is a button: clicking it lists exactly those permits
@@ -5224,7 +5725,7 @@ function metricsHtml(m, activeTrack){
         cell(d.red, "red", " m-flag") +
         cell(d.applicant, "applicant") +
         cell(d.done, "done") +
-        cell(d.pickup, "pickup") +
+        (pickup ? cell(d.pickup, "pickup") : '') +
       '</tr>');
     });
     bits.push('</tbody></table>');
@@ -6311,6 +6812,17 @@ function init(){
   document.querySelectorAll('input[name=rt]').forEach(function(e){
     e.addEventListener("change", switchReviewType);
   });
+  // The section switch opens the view last used in that section (this
+  // session), else its first view, through the same path as a view button.
+  var lastViewBySection = {};
+  document.querySelectorAll('input[name=section]').forEach(function(e){
+    e.addEventListener("change", function(){
+      lastViewBySection[sectionOf(reviewType())] = reviewType();
+      var target = lastViewBySection[this.value] || (viewsInSection(this.value)[0] || REVIEW_TYPES[0]).id;
+      var radio = document.querySelector('input[name=rt][value="' + target + '"]');
+      if (radio) { radio.checked = true; switchReviewType(); }
+    });
+  });
 
   document.getElementById("queuePreset").addEventListener("change", apply);
   document.getElementById("myReviewer").addEventListener("change", function(){
@@ -6328,7 +6840,10 @@ function init(){
     document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
     document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    var planRadio = document.querySelector('input[name=rt][value="' + REVIEW_TYPES[0].id + '"]');
+    // Back to the first view of the section you are in: Reset in Land Use
+    // Review stays in Land Use Review.
+    var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
+    var planRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
     if (planRadio) planRadio.checked = true;
     apply();
   });
@@ -6584,7 +7099,7 @@ function healthCounts(permits){
   var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
-    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return (REVIEW_TRACKS[track].tasks || []).some(function(t){ return p[t.present]; }); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
+    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return trackPresent(p, track); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
     else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
@@ -6632,8 +7147,15 @@ function healthNotes(counts, skipped){
 var HEALTH_OPEN_KEY = "permit-dash-health-open";
 function updateDataHealth(data){
   // When and where each report came from is on its badge (renderReportStatus);
-  // these notes are only about the data's quality.
-  var notes = healthNotes(healthCounts(data.permits), data.skipped);
+  // these notes are only about the data's quality - of the section on screen,
+  // so Land Use Review does not carry the building reports' notes.
+  if (!data) return;
+  var section = sectionOf(reviewType());
+  var permits = Array.from(data.permits.values()).filter(function(p){ return permitInSection(p, section); });
+  var skipped = 0;
+  reportsInSection(section).forEach(function(id){ skipped += ((data.reports || {})[id] || {}).skipped || 0; });
+  if (!data.reports) skipped = data.skipped;
+  var notes = healthNotes(healthCounts(permits), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
   document.getElementById("dataHealthSummary").textContent = notes.summary;

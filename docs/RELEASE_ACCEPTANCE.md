@@ -123,6 +123,31 @@ Before distribution, also verify on a city machine, in the desktop app window:
 |---|---|---|---|---|---|
 | 5.42 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
+## Land Use Review acceptance (5.46)
+
+- In Report Builder, run "Land Use Active Workflow Tasks", export it as XML,
+  and load that file with "Load XML reports". Switch to Land Use Review and
+  compare a few records with the report: each record once, every task listed
+  with its assigned person, department, status and date; the record's open
+  date, address and contacts (Applicant, Responsible party).
+- Check the status cards against what staff would expect for each status
+  (the rules are provisional): In Line (not started, unassigned), Needs
+  Review, Revisions Needed (waiting on the applicant), Complete.
+- Department and reviewer filters, My review queue (Assigned To), Unassigned
+  and Waiting on Applicant; Save my filters, close and reopen (it reopens in
+  Land Use Review); Reset stays in Land Use Review.
+- Open in Accela from a land use record (does it open in the default module,
+  or does it need its own?), copy the record number, generate a blank email
+  without sending it.
+- Building Code Review is unchanged: its views, reviewer list, data notes and
+  report badges do not include land use records or the Land Use report.
+- Once the report is published: Refresh data loads it without a file, and
+  `--diagnose` reports `ssrs_land_use` as passing.
+
+| Version | Date | Tester | Windows/SSRS | Accela/Outlook/clipboard | Result |
+|---|---|---|---|---|---|
+| 5.46 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
+
 ## Rollback
 
 For desktop-app installs, point everyone back at an accepted version with

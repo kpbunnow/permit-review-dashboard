@@ -6,6 +6,37 @@
 - Update development-only Playwright to 1.65.1 with an integrity lockfile, script-free installation and npm audit; pin Pyflakes 4.1.0 with verified hashes.
 - Add weekly Dependabot update proposals and document runtime patching and trusted update-folder permissions. Staff runtime/version is unchanged.
 
+## 5.46
+
+**Land Use Review**, a second section of the dashboard.
+
+- **A switch in the header: Building Code Review | Land Use Review.**
+  Building Code Review is the dashboard as it was (Building Code, Zoning,
+  Sign, Historic). Land Use Review is new and has its own list, filters,
+  status cards, metrics, saved filters and report status. The dashboard
+  opens where your saved filters say, and Reset stays in the section you are
+  in.
+- **Built on the "Land Use Active Workflow Tasks" report** (LNDUSE, LNDMAP,
+  LNDMAC, LNDSPR records). Each record is one row with its open tasks listed
+  beneath it: the task (LM Agency Verification subtasks named under it), who
+  it is assigned to and their department, Accela's status, the status date
+  and comments. The task that most needs attention decides the record's
+  status card and age, and is marked "Most urgent".
+- **Same rules as the rest of the dashboard:** queues (My review queue by
+  Assigned To, Unassigned, Waiting on Applicant), a Department filter and a
+  reviewer filter that must match the same task, search, Full details,
+  contacts (Applicant and Responsible party), Open in Accela, business-day
+  ages counted from the status date (or the open date until a task has
+  one). No time limits yet: ages are shown, never flagged as due soon or
+  overdue. "Generate Template" offers a blank email for now.
+- **Until the report is published** in the Permits folder, Land Use Review
+  says the report is unavailable (Building Code Review is not affected) and
+  can be tested by loading an XML export of the report with "Load XML
+  reports". The report's address is `LAND_USE_URL` / `LAND_USE_XML_URL`.
+- Building Code Review now shows only its own reviewers, report badges, data
+  notes and permit count; `--diagnose` checks the Land Use report too
+  (`ssrs_land_use`).
+
 ## 5.45
 
 - **Full details opens as a large window over the dashboard.** The

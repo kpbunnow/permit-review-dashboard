@@ -47,11 +47,8 @@ function renderAll(data){
     hour: "numeric", minute: "2-digit", hour12: true,
     timeZone: "America/Chicago"
   });
-  var metaEl = document.getElementById("genTimeMeta");
-  var moduleNote = metaEl.getAttribute("data-module-note");
-  metaEl.textContent = "Loaded " + genTime + " CT \u00b7 " +
-    STATE.permits.length + " permits" +
-    (moduleNote ? " \u00b7 " + moduleNote : "");
+  STATE.loadedText = "Loaded " + genTime + " CT";
+  updateLoadedMeta(reviewType());
 
   var savedFilters = captureFilterState();
   buildSummaryCards();
@@ -71,6 +68,26 @@ function renderAll(data){
 // The stored value never changes - it keys AGE_THRESHOLDS, STAGE_OWNER and
 // saved filter snapshots - but "Approved, awaiting the other review" is
 // clearer when it names which review is actually outstanding.
+// Which permits belong to a section: those with a review its views read. A
+// permit with no review at all is the main report's, so Building Code Review's.
+function permitInSection(p, section){
+  var tracks = viewsInSection(section).map(function(t){ return t.track; });
+  var any = Object.keys(REVIEW_TRACKS).filter(function(t){ return trackPresent(p, t); });
+  if (!any.length) return section === SECTIONS[0].id;
+  return any.some(function(t){ return tracks.indexOf(t) >= 0; });
+}
+
+// "Loaded <time> CT · N permits": N counts the section on screen.
+function updateLoadedMeta(rt){
+  var metaEl = document.getElementById("genTimeMeta");
+  if (!metaEl || !STATE.loadedText) return;
+  var section = sectionOf(rt), view = reviewTypeDef(rt);
+  var n = (STATE.permits || []).filter(function(p){ return permitInSection(p, section); }).length;
+  var moduleNote = metaEl.getAttribute("data-module-note");
+  metaEl.textContent = STATE.loadedText + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
+    (moduleNote ? " \u00b7 " + moduleNote : "");
+}
+
 function categoryLabel(cat, rt){
   if (cat !== CAT_REV_DONE) return cat;
   // Each view names it (REVIEW_TYPES approvedLabel): Building's counterpart
@@ -82,11 +99,17 @@ function categoryLabel(cat, rt){
 // Review-type changes don't rebuild the sidebar or the cards, so refresh
 // the labels in place whenever the filter pass runs.
 function updateCategoryLabels(rt){
+  var view = reviewTypeDef(rt);
+  var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
   document.querySelectorAll("[data-cat-label]").forEach(function(el){
     el.textContent = categoryLabel(el.getAttribute("data-cat-label"), rt);
   });
   document.querySelectorAll(".card[data-cat]").forEach(function(el){
-    el.title = CATEGORY_BLURB[el.getAttribute("data-cat")] || "";
+    var cat = el.getAttribute("data-cat");
+    el.title = blurbs[cat] || CATEGORY_BLURB[cat] || "";
+    // A card that can never apply to this view (Land Use has no "Permit
+    // Ready To Issue") is hidden rather than showing a permanent 0.
+    el.classList.toggle("hidden", (view.hideCategories || []).indexOf(cat) >= 0);
   });
 }
 
@@ -273,12 +296,15 @@ function updateSaveFiltersBtn(){
   }
 }
 
+// The reviewer pills and "My review queue" names. Each name is tagged with
+// the section(s) it has tasks in, so Building Code Review lists its own
+// reviewers and Land Use Review its own (syncSectionPills shows one set).
 function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
   var mine = document.getElementById("myReviewer"), selected = mine.value;
   if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
   mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
-    return '<option value="' + esc(name) + '">' + esc(name) + '</option>';
+    return '<option value="' + esc(name) + '" data-sections="' + esc(roster.sections[name].join(" ")) + '">' + esc(name) + '</option>';
   }).join("");
   mine.value = selected;
   var reviewers = roster.reviewers;
@@ -286,7 +312,7 @@ function buildReviewerOptions(){
   for (var i = 0; i < reviewers.length; i++) {
     var r = reviewers[i];
     parts.push(
-      '<label class="revpill">' +
+      '<label class="revpill" data-sections="' + esc(roster.sections[r].join(" ")) + '">' +
         '<input type="checkbox" class="f-rev" value="' + esc(r) + '">' +
         '<span>' + esc(r) + '</span>' +
       '</label>'
@@ -294,7 +320,55 @@ function buildReviewerOptions(){
   }
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
-  buildHistGroupOptions();
+  buildGroupOptions();
+  if (_appliedView) syncSectionPills(_appliedView);
+}
+
+// Every view's group pills (Historic districts, Land Use departments), each
+// tagged with its view; only the selected view's are shown.
+function buildGroupOptions(){
+  var box = document.getElementById("histGroupList");
+  if (!box) return;
+  var html = [];
+  REVIEW_TYPES.forEach(function(view){
+    var values = [];
+    if (view.groupFilter) values = histGroupOptionValues();
+    else if (view.taskGroup) {
+      STATE.permits.forEach(function(p){
+        reviewTasks(p, view.track).forEach(function(t){
+          var g = view.taskGroup(t);
+          if (g && values.indexOf(g) < 0) values.push(g);
+        });
+      });
+      values.sort();
+    }
+    values.forEach(function(g){
+      html.push('<label class="revpill" data-view="' + esc(view.id) + '">' +
+        '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
+        '<span>' + esc(g) + '</span></label>');
+    });
+  });
+  box.innerHTML = html.join("");
+}
+
+// Show the pills and names that belong to the selected view's section.
+function syncSectionPills(rt){
+  var section = sectionOf(rt), view = reviewTypeDef(rt);
+  var inSection = function(el){
+    var s = el.getAttribute("data-sections") || "";
+    return !s || s.split(" ").indexOf(section) >= 0;
+  };
+  document.querySelectorAll("#reviewerList .revpill").forEach(function(label){
+    label.classList.toggle("hidden", !inSection(label));
+  });
+  document.querySelectorAll("#myReviewer option[data-sections]").forEach(function(opt){
+    opt.hidden = !inSection(opt);
+  });
+  document.querySelectorAll("#histGroupList .revpill").forEach(function(label){
+    label.classList.toggle("hidden", label.getAttribute("data-view") !== rt);
+  });
+  var groupLabel = document.getElementById("histGroupLabel");
+  if (groupLabel) groupLabel.textContent = view.groupLabel || "Group";
 }
 
 function countCategories(plist){
@@ -309,10 +383,22 @@ function countCategories(plist){
 
 function buildReviewerRoster(plist){
   var names = {};
+  // Which sections show each track (Zoning is read by two views, one section).
+  var trackSections = {};
+  REVIEW_TYPES.forEach(function(t){
+    var list = trackSections[t.track] = trackSections[t.track] || [];
+    var s = t.section || SECTIONS[0].id;
+    if (list.indexOf(s) < 0) list.push(s);
+  });
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(t){ if (t.rev) names[t.rev] = true; });
+    reviewTasks(p, track).forEach(function(t){
+      if (!t.rev) return;
+      var list = names[t.rev] = names[t.rev] || [];
+      (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
+    });
   }); });
-  return { reviewers: Object.keys(names).sort() };
+  Object.keys(names).forEach(function(n){ names[n].sort(); });
+  return { reviewers: Object.keys(names).sort(), sections: names };
 }
 
 // ----------------------------------------------------------------------------
@@ -592,8 +678,12 @@ function renderOneRecord(p){
   );
 }
 
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, variant, lead){
+// dept: the department a task is assigned to (Land Use), shown after the
+// person. The track's reviewerLabel / emptyStatus (REVIEW_TRACKS) name the
+// person and a task with no status yet.
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, variant, lead, dept){
   if (!has) return "";
+  var def = REVIEW_TRACKS[trkType] || {};
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
   if ((REVIEW_TRACKS[trkType] || {}).readyOverride && p.ready && !status.trim()) return "";
@@ -606,7 +696,9 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
   var revTxt = clean(reviewer) || "Waiting To Be Assigned";
   // No status recorded yet means the application has been taken in but no
   // review has started - say so, rather than showing an empty dash.
-  var stTxt  = statusDisplay(status) || "Application In Line";
+  // Building statuses get their staff names (statusDisplay); a land use task
+  // shows Accela's own wording.
+  var stTxt  = (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
 
   // Easter egg: celebration styling on the Building Code Review track only,
   // when the permit's intake date lands on a date in CONFIG.CELEBRATIONS.
@@ -619,11 +711,12 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
       '" data-label="' + esc(label) + '">',
     '<div class="trk-r">',
       '<span class="trk-h">' + esc(label) +
-        (lead ? ' <span class="lead-tag" title="This task decides the permit\u2019s status, age and queue">Most urgent</span>' : '') +
+        (lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') + '\u2019s status, age and queue">Most urgent</span>' : '') +
         '</span>',
-      '<span class="kv"><b>Reviewer:</b> ' +
+      '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
         (clean(reviewer) ? esc(revTxt)
                          : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+        (dept ? ' <span class="kv-dept">(' + esc(dept) + ')</span>' : '') +
         '</span>',
       '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>',
       // The status date is hidden on the review being viewed - the record
@@ -643,12 +736,15 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
 // group from the same permit's row panel.
 function renderContactPanel(p, contacts, designers, nameSuffix){
   var bits = [];
+  // Building permits carry a contractor and a designer; a land use record
+  // its applicant and responsible party (p.contact_labels).
+  var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
   if (contacts.length) {
-    bits.push('<div class="csection">Contractor</div>');
+    bits.push('<div class="csection">' + esc(labels.contacts) + '</div>');
     for (var i = 0; i < contacts.length; i++) bits.push(renderOneContact(contacts[i], p.record_id));
   }
   if (designers.length) {
-    bits.push('<div class="csection">Designer</div>');
+    bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
     for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j], p.record_id));
   }
   if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
@@ -788,10 +884,10 @@ function buildSearchBlob(p, contacts, designers){
   // Historic fields only when there are some, so a permit with no Historic
   // review searches (and renders) exactly as it did before that view existed.
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
-   p.hist_tasks, p.land_reviewer, p.land_status].forEach(function(v){ if (v) parts.push(v); });
+   p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     reviewTasks(p, track).forEach(function(task){
-      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status);
+      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "");
       if (task.comments) parts.push(task.comments);
     });
   });

@@ -21,8 +21,11 @@ Staff run their own copy on their own Windows PC, opened from a desktop
 shortcut (the desktop app: `Permit_Dashboard.pyw` / `launch_app.py`, which
 updates itself from a shared folder; see `docs/DESKTOP_APP.md`).
 `Start_Dashboard.bat` is the older console launcher and still works.
-The dashboard reads two SSRS reports: the main active-workflow report and
-the Historic report (proxied at `/ssrs.xml` and `/historic.xml`).
+The dashboard has two sections, switched in the header: **Building Code
+Review** (views Building Code, Zoning, Sign, Historic) and **Land Use
+Review**. It reads three SSRS reports: the main active-workflow report, the
+Historic report and the Land Use report (proxied at `/ssrs.xml`,
+`/historic.xml` and `/landuse.xml`).
 There is no shared server, and staff need no build step: they receive the
 built HTML. (Developers rebuild it from `src/`; see Hard rule 4.)
 
@@ -98,8 +101,8 @@ no city network and no SSRS access. Therefore:
    port. Shared hosting is a design project (see the end of
    `INSTALL_SERVICE.md`), never a config change. (Enforced by a test.)
 3. **`SSRS_URL` in `serve_dashboard.py` must equal `REPORT_XML_URL` in the
-   HTML, and `HISTORIC_URL` must equal `HISTORIC_XML_URL`.** Change both or
-   neither. (Enforced by a test.)
+   HTML, `HISTORIC_URL` must equal `HISTORIC_XML_URL`, and `LAND_USE_URL`
+   must equal `LAND_USE_XML_URL`.** Change both or neither. (Enforced by a test.)
 4. **The shipped dashboard is a single HTML file.** The server serves
    exactly that one file and re-reads it per request so staff can deploy by
    copying one file. It is assembled from `src/` by
@@ -175,13 +178,14 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Area | Find it by |
 |---|---|
 | All configuration | `10-config.js` — `var CONFIG = {` |
-| The views (Building Code, Zoning, Sign, Historic) | `15-review-types.js` — `REVIEW_TYPES`, `REVIEW_TRACKS`, `inReviewType` |
+| The sections and views (Building Code Review: Building Code, Zoning, Sign, Historic; Land Use Review) | `15-review-types.js` — `SECTIONS`, `REVIEW_TYPES`, `REVIEW_TRACKS`, `inReviewType`, `syncSectionUi` |
 | Status → category mapping | `10-config.js` — `STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
 | Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween` |
 | Permit model, tracks, categories | `30-permit-model.js` — `mergeRow`, `permitCategories` |
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
+| Land Use Review and its report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
 | Email (mailto / Outlook web) | `buildComposeUrl`, `sendSelectedEmails`, `CONFIG.EMAIL_*` |
 | Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderContactPanel` |
 | Permit detail drawer | `75-drawer.js` — `drawerHtml` (pure), `openDrawer`, `closeDrawer`; its actions reuse `recordClick` (`A0-event-wiring.js`) |
@@ -206,6 +210,17 @@ The **Historic view** reads a second report ("ActiveLandmarkHistoricReviewPermit
 code is in `55-historic.js`; the generic parts of the `hist` track are in
 35/70/80/90; independent source loading is in 57-reports.js. Its fixture is `tests/fixtures/historic_report.xml` (synthetic;
 never commit a real export).
+
+**Land Use Review** reads a third report ("Land Use Active Workflow Tasks",
+`/landuse.xml`, `LAND_USE_URL`): one row per active workflow task on a land
+use record (LNDUSE / LNDMAP / LNDMAC / LNDSPR). Its columns are named after
+the report's textboxes (`Det_RecordId`, `Det_Task`, ...; the `Det_` prefix is
+dropped, so field-named columns read the same). Each record holds its tasks
+as a list (`p.lu_tasks`), and the `lu` track reads it through
+`taskList` / `categorize` instead of fixed task fields: the pattern for any
+report with one row per task. Its status rules (`CONFIG.LAND_USE.STATUS_RULES`)
+are provisional until checked against a real export. Its fixture is
+`tests/fixtures/land_use_report.xml` (synthetic).
 
 ## Adding a view
 

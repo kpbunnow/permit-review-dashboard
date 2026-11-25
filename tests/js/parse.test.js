@@ -506,3 +506,88 @@ test("historic metrics: each open task is listed with its own reviewer, stage an
   // An inactive task (Not Required) is not listed.
   assert.equal(D.histTaskList(permits.get("BLDRPR-2026-90004"), 1).length, 0);
 });
+
+// --- Land Use report (56-land-use.js) ---------------------------------------
+const LU = fs.readFileSync(path.join(__dirname, "..", "fixtures", "land_use_report.xml"), "utf8");
+
+test("land use: the export is recognized and its textbox columns read by name", () => {
+  const rows = D.parseLandUseXml(LU);
+  assert.equal(rows.length, 8);
+  assert.equal(rows[0].RecordId, "LNDUSE-2026-90001");                  // "Det_" prefix dropped
+  assert.equal(rows[1].ParentTask, "LM Agency Verification");
+  // Field-named columns (a later version of the report) read the same way.
+  const named = '<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">' +
+    '<Details RecordId="LNDUSE-2026-1" Task="Planning Review"/></Report>';
+  assert.equal(D.parseLandUseXml(named)[0].Task, "Planning Review");
+});
+
+test("land use: another report, or one missing its columns, is refused rather than misread", () => {
+  assert.throws(() => D.parseLandUseXml('<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="X-2026-1"/></Report>'),
+    /different report/);
+  assert.throws(() => D.parseLandUseXml('<Report xmlns="LandUseActiveWorkflowTasks"><Details Det_RecordId="LNDUSE-2026-1"/></Report>'),
+    /Missing column\(s\): Task/);
+  assert.throws(() => D.parseLandUseXml('<Report xmlns="LandUseActiveWorkflowTasks"><Details Det_RecordId="Conditional Use" Det_Task="x"/></Report>'),
+    /does not hold record numbers/);
+  // An empty report is a valid report with nothing in it.
+  assert.deepEqual(Array.from(D.parseLandUseXml('<Report xmlns="LandUseActiveWorkflowTasks"/>')), []);
+});
+
+test("land use: rows become one record each, with its tasks, contacts and ids", () => {
+  D.STATE.today = new Date(2026, 10, 20);
+  const permits = new Map();
+  const rows = D.parseLandUseXml(LU);
+  const before = JSON.stringify(rows);
+  const merged = D.mergeLandUseRows(permits, rows);
+  assert.equal(JSON.stringify(rows), before);                          // the snapshot is never changed
+  assert.equal(merged.rows, 8);
+  assert.equal(permits.size, 4);
+  const p = permits.get("LNDUSE-2026-90001");
+  assert.equal(p.has_lu, true);
+  assert.equal(p.address, "101 EXAMPLE ST");                           // city, state, ZIP dropped
+  assert.equal(p.lu_type, "Conditional Use");
+  assert.equal(p.accela_id3, "90001");
+  assert.equal(p.intake_date.getDate(), 2);                            // opened 11/02/2026
+  assert.deepEqual(Array.from(p.lu_tasks, t => t.label), ["LM Agency Verification",
+    "LM Agency Verification › Traffic Engineering", "LM Agency Verification › City Engineering",
+    "LM Agency Verification › Fire Department"]);
+  assert.deepEqual(Array.from(Object.values(p.contacts)[0]), ["Avery Applicant (Example Design)", "", "avery@example.com"]);
+  assert.deepEqual(Array.from(Object.values(p.designers)[0]), ["Rory Responsible (Example Holdings LLC)", "", "rory@example.com"]);
+  assert.equal(p.contact_labels.contacts, "Applicant");
+  // A repeated row keeps one task, with the later status.
+  const spr = permits.get("LNDSPR-2026-90003");
+  assert.equal(spr.lu_tasks.length, 1);
+  assert.equal(spr.lu_tasks[0].status, "In Review");
+  assert.equal(spr.address, "303 MOCK BLVD");
+  assert.equal(permits.get("LNDMAP-2026-90002").address, "202 SAMPLE AVE, #3");
+});
+
+test("land use: task categories, the reviewer (assigned to), department and no time limits", () => {
+  D.STATE.today = new Date(2026, 10, 20);
+  const permits = new Map();
+  D.mergeLandUseRows(permits, D.parseLandUseXml(LU));
+  const tasks = id => Array.from(D.reviewTasks(permits.get(id), "lu"));
+  const cu = tasks("LNDUSE-2026-90001");
+  assert.deepEqual(cu.map(t => [t.cat, t.sub]), [
+    ["Needs Review", "Under Review"],                   // In Review, with Lee Planner
+    ["Approved – Awaiting Other Review", "Approved"],   // marked complete
+    ["Needs Review", "Revision Received"],              // Resubmittal Received
+    ["Revisions Needed", "Revisions Needed"]]);         // Additional Info Required
+  assert.equal(cu[0].rev, "Lee Planner");
+  assert.equal(cu[2].dept, "City Engineering");
+  // The task that most needs attention decides the record (Needs Review first).
+  assert.equal(D.primaryReviewTask(cu, "lu").id, cu[0].id);
+  const map = tasks("LNDMAP-2026-90002");
+  assert.deepEqual([map[0].cat, map[0].rev], ["In Line For Initial Review", ""]);   // nobody assigned
+  assert.equal(map[0].days, D.daysBetween(new Date(2026, 10, 16), D.STATE.today));  // from the open date
+  const mac = tasks("LNDMAC-2026-90004");
+  assert.deepEqual([mac[0].cat, mac[0].rev, mac[0].dept], ["Needs Review", "Kim Reviewer", ""]);
+  // No limits yet: even a very old task is never due soon or overdue.
+  const old = Object.assign({}, cu[0], {days: 400});
+  assert.equal(D.taskColour(old), "green");
+  const th = D.thresholdsFor(old.cat, old.sub, "lu");
+  assert.equal(D.ageUrgency(400, th).state, "ok");
+  assert.match(D.thresholdText(th), /No time limit is set for Land Use tasks yet/);
+  assert.equal(D.ageUrgency(12, D.thresholdsFor(cu[1].cat, cu[1].sub, "lu")).text, "Review done · 12 business days");
+  // A withdrawn task no longer counts.
+  assert.deepEqual(Array.from(D.landUseCategory({status: "Withdrawn"})), [null, null]);
+});

@@ -18,6 +18,18 @@ function taskAge(status, date, intake){
 function reviewTasks(p, track){
   var def = REVIEW_TRACKS[track] || {};
   if (def.suppress && def.suppress(p)) return [];
+  // A track whose tasks are a list on the permit (Land Use): each already
+  // carries its own fields; the track decides its category.
+  if (def.taskList) {
+    return def.taskList(p).map(function(t){
+      var tr = def.categorize(t);
+      if (tr[0] === null) return null;
+      return { id: t.id, v: t.id, track: track, label: t.label, rev: t.reviewer || "",
+        status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
+        comments: t.comments || "", dept: t.dept || "",
+        days: taskAge(t.status, t.date || null, p.intake_date) };
+    }).filter(function(t){ return t !== null; });
+  }
   var out = [];
   (def.tasks || []).forEach(function(spec){
     if (!p[spec.present]) return;
@@ -74,10 +86,27 @@ function blockingReviews(p, track){
   return labels;
 }
 
+// Does the permit have this track at all (whether or not a task is open)?
+function trackPresent(p, track){
+  var def = REVIEW_TRACKS[track] || {};
+  if (def.taskList) return !!(def.present ? p[def.present] : def.taskList(p).length);
+  return (def.tasks || []).some(function(t){ return p[t.present]; });
+}
+
 function renderReviewBlocks(p){
   return Object.keys(REVIEW_TRACKS).map(function(track){
     var def = REVIEW_TRACKS[track];
     if (def.suppress && def.suppress(p)) return "";
+    if (def.taskList) {
+      // One block per open task; with several, the one that decides the
+      // record's status, age and queue is marked, as on Historic.
+      var list = reviewTasks(p, track);
+      var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
+      return list.map(function(t, i){
+        return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
+          t.comments, t.cat, t.sub, "t" + i, lead !== null && lead === t.id, t.dept);
+      }).join("");
+    }
     // With several open tasks on one track (Historic), mark the one that
     // decides the permit's status, age and queue, so the two read differently.
     var openTasks = (def.tasks || []).length > 1 ? reviewTasks(p, track) : [];
