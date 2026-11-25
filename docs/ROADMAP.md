@@ -33,6 +33,8 @@ a view" in `AGENTS.md`.
 | Data notes collapsed to a one-line summary; badges, notes and count on one line | 5.44 |
 | Full details as a large window over the dimmed dashboard (reviews side by side); row expanders, Clock line and copy-menu note removed | 5.45 |
 | Land Use Review: a second section (header switch) built on the Land Use Active Workflow Tasks report | 5.46 |
+| Description on the number/address line; Full details title line | 5.47 |
+| Land Use read straight from the database while its report is not published | 5.48 |
 
 ## Next
 

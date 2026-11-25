@@ -6,6 +6,26 @@
 - Update development-only Playwright to 1.65.1 with an integrity lockfile, script-free installation and npm audit; pin Pyflakes 4.1.0 with verified hashes.
 - Add weekly Dependabot update proposals and document runtime patching and trusted update-folder permissions. Staff runtime/version is unchanged.
 
+## 5.48
+
+- **Land Use Review works before its report is published.** While the
+  report server says "Land Use Active Workflow Tasks" cannot be found, the
+  dashboard runs the report's own query against its database (AccelaReporting
+  on sqlelam) with your Windows sign-in, the same way the report's built-in
+  connection and SSMS do. Nothing is installed. The Land Use badge then reads
+  "Current · <time> · database". Once the report is published, the dashboard
+  uses it automatically.
+- This only works for people whose own Windows account can read that
+  database. Anyone else sees why ("your Windows account cannot read the Land
+  Use data ...") and can still load an exported XML file.
+- The query is built into the dashboard (`LAND_USE_SQL` in
+  `serve_dashboard.py`), not read from the .rdl on the shared drive, so
+  editing that file cannot change what every computer runs. If the report's
+  query changes, the dashboard needs an update. `LAND_USE_SOURCE` chooses
+  "auto" (the default), "report" or "database".
+- `--diagnose` passes the Land Use check when the database answers while the
+  report is not published.
+
 ## 5.47
 
 - **More room on every row:** the description now sits on the same line as

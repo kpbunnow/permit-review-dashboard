@@ -89,6 +89,9 @@ function parseLandUseXmlContent(text, where){
     for (var a = 0; a < attrs.length; a++) row[attrs[a].name.replace(/^Det_/, "")] = attrs[a].value;
     rows.push(row);
   }
+  // Read straight from the database while the report is not published
+  // (serve_dashboard.py, LAND_USE_SOURCE): the badge says so.
+  rows.via = root.getAttribute("DashboardSource") || "";
   if (rows.length) {
     var missing = ["RecordId", "Task"].filter(function(col){
       return !rows.some(function(r){ return Object.prototype.hasOwnProperty.call(r, col); });
