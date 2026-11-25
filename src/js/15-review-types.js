@@ -44,7 +44,6 @@ var REVIEW_TRACKS = {
 //   id         stored in saved filters: never rename one that has shipped
 //   label      the button text
 //   track      which REVIEW_TRACKS entry it reads
-//   alt        the track shown dimmed behind the "Details" expander (or null)
 //   requires   row flags (data-<flag>="1") a permit must have to be listed
 //   excludes   row flags it must NOT have
 //   approvedLabel  what "Approved - awaiting other review" is called here
@@ -54,18 +53,18 @@ var REVIEW_TRACKS = {
 //   report     the extra report the view depends on ("historic"), so an
 //              empty view can say that report did not load
 var REVIEW_TYPES = [
-  { id: "plan", label: "Building Code", track: "plan", alt: "zon", report: "main",
+  { id: "plan", label: "Building Code", track: "plan", report: "main",
     requires: ["hasplan"], excludes: [],
     approvedLabel: "Approved – Zoning Review Due" },
-  { id: "zon", label: "Zoning", track: "zon", alt: "plan", report: "main",
+  { id: "zon", label: "Zoning", track: "zon", report: "main",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", label: "Sign", track: "zon", alt: "plan", report: "main",
+  { id: "sign", label: "Sign", track: "zon", report: "main",
     // Sign permits are zoning reviews, so the view reads the zoning track.
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "hist", label: "Historic", track: "hist", alt: null,
+  { id: "hist", label: "Historic", track: "hist",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Approved",

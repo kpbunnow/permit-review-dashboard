@@ -20,8 +20,6 @@ test("every view is complete: unique id and label, known tracks, membership rule
     assert.ok(!ids.has(v.id), "duplicate id " + v.id); ids.add(v.id);
     assert.ok(v.label && !labels.has(v.label), "label " + v.label); labels.add(v.label);
     assert.ok(D.REVIEW_TRACKS[v.track], v.id + ": unknown track " + v.track);
-    assert.ok(v.alt === null || D.REVIEW_TRACKS[v.alt], v.id + ": unknown alt " + v.alt);
-    assert.notEqual(v.alt, v.track, v.id + ": alt must differ from track");
     assert.ok(Array.isArray(v.requires) && v.requires.length > 0, v.id + ": requires");
     assert.ok(Array.isArray(v.excludes), v.id + ": excludes");
     assert.ok(v.approvedLabel, v.id + ": approvedLabel");

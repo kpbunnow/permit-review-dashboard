@@ -779,7 +779,7 @@ async function main() {
       assert.equal(await p.locator('#sourceBanner').isVisible(), false);
     });
 
-    await scenario("detail drawer: beside the list on wide screens, keyboard and focus, copy and email", async p => {
+    await scenario("full details: a large window over the dimmed dashboard, reviews side by side, copy and email", async p => {
       await p.addInitScript(() => {
         window.__mail = []; window.__clip = [];
         const real = HTMLAnchorElement.prototype.click;
@@ -792,106 +792,101 @@ async function main() {
       await p.setViewportSize({width:1280, height:900});
       await p.goto(origin); await count(p, 4);
       assert.equal(await p.locator('#drawerBody').innerHTML(), '');                 // nothing built until opened
-      const first = p.locator('.rec[data-record-id="TEST-2026-0001"] .drawer-btn');
-      await first.focus(); await p.keyboard.press('Enter');
+      // No expander for the other department's review any more.
+      assert.equal(await p.locator('.alt-toggle').count(), 0);
+      assert.doesNotMatch(await p.locator('#list').innerHTML(), /Access is denied/);
+      const btn = p.locator('.rec[data-record-id="TEST-2026-0004"] .drawer-btn');
+      await btn.focus(); await p.keyboard.press('Enter');
       assert.equal(await p.locator('#drawer').isVisible(), true);
-      assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'false');
+      assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'true');
       assert.equal(await p.evaluate(() => document.activeElement.id), 'drawerTitle');
-      assert.equal(await p.locator('#drawerTitle').innerText(), 'Permit TEST-2026-0001');
-      assert.equal(await first.getAttribute('aria-expanded'), 'true');
-      assert.match(await p.locator('#drawerBody').innerText(), /Building Code Review[\s\S]*Counts from intake/);
-      // Not modal: the list stays usable and is not covered.
-      assert.equal(await p.locator('main').evaluate(el => el.inert), false);
-      const drawerLeft = await p.locator('#drawer').evaluate(el => el.getBoundingClientRect().left);
-      const listRight = await p.locator('#list').evaluate(el => el.getBoundingClientRect().right);
-      assert.ok(listRight <= drawerLeft + 1, listRight + " > " + drawerLeft);
-      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      assert.equal(await p.locator('#drawerTitle').innerText(), 'Permit TEST-2026-0004');
+      // Nearly the whole width, as tall as the permit needs (never past the window);
+      // the dashboard behind is dimmed, inert and does not scroll.
+      const box = await p.locator('#drawer').boundingBox();
+      assert.ok(box.width >= 1280 * 0.94 && box.y >= 0 && box.y + box.height <= 900, JSON.stringify(box));
+      assert.equal(await p.locator('#drawerBackdrop').isVisible(), true);
+      assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+      assert.equal(await p.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
+      // Reviews side by side, contacts to their right; no Clock line.
+      const cards = await p.locator('#drawer .dr-task').evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => ({x:r.x, y:r.y})));
+      assert.equal(cards.length, 2);
+      assert.equal(Math.round(cards[0].y), Math.round(cards[1].y));
+      assert.ok(cards[1].x > cards[0].x);
+      const side = await p.locator('#drawer .dr-side').boundingBox();
+      assert.ok(side.x > cards[1].x, "contacts column is to the right");
+      assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /Clock|Counts from/);
+      // Tab stays inside.
+      for (let i = 0; i < 12; i++) {
+        await p.keyboard.press('Tab');
+        assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')), true);
+      }
       // Copy and email work inside it, with the row's own rules.
       await p.locator('#drawer .pid-copy').click();
-      assert.deepEqual(await p.evaluate(() => window.__clip), ['TEST-2026-0001']);
+      assert.deepEqual(await p.evaluate(() => window.__clip), ['TEST-2026-0004']);
       await p.locator('#drawer .pick').first().check();
       await p.locator('#drawer .emailsel').click();
       await p.waitForFunction(() => window.__mail.length === 1);
-      assert.match(decodeURIComponent(await p.evaluate(() => window.__mail[0])), /builder@example\.com/);
-      // Another permit's button swaps the content; Escape closes and returns focus.
-      const second = p.locator('.rec[data-record-id="TEST-2026-0004"] .drawer-btn');
-      await second.click();
-      assert.equal(await p.locator('#drawerTitle').innerText(), 'Permit TEST-2026-0004');
-      assert.equal(await first.getAttribute('aria-expanded'), 'false');
-      // Changing department with the drawer open puts that department's review first.
-      assert.match(await p.locator('#drawer .dr-task-h').first().innerText(), /Building Code/);
-      await p.locator('input[name=rt][value=zon]').locator('..').click();
-      assert.match(await p.locator('#drawer .dr-task-h').first().innerText(), /Zoning/);
-      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      assert.match(decodeURIComponent(await p.evaluate(() => window.__mail[0])), /jo@example\.com/);
+      // Escape closes it and returns focus to the button; the page is usable again.
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#drawer').isVisible(), false);
-      assert.equal(await second.evaluate(el => el === document.activeElement), true);
+      assert.equal(await btn.evaluate(el => el === document.activeElement), true);
+      assert.equal(await p.locator('main').evaluate(el => el.inert), false);
+      assert.notEqual(await p.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
       assert.equal(await p.locator('#drawerBody').innerHTML(), '');
-      // A refresh while open rebuilds the drawer from the new data.
-      await second.click();
-      await p.locator('#refreshBtn').click();
+      // A click on the dimmed edge closes it too.
+      await btn.click();
+      await p.mouse.click(5, 5);
+      assert.equal(await p.locator('#drawer').isVisible(), false);
+      // A refresh while open (e.g. the overnight age update) rebuilds it from the new data.
+      await btn.click();
+      await p.evaluate(() => document.getElementById('refreshBtn').click());
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('#drawer').isVisible(), true);
       assert.match(await p.locator('#drawerBody').innerText(), /Alex Zoner/);
       await p.locator('#drawerClose').click();
-      assert.equal(await second.evaluate(el => el === document.activeElement), true);
+      assert.equal(await btn.evaluate(el => el === document.activeElement), true);
     });
 
-    await scenario("detail drawer: full width and modal on a phone", async p => {
+    await scenario("full details: fills a phone screen, and stays modal and fitted when the window is resized", async p => {
       await p.setViewportSize({width:390, height:844});
       await p.goto(origin); await count(p, 4);
       const btn = p.locator('.rec[data-record-id="TEST-2026-0001"] .drawer-btn');
       await btn.click();
       assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'true');
-      const box = await p.locator('#drawer').boundingBox();
-      assert.ok(box.x <= 0.5 && box.width >= 389, JSON.stringify(box));
+      let box = await p.locator('#drawer').boundingBox();
+      assert.ok(box.x <= 0.5 && box.width >= 389 && box.height >= 843, JSON.stringify(box));
       assert.equal(await p.locator('main').evaluate(el => el.inert), true);
       for (let i = 0; i < 12; i++) {
         await p.keyboard.press('Tab');
         assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')), true);
       }
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      for (const [width, height] of [[1280, 800], [900, 700], [390, 844]]) {
+        await p.setViewportSize({width, height});
+        box = await p.locator('#drawer').boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width + 0.5 && box.y + box.height <= height + 0.5, width + ": " + JSON.stringify(box));
+        assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+        assert.equal(await p.locator('#drawerBody').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+      }
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('main').evaluate(el => el.inert), false);
       assert.equal(await btn.evaluate(el => el === document.activeElement), true);
     });
 
-    await scenario("drawer resizing updates modality, focus, scrolling and actual-width review layout", async p => {
-      await p.setViewportSize({width:1280,height:800});
-      await p.goto(origin); await count(p,4);
-      await p.locator('.rec:not(.hidden) .drawer-btn').first().click();
-      for (const width of [1024,900]) {
-        await p.setViewportSize({width,height:800});
-        await p.waitForFunction(() => Array.from(document.querySelectorAll('.rec:not(.hidden) .track:not(.hidden) .trk-r'))
-          .every(el => el.scrollWidth <= el.clientWidth + 1));
-      }
-      await p.locator('#q').focus();
-      await p.setViewportSize({width:390,height:844});
-      await p.waitForFunction(() => document.getElementById('drawer').getAttribute('aria-modal') === 'true');
-      assert.equal(await p.locator('main').evaluate(el => el.inert),true);
-      assert.equal(await p.locator('#drawerBackdrop').isVisible(),true);
-      assert.equal(await p.evaluate(() => getComputedStyle(document.body).overflow),'hidden');
-      assert.equal(await p.evaluate(() => document.activeElement.id),'drawerTitle');
-      await p.setViewportSize({width:1280,height:800});
-      await p.waitForFunction(() => document.getElementById('drawer').getAttribute('aria-modal') === 'false');
-      assert.equal(await p.locator('main').evaluate(el => el.inert),false);
-      assert.equal(await p.locator('#drawerBackdrop').isVisible(),false);
-      assert.notEqual(await p.evaluate(() => getComputedStyle(document.body).overflow),'hidden');
-      await p.locator('#drawerClose').click();
-    });
-
-    await scenario("recovery returns focus inside a drawer that became modal while recovery was open", async p => {
+    await scenario("recovery dialog over the details window returns focus inside it", async p => {
       await p.setViewportSize({width:1280,height:800});
       await p.goto(origin); await count(p,4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.locator('.rec:not(.hidden) .drawer-btn').first().click();
-      await p.locator('input[name=rt][value=hist]').locator('..').click();
-      await p.locator('#sourceBanner [data-act=help]').click();
+      await p.evaluate(() => document.getElementById('openRecoveryBtn').click());
       assert.equal(await p.locator('#statusOverlay').isVisible(),true);
-      await p.setViewportSize({width:390,height:844});
+      assert.equal(await p.locator('#drawer').evaluate(el => el.inert),true);
       await p.locator('#returnToDataBtn').click();
       assert.equal(await p.evaluate(() => document.activeElement.id),'drawerTitle');
       assert.equal(await p.locator('main').evaluate(el => el.inert),true);
+      assert.equal(await p.locator('#drawer').evaluate(el => el.inert),false);
       await p.keyboard.press('Tab');
       assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')),true);
     });
@@ -901,7 +896,7 @@ async function main() {
         Object.defineProperty(navigator,'clipboard',{value:undefined});
         document.execCommand = command => command === 'copy';
       });
-      await p.setViewportSize({width:1280,height:620});
+      await p.setViewportSize({width:800,height:500});   // small enough that the details scroll
       await p.goto(origin); await count(p,4);
       await p.locator('.rec[data-record-id="TEST-2026-0001"] .drawer-btn').click();
       const copy = p.locator('#drawer .pid-copy');
@@ -909,6 +904,7 @@ async function main() {
       assert.equal(await copy.evaluate(el => el === document.activeElement),true);
       await p.locator('#drawerBody').evaluate(el => { el.scrollTop = el.scrollHeight; });
       assert.ok(await p.locator('#drawerBody').evaluate(el => el.scrollTop > 0));
+      await p.keyboard.press('Escape');
       await p.locator('.rec[data-record-id="TEST-2026-0004"] .drawer-btn').click();
       assert.equal(await p.locator('#drawerBody').evaluate(el => el.scrollTop),0);
     });

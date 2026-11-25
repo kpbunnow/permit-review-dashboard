@@ -364,7 +364,7 @@ test("threshold text says which limit applies, or that the stage never becomes o
   assert.match(D.thresholdText({ none: true }), /never becomes overdue/);
 });
 
-test("drawer: every open review with its stage, clock and limit; text escaped; own template group", () => {
+test("details window: every open review with its stage and owner; text escaped; own template group", () => {
   D.STATE.today = new Date(2026, 2, 20);
   const p = D.makePermit("BLDRES-2026-90001");
   D.mergeRow(p, { RECORD_ID: "BLDRES-2026-90001", ADDR_LINE: "1 <b>Fake</b> St", DESCRIPTION: "Deck & stairs",
@@ -380,8 +380,10 @@ test("drawer: every open review with its stage, clock and limit; text escaped; o
   assert.doesNotMatch(html, /<b>Fake/);
   // The selected view's review comes first.
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
-  assert.match(html, /Counts from the status date/);         // Resubmit: clock from its status date
-  assert.match(html, /Counts from intake/);                  // Assigned: still waiting, clock from intake
+  assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request
+  assert.match(html, /title="Limit for /);                    // the limit stays on the age badge's tooltip
+  // Facts band, side-by-side review grid and contacts column.
+  assert.match(html, /class="dr-top"[\s\S]*class="dr-grid"[\s\S]*class="dr-side"/);
   assert.match(html, /With the applicant/);
   assert.match(html, /Pat Reviewer/);
   assert.match(html, /name="tmpl-BLDRES-2026-90001-drawer"/);   // not the row panel's radio group

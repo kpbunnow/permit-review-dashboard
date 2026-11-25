@@ -477,8 +477,6 @@ function renderPermitIdLink(p){
           esc(p.record_id) + '</span>') +
     '<span class="pid-menu">' +
       '<button type="button" class="pid-copy">Copy Permit Number</button>' +
-      '<span class="pid-menu-note">Clicking the permit number also copies it. ' +
-        'If Accela says "Access is denied", paste it into Accela\'s search.</span>' +
     '</span>' +
   '</span>';
 }
@@ -594,7 +592,7 @@ function renderOneRecord(p){
   );
 }
 
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, otherLabel, variant, lead){
+function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, variant, lead){
   if (!has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
@@ -634,13 +632,6 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
       '<span class="kv trk-date"><b>Status date:</b> ' +
         (sdateTxt ? esc(sdateTxt) : '<span class="kv-none">\u2014</span>') +
         '</span>',
-      // Sits in the space the status date frees up: opens the other
-      // review beneath this one.
-      (otherLabel
-        ? '<button type="button" class="alt-toggle" aria-expanded="false">' +
-            esc(otherLabel) + ' Details <span class="alt-caret" aria-hidden="true">\u25be</span>' +
-          '</button>'
-        : ''),
     '</div>'
   ];
   if (comments) parts.push('<div class="trk-c">' + esc(comments) + '</div>');

@@ -158,25 +158,18 @@ function onSearchInput(){
   _searchTimer = setTimeout(function(){ apply({ textOnly: true }); }, 120);
 }
 
-// Decide which track is the visible "primary" box and which sits behind the
-// expander (REVIEW_TYPES track / alt). A track can have several blocks on one
-// permit (Historic's two tasks): all of them show. Every other track hides.
+// Show the selected view's review on each row (REVIEW_TYPES track). A track
+// can have several blocks on one permit (Historic's two tasks): all of them
+// show. Every other review hides; the other department's review used to sit
+// behind a "Zoning Details" / "Building Details" expander, which "Full
+// details" replaced (it shows every review at once).
 function layoutTracks(rt){
   var view = reviewTypeDef(rt);
   var recs = document.querySelectorAll(".rec");
   recs.forEach(function(r){
     var primaries = Array.prototype.slice.call(r.querySelectorAll(".t-" + view.track));
-    var primary = primaries[0] || null;
-    var alt = view.alt ? r.querySelector(".t-" + view.alt) : null;
-    r.querySelectorAll(".track").forEach(function(t){
-      t.classList.add("hidden"); t.classList.remove("is-alt");
-    });
+    r.querySelectorAll(".track").forEach(function(t){ t.classList.add("hidden"); });
     primaries.forEach(function(t){ t.classList.remove("hidden"); });
-    if (alt) alt.classList.add("is-alt");
-    // Collapse the other review and reset its expander whenever the view
-    // changes, so a record never opens showing yesterday's expansion.
-    var btn = primary ? primary.querySelector(".alt-toggle") : null;
-    if (btn) btn.setAttribute("aria-expanded", "false");
   });
 }
 
