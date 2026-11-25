@@ -62,6 +62,9 @@
   <div class="hdr-row">
     <div>
       <h1>Permit Review Dashboard</h1>
+      <!-- Built from SECTIONS (15-review-types.js): Building Code Review |
+           Land Use Review. Each has its own views, filters and reports. -->
+      <div class="section-switch" id="sectionSwitch" role="radiogroup" aria-label="Review area"></div>
       <div class="meta" id="genTimeMeta">Loading…</div>
       <div class="meta hidden" id="versionMeta"></div>
     </div>
@@ -125,7 +128,7 @@
       <span aria-hidden="true">&#x2630;</span> Filters <span class="fb-count hidden" id="moreFiltersCount"></span>
     </button>
     <button id="clear" class="fb-clear" type="button"
-      aria-label="Reset all filters and return to the first view">Reset</button>
+      aria-label="Reset all filters and return to the first view of this section">Reset</button>
   </div>
   <div id="moreFilterArea" class="fb-more hidden" role="region" aria-label="More filters">
     <div class="fb-group">

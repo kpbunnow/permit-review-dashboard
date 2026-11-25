@@ -126,7 +126,9 @@ class PowerShellFetchTests(unittest.TestCase):
         with self.assertRaises(sd.SSRSError) as ctx:
             self._run(return_value=_completed("ERR:404:Not Found"))
         self.assertEqual(ctx.exception.http_code, 404)
-        self.assertIn("moved or been renamed", ctx.exception.message)
+        # 5.46: the hint also covers a report that is not published yet (the
+        # Land Use report, until it is).
+        self.assertIn("has moved, been renamed or is not published yet", ctx.exception.message)
 
     def test_error_message_containing_colons_is_preserved(self):
         with self.assertRaises(sd.SSRSError) as ctx:
@@ -352,12 +354,36 @@ class HandlerTests(unittest.TestCase):
             self.assertEqual(self._req(sd.PROXY_PATH)[0], 200)
 
     def test_every_report_endpoint_has_a_fetch_function_and_is_answered(self):
-        self.assertEqual(set(sd.REPORT_ENDPOINTS), {sd.PROXY_PATH, sd.HISTORIC_PROXY_PATH})
+        self.assertEqual(set(sd.REPORT_ENDPOINTS),
+                         {sd.PROXY_PATH, sd.HISTORIC_PROXY_PATH, sd.LAND_USE_PROXY_PATH})
         for path, name in sd.REPORT_ENDPOINTS.items():
             self.assertTrue(callable(getattr(sd, name, None)), name)
             with mock.patch.object(sd, name, return_value=b"<Report x/>"):
                 self.assertEqual(self._req(path)[2], b"<Report x/>", path)
             self.assertEqual(self._req(path, "HEAD")[0], 200, path)
+
+    def test_land_use_endpoint_fails_on_its_own(self):
+        # Until the Land Use report is published it answers 404; the other two
+        # reports must not notice.
+        with mock.patch.object(sd, "fetch_land_use_xml",
+                               side_effect=sd.SSRSError(404, "not published")), \
+             mock.patch.object(sd, "fetch_historic_xml", return_value=b"<Report h/>"), \
+             mock.patch.object(sd, "fetch_ssrs_xml", return_value=b"<Report m/>"):
+            status, _h, body = self._req(sd.LAND_USE_PROXY_PATH)
+            self.assertEqual((status, body), (404, b"not published"))
+            self.assertEqual(self._req(sd.PROXY_PATH)[2], b"<Report m/>")
+            self.assertEqual(self._req(sd.HISTORIC_PROXY_PATH)[2], b"<Report h/>")
+
+    def test_land_use_fetch_asks_powershell_for_its_own_url(self):
+        captured = {}
+        def fake_run(cmd, **kw):
+            captured["env"] = kw["env"]
+            return _completed("OK:" + base64.b64encode(b"<Report/>").decode("ascii"))
+        fresh = sd._SSRSCache(0, 0, 5, url=sd.LAND_USE_URL)
+        with mock.patch.object(sd, "_land_use_cache", fresh), \
+             mock.patch.object(sd.subprocess, "run", side_effect=fake_run):
+            sd.fetch_land_use_xml()
+        self.assertEqual(captured["env"]["SSRS_URL"], sd.LAND_USE_URL)
 
     def test_historic_endpoint_refuses_foreign_hosts(self):
         with mock.patch.object(sd, "fetch_historic_xml", return_value=b"<Report/>") as fetch:

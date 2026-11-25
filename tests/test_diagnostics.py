@@ -31,6 +31,10 @@ class DiagnosticTests(unittest.TestCase):
             if url == sd.HISTORIC_URL:
                 return (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits">'
                         b'<Details cell0="PRIVATE-456" cell21="hist-secret@example.com"/></Report>')
+            if url == sd.LAND_USE_URL:
+                return (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks">'
+                        b'<TaskTablix><Details_Collection><Details Det_RecordId="PRIVATE-789" '
+                        b'Det_ApplicantEmail="lu-secret@example.com"/></Details_Collection></TaskTablix></Report>')
             return b'<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="PRIVATE-123" Prof_Email="secret@example.com"/></Report>'
         if not overrides:
             overrides = {"side_effect": fake_fetch}
@@ -41,15 +45,17 @@ class DiagnosticTests(unittest.TestCase):
         upstream = self.windows_checks()
         report = sd.collect_diagnostics()
         self.assertEqual(report["result"], "pass")
-        # 8 checks since 5.27: the Historic report is checked too.
-        self.assertEqual(len(report["checks"]), 8)
-        self.assertEqual(report["checks"][-1]["check"], "ssrs_historic")
+        # 9 checks since 5.46: the Historic (5.27) and Land Use reports too.
+        self.assertEqual(len(report["checks"]), 9)
+        self.assertEqual([c["check"] for c in report["checks"][-3:]], ["ssrs", "ssrs_historic", "ssrs_land_use"])
         self.assertTrue(all(c["status"] == "pass" for c in report["checks"]))
         text = json.dumps(report)
         for secret in ("PRIVATE-123", "secret@example.com", sd.SSRS_URL, "RECORD_ID",
-                       "PRIVATE-456", "hist-secret@example.com", sd.HISTORIC_URL, "cell0"):
+                       "PRIVATE-456", "hist-secret@example.com", sd.HISTORIC_URL, "cell0",
+                       "PRIVATE-789", "lu-secret@example.com", sd.LAND_USE_URL, "Det_"):
             self.assertNotIn(secret, text)
-        self.assertEqual(upstream.call_args_list, [mock.call(), mock.call(sd.HISTORIC_URL)])
+        self.assertEqual(upstream.call_args_list,
+                         [mock.call(), mock.call(sd.HISTORIC_URL), mock.call(sd.LAND_USE_URL)])
 
     def test_skip_is_incomplete_and_never_fetches(self):
         upstream = self.windows_checks()
@@ -242,3 +248,29 @@ class HistoricDiagnosticTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LandUseDiagnosticTests(unittest.TestCase):
+    """The Land Use report has its own check (5.46)."""
+
+    def test_the_report_is_recognized_under_its_published_names(self):
+        for root in (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"/>',
+                     b'<Report xmlns="LandUseActiveWorkflowTasks"/>'):
+            with mock.patch.object(sd, "_run_powershell_fetch", return_value=root) as fetch:
+                self.assertEqual(sd._diagnostic_land_use()[0], "pass")
+            fetch.assert_called_once_with(sd.LAND_USE_URL)
+
+    def test_another_report_is_not_mistaken_for_it(self):
+        with mock.patch.object(sd, "_run_powershell_fetch",
+                               return_value=b'<Report xmlns="ActiveLandmarkHistoricReviewPermits"/>'):
+            status, message = sd._diagnostic_land_use()
+        self.assertEqual(status, "fail")
+        self.assertIn("Land Use report", message)
+
+    def test_not_published_yet_says_what_to_do_without_the_address(self):
+        with mock.patch.object(sd, "_run_powershell_fetch",
+                               side_effect=sd.SSRSError(404, "Not Found " + sd.LAND_USE_URL)):
+            status, message = sd._diagnostic_land_use()
+        self.assertEqual(status, "fail")
+        self.assertIn("not found", message)
+        self.assertNotIn("https://", message)

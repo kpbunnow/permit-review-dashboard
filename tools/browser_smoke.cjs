@@ -12,6 +12,7 @@ const version = /VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, "serv
 const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xml"), "utf8");
 const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
 const historicXml = fs.readFileSync(path.join(root, "tests/fixtures/historic_report.xml"), "utf8");
+const landUseXml = fs.readFileSync(path.join(root, "tests/fixtures/land_use_report.xml"), "utf8");
 // Reviewer and district pills live in the collapsible "Filters" area.
 const openFilters = async p => {
   if (await p.locator('#moreFilters').getAttribute('aria-expanded') !== 'true') await p.locator('#moreFilters').click();
@@ -42,6 +43,9 @@ async function main() {
       // server is down), so every scenario below sees only the main report.
       // The Historic scenarios replace this route.
       await page.route("**/historic.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
+      // The Land Use report is not published yet, so by default it answers 404
+      // too; the Land Use scenarios replace this route.
+      await page.route("**/landuse.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not published"}));
       try {
         await run(page);
         assert.deepEqual(errors, []);
@@ -384,7 +388,8 @@ async function main() {
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
       await p.goto(origin); await count(p, 4);
       // Labels: "Review" is dropped, a fourth option is added.
-      const labels = await p.locator('.seg-opt span').allInnerTexts();
+      // (Land Use's button exists but belongs to the other section, so it is hidden.)
+      const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
       assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
@@ -943,6 +948,132 @@ async function main() {
         });
         assert.ok(contrast.every(c=>c.ratio>=4.5),JSON.stringify({theme,failures:contrast.filter(c=>c.ratio<4.5)}));
       }
+    });
+
+    await scenario("Land Use Review: its own section, records with their tasks, filters, email and details", async p => {
+      await p.addInitScript(() => {
+        window.__mail = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+      });
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.route("**/landuse.xml", route => route.fulfill({contentType:"application/xml",body:landUseXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      // Opens on Building Code Review, which shows only its own reports.
+      assert.deepEqual(await p.locator('#sectionSwitch .section-opt span').allInnerTexts(), ["Building Code Review", "Land Use Review"]);
+      assert.equal(await p.locator('input[name=section][value=bcr]').isChecked(), true);
+      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["main", "historic"]);
+      await openFilters(p);
+      assert.equal(await p.locator('#reviewerList .revpill:not(.hidden)', {hasText: 'Lee Planner'}).count(), 0);
+      // Land Use Review: no view buttons (one view), its records and badge.
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await count(p, 4);
+      assert.equal(await p.locator('#reviewTypes').isVisible(), false);
+      assert.equal(await p.locator('#countbar').innerText(), "4 of 4 records shown");
+      // The header counts this section's records, and the building report's
+      // data notes (its skipped row) are not Land Use's.
+      assert.match(await p.locator('#genTimeMeta').innerText(), /\u00b7 4 records$/);
+      assert.equal(await p.locator('#dataHealthBox').isVisible(), false);
+      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["landuse"]);
+      assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'), 'current');
+      // One row per record with each open task: who has it, its department, its status.
+      const cu = p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
+      assert.equal(await cu.locator('.track:not(.hidden)').count(), 4);
+      const cuText = await cu.innerText();
+      assert.match(cuText, /101 EXAMPLE ST/);
+      assert.match(cuText, /LM Agency Verification \u203a Fire Department/);
+      assert.match(cuText, /Assigned to: Lee Planner \(Planning\)/);
+      assert.match(cuText, /Additional Info Required/);
+      assert.equal(await cu.locator('.lead-tag').count(), 1);
+      assert.match(await cu.locator('.rec-date').innerText(), /Since status 11\/04\/2026/);
+      assert.match(await p.locator('.rec[data-record-id="LNDMAP-2026-90002"] .rec-date').innerText(), /Since opened 11\/16\/2026/);
+      // No time limits yet: ages are shown, never flagged.
+      assert.equal(await p.locator('.rec:not(.hidden) .rec-top.age-warn, .rec:not(.hidden) .rec-top.age-alert').count(), 0);
+      const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
+      assert.ok(chips.every(t => !/Overdue|Due soon/.test(t)), chips.join("|"));
+      assert.match(await p.locator('.rec:not(.hidden) .age').first().getAttribute('title'), /No time limit is set for Land Use tasks yet/);
+      // Status cards: no "Permit Ready To Issue"; finished tasks are "Complete".
+      assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"]').isVisible(), false);
+      assert.match(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').innerText(), /Complete/);
+      // Reviewer list is Land Use's own; the group filter is by department.
+      const revs = await p.locator('#reviewerList .revpill:not(.hidden)').allInnerTexts();
+      assert.ok(revs.includes("Lee Planner") && revs.includes("Kim Reviewer") && !revs.includes("Pat Reviewer"), revs.join("|"));
+      assert.equal(await p.locator('#histGroupLabel').innerText(), "Department");
+      const depts = await p.locator('#histGroupList .revpill:not(.hidden)').allInnerTexts();
+      assert.deepEqual(depts, ["City Engineering", "Fire Department", "Planning", "Traffic Engineering"]);
+      await p.locator('#histGroupList .revpill:not(.hidden)', {hasText: 'Fire Department'}).click();
+      await count(p, 1);
+      assert.match(await p.locator('#activeFilterChips').innerText(), /Department: Fire Department/);
+      await p.locator('#clearFilters').click(); await count(p, 4);
+      // Department and reviewer must hold for the same task.
+      await p.locator('#histGroupList .revpill:not(.hidden)', {hasText: 'Planning'}).click();
+      await p.locator('#reviewerList .revpill:not(.hidden)', {hasText: 'Finn Fire'}).click();
+      await count(p, 0);
+      await p.locator('#clearFilters').click(); await count(p, 4);
+      await p.selectOption('#queuePreset', 'applicant'); await count(p, 1);
+      await p.selectOption('#queuePreset', 'unassigned'); await count(p, 1);
+      // Reset stays in Land Use Review.
+      await p.locator('#clear').click(); await count(p, 4);
+      assert.equal(await p.locator('input[name=section][value=lu]').isChecked(), true);
+      // Contact panel: applicant and responsible party; a blank email draft.
+      const map = p.locator('.rec[data-record-id="LNDMAP-2026-90002"]');
+      await map.locator('.cbtn').click();
+      assert.match(await map.locator('.cpanel').innerText(), /Applicant[\s\S]*Sam Sample/i);
+      await map.locator('.tmpl-toggle').click();
+      assert.deepEqual((await map.locator('.tmpl-opt:visible').allInnerTexts()).map(t => t.trim()), ["Blank email"]);
+      await map.locator('.pick').first().check();
+      await map.locator('.emailsel').click();
+      await p.waitForFunction(() => window.__mail.length === 1);
+      const mail = decodeURIComponent(await p.evaluate(() => window.__mail[0]));
+      assert.match(mail, /^mailto:sam@example\.com\?subject=LNDMAP-2026-90002 - 202 SAMPLE AVE, #3/);
+      await p.keyboard.press('Escape');
+      // Full details: the record's facts and every task.
+      await cu.locator('.drawer-btn').click();
+      const details = await p.locator('#drawerBody').innerText();
+      assert.match(details, /Opened\s+11\/02\/2026/);
+      assert.match(details, /Record type\s+Conditional Use/);
+      assert.equal(await p.locator('#drawer .dr-task').count(), 4);
+      await p.keyboard.press('Escape');
+      // Back to Building Code Review: its own list, reviewers and reports.
+      await p.locator('input[name=section][value=bcr]').locator('..').click();
+      await count(p, 4);
+      assert.equal(await p.locator('#reviewTypes').isVisible(), true);
+      assert.equal(await p.locator('#reviewerList .revpill:not(.hidden)', {hasText: 'Lee Planner'}).count(), 0);
+      assert.match(await p.locator('#dataHealthSummary').innerText(), /1 row skipped/);
+      assert.doesNotMatch(await p.locator('#genTimeMeta').innerText(), /records/);
+    });
+
+    await scenario("Land Use Review: an unpublished report touches nothing else, and an export can be loaded", async p => {
+      // (the default route answers 404 for /landuse.xml)
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=landuse]').count(), 0);
+      assert.equal(await p.locator('input[name=section][value=lu]').locator('..').evaluate(el => el.classList.contains('src-warn')), true);
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await count(p, 0);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Land Use report could not be loaded \(HTTP 404\)/);
+      assert.match(await p.locator('#emptyStateText').innerText(), /no records until the Land Use report loads|no permits until the Land Use report loads/);
+      await p.locator('#fileInput').setInputFiles({name:'land use.xml',mimeType:'application/xml',buffer:Buffer.from(landUseXml)});
+      await count(p, 4);
+      assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'), 'file');
+      await p.locator('input[name=section][value=bcr]').locator('..').click();
+      await count(p, 4);
+    });
+
+    await scenario("Land Use Review: saved filters reopen in Land Use Review", async p => {
+      await p.route("**/landuse.xml", route => route.fulfill({contentType:"application/xml",body:landUseXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p, 4);
+      await p.selectOption('#queuePreset', 'applicant'); await count(p, 1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.reload(); await count(p, 1);
+      assert.equal(await p.locator('input[name=section][value=lu]').isChecked(), true);
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'applicant');
     });
 
     await scenario("a stalled supplemental request times out without blocking the main views", async p => {

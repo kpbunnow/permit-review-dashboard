@@ -9,8 +9,22 @@ var REPORT_SOURCES = {
   historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, parse: parseHistoricXml, merge: mergeHistoricRows,
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  landuse: { label: "Land Use", url: CONFIG.LAND_USE_PROXY_URL, parse: parseLandUseXml, merge: mergeLandUseRows,
+    matches: landUseRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
+
+// The reports a section's views read, so its badges and warnings stay its own:
+// a Land Use outage is not Building Code Review's concern, and vice versa.
+function reportsInSection(section){
+  var ids = [];
+  viewsInSection(section).forEach(function(t){
+    var id = t.report || "main";
+    if (ids.indexOf(id) < 0) ids.push(id);
+  });
+  return ids;
+}
 
 function mergeMainSnapshot(permits, snapshot){
   snapshot.permits.forEach(function(p, id){
@@ -226,7 +240,8 @@ function reportFreshness(id, meta, now){
 var _freshHtml = {badges: null, banner: null};
 function renderReportStatus(viewReport){
   var now = new Date(), reports = STATE.reports || {};
-  var badges = Object.keys(REPORT_SOURCES).map(function(id){
+  var shown = reportsInSection(sectionOf(reviewType()));
+  var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){
     var f = reportFreshness(id, reports[id], now);
     return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') + '" data-report="' + esc(id) +
       '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
@@ -245,6 +260,15 @@ function renderReportStatus(viewReport){
     var warn = !!f && (f.state === "stale" || f.state === "unavailable");
     label.classList.toggle("src-warn", warn);
     label.title = warn ? f.detail : "";
+  });
+  // The section switch says the same for a section you are not in.
+  document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
+    var input = label.querySelector("input");
+    var bad = (input ? reportsInSection(input.value) : []).map(function(id){
+      return reportFreshness(id, reports[id], now);
+    }).filter(function(fr){ return fr.state === "stale" || fr.state === "unavailable"; });
+    label.classList.toggle("src-warn", bad.length > 0);
+    label.title = bad.map(function(fr){ return fr.detail; }).join(" ");
   });
 
   var id = viewReport || "main";

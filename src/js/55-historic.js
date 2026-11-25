@@ -307,22 +307,16 @@ function mergeHistoricResult(data, got){
 }
 
 // The Historic district / landmark filter: the configured groups, always, in
-// their configured order, then any other group the report produced.
-function buildHistGroupOptions(){
-  var box = document.getElementById("histGroupList");
-  if (!box) return;
+// their configured order, then any other group the report produced. (The
+// pills themselves are built with every view's by buildGroupOptions.)
+function histGroupOptionValues(){
   var labels = CONFIG.HISTORIC.GROUPS.map(function(g){ return g.label; });
   STATE.permits.forEach(function(p){
     histGroupsFor(p).forEach(function(g){
       if (labels.indexOf(g) < 0) labels.push(g);
     });
   });
-  box.innerHTML = labels.map(function(g){
-    return '<label class="revpill">' +
-      '<input type="checkbox" class="f-hgrp" value="' + esc(g) + '">' +
-      '<span>' + esc(g) + '</span>' +
-    '</label>';
-  }).join("");
+  return labels;
 }
 
 // The short form of a load error for a report's badge and banner: its first line

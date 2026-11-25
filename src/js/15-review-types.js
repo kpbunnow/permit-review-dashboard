@@ -1,5 +1,6 @@
 // ============================================================================
-// REVIEW TYPES — the views along the top (Building Code, Zoning, Sign, Historic)
+// REVIEW TYPES — the sections (Building Code Review, Land Use Review) and the
+// views within them (Building Code, Zoning, Sign, Historic; Land Use)
 // ============================================================================
 //
 // Everything that differs between the views lives in the two tables below;
@@ -17,6 +18,11 @@
 //     Shared selectors, rendering, search, filters and metrics use them.
 //   * whose data comes from another report: register a REPORT_SOURCES
 //     descriptor in 57-reports.js and a server endpoint (55-historic.js).
+//   * in a new SECTION (the switch in the header): add it to SECTIONS and
+//     give its views that `section`. A section with one view shows no view
+//     buttons. Land Use Review is the worked example: its track (lu) has a
+//     task LIST per record (taskList / categorize) instead of fixed task
+//     fields, which is the pattern for any report with one row per task.
 // Then add the view to tests/js/review-types.test.js and a browser scenario.
 
 // Review tracks: one per kind of review a permit can have. A track is what a
@@ -27,6 +33,16 @@
 //   tasks      field-prefix/presence descriptors for each review task
 //   statusCategories / stageOwner / ageThresholds / priority override the
 //              shared defaults only for this track.
+//   taskList(p) / categorize(task) / present  instead of `tasks`: the track's
+//              tasks are a list on the permit (any number of them), each
+//              already holding label, status, reviewer, dept, date and
+//              comments; categorize turns one into [category, sub].
+//   ageDefault the limits for a stage with no ageThresholds entry (default
+//              CONFIG.AGE_DEFAULT); {warn: null, alert: null} = never flag.
+//   reviewerLabel / emptyStatus  how a task row names its person, and what it
+//              says when the task has no status yet.
+//   pickup     false: nothing is ever "ready to issue" here, so the metrics
+//              panel leaves that tile and column out.
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
@@ -36,8 +52,24 @@ var REVIEW_TRACKS = {
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
           reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
-                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] }
+                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] },
+  // Land use workflow tasks (56-land-use.js). No time limits yet (staff
+  // asked for no warnings until they are agreed): ages are shown, never
+  // flagged. A finished task says "Review done", as elsewhere.
+  lu: { name: "Land Use", otherName: "", others: [], present: "has_lu", pickup: false,
+        reviewerLabel: "Assigned to", emptyStatus: "Not started",
+        taskList: function(p){ return p.lu_tasks || []; },
+        categorize: function(t){ return landUseCategory(t); },
+        ageThresholds: [{ cat: CAT_REV_DONE, warn: null, alert: null }],
+        ageDefault: { warn: null, alert: null } }
 };
+
+// The sections, in the order of the switch in the header. Each view below
+// belongs to one; the dashboard opens on the first.
+var SECTIONS = [
+  { id: "bcr", label: "Building Code Review" },
+  { id: "lu", label: "Land Use Review" }
+];
 
 // The views, in button order. The first is where the dashboard opens and
 // where Reset returns.
@@ -52,15 +84,22 @@ var REVIEW_TRACKS = {
 //   groupFilter  shows the district / landmark group pills and bubbles
 //   report     the extra report the view depends on ("historic"), so an
 //              empty view can say that report did not load
+//   section    which SECTIONS entry it sits under
+//   groupLabel the name of its group filter (groupFilter: district/landmark
+//              groups of the permit; taskGroup(task): a value per TASK, e.g.
+//              the department a land use task is assigned to)
+//   hideCategories  status cards that never apply to this view
+//   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
+//   noun / startLabel  "permits" / "intake" unless the view says otherwise
 var REVIEW_TYPES = [
-  { id: "plan", label: "Building Code", track: "plan", report: "main",
+  { id: "plan", label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
     approvedLabel: "Approved – Zoning Review Due" },
-  { id: "zon", label: "Zoning", track: "zon", report: "main",
+  { id: "zon", label: "Zoning", track: "zon", report: "main", section: "bcr",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", label: "Sign", track: "zon", report: "main",
+  { id: "sign", label: "Sign", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
@@ -68,8 +107,28 @@ var REVIEW_TYPES = [
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Approved",
-    templateScope: "hist", groupFilter: true, report: "historic" }
+    templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
+    report: "historic", section: "bcr" },
+  { id: "lu", label: "Land Use", track: "lu", section: "lu", report: "landuse",
+    requires: ["haslu"], excludes: [],
+    approvedLabel: "Complete", templateScope: "lu",
+    groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
+    hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_IN_LINE] = "Not started and not assigned to anyone yet.";
+      b[CAT_NEEDS_REV] = "With City staff: assigned, in review, or back from the applicant.";
+      b[CAT_ON_APPL] = "Waiting on the applicant.";
+      b[CAT_REV_DONE] = "This task is complete.";
+      b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() }
 ];
+
+function sectionOf(rt){ return reviewTypeDef(rt).section || SECTIONS[0].id; }
+function viewsInSection(section){
+  return REVIEW_TYPES.filter(function(t){ return (t.section || SECTIONS[0].id) === section; });
+}
 
 function reviewTypeDef(rt){
   for (var i = 0; i < REVIEW_TYPES.length; i++) {
@@ -106,13 +165,35 @@ function inReviewType(r, rt){
   return true;
 }
 
-// The Review Type buttons, built from REVIEW_TYPES (once, from init()).
+// The Review Type buttons and the section switch, built from REVIEW_TYPES and
+// SECTIONS (once, from init()). Every view's button exists; those of the
+// other section are hidden (syncSectionUi).
 function buildReviewTypeOptions(){
   var box = document.getElementById("reviewTypes");
   if (!box) return;
   box.innerHTML = REVIEW_TYPES.map(function(t, i){
-    return '<label class="seg-opt">' +
+    return '<label class="seg-opt" data-section="' + esc(t.section || SECTIONS[0].id) + '">' +
       '<input type="radio" name="rt" value="' + esc(t.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
       '<span>' + esc(t.label) + '</span></label>';
   }).join("");
+  var sw = document.getElementById("sectionSwitch");
+  if (sw) sw.innerHTML = SECTIONS.map(function(s, i){
+    return '<label class="section-opt">' +
+      '<input type="radio" name="section" value="' + esc(s.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
+      '<span>' + esc(s.label) + '</span></label>';
+  }).join("");
+}
+
+// Show the selected view's section: its switch position, and only its own
+// view buttons (none at all when the section has a single view).
+function syncSectionUi(rt){
+  var section = sectionOf(rt);
+  var radio = document.querySelector('input[name=section][value="' + section + '"]');
+  if (radio) radio.checked = true;
+  document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
+    label.classList.toggle("hidden", label.getAttribute("data-section") !== section);
+  });
+  var wrap = document.getElementById("reviewTypes");
+  if (wrap && wrap.parentNode) wrap.parentNode.classList.toggle("hidden", viewsInSection(section).length < 2);
+  document.documentElement.setAttribute("data-section", section);
 }

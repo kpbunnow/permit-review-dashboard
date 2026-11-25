@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.45"
+VERSION = "5.46"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -121,6 +121,18 @@ HISTORIC_URL = (
     "&rs:Format=XML&rs:Command=Render"
 )
 
+# The third report: Land Use Active Workflow Tasks, one row per active task on
+# a land use record (LNDUSE / LNDMAP / LNDMAC / LNDSPR). It feeds the Land Use
+# Review section. Must stay in sync with CONFIG.LAND_USE_XML_URL in the
+# dashboard source. Until the report is published at this address the Land
+# Use section says the report is unavailable and can still be loaded from an
+# exported XML file; Building Code Review is unaffected either way.
+LAND_USE_URL = (
+    "https://entreports.cityofmadison.com/ReportServer"
+    "?/Prod/Local/Building+Inspection/Permits/Land+Use+Active+Workflow+Tasks"
+    "&rs:Format=XML&rs:Command=Render"
+)
+
 # Hostnames this server will answer to (the Host header, port ignored).
 # Binding to 127.0.0.1 keeps other computers out, but a web page the user is
 # visiting could still point its own hostname at 127.0.0.1 ("DNS rebinding")
@@ -136,10 +148,11 @@ DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
 # Seconds to wait for SSRS to respond. The report is large; be generous.
 SSRS_TIMEOUT = 120
 
-# The proxy endpoints the dashboard fetches from: the main report, and the
-# Historic report (see HISTORIC_URL).
+# The proxy endpoints the dashboard fetches from: the main report, the
+# Historic report (see HISTORIC_URL) and the Land Use report (LAND_USE_URL).
 PROXY_PATH = "/ssrs.xml"
 HISTORIC_PROXY_PATH = "/historic.xml"
+LAND_USE_PROXY_PATH = "/landuse.xml"
 
 # Each report endpoint and the NAME of the function that fetches it. The name
 # is looked up when a request arrives (not bound here), so a test that
@@ -149,6 +162,7 @@ HISTORIC_PROXY_PATH = "/historic.xml"
 REPORT_ENDPOINTS = {
     PROXY_PATH: "fetch_ssrs_xml",
     HISTORIC_PROXY_PATH: "fetch_historic_xml",
+    LAND_USE_PROXY_PATH: "fetch_land_use_xml",
 }
 
 # Short server-side cache for the SSRS response. When several staff click
@@ -344,10 +358,10 @@ def _hint_for_code(code, url=None):
         return ("\n\nYour account does not have permission to read this report.\n"
                 "Ask the report administrator for access.")
     if code == 404:
-        return ("\n\nThe report has moved or been renamed. SSRS_URL (or "
-                "HISTORIC_URL) near the top of serve_dashboard.py needs "
-                "updating (and REPORT_XML_URL / HISTORIC_XML_URL in the "
-                "dashboard HTML to match).")
+        return ("\n\nThe report has moved, been renamed or is not published "
+                "yet. SSRS_URL (or HISTORIC_URL / LAND_USE_URL) near the top "
+                "of serve_dashboard.py needs updating (and REPORT_XML_URL / "
+                "HISTORIC_XML_URL / LAND_USE_XML_URL in the dashboard to match).")
     if code == 500:
         return ("\n\nThe report server hit an internal error. Open the URL in a "
                 "browser to see the underlying message.")
@@ -617,6 +631,8 @@ _cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECON
 # never holds the other back.
 _historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
                              PROXY_WAIT_SECONDS, url=HISTORIC_URL)
+_land_use_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
+                             PROXY_WAIT_SECONDS, url=LAND_USE_URL)
 
 
 def fetch_ssrs_xml():
@@ -631,6 +647,14 @@ def fetch_historic_xml():
     """Return the Historic report's XML bytes. Raise SSRSError on failure."""
     data, from_cache = _historic_cache.get()
     log.info("SSRS historic fetch -> %d bytes (%s)",
+             len(data), "cache" if from_cache else "live")
+    return data
+
+
+def fetch_land_use_xml():
+    """Return the Land Use report's XML bytes. Raise SSRSError on failure."""
+    data, from_cache = _land_use_cache.get()
+    log.info("SSRS land use fetch -> %d bytes (%s)",
              len(data), "cache" if from_cache else "live")
     return data
 
@@ -899,6 +923,11 @@ def _diagnostic_powershell():
 _MAIN_REPORT_ROOTS = ("{Permit_Active_Workflow}Report",)
 _HISTORIC_REPORT_ROOTS = ("{ActiveLandmarkHistoricReviewPermits}Report",
                           "{Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits}Report")
+# SSRS names the XML after the published report; a name with spaces is
+# encoded (_x0020_), so both spellings are accepted.
+_LAND_USE_REPORT_ROOTS = ("{Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks}Report",
+                          "{LandUseActiveWorkflowTasks}Report",
+                          "{Land_Use_Active_Workflow_Tasks}Report")
 
 
 def _diagnostic_report(fetch, roots, label):
@@ -942,6 +971,12 @@ def _diagnostic_historic():
                               "Historic report")
 
 
+def _diagnostic_land_use():
+    """The Land Use report (only the Land Use Review section depends on it)."""
+    return _diagnostic_report(lambda: _run_powershell_fetch(LAND_USE_URL), _LAND_USE_REPORT_ROOTS,
+                              "Land Use report")
+
+
 def collect_diagnostics(skip_ssrs=False):
     """Build an allowlisted report without env, paths, bodies or raw errors.
 
@@ -976,11 +1011,14 @@ def collect_diagnostics(skip_ssrs=False):
     if skip_ssrs or not windows or not powershell:
         add("ssrs", "skipped", "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access.")
         add("ssrs_historic", "skipped", "The Historic report was not checked, for the same reason.")
+        add("ssrs_land_use", "skipped", "The Land Use report was not checked, for the same reason.")
     else:
         status, message = _diagnostic_ssrs()
         add("ssrs", status, message)
         status, message = _diagnostic_historic()
         add("ssrs_historic", status, message)
+        status, message = _diagnostic_land_use()
+        add("ssrs_land_use", status, message)
     statuses = {item["status"] for item in checks}
     result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
     return {"schema_version": 1, "dashboard_version": VERSION,

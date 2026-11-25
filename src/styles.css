@@ -119,6 +119,29 @@
   }
   .hdr-btn:disabled { opacity:.6; cursor:default; }
   .theme-toggle { font-size:18px; padding:6px 10px; display:inline-flex; align-items:center; justify-content:center; min-height:32px; }
+  /* Section switch in the header: Building Code Review | Land Use Review. */
+  .section-switch { display:inline-flex; margin:10px 0 4px; border:1px solid rgba(255,255,255,.3);
+    border-radius:var(--radius-sm); overflow:hidden; max-width:100%; }
+  .section-opt { position:relative; display:inline-flex; }
+  .section-opt input { position:absolute; opacity:0; width:0; height:0; }
+  .section-opt span { padding:7px 14px; font-size:14px; font-weight:600; cursor:pointer; min-height:36px;
+    display:inline-flex; align-items:center; color:rgba(255,255,255,.85); white-space:nowrap; }
+  .section-opt + .section-opt span { border-left:1px solid rgba(255,255,255,.3); }
+  .section-opt input:checked + span { background:#fff; color:#0a1628; }
+  .section-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
+  .section-opt span:hover { background:rgba(255,255,255,.14); }
+  .section-opt input:checked + span:hover { background:#fff; }
+  .section-opt.src-warn span::after { content:" \26a0"; }
+  @media (max-width:640px) {
+    /* Two equal halves that wrap their words, never wider than the phone. */
+    .section-switch { display:flex; width:100%; }
+    .section-opt { flex:1 1 0; min-width:0; }
+    .section-opt span { width:100%; justify-content:center; text-align:center; white-space:normal;
+      font-size:13px; padding:6px 8px; line-height:1.2; }
+  }
+  /* Land Use tasks: each row says its own status date and department. */
+  .track.t-lu .trk-date { display:inline; }
+  .kv-dept { color:var(--muted); }
   /* Compact / Comfortable switch in the header. */
   .density {
     display:inline-flex; border:1px solid rgba(255,255,255,.25);

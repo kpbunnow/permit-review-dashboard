@@ -73,6 +73,7 @@ function metricsHtml(m, activeTrack){
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
+  var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
   var doneLabel = trackName + " Review Done";
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
@@ -94,8 +95,8 @@ function metricsHtml(m, activeTrack){
     (m.done
       ? '<div class="m-tile m-done"><span class="m-n">' + m.done + '</span>' +
         '<span class="m-l">' + esc(doneLabel) + '</span></div>' : '') +
-    '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
-      '<span class="m-l">ready to issue</span></div>' +
+    (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
+      '<span class="m-l">ready to issue</span></div>' : '') +
   '</div>');
 
   // --- Who is working on what -----------------------------------------
@@ -112,7 +113,7 @@ function metricsHtml(m, activeTrack){
       '<th class="m-num">Overdue</th>' +
       '<th class="m-num">Revisions needed</th>' +
       '<th class="m-num">' + esc(doneLabel) + '</th>' +
-      '<th class="m-num">Ready to issue</th></tr></thead><tbody>');
+      (pickup ? '<th class="m-num">Ready to issue</th>' : '') + '</tr></thead><tbody>');
     revs.forEach(function(name){
       var d = m.byReviewer[name];
       // Every count is a button: clicking it lists exactly those permits
@@ -130,7 +131,7 @@ function metricsHtml(m, activeTrack){
         cell(d.red, "red", " m-flag") +
         cell(d.applicant, "applicant") +
         cell(d.done, "done") +
-        cell(d.pickup, "pickup") +
+        (pickup ? cell(d.pickup, "pickup") : '') +
       '</tr>');
     });
     bits.push('</tbody></table>');
