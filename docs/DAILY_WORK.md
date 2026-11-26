@@ -112,3 +112,37 @@ drafts. Backups are manual, not synchronized or encrypted by the dashboard.
 
 For live validation use [STAFF_PILOT.md](STAFF_PILOT.md). Its status remains
 prepared until staff run and record actual city-machine sessions.
+
+
+## Assignment and data checks (5.53)
+
+In **My work & team → My work → Data checks**, review evidence gaps across
+all loaded staff and review types, regardless of your selected name. The queue
+button counts records; the queue separately counts individual checks. Search
+record/address, task, staff or evidence text, or choose a check type. Open the
+record to verify source facts and use the existing Accela action.
+
+- Reviewer / assignment: actionable work has no reported reviewer. Older
+  report reviewer fields may not expose current assignments; verify rather
+  than assuming nobody is assigned. A Land Use previous actor never counts
+  as an assignee. Applicant-waiting and completed work do not generate this
+  assignment check.
+- Missing dates: an open task lacks the status date used for its stage clock,
+  or the required intake/open-date clock cannot start. Initial intake-based
+  tasks need no separate status date. A missing intake clock is counted once
+  per record. Missing/unparseable values are evidence gaps, not proof of lateness.
+- Status: missing or unrecognized open-task status needs source/mapping review.
+  Common Land Use work statuses are explicitly recognized alongside its
+  provisional regex rules; this check does not reclassify tasks.
+- Completion flags: Land Use activity/completion fields are missing/invalid,
+  or explicit completion differs from status wording. An approved unfinished
+  task can legitimately await advancement; the check requests verification.
+  Active plus complete alone is not treated as a contradiction. Missing LM
+  child completion is checked even for inactive readiness-only evidence.
+
+Every finding includes source freshness and a suggested verification step.
+Closed Land Use records and normal finished/inactive historical work are
+excluded. Sign/Zoning tasks are counted once. Checks are calculated from
+loaded reports; unavailable reports and rows the report omits cannot be
+assessed. The Land Use 30-day test window remains. There is no source write,
+automatic correction, dismissal or shared notification.

@@ -53,6 +53,18 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    await scenario("data checks cover report gaps, filter evidence and open affected records", async p=>{
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks"><Details RecordId="LNDUSE-2026-77771" Task="Agency Review" TaskStatus="Approved" AssignedTo="" IsActive="Y" IsComplete="N"/><Details RecordId="LNDUSE-2026-77772" Task="Other Review" TaskStatus="Strange Status" AssignedTo="Other Planner" IsActive="Y"/></Report>'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
+      await p.locator('[data-work-bucket=quality]').click();assert.match(await p.locator('#workBody').innerText(),/independent of your selected name/);
+      assert.match(await p.locator('#workBody').innerText(),/77771/);assert.match(await p.locator('#workBody').innerText(),/77772/);
+      await p.locator('#workQualityType').selectOption('flags');assert.match(await p.locator('#workBody').innerText(),/completion flag N/);
+      await p.locator('#workBody [data-work-record="LNDUSE-2026-77771"] [data-work-act=details]').click();assert.match(await p.locator('#drawerTitle').innerText(),/77771/);await p.locator('#drawerClose').click();
+      await p.locator('#workQualityType').selectOption('status');assert.match(await p.locator('#workBody').innerText(),/Strange Status/);
+      await p.locator('#workSearch').fill('no matching issue');assert.match(await p.locator('#workBody').innerText(),/No matching checks/);
+      await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    });
+
     await scenario("workload counts drill into exact tasks, compact rows and record return", async p=>{
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
       assert.match(await p.locator('#workFreshness').innerText(),/incomplete/);
