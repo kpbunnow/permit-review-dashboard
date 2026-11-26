@@ -42,6 +42,9 @@ function drawerTaskHtml(task){
       '<dt>Status</dt><dd>' + esc(((REVIEW_TRACKS[task.track] || {}).taskList ? clean(task.status) : statusDisplay(task.status)) ||
         (REVIEW_TRACKS[task.track] || {}).emptyStatus || "Application In Line") + '</dd>' +
       '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
+      (task.actionBy && task.actionBy !== task.rev ? '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>' : '') +
+      (task.track === "lu" ? '<dt>Task active</dt><dd>' + (task.activityKnown ? (task.active ? "Yes" : "No") : "Not reported") +
+        '</dd><dt>Task complete</dt><dd>' + (task.completionKnown ? (task.complete ? "Yes" : "No") : "Not reported") + '</dd>' : '') +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
@@ -80,7 +83,7 @@ function drawerHtml(p, rt){
     ['District or landmark', groups.join(", ")]
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    '<div class="dr-top">' +
+    landUseReadyHtml(p, true) + '<div class="dr-top">' +
 
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +

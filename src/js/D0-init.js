@@ -90,6 +90,13 @@ function init(){
   });
 
   document.getElementById("queuePreset").addEventListener("change", apply);
+  document.getElementById("landTaskType").addEventListener("change", apply);
+  document.getElementById("showLandReady").addEventListener("click", function(){
+    removeFilter(null);
+    document.getElementById("queuePreset").value = "ready";
+    apply();
+    document.getElementById("queuePreset").focus();
+  });
   document.getElementById("myReviewer").addEventListener("change", function(){
     try { localStorage.setItem("permit-dash-my-reviewer", this.value); } catch (e) {}
     apply();
@@ -98,6 +105,7 @@ function init(){
   document.getElementById("clear").addEventListener("click", function(){
     document.getElementById("q").value = "";
     document.getElementById("queuePreset").value = "all";
+    document.getElementById("landTaskType").value = "";
     _viewFilters = {};
     // Deselect every chip: with none selected the category filter is off
     // and all records show, which is where the dashboard starts.
@@ -503,7 +511,7 @@ function startDayRefresh(){
   // "Not refreshed recently" depends on the clock, not on a load, so the
   // badges are re-read every minute and when the window comes back.
   function freshness(){
-    if (_lastGoodData) renderReportStatus(reviewTypeDef(reviewType()).report || "main");
+    if (_lastGoodData) { renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); }
   }
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
   setInterval(freshness, 60000);

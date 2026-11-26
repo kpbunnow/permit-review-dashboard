@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.49"
+VERSION = "5.50"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -149,11 +149,13 @@ LAND_USE_SQL_SERVER = "sqlelam"
 LAND_USE_SQL_DATABASE = "AccelaReporting"
 LAND_USE_SQL_TIMEOUT = 120
 
-# The report's query, copied from the Land Use Active Workflow Tasks .rdl
+# Based on the report's query from the Land Use Active Workflow Tasks .rdl
 # (dataset ActiveTasks, 2026-11-25). It lives HERE, not read from the .rdl on
 # the shared drive, so that nobody can change what every computer runs against
 # the database by editing a file. Change it together with the report. The
-# column aliases are what the dashboard reads (56-land-use.js).
+# column aliases are what the dashboard reads (56-land-use.js). For strict
+# readiness it also includes inactive unfinished children of an active LM
+# Agency Verification parent; mirror that coverage when publishing SSRS.
 LAND_USE_SQL = r"""
 SELECT
     wf.RECORD_ID                        AS RecordId,
@@ -237,7 +239,8 @@ WHERE (   wf.RECORD_ID LIKE 'LNDUSE%'
         wf.TASK_IS_ACTIVE = 'Y'
         OR (
               wf.[PARENT_TASK#] = 'LM Agency Verification'
-          AND (wf.TASK_IS_ACTIVE = 'Y' OR wf.TASK_IS_COMPLETE = 'Y')
+          -- Include every reported child, even inactive/unfinished ones:
+          -- omitting them could incorrectly imply all agency work is complete.
           AND EXISTS (
                 SELECT 1
                 FROM dbo.PL_LAND_WORKFLOW AS p

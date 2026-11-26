@@ -50,11 +50,19 @@ var LU_RULE_CATEGORIES = {
 function landUseCategory(t){
   var status = collapse(t.status);
   if (t.complete) return [CAT_REV_DONE, SUB_APPROVED];
+  // Inactive unfinished children are retained as readiness evidence, not
+  // presented as current assigned workload.
+  if (t.activityKnown && !t.active) return [null, null];
   if (STATUS_INACTIVE[status]) return [null, null];
   if (!status) return t.reviewer ? [CAT_NEEDS_REV, SUB_UNDER] : [CAT_IN_LINE, null];
   var rules = CONFIG.LAND_USE.STATUS_RULES || [];
   for (var i = 0; i < rules.length; i++) {
-    if (rules[i].match.test(status)) return LU_RULE_CATEGORIES[rules[i].cat](rules[i].sub);
+    if (rules[i].match.test(status)) {
+      // Explicit workflow flags beat an approved-looking status: an active
+      // Approved task can still need its assignee to finish/advance it.
+      if (rules[i].cat === "done" && t.completionKnown && !t.complete) return [CAT_NEEDS_REV, SUB_UNDER];
+      return LU_RULE_CATEGORIES[rules[i].cat](rules[i].sub);
+    }
   }
   return [CAT_NEEDS_REV, SUB_UNDER];
 }
@@ -151,10 +159,13 @@ function mergeLandUseRow(p, row){
   var t = { id: "", parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
     complete: luVal(row, "IsComplete").toUpperCase() === "Y",
-    // Who has the task: the person it is assigned to; until it is assigned,
-    // the last person who acted on it.
-    reviewer: reviewerName(luVal(row, "AssignedTo") || luVal(row, "ActionBy")),
-    dept: luVal(row, "AssignedDept") || luVal(row, "ActionByDept"),
+    completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
+    active: luVal(row, "IsActive").toUpperCase() === "Y",
+    activityKnown: /^(Y|N)$/.test(luVal(row, "IsActive").toUpperCase()),
+    // An earlier actor is history, never proof of a current assignment.
+    reviewer: reviewerName(luVal(row, "AssignedTo")),
+    dept: luVal(row, "AssignedDept"),
+    actionBy: reviewerName(luVal(row, "ActionBy")), actionDept: luVal(row, "ActionByDept"),
     date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
   // One entry per task: a repeated row (the report joins can duplicate one)
   // keeps the later status date.
@@ -172,4 +183,92 @@ function mergeLandUseRow(p, row){
   }
   t.id = "lu" + p.lu_tasks.length;
   p.lu_tasks.push(t);
+}
+
+// Open-task filters require explicit workflow flags, rather than guessing
+// from a status label (an Approved task can still be active awaiting advance).
+function landUseTaskOpen(task){
+  return task.active === true && task.completionKnown === true && task.complete === false;
+}
+
+function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
+
+// Read-only readiness assessment of the reported snapshot. Missing flags,
+// missing children and approved-looking status text never prove completion.
+function landUseReadiness(p){
+  var name = collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
+  var tasks = p.lu_tasks || [];
+  var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
+  var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
+  var completed = children.filter(function(t){ return t.completionKnown === true && t.complete === true; }).length;
+  return {ready: landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
+    parentId: parent ? parent.id : "", total: children.length, completed: completed};
+}
+
+function landUseReadyHtml(p, detail){
+  var result = landUseReadiness(p);
+  if (!result.ready) {
+    if (!detail || !result.parentId || !result.total) return "";
+    var inactive = (p.lu_tasks || []).filter(function(t){
+      return collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) &&
+        t.activityKnown && !t.active && !t.complete;
+    }).map(function(t){ return t.task; });
+    return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
+      result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
+      (inactive.length ? ' Inactive unfinished subtasks: ' + esc(inactive.join(", ")) + '.' : '') + '</p></div>';
+  }
+  var text = "LM Agency Verification ready to advance";
+  var why = "All " + result.total + " reported subtasks are explicitly complete and the parent task is active. " +
+    "Verify the current workflow before advancing in Accela.";
+  return detail ? '<div class="land-ready-detail"><strong>' + esc(text) + '</strong><p>' + esc(why) + '</p></div>'
+    : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready to advance</span>';
+}
+
+// Visible even when list filters exclude a ready record; the section count
+// also makes readiness discoverable while staff are in Building Code Review.
+function renderLandUseAdvanceAlert(){
+  var ready = 0;
+  (STATE.landReadiness || new Map()).forEach(function(r){ if (r.ready) ready++; });
+  var meta = (STATE.reports || {}).landuse;
+  var current = !!meta && freshnessState(meta, new Date()) === "current";
+  var section = document.querySelector('#sectionSwitch input[value="lu"]');
+  if (section) {
+    var pill = section.parentNode.querySelector(".land-ready-count");
+    if (!pill) { pill = document.createElement("small"); pill.className = "land-ready-count"; section.parentNode.querySelector("span").appendChild(pill); }
+    pill.classList.toggle("hidden", ready === 0);
+    pill.textContent = ready + (current ? " ready" : " ready*");
+    pill.setAttribute("aria-label", ready + (current ? " records ready to advance" : " records ready in the loaded copy; verify current workflow"));
+    pill.title = "LM Agency Verification: all reported subtasks complete, parent active. Check report freshness.";
+  }
+  var banner = document.getElementById("landAdvanceAlert");
+  banner.classList.toggle("hidden", ready === 0 || reviewType() !== "lu");
+  banner.classList.toggle("is-cached", !current);
+  document.getElementById("landAdvanceTitle").textContent = ready + (ready === 1 ? " record" : " records") +
+    (current ? " ready to advance" : " ready in the loaded copy");
+  document.getElementById("landAdvanceText").textContent = "LM Agency Verification is active and every reported subtask is explicitly complete. " +
+    (current ? "Review the current workflow before advancing." : "Data may be out of date; refresh or verify the current workflow before advancing.");
+}
+
+function buildLandTaskOptions(){
+  var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
+  STATE.permits.forEach(function(p){
+    var seen = Object.create(null);
+    reviewTasks(p, "lu").forEach(function(t){
+      if (!t.taskType) return;
+      if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
+      if (landUseRecordOpen(p) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
+    });
+  });
+  select.innerHTML = '<option value="">Any task type</option>' + Object.keys(counts).sort().map(function(name){
+    return '<option value="' + esc(name) + '">' + esc(name) + ' (' + counts[name] + ' open)</option>';
+  }).join("");
+  restoreLandTaskType(selected);
+}
+
+function restoreLandTaskType(value){
+  var select = document.getElementById("landTaskType");
+  if (value && !Array.prototype.some.call(select.options, function(opt){ return opt.value === value; })) {
+    var opt = document.createElement("option"); opt.value = value; opt.textContent = value + " (no open tasks)"; select.appendChild(opt);
+  }
+  select.value = value || "";
 }

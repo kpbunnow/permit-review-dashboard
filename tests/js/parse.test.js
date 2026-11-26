@@ -620,3 +620,47 @@ test("land use: same-day duplicate tasks keep the latest full timestamp in eithe
   const permits=new Map();D.mergeLandUseRows(permits,[invalid,later]);
   assert.equal(permits.get(base.RecordId).lu_tasks[0].reviewer,"Later Reviewer");
 });
+
+
+test("Land Use readiness requires an active unfinished parent and explicit completion of every reported subtask",()=>{
+  const base={RecordId:"LNDUSE-2026-77770",RecordOpenDate:"2026-11-01",RecordStatus:"In Review"};
+  const parent={...base,Task:"LM Agency Verification",IsActive:"Y",IsComplete:"N",AssignedTo:"Parent Planner"};
+  const child={...base,ParentTask:"LM Agency Verification",Task:"Traffic Engineering",IsActive:"N",IsComplete:"Y",TaskStatus:"Approved"};
+  function evaluate(rows){const permits=new Map();D.mergeLandUseRows(permits,rows);return D.landUseReadiness(permits.get(base.RecordId));}
+  assert.equal(evaluate([parent,child]).ready,true);
+  for(const rows of [[parent],[child],[{...parent,IsActive:"N"},child],[{...parent,IsComplete:"Y"},child],[{...parent,IsComplete:""},child],[parent,{...child,IsComplete:"N"}],[parent,{...child,IsComplete:""}],[parent,child,{...child,Task:"Fire Department",IsComplete:"N"}],[{...parent,RecordStatus:"Closed"},{...child,RecordStatus:"Closed"}]]){
+    assert.equal(evaluate(rows).ready,false,JSON.stringify(rows));
+  }
+  assert.equal(evaluate([parent,child,child]).total,1);
+  const reopened={...child,IsActive:"Y",IsComplete:"N",DateStatus:"2026-11-25T15:00:00"};
+  const earlier={...child,DateStatus:"2026-11-25T09:00:00"};
+  for(const rows of [[parent,earlier,reopened],[parent,reopened,earlier]]) assert.equal(evaluate(rows).ready,false);
+  assert.equal(evaluate([parent,{...child,IsActive:"N",IsComplete:"N"}]).ready,false);
+});
+
+test("Land Use assignment filters never use the previous actor as the assignee",()=>{
+  const permits=new Map();D.mergeLandUseRows(permits,[{RecordId:"LNDUSE-2026-77771",Task:"Planning Review",TaskStatus:"In Review",IsActive:"Y",IsComplete:"N",AssignedTo:"",ActionBy:"Previous Actor",ActionByDept:"Historic Department"}]);
+  const p=permits.get("LNDUSE-2026-77771"),t=D.reviewTasks(p,"lu")[0];
+  assert.equal(t.rev,"");assert.equal(t.dept,"");assert.equal(t.actionBy,"Previous Actor");
+  assert.equal(D.landUseTaskOpen(t),true);
+  assert.match(D.drawerHtml(p,"lu"),/Last action by[\s\S]*Previous Actor/);
+  assert.equal(D.landUseTaskOpen({...t,complete:true}),false);
+  assert.equal(D.landUseTaskOpen({...t,active:false}),false);
+  assert.equal(D.landUseTaskOpen({...t,completionKnown:false}),false);
+});
+
+test("explicit unfinished workflow flags beat an approved-looking Land Use status",()=>{
+  assert.equal(D.landUseCategory({status:"Approved",completionKnown:true,complete:false})[0],"Needs Review");
+  assert.equal(D.landUseCategory({status:"Approved",completionKnown:true,complete:true})[0],"Approved – Awaiting Other Review");
+});
+
+test("inactive unfinished agency children block readiness without becoming current workload",()=>{
+  const permits=new Map();D.mergeLandUseRows(permits,[
+    {RecordId:"LNDUSE-2026-77772",Task:"LM Agency Verification",IsActive:"Y",IsComplete:"N"},
+    {RecordId:"LNDUSE-2026-77772",Task:"Traffic Engineering",ParentTask:"LM Agency Verification",IsActive:"N",IsComplete:"N",TaskStatus:"Not Started"}
+  ]);
+  const p=permits.get("LNDUSE-2026-77772");
+  assert.equal(D.reviewTasks(p,"lu").length,1);
+  assert.equal(D.landUseReadiness(p).ready,false);
+  assert.match(D.drawerHtml(p,"lu"),/Inactive unfinished subtasks: Traffic Engineering/);
+});

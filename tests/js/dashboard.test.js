@@ -254,7 +254,7 @@ test("every email template stays under a safe link length (both delivery modes)"
 test('saved filters reject invalid review types and normalize untrusted arrays', () => {
   for (const value of [null, 7, [], 'plan', {rt: '\"'}, {rt: 'unknown'}]) assert.equal(D.normalizeSavedFilters(value), null);
   const normalized = D.normalizeSavedFilters({rt:'zon',cats:{indexOf:1},needSubs:2,revs:['Pat',null,'Pat',5,'Alex']});
-  assert.deepEqual(JSON.parse(JSON.stringify(normalized)), {rt:'zon',cats:[],needSubs:[],revs:['Alex','Pat'],groups:[],preset:'all'});
+  assert.deepEqual(JSON.parse(JSON.stringify(normalized)), {rt:'zon',cats:[],needSubs:[],revs:['Alex','Pat'],groups:[],taskType:'',preset:'all'});
   assert.equal(D.sameFilters({rt:'plan',revs:['B','A']}, {rt:'plan',cats:[],revs:['A','B'],needSubs:[]}), true);
 });
 
@@ -405,4 +405,11 @@ test("data notes: a short summary, with the permit numbers only in the full note
   assert.equal(n.items.length, 4);
   assert.match(n.items[1], /1 permit with an unrecognized status \(Other\) \(X-1\)/);
   assert.match(n.items[2], /2 inactive-only permits excluded from active views \(X-2, X-3\)/);
+});
+
+test("Land Use task and ready filters normalize without changing other views",()=>{
+  assert.equal(D.normalizeSavedFilters({rt:'lu',taskType:'Planning Review',preset:'ready'}).taskType,'Planning Review');
+  assert.equal(D.normalizeSavedFilters({rt:'lu',preset:'ready'}).preset,'ready');
+  assert.equal(D.normalizeSavedFilters({rt:'plan',taskType:'Planning Review',preset:'ready'}).taskType,'');
+  assert.equal(D.normalizeSavedFilters({rt:'plan',preset:'ready'}).preset,'all');
 });

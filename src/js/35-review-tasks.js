@@ -26,7 +26,9 @@ function reviewTasks(p, track){
       if (tr[0] === null) return null;
       return { id: t.id, v: t.id, track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
-        comments: t.comments || "", dept: t.dept || "",
+        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "",
+        active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
+        actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: taskAge(t.status, t.date || null, p.intake_date) };
     }).filter(function(t){ return t !== null; });
   }
