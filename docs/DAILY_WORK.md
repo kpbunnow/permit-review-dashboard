@@ -82,3 +82,33 @@ confirm the qualified disappearance text; check phone and dark theme layouts.
 Live city-machine verification of report semantics remains required before
 staff deployment. This release adds no shared writes, workflow writes, new
 runtime dependencies or service accounts.
+
+## Navigation and portability (5.52)
+
+My work, Changes and Team workload are separate keyboard-accessible tabs.
+Use Reading cards for notes/team context or Compact rows to scan records.
+Your display choice is remembered. Workload record/action/waiting/warning
+counts open the exact matching tasks, clearing the work search; clear the
+drill-down to return to all reported work. Change entries open the record
+when it is still loaded. Closing details restores work-list focus/position.
+
+The due shortcut includes reminders through today, even for tracked records
+outside the reports. Combined counts are explicitly qualified when any source
+is unavailable, refreshing, stale or downloaded. The Land Use test window is
+unchanged. Copy coordination summary includes loaded report status, reported
+reviewers, open tasks and handoff evidence, but excludes personal notes,
+reminders, work-in-progress flags and observation acknowledgments. Copying
+does not send anything to another person.
+
+Export personal backup downloads a plain JSON file containing saved tracking
+and your selected name. It excludes report snapshots/history and unsaved drafts.
+Store backups only in an approved location. Restore validates the entire file
+before offering a review. By default existing records win on conflicts;
+select replacement explicitly to overwrite those records. New records merge
+in, existing unrelated records remain. Storage failures retain current tracking
+and report that restore failed. Unsaved in-window drafts remain separate and
+can override the visible form until saved; reload only after saving needed
+drafts. Backups are manual, not synchronized or encrypted by the dashboard.
+
+For live validation use [STAFF_PILOT.md](STAFF_PILOT.md). Its status remains
+prepared until staff run and record actual city-machine sessions.

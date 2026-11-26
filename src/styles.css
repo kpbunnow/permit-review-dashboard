@@ -1272,3 +1272,10 @@
 .work-controls input { min-width: 240px; }
 .work-center :focus-visible, .work-context :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 @media (max-width: 600px) { .work-controls label { width: 100%; } .work-controls input { min-width: 0; } .work-center button { min-height: 44px; } }
+.work-compact { display:grid; grid-template-columns:minmax(150px,1fr) minmax(250px,3fr) minmax(120px,1fr); gap:16px; align-items:center; }
+.work-compact p { margin:5px 0; }
+#workFreshness[data-incomplete="true"] { border-left:3px solid var(--warn-bd); padding-left:10px; }
+#workImportPreview { border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; }
+#workTabs [aria-selected="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent-text); font-weight:700; }
+#workDue { font-weight:600; }
+@media (max-width:700px) { .work-compact { grid-template-columns:1fr; gap:8px; } #workImport { max-width:100%; box-sizing:border-box; } }

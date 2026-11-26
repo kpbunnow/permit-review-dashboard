@@ -4,7 +4,7 @@
 // ============================================================================
 
 var CONFIG = {
-  WORK: {PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
+  WORK: {BACKUP_BYTES: 12000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
   // then SQL while unpublished. Keep 10 seconds for local response handling.

@@ -63,3 +63,26 @@ test('malformed saved history entries are discarded',()=>{
  const saved={version:1,sources:{main:{at:'2026-11-26',items:{broken:null}}}};
  const d=load({localStorage:{getItem(){return JSON.stringify(saved);}}});d.workLoad();assert.equal(Object.keys(d.WORK.sources.main.items).length,0);
 });
+test('backups validate all records before merging and protect existing conflicts',()=>{
+ const d=load(),p={watch:true,doing:false,note:'Personal',followup:'2026-12-01'};
+ const backup={format:'permit-dashboard-personal',version:1,personal:{TEST:p}};
+ assert.equal(d.validateWorkBackup(backup).personal.TEST.note,'Personal');
+ assert.throws(()=>d.validateWorkBackup({...backup,personal:{TEST:{...p,followup:'2026-02-30'}}}));
+ assert.throws(()=>d.validateWorkBackup({...backup,version:2}));
+ assert.equal(d.mergeWorkBackup({TEST:{...p,note:'Current'}},backup.personal,false).TEST.note,'Current');
+ assert.equal(d.mergeWorkBackup({TEST:{...p,note:'Current'}},backup.personal,true).TEST.note,'Personal');
+ d.WORK.sources={secret:'not exported'};d.WORK.events=[{secret:'not exported'}];
+ assert.equal(d.workBackup().sources,undefined);assert.equal(d.workBackup().events,undefined);
+});
+test('workload drilldowns match staff, task type and the same actionable task',()=>{
+ const d=load(),t=task({taskType:'Fire',rev:'Alex'}),drill={staff:'Alex',type:'Fire',kind:'action'};
+ assert.equal(d.workDrillTask(t,drill),true);assert.equal(d.workDrillTask({...t,rev:'Sam'},drill),false);
+ assert.equal(d.workDrillTask({...t,taskType:'Planning'},drill),false);
+ assert.equal(d.workDrillTask({...t,cat:'Revisions Needed'},drill),false);
+ assert.equal(d.workDrillTask({...t,cat:'Revisions Needed'},{...drill,kind:'waiting'}),true);
+});
+test('coordination summaries contain report facts and coverage but exclude private tracking',()=>{
+ const d=load();d.STATE.reports={};d.WORK.personal.TEST={note:'PRIVATE',doing:true,followup:'2026-12-01'};
+ const text=d.workCoordinationSummary({record_id:'TEST',has_plan:true,plan_status:'Assigned for Review',plan_reviewer:'Alex'});
+ assert.match(text,/Alex/);assert.match(text,/30-day/);assert.match(text,/incomplete/);assert.doesNotMatch(text,/PRIVATE|2026-12-01/);
+});

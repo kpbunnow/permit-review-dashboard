@@ -53,6 +53,34 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    await scenario("workload counts drill into exact tasks, compact rows and record return", async p=>{
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
+      assert.match(await p.locator('#workFreshness').innerText(),/incomplete/);
+      await p.locator('#workTabTeam').click();const row=p.locator('[data-work-staff="Pat Reviewer"]').first();
+      await row.locator('[data-work-count=action]').click();
+      assert.equal(await p.locator('#workBody [data-work-record]').count(),1);
+      assert.match(await p.locator('#workBody').innerText(),/Pat Reviewer/);
+      await p.locator('#workLayout').selectOption('table');assert.equal(await p.locator('.work-compact').count(),1);
+      await p.locator('#workBody [data-work-act=details]').click();await p.locator('#drawerClose').click();
+      assert.equal(await p.locator('#workBody [data-work-act=details]').evaluate(el=>el===document.activeElement),true);
+      await p.locator('#workTabChanges').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.locator('#workTabTeam').getAttribute('aria-selected'),'true');
+      await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    });
+    await scenario("personal backup restore is reviewed, preserves conflicts and surfaces due reminders", async p=>{
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
+      const backup={format:'permit-dashboard-personal',version:1,person:'Pat Reviewer',personal:{'TEST-2026-0002':{watch:true,doing:false,followup:'2020-01-01',note:'Private original'}}};
+      const upload=async value=>p.locator('#workImport').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+      await upload(backup);await p.locator('#workImportApply').click();assert.match(await p.locator('#workDue').innerText(),/1 personal follow-ups/);
+      await p.locator('#workDue button').click();assert.equal(await p.locator('#workBody [data-work-record]').count(),1);
+      backup.personal['TEST-2026-0002'].note='Replacement';await upload(backup);await p.locator('#workImportApply').click();
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).personal['TEST-2026-0002'].note),'Private original');
+      await upload(backup);await p.locator('#workImportReplace').check();await p.locator('#workImportApply').click();
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).personal['TEST-2026-0002'].note),'Replacement');
+      const downloadPromise=p.waitForEvent('download');await p.locator('#workExport').click();const download=await downloadPromise;
+      const exported=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert.equal(exported.personal['TEST-2026-0002'].note,'Replacement');assert.equal(exported.sources,undefined);
+      await upload({bad:true});await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('Invalid backup'));assert.equal(await p.locator('#workImportPreview').isVisible(),false);
+    });
+
     await scenario("daily work spans reports, persists personal tracking and exposes team workload", async p => {
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:fs.readFileSync(path.join(root,'tests/fixtures/land_use_report.xml'),'utf8')}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -83,7 +111,7 @@ async function main() {
       await p.locator('[data-work-act=details]').click();assert.match(await p.locator('#drawerBody').innerText(),/Next action and team/);await p.locator('#drawerClose').click();
       await p.locator('[data-work-bucket=team]').click();assert.match(await p.locator('#workBody').innerText(),/Staff workload by review task/);
       await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-      await p.locator('[data-work-bucket=followup]').click();assert.match(await p.locator('#workBody').innerText(),/2026-12-04/);
+      await p.locator('#workTabPersonal').click();await p.locator('[data-work-bucket=followup]').click();assert.match(await p.locator('#workBody').innerText(),/2026-12-04/);
     });
     await scenario("work changes ignore failed refreshes and qualify records that leave a report", async p => {
       let stage=0;
@@ -93,6 +121,7 @@ async function main() {
       await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=changes]').click();assert.match(await p.locator('#workBody').innerText(),/No observed changes/);
       stage=1;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#workBody').innerText(),/Sam Planner/);
+      await p.locator('#workBody [data-work-act=details]').click();assert.match(await p.locator('#drawerTitle').innerText(),/88777/);await p.locator('#drawerClose').click();
       await p.locator('[data-work-ack]').click();assert.match(await p.locator('#workBody').innerText(),/Acknowledged/);
       stage=3;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#workBody .work-record').count(),1);
       stage=2;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
