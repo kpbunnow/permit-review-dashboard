@@ -191,8 +191,19 @@
     <div class="work-controls"><label>Your name <select id="workPerson"></select></label><label>Search work <input id="workSearch" type="search" placeholder="Record, address, task or staff"></label></div>
     <p id="workSummary"></p><p id="workFreshness" class="work-coverage"></p>
     <p id="workStorage" role="alert"></p><p id="workMessage" role="status" aria-live="polite"></p>
+    <div id="workTabs" class="work-buckets" role="tablist" aria-label="Work areas">
+      <button id="workTabPersonal" role="tab" type="button" data-work-bucket="action" aria-controls="workPanel">My work</button>
+      <button id="workTabChanges" role="tab" type="button" data-work-bucket="changes" aria-controls="workPanel">Changes</button>
+      <button id="workTabTeam" role="tab" type="button" data-work-bucket="team" aria-controls="workPanel">Team workload</button>
+    </div>
+    <div id="workPanel" role="tabpanel" aria-labelledby="workTabPersonal">
+    <p id="workDue"></p>
+    <div class="work-controls"><label>Record display <select id="workLayout"><option value="cards">Reading cards</option><option value="table">Compact rows</option></select></label>
+    <button id="workExport" type="button">Export personal backup</button><label>Restore personal backup <input id="workImport" type="file" accept=".json,application/json"></label></div>
+    <div id="workImportPreview" class="hidden"><p id="workImportSummary"></p><label><input id="workImportReplace" type="checkbox">Replace saved tracking for conflicting records</label><button id="workImportApply" type="button">Apply reviewed backup</button><button id="workImportCancel" type="button">Cancel restore</button></div>
     <div id="workBuckets" class="work-buckets" role="group" aria-label="Work queues"></div>
     <div id="workBody"></div>
+    </div>
   </section>
   <div id="list" aria-label="Permit list"></div>
   <details id="supportDetails">

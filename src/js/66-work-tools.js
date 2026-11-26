@@ -1,0 +1,105 @@
+// Work navigation and portable personal tracking. Backups deliberately omit
+// report snapshots, observation history, drafts and shared workflow state.
+var WORK_IMPORT = null;
+var WORK_IMPORT_SEQUENCE = 0;
+function workCountButton(n, kind){
+  return '<button type="button" data-work-count="'+kind+'" aria-label="Show '+n+' '+(kind==="all"?"records":kind+" tasks")+'">'+n+'</button>';
+}
+function workDrillTask(t,d){
+  if(!workOpen(t) || (t.rev || "Unassigned / not reported")!==d.staff || (t.taskType || t.label)!==d.type) return false;
+  if(d.kind==="action") return workOwner(t)==="ours";
+  if(d.kind==="waiting") return workOwner(t)!=="ours";
+  if(d.kind==="warning") return workOwner(t)==="ours" && (taskColour(t)==="red" || taskColour(t)==="yellow");
+  return true;
+}
+function workDrillLabel(){
+  if(!WORK.drill) return "";
+  return '<p>Workload drill-down: '+esc(WORK.drill.staff)+' · '+esc(WORK.drill.type)+' · '+esc(WORK.drill.kind)+' tasks. Only matching tasks are shown below. <button type="button" data-work-act="clear-drill">Clear workload drill-down</button></p>';
+}
+function workCompactRow(g){
+  var tasks=WORK.drill?g.tasks.filter(function(t){return workDrillTask(t,WORK.drill);}):g.tasks;
+  return '<article class="work-record work-compact" data-work-record="'+esc(g.p.record_id)+'"><div><h3>'+esc(g.p.record_id)+'</h3><p>'+esc(g.p.address || "No address reported")+'</p></div><div><p>'+esc(workNext(g.p,tasks,WORK.person))+'</p><p>'+esc(tasks.map(function(t){return t.label+": "+(t.rev || "Unassigned / not reported")+" — "+(t.status || "Not reported");}).join("; "))+'</p></div><div><button type="button" data-work-act="details">Open record</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>';
+}
+function workCoverage(){
+  var incomplete=Object.keys(REPORT_SOURCES).some(function(id){return freshnessState((STATE.reports || {})[id],new Date())!=="current";});
+  return incomplete?"Combined workload is incomplete or may be out of date. Counts cover only loaded report copies.":"Counts cover the currently loaded reports, not necessarily all agency work.";
+}
+function renderWorkNavigation(){
+  var tab=WORK.bucket==="changes"?"Changes":WORK.bucket==="team"?"Team":"Personal";
+  document.querySelectorAll('#workTabs [role="tab"]').forEach(function(b){var on=b.id==="workTab"+tab;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;});
+  document.getElementById("workTabChanges").textContent="Changes ("+WORK.events.filter(function(e){return !e.seen;}).length+")";
+  document.getElementById("workPanel").setAttribute("aria-labelledby","workTab"+tab);
+  document.getElementById("workBuckets").classList.toggle("hidden",tab!=="Personal");
+  document.getElementById("workLayout").value=WORK.layout;
+  var due=Object.keys(WORK.personal).filter(function(id){return workDate(WORK.personal[id].followup) && WORK.personal[id].followup<=workDay(new Date());}).length;
+  document.getElementById("workDue").innerHTML='<button type="button" data-work-bucket="due">'+due+' personal follow-ups due through today</button> — includes tracked records outside loaded reports.';
+  document.getElementById("workFreshness").setAttribute("data-incomplete",String(workCoverage().indexOf("incomplete")>=0));
+}
+function workCoordinationSummary(p){
+  var tasks=workTasks(p);
+  return ["Record: "+p.record_id,"Address: "+(p.address || "Not reported"),"Coordination summary from loaded reports; verify current workflow.",workCoverage(),"Land Use: 30-day record-open-date test window."]
+    .concat(Object.keys(REPORT_SOURCES).map(function(id){var m=(STATE.reports || {})[id];return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState(m,new Date())].word+(m&&m.at?"; loaded "+m.at.toLocaleString():"");}))
+    .concat(tasks.map(function(t){return t.label+" | Staff / reported reviewer: "+(t.rev || "Not reported")+" | "+(t.status || "Status not reported")+" | "+(workOpen(t)?"Open":"Completed / not open");}))
+    .concat(workHandoffs(p,tasks).map(function(h){return "Handoff: "+h.type+" — "+h.reason+" Next owner: "+h.owner;}))
+    .concat(["Other open reviews may run in parallel; they are not necessarily blockers."]).join("\n");
+}
+function workBackup(){
+  return {format:"permit-dashboard-personal",version:1,exportedAt:new Date().toISOString(),person:WORK.person,personal:WORK.personal};
+}
+function validateWorkBackup(value){
+  if(!value || value.format!=="permit-dashboard-personal" || value.version!==1 || !value.personal || typeof value.personal!=="object" || Array.isArray(value.personal)) throw new Error("Choose a version 1 personal tracking backup exported by this dashboard.");
+  var ids=Object.keys(value.personal), personal=Object.create(null);
+  if(ids.length>CONFIG.WORK.MAX_PERSONAL) throw new Error("Backup exceeds the personal record limit.");
+  ids.forEach(function(id){
+    var p=value.personal[id];
+    if(!id || id.length>200 || !p || typeof p!=="object" || Array.isArray(p) || typeof p.watch!=="boolean" || typeof p.doing!=="boolean" || typeof p.note!=="string" || p.note.length>CONFIG.WORK.NOTE_LENGTH || typeof p.followup!=="string" || (p.followup && !workDate(p.followup))) throw new Error("Backup contains invalid personal tracking. No records were restored.");
+    personal[id]={watch:p.watch,doing:p.doing,note:p.note,followup:p.followup};
+  });
+  return {person:typeof value.person==="string"?value.person.slice(0,150):"",personal:personal};
+}
+function mergeWorkBackup(current,incoming,replace){
+  var merged=Object.create(null);
+  Object.keys(current).forEach(function(id){merged[id]=current[id];});
+  Object.keys(incoming).forEach(function(id){if(replace || !Object.prototype.hasOwnProperty.call(merged,id)) merged[id]=incoming[id];});
+  if(Object.keys(merged).length>CONFIG.WORK.MAX_PERSONAL) throw new Error("Combined tracking exceeds the personal record limit. No records were restored.");
+  return merged;
+}
+function wireWorkTools(){
+  document.getElementById("workTabs").addEventListener("keydown",function(ev){
+    var tabs=Array.from(this.querySelectorAll('[role="tab"]')),i=tabs.indexOf(ev.target);
+    if(i<0 || ["ArrowLeft","ArrowRight","Home","End"].indexOf(ev.key)<0) return;
+    ev.preventDefault();i=ev.key==="Home"?0:ev.key==="End"?tabs.length-1:(i+(ev.key==="ArrowRight"?1:tabs.length-1))%tabs.length;tabs[i].click();tabs[i].focus();
+  });
+  document.getElementById("workLayout").addEventListener("change",function(){WORK.layout=this.value;workSave();renderWorkCenter();});
+  document.getElementById("workExport").addEventListener("click",function(){
+    var blob=new Blob([JSON.stringify(workBackup(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="permit-personal-"+workDay(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+    document.getElementById("workMessage").textContent="Backup downloaded. It contains saved personal notes; store it in an approved location. Unsaved drafts and report history are excluded.";
+  });
+  document.getElementById("workImport").addEventListener("change",function(){
+    var input=this,file=input.files[0],sequence=++WORK_IMPORT_SEQUENCE;WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");
+    if(!file) return;
+    if(file.size>CONFIG.WORK.BACKUP_BYTES){document.getElementById("workMessage").textContent="Backup is too large. No tracking changed.";input.value="";return;}
+    file.text().then(function(text){
+      if(sequence!==WORK_IMPORT_SEQUENCE) return;
+      WORK_IMPORT=validateWorkBackup(JSON.parse(text));
+      var ids=Object.keys(WORK_IMPORT.personal),conflicts=ids.filter(function(id){return Object.prototype.hasOwnProperty.call(WORK.personal,id);}).length;
+      document.getElementById("workImportSummary").textContent="Review restore: "+ids.length+" records, including "+conflicts+" conflicts. Existing tracking is kept unless you select replacement. Report data, history, and acknowledgments will not change.";
+      document.getElementById("workImportReplace").checked=false;document.getElementById("workImportPreview").classList.remove("hidden");
+    }).catch(function(){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup. No personal tracking changed.";}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
+  });
+  document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");});
+  document.getElementById("workImportApply").addEventListener("click",function(){
+    if(!WORK_IMPORT) return;
+    try {
+      workCaptureDrafts();
+      var old=WORK.personal,person=WORK.person,merged=mergeWorkBackup(old,WORK_IMPORT.personal,document.getElementById("workImportReplace").checked);
+      WORK.personal=merged;if(!WORK.person) WORK.person=WORK_IMPORT.person;
+      if(!workSave()){WORK.personal=old;WORK.person=person;throw new Error("Restore could not be saved. Existing tracking retained.");}
+      WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");
+      // Preserve in-memory drafts, but don't let old form fields recapture saved
+      // values as new drafts after restoring an explicitly reviewed backup.
+      document.getElementById("workBody").innerHTML="";renderWorkCenter();document.getElementById("workMessage").textContent="Personal backup restored. Any unsaved drafts remain in this window.";
+    } catch(err){document.getElementById("workMessage").textContent=err.message;}
+  });
+}

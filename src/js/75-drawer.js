@@ -117,6 +117,7 @@ function openDrawer(recordId, trigger){
   if (!p) return;
   var drawer = document.getElementById("drawer");
   if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
+  _drawer.workReturn = trigger && trigger.closest("#workBody") ? {id:recordId,y:window.scrollY} : null;
   _drawer.id = recordId;
   // Remember where to come back to: the "Full details" button, found again by
   // permit number on close in case a refresh rebuilt the list meanwhile.
@@ -161,10 +162,13 @@ function closeDrawer(){
   syncDrawerInert();
   markDrawerRow(id, false);
   var target = _drawer.returnTo;
+  if ((!target || !target.isConnected) && _drawer.workReturn) target = document.querySelector('#workBody [data-work-record="' + cssEscape(id) + '"] [data-work-act="details"]');
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .drawer-btn');
   if (!target || target.getClientRects().length === 0) target = document.getElementById("q");
   _drawer.returnTo = null;
-  target.focus();
+  target.focus({preventScroll:!!_drawer.workReturn});
+  if (_drawer.workReturn) window.scrollTo(0,_drawer.workReturn.y);
+  _drawer.workReturn = null;
 }
 
 function markDrawerRow(id, open){

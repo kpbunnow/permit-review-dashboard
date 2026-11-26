@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.52
+
+- Make workload counts open exact matching tasks and change entries open their records. Preserve work-list position and focus on returning from details.
+- Add reviewed personal backup export/import with validation, conflict protection and explicit replacement; report history and personal drafts are excluded.
+- Surface due follow-ups, combined-source coverage warnings and record coordination summaries that exclude private notes.
+- Separate My work, Changes and Team workload with accessible tabs; add remembered compact rows alongside reading cards. Add a live staff pilot script and results template.
+
 ## 5.51
 
 - Add My work & team across loaded reports: personal action/warning/waiting queues, compact team summaries and next-action guidance without inventing dependency blockers.

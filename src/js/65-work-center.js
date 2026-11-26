@@ -3,9 +3,9 @@
 // Never writes workflow state or shares a personal note with another user.
 // ============================================================================
 var WORK_KEY = "permit-dash-work-v1";
-var WORK = {person: "", bucket: "action", search: "", page: 1, open: false,
+var WORK = {person: "", bucket: "action", search: "", page: 1, open: false, layout: "cards", drill: null,
   personal: Object.create(null), drafts: Object.create(null), expanded: new Set(), sources: Object.create(null), events: [], storageError: ""};
-var WORK_BUCKETS = {action: "Needs my action", warning: "Approaching / past warning", handoff: "Ready for handoff",
+var WORK_BUCKETS = {due: "Follow-ups due",action: "Needs my action", warning: "Approaching / past warning", handoff: "Ready for handoff",
   colleagues: "Other open reviews", applicant: "Waiting on applicant", followup: "Follow-ups", watch: "Watchlist",
   changes: "Changes", all: "All reported work", team: "Team workload"};
 function workDate(value){
@@ -22,6 +22,7 @@ function workLoad(){
     if (!saved || saved.version !== 1) return;
     WORK.person = typeof saved.person === "string" ? saved.person.slice(0,150) : "";
     WORK.open = saved.open === true;
+    WORK.layout = saved.layout === "table" ? "table" : "cards";
     if (saved.personal && typeof saved.personal === "object" && !Array.isArray(saved.personal)) {
       Object.keys(saved.personal).slice(0,CONFIG.WORK.MAX_PERSONAL).forEach(function(id){
         var p = saved.personal[id];
@@ -51,7 +52,7 @@ function workLoad(){
 }
 function workSave(){
   try {
-    localStorage.setItem(WORK_KEY, JSON.stringify({version:1, person:WORK.person, open:WORK.open,
+    localStorage.setItem(WORK_KEY, JSON.stringify({version:1, person:WORK.person, open:WORK.open, layout:WORK.layout,
       personal:WORK.personal, sources:WORK.sources, events:WORK.events}));
     WORK.storageError = ""; return true;
   } catch (ignored) { WORK.storageError = "Changes are only in this window. Browser storage is unavailable or full; they have not been saved."; return false; }
@@ -148,6 +149,7 @@ function workGroups(){
   });
 }
 function workMatches(g,bucket){
+  if (bucket === "due") return !!g.personal.followup && g.personal.followup <= workDay(new Date());
   if (bucket === "action") return g.owned.length > 0;
   if (bucket === "warning") return g.owned.some(function(t){return taskColour(t) === "yellow" || taskColour(t) === "red";});
   if (bucket === "handoff") return g.handoffs.length > 0 && (!WORK.person || g.mine.length > 0 || g.personal.watch);
@@ -173,7 +175,7 @@ function workFirstSeen(record,type){
 function workCardHtml(g){
   var id = g.p.record_id, personal = WORK.drafts[g.p.record_id] || g.personal, today = workDay(new Date());
   return '<article class="work-record" data-work-record="' + esc(id) + '"><div class="work-record-head"><h3>' + esc(id) + ' <span>' + esc(g.p.address || "") + '</span></h3>' +
-    '<button type="button" data-work-act="details">Open full details / Accela</button></div><p>' + esc(workNext(g.p,g.tasks,WORK.person)) + '</p>' +
+    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' + esc(workNext(g.p,g.tasks,WORK.person)) + '</p>' +
     (personal.doing ? '<p class="work-personal-label">Personal: marked in progress on this computer</p>' : '') +
     (personal.followup ? '<p class="work-personal-label">Personal follow-up: ' + esc(personal.followup) + (personal.followup <= today ? ' — due' : '') + '</p>' : '') +
     g.handoffs.map(function(h){return '<p class="work-handoff"><strong>' + esc(h.type) + '</strong>: ' + esc(h.reason) + ' Next owner: ' + esc(h.owner) + '. First observed: ' + esc(workFirstSeen(id,h.type)) + '</p>';}).join("") +
@@ -197,7 +199,7 @@ function workWorkloadHtml(groups){
     if(t.days!==null) row.oldest=row.oldest===null?t.days:Math.max(row.oldest,t.days);
   }); });
   return '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Land Use shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
-    Object.keys(staff).sort().map(function(key){var r=staff[key];return '<tr><th scope="row">' + esc(r.name) + '</th><td>' + esc(r.type) + '</td><td>' + r.records.size + '</td><td>' + r.action + '</td><td>' + r.waiting + '</td><td>' + r.warnings + '</td><td>' + (r.oldest===null?'Unknown':r.oldest) + '</td></tr>';}).join("") + '</tbody></table></div>';
+    Object.keys(staff).sort().map(function(key){var r=staff[key];return '<tr data-work-staff="' + esc(r.name) + '" data-work-type="' + esc(r.type) + '"><th scope="row">' + esc(r.name) + '</th><td>' + esc(r.type) + '</td><td>' + workCountButton(r.records.size,'all') + '</td><td>' + workCountButton(r.action,'action') + '</td><td>' + workCountButton(r.waiting,'waiting') + '</td><td>' + workCountButton(r.warnings,'warning') + '</td><td>' + (r.oldest===null?'Unknown':r.oldest) + '</td></tr>';}).join("") + '</tbody></table></div>';
 }
 function workCaptureDrafts(){
   document.querySelectorAll("#workBody .work-personal").forEach(function(form){
@@ -224,7 +226,7 @@ function renderWorkCenter(){
   if(selected) names.add(selected);
   picker.innerHTML='<option value="">Choose your name</option>'+Array.from(names).sort().map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join("");picker.value=selected;
   var groups=workGroups(), search=collapse(WORK.search);
-  var matches=groups.filter(function(g){return workMatches(g,WORK.bucket) && (!search || collapse([g.p.record_id,g.p.address,g.p.description].concat(g.tasks.map(function(t){return t.label+" "+t.rev;})).join(" ")).indexOf(search)>=0);});
+  var matches=groups.filter(function(g){return (WORK.drill ? g.tasks.some(function(t){return workDrillTask(t,WORK.drill);}) : workMatches(g,WORK.bucket)) && (!search || collapse([g.p.record_id,g.p.address,g.p.description].concat(g.tasks.map(function(t){return t.label+" "+t.rev;})).join(" ")).indexOf(search)>=0);});
   matches.sort(function(a,b){
     var follow=(a.personal.followup || "9999").localeCompare(b.personal.followup || "9999");
     if(follow) return follow;
@@ -234,9 +236,10 @@ function renderWorkCenter(){
   });
   var action=groups.reduce(function(n,g){return n+g.owned.length;},0), records=groups.filter(function(g){return g.owned.length;}).length;
   document.getElementById("workSummary").textContent=selected ? action+" actionable tasks across "+records+" records for "+selected : "Choose your name for personal queues. Team workload and all reported work remain available.";
+  renderWorkNavigation();
   document.getElementById("workStorage").textContent=WORK.storageError;
-  document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". Land Use: 30-day record-open-date test window. Missing data is not evidence of completion.";
-  document.getElementById("workBuckets").innerHTML=Object.keys(WORK_BUCKETS).map(function(key){
+  document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". "+workCoverage()+" Land Use: 30-day record-open-date test window. Missing data is not evidence of completion.";
+  document.getElementById("workBuckets").innerHTML=Object.keys(WORK_BUCKETS).filter(function(key){return key!=="changes" && key!=="team" && key!=="due";}).map(function(key){
     var n=key==="changes"?WORK.events.filter(function(e){return !e.seen;}).length:key==="team"?null:groups.filter(function(g){return workMatches(g,key);}).length;
     return '<button type="button" data-work-bucket="'+key+'" aria-pressed="'+(WORK.bucket===key)+'">'+esc(WORK_BUCKETS[key])+(n===null?'':' ('+n+')')+'</button>';
   }).join("");
@@ -244,20 +247,30 @@ function renderWorkCenter(){
   if(WORK.bucket==="team") {body.innerHTML=workWorkloadHtml(groups);return;}
   if(WORK.bucket==="changes") {
     var events=WORK.events.filter(function(e){return !search || collapse(e.record+" "+e.text).indexOf(search)>=0;}).slice().reverse();
-    body.innerHTML='<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent '+CONFIG.WORK.MAX_EVENTS+' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>'+events.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(e){return '<article class="work-record"><strong>'+esc(e.record)+'</strong><p>'+esc(e.text)+'</p><small>Observed '+esc(new Date(e.at).toLocaleString())+'</small> '+(e.seen?'Acknowledged':'<button type="button" data-work-ack="'+esc(e.id)+'">Acknowledge</button>')+'</article>';}).join("")+(events.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more changes</button>':'')+(!events.length?'<p>No observed changes yet.</p>':'');return;
+    body.innerHTML='<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent '+CONFIG.WORK.MAX_EVENTS+' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>'+events.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(e){return '<article class="work-record" data-work-record="'+esc(e.record)+'"><strong>'+esc(e.record)+'</strong>'+((STATE.byId && STATE.byId.has(e.record))?'<button type="button" data-work-act="details">Open record</button>':'<span> — Record not in loaded reports</span>')+ '<p>'+esc(e.text)+'</p><small>Observed '+esc(new Date(e.at).toLocaleString())+'</small> '+(e.seen?'Acknowledged':'<button type="button" data-work-ack="'+esc(e.id)+'">Acknowledge</button>')+'</article>';}).join("")+(events.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more changes</button>':'')+(!events.length?'<p>No observed changes yet.</p>':'');return;
   }
-  var personalIds=Object.keys(WORK.personal).filter(function(id){return !(STATE.byId && STATE.byId.has(id)) && (WORK.bucket==="watch" && WORK.personal[id].watch || WORK.bucket==="followup" && WORK.personal[id].followup) && (!search || collapse(id).indexOf(search)>=0);});
-  body.innerHTML='<p>'+matches.length+' loaded records in this queue.</p>'+matches.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(workCardHtml).join("")+(matches.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more records</button>':'')+personalIds.map(function(id){return '<article class="work-record" data-work-record="'+esc(id)+'"><strong>'+esc(id)+'</strong><p>No longer reported / not in loaded data. Completion is not confirmed.</p><p>Personal follow-up: '+esc(WORK.personal[id].followup || "None")+'</p><p>'+esc(WORK.personal[id].note || "")+'</p><button type="button" data-work-act="clear-personal">Clear personal tracking</button></article>';}).join("")+(!matches.length&&!personalIds.length?'<p>No matching work in the loaded reports.</p>':'');
+  var personalIds=Object.keys(WORK.personal).filter(function(id){return !(STATE.byId && STATE.byId.has(id)) && (WORK.bucket==="watch" && WORK.personal[id].watch || (WORK.bucket==="followup" || WORK.bucket==="due" && WORK.personal[id].followup <= workDay(new Date())) && WORK.personal[id].followup) && (!search || collapse(id).indexOf(search)>=0);});
+  body.innerHTML='<p>'+matches.length+' loaded records in this queue.</p>'+workDrillLabel()+matches.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(g){if(WORK.drill) g=Object.assign({},g,{tasks:g.tasks.filter(function(t){return workDrillTask(t,WORK.drill);})});return WORK.layout === "table" ? workCompactRow(g) : workCardHtml(g);}).join("")+(matches.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more records</button>':'')+personalIds.map(function(id){return '<article class="work-record" data-work-record="'+esc(id)+'"><strong>'+esc(id)+'</strong><p>No longer reported / not in loaded data. Completion is not confirmed.</p><p>Personal follow-up: '+esc(WORK.personal[id].followup || "None")+'</p><p>'+esc(WORK.personal[id].note || "")+'</p><button type="button" data-work-act="clear-personal">Clear personal tracking</button></article>';}).join("")+(!matches.length&&!personalIds.length?'<p>No matching work in the loaded reports.</p>':'');
 }
 function wireWorkCenter(){
   workLoad();
+  wireWorkTools();
   document.getElementById("workCenterBtn").addEventListener("click",function(){WORK.open=!WORK.open;workSave();renderWorkCenter();if(WORK.open) document.getElementById("workTitle").focus();});
   document.getElementById("workPerson").addEventListener("change",function(){WORK.person=this.value;WORK.page=1;workSave();renderWorkCenter();});
   document.getElementById("workSearch").addEventListener("input",function(){WORK.search=this.value;WORK.page=1;renderWorkCenter();});
   document.getElementById("workCenter").addEventListener("click",function(ev){
     var btn=ev.target.closest("button");if(!btn) return;
     var bucket=btn.getAttribute("data-work-bucket"), act=btn.getAttribute("data-work-act"), ack=btn.getAttribute("data-work-ack"), card=btn.closest("[data-work-record]");
-    if(bucket){WORK.bucket=bucket;WORK.page=1;renderWorkCenter();document.querySelector('[data-work-bucket="'+bucket+'"]').focus();return;}
+    if(bucket){WORK.drill=null;WORK.bucket=bucket;WORK.page=1;renderWorkCenter();document.querySelector('[data-work-bucket="'+bucket+'"]').focus();return;}
+    if(btn.hasAttribute("data-work-count")){
+      var row=btn.closest("[data-work-staff]");
+      WORK.drill={staff:row.getAttribute("data-work-staff"),type:row.getAttribute("data-work-type"),kind:btn.getAttribute("data-work-count")};
+      WORK.bucket="all";WORK.search="";document.getElementById("workSearch").value="";WORK.page=1;renderWorkCenter();document.getElementById("workTitle").focus();return;
+    }
+    if(act==="clear-drill"){WORK.drill=null;renderWorkCenter();return;}
+    if(act==="copy-summary" && card){var record=STATE.byId && STATE.byId.get(card.getAttribute("data-work-record"));
+      if(record) copyText(workCoordinationSummary(record),function(ok){document.getElementById("workMessage").textContent=ok?"Coordination summary copied; personal notes excluded.":"Copy failed. Try again using your browser’s clipboard permission.";});return;
+    }
     if(ack){WORK.events.forEach(function(e){if(e.id===ack) e.seen=true;});workSave();renderWorkCenter();return;}
     if(act==="details" && card) {openDrawer(card.getAttribute("data-work-record"),btn);return;}
     if(act==="clear-personal" && card) {var cleared=card.getAttribute("data-work-record");delete WORK.personal[cleared];delete WORK.drafts[cleared];card.remove();workSave();renderWorkCenter();}
