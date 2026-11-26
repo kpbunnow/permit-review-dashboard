@@ -1221,3 +1221,21 @@
   .track.is-filter-match { border-color:var(--accent); background:var(--accent-bg); }
   .task-comments summary { color:var(--accent); font-size:var(--fs-meta); font-weight:600; }
   @media (pointer:coarse), (max-width:640px) { .tasks-toggle { min-height:36px; } }
+
+  .land-task-hint { font-size:12px; color:var(--muted); margin:4px 0 8px; }
+  .land-ready-count { margin-left:6px; font-size:12px; font-weight:700; background:var(--success-bg); color:var(--success); padding:2px 6px; border-radius:999px; }
+  .section-opt > span { flex-wrap:wrap; }
+  .land-ready-badge { display:inline-flex; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
+  .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }
+  .land-advance-alert { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }
+  .land-advance-alert > div { flex:1 1 22em; }
+  .land-advance-alert p, .land-ready-detail p { margin:4px 0 0; font-size:13px; }
+  .land-advance-alert.is-cached { color:var(--warn-ink); background:var(--warn-bg); border-color:var(--warn-bd); }
+
+  @media (pointer:coarse), (max-width:640px) { #landTaskType { min-height:36px; } }
+
+  #landTaskTypeLabel { min-width:0; max-width:100%; }
+  #landTaskType { min-width:0; max-width:320px; width:220px; flex:1 1 180px; }
+  .land-ready-count { white-space:nowrap; }
+
+  .land-ready-detail.is-pending { color:var(--body); background:var(--track-bg); border-color:var(--line); }

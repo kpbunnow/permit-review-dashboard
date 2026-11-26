@@ -1180,6 +1180,102 @@ async function main() {
       }
     });
 
+    await scenario("Land Use task type and assigned staff match the same open task and persist", async p => {
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.goto(origin);await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
+      await p.locator('#landTaskType').selectOption('Fire Department');await count(p,1);
+      await openFilters(p);
+      assert.equal(await p.locator('#reviewerListLabel').innerText(),'Assigned staff (open tasks)');
+      await p.locator('.f-rev[value="Lee Planner"]').locator('..').click();await count(p,0);
+      await p.locator('.f-rev[value="Lee Planner"]').locator('..').click();
+      await p.locator('.f-rev[value="Finn Fire"]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('.rec:not(.hidden) .track:visible').innerText(),/Fire Department/);
+      assert.match(await p.locator('#activeFilterChips').innerText(),/Open task: Fire Department[\s\S]*|Assigned staff: Finn Fire/);
+      await p.locator('#saveFiltersBtn').click();await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,1);
+      assert.equal(await p.locator('input[name=section][value=lu]').isChecked(),true);
+      assert.equal(await p.locator('#landTaskType').inputValue(),'Fire Department');
+      assert.equal(await p.locator('.f-rev[value="Finn Fire"]').isChecked(),true);
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,1);
+      assert.equal(await p.locator('#landTaskType').inputValue(),'Fire Department');
+      await p.locator('input[name=section][value=bcr]').locator('..').click();await count(p,4);
+      assert.equal(await p.locator('#landTaskTypeLabel').isVisible(),false);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('#landTaskType').inputValue(),'Fire Department');
+      await p.locator('.fchip[data-kind=tasktype]').click();await count(p,1);
+      assert.equal(await p.locator('#landTaskType').inputValue(),'');
+      await p.locator('#clearFilters').click();await count(p,4);
+      await p.locator('#landTaskType').selectOption('Traffic Engineering');await count(p,0); // only its completed task was reported
+    });
+
+    await scenario("a previous actor is not offered as assigned staff or used to match an open task", async p => {
+      const report='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
+        '<Details RecordId="LNDUSE-2026-88000" Task="Planning Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" ActionBy="Previous Actor" ActionByDept="Old Department"/>'+
+        '<Details RecordId="LNDUSE-2026-88000" Task="Fire Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" AssignedTo="Actual Assignee"/></Report>';
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:report}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);await openFilters(p);
+      assert.equal(await p.locator('.f-rev[value="Previous Actor"]').count(),0);
+      await p.locator('.f-rev[value="Actual Assignee"]').locator('..').click();
+      await p.locator('#landTaskType').selectOption('Planning Review');await count(p,0);
+      await p.locator('#landTaskType').selectOption('Fire Review');await count(p,1);
+      await p.locator('#clearFilters').click();await p.locator('#queuePreset').selectOption('unassigned');await count(p,1);
+      assert.match(await p.locator('.track:visible').innerText(),/Planning Review/);
+      await p.locator('.rec:not(.hidden) .drawer-btn').click();
+      assert.match(await p.locator('#drawerBody').innerText(),/Last action by[\s\S]*Previous Actor/);
+    });
+
+    await scenario("strict LM readiness is discoverable across sections and clears when a subtask reopens", async p => {
+      function report(reopen=false){
+        return '<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
+          '<Details RecordId="LNDUSE-2026-88001" Task="LM Agency Verification" IsActive="Y" IsComplete="N" AssignedTo="Parent Planner" TaskStatus="In Review"/>'+
+          '<Details RecordId="LNDUSE-2026-88001" ParentTask="LM Agency Verification" Task="Traffic Engineering" IsActive="'+(reopen?'Y':'N')+'" IsComplete="'+(reopen?'N':'Y')+'" TaskStatus="Approved"/>'+
+          '<Details RecordId="LNDUSE-2026-88001" ParentTask="LM Agency Verification" Task="Fire Review" IsActive="N" IsComplete="Y" TaskStatus="Approved"/>'+
+          '<Details RecordId="LNDUSE-2026-88002" Task="LM Agency Verification" IsActive="Y" IsComplete="N" AssignedTo="Other Planner"/>'+
+          '<Details RecordId="LNDUSE-2026-88002" ParentTask="LM Agency Verification" Task="Traffic Engineering" IsActive="N" TaskStatus="Approved"/></Report>'; // missing completion is not proof
+      }
+      let reopened=false;
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:report(reopened)}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('.land-ready-count').innerText(),/^1 ready$/);
+      assert.equal(await p.locator('#landAdvanceAlert').isVisible(),false);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
+      assert.match(await p.locator('#landAdvanceTitle').innerText(),/^1 record ready to advance$/);
+      assert.equal(await p.locator('.land-ready-badge').count(),1);
+      await p.locator('#q').fill('no such record');await count(p,0);
+      assert.equal(await p.locator('#landAdvanceAlert').isVisible(),true);
+      await p.locator('#showLandReady').click();await count(p,1);
+      assert.equal(await p.locator('#q').inputValue(),'');
+      assert.equal(await p.locator('#queuePreset').inputValue(),'ready');
+      assert.match(await p.locator('.rec:not(.hidden)').innerText(),/88001/);
+      await p.locator('.rec:not(.hidden) .drawer-btn').click();
+      assert.match(await p.locator('.land-ready-detail').innerText(),/All 2 reported subtasks are explicitly complete/);
+      await p.keyboard.press('Escape');await p.locator('#saveFiltersBtn').click();
+      await p.reload();await count(p,1);assert.equal(await p.locator('#queuePreset').inputValue(),'ready');
+      reopened=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,0);
+      assert.equal(await p.locator('#landAdvanceAlert').isVisible(),false);
+      assert.equal(await p.locator('.land-ready-count').isVisible(),false);
+      assert.equal(await p.locator('.land-ready-badge').count(),0);
+    });
+
+    await scenario("downloaded readiness is qualified as a loaded copy and fits a phone", async p => {
+      const report='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
+        '<Details RecordId="LNDUSE-2026-88003" Task="LM Agency Verification" IsActive="Y" IsComplete="N"/>'+
+        '<Details RecordId="LNDUSE-2026-88003" ParentTask="LM Agency Verification" Task="Traffic Engineering" IsActive="N" IsComplete="Y"/></Report>';
+      await p.setViewportSize({width:390,height:844});await p.goto(origin);await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#fileInput').setInputFiles({name:'ready-synthetic.xml',mimeType:'application/xml',buffer:Buffer.from(report)});
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('#landAdvanceTitle').innerText(),/ready in the loaded copy/);
+      assert.match(await p.locator('#landAdvanceText').innerText(),/Data may be out of date/);
+      assert.equal(await p.locator('#landAdvanceAlert').evaluate(el=>el.classList.contains('is-cached')),true);
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await openFilters(p);
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await p.locator('#showLandReady').click();await count(p,1);
+    });
+
     await scenario("a stalled supplemental request times out without blocking the main views", async p => {
       const shortDeadline = fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace('REPORT_TIMEOUT_MS: 160000','REPORT_TIMEOUT_MS: 300');
       await p.route(origin+'/', r => r.fulfill({contentType:'text/html',body:shortDeadline}));

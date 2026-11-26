@@ -91,9 +91,14 @@ class QueryTests(unittest.TestCase):
         for col in ("RecordId", "TID1", "TID2", "TID3", "RecordType", "DetailedDescription",
                     "RecordStatus", "RecordOpenDate", "SiteAddress", "RespPartyName",
                     "RespPartyOrg", "RespPartyEmail", "ApplicantName", "ApplicantOrg",
-                    "ApplicantEmail", "ParentTask", "Task", "TaskStatus", "IsComplete",
+                    "ApplicantEmail", "ParentTask", "Task", "TaskStatus", "IsActive", "IsComplete",
                     "ActionBy", "ActionByDept", "AssignedTo", "AssignedDept", "DateStatus", "Comments"):
             self.assertIn(col, aliases, col)
+
+    def test_active_lm_parent_includes_inactive_unfinished_children(self):
+        self.assertNotIn("AND (wf.TASK_IS_ACTIVE = 'Y' OR wf.TASK_IS_COMPLETE = 'Y')", sd.LAND_USE_SQL)
+        self.assertIn("p.TASK_IS_ACTIVE = 'Y'", sd.LAND_USE_SQL)
+        self.assertIn("wf.[PARENT_TASK#] = 'LM Agency Verification'", sd.LAND_USE_SQL)
 
     def test_the_query_only_reads(self):
         sql = re.sub(r"--[^\n]*", "", sd.LAND_USE_SQL).upper()

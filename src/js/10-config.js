@@ -151,6 +151,7 @@ var CONFIG = {
   // number opens whichever MODE selects. To swap, change MODE below.
   // --- Land Use Review (56-land-use.js) ----------------------------------
   LAND_USE: {
+    AGENCY_PARENT_TASK: "LM Agency Verification",
     // SSRS names the XML after the published report (spaces encoded as
     // _x0020_). Any of these is accepted; add a name here if the report is
     // published under another one.

@@ -174,3 +174,9 @@ Before staff distribution, repeat the existing city acceptance steps, including 
 Verify representative incomplete, approved and negative statuses against the workflow; check two same-day updates in either input order. While the report is unpublished, confirm the report-to-database fallback can finish within its source-specific allowance without delaying other views. Automated tests use mocks and synthetic XML; live SQL permissions/response times still require city acceptance.
 
 Check that multi-task category counts overlap as explained, primary/matching tasks remain visible, Show all is keyboard accessible, and searches reveal long comments. Every task and full comment must remain available in Full details. Check its wider review cards at desktop, tablet and phone widths.
+
+## Open-task filters and agency readiness (5.50)
+
+Using authorized test records, check task-only, assigned-staff-only and combined filters. Selecting Traffic Engineering and a staff member must match that person's active unfinished Traffic Engineering task, rather than another task on the same record. A prior actor must not become the current assignee. Check saved filters before/after refresh, reopen and section switching.
+
+Verify a parent with two explicit completed children qualifies, while missing flags, missing children, an inactive/completed parent, a reopened child and an inactive unfinished child do not. Compare the section count, row indicator, Full details and ready queue. Use a downloaded/stale copy to confirm the qualification and verify current Accela workflow before advancing manually. No write/advance action is added by this dashboard. Ensure the published SSRS dataset includes all direct agency subtasks; its coverage must match the SQL fallback. The existing record-date window still limits which records are loaded.

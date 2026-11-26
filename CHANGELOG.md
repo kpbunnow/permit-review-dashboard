@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.50
+
+- Add a saved Land Use open-task-type filter that combines with assigned staff, department and status on the same explicitly active, unfinished task. Retain historical actors separately instead of treating them as assignees.
+- Keep saved staff selections while their report is still loading. Explicit unfinished flags override approved-looking text; include inactive unfinished LM children as readiness evidence without counting them as active workload.
+- Flag LM Agency Verification readiness only when its parent is explicitly active/unfinished, at least one subtask is reported, and every reported subtask is explicitly complete. Add record/detail badges, a section count and a ready-record queue; cached/file/stale data is qualified as a loaded copy. No workflow is advanced automatically.
+
 ## 5.49
 
 - Keep incomplete/negative Land Use statuses out of completion categories and order duplicate tasks by full workflow timestamps, retaining day-based ages.

@@ -67,6 +67,11 @@ function apply(opts){
   var myReviewer = document.getElementById("myReviewer").value;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
   var view = reviewTypeDef(rt);
+  var landTaskType = rt === "lu" ? document.getElementById("landTaskType").value : "";
+  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", rt !== "lu");
+  document.getElementById("landTaskHint").classList.toggle("hidden", rt !== "lu");
+  document.querySelector('#queuePreset option[value="ready"]').hidden = rt !== "lu";
+  renderLandUseAdvanceAlert();
   renderReportStatus(view.report || "main");
   var activeTrack = view.track;
   // Group filter, per view: Historic's district / landmark groups (a permit
@@ -99,12 +104,17 @@ function apply(opts){
   var subChipCounts = {};
   recs.forEach(function(r){
     // Which permits a view lists: REVIEW_TYPES requires / excludes.
-    var ok = inReviewType(r, rt);
+    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
+    var ok = inReviewType(r, rt) && (rt !== "lu" || landUseRecordOpen(permit));
     if (ok) inType++;
 
-    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     var allTasks = (STATE.tasks.get(permit.record_id) || {})[activeTrack] || [];
+    var ready = (STATE.landReadiness || new Map()).get(permit.record_id);
     var tasks = allTasks.filter(function(t){
+      var openFilter = rt === "lu" && (landTaskType || anyRevChecked || preset === "mine" || preset === "unassigned" || preset === "ready");
+      if (openFilter && !landUseTaskOpen(t)) return false;
+      if (landTaskType && t.taskType !== landTaskType) return false;
+      if (rt === "lu" && preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
       return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
         (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
     });
@@ -131,7 +141,7 @@ function apply(opts){
     if (ok) {
       shown++;
       if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, activeTrack, allTasks, tasks,
-        anyRevChecked || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
+        anyRevChecked || landTaskType || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
     }
   });
   document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
@@ -146,12 +156,16 @@ function apply(opts){
       " report loads. See the notice above."
     : preset === "mine" && !myReviewer
     ? "Choose your reviewer name to show your review queue."
+    : rt === "lu" && preset === "ready"
+    ? "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete."
+    : rt === "lu" && (landTaskType || anyRevChecked)
+    ? "No records have an active, unfinished task matching these task-type and assigned-staff filters."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No " + (view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 
-  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
+  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, landTaskType);
   applyHighlight(term, true);
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
@@ -331,7 +345,7 @@ function updateHeaderDates(rt){
 // Active filters: one removable chip per filter in force, so nothing hides
 // the list without saying so, even when the "Filters" area is collapsed.
 // ---------------------------------------------------------------------------
-function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups){
+function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
   var out = [];
   if (term) out.push({ kind: "search", value: "",
     label: "Search: \u201c" + document.getElementById("q").value.trim() + "\u201d" });
@@ -343,16 +357,17 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
-  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: "Reviewer: " + r }); });
+  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewType() === "lu" ? "Assigned staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
+  if (taskType) out.push({kind: "tasktype", value: taskType, label: "Open task: " + taskType});
   return out;
 }
 
 var FILTER_INPUT_CLASS = { cat: "f-cat", needsub: "f-needsub", rev: "f-rev", hgrp: "f-hgrp" };
 
-function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups){
-  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups);
+function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
+  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType);
   var box = document.getElementById("activeFilters");
   box.classList.toggle("hidden", !list.length);
   document.getElementById("activeFilterChips").innerHTML = list.map(function(f){
@@ -372,6 +387,7 @@ function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, gro
 // Remove one filter (a chip's kind/value), or every filter when kind is null.
 // The department stays as it is: that is a view, not a filter.
 function removeFilter(kind, value){
+  if (!kind || kind === "tasktype") document.getElementById("landTaskType").value = "";
   if (!kind || kind === "search") document.getElementById("q").value = "";
   if (!kind || kind === "queue") document.getElementById("queuePreset").value = "all";
   Object.keys(FILTER_INPUT_CLASS).forEach(function(k){

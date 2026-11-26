@@ -1229,6 +1229,24 @@
   .track.is-filter-match { border-color:var(--accent); background:var(--accent-bg); }
   .task-comments summary { color:var(--accent); font-size:var(--fs-meta); font-weight:600; }
   @media (pointer:coarse), (max-width:640px) { .tasks-toggle { min-height:36px; } }
+
+  .land-task-hint { font-size:12px; color:var(--muted); margin:4px 0 8px; }
+  .land-ready-count { margin-left:6px; font-size:12px; font-weight:700; background:var(--success-bg); color:var(--success); padding:2px 6px; border-radius:999px; }
+  .section-opt > span { flex-wrap:wrap; }
+  .land-ready-badge { display:inline-flex; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
+  .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }
+  .land-advance-alert { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }
+  .land-advance-alert > div { flex:1 1 22em; }
+  .land-advance-alert p, .land-ready-detail p { margin:4px 0 0; font-size:13px; }
+  .land-advance-alert.is-cached { color:var(--warn-ink); background:var(--warn-bg); border-color:var(--warn-bd); }
+
+  @media (pointer:coarse), (max-width:640px) { #landTaskType { min-height:36px; } }
+
+  #landTaskTypeLabel { min-width:0; max-width:100%; }
+  #landTaskType { min-width:0; max-width:320px; width:220px; flex:1 1 180px; }
+  .land-ready-count { white-space:nowrap; }
+
+  .land-ready-detail.is-pending { color:var(--body); background:var(--track-bg); border-color:var(--line); }
 </style>
 </head>
 <body>
@@ -1338,7 +1356,8 @@
     <label class="fb-field">Queue <select id="queuePreset" aria-label="Review queue">
       <option value="all">All permits</option><option value="mine">My review queue</option>
       <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
-      <option value="applicant">Waiting on Applicant</option></select></label>
+      <option value="applicant">Waiting on Applicant</option><option value="ready" hidden>LM ready to advance</option></select></label>
+    <label id="landTaskTypeLabel" class="fb-field hidden">Open task type <select id="landTaskType" aria-label="Open Land Use task type"><option value="">Any task type</option></select></label>
     <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
     <div class="fb-search">
       <label for="q" class="visually-hidden">Search permits</label>
@@ -1352,6 +1371,7 @@
     <button id="clear" class="fb-clear" type="button"
       aria-label="Reset all filters and return to the first view of this section">Reset</button>
   </div>
+  <p id="landTaskHint" class="land-task-hint hidden">Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.</p>
   <div id="moreFilterArea" class="fb-more hidden" role="region" aria-label="More filters">
     <div class="fb-group">
       <span class="fb-label" id="reviewerListLabel">Reviewer</span>
@@ -1386,6 +1406,10 @@
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
     </div>
+  </div>
+  <div id="landAdvanceAlert" class="land-advance-alert hidden" role="status" aria-live="polite">
+    <div><strong id="landAdvanceTitle"></strong><p id="landAdvanceText"></p></div>
+    <button id="showLandReady" class="src-act" type="button" title="Show all ready records in loaded data; clears search and other list filters">Show ready records</button>
   </div>
   <div id="sourceBanner" class="src-banner hidden" role="status" tabindex="-1"></div>
   <p id="loadNotice" class="load-notice hidden" role="status"></p>
@@ -1577,6 +1601,7 @@ var CONFIG = {
   // number opens whichever MODE selects. To swap, change MODE below.
   // --- Land Use Review (56-land-use.js) ----------------------------------
   LAND_USE: {
+    AGENCY_PARENT_TASK: "LM Agency Verification",
     // SSRS names the XML after the published report (spaces encoded as
     // _x0020_). Any of these is accepted; add a name here if the report is
     // published under another one.
@@ -2843,7 +2868,9 @@ function reviewTasks(p, track){
       if (tr[0] === null) return null;
       return { id: t.id, v: t.id, track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
-        comments: t.comments || "", dept: t.dept || "",
+        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "",
+        active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
+        actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: taskAge(t.status, t.date || null, p.intake_date) };
     }).filter(function(t){ return t !== null; });
   }
@@ -3651,11 +3678,19 @@ var LU_RULE_CATEGORIES = {
 function landUseCategory(t){
   var status = collapse(t.status);
   if (t.complete) return [CAT_REV_DONE, SUB_APPROVED];
+  // Inactive unfinished children are retained as readiness evidence, not
+  // presented as current assigned workload.
+  if (t.activityKnown && !t.active) return [null, null];
   if (STATUS_INACTIVE[status]) return [null, null];
   if (!status) return t.reviewer ? [CAT_NEEDS_REV, SUB_UNDER] : [CAT_IN_LINE, null];
   var rules = CONFIG.LAND_USE.STATUS_RULES || [];
   for (var i = 0; i < rules.length; i++) {
-    if (rules[i].match.test(status)) return LU_RULE_CATEGORIES[rules[i].cat](rules[i].sub);
+    if (rules[i].match.test(status)) {
+      // Explicit workflow flags beat an approved-looking status: an active
+      // Approved task can still need its assignee to finish/advance it.
+      if (rules[i].cat === "done" && t.completionKnown && !t.complete) return [CAT_NEEDS_REV, SUB_UNDER];
+      return LU_RULE_CATEGORIES[rules[i].cat](rules[i].sub);
+    }
   }
   return [CAT_NEEDS_REV, SUB_UNDER];
 }
@@ -3752,10 +3787,13 @@ function mergeLandUseRow(p, row){
   var t = { id: "", parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
     complete: luVal(row, "IsComplete").toUpperCase() === "Y",
-    // Who has the task: the person it is assigned to; until it is assigned,
-    // the last person who acted on it.
-    reviewer: reviewerName(luVal(row, "AssignedTo") || luVal(row, "ActionBy")),
-    dept: luVal(row, "AssignedDept") || luVal(row, "ActionByDept"),
+    completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
+    active: luVal(row, "IsActive").toUpperCase() === "Y",
+    activityKnown: /^(Y|N)$/.test(luVal(row, "IsActive").toUpperCase()),
+    // An earlier actor is history, never proof of a current assignment.
+    reviewer: reviewerName(luVal(row, "AssignedTo")),
+    dept: luVal(row, "AssignedDept"),
+    actionBy: reviewerName(luVal(row, "ActionBy")), actionDept: luVal(row, "ActionByDept"),
     date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
   // One entry per task: a repeated row (the report joins can duplicate one)
   // keeps the later status date.
@@ -3773,6 +3811,94 @@ function mergeLandUseRow(p, row){
   }
   t.id = "lu" + p.lu_tasks.length;
   p.lu_tasks.push(t);
+}
+
+// Open-task filters require explicit workflow flags, rather than guessing
+// from a status label (an Approved task can still be active awaiting advance).
+function landUseTaskOpen(task){
+  return task.active === true && task.completionKnown === true && task.complete === false;
+}
+
+function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
+
+// Read-only readiness assessment of the reported snapshot. Missing flags,
+// missing children and approved-looking status text never prove completion.
+function landUseReadiness(p){
+  var name = collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
+  var tasks = p.lu_tasks || [];
+  var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
+  var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
+  var completed = children.filter(function(t){ return t.completionKnown === true && t.complete === true; }).length;
+  return {ready: landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
+    parentId: parent ? parent.id : "", total: children.length, completed: completed};
+}
+
+function landUseReadyHtml(p, detail){
+  var result = landUseReadiness(p);
+  if (!result.ready) {
+    if (!detail || !result.parentId || !result.total) return "";
+    var inactive = (p.lu_tasks || []).filter(function(t){
+      return collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) &&
+        t.activityKnown && !t.active && !t.complete;
+    }).map(function(t){ return t.task; });
+    return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
+      result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
+      (inactive.length ? ' Inactive unfinished subtasks: ' + esc(inactive.join(", ")) + '.' : '') + '</p></div>';
+  }
+  var text = "LM Agency Verification ready to advance";
+  var why = "All " + result.total + " reported subtasks are explicitly complete and the parent task is active. " +
+    "Verify the current workflow before advancing in Accela.";
+  return detail ? '<div class="land-ready-detail"><strong>' + esc(text) + '</strong><p>' + esc(why) + '</p></div>'
+    : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready to advance</span>';
+}
+
+// Visible even when list filters exclude a ready record; the section count
+// also makes readiness discoverable while staff are in Building Code Review.
+function renderLandUseAdvanceAlert(){
+  var ready = 0;
+  (STATE.landReadiness || new Map()).forEach(function(r){ if (r.ready) ready++; });
+  var meta = (STATE.reports || {}).landuse;
+  var current = !!meta && freshnessState(meta, new Date()) === "current";
+  var section = document.querySelector('#sectionSwitch input[value="lu"]');
+  if (section) {
+    var pill = section.parentNode.querySelector(".land-ready-count");
+    if (!pill) { pill = document.createElement("small"); pill.className = "land-ready-count"; section.parentNode.querySelector("span").appendChild(pill); }
+    pill.classList.toggle("hidden", ready === 0);
+    pill.textContent = ready + (current ? " ready" : " ready*");
+    pill.setAttribute("aria-label", ready + (current ? " records ready to advance" : " records ready in the loaded copy; verify current workflow"));
+    pill.title = "LM Agency Verification: all reported subtasks complete, parent active. Check report freshness.";
+  }
+  var banner = document.getElementById("landAdvanceAlert");
+  banner.classList.toggle("hidden", ready === 0 || reviewType() !== "lu");
+  banner.classList.toggle("is-cached", !current);
+  document.getElementById("landAdvanceTitle").textContent = ready + (ready === 1 ? " record" : " records") +
+    (current ? " ready to advance" : " ready in the loaded copy");
+  document.getElementById("landAdvanceText").textContent = "LM Agency Verification is active and every reported subtask is explicitly complete. " +
+    (current ? "Review the current workflow before advancing." : "Data may be out of date; refresh or verify the current workflow before advancing.");
+}
+
+function buildLandTaskOptions(){
+  var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
+  STATE.permits.forEach(function(p){
+    var seen = Object.create(null);
+    reviewTasks(p, "lu").forEach(function(t){
+      if (!t.taskType) return;
+      if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
+      if (landUseRecordOpen(p) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
+    });
+  });
+  select.innerHTML = '<option value="">Any task type</option>' + Object.keys(counts).sort().map(function(name){
+    return '<option value="' + esc(name) + '">' + esc(name) + ' (' + counts[name] + ' open)</option>';
+  }).join("");
+  restoreLandTaskType(selected);
+}
+
+function restoreLandTaskType(value){
+  var select = document.getElementById("landTaskType");
+  if (value && !Array.prototype.some.call(select.options, function(opt){ return opt.value === value; })) {
+    var opt = document.createElement("option"); opt.value = value; opt.textContent = value + " (no open tasks)"; select.appendChild(opt);
+  }
+  select.value = value || "";
 }
 // Independent report providers. Snapshots are committed only for the current
 // load generation. Combining providers always starts from clean main records,
@@ -4112,6 +4238,8 @@ function renderAll(data){
   STATE.reports = data.reports || {};
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
+  STATE.landReadiness = new Map();
+  STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
     var tracks = {};
@@ -4278,7 +4406,8 @@ function normalizeSavedFilters(snap){
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
-    preset: ["all", "mine", "unassigned", "overdue", "applicant"].indexOf(snap.preset) >= 0 ? snap.preset : "all" };
+    taskType: snap.rt === "lu" && typeof snap.taskType === "string" ? snap.taskType : "",
+    preset: ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
 function readSavedFilters(rt){
@@ -4309,7 +4438,7 @@ function writeSavedFilters(obj){
 
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], preset: document.getElementById("queuePreset").value };
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
   document.querySelectorAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
   });
@@ -4339,6 +4468,7 @@ function applySavedFilters(snap){
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
   document.getElementById("queuePreset").value = snap.preset;
+  restoreLandTaskType(snap.taskType);
   if (snap.cats) {
     document.querySelectorAll(".f-cat").forEach(function(e){
       e.checked = snap.cats.indexOf(e.value) >= 0;
@@ -4349,6 +4479,20 @@ function applySavedFilters(snap){
   document.querySelectorAll(".f-needsub").forEach(function(e){
     e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
   });
+  // Independently loaded reports may not have supplied this person's name
+  // yet. Retain the choice until that report arrives; a partial first render
+  // must not silently widen a saved task/staff queue.
+  var report = reviewTypeDef(snap.rt).report || "main";
+  if ((STATE.reports || {})[report] && STATE.reports[report].loading) {
+    (snap.revs || []).forEach(function(name){
+      if (Array.prototype.some.call(document.querySelectorAll(".f-rev"), function(cb){ return cb.value === name; })) return;
+      var label = document.createElement("label"); label.className = "revpill";
+      label.setAttribute("data-sections", sectionOf(snap.rt));
+      var input = document.createElement("input"); input.type = "checkbox"; input.className = "f-rev"; input.value = name;
+      var text = document.createElement("span"); text.textContent = name + " (waiting for report)";
+      label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
+    });
+  }
   document.querySelectorAll(".f-rev").forEach(function(cb){
     cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
   });
@@ -4405,6 +4549,7 @@ function buildReviewerOptions(){
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
   buildGroupOptions();
+  buildLandTaskOptions();
   if (_appliedView) syncSectionPills(_appliedView);
 }
 
@@ -4438,6 +4583,7 @@ function buildGroupOptions(){
 // Show the pills and names that belong to the selected view's section.
 function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
+  document.getElementById("reviewerListLabel").textContent = rt === "lu" ? "Assigned staff (open tasks)" : "Reviewer";
   var inSection = function(el){
     var s = el.getAttribute("data-sections") || "";
     return !s || s.split(" ").indexOf(section) >= 0;
@@ -4753,7 +4899,7 @@ function renderOneRecord(p){
           '<span class="rec-desc">' + descHtml + '</span>' +
         '</div>' +
         '<div class="rec-right">' +
-          groupBadges + signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
+          groupBadges + signBadge + taskBadge + landUseReadyHtml(p, false) + balPill + renderContactBubble(p, contacts, designers) +
           '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
             ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
@@ -4978,7 +5124,7 @@ function buildSearchBlob(p, contacts, designers){
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     reviewTasks(p, track).forEach(function(task){
-      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "");
+      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       if (task.comments) parts.push(task.comments);
     });
   });
@@ -5042,6 +5188,9 @@ function drawerTaskHtml(task){
       '<dt>Status</dt><dd>' + esc(((REVIEW_TRACKS[task.track] || {}).taskList ? clean(task.status) : statusDisplay(task.status)) ||
         (REVIEW_TRACKS[task.track] || {}).emptyStatus || "Application In Line") + '</dd>' +
       '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
+      (task.actionBy && task.actionBy !== task.rev ? '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>' : '') +
+      (task.track === "lu" ? '<dt>Task active</dt><dd>' + (task.activityKnown ? (task.active ? "Yes" : "No") : "Not reported") +
+        '</dd><dt>Task complete</dt><dd>' + (task.completionKnown ? (task.complete ? "Yes" : "No") : "Not reported") + '</dd>' : '') +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
@@ -5080,7 +5229,7 @@ function drawerHtml(p, rt){
     ['District or landmark', groups.join(", ")]
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    '<div class="dr-top">' +
+    landUseReadyHtml(p, true) + '<div class="dr-top">' +
 
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
@@ -5284,6 +5433,11 @@ function apply(opts){
   var myReviewer = document.getElementById("myReviewer").value;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
   var view = reviewTypeDef(rt);
+  var landTaskType = rt === "lu" ? document.getElementById("landTaskType").value : "";
+  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", rt !== "lu");
+  document.getElementById("landTaskHint").classList.toggle("hidden", rt !== "lu");
+  document.querySelector('#queuePreset option[value="ready"]').hidden = rt !== "lu";
+  renderLandUseAdvanceAlert();
   renderReportStatus(view.report || "main");
   var activeTrack = view.track;
   // Group filter, per view: Historic's district / landmark groups (a permit
@@ -5316,12 +5470,17 @@ function apply(opts){
   var subChipCounts = {};
   recs.forEach(function(r){
     // Which permits a view lists: REVIEW_TYPES requires / excludes.
-    var ok = inReviewType(r, rt);
+    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
+    var ok = inReviewType(r, rt) && (rt !== "lu" || landUseRecordOpen(permit));
     if (ok) inType++;
 
-    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     var allTasks = (STATE.tasks.get(permit.record_id) || {})[activeTrack] || [];
+    var ready = (STATE.landReadiness || new Map()).get(permit.record_id);
     var tasks = allTasks.filter(function(t){
+      var openFilter = rt === "lu" && (landTaskType || anyRevChecked || preset === "mine" || preset === "unassigned" || preset === "ready");
+      if (openFilter && !landUseTaskOpen(t)) return false;
+      if (landTaskType && t.taskType !== landTaskType) return false;
+      if (rt === "lu" && preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
       return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
         (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
     });
@@ -5348,7 +5507,7 @@ function apply(opts){
     if (ok) {
       shown++;
       if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, activeTrack, allTasks, tasks,
-        anyRevChecked || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
+        anyRevChecked || landTaskType || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
     }
   });
   document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
@@ -5363,12 +5522,16 @@ function apply(opts){
       " report loads. See the notice above."
     : preset === "mine" && !myReviewer
     ? "Choose your reviewer name to show your review queue."
+    : rt === "lu" && preset === "ready"
+    ? "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete."
+    : rt === "lu" && (landTaskType || anyRevChecked)
+    ? "No records have an active, unfinished task matching these task-type and assigned-staff filters."
     : STATE.permits.length === 0
     ? "No permits in this report. Refresh data to check again later."
     : "No " + (view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
 
-  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups);
+  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, landTaskType);
   applyHighlight(term, true);
   recountCards(chipCounts);
   updateSubChips(chipCounts, subChipCounts, cats);
@@ -5548,7 +5711,7 @@ function updateHeaderDates(rt){
 // Active filters: one removable chip per filter in force, so nothing hides
 // the list without saying so, even when the "Filters" area is collapsed.
 // ---------------------------------------------------------------------------
-function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups){
+function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
   var out = [];
   if (term) out.push({ kind: "search", value: "",
     label: "Search: \u201c" + document.getElementById("q").value.trim() + "\u201d" });
@@ -5560,16 +5723,17 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
-  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: "Reviewer: " + r }); });
+  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewType() === "lu" ? "Assigned staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
+  if (taskType) out.push({kind: "tasktype", value: taskType, label: "Open task: " + taskType});
   return out;
 }
 
 var FILTER_INPUT_CLASS = { cat: "f-cat", needsub: "f-needsub", rev: "f-rev", hgrp: "f-hgrp" };
 
-function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups){
-  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups);
+function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, taskType){
+  var list = activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups, taskType);
   var box = document.getElementById("activeFilters");
   box.classList.toggle("hidden", !list.length);
   document.getElementById("activeFilterChips").innerHTML = list.map(function(f){
@@ -5589,6 +5753,7 @@ function renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, gro
 // Remove one filter (a chip's kind/value), or every filter when kind is null.
 // The department stays as it is: that is a view, not a filter.
 function removeFilter(kind, value){
+  if (!kind || kind === "tasktype") document.getElementById("landTaskType").value = "";
   if (!kind || kind === "search") document.getElementById("q").value = "";
   if (!kind || kind === "queue") document.getElementById("queuePreset").value = "all";
   Object.keys(FILTER_INPUT_CLASS).forEach(function(k){
@@ -6932,6 +7097,13 @@ function init(){
   });
 
   document.getElementById("queuePreset").addEventListener("change", apply);
+  document.getElementById("landTaskType").addEventListener("change", apply);
+  document.getElementById("showLandReady").addEventListener("click", function(){
+    removeFilter(null);
+    document.getElementById("queuePreset").value = "ready";
+    apply();
+    document.getElementById("queuePreset").focus();
+  });
   document.getElementById("myReviewer").addEventListener("change", function(){
     try { localStorage.setItem("permit-dash-my-reviewer", this.value); } catch (e) {}
     apply();
@@ -6940,6 +7112,7 @@ function init(){
   document.getElementById("clear").addEventListener("click", function(){
     document.getElementById("q").value = "";
     document.getElementById("queuePreset").value = "all";
+    document.getElementById("landTaskType").value = "";
     _viewFilters = {};
     // Deselect every chip: with none selected the category filter is off
     // and all records show, which is where the dashboard starts.
@@ -7345,7 +7518,7 @@ function startDayRefresh(){
   // "Not refreshed recently" depends on the clock, not on a load, so the
   // badges are re-read every minute and when the window comes back.
   function freshness(){
-    if (_lastGoodData) renderReportStatus(reviewTypeDef(reviewType()).report || "main");
+    if (_lastGoodData) { renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); }
   }
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
   setInterval(freshness, 60000);

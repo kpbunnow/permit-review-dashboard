@@ -31,6 +31,8 @@ function renderAll(data){
   STATE.reports = data.reports || {};
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
+  STATE.landReadiness = new Map();
+  STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
     var tracks = {};
@@ -197,7 +199,8 @@ function normalizeSavedFilters(snap){
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
-    preset: ["all", "mine", "unassigned", "overdue", "applicant"].indexOf(snap.preset) >= 0 ? snap.preset : "all" };
+    taskType: snap.rt === "lu" && typeof snap.taskType === "string" ? snap.taskType : "",
+    preset: ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
 function readSavedFilters(rt){
@@ -228,7 +231,7 @@ function writeSavedFilters(obj){
 
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], preset: document.getElementById("queuePreset").value };
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
   document.querySelectorAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
   });
@@ -258,6 +261,7 @@ function applySavedFilters(snap){
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
   document.getElementById("queuePreset").value = snap.preset;
+  restoreLandTaskType(snap.taskType);
   if (snap.cats) {
     document.querySelectorAll(".f-cat").forEach(function(e){
       e.checked = snap.cats.indexOf(e.value) >= 0;
@@ -268,6 +272,20 @@ function applySavedFilters(snap){
   document.querySelectorAll(".f-needsub").forEach(function(e){
     e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
   });
+  // Independently loaded reports may not have supplied this person's name
+  // yet. Retain the choice until that report arrives; a partial first render
+  // must not silently widen a saved task/staff queue.
+  var report = reviewTypeDef(snap.rt).report || "main";
+  if ((STATE.reports || {})[report] && STATE.reports[report].loading) {
+    (snap.revs || []).forEach(function(name){
+      if (Array.prototype.some.call(document.querySelectorAll(".f-rev"), function(cb){ return cb.value === name; })) return;
+      var label = document.createElement("label"); label.className = "revpill";
+      label.setAttribute("data-sections", sectionOf(snap.rt));
+      var input = document.createElement("input"); input.type = "checkbox"; input.className = "f-rev"; input.value = name;
+      var text = document.createElement("span"); text.textContent = name + " (waiting for report)";
+      label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
+    });
+  }
   document.querySelectorAll(".f-rev").forEach(function(cb){
     cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
   });
@@ -324,6 +342,7 @@ function buildReviewerOptions(){
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
   buildGroupOptions();
+  buildLandTaskOptions();
   if (_appliedView) syncSectionPills(_appliedView);
 }
 
@@ -357,6 +376,7 @@ function buildGroupOptions(){
 // Show the pills and names that belong to the selected view's section.
 function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
+  document.getElementById("reviewerListLabel").textContent = rt === "lu" ? "Assigned staff (open tasks)" : "Reviewer";
   var inSection = function(el){
     var s = el.getAttribute("data-sections") || "";
     return !s || s.split(" ").indexOf(section) >= 0;
@@ -672,7 +692,7 @@ function renderOneRecord(p){
           '<span class="rec-desc">' + descHtml + '</span>' +
         '</div>' +
         '<div class="rec-right">' +
-          groupBadges + signBadge + taskBadge + balPill + renderContactBubble(p, contacts, designers) +
+          groupBadges + signBadge + taskBadge + landUseReadyHtml(p, false) + balPill + renderContactBubble(p, contacts, designers) +
           '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
             ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
@@ -897,7 +917,7 @@ function buildSearchBlob(p, contacts, designers){
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     reviewTasks(p, track).forEach(function(task){
-      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "");
+      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       if (task.comments) parts.push(task.comments);
     });
   });
