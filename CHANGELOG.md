@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.51
+
+- Add My work & team across loaded reports: personal action/warning/waiting queues, compact team summaries and next-action guidance without inventing dependency blockers.
+- Add browser-local watchlists, follow-up dates, personal notes and work-in-progress markers; retain tracked records that leave reports and surface storage failures.
+- Compare successful server snapshots per source, with personal change acknowledgments; failures and downloaded files cannot imply completion.
+- Add evidence-based handoff queues with first-observed readiness and staff/task-type workload tables. Retain existing warning rules and the Land Use 30-day test window. See docs/DAILY_WORK.md for coverage and storage limits.
+
 ## 5.50
 
 - Add a saved Land Use open-task-type filter that combines with assigned staff, department and status on the same explicitly active, unfinished task. Retain historical actors separately instead of treating them as assignees.

@@ -39,6 +39,7 @@ function renderAll(data){
     Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
     STATE.tasks.set(p.record_id, tracks);
   });
+  observeWork();
   _appliedView = null;
   _fitCache = {};               // new rows: column widths must be measured again
 

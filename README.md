@@ -26,6 +26,12 @@ it updates itself. See **[docs/DESKTOP_APP.md](docs/DESKTOP_APP.md)** (for
 whoever publishes releases) and **[INSTALL_SERVICE.md](INSTALL_SERVICE.md)**
 (the older console launcher, `Start_Dashboard.bat`, which still works).
 
+## Daily work
+
+Open **My work & team** for queues across all reports, teammate status, personal
+follow-ups and notes, observed changes, handoffs and workload. See
+[the staff guide](docs/DAILY_WORK.md) for usage, personal-storage limits and report coverage.
+
 ## For developers
 
 Requirements: Python 3.14+. Node 22+ for the JavaScript tests only.

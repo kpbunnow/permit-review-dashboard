@@ -64,6 +64,7 @@ function init(){
   wireRecordHandlers();
   wireDrawer();
   wireDataHealth();
+  wireWorkCenter();
 
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.
@@ -511,7 +512,7 @@ function startDayRefresh(){
   // "Not refreshed recently" depends on the clock, not on a load, so the
   // badges are re-read every minute and when the window comes back.
   function freshness(){
-    if (_lastGoodData) { renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); }
+    if (_lastGoodData) { renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); renderWorkCenter(); }
   }
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
   setInterval(freshness, 60000);

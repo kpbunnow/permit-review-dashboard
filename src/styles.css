@@ -1239,3 +1239,36 @@
   .land-ready-count { white-space:nowrap; }
 
   .land-ready-detail.is-pending { color:var(--body); background:var(--track-bg); border-color:var(--line); }
+
+/* Daily work uses readable records, with tables scrolling inside their panel. */
+.work-center { margin: 16px 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
+.work-center h2 { margin: 0 0 8px; }
+.work-controls, .work-buckets, .work-record-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.work-controls label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.work-center input, .work-center select, .work-center textarea { max-width: 100%; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.work-center button { min-height: 36px; }
+.work-buckets { margin: 14px 0; }
+.work-buckets button[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 700; }
+.work-record { border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 12px 0; }
+.work-record-head { justify-content: space-between; }
+.work-record h3 { margin: 0; overflow-wrap: anywhere; }
+.work-record h3 span { font-weight: 400; }
+.work-record p { overflow-wrap: anywhere; }
+.work-record summary { cursor: pointer; padding: 8px 0; }
+.work-coverage, .work-personal-label { font-size: 12px; }
+.work-personal { display: grid; gap: 12px; padding-top: 12px; }
+.work-personal label { display: block; }
+.work-personal textarea { display: block; width: 100%; min-height: 90px; box-sizing: border-box; }
+.work-table-wrap { overflow-x: auto; max-width: 100%; margin: 10px 0; }
+.work-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.work-table th, .work-table td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.work-table caption { text-align: left; font-weight: 700; padding: 8px 0; }
+.work-mine { background: var(--accent-bg); }
+.work-handoff { border-left: 3px solid var(--accent); padding-left: 12px; }
+@media (max-width: 600px) { .work-center { padding: 12px; } .work-record { padding: 12px; } .work-controls input, .work-controls select { width: 100%; box-sizing: border-box; } }
+.work-center button { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.work-center button:hover { background: var(--accent-bg); border-color: var(--accent); }
+.work-buckets button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent-text); }
+.work-controls input { min-width: 240px; }
+.work-center :focus-visible, .work-context :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 600px) { .work-controls label { width: 100%; } .work-controls input { min-width: 0; } .work-center button { min-height: 44px; } }

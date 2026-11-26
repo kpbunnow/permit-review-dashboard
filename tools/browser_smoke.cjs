@@ -53,6 +53,53 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    await scenario("daily work spans reports, persists personal tracking and exposes team workload", async p => {
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:fs.readFileSync(path.join(root,'tests/fixtures/land_use_report.xml'),'utf8')}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#workCenterBtn').click();
+      await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});
+      assert.match(await p.locator('#workSummary').innerText(),/actionable tasks across/);
+      await p.locator('[data-work-bucket=all]').click();
+      const card=p.locator('.work-record[data-work-record]').first();
+      const id=await card.getAttribute('data-work-record');
+      await card.locator('summary').click();
+      await card.locator('[name=watch]').check();await card.locator('[name=doing]').check();
+      await card.locator('[name=followup]').fill('2026-12-04');
+      await card.locator('[name=note]').fill('<img src=x onerror=alert(1)> call applicant');
+      await card.locator('button[type=submit]').click();
+      assert.match(await p.locator('#workMessage').innerText(),/saved/);
+      await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#workCenter').isVisible(),true);
+      assert.equal(await p.locator('#workPerson').inputValue(),'Pat Reviewer');
+      await p.locator('[data-work-bucket=watch]').click();
+      assert.equal(await p.locator('.work-record[data-work-record]').count(),1);
+      assert.match(await p.locator('#workBody').innerText(),/Personal.*in progress/);
+      await p.locator('#workBody summary').click();assert.equal(await p.locator('#workBody [name=note]').inputValue(),'<img src=x onerror=alert(1)> call applicant');
+      assert.equal(await p.locator('#workBody img').count(),0);
+      await p.locator('#workBody [name=note]').fill('Unsaved draft during refresh');
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#workBody [name=note]').inputValue(),'Unsaved draft during refresh');
+      await p.locator('#workBody button[type=submit]').click();
+      await p.locator('[data-work-act=details]').click();assert.match(await p.locator('#drawerBody').innerText(),/Next action and team/);await p.locator('#drawerClose').click();
+      await p.locator('[data-work-bucket=team]').click();assert.match(await p.locator('#workBody').innerText(),/Staff workload by review task/);
+      await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      await p.locator('[data-work-bucket=followup]').click();assert.match(await p.locator('#workBody').innerText(),/2026-12-04/);
+    });
+    await scenario("work changes ignore failed refreshes and qualify records that leave a report", async p => {
+      let stage=0;
+      const report=()=>'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+(stage===2?'':'<Details RecordId="LNDUSE-2026-88777" Task="Agency Task" IsActive="Y" IsComplete="N" AssignedTo="'+(stage===1?'Sam Planner':'Alex Planner')+'" TaskStatus="In Review"/>')+'</Report>';
+      await p.route('**/landuse.xml',r=>stage===3?r.fulfill({status:503,body:'offline'}):r.fulfill({contentType:'application/xml',body:report()}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=changes]').click();assert.match(await p.locator('#workBody').innerText(),/No observed changes/);
+      stage=1;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#workBody').innerText(),/Sam Planner/);
+      await p.locator('[data-work-ack]').click();assert.match(await p.locator('#workBody').innerText(),/Acknowledged/);
+      stage=3;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#workBody .work-record').count(),1);
+      stage=2;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#workBody').innerText(),/does not confirm completion/);
+      await p.locator('[data-work-act=ack-all]').click();assert.equal(await p.locator('[data-work-ack]').count(),0);
+    });
+
     await scenario("load, review types, search and highlighting", async p => {
       await p.goto(origin); await count(p, 4);
       await p.locator('#q').fill('Garage'); await count(p, 1);
