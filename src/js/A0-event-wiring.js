@@ -108,6 +108,14 @@ function flashCopied(btn, originalHTML){
 // every action here finds its permit.
 function recordClick(ev){
   var t = ev.target;
+  var tasksToggle = t.closest(".tasks-toggle");
+  if (tasksToggle) {
+    var row = tasksToggle.closest(".rec"), track = trackFor(reviewType());
+    row._expandedTasks = row._expandedTasks || {};
+    row._expandedTasks[track] = !row._expandedTasks[track];
+    apply();
+    return;
+  }
 
   // Permit ID link: copy the number as it opens.
   // The Accela record link is session-sensitive and sometimes lands on

@@ -222,3 +222,9 @@ Run the optional synthetic benchmark with the same development Playwright setup 
 ### Drawer layout transitions (5.43)
 
 The drawer synchronizes modality, backdrop, background scroll locking, inertness and focus whenever the viewport crosses its breakpoint. Recovery returning to a newly modal drawer targets its title rather than inert background controls. Review grids use the list's inline-size container in addition to viewport fallbacks, because the desktop drawer can narrow the list while leaving the viewport wide. Newly selected permits start at the top; fallback clipboard operations restore the active control without moving the page.
+
+### Land Use correctness and compact task projections (5.49)
+
+Land Use deduplication orders by validated full workflow timestamps; day-only dates remain the age/display clock. Negative/incomplete statuses precede bounded completion patterns. The Land Use client allowance is 310 seconds, covering two sequential process budgets of 150 seconds plus local overhead; its single-flight waiter covers both stages. Other sources retain their existing deadline. A cross-language budget test prevents drift.
+
+Status cards count records with at least one matching task, so their counts may overlap and a completion card does not imply the whole record is complete. Multi-task rows show a primary task or the tasks matching queue/reviewer/category/department/search criteria. Show all restores context without changing the model or totals. Long comments use native details and automatically open for matching text searches; full details always contain every task and comment. Full-detail review cards are limited to two columns, dropping to one when their container is narrow.

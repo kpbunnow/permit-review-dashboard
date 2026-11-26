@@ -1058,7 +1058,11 @@
   .dr-fact dd { margin:0; }
   /* Reviews (cards side by side) and the contacts column. */
   .dr-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,360px); gap:20px; align-items:start; }
-  .dr-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; align-items:start; }
+  .dr-reviews { container-type:inline-size; container-name:detail-reviews; min-width:0; }
+  .dr-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; align-items:start; }
+  @container detail-reviews (max-width:719px) {
+    .dr-grid { grid-template-columns:minmax(0,1fr); }
+  }
   .dr-side { position:sticky; top:0; }
   @media (max-width:899px) {
     .drawer { inset:0; max-height:none; border-radius:0; border:none; max-width:none; }
@@ -1217,6 +1221,14 @@
   /* Header controls sit on navy in either theme. The global focus rule
      must not replace their white ring with low-contrast light-theme indigo. */
   header :focus-visible { outline-color:#fff !important; }
+
+  .status-count-scope { margin:4px 0 6px; font-size:12px; color:var(--muted); }
+  .task-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-bottom:8px; font-size:var(--fs-meta); color:var(--muted); }
+  .tasks-toggle { font:inherit; font-weight:600; padding:4px 10px; min-height:32px; border:1px solid var(--line); border-radius:var(--radius-sm); color:var(--accent); background:var(--panel); cursor:pointer; }
+  .task-folded { display:none !important; }
+  .track.is-filter-match { border-color:var(--accent); background:var(--accent-bg); }
+  .task-comments summary { color:var(--accent); font-size:var(--fs-meta); font-weight:600; }
+  @media (pointer:coarse), (max-width:640px) { .tasks-toggle { min-height:36px; } }
 </style>
 </head>
 <body>
@@ -1351,7 +1363,8 @@
       <div class="fb-revs" id="histGroupList" role="group" aria-labelledby="histGroupLabel"></div>
     </div>
   </div>
-  <div class="cards" id="cardsArea" role="group" aria-label="Status filter"></div>
+  <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
+  <p id="statusCountScope" class="status-count-scope"></p>
   <div class="subchips hidden" id="subChips" role="group"
        aria-label="Needs Review breakdown"></div>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
@@ -1418,6 +1431,10 @@
 
 var CONFIG = {
   REPORT_TIMEOUT_MS: 160000,
+  // Land Use may run two bounded 150-second processes in sequence: SSRS,
+  // then SQL while unpublished. Keep 10 seconds for local response handling.
+  // Budget invariant is checked against serve_dashboard.py in Python tests.
+  LAND_USE_REPORT_TIMEOUT_MS: 310000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always
@@ -1582,7 +1599,10 @@ var CONFIG = {
     //   done      - this task is finished (shown as "Complete")
     STATUS_RULES: [
       { match: /received|resubmitted/, cat: "needs", sub: "received" },
-      { match: /approv|complete|no comment|comments? (provided|sent|submitted)|recommend|conditions|accepted|verified|signed off|denied|issued|\bdone\b/, cat: "done" },
+      // Negative/pending wording must never match a completion substring.
+      { match: /\bnot (approved|accepted|verified|recommended|complete[d]?)\b/, cat: "needs" },
+      { match: /\bincomplete\b/, cat: "applicant" },
+      { match: /\b(approved|complete[d]?|no comments?|comments? (provided|sent|submitted)|recommended|accepted|verified|signed off|denied|issued|done)\b/, cat: "done" },
       { match: /resubmit|revision|revise|additional info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
     ]
   },
@@ -2101,12 +2121,12 @@ var REVIEW_TYPES = [
   { id: "hist", label: "Historic", track: "hist",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
-    approvedLabel: "Approved",
+    approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
     report: "historic", section: "bcr" },
   { id: "lu", label: "Land Use", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [],
-    approvedLabel: "Complete", templateScope: "lu",
+    approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
     categoryBlurbs: (function(){
@@ -2901,7 +2921,7 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
-          t.comments, t.cat, t.sub, "t" + i, lead !== null && lead === t.id, t.dept);
+          t.comments, t.cat, t.sub, t.id, lead !== null && lead === t.id, t.dept);
       }).join("");
     }
     // With several open tasks on one track (Historic), mark the one that
@@ -3736,13 +3756,16 @@ function mergeLandUseRow(p, row){
     // the last person who acted on it.
     reviewer: reviewerName(luVal(row, "AssignedTo") || luVal(row, "ActionBy")),
     dept: luVal(row, "AssignedDept") || luVal(row, "ActionByDept"),
-    date: parseDate(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
+    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
   // One entry per task: a repeated row (the report joins can duplicate one)
   // keeps the later status date.
   for (var i = 0; i < p.lu_tasks.length; i++) {
     var old = p.lu_tasks[i];
     if (old.parent === t.parent && old.task === t.task) {
-      if ((t.date && (!old.date || t.date > old.date)) || (!old.status && t.status)) {
+      // Ordering retains the full validated workflow timestamp; date above
+      // deliberately stays day-only for business-day ages and display.
+      if ((t.time !== null && (old.time === null || t.time > old.time)) ||
+          (t.time === old.time && !old.status && t.status)) {
         t.id = old.id; p.lu_tasks[i] = t;
       }
       return;
@@ -3763,7 +3786,7 @@ var REPORT_SOURCES = {
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },
-  landuse: { label: "Land Use", url: CONFIG.LAND_USE_PROXY_URL, parse: parseLandUseXml, merge: mergeLandUseRows,
+  landuse: { label: "Land Use", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
@@ -4158,6 +4181,9 @@ function categoryLabel(cat, rt){
 // the labels in place whenever the filter pass runs.
 function updateCategoryLabels(rt){
   var view = reviewTypeDef(rt);
+  var noun = view.noun || "permits", singular = noun.replace(/s$/, "");
+  document.getElementById("statusCountScope").textContent = "Counts show " + noun +
+    " with matching tasks; a " + singular + " can appear in multiple statuses.";
   var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
   document.querySelectorAll("[data-cat-label]").forEach(function(el){
     el.textContent = categoryLabel(el.getAttribute("data-cat-label"), rt);
@@ -4696,6 +4722,11 @@ function renderOneRecord(p){
   var designers = Object.values(p.designers);
 
   var trackBlocks = renderReviewBlocks(p);
+  var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length > 1; });
+  var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.comments.length > 160; }); });
+  var taskListId = "tasks-" + encodeURIComponent(p.record_id);
+  var taskSummary = multiple ? '<div class="task-summary hidden"><span class="task-summary-text"></span>' +
+    '<button type="button" class="tasks-toggle" aria-expanded="false" aria-controls="' + esc(taskListId) + '">Show all tasks</button></div>' : "";
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
@@ -4713,7 +4744,7 @@ function renderOneRecord(p){
   var descHtml = p.description ? esc(p.description) : "";
 
   return (
-    '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + '>' +
+    '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
       '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
         '<div class="rec-left">' +
           renderPermitIdLink(p) +
@@ -4730,7 +4761,7 @@ function renderOneRecord(p){
         '</div>' +
       '</div>' +
       '<div class="rec-body">' +
-        '<div class="tracks">' + trackBlocks + '</div>' +
+        taskSummary + '<div class="tracks"' + (multiple ? ' id="' + esc(taskListId) + '"' : '') + '>' + trackBlocks + '</div>' +
       '</div>' +
     '</div>'
   );
@@ -4766,7 +4797,7 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
 
   var parts = [
     '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + (lead ? ' is-lead' : '') + bday + ' hidden" data-trk="' + trkType +
-      '" data-label="' + esc(label) + '">',
+      '" data-label="' + esc(label) + '"' + (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>',
     '<div class="trk-r">',
       '<span class="trk-h">' + esc(label) +
         (lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') + '\u2019s status, age and queue">Most urgent</span>' : '') +
@@ -4785,7 +4816,9 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
         '</span>',
     '</div>'
   ];
-  if (comments) parts.push('<div class="trk-c">' + esc(comments) + '</div>');
+  if (comments) parts.push(comments.length > 160
+    ? '<details class="task-comments"><summary>Comments</summary><div class="trk-c">' + esc(comments) + '</div></details>'
+    : '<div class="trk-c">' + esc(comments) + '</div>');
   parts.push('</div>');
   return parts.join("");
 }
@@ -5287,7 +5320,8 @@ function apply(opts){
     if (ok) inType++;
 
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var tasks = ((STATE.tasks.get(permit.record_id) || {})[activeTrack] || []).filter(function(t){
+    var allTasks = (STATE.tasks.get(permit.record_id) || {})[activeTrack] || [];
+    var tasks = allTasks.filter(function(t){
       return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
         (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
     });
@@ -5305,12 +5339,17 @@ function apply(opts){
           subChipCounts[t.sub] = (subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
         }
       });
-      ok = tasks.some(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
+      tasks = tasks.filter(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
         (!(needSubs.length && t.cat === CAT_NEEDS_REV) || needSubs.indexOf(t.sub) >= 0); });
+      ok = tasks.length > 0;
     }
 
     r.classList.toggle("hidden", !ok);
-    if (ok) shown++;
+    if (ok) {
+      shown++;
+      if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, activeTrack, allTasks, tasks,
+        anyRevChecked || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
+    }
   });
   document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
   var empty = document.getElementById("emptyState");
@@ -5350,6 +5389,44 @@ function apply(opts){
   updateCategoryLabels(rt);
   _drillKey = null;          // filters changed; any open drill-down is stale
   renderMetrics(activeTrack);
+}
+
+// A compact list is a projection only: every task remains in the model,
+// category counts, search and full details. Filters reveal their own matching
+// tasks; the disclosure adds the rest as context without changing any totals.
+function syncTaskRows(rec, track, all, matches, filtered, term){
+  var summary = rec.querySelector(".task-summary");
+  if (summary) summary.classList.toggle("hidden", all.length < 2);
+  var primary = primaryReviewTask(all, track);
+  var textMatches = term ? matches.filter(function(t){
+    return [t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase().indexOf(term) >= 0;
+  }) : [];
+  var relevant = filtered ? matches : textMatches.length ? textMatches : primary ? [primary] : [];
+  var ids = relevant.map(function(t){ return t.id; });
+  var expanded = !!(rec._expandedTasks && rec._expandedTasks[track]);
+  rec.querySelectorAll(".track").forEach(function(block){
+    var current = block.getAttribute("data-trk") === track;
+    var id = block.getAttribute("data-task-id") || track;
+    var match = ids.indexOf(id) >= 0;
+    block.classList.toggle("task-folded", current && all.length > 1 && !expanded && !match);
+    block.classList.toggle("is-filter-match", current && (filtered || textMatches.length > 0) && match);
+    var comments = block.querySelector(".task-comments");
+    if (comments) {
+      var commentMatch = !!term && comments.textContent.toLowerCase().indexOf(term) >= 0;
+      if (commentMatch && !comments.open) { comments.open = true; comments._searchOpened = true; }
+      else if (!commentMatch && comments._searchOpened) { comments.open = false; comments._searchOpened = false; }
+    }
+  });
+  if (!summary || all.length < 2) return;
+  var done = all.filter(function(t){ return stageOwner(t.cat, t.sub, track) === "done"; }).length;
+  var visible = expanded ? all.length : relevant.length;
+  summary.querySelector(".task-summary-text").textContent = all.length + " tasks · " +
+    (all.length - done) + " open · " + done + " complete · " +
+    (expanded ? "showing all tasks" : filtered || textMatches.length ? relevant.length + " matching shown" : "primary task shown");
+  var button = summary.querySelector(".tasks-toggle");
+  button.hidden = !expanded && visible === all.length;
+  button.setAttribute("aria-expanded", expanded ? "true" : "false");
+  button.textContent = expanded ? (filtered || textMatches.length ? "Show matching tasks" : "Show primary task") : "Show all " + all.length + " tasks";
 }
 
 // Typing is the one input that fires many times a second. Coalesce the
@@ -6179,6 +6256,14 @@ function flashCopied(btn, originalHTML){
 // every action here finds its permit.
 function recordClick(ev){
   var t = ev.target;
+  var tasksToggle = t.closest(".tasks-toggle");
+  if (tasksToggle) {
+    var row = tasksToggle.closest(".rec"), track = trackFor(reviewType());
+    row._expandedTasks = row._expandedTasks || {};
+    row._expandedTasks[track] = !row._expandedTasks[track];
+    apply();
+    return;
+  }
 
   // Permit ID link: copy the number as it opens.
   // The Accela record link is session-sensitive and sometimes lands on

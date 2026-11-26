@@ -5,6 +5,10 @@
 
 var CONFIG = {
   REPORT_TIMEOUT_MS: 160000,
+  // Land Use may run two bounded 150-second processes in sequence: SSRS,
+  // then SQL while unpublished. Keep 10 seconds for local response handling.
+  // Budget invariant is checked against serve_dashboard.py in Python tests.
+  LAND_USE_REPORT_TIMEOUT_MS: 310000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always
@@ -169,7 +173,10 @@ var CONFIG = {
     //   done      - this task is finished (shown as "Complete")
     STATUS_RULES: [
       { match: /received|resubmitted/, cat: "needs", sub: "received" },
-      { match: /approv|complete|no comment|comments? (provided|sent|submitted)|recommend|conditions|accepted|verified|signed off|denied|issued|\bdone\b/, cat: "done" },
+      // Negative/pending wording must never match a completion substring.
+      { match: /\bnot (approved|accepted|verified|recommended|complete[d]?)\b/, cat: "needs" },
+      { match: /\bincomplete\b/, cat: "applicant" },
+      { match: /\b(approved|complete[d]?|no comments?|comments? (provided|sent|submitted)|recommended|accepted|verified|signed off|denied|issued|done)\b/, cat: "done" },
       { match: /resubmit|revision|revise|additional info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
     ]
   },

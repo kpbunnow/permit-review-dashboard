@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.48"
+VERSION = "5.49"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -264,6 +264,9 @@ DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
 
 # Seconds to wait for SSRS to respond. The report is large; be generous.
 SSRS_TIMEOUT = 120
+# The automatic Land Use source can spend one process budget on SSRS and
+# another on SQL. Its client and single-flight wait must cover both stages.
+LAND_USE_FETCH_BUDGET_SECONDS = SSRS_TIMEOUT + 30 + LAND_USE_SQL_TIMEOUT + 30
 
 # The proxy endpoints the dashboard fetches from: the main report, the
 # Historic report (see HISTORIC_URL) and the Land Use report (LAND_USE_URL).
@@ -923,7 +926,7 @@ _cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECON
 _historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
                              PROXY_WAIT_SECONDS, url=HISTORIC_URL)
 _land_use_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
-                             PROXY_WAIT_SECONDS, url=LAND_USE_URL,
+                             LAND_USE_FETCH_BUDGET_SECONDS + 5, url=LAND_USE_URL,
                              fetcher="fetch_land_use_upstream")
 
 

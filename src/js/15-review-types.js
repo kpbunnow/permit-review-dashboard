@@ -106,12 +106,12 @@ var REVIEW_TYPES = [
   { id: "hist", label: "Historic", track: "hist",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
-    approvedLabel: "Approved",
+    approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
     report: "historic", section: "bcr" },
   { id: "lu", label: "Land Use", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [],
-    approvedLabel: "Complete", templateScope: "lu",
+    approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
     categoryBlurbs: (function(){

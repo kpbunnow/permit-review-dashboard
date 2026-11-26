@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.49
+
+- Keep incomplete/negative Land Use statuses out of completion categories and order duplicate tasks by full workflow timestamps, retaining day-based ages.
+- Give Land Use a source-specific deadline and single-flight wait covering both bounded SSRS and SQL process budgets; normal report deadlines stay unchanged.
+- Explain overlapping status-card counts and label partial approvals/completions as tasks.
+- Compact multi-task records to primary/filter-matching tasks, with accessible expansion, open/complete totals and matching-task emphasis. Long comments expand on demand and open automatically for matching searches. Full details retain every task and complete comment.
+- Use at most two wider review cards per row in full details, stacking based on available reading width.
+
 ## Development dependency audit — 2026-11-22
 
 - Update GitHub Actions to current reviewed releases pinned by immutable commit SHA; avoid persisting checkout credentials and bound job durations.
