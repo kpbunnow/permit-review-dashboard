@@ -93,3 +93,7 @@ Follow "Adding a view" in `AGENTS.md`:
   benefit.
 - **A build step or framework.** The single-file, standard-library design is
   what lets staff deploy by copying one folder.
+
+## Daily coordination phases (5.51)
+
+Implemented daily visibility, personal tracking and change observations, and team handoff/workload visibility. See [DAILY_WORK.md](DAILY_WORK.md). Shared writes were explicitly excluded by the user for this release; team facts continue to come from reports. Existing warning thresholds and the Land Use 30-day test window are retained.

@@ -83,7 +83,7 @@ function drawerHtml(p, rt){
     ['District or landmark', groups.join(", ")]
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    landUseReadyHtml(p, true) + '<div class="dr-top">' +
+    workContextHtml(p) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
 
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +

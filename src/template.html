@@ -75,6 +75,7 @@
         <span aria-hidden="true">&#x21bb;</span>
         <span class="hdr-btn-label">Refresh data</span>
       </button>
+      <button id="workCenterBtn" class="hdr-btn" type="button" aria-expanded="false" aria-controls="workCenter">My work &amp; team</button>
       <button id="metricsBtn" class="hdr-btn" type="button"
         aria-label="Show workload and aging metrics" aria-expanded="false"
         title="Workload for the selected review type, including permits hidden by search and filters">
@@ -184,6 +185,15 @@
     <p id="emptyStateText"></p>
     <button id="emptyResetBtn" type="button">Reset filters</button>
   </div>
+  <section id="workCenter" class="work-center hidden" aria-labelledby="workTitle">
+    <h2 id="workTitle" tabindex="-1">My work &amp; team</h2>
+    <p>Across all loaded reports. Personal tracking stays in this browser on this computer; team status comes from Accela reports.</p>
+    <div class="work-controls"><label>Your name <select id="workPerson"></select></label><label>Search work <input id="workSearch" type="search" placeholder="Record, address, task or staff"></label></div>
+    <p id="workSummary"></p><p id="workFreshness" class="work-coverage"></p>
+    <p id="workStorage" role="alert"></p><p id="workMessage" role="status" aria-live="polite"></p>
+    <div id="workBuckets" class="work-buckets" role="group" aria-label="Work queues"></div>
+    <div id="workBody"></div>
+  </section>
   <div id="list" aria-label="Permit list"></div>
   <details id="supportDetails">
     <summary>Support details</summary>
