@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.53
+
+- Add a cross-staff Data checks queue under My work & team for missing reviewers on actionable tasks, missing usable clock dates, unrecognized/missing statuses, and Land Use flag/status evidence gaps.
+- Explain each check, its reported task/reviewer/source freshness, and what to verify in Accela; filter by check type or search and open the affected record directly. Checks do not change assignments, completion, readiness or workload rules.
+
 ## 5.52
 
 - Make workload counts open exact matching tasks and change entries open their records. Preserve work-list position and focus on returning from details.

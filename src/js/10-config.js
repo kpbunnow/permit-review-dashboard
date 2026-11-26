@@ -173,6 +173,7 @@ var CONFIG = {
     //               from the applicant, waiting to be looked at again
     //   applicant - waiting on the applicant (Revisions Needed)
     //   done      - this task is finished (shown as "Complete")
+    KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
     STATUS_RULES: [
       { match: /received|resubmitted/, cat: "needs", sub: "received" },
       // Negative/pending wording must never match a completion substring.

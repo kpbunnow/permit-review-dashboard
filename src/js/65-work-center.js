@@ -5,7 +5,7 @@
 var WORK_KEY = "permit-dash-work-v1";
 var WORK = {person: "", bucket: "action", search: "", page: 1, open: false, layout: "cards", drill: null,
   personal: Object.create(null), drafts: Object.create(null), expanded: new Set(), sources: Object.create(null), events: [], storageError: ""};
-var WORK_BUCKETS = {due: "Follow-ups due",action: "Needs my action", warning: "Approaching / past warning", handoff: "Ready for handoff",
+var WORK_BUCKETS = {quality: "Data checks",due: "Follow-ups due",action: "Needs my action", warning: "Approaching / past warning", handoff: "Ready for handoff",
   colleagues: "Other open reviews", applicant: "Waiting on applicant", followup: "Follow-ups", watch: "Watchlist",
   changes: "Changes", all: "All reported work", team: "Team workload"};
 function workDate(value){
@@ -149,6 +149,7 @@ function workGroups(){
   });
 }
 function workMatches(g,bucket){
+  if (bucket === "quality") return workQualityIssues(g.p).length > 0;
   if (bucket === "due") return !!g.personal.followup && g.personal.followup <= workDay(new Date());
   if (bucket === "action") return g.owned.length > 0;
   if (bucket === "warning") return g.owned.some(function(t){return taskColour(t) === "yellow" || taskColour(t) === "red";});
@@ -241,9 +242,10 @@ function renderWorkCenter(){
   document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". "+workCoverage()+" Land Use: 30-day record-open-date test window. Missing data is not evidence of completion.";
   document.getElementById("workBuckets").innerHTML=Object.keys(WORK_BUCKETS).filter(function(key){return key!=="changes" && key!=="team" && key!=="due";}).map(function(key){
     var n=key==="changes"?WORK.events.filter(function(e){return !e.seen;}).length:key==="team"?null:groups.filter(function(g){return workMatches(g,key);}).length;
-    return '<button type="button" data-work-bucket="'+key+'" aria-pressed="'+(WORK.bucket===key)+'">'+esc(WORK_BUCKETS[key])+(n===null?'':' ('+n+')')+'</button>';
+    return '<button type="button" data-work-bucket="'+key+'" aria-pressed="'+(WORK.bucket===key)+'">'+esc(WORK_BUCKETS[key])+(n===null?'':' ('+n+(key==="quality"?' records':'')+')')+'</button>';
   }).join("");
   var body=document.getElementById("workBody");
+  if(WORK.bucket==="quality") {body.innerHTML=renderWorkQuality(groups,search);return;}
   if(WORK.bucket==="team") {body.innerHTML=workWorkloadHtml(groups);return;}
   if(WORK.bucket==="changes") {
     var events=WORK.events.filter(function(e){return !search || collapse(e.record+" "+e.text).indexOf(search)>=0;}).slice().reverse();
@@ -255,6 +257,10 @@ function renderWorkCenter(){
 function wireWorkCenter(){
   workLoad();
   wireWorkTools();
+  document.getElementById("workCenter").addEventListener("change",function(ev){
+    if(ev.target.id!=="workQualityType") return;
+    WORK.qualityType=ev.target.value;WORK.page=1;renderWorkCenter();document.getElementById("workQualityType").focus();
+  });
   document.getElementById("workCenterBtn").addEventListener("click",function(){WORK.open=!WORK.open;workSave();renderWorkCenter();if(WORK.open) document.getElementById("workTitle").focus();});
   document.getElementById("workPerson").addEventListener("change",function(){WORK.person=this.value;WORK.page=1;workSave();renderWorkCenter();});
   document.getElementById("workSearch").addEventListener("input",function(){WORK.search=this.value;WORK.page=1;renderWorkCenter();});
