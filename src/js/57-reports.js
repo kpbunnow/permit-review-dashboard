@@ -10,7 +10,7 @@ var REPORT_SOURCES = {
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },
-  landuse: { label: "Land Use", url: CONFIG.LAND_USE_PROXY_URL, parse: parseLandUseXml, merge: mergeLandUseRows,
+  landuse: { label: "Land Use", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };

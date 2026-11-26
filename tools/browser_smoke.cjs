@@ -422,7 +422,7 @@ async function main() {
       await p.locator('#clear').click(); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       // Status cards work on this view; Approved is labelled plainly.
-      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Approved$/);
+      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Has approved tasks$/);
       await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 2);      // TEST-2026-0002 and -90008 (its Historic task wants a resubmit)
       // The other views never show a Historic-only permit.
       await p.locator('#clear').click(); await count(p, 4);
@@ -430,6 +430,7 @@ async function main() {
       // Two tasks: Landmark Review and Local Historic Review, told apart by label.
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       const rec8 = p.locator('.rec', { hasText: 'BLDRPR-2026-90008' });
+      await rec8.locator(".tasks-toggle").click();
       const labels8 = (await rec8.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts())
         .map(t => t.replace(/\s*Most urgent$/, ""));
       assert.deepEqual(labels8, ["Landmark Review", "Local Historic Review"]);      // both have data: both show
@@ -992,7 +993,9 @@ async function main() {
       assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'), 'current');
       // One row per record with each open task: who has it, its department, its status.
       const cu = p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
-      assert.equal(await cu.locator('.track:not(.hidden)').count(), 4);
+      assert.equal(await cu.locator('.track:visible').count(), 1);
+      await cu.locator('.tasks-toggle').click();
+      assert.equal(await cu.locator('.track:visible').count(), 4);
       const cuText = await cu.innerText();
       assert.match(cuText, /101 EXAMPLE ST/);
       assert.match(cuText, /LM Agency Verification \u203a Fire Department/);
@@ -1008,7 +1011,7 @@ async function main() {
       assert.match(await p.locator('.rec:not(.hidden) .age').first().getAttribute('title'), /No time limit is set for Land Use tasks yet/);
       // Status cards: no "Permit Ready To Issue"; finished tasks are "Complete".
       assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"]').isVisible(), false);
-      assert.match(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').innerText(), /Complete/);
+      assert.match(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').innerText(), /Has completed tasks/);
       // Reviewer list is Land Use's own; the group filter is by department.
       const revs = await p.locator('#reviewerList .revpill:not(.hidden)').allInnerTexts();
       assert.ok(revs.includes("Lee Planner") && revs.includes("Kim Reviewer") && !revs.includes("Pat Reviewer"), revs.join("|"));
@@ -1096,6 +1099,85 @@ async function main() {
       await p.reload(); await count(p, 1);
       assert.equal(await p.locator('input[name=section][value=lu]').isChecked(), true);
       assert.equal(await p.locator('#queuePreset').inputValue(), 'applicant');
+    });
+
+    await scenario("Land Use source may finish after the normal report deadline without blocking Building", async p => {
+      const html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8')
+        .replace('REPORT_TIMEOUT_MS: 160000','REPORT_TIMEOUT_MS: 500')
+        .replace('LAND_USE_REPORT_TIMEOUT_MS: 310000','LAND_USE_REPORT_TIMEOUT_MS: 2500');
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html}));
+      await p.route('**/landuse.xml',async r=>{
+        await new Promise(resolve=>setTimeout(resolve,900));
+        await r.fulfill({contentType:'application/xml',body:landUseXml});
+      });
+      await p.goto(origin);await count(p,4);
+      assert.equal(await p.locator('#statusOverlay').isVisible(),false);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
+      assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'),'current');
+    });
+
+    await scenario("Land Use latest same-day incomplete task remains in the applicant queue", async p => {
+      const rows='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
+        '<Details RecordId="LNDUSE-2026-99998" Task="Planning Review" TaskStatus="In Review" AssignedTo="Earlier Reviewer" DateStatus="2026-11-25T09:00:00" IsComplete="N"/>'+
+        '<Details RecordId="LNDUSE-2026-99998" Task="Planning Review" TaskStatus="Incomplete" AssignedTo="Latest Reviewer" DateStatus="2026-11-25T15:00:00" IsComplete="N"/></Report>';
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:rows}));
+      await p.goto(origin);await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('.card[data-cat="Revisions Needed"] .card-n').innerText(),'1');
+      assert.equal(await p.locator('.card[data-cat^="Approved"] .card-n').innerText(),'0');
+      await p.locator('#queuePreset').selectOption('applicant');await count(p,1);
+      assert.match(await p.locator('.rec:not(.hidden)').innerText(),/Latest Reviewer/);
+      assert.doesNotMatch(await p.locator('.rec:not(.hidden)').innerText(),/Earlier Reviewer/);
+    });
+
+    await scenario("multi-task records disclose context, keep matching tasks visible and find long comments", async p => {
+      const comment='Review the access route and proposed site layout. '.repeat(5)+'Unique turnaround requirement.';
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml.replace('Show fire lane on site plan.',comment)}));
+      await p.goto(origin);await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
+      const cu=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
+      assert.match(await p.locator('#statusCountScope').innerText(),/record can appear in multiple statuses/);
+      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(),/Has completed tasks/);
+      assert.match(await cu.locator('.task-summary').innerText(),/4 tasks · 3 open · 1 complete/);
+      assert.equal(await cu.locator('.track:visible').count(),1);
+      await cu.locator('.tasks-toggle').focus();await p.keyboard.press('Enter');
+      assert.equal(await cu.locator('.track:visible').count(),4);
+      assert.equal(await cu.locator('.tasks-toggle').getAttribute('aria-expanded'),'true');
+      await p.keyboard.press('Enter');assert.equal(await cu.locator('.track:visible').count(),1);
+      await p.locator('#queuePreset').selectOption('applicant');await count(p,1);
+      assert.equal(await cu.locator('.track:visible').count(),1);
+      assert.match(await cu.locator('.track:visible').innerText(),/Fire Department/);
+      assert.equal(await cu.locator('.track:visible').evaluate(el=>el.classList.contains('is-filter-match')),true);
+      assert.equal(await cu.locator('.task-comments').evaluate(el=>el.open),false);
+      await p.locator('#q').fill('Unique turnaround requirement');
+      await p.waitForFunction(()=>document.querySelector('.task-comments').open);
+      assert.ok(await cu.locator('.task-comments mark:visible').count()>0);
+      await p.locator('#q').fill('');
+      await p.waitForFunction(()=>!document.querySelector('.task-comments').open);
+      await cu.locator('.tasks-toggle').click();assert.equal(await cu.locator('.track:visible').count(),4);
+      assert.equal(await cu.locator('.track.is-filter-match:visible').count(),1);
+      await cu.locator('.drawer-btn').click();
+      assert.equal(await p.locator('#drawer .dr-task').count(),4);
+      assert.match(await p.locator('#drawerBody').innerText(),/Unique turnaround requirement/);
+    });
+
+    await scenario("detail reviews use wider columns and stack without overflow", async p => {
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.setViewportSize({width:1440,height:1000});await p.goto(origin);await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await p.locator('.rec[data-record-id="LNDUSE-2026-90001"] .drawer-btn').click();
+      const boxes=await p.locator('#drawer .dr-task').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width};}));
+      assert.ok(boxes[0].width>=360,JSON.stringify(boxes));
+      assert.ok(Math.abs(boxes[0].y-boxes[1].y)<2 && boxes[2].y>boxes[0].y,JSON.stringify(boxes));
+      for(const width of [1024,390]){
+        await p.setViewportSize({width,height:844});
+        await p.waitForFunction(()=>Array.from(document.querySelectorAll('#drawer .dr-task')).every(el=>el.scrollWidth<=el.clientWidth+1));
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      }
     });
 
     await scenario("a stalled supplemental request times out without blocking the main views", async p => {

@@ -591,3 +591,32 @@ test("land use: task categories, the reviewer (assigned to), department and no t
   // A withdrawn task no longer counts.
   assert.deepEqual(Array.from(D.landUseCategory({status: "Withdrawn"})), [null, null]);
 });
+
+
+test("land use: incomplete and negative statuses never match completion substrings", () => {
+  for (const status of ["Incomplete","Application Incomplete"]) {
+    assert.equal(D.landUseCategory({status,complete:false})[0],"Revisions Needed",status);
+  }
+  for (const status of ["Not Approved","Not Completed","Approval Required","Conditions Required"]) {
+    assert.equal(D.landUseCategory({status,complete:false})[0],"Needs Review",status);
+  }
+  for (const status of ["Approved with Conditions","Complete","Completed","Comments Provided"]) {
+    assert.equal(D.landUseCategory({status,complete:false})[0],"Approved – Awaiting Other Review",status);
+  }
+  assert.equal(D.landUseCategory({status:"Incomplete",complete:true})[0],"Approved – Awaiting Other Review");
+});
+
+test("land use: same-day duplicate tasks keep the latest full timestamp in either order", () => {
+  const base={RecordId:"LNDUSE-2026-99999",Task:"Planning Review",ParentTask:"",RecordOpenDate:"2026-11-01"};
+  const earlier={...base,TaskStatus:"In Review",AssignedTo:"Early Reviewer",DateStatus:"2026-11-25T09:00:00"};
+  const later={...base,TaskStatus:"Additional Info Required",AssignedTo:"Later Reviewer",DateStatus:"2026-11-25T15:00:00"};
+  for(const rows of [[earlier,later],[later,earlier]]){
+    const permits=new Map();D.mergeLandUseRows(permits,rows);
+    const t=permits.get(base.RecordId).lu_tasks[0];
+    assert.equal(t.reviewer,"Later Reviewer");assert.equal(t.status,"Additional Info Required");
+    assert.equal(t.date.getHours(),0);assert.equal(t.date.getDate(),25);
+  }
+  const invalid={...earlier,DateStatus:"2026-11-25T25:00:00"};
+  const permits=new Map();D.mergeLandUseRows(permits,[invalid,later]);
+  assert.equal(permits.get(base.RecordId).lu_tasks[0].reviewer,"Later Reviewer");
+});

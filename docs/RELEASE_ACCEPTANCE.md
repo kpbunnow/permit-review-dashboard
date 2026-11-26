@@ -168,3 +168,9 @@ Support details if a stored preference interferes with an older release.
 Automated synthetic browser checks cover resizing an open drawer between wide and phone modes, actual review-block overflow at 900/1024px, recovery focus after a resize, fallback clipboard focus, selecting a different permit after scrolling its details, and reading/urgency text contrast in both themes. Review the quieter urgency surfaces and selected status cards at the staff member's usual density and zoom.
 
 Before staff distribution, repeat the existing city acceptance steps, including clipboard, Accela and Outlook actions; mocked browser checks do not establish those external integrations. Also open a drawer, resize the window in both directions, and confirm keyboard focus and background scrolling behave correctly.
+
+## Land Use fixes and display acceptance (5.49)
+
+Verify representative incomplete, approved and negative statuses against the workflow; check two same-day updates in either input order. While the report is unpublished, confirm the report-to-database fallback can finish within its source-specific allowance without delaying other views. Automated tests use mocks and synthetic XML; live SQL permissions/response times still require city acceptance.
+
+Check that multi-task category counts overlap as explained, primary/matching tasks remain visible, Show all is keyboard accessible, and searches reveal long comments. Every task and full comment must remain available in Full details. Check its wider review cards at desktop, tablet and phone widths.

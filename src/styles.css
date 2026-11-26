@@ -1050,7 +1050,11 @@
   .dr-fact dd { margin:0; }
   /* Reviews (cards side by side) and the contacts column. */
   .dr-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,360px); gap:20px; align-items:start; }
-  .dr-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; align-items:start; }
+  .dr-reviews { container-type:inline-size; container-name:detail-reviews; min-width:0; }
+  .dr-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; align-items:start; }
+  @container detail-reviews (max-width:719px) {
+    .dr-grid { grid-template-columns:minmax(0,1fr); }
+  }
   .dr-side { position:sticky; top:0; }
   @media (max-width:899px) {
     .drawer { inset:0; max-height:none; border-radius:0; border:none; max-width:none; }
@@ -1209,3 +1213,11 @@
   /* Header controls sit on navy in either theme. The global focus rule
      must not replace their white ring with low-contrast light-theme indigo. */
   header :focus-visible { outline-color:#fff !important; }
+
+  .status-count-scope { margin:4px 0 6px; font-size:12px; color:var(--muted); }
+  .task-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-bottom:8px; font-size:var(--fs-meta); color:var(--muted); }
+  .tasks-toggle { font:inherit; font-weight:600; padding:4px 10px; min-height:32px; border:1px solid var(--line); border-radius:var(--radius-sm); color:var(--accent); background:var(--panel); cursor:pointer; }
+  .task-folded { display:none !important; }
+  .track.is-filter-match { border-color:var(--accent); background:var(--accent-bg); }
+  .task-comments summary { color:var(--accent); font-size:var(--fs-meta); font-weight:600; }
+  @media (pointer:coarse), (max-width:640px) { .tasks-toggle { min-height:36px; } }

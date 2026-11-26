@@ -103,7 +103,8 @@ function apply(opts){
     if (ok) inType++;
 
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var tasks = ((STATE.tasks.get(permit.record_id) || {})[activeTrack] || []).filter(function(t){
+    var allTasks = (STATE.tasks.get(permit.record_id) || {})[activeTrack] || [];
+    var tasks = allTasks.filter(function(t){
       return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
         (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
     });
@@ -121,12 +122,17 @@ function apply(opts){
           subChipCounts[t.sub] = (subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
         }
       });
-      ok = tasks.some(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
+      tasks = tasks.filter(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
         (!(needSubs.length && t.cat === CAT_NEEDS_REV) || needSubs.indexOf(t.sub) >= 0); });
+      ok = tasks.length > 0;
     }
 
     r.classList.toggle("hidden", !ok);
-    if (ok) shown++;
+    if (ok) {
+      shown++;
+      if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, activeTrack, allTasks, tasks,
+        anyRevChecked || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
+    }
   });
   document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
   var empty = document.getElementById("emptyState");
@@ -166,6 +172,44 @@ function apply(opts){
   updateCategoryLabels(rt);
   _drillKey = null;          // filters changed; any open drill-down is stale
   renderMetrics(activeTrack);
+}
+
+// A compact list is a projection only: every task remains in the model,
+// category counts, search and full details. Filters reveal their own matching
+// tasks; the disclosure adds the rest as context without changing any totals.
+function syncTaskRows(rec, track, all, matches, filtered, term){
+  var summary = rec.querySelector(".task-summary");
+  if (summary) summary.classList.toggle("hidden", all.length < 2);
+  var primary = primaryReviewTask(all, track);
+  var textMatches = term ? matches.filter(function(t){
+    return [t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase().indexOf(term) >= 0;
+  }) : [];
+  var relevant = filtered ? matches : textMatches.length ? textMatches : primary ? [primary] : [];
+  var ids = relevant.map(function(t){ return t.id; });
+  var expanded = !!(rec._expandedTasks && rec._expandedTasks[track]);
+  rec.querySelectorAll(".track").forEach(function(block){
+    var current = block.getAttribute("data-trk") === track;
+    var id = block.getAttribute("data-task-id") || track;
+    var match = ids.indexOf(id) >= 0;
+    block.classList.toggle("task-folded", current && all.length > 1 && !expanded && !match);
+    block.classList.toggle("is-filter-match", current && (filtered || textMatches.length > 0) && match);
+    var comments = block.querySelector(".task-comments");
+    if (comments) {
+      var commentMatch = !!term && comments.textContent.toLowerCase().indexOf(term) >= 0;
+      if (commentMatch && !comments.open) { comments.open = true; comments._searchOpened = true; }
+      else if (!commentMatch && comments._searchOpened) { comments.open = false; comments._searchOpened = false; }
+    }
+  });
+  if (!summary || all.length < 2) return;
+  var done = all.filter(function(t){ return stageOwner(t.cat, t.sub, track) === "done"; }).length;
+  var visible = expanded ? all.length : relevant.length;
+  summary.querySelector(".task-summary-text").textContent = all.length + " tasks · " +
+    (all.length - done) + " open · " + done + " complete · " +
+    (expanded ? "showing all tasks" : filtered || textMatches.length ? relevant.length + " matching shown" : "primary task shown");
+  var button = summary.querySelector(".tasks-toggle");
+  button.hidden = !expanded && visible === all.length;
+  button.setAttribute("aria-expanded", expanded ? "true" : "false");
+  button.textContent = expanded ? (filtered || textMatches.length ? "Show matching tasks" : "Show primary task") : "Show all " + all.length + " tasks";
 }
 
 // Typing is the one input that fires many times a second. Coalesce the

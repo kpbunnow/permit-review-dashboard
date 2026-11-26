@@ -104,7 +104,7 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
-          t.comments, t.cat, t.sub, "t" + i, lead !== null && lead === t.id, t.dept);
+          t.comments, t.cat, t.sub, t.id, lead !== null && lead === t.id, t.dept);
       }).join("");
     }
     // With several open tasks on one track (Historic), mark the one that

@@ -100,6 +100,9 @@ function categoryLabel(cat, rt){
 // the labels in place whenever the filter pass runs.
 function updateCategoryLabels(rt){
   var view = reviewTypeDef(rt);
+  var noun = view.noun || "permits", singular = noun.replace(/s$/, "");
+  document.getElementById("statusCountScope").textContent = "Counts show " + noun +
+    " with matching tasks; a " + singular + " can appear in multiple statuses.";
   var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
   document.querySelectorAll("[data-cat-label]").forEach(function(el){
     el.textContent = categoryLabel(el.getAttribute("data-cat-label"), rt);
@@ -638,6 +641,11 @@ function renderOneRecord(p){
   var designers = Object.values(p.designers);
 
   var trackBlocks = renderReviewBlocks(p);
+  var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length > 1; });
+  var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.comments.length > 160; }); });
+  var taskListId = "tasks-" + encodeURIComponent(p.record_id);
+  var taskSummary = multiple ? '<div class="task-summary hidden"><span class="task-summary-text"></span>' +
+    '<button type="button" class="tasks-toggle" aria-expanded="false" aria-controls="' + esc(taskListId) + '">Show all tasks</button></div>' : "";
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
@@ -655,7 +663,7 @@ function renderOneRecord(p){
   var descHtml = p.description ? esc(p.description) : "";
 
   return (
-    '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + '>' +
+    '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
       '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
         '<div class="rec-left">' +
           renderPermitIdLink(p) +
@@ -672,7 +680,7 @@ function renderOneRecord(p){
         '</div>' +
       '</div>' +
       '<div class="rec-body">' +
-        '<div class="tracks">' + trackBlocks + '</div>' +
+        taskSummary + '<div class="tracks"' + (multiple ? ' id="' + esc(taskListId) + '"' : '') + '>' + trackBlocks + '</div>' +
       '</div>' +
     '</div>'
   );
@@ -708,7 +716,7 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
 
   var parts = [
     '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + (lead ? ' is-lead' : '') + bday + ' hidden" data-trk="' + trkType +
-      '" data-label="' + esc(label) + '">',
+      '" data-label="' + esc(label) + '"' + (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>',
     '<div class="trk-r">',
       '<span class="trk-h">' + esc(label) +
         (lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') + '\u2019s status, age and queue">Most urgent</span>' : '') +
@@ -727,7 +735,9 @@ function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, co
         '</span>',
     '</div>'
   ];
-  if (comments) parts.push('<div class="trk-c">' + esc(comments) + '</div>');
+  if (comments) parts.push(comments.length > 160
+    ? '<details class="task-comments"><summary>Comments</summary><div class="trk-c">' + esc(comments) + '</div></details>'
+    : '<div class="trk-c">' + esc(comments) + '</div>');
   parts.push('</div>');
   return parts.join("");
 }

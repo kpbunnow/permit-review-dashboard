@@ -155,13 +155,16 @@ function mergeLandUseRow(p, row){
     // the last person who acted on it.
     reviewer: reviewerName(luVal(row, "AssignedTo") || luVal(row, "ActionBy")),
     dept: luVal(row, "AssignedDept") || luVal(row, "ActionByDept"),
-    date: parseDate(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
+    date: parseDate(rawDate), time: workflowTime(rawDate), rawDate: rawDate, comments: luVal(row, "Comments") };
   // One entry per task: a repeated row (the report joins can duplicate one)
   // keeps the later status date.
   for (var i = 0; i < p.lu_tasks.length; i++) {
     var old = p.lu_tasks[i];
     if (old.parent === t.parent && old.task === t.task) {
-      if ((t.date && (!old.date || t.date > old.date)) || (!old.status && t.status)) {
+      // Ordering retains the full validated workflow timestamp; date above
+      // deliberately stays day-only for business-day ages and display.
+      if ((t.time !== null && (old.time === null || t.time > old.time)) ||
+          (t.time === old.time && !old.status && t.status)) {
         t.id = old.id; p.lu_tasks[i] = t;
       }
       return;

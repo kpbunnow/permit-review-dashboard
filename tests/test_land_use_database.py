@@ -77,6 +77,15 @@ class FallbackTests(unittest.TestCase):
 
 
 class QueryTests(unittest.TestCase):
+    def test_client_and_single_flight_cover_both_process_budgets(self):
+        budget = sd.SSRS_TIMEOUT + 30 + sd.LAND_USE_SQL_TIMEOUT + 30
+        self.assertEqual(sd.LAND_USE_FETCH_BUDGET_SECONDS, budget)
+        self.assertGreaterEqual(sd._land_use_cache.wait_timeout, budget)
+        with open(os.path.join(os.path.dirname(__file__), "..", "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            text = fh.read()
+        client_ms = int(re.search(r"LAND_USE_REPORT_TIMEOUT_MS:\s*(\d+)", text).group(1))
+        self.assertGreater(client_ms, budget * 1000)
+
     def test_the_query_returns_every_column_the_dashboard_reads(self):
         aliases = set(re.findall(r"\bAS\s+(\w+)", sd.LAND_USE_SQL))
         for col in ("RecordId", "TID1", "TID2", "TID3", "RecordType", "DetailedDescription",

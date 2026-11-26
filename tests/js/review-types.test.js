@@ -88,12 +88,12 @@ test("membership matches the rules it replaced, for every combination of row fla
   for (const rt of ["plan", "zon", "sign", "hist"]) assert.equal(D.inReviewType(row({haslu: true}), rt), false, rt);
 });
 
-test("each view names 'approved, awaiting other review' as it did before", () => {
+test("approved card labels distinguish partial task completion", () => {
   const done = "Approved – Awaiting Other Review";
   assert.equal(D.categoryLabel(done, "plan"), "Approved – Zoning Review Due");
   assert.equal(D.categoryLabel(done, "zon"), "Approved – Building Review Due");
   assert.equal(D.categoryLabel(done, "sign"), "Approved – Building Review Due");
-  assert.equal(D.categoryLabel(done, "hist"), "Approved");
+  assert.equal(D.categoryLabel(done, "hist"), "Has approved tasks");
   assert.equal(D.categoryLabel("Needs Review", "hist"), "Needs Review");   // others unchanged
 });
 
