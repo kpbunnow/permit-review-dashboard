@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.56
+
+- Preserve expanded tasks/comments, open contacts, selected recipients/templates and list keyboard focus when late reports rebuild the list. Reuse the shared normalized task cache outside its construction.
+- Search displayed status wording and missing-field placeholders. Exclude closed Land Use records consistently from workload categories, metrics, header membership and filter options.
+- Treat negative received/resubmitted wording as applicant waiting; normalize city/state suffixes without ZIPs; centralize the unchanged Land Use window note and Central operational timestamps.
+- Preserve specific backup validation errors, add a labeled Land Use report recovery link, identify database-backed data in support details, and clarify diagnostic timeouts/ping logging.
+
 ## 5.55
 
 - Protect personal tracking with serialized, conflict-aware cross-window saves, form baselines and draft-preserving reload; refuse overwriting corrupt/unsupported personal storage.

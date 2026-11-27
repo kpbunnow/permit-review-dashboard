@@ -227,7 +227,7 @@ function updateSupportSummary(){
   Object.keys(STATE.reports || {}).forEach(function(id){
     var state = STATE.reports[id];
     lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
-      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : "report server"));
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server"));
   });
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
@@ -244,6 +244,7 @@ function wireFileLoading(){
   var link = document.getElementById("openReportLink");
   if (link) link.href = CONFIG.REPORT_XML_URL;
   document.getElementById("openHistoricReportLink").href = CONFIG.HISTORIC_XML_URL;
+  document.getElementById("openLandUseReportLink").href = CONFIG.LAND_USE_XML_URL;
 
   // A hand-loaded file is a load like any other, and takes a place in the
   // same sequence. Without that, dropping a file while an automatic fetch
@@ -376,13 +377,13 @@ function healthCounts(permits){
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
     if (!Object.keys(REVIEW_TRACKS).some(function(track){ return trackPresent(p, track); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
-    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length; })) {
+    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
       if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
-    if (Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
+    if (Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
   });
   return out;
 }

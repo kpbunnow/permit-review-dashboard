@@ -53,6 +53,36 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    await scenario("late supplemental data preserves task disclosures, contact choices and keyboard focus",async p=>{
+      let release;const gate=new Promise(resolve=>{release=resolve;});
+      await p.route('**/historic.xml',async r=>{await gate;await r.fulfill({body:historicXml,contentType:'application/xml'});});
+      await p.route('**/landuse.xml',r=>r.fulfill({body:landUseXml.replace('Det_Comments=""','Det_Comments="'+('Synthetic long comment. '.repeat(15))+'"'),contentType:'application/xml'}));
+      await p.goto(origin);await count(p,4);await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
+      const row=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');await row.locator('.tasks-toggle').click();await row.locator('.task-comments summary').click();
+      await row.locator('.cbtn').click();await row.locator('.tmpl-toggle').click();await row.locator('.pick').first().check();const email=await row.locator('.pick').first().getAttribute('data-email');
+      const template=await row.locator('input[type=radio]:checked').inputValue();release();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await row.locator('.tasks-toggle').getAttribute('aria-expanded'),'true');assert.equal(await row.locator('.task-comments').evaluate(el=>el.open),true);
+      assert.equal(await row.locator('.cpanel').isVisible(),true);assert.equal(await row.locator('.tmpl-body').evaluate(el=>el.classList.contains('open')),true);
+      assert.equal(await row.locator('input[type=radio]:checked').inputValue(),template);assert.equal(await row.locator('.pick:checked').getAttribute('data-email'),email);
+      assert.equal(await row.locator('.pick:checked').evaluate(el=>el===document.activeElement),true);
+    });
+    await scenario("refresh removal returns row focus to a visible search control",async p=>{
+      let remove=false;await p.route('**/ssrs.xml',r=>r.fulfill({body:remove?xml.replace(/<Details RECORD_ID="TEST-2026-0002"[^>]*\/>/g,''):xml,contentType:'application/xml'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('.rec[data-record-id="TEST-2026-0002"] .addr').focus();
+      remove=true;await p.evaluate(()=>document.getElementById('refreshBtn').click());await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#q').evaluate(el=>el===document.activeElement),true);
+    });
+
+    await scenario("displayed search phrases and closed Land Use counts agree with visible work",async p=>{
+      await p.route('**/landuse.xml',r=>r.fulfill({body:'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks"><Details RecordId="LNDUSE-2026-88881" RecordStatus="Closed" Task="Closed Type" AssignedTo="Closed Planner" TaskStatus="In Review" IsActive="Y" IsComplete="N"/><Details RecordId="LNDUSE-2026-88882" RecordStatus="Open" Task="Open Type" AssignedTo="Open Planner" TaskStatus="Plans Not Received" IsActive="Y" IsComplete="N"/></Report>',contentType:'application/xml'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#q').fill('Revisions Needed');await count(p,1);await p.locator('#q').fill('Waiting To Be Assigned');assert.ok(await p.locator('.rec:not(.hidden)').count()>0);
+      await p.locator('#q').fill('');await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);assert.doesNotMatch(await p.locator('#landTaskType').innerText(),/Closed Type/);
+      await p.locator('#metricsBtn').click();assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/Closed Planner/);
+      await p.locator('#manualLoadBtn').click();assert.match(await p.locator('#openLandUseReportLink').getAttribute('href'),/Land/);
+    });
+
     await scenario("large reports keep late search matches, old Land Use readiness and full print content",async p=>{
       const data=require('./performance_audit.cjs').synthetic(1200);
       await p.route('**/ssrs.xml',r=>r.fulfill({body:data.main,contentType:'application/xml'}));await p.route('**/landuse.xml',r=>r.fulfill({body:data.land,contentType:'application/xml'}));

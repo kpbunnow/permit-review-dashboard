@@ -28,8 +28,8 @@ function luVal(row, name){
 // state and ZIP are the same on every Madison record and cost a line.
 function luStreet(raw){
   var s = clean(raw).replace(/\s{2,}/g, " ");
-  s = s.replace(/,\s*[^,]*,\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?\s*$/, "");
-  s = s.replace(/,\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?\s*$/, "");
+  s = s.replace(/,\s*[^,]*,\s*[A-Z]{2}(?:\s*\d{5}(?:-\d{4})?)?\s*$/, "");
+  s = s.replace(/,\s*[A-Z]{2}(?:\s*\d{5}(?:-\d{4})?)?\s*$/, "");
   return s.replace(/[,\s]+$/, "").trim();
 }
 
@@ -253,7 +253,7 @@ function buildLandTaskOptions(){
   var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
   STATE.permits.forEach(function(p){
     var seen = Object.create(null);
-    reviewTasks(p, "lu").forEach(function(t){
+    tasksFor(p, "lu").forEach(function(t){
       if (!t.taskType) return;
       if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
       if (landUseRecordOpen(p) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }

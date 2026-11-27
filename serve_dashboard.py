@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.55"
+VERSION = "5.56"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -1070,7 +1070,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
     # Route handler log lines through our rotating file logger.
     def log_message(self, fmt, *args):
         # The page pings every few seconds; that would drown the real entries.
-        if args and isinstance(args[0], str) and args[0].split(" ")[1:2] == ["/ping"]:
+        if args and isinstance(args[0], str) and len(args[0].split(" ")) > 1 and args[0].split(" ")[1].partition("?")[0] == "/ping":
             return
         log.info("%s - %s", self.address_string(), fmt % args)
 
@@ -1364,7 +1364,7 @@ def main():
                              "scripts that need to know which port this "
                              "machine is set to before opening a browser.")
     parser.add_argument("--diagnose", action="store_true",
-                        help="Print privacy-safe Windows/local-server/SSRS diagnostics and exit. SSRS can take up to 150 seconds.")
+                        help="Print privacy-safe Windows/local-server/SSRS diagnostics and exit. Authenticated checks may include sequential SSRS and Land Use SQL timeouts (up to %s seconds for Land Use)." % LAND_USE_FETCH_BUDGET_SECONDS)
     parser.add_argument("--skip-ssrs", action="store_true",
                         help="With --diagnose, skip the authenticated report check.")
     parser.add_argument("--diagnostics-output", metavar="NEW_FILE",

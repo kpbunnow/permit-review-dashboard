@@ -56,7 +56,7 @@ var REVIEW_TRACKS = {
   // Land use workflow tasks (56-land-use.js). No time limits yet (staff
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.
-  lu: { name: "Land Use", otherName: "", others: [], present: "has_lu", pickup: false,
+  lu: { suppress:function(p){return !landUseRecordOpen(p);}, name: "Land Use", otherName: "", others: [], present: "has_lu", pickup: false,
         reviewerLabel: "Assigned to", emptyStatus: "Not started",
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },

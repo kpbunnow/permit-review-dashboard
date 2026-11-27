@@ -48,6 +48,12 @@ function reviewTasks(p, track){
   return out;
 }
 
+// Only reuse normalized tasks for the exact immutable snapshot and age day.
+function tasksFor(p,track){
+  var cache=STATE.tasks && STATE.byId && STATE.byId.get(p.record_id)===p && STATE.taskCacheDay===STATE.today.getTime() ? STATE.tasks.get(p.record_id) : null;
+  return cache && cache[track] ? cache[track] : reviewTasks(p,track);
+}
+
 function primaryReviewTask(tasks, track){
   var priority = (REVIEW_TRACKS[track] || {}).priority ||
     [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE, CAT_READY];
@@ -71,7 +77,7 @@ function permitInReviewType(p, rt){
   return inReviewType({getAttribute: function(name){
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
     var match = name.match(/^data-has(.+)$/);
-    return match && reviewTasks(p, match[1]).length ? "1" : "0";
+    return match && tasksFor(p, match[1]).length ? "1" : "0";
   }}, rt);
 }
 
@@ -79,7 +85,7 @@ function blockingReviews(p, track){
   var others = (REVIEW_TRACKS[track] || {}).others || [];
   var labels = [];
   others.forEach(function(other){
-    reviewTasks(p, other).forEach(function(t){
+    tasksFor(p, other).forEach(function(t){
       if (stageOwner(t.cat, t.sub, other) === "done" || t.cat === CAT_READY) return;
       var label = (others.length > 1 ? REVIEW_TRACKS[other].name + ": " : "") + stageLabel(t.cat, t.sub);
       if (labels.indexOf(label) < 0) labels.push(label);
@@ -102,7 +108,7 @@ function renderReviewBlocks(p){
     if (def.taskList) {
       // One block per open task; with several, the one that decides the
       // record's status, age and queue is marked, as on Historic.
-      var list = reviewTasks(p, track);
+      var list = tasksFor(p, track);
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
@@ -111,7 +117,7 @@ function renderReviewBlocks(p){
     }
     // With several open tasks on one track (Historic), mark the one that
     // decides the permit's status, age and queue, so the two read differently.
-    var openTasks = (def.tasks || []).length > 1 ? reviewTasks(p, track) : [];
+    var openTasks = (def.tasks || []).length > 1 ? tasksFor(p, track) : [];
     var leadId = openTasks.length > 1 ? (primaryReviewTask(openTasks, track) || {}).id : null;
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
@@ -127,7 +133,7 @@ function renderReviewBlocks(p){
 function extraTrackAttrs(p){
   return Object.keys(REVIEW_TRACKS).filter(function(t){ return ["plan", "zon", "hist"].indexOf(t) < 0; })
     .map(function(track){
-      var tasks = reviewTasks(p, track), task = primaryReviewTask(tasks, track);
+      var tasks = tasksFor(p, track), task = primaryReviewTask(tasks, track);
       var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
         days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
         waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};

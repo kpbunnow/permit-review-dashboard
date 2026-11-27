@@ -67,7 +67,7 @@ function drawerHtml(p, rt){
   var tracks = Object.keys(REVIEW_TRACKS);
   tracks.sort(function(a, b){ return (a === view.track ? 0 : 1) - (b === view.track ? 0 : 1); });
   var tasks = [];
-  tracks.forEach(function(track){ tasks = tasks.concat(reviewTasks(p, track)); });
+  tracks.forEach(function(track){ tasks = tasks.concat(tasksFor(p, track)); });
   var accela = accelaLinkFor(p);
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);

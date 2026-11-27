@@ -37,8 +37,8 @@ function renderWorkNavigation(){
 }
 function workCoordinationSummary(p){
   var tasks=workTasks(p);
-  return ["Record: "+p.record_id,"Address: "+(p.address || "Not reported"),"Coordination summary from loaded reports; verify current workflow.",workCoverage(),"Land Use: 30-day record-open-date test window."]
-    .concat(Object.keys(REPORT_SOURCES).map(function(id){var m=(STATE.reports || {})[id];return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState(m,new Date())].word+(m&&m.at?"; loaded "+m.at.toLocaleString():"");}))
+  return ["Record: "+p.record_id,"Address: "+(p.address || "Not reported"),"Coordination summary from loaded reports; verify current workflow.",workCoverage(),landUseWindowNote()]
+    .concat(Object.keys(REPORT_SOURCES).map(function(id){var m=(STATE.reports || {})[id];return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState(m,new Date())].word+(m&&m.at?"; loaded "+centralTimestamp(m.at):"");}))
     .concat(tasks.map(function(t){return t.label+" | Staff / reported reviewer: "+(t.rev || "Not reported")+" | "+(t.status || "Status not reported")+" | "+(workOpen(t)?"Open":"Completed / not open");}))
     .concat(workHandoffs(p,tasks).map(function(h){return "Handoff: "+h.type+" — "+h.reason+" Next owner: "+h.owner;}))
     .concat(["Other open reviews may run in parallel; they are not necessarily blockers."]).join("\n");
@@ -86,11 +86,13 @@ function wireWorkTools(){
     if(file.size>CONFIG.WORK.BACKUP_BYTES){document.getElementById("workMessage").textContent="Backup is too large. No tracking changed.";input.value="";return;}
     file.text().then(function(text){
       if(sequence!==WORK_IMPORT_SEQUENCE) return;
-      WORK_IMPORT=validateWorkBackup(JSON.parse(text));
+      var parsed;
+      try {parsed=JSON.parse(text);}catch(ignored){throw new Error("Invalid backup JSON. No personal tracking changed.");}
+      WORK_IMPORT=validateWorkBackup(parsed);
       var ids=Object.keys(WORK_IMPORT.personal),conflicts=ids.filter(function(id){return Object.prototype.hasOwnProperty.call(WORK.personal,id);}).length;
       document.getElementById("workImportSummary").textContent="Review restore: "+ids.length+" records, including "+conflicts+" conflicts. Existing tracking is kept unless you select replacement. Report data, history, and acknowledgments will not change.";
       document.getElementById("workImportReplace").checked=false;document.getElementById("workImportPreview").classList.remove("hidden");
-    }).catch(function(){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup. No personal tracking changed.";}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
+    }).catch(function(err){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup: "+err.message;}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
   });
   document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImport").value="";document.getElementById("workImportPreview").classList.add("hidden");});
   document.getElementById("workImportApply").addEventListener("click",function(){
