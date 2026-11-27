@@ -173,8 +173,11 @@ var CONFIG = {
     //               from the applicant, waiting to be looked at again
     //   applicant - waiting on the applicant (Revisions Needed)
     //   done      - this task is finished (shown as "Complete")
+    WINDOW_NOTE: "30-day record-open-date test window",
     KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
     STATUS_RULES: [
+      // Missing plans are still with the applicant, never received revisions.
+      { match: /\bnot (?:yet )?received\b|\bnot resubmitted\b/, cat: "applicant" },
       { match: /received|resubmitted/, cat: "needs", sub: "received" },
       // Negative/pending wording must never match a completion substring.
       { match: /\bnot (approved|accepted|verified|recommended|complete[d]?)\b/, cat: "needs" },

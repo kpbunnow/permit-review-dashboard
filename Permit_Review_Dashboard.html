@@ -1325,6 +1325,7 @@
           <a id="openReportLink" class="steplink" href="#" target="_blank" rel="noopener noreferrer">
             Open the permit report &#x2197;</a>
           <a id="openHistoricReportLink" href="#" target="_blank" rel="noopener noreferrer">Open the Historic report &#x2197;</a>
+          <a id="openLandUseReportLink" href="#" target="_blank" rel="noopener noreferrer">Open the Land Use report (may be unpublished) &#x2197;</a>
           <div class="stepnote">Opens in a new tab and downloads an XML file
             (your browser may put it straight in Downloads).</div>
         </li>
@@ -1704,8 +1705,11 @@ var CONFIG = {
     //               from the applicant, waiting to be looked at again
     //   applicant - waiting on the applicant (Revisions Needed)
     //   done      - this task is finished (shown as "Complete")
+    WINDOW_NOTE: "30-day record-open-date test window",
     KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
     STATUS_RULES: [
+      // Missing plans are still with the applicant, never received revisions.
+      { match: /\bnot (?:yet )?received\b|\bnot resubmitted\b/, cat: "applicant" },
       { match: /received|resubmitted/, cat: "needs", sub: "received" },
       // Negative/pending wording must never match a completion substring.
       { match: /\bnot (approved|accepted|verified|recommended|complete[d]?)\b/, cat: "needs" },
@@ -2179,7 +2183,7 @@ var REVIEW_TRACKS = {
   // Land use workflow tasks (56-land-use.js). No time limits yet (staff
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.
-  lu: { name: "Land Use", otherName: "", others: [], present: "has_lu", pickup: false,
+  lu: { suppress:function(p){return !landUseRecordOpen(p);}, name: "Land Use", otherName: "", others: [], present: "has_lu", pickup: false,
         reviewerLabel: "Assigned to", emptyStatus: "Not started",
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
@@ -2690,6 +2694,15 @@ function formatBalance(bal){
   return "$" + n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 
+
+// Operational timestamps share the City's Central zone on every staff PC.
+function centralTimestamp(value){
+  var date=value instanceof Date ? value : new Date(value);
+  return isNaN(date.getTime()) ? "Not reported" : date.toLocaleString("en-US",{timeZone:"America/Chicago"})+" CT";
+}
+function landUseWindowNote(){
+  return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Land Use: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
+}
 // ============================================================================
 // PERMIT MODEL — originally ported from the v2 Python generator (docs/archive/)
 // ============================================================================
@@ -2917,7 +2930,7 @@ function zonTrack(p){
 function permitCategories(p){
   var cats = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(task){
+    tasksFor(p, track).forEach(function(task){
       if (cats.indexOf(task.cat) < 0) cats.push(task.cat);
     });
   });
@@ -2973,6 +2986,12 @@ function reviewTasks(p, track){
   return out;
 }
 
+// Only reuse normalized tasks for the exact immutable snapshot and age day.
+function tasksFor(p,track){
+  var cache=STATE.tasks && STATE.byId && STATE.byId.get(p.record_id)===p && STATE.taskCacheDay===STATE.today.getTime() ? STATE.tasks.get(p.record_id) : null;
+  return cache && cache[track] ? cache[track] : reviewTasks(p,track);
+}
+
 function primaryReviewTask(tasks, track){
   var priority = (REVIEW_TRACKS[track] || {}).priority ||
     [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE, CAT_READY];
@@ -2996,7 +3015,7 @@ function permitInReviewType(p, rt){
   return inReviewType({getAttribute: function(name){
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
     var match = name.match(/^data-has(.+)$/);
-    return match && reviewTasks(p, match[1]).length ? "1" : "0";
+    return match && tasksFor(p, match[1]).length ? "1" : "0";
   }}, rt);
 }
 
@@ -3004,7 +3023,7 @@ function blockingReviews(p, track){
   var others = (REVIEW_TRACKS[track] || {}).others || [];
   var labels = [];
   others.forEach(function(other){
-    reviewTasks(p, other).forEach(function(t){
+    tasksFor(p, other).forEach(function(t){
       if (stageOwner(t.cat, t.sub, other) === "done" || t.cat === CAT_READY) return;
       var label = (others.length > 1 ? REVIEW_TRACKS[other].name + ": " : "") + stageLabel(t.cat, t.sub);
       if (labels.indexOf(label) < 0) labels.push(label);
@@ -3027,7 +3046,7 @@ function renderReviewBlocks(p){
     if (def.taskList) {
       // One block per open task; with several, the one that decides the
       // record's status, age and queue is marked, as on Historic.
-      var list = reviewTasks(p, track);
+      var list = tasksFor(p, track);
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
@@ -3036,7 +3055,7 @@ function renderReviewBlocks(p){
     }
     // With several open tasks on one track (Historic), mark the one that
     // decides the permit's status, age and queue, so the two read differently.
-    var openTasks = (def.tasks || []).length > 1 ? reviewTasks(p, track) : [];
+    var openTasks = (def.tasks || []).length > 1 ? tasksFor(p, track) : [];
     var leadId = openTasks.length > 1 ? (primaryReviewTask(openTasks, track) || {}).id : null;
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
@@ -3052,7 +3071,7 @@ function renderReviewBlocks(p){
 function extraTrackAttrs(p){
   return Object.keys(REVIEW_TRACKS).filter(function(t){ return ["plan", "zon", "hist"].indexOf(t) < 0; })
     .map(function(track){
-      var tasks = reviewTasks(p, track), task = primaryReviewTask(tasks, track);
+      var tasks = tasksFor(p, track), task = primaryReviewTask(tasks, track);
       var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
         days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
         waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};
@@ -3739,8 +3758,8 @@ function luVal(row, name){
 // state and ZIP are the same on every Madison record and cost a line.
 function luStreet(raw){
   var s = clean(raw).replace(/\s{2,}/g, " ");
-  s = s.replace(/,\s*[^,]*,\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?\s*$/, "");
-  s = s.replace(/,\s*[A-Z]{2}\s*\d{5}(?:-\d{4})?\s*$/, "");
+  s = s.replace(/,\s*[^,]*,\s*[A-Z]{2}(?:\s*\d{5}(?:-\d{4})?)?\s*$/, "");
+  s = s.replace(/,\s*[A-Z]{2}(?:\s*\d{5}(?:-\d{4})?)?\s*$/, "");
   return s.replace(/[,\s]+$/, "").trim();
 }
 
@@ -3964,7 +3983,7 @@ function buildLandTaskOptions(){
   var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
   STATE.permits.forEach(function(p){
     var seen = Object.create(null);
-    reviewTasks(p, "lu").forEach(function(t){
+    tasksFor(p, "lu").forEach(function(t){
       if (!t.taskType) return;
       if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
       if (landUseRecordOpen(p) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
@@ -4288,6 +4307,57 @@ var STATE = {
   today: new Date()
 };
 
+// A supplemental report may arrive minutes after staff start using the list.
+// Keep local disclosures/selections without carrying old report content forward.
+function captureRecordUi(){
+  var saved={rows:new Map(),focus:null,y:window.scrollY};
+  document.querySelectorAll('#list .rec').forEach(function(row){
+    var panel=row.querySelector('.cpanel'),hydrated=panel && panel.getAttribute('data-hydrated')==='1';
+    var comments=[];
+    row.querySelectorAll('.task-comments[open]').forEach(function(d){var t=d.closest('.track');comments.push([t.getAttribute('data-trk'),t.getAttribute('data-label'),!!d._searchOpened]);});
+    if(row._expandedTasks || hydrated || comments.length) saved.rows.set(row.getAttribute('data-record-id'),{
+      expanded:Object.assign({},row._expandedTasks || {}),comments:comments,hydrated:hydrated,
+      contactOpen:panel && !panel.classList.contains('hidden'),
+      templateOpen:!!(panel && panel.querySelector('.tmpl-body.open')),
+      template:hydrated && panel.querySelector('input[type=radio]:checked') ? panel.querySelector('input[type=radio]:checked').value : '',
+      selected:hydrated ? Array.from(panel.querySelectorAll('.pick:checked')).map(function(e){return e.getAttribute('data-email');}) : []
+    });
+  });
+  var active=document.activeElement,row=active && active.closest('#list .rec');
+  if(row){
+    var selector=null;
+    if(active.id) selector='#'+cssEscape(active.id);
+    else if(active.hasAttribute('data-dial')) selector='[data-dial="'+cssEscape(active.getAttribute('data-dial'))+'"]';
+    else if(active.matches('.pick')) selector='.pick[data-email="'+cssEscape(active.getAttribute('data-email'))+'"]';
+    else if(active.matches('input[type=radio]')) selector='input[type=radio][value="'+cssEscape(active.value)+'"]';
+    else if(active.matches('.task-comments summary')){var t=active.closest('.track');selector='.track[data-trk="'+cssEscape(t.getAttribute('data-trk'))+'"][data-label="'+cssEscape(t.getAttribute('data-label'))+'"] .task-comments summary';}
+    else if(active.classList.length) selector=active.tagName.toLowerCase()+'.'+cssEscape(active.classList[0]);
+    saved.focus={record:row.getAttribute('data-record-id'),selector:selector};
+  }
+  return saved;
+}
+function restoreRecordUi(saved,focus){
+  if(!saved) return;
+  if(!focus) saved.rows.forEach(function(state,id){
+    var row=document.querySelector('#list .rec[data-record-id="'+cssEscape(id)+'"]');if(!row) return;
+    row._expandedTasks=state.expanded;
+    state.comments.forEach(function(key){var d=row.querySelector('.track[data-trk="'+cssEscape(key[0])+'"][data-label="'+cssEscape(key[1])+'"] .task-comments');if(d){d.open=true;d._searchOpened=key[2];}});
+    if(state.hydrated){
+      var panel=row.querySelector('.cpanel');if(!panel) return;hydrateContactPanel(panel);
+      panel.classList.toggle('hidden',!state.contactOpen);row.querySelector('.cbtn').setAttribute('aria-expanded',String(state.contactOpen));
+      var body=panel.querySelector('.tmpl-body'),toggle=panel.querySelector('.tmpl-toggle');
+      if(body) body.classList.toggle('open',state.templateOpen);if(toggle) toggle.setAttribute('aria-expanded',String(state.templateOpen));
+      panel.querySelectorAll('.pick').forEach(function(e){e.checked=state.selected.indexOf(e.getAttribute('data-email'))>=0;});
+      var choice=panel.querySelector('input[type=radio][value="'+cssEscape(state.template)+'"]');if(choice && !choice.disabled) choice.checked=true;
+    }
+  });
+  if(focus && saved.focus){
+    var row=document.querySelector('#list .rec[data-record-id="'+cssEscape(saved.focus.record)+'"]');
+    var target=row && saved.focus.selector && row.querySelector(saved.focus.selector);
+    if(!target || row.classList.contains('hidden') || !target.getClientRects().length){document.getElementById('q').focus();return;}
+    target.focus({preventScroll:true});window.scrollTo(0,saved.y);
+  }
+}
 // Personal edits use three-way merging, with Web Locks on supported origins.
 // Optional observation history cannot exhaust the space needed for staff notes.
 var WORK_HISTORY_KEY="permit-dash-history-v1";
@@ -4434,7 +4504,7 @@ function calculateWorkTasks(p){
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     // Tracks, rather than views, prevent Sign/Zoning double counting.
     if (track === "lu" && !landUseRecordOpen(p)) return;
-    reviewTasks(p, track).forEach(function(t){
+    tasksFor(p, track).forEach(function(t){
       out.push(Object.assign({}, t, {record:p.record_id, key:JSON.stringify([p.record_id,track,track === "lu" ? t.label : t.id]),
         source:(REVIEW_TYPES.filter(function(v){return v.track === track;})[0] || {}).report || "main"}));
     });
@@ -4545,7 +4615,7 @@ function workFirstSeen(record,type){
   var keys = Object.keys(WORK.sources);
   var times = [];
   keys.forEach(function(k){var s=WORK.sources[k];if(s.items[JSON.stringify([record,"handoff",type])]) times.push(s.items[JSON.stringify([record,"handoff",type])].first || s.at);});
-  return times.length ? new Date(times.sort()[0]).toLocaleString() : "Not observed from a successful server report";
+  return times.length ? centralTimestamp(times.sort()[0]) : "Not observed from a successful server report";
 }
 function workCardHtml(g){
   var id = g.p.record_id, personal = WORK.drafts[g.p.record_id] || g.personal, today = workDay(new Date());
@@ -4626,7 +4696,7 @@ function renderWorkCenterContent(){
   document.getElementById("workSummary").textContent=selected ? action+" actionable tasks across "+records+" records for "+selected : "Choose your name for personal queues. Team workload and all reported work remain available.";
   renderWorkNavigation();
   document.getElementById("workStorage").textContent=WORK.storageError;
-  document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". "+workCoverage()+" Land Use: 30-day record-open-date test window. Missing data is not evidence of completion.";
+  document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". "+workCoverage()+" "+landUseWindowNote()+" Missing data is not evidence of completion.";
   document.getElementById("workBuckets").innerHTML=Object.keys(WORK_BUCKETS).filter(function(key){return key!=="changes" && key!=="team" && key!=="due";}).map(function(key){
     var n=key==="changes"?WORK.events.filter(function(e){return !e.seen;}).length:key==="team"?null:groups.filter(function(g){return workMatches(g,key);}).length;
     return '<button type="button" data-work-bucket="'+key+'" aria-pressed="'+(WORK.bucket===key)+'">'+esc(WORK_BUCKETS[key])+(n===null?'':' ('+n+(key==="quality"?' records':'')+')')+'</button>';
@@ -4636,7 +4706,7 @@ function renderWorkCenterContent(){
   if(WORK.bucket==="team") {body.innerHTML=workWorkloadHtml(groups);return;}
   if(WORK.bucket==="changes") {
     var events=WORK.events.filter(function(e){return !search || collapse(e.record+" "+e.text).indexOf(search)>=0;}).slice().reverse();
-    body.innerHTML='<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent '+CONFIG.WORK.MAX_EVENTS+' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>'+events.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(e){return '<article class="work-record" data-work-record="'+esc(e.record)+'"><strong>'+esc(e.record)+'</strong>'+((STATE.byId && STATE.byId.has(e.record))?'<button type="button" data-work-act="details">Open record</button>':'<span> — Record not in loaded reports</span>')+ '<p>'+esc(e.text)+'</p><small>Observed '+esc(new Date(e.at).toLocaleString())+'</small> '+(e.seen?'Acknowledged':'<button type="button" data-work-ack="'+esc(e.id)+'">Acknowledge</button>')+'</article>';}).join("")+(events.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more changes</button>':'')+(!events.length?'<p>No observed changes yet.</p>':'');return;
+    body.innerHTML='<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent '+CONFIG.WORK.MAX_EVENTS+' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>'+events.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(e){return '<article class="work-record" data-work-record="'+esc(e.record)+'"><strong>'+esc(e.record)+'</strong>'+((STATE.byId && STATE.byId.has(e.record))?'<button type="button" data-work-act="details">Open record</button>':'<span> — Record not in loaded reports</span>')+ '<p>'+esc(e.text)+'</p><small>Observed '+esc(centralTimestamp(e.at))+'</small> '+(e.seen?'Acknowledged':'<button type="button" data-work-ack="'+esc(e.id)+'">Acknowledge</button>')+'</article>';}).join("")+(events.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more changes</button>':'')+(!events.length?'<p>No observed changes yet.</p>':'');return;
   }
   var personalIds=Object.keys(WORK.personal).filter(function(id){return !(STATE.byId && STATE.byId.has(id)) && (WORK.bucket==="watch" && WORK.personal[id].watch || (WORK.bucket==="followup" || WORK.bucket==="due" && WORK.personal[id].followup <= workDay(new Date())) && WORK.personal[id].followup) && (!search || collapse(id).indexOf(search)>=0);});
   body.innerHTML='<p>'+matches.length+' loaded records in this queue.</p>'+workDrillLabel()+matches.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(g){if(WORK.drill) g=Object.assign({},g,{tasks:g.tasks.filter(function(t){return workDrillTask(t,WORK.drill);})});return WORK.layout === "table" ? workCompactRow(g) : workCardHtml(g);}).join("")+(matches.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more records</button>':'')+personalIds.map(function(id){return '<article class="work-record" data-work-record="'+esc(id)+'"><strong>'+esc(id)+'</strong><p>No longer reported / not in loaded data. Completion is not confirmed.</p><p>Personal follow-up: '+esc(WORK.personal[id].followup || "None")+'</p><p>'+esc(WORK.personal[id].note || "")+'</p><button type="button" data-work-act="clear-personal">Clear personal tracking</button></article>';}).join("")+(!matches.length&&!personalIds.length?'<p>No matching work in the loaded reports.</p>':'');
@@ -4726,8 +4796,8 @@ function renderWorkNavigation(){
 }
 function workCoordinationSummary(p){
   var tasks=workTasks(p);
-  return ["Record: "+p.record_id,"Address: "+(p.address || "Not reported"),"Coordination summary from loaded reports; verify current workflow.",workCoverage(),"Land Use: 30-day record-open-date test window."]
-    .concat(Object.keys(REPORT_SOURCES).map(function(id){var m=(STATE.reports || {})[id];return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState(m,new Date())].word+(m&&m.at?"; loaded "+m.at.toLocaleString():"");}))
+  return ["Record: "+p.record_id,"Address: "+(p.address || "Not reported"),"Coordination summary from loaded reports; verify current workflow.",workCoverage(),landUseWindowNote()]
+    .concat(Object.keys(REPORT_SOURCES).map(function(id){var m=(STATE.reports || {})[id];return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState(m,new Date())].word+(m&&m.at?"; loaded "+centralTimestamp(m.at):"");}))
     .concat(tasks.map(function(t){return t.label+" | Staff / reported reviewer: "+(t.rev || "Not reported")+" | "+(t.status || "Status not reported")+" | "+(workOpen(t)?"Open":"Completed / not open");}))
     .concat(workHandoffs(p,tasks).map(function(h){return "Handoff: "+h.type+" — "+h.reason+" Next owner: "+h.owner;}))
     .concat(["Other open reviews may run in parallel; they are not necessarily blockers."]).join("\n");
@@ -4775,11 +4845,13 @@ function wireWorkTools(){
     if(file.size>CONFIG.WORK.BACKUP_BYTES){document.getElementById("workMessage").textContent="Backup is too large. No tracking changed.";input.value="";return;}
     file.text().then(function(text){
       if(sequence!==WORK_IMPORT_SEQUENCE) return;
-      WORK_IMPORT=validateWorkBackup(JSON.parse(text));
+      var parsed;
+      try {parsed=JSON.parse(text);}catch(ignored){throw new Error("Invalid backup JSON. No personal tracking changed.");}
+      WORK_IMPORT=validateWorkBackup(parsed);
       var ids=Object.keys(WORK_IMPORT.personal),conflicts=ids.filter(function(id){return Object.prototype.hasOwnProperty.call(WORK.personal,id);}).length;
       document.getElementById("workImportSummary").textContent="Review restore: "+ids.length+" records, including "+conflicts+" conflicts. Existing tracking is kept unless you select replacement. Report data, history, and acknowledgments will not change.";
       document.getElementById("workImportReplace").checked=false;document.getElementById("workImportPreview").classList.remove("hidden");
-    }).catch(function(){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup. No personal tracking changed.";}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
+    }).catch(function(err){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup: "+err.message;}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
   });
   document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImport").value="";document.getElementById("workImportPreview").classList.add("hidden");});
   document.getElementById("workImportApply").addEventListener("click",function(){
@@ -4892,6 +4964,7 @@ function restoreFilterState(state){
 }
 
 function renderAll(data){
+  var recordUi=captureRecordUi();
   STATE.permits = Array.from(data.permits.values());
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
@@ -4900,6 +4973,7 @@ function renderAll(data){
   STATE.today.setHours(0,0,0,0);
   STATE.landReadiness = new Map();
   STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
+  STATE.taskCacheDay=STATE.today.getTime();
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
     var tracks = {};
@@ -4930,8 +5004,10 @@ function renderAll(data){
     applySavedFilters(readSavedFilters()); // first load opens on saved view
   }
   renderRecordList();
+  restoreRecordUi(recordUi,false);
   hideStatusOverlay();
   apply(); // run initial filter/sort/highlight pass
+  restoreRecordUi(recordUi,true);
   if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
 }
 
@@ -4943,8 +5019,8 @@ function renderAll(data){
 // permit with no review at all is the main report's, so Building Code Review's.
 function permitInSection(p, section){
   var tracks = viewsInSection(section).map(function(t){ return t.track; });
-  var any = Object.keys(REVIEW_TRACKS).filter(function(t){ return trackPresent(p, t); });
-  if (!any.length) return section === SECTIONS[0].id;
+  var any = Object.keys(REVIEW_TRACKS).filter(function(t){ var def=REVIEW_TRACKS[t];return trackPresent(p,t) && !(def.taskList && def.suppress && def.suppress(p)); });
+  if (!any.length) return !p.has_lu && section === SECTIONS[0].id;
   return any.some(function(t){ return tracks.indexOf(t) >= 0; });
 }
 
@@ -5226,7 +5302,7 @@ function buildGroupOptions(){
     if (view.groupFilter) values = histGroupOptionValues();
     else if (view.taskGroup) {
       STATE.permits.forEach(function(p){
-        reviewTasks(p, view.track).forEach(function(t){
+        tasksFor(p, view.track).forEach(function(t){
           var g = view.taskGroup(t);
           if (g && values.indexOf(g) < 0) values.push(g);
         });
@@ -5283,7 +5359,7 @@ function buildReviewerRoster(plist){
     if (list.indexOf(s) < 0) list.push(s);
   });
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(t){
+    tasksFor(p, track).forEach(function(t){
       if (!t.rev) return;
       var list = names[t.rev] = names[t.rev] || [];
       (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
@@ -5531,8 +5607,8 @@ function renderOneRecord(p){
   var designers = Object.values(p.designers);
 
   var trackBlocks = renderReviewBlocks(p);
-  var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length > 1; });
-  var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.comments.length > 160; }); });
+  var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).length > 1; });
+  var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).some(function(t){ return t.comments.length > 160; }); });
   var taskListId = "tasks-" + encodeURIComponent(p.record_id);
   var taskSummary = multiple ? '<div class="task-summary hidden"><span class="task-summary-text"></span>' +
     '<button type="button" class="tasks-toggle" aria-expanded="false" aria-controls="' + esc(taskListId) + '">Show all tasks</button></div>' : "";
@@ -5786,8 +5862,12 @@ function buildSearchBlob(p, contacts, designers){
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(task){
+    tasksFor(p, track).forEach(function(task){
       if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
+      var def=REVIEW_TRACKS[track] || {};
+      parts.push(def.taskList ? task.status : statusDisplay(task.status));
+      if(!task.rev) parts.push("Waiting To Be Assigned");
+      if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
   });
@@ -5876,7 +5956,7 @@ function drawerHtml(p, rt){
   var tracks = Object.keys(REVIEW_TRACKS);
   tracks.sort(function(a, b){ return (a === view.track ? 0 : 1) - (b === view.track ? 0 : 1); });
   var tasks = [];
-  tracks.forEach(function(track){ tasks = tasks.concat(reviewTasks(p, track)); });
+  tracks.forEach(function(track){ tasks = tasks.concat(tasksFor(p, track)); });
   var accela = accelaLinkFor(p);
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
@@ -6561,7 +6641,7 @@ function collectMetrics(activeTrack){
   var rt = reviewType();
   STATE.permits.forEach(function(p){
     if (!permitInReviewType(p, rt)) return;
-    var tasks = reviewTasks(p, activeTrack);
+    var tasks = tasksFor(p, activeTrack);
     var primary = primaryReviewTask(tasks, activeTrack);
     if (!primary) return;
     m.total++;
@@ -7902,7 +7982,7 @@ function updateSupportSummary(){
   Object.keys(STATE.reports || {}).forEach(function(id){
     var state = STATE.reports[id];
     lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
-      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : "report server"));
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server"));
   });
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
@@ -7919,6 +7999,7 @@ function wireFileLoading(){
   var link = document.getElementById("openReportLink");
   if (link) link.href = CONFIG.REPORT_XML_URL;
   document.getElementById("openHistoricReportLink").href = CONFIG.HISTORIC_XML_URL;
+  document.getElementById("openLandUseReportLink").href = CONFIG.LAND_USE_XML_URL;
 
   // A hand-loaded file is a load like any other, and takes a place in the
   // same sequence. Without that, dropping a file while an automatic fetch
@@ -8051,13 +8132,13 @@ function healthCounts(permits){
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
     if (!Object.keys(REVIEW_TRACKS).some(function(track){ return trackPresent(p, track); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
-    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length; })) {
+    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
       if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
-    if (Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
+    if (Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
   });
   return out;
 }

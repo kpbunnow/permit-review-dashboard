@@ -368,3 +368,12 @@ function formatBalance(bal){
   return "$" + n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 
+
+// Operational timestamps share the City's Central zone on every staff PC.
+function centralTimestamp(value){
+  var date=value instanceof Date ? value : new Date(value);
+  return isNaN(date.getTime()) ? "Not reported" : date.toLocaleString("en-US",{timeZone:"America/Chicago"})+" CT";
+}
+function landUseWindowNote(){
+  return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Land Use: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
+}

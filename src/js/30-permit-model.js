@@ -225,7 +225,7 @@ function zonTrack(p){
 function permitCategories(p){
   var cats = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(task){
+    tasksFor(p, track).forEach(function(task){
       if (cats.indexOf(task.cat) < 0) cats.push(task.cat);
     });
   });

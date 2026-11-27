@@ -67,7 +67,7 @@ function calculateWorkTasks(p){
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     // Tracks, rather than views, prevent Sign/Zoning double counting.
     if (track === "lu" && !landUseRecordOpen(p)) return;
-    reviewTasks(p, track).forEach(function(t){
+    tasksFor(p, track).forEach(function(t){
       out.push(Object.assign({}, t, {record:p.record_id, key:JSON.stringify([p.record_id,track,track === "lu" ? t.label : t.id]),
         source:(REVIEW_TYPES.filter(function(v){return v.track === track;})[0] || {}).report || "main"}));
     });
@@ -178,7 +178,7 @@ function workFirstSeen(record,type){
   var keys = Object.keys(WORK.sources);
   var times = [];
   keys.forEach(function(k){var s=WORK.sources[k];if(s.items[JSON.stringify([record,"handoff",type])]) times.push(s.items[JSON.stringify([record,"handoff",type])].first || s.at);});
-  return times.length ? new Date(times.sort()[0]).toLocaleString() : "Not observed from a successful server report";
+  return times.length ? centralTimestamp(times.sort()[0]) : "Not observed from a successful server report";
 }
 function workCardHtml(g){
   var id = g.p.record_id, personal = WORK.drafts[g.p.record_id] || g.personal, today = workDay(new Date());
@@ -259,7 +259,7 @@ function renderWorkCenterContent(){
   document.getElementById("workSummary").textContent=selected ? action+" actionable tasks across "+records+" records for "+selected : "Choose your name for personal queues. Team workload and all reported work remain available.";
   renderWorkNavigation();
   document.getElementById("workStorage").textContent=WORK.storageError;
-  document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". "+workCoverage()+" Land Use: 30-day record-open-date test window. Missing data is not evidence of completion.";
+  document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". "+workCoverage()+" "+landUseWindowNote()+" Missing data is not evidence of completion.";
   document.getElementById("workBuckets").innerHTML=Object.keys(WORK_BUCKETS).filter(function(key){return key!=="changes" && key!=="team" && key!=="due";}).map(function(key){
     var n=key==="changes"?WORK.events.filter(function(e){return !e.seen;}).length:key==="team"?null:groups.filter(function(g){return workMatches(g,key);}).length;
     return '<button type="button" data-work-bucket="'+key+'" aria-pressed="'+(WORK.bucket===key)+'">'+esc(WORK_BUCKETS[key])+(n===null?'':' ('+n+(key==="quality"?' records':'')+')')+'</button>';
@@ -269,7 +269,7 @@ function renderWorkCenterContent(){
   if(WORK.bucket==="team") {body.innerHTML=workWorkloadHtml(groups);return;}
   if(WORK.bucket==="changes") {
     var events=WORK.events.filter(function(e){return !search || collapse(e.record+" "+e.text).indexOf(search)>=0;}).slice().reverse();
-    body.innerHTML='<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent '+CONFIG.WORK.MAX_EVENTS+' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>'+events.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(e){return '<article class="work-record" data-work-record="'+esc(e.record)+'"><strong>'+esc(e.record)+'</strong>'+((STATE.byId && STATE.byId.has(e.record))?'<button type="button" data-work-act="details">Open record</button>':'<span> — Record not in loaded reports</span>')+ '<p>'+esc(e.text)+'</p><small>Observed '+esc(new Date(e.at).toLocaleString())+'</small> '+(e.seen?'Acknowledged':'<button type="button" data-work-ack="'+esc(e.id)+'">Acknowledge</button>')+'</article>';}).join("")+(events.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more changes</button>':'')+(!events.length?'<p>No observed changes yet.</p>':'');return;
+    body.innerHTML='<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent '+CONFIG.WORK.MAX_EVENTS+' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>'+events.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(e){return '<article class="work-record" data-work-record="'+esc(e.record)+'"><strong>'+esc(e.record)+'</strong>'+((STATE.byId && STATE.byId.has(e.record))?'<button type="button" data-work-act="details">Open record</button>':'<span> — Record not in loaded reports</span>')+ '<p>'+esc(e.text)+'</p><small>Observed '+esc(centralTimestamp(e.at))+'</small> '+(e.seen?'Acknowledged':'<button type="button" data-work-ack="'+esc(e.id)+'">Acknowledge</button>')+'</article>';}).join("")+(events.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more changes</button>':'')+(!events.length?'<p>No observed changes yet.</p>':'');return;
   }
   var personalIds=Object.keys(WORK.personal).filter(function(id){return !(STATE.byId && STATE.byId.has(id)) && (WORK.bucket==="watch" && WORK.personal[id].watch || (WORK.bucket==="followup" || WORK.bucket==="due" && WORK.personal[id].followup <= workDay(new Date())) && WORK.personal[id].followup) && (!search || collapse(id).indexOf(search)>=0);});
   body.innerHTML='<p>'+matches.length+' loaded records in this queue.</p>'+workDrillLabel()+matches.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(g){if(WORK.drill) g=Object.assign({},g,{tasks:g.tasks.filter(function(t){return workDrillTask(t,WORK.drill);})});return WORK.layout === "table" ? workCompactRow(g) : workCardHtml(g);}).join("")+(matches.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more records</button>':'')+personalIds.map(function(id){return '<article class="work-record" data-work-record="'+esc(id)+'"><strong>'+esc(id)+'</strong><p>No longer reported / not in loaded data. Completion is not confirmed.</p><p>Personal follow-up: '+esc(WORK.personal[id].followup || "None")+'</p><p>'+esc(WORK.personal[id].note || "")+'</p><button type="button" data-work-act="clear-personal">Clear personal tracking</button></article>';}).join("")+(!matches.length&&!personalIds.length?'<p>No matching work in the loaded reports.</p>':'');

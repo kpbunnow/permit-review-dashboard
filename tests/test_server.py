@@ -468,5 +468,17 @@ class ConcurrencyCapTests(unittest.TestCase):
             server.server_close()
 
 
+class LogNoiseReviewTests(unittest.TestCase):
+    def test_ping_queries_are_quiet_but_real_requests_are_logged(self):
+        handler = object.__new__(sd.DashboardHandler)
+        handler.address_string = lambda: "synthetic-loopback"
+        with mock.patch.object(sd.log, "info") as info:
+            handler.log_message("%s", "GET /ping HTTP/1.1")
+            handler.log_message("%s", "GET /ping?x=1 HTTP/1.1")
+            info.assert_not_called()
+            handler.log_message("%s", "GET /version HTTP/1.1")
+            info.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

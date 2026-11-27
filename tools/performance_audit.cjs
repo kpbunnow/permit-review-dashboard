@@ -23,11 +23,11 @@ async function main(){
    if(u.pathname==='/landuse.xml')return r.fulfill({body:data.land,contentType:'application/xml'});
    if(u.pathname==='/historic.xml')return r.fulfill({status:404,body:'synthetic unavailable source'});
    if(u.pathname==='/version'||u.pathname==='/ping')return r.fulfill({body:'ok'});
-   let html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8');const end=html.lastIndexOf('})();');html=html.slice(0,end)+'window.__audit={STATE};'+html.slice(end);return r.fulfill({body:html,contentType:'text/html'});
+   let html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8');const end=html.lastIndexOf('})();');html=html.slice(0,end)+'window.__audit={STATE,taskCalls:0};var originalAuditTasks=reviewTasks;reviewTasks=function(p,t){window.__audit.taskCalls++;return originalAuditTasks(p,t);};'+html.slice(end);return r.fulfill({body:html,contentType:'text/html'});
   });
   const start=performance.now();await p.goto('http://audit.test');await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled,{},{timeout:180000});const loadMs=performance.now()-start;
   async function time(run){const s=performance.now();await run();return Math.round(performance.now()-s);}
-  const coverage=await p.evaluate(()=>({records:window.__audit.STATE.byId.size,ready:Array.from(window.__audit.STATE.landReadiness.values()).filter(r=>r.ready).length}));if(coverage.records!==n||coverage.ready!==Math.floor(n/3))throw Error('Synthetic coverage mismatch');
+  const coverage=await p.evaluate(()=>({taskCalls:window.__audit.taskCalls,records:window.__audit.STATE.byId.size,ready:Array.from(window.__audit.STATE.landReadiness.values()).filter(r=>r.ready).length}));if(coverage.records!==n||coverage.ready!==Math.floor(n/3))throw Error('Synthetic coverage mismatch');
   const searchMs=await time(async()=>{await p.locator('#q').fill('Example St');await p.waitForTimeout(180);await p.locator('#countbar').innerText();});
   const detailMs=await time(async()=>{await p.locator('.rec:not(.hidden) .drawer-btn').first().click();await p.locator('#drawerClose').click();});
   const workMs=await time(async()=>{await p.locator('#workCenterBtn').click();await p.locator('#workTabTeam').click();});

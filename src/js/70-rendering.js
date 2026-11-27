@@ -25,6 +25,7 @@ function restoreFilterState(state){
 }
 
 function renderAll(data){
+  var recordUi=captureRecordUi();
   STATE.permits = Array.from(data.permits.values());
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
@@ -33,6 +34,7 @@ function renderAll(data){
   STATE.today.setHours(0,0,0,0);
   STATE.landReadiness = new Map();
   STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
+  STATE.taskCacheDay=STATE.today.getTime();
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
     var tracks = {};
@@ -63,8 +65,10 @@ function renderAll(data){
     applySavedFilters(readSavedFilters()); // first load opens on saved view
   }
   renderRecordList();
+  restoreRecordUi(recordUi,false);
   hideStatusOverlay();
   apply(); // run initial filter/sort/highlight pass
+  restoreRecordUi(recordUi,true);
   if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
 }
 
@@ -76,8 +80,8 @@ function renderAll(data){
 // permit with no review at all is the main report's, so Building Code Review's.
 function permitInSection(p, section){
   var tracks = viewsInSection(section).map(function(t){ return t.track; });
-  var any = Object.keys(REVIEW_TRACKS).filter(function(t){ return trackPresent(p, t); });
-  if (!any.length) return section === SECTIONS[0].id;
+  var any = Object.keys(REVIEW_TRACKS).filter(function(t){ var def=REVIEW_TRACKS[t];return trackPresent(p,t) && !(def.taskList && def.suppress && def.suppress(p)); });
+  if (!any.length) return !p.has_lu && section === SECTIONS[0].id;
   return any.some(function(t){ return tracks.indexOf(t) >= 0; });
 }
 
@@ -359,7 +363,7 @@ function buildGroupOptions(){
     if (view.groupFilter) values = histGroupOptionValues();
     else if (view.taskGroup) {
       STATE.permits.forEach(function(p){
-        reviewTasks(p, view.track).forEach(function(t){
+        tasksFor(p, view.track).forEach(function(t){
           var g = view.taskGroup(t);
           if (g && values.indexOf(g) < 0) values.push(g);
         });
@@ -416,7 +420,7 @@ function buildReviewerRoster(plist){
     if (list.indexOf(s) < 0) list.push(s);
   });
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(t){
+    tasksFor(p, track).forEach(function(t){
       if (!t.rev) return;
       var list = names[t.rev] = names[t.rev] || [];
       (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
@@ -664,8 +668,8 @@ function renderOneRecord(p){
   var designers = Object.values(p.designers);
 
   var trackBlocks = renderReviewBlocks(p);
-  var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).length > 1; });
-  var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return reviewTasks(p, track).some(function(t){ return t.comments.length > 160; }); });
+  var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).length > 1; });
+  var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).some(function(t){ return t.comments.length > 160; }); });
   var taskListId = "tasks-" + encodeURIComponent(p.record_id);
   var taskSummary = multiple ? '<div class="task-summary hidden"><span class="task-summary-text"></span>' +
     '<button type="button" class="tasks-toggle" aria-expanded="false" aria-controls="' + esc(taskListId) + '">Show all tasks</button></div>' : "";
@@ -919,8 +923,12 @@ function buildSearchBlob(p, contacts, designers){
   [p.hist_reviewer, p.hist_status, p.hist_district, p.hist_designation,
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
-    reviewTasks(p, track).forEach(function(task){
+    tasksFor(p, track).forEach(function(task){
       if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
+      var def=REVIEW_TRACKS[track] || {};
+      parts.push(def.taskList ? task.status : statusDisplay(task.status));
+      if(!task.rev) parts.push("Waiting To Be Assigned");
+      if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
   });
