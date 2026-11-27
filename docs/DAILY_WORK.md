@@ -146,3 +146,21 @@ excluded. Sign/Zoning tasks are counted once. Checks are calculated from
 loaded reports; unavailable reports and rows the report omits cannot be
 assessed. The Land Use 30-day test window remains. There is no source write,
 automatic correction, dismissal or shared notification.
+
+
+## Office monitor display (5.54)
+
+The desktop layout targets a common 24-inch Full HD (1920 × 1080) monitor.
+At desktop widths, header controls, filters and records align within a centered
+1680 CSS-pixel reading workspace. Text and the chosen Compact/Comfortable
+mode retain their sizes; extra width does not stretch explanations across
+the entire monitor. Header/filter spacing leaves more room for records.
+Full details keeps two wider review columns where space permits, stacking
+when scaled or resized below the available reading width.
+
+Automated checks cover 1920 × 1080 and reduced CSS viewports of 1920 × 960,
+1536 × 744 and 1280 × 650, approximating browser chrome and 125%/150% scaling
+or zoom on Full HD. These are viewport layout checks rather than a physical
+Windows DPI measurement. Browser zoom and Windows display scaling remain
+staff choices; no automatic zoom or smaller font is forced. Staff should
+verify comfort on their actual monitor using the city-machine pilot.

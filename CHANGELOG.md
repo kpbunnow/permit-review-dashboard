@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.54
+
+- Optimize desktop reading for Full HD office monitors with an aligned, centered 1680px workspace and less vertical header/filter padding while preserving readable text and user-selected density.
+- Bound long work explanations and detail comments to comfortable reading widths; verify native Full HD and reduced CSS workspaces representing display scaling, browser chrome and zoom. Narrow-window/mobile and print rules remain independent.
+
 ## 5.53
 
 - Add a cross-staff Data checks queue under My work & team for missing reviewers on actionable tasks, missing usable clock dates, unrecognized/missing statuses, and Land Use flag/status evidence gaps.
