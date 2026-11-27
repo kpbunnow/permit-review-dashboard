@@ -53,6 +53,33 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    await scenario("Full HD office monitor: aligned reading width, scaling, density and details", async p=>{
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      for(const [width,height] of [[1920,1080],[1920,960],[1536,744],[1280,650]]){
+        await p.setViewportSize({width,height});await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        const layout=await p.evaluate(()=>{
+          const rect=s=>document.querySelector(s).getBoundingClientRect();
+          return {overflow:document.documentElement.scrollWidth>innerWidth,left:rect('.hdr-row').left,listLeft:rect('#list').left,filterLeft:rect('.fb-primary').left,
+            listWidth:rect('#list').width,filterBottom:rect('.filterbar').bottom,firstBottom:rect('.rec:not(.hidden)').bottom,
+            font:parseFloat(getComputedStyle(document.querySelector('.rec')).fontSize)};
+        });
+        assert.equal(layout.overflow,false);assert.ok(Math.abs(layout.left-layout.listLeft)<2);assert.ok(Math.abs(layout.filterLeft-layout.listLeft)<2);
+        assert.ok(layout.listWidth<=1681);assert.ok(layout.font>=15);assert.ok(layout.firstBottom<height,'a full record remains visible at '+width);
+        await p.locator('input[name=density][value=compact]').locator('..').click();
+        assert.equal(await p.locator('html').getAttribute('data-density'),'compact');
+        await p.locator('.rec:not(.hidden) .drawer-btn').first().click();
+        const drawer=await p.locator('#drawer').evaluate(el=>({r:el.getBoundingClientRect().right,b:el.getBoundingClientRect().bottom,w:el.getBoundingClientRect().width,overflow:el.scrollWidth>el.clientWidth}));
+        assert.ok(drawer.r<=width&&drawer.b<=height);assert.equal(drawer.overflow,false);assert.ok(drawer.w<=1682);await p.locator('#drawerClose').click();
+        await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=all]').click();
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await p.locator('#workTabTeam').click();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await p.locator('input[name=section][value=lu]').locator('..').click();
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await p.locator('input[name=density][value=comfortable]').locator('..').click();
+        await p.locator('#workCenterBtn').click();
+      }
+    });
+
     await scenario("data checks cover report gaps, filter evidence and open affected records", async p=>{
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks"><Details RecordId="LNDUSE-2026-77771" Task="Agency Review" TaskStatus="Approved" AssignedTo="" IsActive="Y" IsComplete="N"/><Details RecordId="LNDUSE-2026-77772" Task="Other Review" TaskStatus="Strange Status" AssignedTo="Other Planner" IsActive="Y"/></Report>'}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();await p.locator('#workPerson').selectOption({label:'Pat Reviewer'});

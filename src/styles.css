@@ -1279,3 +1279,19 @@
 #workTabs [aria-selected="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent-text); font-weight:700; }
 #workDue { font-weight:600; }
 @media (max-width:700px) { .work-compact { grid-template-columns:1fr; gap:8px; } #workImport { max-width:100%; box-sizing:border-box; } }
+
+/* A Full HD office monitor should keep records and actions in one readable
+   workspace. CSS pixels also cover Windows scaling / browser zoom; smaller
+   windows keep their existing responsive rules and selected density. */
+@media screen and (min-width:1200px) {
+  header, .filterbar, main {
+    padding-left:max(28px, calc((100% - 1680px) / 2));
+    padding-right:max(28px, calc((100% - 1680px) / 2));
+  }
+  header { padding-top:12px; padding-bottom:12px; }
+  .hdr-actions { flex:0 1 auto; justify-content:flex-end; }
+  .filterbar { padding-top:10px; padding-bottom:8px; }
+  .fb-row { margin-bottom:8px; }
+  .work-center > p, .work-record > p, .work-record li p { max-width:100ch; }
+  .dr-comments p { max-width:80ch; }
+}
