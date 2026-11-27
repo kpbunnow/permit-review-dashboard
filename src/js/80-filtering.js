@@ -72,7 +72,7 @@ function apply(opts){
   document.getElementById("landTaskHint").classList.toggle("hidden", rt !== "lu");
   document.querySelector('#queuePreset option[value="ready"]').hidden = rt !== "lu";
   renderLandUseAdvanceAlert();
-  renderWorkCenter();
+  if(!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(view.report || "main");
   var activeTrack = view.track;
   // Group filter, per view: Historic's district / landmark groups (a permit

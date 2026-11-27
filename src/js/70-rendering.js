@@ -39,7 +39,8 @@ function renderAll(data){
     Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
     STATE.tasks.set(p.record_id, tracks);
   });
-  observeWork();
+  STATE.workTaskCache=new WeakMap();
+  STATE.workQualityCache=new WeakMap();
   _appliedView = null;
   _fitCache = {};               // new rows: column widths must be measured again
 
@@ -434,6 +435,7 @@ function renderRecordList(){
   for (var i = 0; i < STATE.permits.length; i++) {
     rows.push(renderOneRecord(STATE.permits[i]));
   }
+  document.getElementById("list").classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
   document.getElementById("list").innerHTML = rows.join("");
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via

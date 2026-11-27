@@ -65,12 +65,16 @@ function mergeWorkBackup(current,incoming,replace){
   return merged;
 }
 function wireWorkTools(){
+  window.addEventListener("storage",function(ev){
+    if(ev.key===WORK_KEY && ev.oldValue!==ev.newValue) document.getElementById("workMessage").textContent="Tracking changed in another window. Reload saved tracking to review it; your in-window draft is retained.";
+  });
+  document.getElementById("workReload").addEventListener("click",workReloadSaved);
   document.getElementById("workTabs").addEventListener("keydown",function(ev){
     var tabs=Array.from(this.querySelectorAll('[role="tab"]')),i=tabs.indexOf(ev.target);
     if(i<0 || ["ArrowLeft","ArrowRight","Home","End"].indexOf(ev.key)<0) return;
     ev.preventDefault();i=ev.key==="Home"?0:ev.key==="End"?tabs.length-1:(i+(ev.key==="ArrowRight"?1:tabs.length-1))%tabs.length;tabs[i].click();tabs[i].focus();
   });
-  document.getElementById("workLayout").addEventListener("change",function(){WORK.layout=this.value;workSave();renderWorkCenter();});
+  document.getElementById("workLayout").addEventListener("change",function(){WORK.layout=this.value;workPersist();renderWorkCenter();});
   document.getElementById("workExport").addEventListener("click",function(){
     var blob=new Blob([JSON.stringify(workBackup(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download="permit-personal-"+workDay(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
@@ -88,18 +92,25 @@ function wireWorkTools(){
       document.getElementById("workImportReplace").checked=false;document.getElementById("workImportPreview").classList.remove("hidden");
     }).catch(function(){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup. No personal tracking changed.";}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
   });
-  document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");});
+  document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImport").value="";document.getElementById("workImportPreview").classList.add("hidden");});
   document.getElementById("workImportApply").addEventListener("click",function(){
     if(!WORK_IMPORT) return;
     try {
       workCaptureDrafts();
       var old=WORK.personal,person=WORK.person,merged=mergeWorkBackup(old,WORK_IMPORT.personal,document.getElementById("workImportReplace").checked);
       WORK.personal=merged;if(!WORK.person) WORK.person=WORK_IMPORT.person;
-      if(!workSave()){WORK.personal=old;WORK.person=person;throw new Error("Restore could not be saved. Existing tracking retained.");}
+      document.getElementById("workMessage").textContent="Restoring personal backup…";
+      document.getElementById("workImportApply").disabled=true;
+      document.getElementById("workImport").disabled=true;document.getElementById("workImportCancel").disabled=true;
+      return workPersist().then(function(ok){
+        if(!ok){WORK.personal=old;WORK.person=person;document.getElementById("workMessage").textContent="Restore could not be saved. Existing tracking retained. "+WORK.storageError;return;}
       WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");
       // Preserve in-memory drafts, but don't let old form fields recapture saved
       // values as new drafts after restoring an explicitly reviewed backup.
       document.getElementById("workBody").innerHTML="";renderWorkCenter();document.getElementById("workMessage").textContent="Personal backup restored. Any unsaved drafts remain in this window.";
+      }).catch(function(){document.getElementById("workMessage").textContent="Restore could not finish. Review saved tracking before trying again.";}).finally(function(){
+        document.getElementById("workImportApply").disabled=false;document.getElementById("workImport").disabled=false;document.getElementById("workImportCancel").disabled=false;
+      });
     } catch(err){document.getElementById("workMessage").textContent=err.message;}
   });
 }

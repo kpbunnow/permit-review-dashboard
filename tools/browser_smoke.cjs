@@ -53,6 +53,37 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    await scenario("large reports keep late search matches, old Land Use readiness and full print content",async p=>{
+      const data=require('./performance_audit.cjs').synthetic(1200);
+      await p.route('**/ssrs.xml',r=>r.fulfill({body:data.main,contentType:'application/xml'}));await p.route('**/landuse.xml',r=>r.fulfill({body:data.land,contentType:'application/xml'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#list').evaluate(el=>el.classList.contains('large-report')),true);
+      await p.locator('#q').fill('TEST-2026-1199');await count(p,1);assert.match(await p.locator('#countbar').innerText(),/1 of 800/);
+      await p.locator('.rec:not(.hidden) .drawer-btn').click();assert.match(await p.locator('#drawerTitle').innerText(),/1199/);await p.locator('#drawerClose').click();
+      await p.locator('input[name=section][value=lu]').locator('..').click();await p.locator('#showLandReady').click();await count(p,400);
+      await p.emulateMedia({media:'print'});assert.equal(await p.locator('.rec:not(.hidden)').first().evaluate(el=>getComputedStyle(el).contentVisibility),'visible');await p.emulateMedia({media:'screen'});
+    });
+
+    await scenario("two windows preserve different notes, detect same-record conflicts and recover drafts", async p=>{
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=all]').click();
+      const other=await p.context().newPage();
+      await other.route('**/ssrs.xml',r=>r.fulfill({body:xml,contentType:'application/xml'}));await other.route('**/historic.xml',r=>r.fulfill({status:404,body:'offline'}));await other.route('**/landuse.xml',r=>r.fulfill({status:404,body:'offline'}));
+      await other.goto(origin);await other.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await other.locator('[data-work-bucket=all]').click();
+      async function edit(page,id,note){const card=page.locator('[data-work-record="'+id+'"]');if(!await card.locator('details').getAttribute('open'))await card.locator('summary').click();await card.locator('[name=note]').fill(note);await card.locator('button[type=submit]').click();}
+      await edit(p,'TEST-2026-0002','First window');await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('saved for'));
+      await edit(other,'TEST-2026-0003','Second window');await other.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('saved for'));
+      const stored=await other.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')));assert.equal(stored.personal['TEST-2026-0002'].note,'First window');assert.equal(stored.personal['TEST-2026-0003'].note,'Second window');
+      await edit(other,'TEST-2026-0002','Competing draft');await other.waitForFunction(()=>document.getElementById('workStorage').textContent.includes('Another window'));
+      assert.equal(await other.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).personal['TEST-2026-0002'].note),'First window');
+      await other.locator('#workReload').click();await other.locator('[data-work-bucket=all]').click();assert.equal(await other.locator('[data-work-record="TEST-2026-0002"] [name=note]').inputValue(),'Competing draft');
+      await other.close();
+    });
+    await scenario("200 percent equivalent zoom retains work controls, keyboard focus and detail fit",async p=>{
+      await p.setViewportSize({width:960,height:480});await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
+      await p.locator('#workTabChanges').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.locator('#workTabTeam').getAttribute('aria-selected'),'true');
+      await p.locator('#workTabPersonal').click();await p.locator('[data-work-bucket=all]').click();await p.locator('#workBody [data-work-act=details]').first().click();await p.keyboard.press('Escape');
+      assert.equal(await p.evaluate(()=>!!document.activeElement.closest('#workBody')),true);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    });
+
     await scenario("Full HD office monitor: aligned reading width, scaling, density and details", async p=>{
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
       for(const [width,height] of [[1920,1080],[1920,960],[1536,744],[1280,650]]){
@@ -77,6 +108,7 @@ async function main() {
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         await p.locator('input[name=density][value=comfortable]').locator('..').click();
         await p.locator('#workCenterBtn').click();
+        await p.waitForFunction(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).open===false);
       }
     });
 
@@ -109,14 +141,16 @@ async function main() {
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
       const backup={format:'permit-dashboard-personal',version:1,person:'Pat Reviewer',personal:{'TEST-2026-0002':{watch:true,doing:false,followup:'2020-01-01',note:'Private original'}}};
       const upload=async value=>p.locator('#workImport').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
-      await upload(backup);await p.locator('#workImportApply').click();assert.match(await p.locator('#workDue').innerText(),/1 personal follow-ups/);
+      await upload(backup);await p.locator('#workImportApply').click();await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('backup restored'));assert.match(await p.locator('#workDue').innerText(),/1 personal follow-ups/);
       await p.locator('#workDue button').click();assert.equal(await p.locator('#workBody [data-work-record]').count(),1);
-      backup.personal['TEST-2026-0002'].note='Replacement';await upload(backup);await p.locator('#workImportApply').click();
+      backup.personal['TEST-2026-0002'].note='Replacement';await upload(backup);await p.locator('#workImportApply').click();await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('backup restored'));
       assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).personal['TEST-2026-0002'].note),'Private original');
-      await upload(backup);await p.locator('#workImportReplace').check();await p.locator('#workImportApply').click();
+      await upload(backup);await p.locator('#workImportReplace').check();await p.locator('#workImportApply').click();await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('backup restored'));
       assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).personal['TEST-2026-0002'].note),'Replacement');
       const downloadPromise=p.waitForEvent('download');await p.locator('#workExport').click();const download=await downloadPromise;
       const exported=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert.equal(exported.personal['TEST-2026-0002'].note,'Replacement');assert.equal(exported.sources,undefined);
+      await upload(backup);await p.locator('#workImportPreview').waitFor({state:'visible'});await p.locator('#workImportCancel').click();
+      await upload(backup);await p.locator('#workImportPreview').waitFor({state:'visible'});await p.locator('#workImportCancel').click();
       await upload({bad:true});await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('Invalid backup'));assert.equal(await p.locator('#workImportPreview').isVisible(),false);
     });
 
@@ -134,6 +168,7 @@ async function main() {
       await card.locator('[name=followup]').fill('2026-12-04');
       await card.locator('[name=note]').fill('<img src=x onerror=alert(1)> call applicant');
       await card.locator('button[type=submit]').click();
+      await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('saved for'));
       assert.match(await p.locator('#workMessage').innerText(),/saved/);
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('#workCenter').isVisible(),true);
@@ -146,7 +181,7 @@ async function main() {
       await p.locator('#workBody [name=note]').fill('Unsaved draft during refresh');
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('#workBody [name=note]').inputValue(),'Unsaved draft during refresh');
-      await p.locator('#workBody button[type=submit]').click();
+      await p.locator('#workBody button[type=submit]').click();await p.waitForFunction(()=>document.getElementById('workMessage').textContent.includes('saved for'));
       await p.locator('[data-work-act=details]').click();assert.match(await p.locator('#drawerBody').innerText(),/Next action and team/);await p.locator('#drawerClose').click();
       await p.locator('[data-work-bucket=team]').click();assert.match(await p.locator('#workBody').innerText(),/Staff workload by review task/);
       await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -346,7 +381,12 @@ async function main() {
     });
 
     await scenario("render failure restores the previous successful view", async p => {
+      let delay=false,release;const gate=new Promise(resolve=>{release=resolve;});
+      for(const endpoint of ['historic.xml','landuse.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
       await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled && localStorage.getItem('permit-dash-history-v1'));
+      delay=true;
+      const historyBefore=await p.evaluate(()=>localStorage.getItem('permit-dash-history-v1'));
       await p.evaluate(() => {
         const list = document.getElementById('list');
         Object.defineProperty(list, 'innerHTML', {configurable:true,set(){delete this.innerHTML;throw new Error('Synthetic rendering error');}});
@@ -355,6 +395,8 @@ async function main() {
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
       assert.match(await p.locator('#loadNotice').innerText(), /Could not display/);
+      assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-history-v1')),historyBefore);
+      release();
     });
     await scenario("empty results explain reset and metrics explain their scope", async p => {
       await p.goto(origin); await count(p, 4);

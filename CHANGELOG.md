@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.55
+
+- Protect personal tracking with serialized, conflict-aware cross-window saves, form baselines and draft-preserving reload; refuse overwriting corrupt/unsupported personal storage.
+- Separate optional observation history from personal records so history quota failures do not prevent notes from saving; retain version-1 backup compatibility.
+- Advance observations only after successful rendering; cache immutable task/quality projections and defer offscreen layout for large reports while preserving all records in counts/search/print.
+- Preserve keyboard focus across work-panel redraws; add cross-window, 200% equivalent zoom, seeded task-reordering tests and a reproducible offline 500/2000/10000-record benchmark. Document measured limits and broader-coverage acceptance steps while retaining the 30-day Land Use window.
+
 ## 5.54
 
 - Optimize desktop reading for Full HD office monitors with an aligned, centered 1680px workspace and less vertical header/filter padding while preserving readable text and user-selected density.

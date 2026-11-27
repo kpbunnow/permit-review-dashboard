@@ -1303,6 +1303,9 @@
   .work-center > p, .work-record > p, .work-record li p { max-width:100ch; }
   .dr-comments p { max-width:80ch; }
 }
+/* Keep all records searchable/countable while allowing the browser to defer
+   layout/paint of distant rows in large reports. Print expands every row. */
+@media screen { #list.large-report > .rec { content-visibility:auto; contain-intrinsic-size:auto 150px; } }
 </style>
 </head>
 <body>
@@ -1495,6 +1498,7 @@
     <div id="workPanel" role="tabpanel" aria-labelledby="workTabPersonal">
     <p id="workDue"></p>
     <div class="work-controls"><label>Record display <select id="workLayout"><option value="cards">Reading cards</option><option value="table">Compact rows</option></select></label>
+    <button id="workReload" type="button">Reload saved tracking</button>
     <button id="workExport" type="button">Export personal backup</button><label>Restore personal backup <input id="workImport" type="file" accept=".json,application/json"></label></div>
     <div id="workImportPreview" class="hidden"><p id="workImportSummary"></p><label><input id="workImportReplace" type="checkbox">Replace saved tracking for conflicting records</label><button id="workImportApply" type="button">Apply reviewed backup</button><button id="workImportCancel" type="button">Cancel restore</button></div>
     <div id="workBuckets" class="work-buckets" role="group" aria-label="Work queues"></div>
@@ -1531,7 +1535,7 @@
 // ============================================================================
 
 var CONFIG = {
-  WORK: {BACKUP_BYTES: 12000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
+  WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
   // then SQL while unpublished. Keep 10 seconds for local response handling.
@@ -4284,6 +4288,83 @@ var STATE = {
   today: new Date()
 };
 
+// Personal edits use three-way merging, with Web Locks on supported origins.
+// Optional observation history cannot exhaust the space needed for staff notes.
+var WORK_HISTORY_KEY="permit-dash-history-v1";
+var WORK_BASE={personal:{},person:"",open:false,layout:"cards"};
+var WORK_EDIT_BASE=Object.create(null);
+var WORK_WRITE_QUEUE=Promise.resolve();
+function workClone(value){return JSON.parse(JSON.stringify(value));}
+function workMergePersonal(base,local,latest){
+  var merged=Object.create(null),keys=new Set(Object.keys(base).concat(Object.keys(local),Object.keys(latest)));
+  keys.forEach(function(id){
+    var own=function(map){return Object.prototype.hasOwnProperty.call(map,id)?map[id]:undefined;};
+    var a=JSON.stringify(own(base)),b=JSON.stringify(own(local)),c=JSON.stringify(own(latest));
+    if(b!==a && c!==a && b!==c) throw new Error("Another window changed tracking for "+id+". Reload saved tracking to review both versions; your draft remains in this window.");
+    var chosen=b!==a?own(local):own(latest);if(chosen!==undefined) merged[id]=chosen;
+  });
+  if(Object.keys(merged).length>CONFIG.WORK.MAX_PERSONAL) throw new Error("Combined personal tracking exceeds capacity. Clear an old record before saving.");
+  return merged;
+}
+function workMergeHistory(local,latest){
+  var sources=Object.create(null),events=Object.create(null);
+  [latest.sources || {},local.sources || {}].forEach(function(map){Object.keys(REPORT_SOURCES).forEach(function(id){var s=map[id];if(s && (!sources[id] || s.at>sources[id].at)) sources[id]=s;});});
+  (latest.events || []).concat(local.events || []).forEach(function(e){if(!e || typeof e.id!=="string") return;var old=events[e.id];events[e.id]=Object.assign({},e,{seen:!!e.seen || !!(old && old.seen)});});
+  return {version:1,sources:sources,events:Object.keys(events).map(function(k){return events[k];}).sort(function(a,b){return a.at.localeCompare(b.at) || a.id.localeCompare(b.id);}).slice(-CONFIG.WORK.MAX_EVENTS)};
+}
+function workReadStored(){
+  var saved=JSON.parse(localStorage.getItem(WORK_KEY) || "null");
+  if(saved && (saved.version!==1 || !saved.personal || typeof saved.personal!=="object" || Array.isArray(saved.personal))) throw new Error("Saved tracking has an unsupported or damaged format. Export your in-window tracking and recover the saved data before overwriting it.");
+  if(saved){
+    try {validateWorkBackup({format:"permit-dashboard-personal",version:1,personal:saved.personal});}
+    catch(ignored){throw new Error("Saved tracking contains damaged personal records. Export your draft and recover the saved data before overwriting it.");}
+  }
+  return saved || {version:1,personal:{}};
+}
+function workCommit(){
+  try {
+    var latest=workReadStored(),base=Object.assign(Object.create(null),workClone(WORK_BASE.personal));
+    Object.keys(WORK_EDIT_BASE).forEach(function(id){if(WORK_EDIT_BASE[id]===null) delete base[id];else base[id]=WORK_EDIT_BASE[id];});
+    var merged=workMergePersonal(base,WORK.personal,latest.personal);
+    var result={version:1,personal:merged};
+    ["person","open","layout"].forEach(function(k){result[k]=WORK[k]!==WORK_BASE[k]?WORK[k]:(latest[k]===undefined?WORK[k]:latest[k]);});
+    var history,historyError="";
+    try {var raw=localStorage.getItem(WORK_HISTORY_KEY);var prior=raw?JSON.parse(raw):latest;
+      if(raw && prior.version!==1) throw new Error("Unsupported history");
+      history=workMergeHistory(WORK,prior);
+    } catch(ignored){historyError="Personal tracking saved; existing change history could not be read and was preserved.";}
+    var encoded=JSON.stringify(result);
+    try {localStorage.setItem(WORK_KEY,encoded);}
+    catch(err){
+      // Storage quotas apply to the whole origin, not each key. Prefer staff
+      // notes over replaceable history already occupying that quota.
+      var optional=localStorage.getItem(WORK_HISTORY_KEY);
+      if(!optional || !(err.name==="QuotaExceededError" || err.code===22 || err.code===1014) || JSON.parse(optional).version!==1) throw err;
+      localStorage.removeItem(WORK_HISTORY_KEY);
+      try {localStorage.setItem(WORK_KEY,encoded);}
+      catch(retry){try {localStorage.setItem(WORK_HISTORY_KEY,optional);}catch(ignored){}throw retry;}
+    }
+    WORK.personal=merged;WORK_BASE=workClone(result);WORK_EDIT_BASE=Object.create(null);
+    if(history) {
+      try {localStorage.setItem(WORK_HISTORY_KEY,JSON.stringify(history));WORK.sources=history.sources;WORK.events=history.events;}
+      catch(ignored){historyError="Personal tracking saved; change history is only in this window because browser storage is full or unavailable.";}
+    }
+    WORK.storageError=historyError;return true;
+  } catch(err){WORK.storageError=err && err.message && /Another window|unsupported|damaged|capacity/.test(err.message)?err.message:"Changes are only in this window. Browser storage is unavailable or full; they have not been saved.";return false;}
+}
+function workPersist(){
+  var save=function(){return navigator.locks && navigator.locks.request?navigator.locks.request(WORK_KEY,workCommit):workCommit();};
+  var pending=WORK_WRITE_QUEUE.then(save,save).catch(function(){WORK.storageError="Tracking could not be saved. Keep this window open and export a backup.";return false;});
+  WORK_WRITE_QUEUE=pending.then(function(){var el=document.getElementById("workStorage");if(el) el.textContent=WORK.storageError;});
+  return pending;
+}
+function workReloadSaved(){
+  workCaptureDrafts();
+  Object.keys(WORK.personal).forEach(function(id){if(JSON.stringify(WORK.personal[id])!==JSON.stringify(WORK_BASE.personal[id])) WORK.drafts[id]=workClone(WORK.personal[id]);});
+  WORK_EDIT_BASE=Object.create(null);WORK.personal=Object.create(null);WORK.sources=Object.create(null);WORK.events=[];workLoad();
+  document.getElementById("workBody").innerHTML="";renderWorkCenter();
+  document.getElementById("workMessage").textContent="Saved tracking reloaded. In-window drafts are preserved; review them before saving.";
+}
 // ============================================================================
 // DAILY WORK — report facts plus clearly personal, browser-local tracking.
 // Never writes workflow state or shares a personal note with another user.
@@ -4318,6 +4399,9 @@ function workLoad(){
           doing: p.doing === true};
       });
     }
+    WORK_BASE=workClone({personal:WORK.personal,person:WORK.person,open:WORK.open,layout:WORK.layout});
+    var history=localStorage.getItem(WORK_HISTORY_KEY);
+    if(history){var parsed=JSON.parse(history);if(parsed.version!==1) throw new Error("Unknown history version");saved.sources=parsed.sources;saved.events=parsed.events;}
     // History is local observation, not an authoritative workflow audit log.
     if (saved.sources && typeof saved.sources === "object") Object.keys(REPORT_SOURCES).forEach(function(id){
       var s = saved.sources[id];
@@ -4336,14 +4420,16 @@ function workLoad(){
     }).slice(-CONFIG.WORK.MAX_EVENTS);
   } catch (ignored) { WORK.storageError = "Personal tracking could not be read. Browser storage may be unavailable or damaged."; }
 }
-function workSave(){
-  try {
-    localStorage.setItem(WORK_KEY, JSON.stringify({version:1, person:WORK.person, open:WORK.open, layout:WORK.layout,
-      personal:WORK.personal, sources:WORK.sources, events:WORK.events}));
-    WORK.storageError = ""; return true;
-  } catch (ignored) { WORK.storageError = "Changes are only in this window. Browser storage is unavailable or full; they have not been saved."; return false; }
-}
+function workSave(){ return workCommit(); }
 function workTasks(p){
+  var cache=STATE.workTaskCache,day=STATE.today.getTime();
+  if(cache && STATE.byId && STATE.byId.get(p.record_id)===p){
+    var entry=cache.get(p);if(entry && entry.day===day) return entry.tasks;
+    var tasks=calculateWorkTasks(p);cache.set(p,{day:day,tasks:tasks});return tasks;
+  }
+  return calculateWorkTasks(p);
+}
+function calculateWorkTasks(p){
   var out = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     // Tracks, rather than views, prevent Sign/Zoning double counting.
@@ -4362,8 +4448,10 @@ function workOpen(t){
 }
 function workHandoffs(p, tasks){
   var out = [];
-  if (landUseReadiness(p).ready) out.push({type:"LM verification", reason:"Active LM parent; every reported subtask explicitly complete.",
-    owner:(landUseReadiness(p).parentId ? (tasks.filter(function(t){return t.id === landUseReadiness(p).parentId && t.track === "lu";})[0] || {}).rev : "") || "Next owner not reported"});
+  var ready=STATE.landReadiness && STATE.byId && STATE.byId.get(p.record_id)===p ? STATE.landReadiness.get(p.record_id) : null;
+  ready=ready || landUseReadiness(p);
+  if (ready.ready) out.push({type:"LM verification", reason:"Active LM parent; every reported subtask explicitly complete.",
+    owner:(ready.parentId ? (tasks.filter(function(t){return t.id === ready.parentId && t.track === "lu";})[0] || {}).rev : "") || "Next owner not reported"});
   if (p.ready) out.push({type:"Permit issuance",reason:"Permit issuance is the reported active workflow stage.",owner:"Next owner not reported"});
   return out;
 }
@@ -4424,7 +4512,7 @@ function observeWork(){
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
     WORK.sources[source] = {at:at,items:items}; changed = true;
   });
-  if (changed) workSave();
+  if (changed) workPersist();
 }
 function workGroups(){
   return STATE.permits.map(function(p){
@@ -4467,7 +4555,7 @@ function workCardHtml(g){
     (personal.followup ? '<p class="work-personal-label">Personal follow-up: ' + esc(personal.followup) + (personal.followup <= today ? ' — due' : '') + '</p>' : '') +
     g.handoffs.map(function(h){return '<p class="work-handoff"><strong>' + esc(h.type) + '</strong>: ' + esc(h.reason) + ' Next owner: ' + esc(h.owner) + '. First observed: ' + esc(workFirstSeen(id,h.type)) + '</p>';}).join("") +
     '<details' + (WORK.expanded.has(id) ? ' open' : '') + '><summary>Team reviews (' + g.tasks.length + ') and personal tracking</summary>' + workTeamHtml(g.tasks) +
-    '<form class="work-personal"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
+    '<form class="work-personal" data-work-base="' + esc(JSON.stringify(WORK.personal[id] || null)) + '"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
     '<label><input name="watch" type="checkbox"' + (personal.watch ? ' checked' : '') + '> Watch this record</label> ' +
     '<label><input name="doing" type="checkbox"' + (personal.doing ? ' checked' : '') + '> My work in progress</label>' +
     '<label>Follow up <input name="followup" type="date" value="' + esc(personal.followup || "") + '"></label>' +
@@ -4501,6 +4589,19 @@ function workCaptureDrafts(){
   });
 }
 function renderWorkCenter(){
+  var active=document.activeElement,within=active && active.closest("#workCenter");
+  var id=within && active.id,act=within && active.getAttribute("data-work-act"),ack=within && active.getAttribute("data-work-ack");
+  var card=within && active.closest("[data-work-record]"),record=card && card.getAttribute("data-work-record");
+  renderWorkCenterContent();
+  if(within && !active.isConnected && WORK.open){
+    var target=id && document.getElementById(id);
+    var scope=record?document.querySelector('#workBody [data-work-record="'+cssEscape(record)+'"]'):document.getElementById("workCenter");
+    if(!target && scope && act) target=scope.querySelector('[data-work-act="'+cssEscape(act)+'"]');
+    if(!target && scope && ack) target=scope.querySelector('[data-work-ack="'+cssEscape(ack)+'"]');
+    (target || document.getElementById("workTitle")).focus({preventScroll:true});
+  }
+}
+function renderWorkCenterContent(){
   var panel=document.getElementById("workCenter"); if(!panel) return;
   panel.classList.toggle("hidden",!WORK.open);
   document.getElementById("workCenterBtn").setAttribute("aria-expanded",String(WORK.open));
@@ -4547,8 +4648,8 @@ function wireWorkCenter(){
     if(ev.target.id!=="workQualityType") return;
     WORK.qualityType=ev.target.value;WORK.page=1;renderWorkCenter();document.getElementById("workQualityType").focus();
   });
-  document.getElementById("workCenterBtn").addEventListener("click",function(){WORK.open=!WORK.open;workSave();renderWorkCenter();if(WORK.open) document.getElementById("workTitle").focus();});
-  document.getElementById("workPerson").addEventListener("change",function(){WORK.person=this.value;WORK.page=1;workSave();renderWorkCenter();});
+  document.getElementById("workCenterBtn").addEventListener("click",function(){WORK.open=!WORK.open;workPersist();renderWorkCenter();if(WORK.open) document.getElementById("workTitle").focus();});
+  document.getElementById("workPerson").addEventListener("change",function(){WORK.person=this.value;WORK.page=1;workPersist();renderWorkCenter();});
   document.getElementById("workSearch").addEventListener("input",function(){WORK.search=this.value;WORK.page=1;renderWorkCenter();});
   document.getElementById("workCenter").addEventListener("click",function(ev){
     var btn=ev.target.closest("button");if(!btn) return;
@@ -4563,19 +4664,24 @@ function wireWorkCenter(){
     if(act==="copy-summary" && card){var record=STATE.byId && STATE.byId.get(card.getAttribute("data-work-record"));
       if(record) copyText(workCoordinationSummary(record),function(ok){document.getElementById("workMessage").textContent=ok?"Coordination summary copied; personal notes excluded.":"Copy failed. Try again using your browser’s clipboard permission.";});return;
     }
-    if(ack){WORK.events.forEach(function(e){if(e.id===ack) e.seen=true;});workSave();renderWorkCenter();return;}
+    if(ack){WORK.events.forEach(function(e){if(e.id===ack) e.seen=true;});workPersist();renderWorkCenter();return;}
     if(act==="details" && card) {openDrawer(card.getAttribute("data-work-record"),btn);return;}
-    if(act==="clear-personal" && card) {var cleared=card.getAttribute("data-work-record");delete WORK.personal[cleared];delete WORK.drafts[cleared];card.remove();workSave();renderWorkCenter();}
-    if(act==="ack-all"){WORK.events.forEach(function(e){e.seen=true;});workSave();renderWorkCenter();}
+    if(act==="clear-personal" && card) {var cleared=card.getAttribute("data-work-record");var f=card.querySelector(".work-personal");WORK_EDIT_BASE[cleared]=f?JSON.parse(f.getAttribute("data-work-base") || "null"):(WORK_BASE.personal[cleared] || null);delete WORK.personal[cleared];delete WORK.drafts[cleared];card.remove();workPersist().then(function(ok){document.getElementById("workMessage").textContent=ok?"Personal tracking cleared.":"Clear was not saved. Reload saved tracking to review the current record.";});renderWorkCenter();}
+    if(act==="ack-all"){WORK.events.forEach(function(e){e.seen=true;});workPersist();renderWorkCenter();}
     if(act==="more"){WORK.page++;renderWorkCenter();}
   });
   document.getElementById("workCenter").addEventListener("submit",function(ev){
     if(!ev.target.classList.contains("work-personal")) return;ev.preventDefault();
     var form=ev.target,id=form.closest("[data-work-record]").getAttribute("data-work-record");
     if(!Object.prototype.hasOwnProperty.call(WORK.personal,id) && Object.keys(WORK.personal).length>=CONFIG.WORK.MAX_PERSONAL){WORK.storageError="Personal tracking capacity reached. Clear an old record first.";renderWorkCenter();return;}
+    WORK_EDIT_BASE[id]=JSON.parse(form.getAttribute("data-work-base") || "null");
     WORK.personal[id]={watch:form.elements.watch.checked,doing:form.elements.doing.checked,followup:workDate(form.elements.followup.value),note:form.elements.note.value.slice(0,CONFIG.WORK.NOTE_LENGTH)};
     delete WORK.drafts[id];
-    var ok=workSave();document.getElementById("workMessage").textContent=ok?"Personal tracking saved for "+id:"Personal tracking could not be saved.";
+    document.getElementById("workMessage").textContent="Saving personal tracking…";
+    workPersist().then(function(ok){
+      if(ok && form.isConnected) form.setAttribute("data-work-base",JSON.stringify(WORK.personal[id] || null));
+      document.getElementById("workMessage").textContent=ok?"Personal tracking saved for "+id:"Personal tracking could not be saved. Review the storage warning.";
+    });
     // Keep the form and its focus in place after saving.
     document.getElementById("workStorage").textContent=WORK.storageError;
   });
@@ -4648,12 +4754,16 @@ function mergeWorkBackup(current,incoming,replace){
   return merged;
 }
 function wireWorkTools(){
+  window.addEventListener("storage",function(ev){
+    if(ev.key===WORK_KEY && ev.oldValue!==ev.newValue) document.getElementById("workMessage").textContent="Tracking changed in another window. Reload saved tracking to review it; your in-window draft is retained.";
+  });
+  document.getElementById("workReload").addEventListener("click",workReloadSaved);
   document.getElementById("workTabs").addEventListener("keydown",function(ev){
     var tabs=Array.from(this.querySelectorAll('[role="tab"]')),i=tabs.indexOf(ev.target);
     if(i<0 || ["ArrowLeft","ArrowRight","Home","End"].indexOf(ev.key)<0) return;
     ev.preventDefault();i=ev.key==="Home"?0:ev.key==="End"?tabs.length-1:(i+(ev.key==="ArrowRight"?1:tabs.length-1))%tabs.length;tabs[i].click();tabs[i].focus();
   });
-  document.getElementById("workLayout").addEventListener("change",function(){WORK.layout=this.value;workSave();renderWorkCenter();});
+  document.getElementById("workLayout").addEventListener("change",function(){WORK.layout=this.value;workPersist();renderWorkCenter();});
   document.getElementById("workExport").addEventListener("click",function(){
     var blob=new Blob([JSON.stringify(workBackup(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download="permit-personal-"+workDay(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
@@ -4671,24 +4781,39 @@ function wireWorkTools(){
       document.getElementById("workImportReplace").checked=false;document.getElementById("workImportPreview").classList.remove("hidden");
     }).catch(function(){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup. No personal tracking changed.";}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
   });
-  document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");});
+  document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImport").value="";document.getElementById("workImportPreview").classList.add("hidden");});
   document.getElementById("workImportApply").addEventListener("click",function(){
     if(!WORK_IMPORT) return;
     try {
       workCaptureDrafts();
       var old=WORK.personal,person=WORK.person,merged=mergeWorkBackup(old,WORK_IMPORT.personal,document.getElementById("workImportReplace").checked);
       WORK.personal=merged;if(!WORK.person) WORK.person=WORK_IMPORT.person;
-      if(!workSave()){WORK.personal=old;WORK.person=person;throw new Error("Restore could not be saved. Existing tracking retained.");}
+      document.getElementById("workMessage").textContent="Restoring personal backup…";
+      document.getElementById("workImportApply").disabled=true;
+      document.getElementById("workImport").disabled=true;document.getElementById("workImportCancel").disabled=true;
+      return workPersist().then(function(ok){
+        if(!ok){WORK.personal=old;WORK.person=person;document.getElementById("workMessage").textContent="Restore could not be saved. Existing tracking retained. "+WORK.storageError;return;}
       WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");
       // Preserve in-memory drafts, but don't let old form fields recapture saved
       // values as new drafts after restoring an explicitly reviewed backup.
       document.getElementById("workBody").innerHTML="";renderWorkCenter();document.getElementById("workMessage").textContent="Personal backup restored. Any unsaved drafts remain in this window.";
+      }).catch(function(){document.getElementById("workMessage").textContent="Restore could not finish. Review saved tracking before trying again.";}).finally(function(){
+        document.getElementById("workImportApply").disabled=false;document.getElementById("workImport").disabled=false;document.getElementById("workImportCancel").disabled=false;
+      });
     } catch(err){document.getElementById("workMessage").textContent=err.message;}
   });
 }
 // Data checks explain evidence gaps; they never edit assignments or workflow.
 var WORK_QUALITY_TYPES = {all:"All checks", assignment:"Reviewer / assignment", dates:"Missing dates", status:"Unrecognized / missing status", flags:"Workflow completion flags"};
 function workQualityIssues(p){
+  var cache=STATE.workQualityCache;
+  if(cache && STATE.byId && STATE.byId.get(p.record_id)===p){
+    if(cache.has(p)) return cache.get(p);
+    var issues=calculateWorkQualityIssues(p);cache.set(p,issues);return issues;
+  }
+  return calculateWorkQualityIssues(p);
+}
+function calculateWorkQualityIssues(p){
   var issues=[],intakeFlagged=false;
   function add(kind,t,detail,action){
     issues.push({kind:kind,label:t.label || t.task || "Record",reviewer:t.rev || t.reviewer || "Not reported",source:t.source || "landuse",detail:detail,action:action});
@@ -4781,7 +4906,8 @@ function renderAll(data){
     Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
     STATE.tasks.set(p.record_id, tracks);
   });
-  observeWork();
+  STATE.workTaskCache=new WeakMap();
+  STATE.workQualityCache=new WeakMap();
   _appliedView = null;
   _fitCache = {};               // new rows: column widths must be measured again
 
@@ -5176,6 +5302,7 @@ function renderRecordList(){
   for (var i = 0; i < STATE.permits.length; i++) {
     rows.push(renderOneRecord(STATE.permits[i]));
   }
+  document.getElementById("list").classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
   document.getElementById("list").innerHTML = rows.join("");
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
@@ -5978,7 +6105,7 @@ function apply(opts){
   document.getElementById("landTaskHint").classList.toggle("hidden", rt !== "lu");
   document.querySelector('#queuePreset option[value="ready"]').hidden = rt !== "lu";
   renderLandUseAdvanceAlert();
-  renderWorkCenter();
+  if(!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(view.report || "main");
   var activeTrack = view.track;
   // Group filter, per view: Historic's district / landmark groups (a permit
@@ -7886,6 +8013,8 @@ function presentLoadedData(data, source, filename){
     throw err;
   }
   _lastGoodData = data;
+  observeWork();
+  renderWorkCenter();
   var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });
   var kinds = sources.map(function(r){ return r.source; }).filter(function(s, i, list){ return list.indexOf(s) === i; });
   _lastGoodSource = kinds.length > 1 ? "mixed" : (kinds[0] || source);

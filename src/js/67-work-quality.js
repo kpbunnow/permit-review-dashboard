@@ -1,6 +1,14 @@
 // Data checks explain evidence gaps; they never edit assignments or workflow.
 var WORK_QUALITY_TYPES = {all:"All checks", assignment:"Reviewer / assignment", dates:"Missing dates", status:"Unrecognized / missing status", flags:"Workflow completion flags"};
 function workQualityIssues(p){
+  var cache=STATE.workQualityCache;
+  if(cache && STATE.byId && STATE.byId.get(p.record_id)===p){
+    if(cache.has(p)) return cache.get(p);
+    var issues=calculateWorkQualityIssues(p);cache.set(p,issues);return issues;
+  }
+  return calculateWorkQualityIssues(p);
+}
+function calculateWorkQualityIssues(p){
   var issues=[],intakeFlagged=false;
   function add(kind,t,detail,action){
     issues.push({kind:kind,label:t.label || t.task || "Record",reviewer:t.rev || t.reviewer || "Not reported",source:t.source || "landuse",detail:detail,action:action});

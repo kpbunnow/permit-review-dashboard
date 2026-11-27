@@ -32,6 +32,9 @@ function workLoad(){
           doing: p.doing === true};
       });
     }
+    WORK_BASE=workClone({personal:WORK.personal,person:WORK.person,open:WORK.open,layout:WORK.layout});
+    var history=localStorage.getItem(WORK_HISTORY_KEY);
+    if(history){var parsed=JSON.parse(history);if(parsed.version!==1) throw new Error("Unknown history version");saved.sources=parsed.sources;saved.events=parsed.events;}
     // History is local observation, not an authoritative workflow audit log.
     if (saved.sources && typeof saved.sources === "object") Object.keys(REPORT_SOURCES).forEach(function(id){
       var s = saved.sources[id];
@@ -50,14 +53,16 @@ function workLoad(){
     }).slice(-CONFIG.WORK.MAX_EVENTS);
   } catch (ignored) { WORK.storageError = "Personal tracking could not be read. Browser storage may be unavailable or damaged."; }
 }
-function workSave(){
-  try {
-    localStorage.setItem(WORK_KEY, JSON.stringify({version:1, person:WORK.person, open:WORK.open, layout:WORK.layout,
-      personal:WORK.personal, sources:WORK.sources, events:WORK.events}));
-    WORK.storageError = ""; return true;
-  } catch (ignored) { WORK.storageError = "Changes are only in this window. Browser storage is unavailable or full; they have not been saved."; return false; }
-}
+function workSave(){ return workCommit(); }
 function workTasks(p){
+  var cache=STATE.workTaskCache,day=STATE.today.getTime();
+  if(cache && STATE.byId && STATE.byId.get(p.record_id)===p){
+    var entry=cache.get(p);if(entry && entry.day===day) return entry.tasks;
+    var tasks=calculateWorkTasks(p);cache.set(p,{day:day,tasks:tasks});return tasks;
+  }
+  return calculateWorkTasks(p);
+}
+function calculateWorkTasks(p){
   var out = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     // Tracks, rather than views, prevent Sign/Zoning double counting.
@@ -76,8 +81,10 @@ function workOpen(t){
 }
 function workHandoffs(p, tasks){
   var out = [];
-  if (landUseReadiness(p).ready) out.push({type:"LM verification", reason:"Active LM parent; every reported subtask explicitly complete.",
-    owner:(landUseReadiness(p).parentId ? (tasks.filter(function(t){return t.id === landUseReadiness(p).parentId && t.track === "lu";})[0] || {}).rev : "") || "Next owner not reported"});
+  var ready=STATE.landReadiness && STATE.byId && STATE.byId.get(p.record_id)===p ? STATE.landReadiness.get(p.record_id) : null;
+  ready=ready || landUseReadiness(p);
+  if (ready.ready) out.push({type:"LM verification", reason:"Active LM parent; every reported subtask explicitly complete.",
+    owner:(ready.parentId ? (tasks.filter(function(t){return t.id === ready.parentId && t.track === "lu";})[0] || {}).rev : "") || "Next owner not reported"});
   if (p.ready) out.push({type:"Permit issuance",reason:"Permit issuance is the reported active workflow stage.",owner:"Next owner not reported"});
   return out;
 }
@@ -138,7 +145,7 @@ function observeWork(){
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
     WORK.sources[source] = {at:at,items:items}; changed = true;
   });
-  if (changed) workSave();
+  if (changed) workPersist();
 }
 function workGroups(){
   return STATE.permits.map(function(p){
@@ -181,7 +188,7 @@ function workCardHtml(g){
     (personal.followup ? '<p class="work-personal-label">Personal follow-up: ' + esc(personal.followup) + (personal.followup <= today ? ' — due' : '') + '</p>' : '') +
     g.handoffs.map(function(h){return '<p class="work-handoff"><strong>' + esc(h.type) + '</strong>: ' + esc(h.reason) + ' Next owner: ' + esc(h.owner) + '. First observed: ' + esc(workFirstSeen(id,h.type)) + '</p>';}).join("") +
     '<details' + (WORK.expanded.has(id) ? ' open' : '') + '><summary>Team reviews (' + g.tasks.length + ') and personal tracking</summary>' + workTeamHtml(g.tasks) +
-    '<form class="work-personal"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
+    '<form class="work-personal" data-work-base="' + esc(JSON.stringify(WORK.personal[id] || null)) + '"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
     '<label><input name="watch" type="checkbox"' + (personal.watch ? ' checked' : '') + '> Watch this record</label> ' +
     '<label><input name="doing" type="checkbox"' + (personal.doing ? ' checked' : '') + '> My work in progress</label>' +
     '<label>Follow up <input name="followup" type="date" value="' + esc(personal.followup || "") + '"></label>' +
@@ -215,6 +222,19 @@ function workCaptureDrafts(){
   });
 }
 function renderWorkCenter(){
+  var active=document.activeElement,within=active && active.closest("#workCenter");
+  var id=within && active.id,act=within && active.getAttribute("data-work-act"),ack=within && active.getAttribute("data-work-ack");
+  var card=within && active.closest("[data-work-record]"),record=card && card.getAttribute("data-work-record");
+  renderWorkCenterContent();
+  if(within && !active.isConnected && WORK.open){
+    var target=id && document.getElementById(id);
+    var scope=record?document.querySelector('#workBody [data-work-record="'+cssEscape(record)+'"]'):document.getElementById("workCenter");
+    if(!target && scope && act) target=scope.querySelector('[data-work-act="'+cssEscape(act)+'"]');
+    if(!target && scope && ack) target=scope.querySelector('[data-work-ack="'+cssEscape(ack)+'"]');
+    (target || document.getElementById("workTitle")).focus({preventScroll:true});
+  }
+}
+function renderWorkCenterContent(){
   var panel=document.getElementById("workCenter"); if(!panel) return;
   panel.classList.toggle("hidden",!WORK.open);
   document.getElementById("workCenterBtn").setAttribute("aria-expanded",String(WORK.open));
@@ -261,8 +281,8 @@ function wireWorkCenter(){
     if(ev.target.id!=="workQualityType") return;
     WORK.qualityType=ev.target.value;WORK.page=1;renderWorkCenter();document.getElementById("workQualityType").focus();
   });
-  document.getElementById("workCenterBtn").addEventListener("click",function(){WORK.open=!WORK.open;workSave();renderWorkCenter();if(WORK.open) document.getElementById("workTitle").focus();});
-  document.getElementById("workPerson").addEventListener("change",function(){WORK.person=this.value;WORK.page=1;workSave();renderWorkCenter();});
+  document.getElementById("workCenterBtn").addEventListener("click",function(){WORK.open=!WORK.open;workPersist();renderWorkCenter();if(WORK.open) document.getElementById("workTitle").focus();});
+  document.getElementById("workPerson").addEventListener("change",function(){WORK.person=this.value;WORK.page=1;workPersist();renderWorkCenter();});
   document.getElementById("workSearch").addEventListener("input",function(){WORK.search=this.value;WORK.page=1;renderWorkCenter();});
   document.getElementById("workCenter").addEventListener("click",function(ev){
     var btn=ev.target.closest("button");if(!btn) return;
@@ -277,19 +297,24 @@ function wireWorkCenter(){
     if(act==="copy-summary" && card){var record=STATE.byId && STATE.byId.get(card.getAttribute("data-work-record"));
       if(record) copyText(workCoordinationSummary(record),function(ok){document.getElementById("workMessage").textContent=ok?"Coordination summary copied; personal notes excluded.":"Copy failed. Try again using your browser’s clipboard permission.";});return;
     }
-    if(ack){WORK.events.forEach(function(e){if(e.id===ack) e.seen=true;});workSave();renderWorkCenter();return;}
+    if(ack){WORK.events.forEach(function(e){if(e.id===ack) e.seen=true;});workPersist();renderWorkCenter();return;}
     if(act==="details" && card) {openDrawer(card.getAttribute("data-work-record"),btn);return;}
-    if(act==="clear-personal" && card) {var cleared=card.getAttribute("data-work-record");delete WORK.personal[cleared];delete WORK.drafts[cleared];card.remove();workSave();renderWorkCenter();}
-    if(act==="ack-all"){WORK.events.forEach(function(e){e.seen=true;});workSave();renderWorkCenter();}
+    if(act==="clear-personal" && card) {var cleared=card.getAttribute("data-work-record");var f=card.querySelector(".work-personal");WORK_EDIT_BASE[cleared]=f?JSON.parse(f.getAttribute("data-work-base") || "null"):(WORK_BASE.personal[cleared] || null);delete WORK.personal[cleared];delete WORK.drafts[cleared];card.remove();workPersist().then(function(ok){document.getElementById("workMessage").textContent=ok?"Personal tracking cleared.":"Clear was not saved. Reload saved tracking to review the current record.";});renderWorkCenter();}
+    if(act==="ack-all"){WORK.events.forEach(function(e){e.seen=true;});workPersist();renderWorkCenter();}
     if(act==="more"){WORK.page++;renderWorkCenter();}
   });
   document.getElementById("workCenter").addEventListener("submit",function(ev){
     if(!ev.target.classList.contains("work-personal")) return;ev.preventDefault();
     var form=ev.target,id=form.closest("[data-work-record]").getAttribute("data-work-record");
     if(!Object.prototype.hasOwnProperty.call(WORK.personal,id) && Object.keys(WORK.personal).length>=CONFIG.WORK.MAX_PERSONAL){WORK.storageError="Personal tracking capacity reached. Clear an old record first.";renderWorkCenter();return;}
+    WORK_EDIT_BASE[id]=JSON.parse(form.getAttribute("data-work-base") || "null");
     WORK.personal[id]={watch:form.elements.watch.checked,doing:form.elements.doing.checked,followup:workDate(form.elements.followup.value),note:form.elements.note.value.slice(0,CONFIG.WORK.NOTE_LENGTH)};
     delete WORK.drafts[id];
-    var ok=workSave();document.getElementById("workMessage").textContent=ok?"Personal tracking saved for "+id:"Personal tracking could not be saved.";
+    document.getElementById("workMessage").textContent="Saving personal tracking…";
+    workPersist().then(function(ok){
+      if(ok && form.isConnected) form.setAttribute("data-work-base",JSON.stringify(WORK.personal[id] || null));
+      document.getElementById("workMessage").textContent=ok?"Personal tracking saved for "+id:"Personal tracking could not be saved. Review the storage warning.";
+    });
     // Keep the form and its focus in place after saving.
     document.getElementById("workStorage").textContent=WORK.storageError;
   });
