@@ -664,3 +664,19 @@ test("inactive unfinished agency children block readiness without becoming curre
   assert.equal(D.landUseReadiness(p).ready,false);
   assert.match(D.drawerHtml(p,"lu"),/Inactive unfinished subtasks: Traffic Engineering/);
 });
+
+test('seeded task reorder and duplicate timestamps preserve reopened work and old-record coverage',()=>{
+ const base={RecordId:'LNDUSE-2020-12345',RecordOpenDate:'2020-01-02'};
+ const rows=[{...base,Task:'LM Agency Verification',IsActive:'Y',IsComplete:'N',TaskStatus:'In Review',AssignedTo:'Alex'},
+ {...base,Task:'Agency One',ParentTask:'LM Agency Verification',IsActive:'N',IsComplete:'Y',TaskStatus:'Approved',DateStatus:'2026-11-27T09:00:00'},
+ {...base,Task:'Agency One',ParentTask:'LM Agency Verification',IsActive:'Y',IsComplete:'N',TaskStatus:'Resubmittal Received',AssignedTo:'Sam',DateStatus:'2026-11-27T15:00:00'},
+ {...base,Task:'Agency Two',ParentTask:'LM Agency Verification',IsActive:'N',IsComplete:'Y',TaskStatus:'Approved'}];
+ let seed=71,expected;
+ for(let run=0;run<80;run++){
+  const shuffled=rows.slice();for(let i=shuffled.length-1;i>0;i--){seed=(seed*1664525+1013904223)>>>0;const j=seed%(i+1);[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+  const permits=new Map();D.mergeLandUseRows(permits,shuffled);const p=permits.get(base.RecordId);
+  assert.equal(p.lu_tasks.length,3);assert.equal(D.landUseReadiness(p).ready,false);
+  const summary=D.workTasks(p).map(t=>[t.key,t.status,t.rev,t.complete]).sort((a,b)=>a[0].localeCompare(b[0]));
+  if(expected)assert.deepEqual(summary,expected);else expected=summary;
+ }
+});

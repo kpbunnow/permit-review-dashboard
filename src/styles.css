@@ -1295,3 +1295,6 @@
   .work-center > p, .work-record > p, .work-record li p { max-width:100ch; }
   .dr-comments p { max-width:80ch; }
 }
+/* Keep all records searchable/countable while allowing the browser to defer
+   layout/paint of distant rows in large reports. Print expands every row. */
+@media screen { #list.large-report > .rec { content-visibility:auto; contain-intrinsic-size:auto 150px; } }

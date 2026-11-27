@@ -164,3 +164,35 @@ or zoom on Full HD. These are viewport layout checks rather than a physical
 Windows DPI measurement. Browser zoom and Windows display scaling remain
 staff choices; no automatic zoom or smaller font is forced. Staff should
 verify comfort on their actual monitor using the city-machine pilot.
+
+## Reliability and concurrent windows (5.55)
+
+Saving now finishes asynchronously. Wait for the saved confirmation before
+closing/reloading when keeping a note or restore is important. On supported
+origins, Web Locks serialize saves. Different-record changes merge; competing
+changes to the same record are refused rather than silently replacing them.
+A storage-change notice lets you know another window has updated tracking.
+Use **Reload saved tracking** to review the latest data while retaining your
+in-window draft, then explicitly save the version you intend to keep.
+On browsers/origins without Web Locks, use one editing window; optimistic
+checks cannot guarantee atomic simultaneous writes by themselves.
+
+Personal records and optional observation history now have separate storage
+items. If history cannot save, personal records can still be saved and the
+warning states that history/acknowledgments are only in this window. Corrupt
+or unsupported personal formats are preserved rather than overwritten.
+Backups remain portable version-1 personal-only JSON files. Staff installation
+updates retain tracking when the browser/profile and local server origin stay
+the same; clearing browser data or changing origin still requires a backup.
+See RELIABILITY_REVIEW_2026-11-27.md for measured performance and coverage limits.
+
+Close older-version dashboard windows before using this release; older code
+does not participate in the new save lock/merge protocol. When upgrading, use
+the same browser profile/origin, export important personal tracking first,
+and verify saved records after the new version opens.
+
+If optional history already occupies the origin-wide quota, a quota-limited
+personal save removes that replaceable history and retries the personal record
+write. In-window history is retained and its persistence warning is shown.
+If the personal retry also fails, restoration of the previous optional history
+is attempted; no personal-save confirmation is issued.

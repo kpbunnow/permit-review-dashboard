@@ -338,6 +338,8 @@ function presentLoadedData(data, source, filename){
     throw err;
   }
   _lastGoodData = data;
+  observeWork();
+  renderWorkCenter();
   var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });
   var kinds = sources.map(function(r){ return r.source; }).filter(function(s, i, list){ return list.indexOf(s) === i; });
   _lastGoodSource = kinds.length > 1 ? "mixed" : (kinds[0] || source);

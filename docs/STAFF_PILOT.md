@@ -66,3 +66,13 @@ without help; no false ownership/completion/readiness is observed; counted
 workload matches source facts; reminders and backup restore work; critical
 issues are resolved and retested before broad rollout. Keep not-observed
 cases explicit rather than treating them as passed.
+
+
+## Additional 5.55 checks
+
+Verify independent edits in two windows survive, competing edits produce a
+warning, and Reload saved tracking preserves the local draft for review. Wait
+for save completion before reload. Use one editing window on origins without
+Web Locks. Check keyboard focus after an acknowledgment, 200% zoom and realistic
+report performance. Use the offline suite for quota/corruption/outage tests,
+not staff production storage or network disruption. See the reliability review.
