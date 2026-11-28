@@ -306,3 +306,66 @@ npx jscpd@4.0.5 --min-tokens 50 src/js serve_dashboard.py launch_app.py install_
 The JavaScript per-function MI used `typhonjs-escomplex@0.1.0` on each
 `src/js` partial and the formula above. If you want this tracked over time, I
 can add it as a dev-only report under `tools/`.
+
+---
+
+## Part 5: The remaining steps (v5.59)
+
+Behaviour is again unchanged: the golden render output is identical; 179 JS tests, all Python tests (plus 4 new ones) and 70/70 browser scenarios pass; the `.ico` rebuilds byte-for-byte; and the refactored icon functions give identical output on the real artwork and on a synthetic image.
+
+### What was done
+
+1. **Largest dashboard files split by responsibility.** The build concatenates partials, so this needed no tooling change.
+   - `65-work-center.js` (954 lines) is now the model, at 413 lines, plus a new `68-work-render.js` that draws the panel and wires it.
+   - `70-rendering.js` (950 lines) is now the rows, at 634 lines, plus a new `71-saved-filters.js` and `72-contacts.js`.
+   - Each new file opens with a banner saying what it owns. AGENTS.md and docs/ARCHITECTURE.md list them.
+2. **Server split.**
+   - **What moved:** the fixed text the server runs (`LAND_USE_SQL`, both PowerShell scripts) and the error-page reason parser moved into a new `report_scripts.py`. `serve_dashboard.py` went from 1,490 lines to 1,174.
+   - **How it ships:** the new file is in `VERSION_FILES`, so every install and update copies it.
+   - **Why tests and installs are unaffected:** the server keeps the same names (`sd.LAND_USE_SQL`, `sd._PS_SQL_SCRIPT`, `sd.report_server_reason`), so no test's mocks had to change. It deliberately was not added to the launcher's `REQUIRED_FILES`, because that check also applies to versions already installed, and would make v5.58 and older look invalid (breaking rollback).
+   - **Damaged installs:** if the file is ever missing, `launch_app.py` now shows a "run Install_Dashboard.bat again" dialog instead of failing silently under `pythonw`.
+   - **New tests:** `tests/test_report_scripts.py` checks that the module holds only fixed text (imports only `re`; no `open`, `exec` or `eval`) and that the server runs exactly that text, and it exercises the damaged-copy dialog.
+3. **The last long or complex functions split:**
+   - Work Center wiring: the `WORK_ACTIONS` table plus `saveWorkPersonal`, `clearWorkPersonal` and the import/export handlers.
+   - `workLoad` and `workCommit`.
+   - `recordFilterState`, through `readyAwareFilter`.
+   - The Land Use data checks, through `checkMissingFlags`.
+   - The icon tool's PNG decoder and background cut-out.
+   - Unit tests were added for the extracted pure helpers.
+4. **Comments in the My work & team code.** Comments in files 62–68 now explain the storage merge and its base, queue rules, change tracking, drafts, restores and data checks. The comment ratio rose from 3–10% per file to 10–22%, 13% across those files; JavaScript overall is 21.8%.
+
+### Updated numbers
+
+| Measure | v5.54 | v5.58 | v5.59 |
+|---|---|---|---|
+| Functions measured | 430 | 498 | 521 |
+| **SLOC-weighted mean MI** | **51.8** | **52.8** | **53.8** |
+| Python / JavaScript weighted mean | 59.5 / 48.9 | 60.9 / 50.4 | 61.9 / 51.4 |
+| Functions MI ≥ 40 | 95% | 96% | 97% |
+| Weakest runtime JS function | 23.7 | 34.1 | 35.6 (`mergeLandUseRow`) |
+| Weakest Python function | 35.8 | 35.8 | 43.7 (`_run_powershell_sql`) |
+| Functions with CC > 20 | 9 | 4 | **0** |
+| Mean CC (Python / JS) | 4.51 / 5.09 | 4.30 / 4.70 | 4.16 / 4.59 |
+| Duplicated code | 0.3% | 0.21% | 0.18% |
+| Largest dashboard partial | 941 | 954 | 648 |
+| `serve_dashboard.py` lines / radon file MI | 1,467 / 18.0 (B) | 1,490 / 19.7 (A) | 1,174 / 23.3 (A) |
+
+### Updated scorecard
+
+| Dimension | Weight | v5.54 | v5.58 | v5.59 | Evidence |
+|---|---|---|---|---|---|
+| Code-level MI | 25% | 85 | 88 | 90 | Mean 53.8; 97% of functions at 40 or above; none below 35 |
+| Complexity distribution | 15% | 75 | 82 | 90 | No function above CC 20; mean CC about 4.4 |
+| Duplication | 10% | 98 | 98 | 98 | 0.18% |
+| Comments and documentation | 10% | 85 | 88 | 92 | 21.8% overall; every file has an ownership banner; docs updated |
+| Tests and verification | 15% | 92 | 93 | 95 | 179 JS and 205 Python tests, 70 browser scenarios, Windows CI, a damaged-install test |
+| Modularity and coupling | 10% | 60 | 66 | 72 | Server logic separated from the text it runs; partials split by responsibility. **Still one shared JS scope** |
+| Readability and consistency | 10% | 70 | 82 | 86 | Consistent style; small named handlers instead of long anonymous ones |
+| File size hotspots | 5% | 75 | 72 | 85 | No partial over 650 lines; server down by 300 lines |
+| **Weighted total** | | **81** | **85** | **89 (A−)** | |
+
+### Why 89 and not 90
+
+Every step planned in Part 4 is done, and the score is **89**. The one dimension still well behind is **modularity and coupling (72)**. All 29 JavaScript partials share a single scope, with 364 top-level functions and 82 top-level variables (24 of them mutable `_private` state), and any partial can call or change any other. That is a deliberate constraint of AGENTS.md (one inline script, no modules, no bundler), so lifting this score means a design change, not more refactoring.
+
+The option that stays within the rules would wrap each area (Work Center, reports, filters) in a single namespace object with an explicit public surface. It would touch nearly every file and the test harness's `EXPORTS`. I don't recommend it just to gain one point: the risk to a working staff tool outweighs the benefit, and the current structure is well covered by tests. If you want it anyway, it should be a planned change of its own, tested on a city PC.

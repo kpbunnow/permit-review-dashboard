@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.59
+
+- Maintainability only; no intended change in behaviour. The fixed text the server runs (the Land Use SQL, both PowerShell scripts) and the error-page reason parser move from `serve_dashboard.py` into a new `report_scripts.py`, which ships with every release. If that file is ever missing, the desktop app shows a "reinstall" dialog instead of failing silently.
+- The two largest dashboard partials are split by responsibility: `68-work-render.js` (drawing the My work & team panel, out of `65-work-center.js`), and `71-saved-filters.js` and `72-contacts.js` (out of `70-rendering.js`). The last long or complex functions are split too: the work-center wiring, its storage read/write, `recordFilterState`, the Land Use data checks and the icon tool's PNG decoding. Work-center comments now explain the storage merge, queues, change tracking and restores.
+
 ## 5.58
 
 - Maintainability only; no intended change in behaviour. The work-center modules (62, 64 to 67) are reformatted to one statement per line, and every function in them now carries a comment saying why it exists. The largest functions are split into named steps: the filter pass (`apply`), record clicks (`recordClick`, now a table of small handlers), report freshness text, start-up wiring (`init`), track rows, the Full details task panel, the Metrics panel, email sending, Data checks and the server's `main` and `--diagnose`. The Plan/Zoning column ingest and the task status wording are now shared helpers instead of duplicates. Golden render output and all browser scenarios are unchanged.

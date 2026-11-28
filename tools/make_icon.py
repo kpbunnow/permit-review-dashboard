@@ -41,8 +41,8 @@ FAVICON_SIZE = 64
 # PNG reading and writing (8-bit RGB / RGBA, not interlaced)
 # ---------------------------------------------------------------------------
 
-def read_png(data):
-    """Decode PNG bytes. Returns (width, height, RGBA bytearray)."""
+def _png_chunks(data):
+    """The IHDR fields and the joined IDAT bytes of a PNG file."""
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG file")
     pos, idat, header = 8, [], None
@@ -55,13 +55,47 @@ def read_png(data):
         elif kind == b"IDAT":
             idat.append(body)
         pos += 12 + length
+    return header, b"".join(idat)
+
+
+def _paeth(a, b, c):
+    p = a + b - c
+    pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+    return a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+
+
+def _unfilter(ftype, line, prev, bpp):
+    """Undo one scanline's PNG filter in place (types 0-4)."""
+    stride = len(line)
+    if ftype == 1:                                          # Sub
+        for i in range(bpp, stride):
+            line[i] = (line[i] + line[i - bpp]) & 255
+    elif ftype == 2:                                        # Up
+        for i in range(stride):
+            line[i] = (line[i] + prev[i]) & 255
+    elif ftype == 3:                                        # Average
+        for i in range(stride):
+            left = line[i - bpp] if i >= bpp else 0
+            line[i] = (line[i] + ((left + prev[i]) >> 1)) & 255
+    elif ftype == 4:                                        # Paeth
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            c = prev[i - bpp] if i >= bpp else 0
+            line[i] = (line[i] + _paeth(a, prev[i], c)) & 255
+    elif ftype != 0:
+        raise ValueError("unknown PNG filter %d" % ftype)
+
+
+def read_png(data):
+    """Decode PNG bytes. Returns (width, height, RGBA bytearray)."""
+    header, idat = _png_chunks(data)
     width, height, depth, ctype, _comp, _filt, interlace = header
     if depth != 8 or ctype not in (2, 6) or interlace != 0:
         raise ValueError("need an 8-bit RGB or RGBA PNG that is not interlaced "
                          "(this one: depth %d, colour type %d, interlace %d)"
                          % (depth, ctype, interlace))
     bpp = 3 if ctype == 2 else 4
-    raw = zlib.decompress(b"".join(idat))
+    raw = zlib.decompress(idat)
     stride = width * bpp
     rgba = bytearray(width * height * 4)
     prev = bytearray(stride)
@@ -70,27 +104,7 @@ def read_png(data):
         ftype = raw[pos]
         line = bytearray(raw[pos + 1:pos + 1 + stride])
         pos += 1 + stride
-        if ftype == 1:                                          # Sub
-            for i in range(bpp, stride):
-                line[i] = (line[i] + line[i - bpp]) & 255
-        elif ftype == 2:                                        # Up
-            for i in range(stride):
-                line[i] = (line[i] + prev[i]) & 255
-        elif ftype == 3:                                        # Average
-            for i in range(stride):
-                left = line[i - bpp] if i >= bpp else 0
-                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 255
-        elif ftype == 4:                                        # Paeth
-            for i in range(stride):
-                a = line[i - bpp] if i >= bpp else 0
-                b = prev[i]
-                c = prev[i - bpp] if i >= bpp else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                line[i] = (line[i] + pred) & 255
-        elif ftype != 0:
-            raise ValueError("unknown PNG filter %d" % ftype)
+        _unfilter(ftype, line, prev, bpp)
         prev = line
         base = y * width * 4
         if bpp == 4:
@@ -123,16 +137,17 @@ def _is_background_like(r, g, b):
     return lo >= 150 and max(r, g, b) - lo <= 14
 
 
-def cut_out_background(width, height, rgba):
-    """Make the near-white background (and its soft shadow) transparent.
+def _neighbours(i, width, height):
+    """Indexes of the up to four pixels beside pixel i."""
+    x, y = i % width, i // width
+    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+        if 0 <= nx < width and 0 <= ny < height:
+            yield ny * width + nx
 
-    Only background-like pixels reachable from the picture's edge are removed,
-    so white INSIDE the artwork (which the outline encloses) is kept. A shadow
-    pixel's greyness becomes its opacity (black at that alpha); the faint
-    light ring where the outline meets the background is faded out.
-    """
-    n = width * height
-    outside = bytearray(n)
+
+def _background_from_edges(width, height, rgba):
+    """Flood-fill background-like pixels inward from the picture's edge."""
+    outside = bytearray(width * height)
     queue = deque()
 
     def seed(i):
@@ -149,12 +164,36 @@ def cut_out_background(width, height, rgba):
         seed(y * width)
         seed(y * width + width - 1)
     while queue:
-        i = queue.popleft()
-        x, y = i % width, i // width
-        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if 0 <= nx < width and 0 <= ny < height:
-                seed(ny * width + nx)
+        for j in _neighbours(queue.popleft(), width, height):
+            seed(j)
+    return outside
 
+
+def _edge_ring(outside, width, height, depth=2):
+    """Pixels within `depth` steps of the cut-out area, not in it."""
+    ring = bytearray(width * height)
+    frontier = [i for i in range(width * height) if outside[i]]
+    for _ in range(depth):
+        grown = []
+        for i in frontier:
+            for j in _neighbours(i, width, height):
+                if not outside[j] and not ring[j]:
+                    ring[j] = 1
+                    grown.append(j)
+        frontier = grown
+    return ring
+
+
+def cut_out_background(width, height, rgba):
+    """Make the near-white background (and its soft shadow) transparent.
+
+    Only background-like pixels reachable from the picture's edge are removed,
+    so white INSIDE the artwork (which the outline encloses) is kept. A shadow
+    pixel's greyness becomes its opacity (black at that alpha); the faint
+    light ring where the outline meets the background is faded out.
+    """
+    n = width * height
+    outside = _background_from_edges(width, height, rgba)
     out = bytearray(rgba)
     for i in range(n):
         if outside[i]:
@@ -163,19 +202,7 @@ def cut_out_background(width, height, rgba):
             alpha = 0 if grey >= 247 else round(255 * (1 - grey / 255.0) * 0.9)
             out[p:p + 4] = bytes((0, 0, 0, alpha))
     # Fade a two-pixel ring of very light edge pixels next to the cut-out area.
-    ring = bytearray(n)
-    frontier = [i for i in range(n) if outside[i]]
-    for _ in range(2):
-        grown = []
-        for i in frontier:
-            x, y = i % width, i // width
-            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                if 0 <= nx < width and 0 <= ny < height:
-                    j = ny * width + nx
-                    if not outside[j] and not ring[j]:
-                        ring[j] = 1
-                        grown.append(j)
-        frontier = grown
+    ring = _edge_ring(outside, width, height)
     for i in range(n):
         if ring[i]:
             p = i * 4

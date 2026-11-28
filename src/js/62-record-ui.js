@@ -1,15 +1,31 @@
-// A supplemental report may arrive minutes after staff start using the list.
-// Keep local disclosures/selections without carrying old report content forward.
+// ============================================================================
+// RECORD UI STATE ACROSS A REBUILD
+//
+// A supplemental report may arrive minutes after staff start using the list
+// (the Land Use database fallback can take several), and renderAll rebuilds
+// every row. Without this, an open contact panel, ticked recipients, an
+// expanded task list or open comments would all close under the user.
+//
+// Only what the USER did is kept - which things were open or ticked, and
+// where focus was - keyed by record number and task. Nothing from the old
+// report (statuses, names, addresses) is carried into the new rows.
+// ============================================================================
+
+// Record, per row, what is open or selected, plus the focused control as a
+// selector that will find the same control in the rebuilt row.
 function captureRecordUi(){
   var saved = { rows: new Map(), focus: null, y: window.scrollY };
   document.querySelectorAll("#list .rec").forEach(function(row){
     var panel = row.querySelector(".cpanel"),
       hydrated = panel && panel.getAttribute("data-hydrated") === "1";
+    // Comments are keyed by track and task label, not position: the new
+    // report may list a record's tasks in a different order.
     var comments = [];
     row.querySelectorAll(".task-comments[open]").forEach(function(d){
       var t = d.closest(".track");
       comments.push([t.getAttribute("data-trk"), t.getAttribute("data-label"), !!d._searchOpened]);
     });
+    // Rows nobody touched are skipped, so a large report costs nothing here.
     if (row._expandedTasks || hydrated || comments.length)
       saved.rows.set(row.getAttribute("data-record-id"), {
         expanded: Object.assign({}, row._expandedTasks || {}),
@@ -31,6 +47,8 @@ function captureRecordUi(){
   var active = document.activeElement,
     row = active && active.closest("#list .rec");
   if (row) {
+    // Prefer what identifies the control by meaning (an id, the phone number
+    // it dials, the address it ticks, the template it picks) over position.
     var selector = null;
     if (active.id) selector = "#" + cssEscape(active.id);
     else if (active.hasAttribute("data-dial"))
@@ -54,6 +72,10 @@ function captureRecordUi(){
   return saved;
 }
 // Re-open what captureRecordUi recorded, on the newly rendered rows.
+// renderAll calls this twice: first (focus false) right after the rows are
+// built, so the filter pass sees the open panels; then (focus true) after
+// the pass, when it is known which rows are visible and can take focus.
+// A record that left the report simply has no row, and is skipped.
 function restoreRecordUi(saved, focus){
   if (!saved) return;
   if (!focus)
@@ -74,6 +96,9 @@ function restoreRecordUi(saved, focus){
           d._searchOpened = key[2];
         }
       });
+      // Contact panels are built on first open (hydrateContactPanel), so a
+      // panel that had been built is built again before its choices return.
+      // Only recipients still on file are re-ticked; a removed contact is not.
       if (state.hydrated) {
         var panel = row.querySelector(".cpanel");
         if (!panel) return;
@@ -94,6 +119,8 @@ function restoreRecordUi(saved, focus){
   if (focus && saved.focus) {
     var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
     var target = row && saved.focus.selector && row.querySelector(saved.focus.selector);
+    // The control is gone or now filtered out: put focus somewhere sensible
+    // rather than leaving it on the removed element (which reads as lost).
     if (!target || row.classList.contains("hidden") || !target.getClientRects().length) {
       document.getElementById("q").focus();
       return;

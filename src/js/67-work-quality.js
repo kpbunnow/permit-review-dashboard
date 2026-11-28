@@ -1,4 +1,12 @@
-// Data checks explain evidence gaps; they never edit assignments or workflow.
+// ============================================================================
+// DATA CHECKS — gaps in the reported evidence: no reviewer on actionable work,
+// missing dates the age clock needs, statuses the dashboard cannot map, and
+// Land Use workflow flags that disagree with the status text or are missing.
+//
+// They explain what to verify and where; they never edit assignments or
+// workflow, and a check is not proof of an error (an approved-looking task
+// can legitimately wait to be advanced).
+// ============================================================================
 var WORK_QUALITY_TYPES = {
   all: "All checks",
   assignment: "Reviewer / assignment",
@@ -21,6 +29,8 @@ function workQualityIssues(p){
 // Evidence gaps for one record. Building-side tracks are checked first, then
 // each Land Use task; each issue says what to verify and where.
 function calculateWorkQualityIssues(p){
+  // Each issue names its task, the reported reviewer and the report it came
+  // from, so the Data checks list can show how fresh that evidence is.
   var issues = [],
     intakeFlagged = false;
   function add(kind, t, detail, action){
@@ -33,6 +43,10 @@ function calculateWorkQualityIssues(p){
       action: action
     });
   }
+  // A task's age is measured from its status date, or from the record's
+  // intake/open date while nothing has happened yet (countFromIntake). Flag
+  // whichever date that clock needs and the report did not supply; the
+  // missing intake date is reported once per record, not once per task.
   function dates(t){
     if (!t.date && !countFromIntake(t.status))
       add(
@@ -91,6 +105,25 @@ function checkReviewTask(t, add, dates){
   dates(t);
 }
 
+// A Land Use task whose IsActive / IsComplete flag is missing or not Y/N:
+// active work and completion cannot be confirmed from the report.
+function checkMissingFlags(t, add){
+  if (!t.activityKnown)
+    add(
+      "flags",
+      t,
+      "Task activity flag is missing or invalid; active work cannot be confirmed.",
+      "Verify IsActive in the report and current task in Accela."
+    );
+  if (!t.completionKnown)
+    add(
+      "flags",
+      t,
+      "Task completion flag is missing or invalid; completion cannot be confirmed.",
+      "Verify IsComplete in the report. LM readiness requires explicit completion for every reported child."
+    );
+}
+
 // What a Land Use status text means under CONFIG.LAND_USE: the first matching
 // STATUS_RULES entry, else a known in-progress wording ("needs"), else null.
 function landUseStatusMeaning(status){
@@ -125,20 +158,7 @@ function checkLandUseTask(t, lm, add, dates){
   // completion decides readiness - are inspected further.
   var unfinished = !t.completionKnown || !t.complete;
   if (!unfinished || !(!t.activityKnown || t.active || child)) return;
-  if (!t.activityKnown)
-    add(
-      "flags",
-      t,
-      "Task activity flag is missing or invalid; active work cannot be confirmed.",
-      "Verify IsActive in the report and current task in Accela."
-    );
-  if (!t.completionKnown)
-    add(
-      "flags",
-      t,
-      "Task completion flag is missing or invalid; completion cannot be confirmed.",
-      "Verify IsComplete in the report. LM readiness requires explicit completion for every reported child."
-    );
+  checkMissingFlags(t, add);
   if (t.activityKnown && !t.active) return; // readiness evidence, not workload
   var cat = landUseCategory(t);
   if (landUseTaskOpen(t) && stageOwner(cat[0], cat[1], "lu") === "ours" && !t.reviewer)
@@ -166,9 +186,12 @@ function renderWorkQuality(groups, search){
     records = groups.map(function(g){
       return { g: g, issues: workQualityIssues(g.p) };
     });
+  // The total before filtering is shown beside the filtered count, so a
+  // narrow filter is never mistaken for "the data is clean".
   var all = records.reduce(function(n, r){
     return n + r.issues.length;
   }, 0);
+  // Filter by check type and search, then drop records left with no issue.
   records = records
     .map(function(r){
       return {
