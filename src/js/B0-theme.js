@@ -16,7 +16,7 @@ function setupTheme(){
   }
   var saved = null;
   try { saved = localStorage.getItem("permit-dash-theme"); } catch (e) {}
-  if (saved) setTheme(saved);
+  if (saved === "light" || saved === "dark") setTheme(saved);   // ignore anything else stored
   else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark");
   else setTheme("light");
   btn.addEventListener("click", function(){

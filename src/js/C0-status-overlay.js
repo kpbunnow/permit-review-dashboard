@@ -151,7 +151,8 @@ function showHelp(){
     "server-side outage.<br><br>" +
     "<strong>Either way, the two steps above still work.</strong> " +
     "Downloading the report yourself and dropping the file here bypasses " +
-    "the local server entirely. The black Command Prompt window that " +
-    "started the dashboard also logs what went wrong, if you want detail.";
+    "the local server entirely. For detail, the dashboard's log file " +
+    "(permit_dashboard.log in its logs folder) records what went wrong. " +
+    "The desktop app has no console window, so look there.";
 }
 

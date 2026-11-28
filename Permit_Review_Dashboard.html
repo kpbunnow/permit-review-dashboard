@@ -1539,9 +1539,11 @@ var CONFIG = {
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
-  // then SQL while unpublished. Keep 10 seconds for local response handling.
-  // Budget invariant is checked against serve_dashboard.py in Python tests.
-  LAND_USE_REPORT_TIMEOUT_MS: 310000,
+  // then SQL while unpublished (300 s budget), and the server's single-flight
+  // wait allows 5 s more. Keep 30 seconds over the budget so a slow city PC
+  // still sees the server's own answer (with its hint) rather than the
+  // browser giving up first. Python tests check the margin.
+  LAND_USE_REPORT_TIMEOUT_MS: 330000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always
@@ -2076,7 +2078,7 @@ var EMAIL_TEMPLATES = [
     scope: "hist",
     longMessage: true,           // past EMAIL_MAX_LINK: sent by copy-and-paste, see planEmail
     label: "Historic or Landmark Application Instructions",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Historic or Landmark Application Instructions"; },
+    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : "") + " - Historic or Landmark Application Instructions"; },
     body: function(p){
       var H = CONFIG.HISTORIC;
       var rid  = p.record_id || "[RECORD NUMBER]";
@@ -3884,7 +3886,7 @@ function mergeLandUseRow(p, row){
   if (!task) return;
   // The LM Agency Verification subtasks are named under their parent, so
   // "Traffic Engineering" reads as the agency review it is.
-  var label = parent && parent !== task && parent === "LM Agency Verification" ? parent + " › " + task : task;
+  var label = parent && parent !== task && collapse(parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) ? parent + " › " + task : task;
   var rawDate = luVal(row, "DateStatus");
   var t = { id: "", parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
@@ -4113,34 +4115,41 @@ function paintAvailableReports(source, filename){
 }
 
 function loadReports(seq){
-  Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = true; });
+  Object.keys(REPORT_SOURCES).forEach(function(id){
+    REPORT_SOURCES[id].loading = true;
+    REPORT_SOURCES[id].fetchSeq = seq;
+  });
   if (_lastGoodData) updateReportMetadata();
   return Promise.all(Object.keys(REPORT_SOURCES).map(function(id){
     var provider = REPORT_SOURCES[id];
+    // Staleness is per report: a downloaded file replaces only the reports it
+    // contains (commitFileReports), so the other fetches still land. A bad
+    // file used to discard every in-flight fetch and leave them "loading".
+    var current = function(){ return provider.fetchSeq === seq; };
     return fetchReportText(provider).then(function(text){ return provider.parse(text, provider.label + " report"); })
       .then(function(snapshot){
-        if (seq !== _loadSeq) return;
+        if (!current()) return;
         provider.snapshot = snapshot; provider.at = new Date(); provider.error = null;
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
-      }, function(err){ if (seq === _loadSeq) { err.report = id; provider.error = err; } })
+      }, function(err){ if (current()) { err.report = id; provider.error = err; } })
       .then(function(){
-        if (seq !== _loadSeq) return;
+        if (!current()) return;
         provider.loading = false;
         paintAvailableReports();
       });
   }));
 }
-
 function commitFileReports(results, seq){
-  if (seq !== _loadSeq) return;
+  if (seq !== _fileSeq) return;
   var seen = {};
   results.forEach(function(result){
     if (seen[result.report]) throw new Error("Choose one file per report, then try again.");
     seen[result.report] = true;
   });
-  Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = false; });
   results.forEach(function(result){
     var provider = REPORT_SOURCES[result.report];
+    provider.fetchSeq = null;          // a pending fetch of THIS report no longer applies
+    provider.loading = false;
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.source = "file"; provider.filename = result.filename;
   });
@@ -5978,7 +5987,7 @@ function drawerHtml(p, rt){
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
         '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
-        (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '">Copy address</button>' : '') +
+        (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
       '</div>' +
       (facts.length ? '<dl class="dr-facts">' + facts.map(function(f){
         return '<div class="dr-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
@@ -6862,14 +6871,10 @@ function jumpToRecord(id){
   // display:none element does nothing at all, which reads as a dead link.
   // Clear the filters that could be hiding it and re-run the pass first,
   // so the counts on screen stay consistent with what is shown.
-  if (target.classList.contains("hidden")) {
-    document.getElementById("q").value = "";
-    document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-rev").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-hgrp").forEach(function(e){ e.checked = false; });
-    apply();
-  }
+  // removeFilter(null) also resets the queue preset (My queue, Unassigned...)
+  // and the Land Use task type: either can hide a record the drill-down
+  // lists, and clearing only the chips used to leave the jump doing nothing.
+  if (target.classList.contains("hidden")) removeFilter(null);
   // Still hidden means the record isn't in the selected Review Type, which
   // the metrics panel's own scoping should already have prevented. Leave
   // the view alone rather than switching it under the user.
@@ -7227,7 +7232,10 @@ function recordClick(ev){
     if (copyText === null) copyText = copyBtn.textContent;
     if (!copyText) return;
     syncCopy(copyText);
-    flashCopied(copyBtn, esc(copyText));
+    // Restore plain text, not the old innerHTML (it may hold stale search
+    // <mark>s). A button whose label is not the value itself - the drawer's
+    // "Copy address" - names its label in data-label.
+    flashCopied(copyBtn, esc(copyBtn.getAttribute("data-label") || copyText));
     return;
   }
   // Age chip — toggles sort direction
@@ -7384,7 +7392,10 @@ function wireRecordHandlers(){
 // machines. Plain ASCII behaves identically everywhere.
 function asciiFold(s){
   if (!CONFIG.EMAIL_FORCE_ASCII) return s;
-  return String(s)
+  var t = String(s);
+  // Drop accents rather than whole letters: "José" -> "Jose", not "Jos".
+  if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return t
     .replace(/[\u2022\u25CF\u25AA]/g, "-")     // bullets
     .replace(/[\u2013\u2014]/g, "-")           // en / em dash
     .replace(/[\u2018\u2019\u201B]/g, "'")     // curly single quotes
@@ -7565,7 +7576,7 @@ function setupTheme(){
   }
   var saved = null;
   try { saved = localStorage.getItem("permit-dash-theme"); } catch (e) {}
-  if (saved) setTheme(saved);
+  if (saved === "light" || saved === "dark") setTheme(saved);   // ignore anything else stored
   else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark");
   else setTheme("light");
   btn.addEventListener("click", function(){
@@ -7749,8 +7760,9 @@ function showHelp(){
     "server-side outage.<br><br>" +
     "<strong>Either way, the two steps above still work.</strong> " +
     "Downloading the report yourself and dropping the file here bypasses " +
-    "the local server entirely. The black Command Prompt window that " +
-    "started the dashboard also logs what went wrong, if you want detail.";
+    "the local server entirely. For detail, the dashboard's log file " +
+    "(permit_dashboard.log in its logs folder) records what went wrong. " +
+    "The desktop app has no console window, so look there.";
 }
 
 // ============================================================================
@@ -8010,25 +8022,28 @@ function wireFileLoading(){
   function handleFiles(files){
     files = Array.prototype.slice.call(files || []);
     if (!files.length) return;
-    var seq = ++_loadSeq;
-    _loadInFlight = true;
+    // Files take their own number: they must not cancel a server fetch of a
+    // report the files do not contain, and a bad file must cancel nothing.
+    var seq = ++_fileSeq;
     setRefreshBusy(true);
     showStatusLoading("Reading downloaded report files\u2026");
     Promise.all(files.map(readFileAndParse))
       .then(function(results){
-        if (seq !== _loadSeq) return;     // superseded by a newer load
+        if (seq !== _fileSeq) return;     // superseded by a newer file load
         commitFileReports(results, seq);
+        // The chosen data is on screen, so Refresh is offered again even if
+        // a fetch of another report is still pending (a new Refresh
+        // supersedes it).
+        _loadInFlight = false;
       })
       .catch(function(err){
-        if (seq !== _loadSeq) return;
+        if (seq !== _fileSeq) return;
         console.error("File load failed:", err);
         showStatusError(err);
       })
       .then(function(){
-        if (seq === _loadSeq) {
-          _loadInFlight = false;
-          setRefreshBusy(false);
-        }
+        // A file that failed to read leaves a pending server load busy.
+        if (seq === _fileSeq) setRefreshBusy(_loadInFlight);
       });
   }
 
@@ -8064,18 +8079,22 @@ function wireFileLoading(){
 
 // Load (or reload) permit data.
 //
-// Every load - automatic fetch or hand-loaded file - takes a number from
-// _loadSeq, and only the newest number is allowed to render, show an error,
-// or clear the busy state. That single rule covers all three races:
+// Every server load takes a number from _loadSeq, stamped on each report it
+// fetches (provider.fetchSeq); only the newest number may store a report,
+// render, show an error or clear the busy state. Hand-loaded files take a
+// number from _fileSeq instead. Together that covers the races:
 //   * Duplicate work - a second Refresh click while a fetch is running is
 //     ignored rather than launching another PowerShell fetch upstream.
 //   * Stale renders - a slow response that arrives after a newer one has
 //     already rendered is discarded instead of overwriting fresher data.
-//   * Competing sources - a dropped file supersedes a pending fetch (see
-//     handleFile), so the data the user chose is the data that stays.
+//   * Competing sources - a dropped file supersedes the pending fetch of
+//     the reports it contains (commitFileReports), so the data the user
+//     chose is the data that stays. Fetches of the other reports still
+//     land, and a file that fails to read cancels nothing.
 // The Refresh button is disabled while a load is in flight so the state is
 // visible rather than the click seeming to do nothing.
 var _loadSeq = 0;
+var _fileSeq = 0;
 var _loadInFlight = false;
 var _lastGoodData = null;
 var _lastGoodSource = null;

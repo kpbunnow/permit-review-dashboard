@@ -84,7 +84,9 @@ class QueryTests(unittest.TestCase):
         with open(os.path.join(os.path.dirname(__file__), "..", "src", "js", "10-config.js"), encoding="utf-8") as fh:
             text = fh.read()
         client_ms = int(re.search(r"LAND_USE_REPORT_TIMEOUT_MS:\s*(\d+)", text).group(1))
-        self.assertGreater(client_ms, budget * 1000)
+        # The browser must outlast the server's own wait (budget + 5 s) with
+        # room for response handling on a slow PC.
+        self.assertGreaterEqual(client_ms, (budget + 20) * 1000)
 
     def test_the_query_returns_every_column_the_dashboard_reads(self):
         aliases = set(re.findall(r"\bAS\s+(\w+)", sd.LAND_USE_SQL))
