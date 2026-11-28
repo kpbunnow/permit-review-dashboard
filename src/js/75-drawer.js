@@ -26,10 +26,7 @@ var _drawer = {id: null, modal: true, returnTo: null};
 function drawerTaskHtml(task){
   var th = thresholdsFor(task.cat, task.sub, task.track);
   var u = ageUrgency(task.days, th);
-  var owner = stageOwner(task.cat, task.sub, task.track);
-  // "With the City" is left out: it is the normal case and the stage says so.
-  var whose = owner === "applicant" ? "With the applicant" :
-    owner === "pickup" ? "Ready for the applicant" : owner === "done" ? "This review is done" : "";
+  var whose = DRAWER_WHOSE[stageOwner(task.cat, task.sub, task.track)] || "";
   // The age badge carries the limit in its tooltip; the long "Clock" sentence
   // that used to sit here was dropped at staff request as noise.
   return '<section class="dr-task" data-track="' + esc(task.track) + '">' +
@@ -39,16 +36,32 @@ function drawerTaskHtml(task){
       '<span class="age-t">' + esc(u.text) + '</span></p>' +
     '<dl class="dr-kv">' +
       '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
-      '<dt>Status</dt><dd>' + esc(((REVIEW_TRACKS[task.track] || {}).taskList ? clean(task.status) : statusDisplay(task.status)) ||
-        (REVIEW_TRACKS[task.track] || {}).emptyStatus || "Application In Line") + '</dd>' +
+      '<dt>Status</dt><dd>' + esc(taskStatusText(task.track, task.status)) + '</dd>' +
       '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
-      (task.actionBy && task.actionBy !== task.rev ? '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>' : '') +
-      (task.track === "lu" ? '<dt>Task active</dt><dd>' + (task.activityKnown ? (task.active ? "Yes" : "No") : "Not reported") +
-        '</dd><dt>Task complete</dt><dd>' + (task.completionKnown ? (task.complete ? "Yes" : "No") : "Not reported") + '</dd>' : '') +
+      drawerLastActionHtml(task) + drawerFlagsHtml(task) +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
   '</section>';
+}
+
+// Who the stage is waiting on. "With the City" is left out: it is the normal
+// case and the stage says so.
+var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the applicant", done: "This review is done" };
+
+// Land Use: the last person to act, when that is not the assignee (a previous
+// actor is history, not the current assignment).
+function drawerLastActionHtml(task){
+  if (!task.actionBy || task.actionBy === task.rev) return "";
+  return '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>';
+}
+
+// Land Use: the report's explicit workflow flags, which readiness relies on.
+function drawerFlagsHtml(task){
+  if (task.track !== "lu") return "";
+  function flag(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
+  return '<dt>Task active</dt><dd>' + flag(task.activityKnown, task.active) +
+    '</dd><dt>Task complete</dt><dd>' + flag(task.completionKnown, task.complete) + '</dd>';
 }
 
 // What sits beside the number in the window's title line: the address and the

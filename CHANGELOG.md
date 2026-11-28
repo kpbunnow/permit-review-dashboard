@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.58
+
+- Maintainability only; no intended change in behaviour. The work-center modules (62, 64 to 67) are reformatted to one statement per line, and every function in them now carries a comment saying why it exists. The largest functions are split into named steps: the filter pass (`apply`), record clicks (`recordClick`, now a table of small handlers), report freshness text, start-up wiring (`init`), track rows, the Full details task panel, the Metrics panel, email sending, Data checks and the server's `main` and `--diagnose`. The Plan/Zoning column ingest and the task status wording are now shared helpers instead of duplicates. Golden render output and all browser scenarios are unchanged.
+
 ## 5.57
 
 - A downloaded file now replaces only the reports it contains. A file that fails to read (for example a saved sign-in page) no longer discards a report that was still arriving from the server, and no longer leaves the report badges stuck on loading.

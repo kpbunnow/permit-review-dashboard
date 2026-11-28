@@ -173,31 +173,9 @@ function mergeRow(p, row){
     }
   }
 
-  // Plan track
-  var pStatus = cellVal(row, "PlanReview_STATUS");
-  var pRev    = cellVal(row, "PlanReview_ACTION_BY_NAME_FML");
-  var pDate   = parseDate(cellVal(row, "PlanReview_STATUS_DATE"));
-  var pComm   = cellVal(row, "PlanReview_COMMENTS");
-  var planColPresent = ("PlanReview_STATUS" in row) || ("PlanReview_ACTION_BY_NAME_FML" in row);
-  if (pStatus || pRev || pComm) {
-    p.has_plan = true;
-    adoptTrack(p, "plan", pStatus, pRev, pDate, pComm, cellVal(row, "PlanReview_STATUS_DATE"));
-  } else if (planColPresent) {
-    p.has_plan = true;
-  }
-
-  // Zoning track
-  var zStatus = cellVal(row, "ZoningReview_STATUS");
-  var zRev    = cellVal(row, "ZoningReview_ACTION_BY_NAME_FML");
-  var zDate   = parseDate(cellVal(row, "ZoningReview_STATUS_DATE"));
-  var zComm   = cellVal(row, "ZoningReview_COMMENTS");
-  var zonColPresent = ("ZoningReview_STATUS" in row) || ("ZoningReview_ACTION_BY_NAME_FML" in row);
-  if (zStatus || zRev || zComm) {
-    p.has_zon = true;
-    adoptTrack(p, "zon", zStatus, zRev, zDate, zComm, cellVal(row, "ZoningReview_STATUS_DATE"));
-  } else if (zonColPresent) {
-    p.has_zon = true;
-  }
+  // The Building Code (plan) and Zoning reviews share one column layout.
+  mergeReviewColumns(p, row, "PlanReview", "plan");
+  mergeReviewColumns(p, row, "ZoningReview", "zon");
 
   // Contacts
   addContact(p.contacts,
@@ -209,6 +187,23 @@ function mergeRow(p, row){
     cellVal(row, "ASI_CONTACT_PERSON"),
     fmtPhone(cellVal(row, "ASI_TELEPHONE_NUMBER")),
     cellVal(row, "ASI_EMAIL"));
+}
+
+// One review's columns (<column>_STATUS, _ACTION_BY_NAME_FML, _STATUS_DATE,
+// _COMMENTS) into the permit's <prefix>_* fields. The track exists when the
+// report has its columns at all, even if this row leaves them empty; the
+// values come from one row as a whole (adoptTrack).
+function mergeReviewColumns(p, row, column, prefix){
+  var status = cellVal(row, column + "_STATUS");
+  var reviewer = cellVal(row, column + "_ACTION_BY_NAME_FML");
+  var rawDate = cellVal(row, column + "_STATUS_DATE");
+  var comments = cellVal(row, column + "_COMMENTS");
+  if (status || reviewer || comments) {
+    p["has_" + prefix] = true;
+    adoptTrack(p, prefix, status, reviewer, parseDate(rawDate), comments, rawDate);
+  } else if ((column + "_STATUS" in row) || (column + "_ACTION_BY_NAME_FML" in row)) {
+    p["has_" + prefix] = true;
+  }
 }
 
 // Derived properties (computed on-demand)

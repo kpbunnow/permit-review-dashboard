@@ -2880,31 +2880,9 @@ function mergeRow(p, row){
     }
   }
 
-  // Plan track
-  var pStatus = cellVal(row, "PlanReview_STATUS");
-  var pRev    = cellVal(row, "PlanReview_ACTION_BY_NAME_FML");
-  var pDate   = parseDate(cellVal(row, "PlanReview_STATUS_DATE"));
-  var pComm   = cellVal(row, "PlanReview_COMMENTS");
-  var planColPresent = ("PlanReview_STATUS" in row) || ("PlanReview_ACTION_BY_NAME_FML" in row);
-  if (pStatus || pRev || pComm) {
-    p.has_plan = true;
-    adoptTrack(p, "plan", pStatus, pRev, pDate, pComm, cellVal(row, "PlanReview_STATUS_DATE"));
-  } else if (planColPresent) {
-    p.has_plan = true;
-  }
-
-  // Zoning track
-  var zStatus = cellVal(row, "ZoningReview_STATUS");
-  var zRev    = cellVal(row, "ZoningReview_ACTION_BY_NAME_FML");
-  var zDate   = parseDate(cellVal(row, "ZoningReview_STATUS_DATE"));
-  var zComm   = cellVal(row, "ZoningReview_COMMENTS");
-  var zonColPresent = ("ZoningReview_STATUS" in row) || ("ZoningReview_ACTION_BY_NAME_FML" in row);
-  if (zStatus || zRev || zComm) {
-    p.has_zon = true;
-    adoptTrack(p, "zon", zStatus, zRev, zDate, zComm, cellVal(row, "ZoningReview_STATUS_DATE"));
-  } else if (zonColPresent) {
-    p.has_zon = true;
-  }
+  // The Building Code (plan) and Zoning reviews share one column layout.
+  mergeReviewColumns(p, row, "PlanReview", "plan");
+  mergeReviewColumns(p, row, "ZoningReview", "zon");
 
   // Contacts
   addContact(p.contacts,
@@ -2916,6 +2894,23 @@ function mergeRow(p, row){
     cellVal(row, "ASI_CONTACT_PERSON"),
     fmtPhone(cellVal(row, "ASI_TELEPHONE_NUMBER")),
     cellVal(row, "ASI_EMAIL"));
+}
+
+// One review's columns (<column>_STATUS, _ACTION_BY_NAME_FML, _STATUS_DATE,
+// _COMMENTS) into the permit's <prefix>_* fields. The track exists when the
+// report has its columns at all, even if this row leaves them empty; the
+// values come from one row as a whole (adoptTrack).
+function mergeReviewColumns(p, row, column, prefix){
+  var status = cellVal(row, column + "_STATUS");
+  var reviewer = cellVal(row, column + "_ACTION_BY_NAME_FML");
+  var rawDate = cellVal(row, column + "_STATUS_DATE");
+  var comments = cellVal(row, column + "_COMMENTS");
+  if (status || reviewer || comments) {
+    p["has_" + prefix] = true;
+    adoptTrack(p, prefix, status, reviewer, parseDate(rawDate), comments, rawDate);
+  } else if ((column + "_STATUS" in row) || (column + "_ACTION_BY_NAME_FML" in row)) {
+    p["has_" + prefix] = true;
+  }
 }
 
 // Derived properties (computed on-demand)
@@ -2994,6 +2989,14 @@ function tasksFor(p,track){
   return cache && cache[track] ? cache[track] : reviewTasks(p,track);
 }
 
+// The status as staff read it. Building-side statuses get the office's
+// wording (statusDisplay); a Land Use task shows Accela's own words. No
+// status yet means the application is in, but no review has started.
+function taskStatusText(track, status){
+  var def = REVIEW_TRACKS[track] || {};
+  return (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
+}
+
 function primaryReviewTask(tasks, track){
   var priority = (REVIEW_TRACKS[track] || {}).priority ||
     [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE, CAT_READY];
@@ -3051,8 +3054,9 @@ function renderReviewBlocks(p){
       var list = tasksFor(p, track);
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
-        return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
-          t.comments, t.cat, t.sub, t.id, lead !== null && lead === t.id, t.dept);
+        return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
+          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat,
+          variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept });
       }).join("");
     }
     // With several open tasks on one track (Historic), mark the one that
@@ -3062,10 +3066,10 @@ function renderReviewBlocks(p){
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
-      return renderTrackBlock(p, track, spec.label || def.name, !!p[spec.present],
-        clean(p[prefix + "_reviewer"]), raw, date ? fmtDate(date) : "",
-        clean(p[prefix + "_comments"]), tr[0], tr[1],
-        def.tasks.length > 1 ? spec.id : "", leadId !== null && leadId === spec.id);
+      return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
+        reviewer: clean(p[prefix + "_reviewer"]), status: raw, dateText: date ? fmtDate(date) : "",
+        comments: clean(p[prefix + "_comments"]), cat: tr[0],
+        variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id });
     }).join("");
   }).join("");
 }
@@ -4221,31 +4225,55 @@ function reportViewNames(id){
 function reportFreshness(id, meta, now){
   var provider = REPORT_SOURCES[id] || {label: id};
   var state = freshnessState(meta, now), def = FRESHNESS[state];
-  var name = provider.label + " report";
-  var at = meta && meta.at, time = freshTime(at, now);
-  var reason = meta && meta.message ? errorSummary(meta.message) : "";
-  var file = meta && meta.filename ? " (" + meta.filename + ")" : "";
-  var short = def.word, banner = "";
-  if (state === "current") short += " \u00b7 " + time + (meta.via === "database" ? " \u00b7 database" : "");
-  else if (state === "refreshing") short += " showing the " + time + " copy";
-  else if (state === "old") short = "Loaded " + freshAgo(at, now);
-  else if (state === "file") short += " \u00b7 " + time;
-  else if (state === "stale") short += " \u00b7 showing " + time;
-  if (state === "loading") banner = "The " + name + " is still loading. Its permits appear here when it arrives.";
-  else if (state === "old") banner = "The " + name + " was last loaded " + freshAgo(at, now) + " (" + time +
-    "). Refresh data to see current statuses.";
-  else if (state === "file") banner = "Showing a downloaded copy of the " + name + file + ", loaded " + time +
-    ". It does not update by itself; use Refresh data when the report server is reachable.";
-  else if (state === "stale") banner = "The " + name + " could not be refreshed" + (reason ? " (" + reason + ")" : "") +
-    ". Showing the copy loaded " + time + "; statuses may be out of date. Retry, or load a downloaded copy of the report.";
-  else if (state === "unavailable") banner = "The " + name + " could not be loaded" + (reason ? " (" + reason + ")" : "") +
-    ". Retry, or load a downloaded copy of the report.";
-  var detail = provider.label + ": " + def.word + (time ? ", loaded " + time : "") + (state === "file" ? file : "") +
-    (meta && meta.via === "database" && state !== "file" ? ", read straight from the database (the report is not published yet)" : "") +
-    (reason && (state === "stale" || state === "unavailable") ? ". " + reason : "") + ". Used by the " + reportViewNames(id) + " view" +
-    (reportViewNames(id).indexOf(" and ") >= 0 ? "s" : "") + ".";
-  return {state: state, icon: def.icon, word: def.word, short: short, detail: detail,
+  var at = meta && meta.at;
+  var c = { id: id, label: provider.label, name: provider.label + " report", word: def.word, state: state,
+    at: at, now: now, time: freshTime(at, now), via: (meta && meta.via) || "",
+    reason: meta && meta.message ? errorSummary(meta.message) : "",
+    file: meta && meta.filename ? " (" + meta.filename + ")" : "" };
+  var banner = FRESHNESS_BANNER[state] ? FRESHNESS_BANNER[state](c) : "";
+  return {state: state, icon: def.icon, word: def.word,
+    short: FRESHNESS_SHORT[state] ? FRESHNESS_SHORT[state](c) : def.word, detail: freshnessDetail(c),
     banner: def.banner ? banner : "", error: state === "stale" || state === "unavailable", hasCopy: !!at};
+}
+
+// The badge text per state (states not listed show just the word).
+var FRESHNESS_SHORT = {
+  current:    function(c){ return c.word + " · " + c.time + (c.via === "database" ? " · database" : ""); },
+  refreshing: function(c){ return c.word + " showing the " + c.time + " copy"; },
+  old:        function(c){ return "Loaded " + freshAgo(c.at, c.now); },
+  file:       function(c){ return c.word + " · " + c.time; },
+  stale:      function(c){ return c.word + " · showing " + c.time; }
+};
+
+// The banner above the list per state; each says what to do next.
+var FRESHNESS_BANNER = {
+  loading: function(c){ return "The " + c.name + " is still loading. Its permits appear here when it arrives."; },
+  old: function(c){
+    return "The " + c.name + " was last loaded " + freshAgo(c.at, c.now) + " (" + c.time +
+      "). Refresh data to see current statuses.";
+  },
+  file: function(c){
+    return "Showing a downloaded copy of the " + c.name + c.file + ", loaded " + c.time +
+      ". It does not update by itself; use Refresh data when the report server is reachable.";
+  },
+  stale: function(c){
+    return "The " + c.name + " could not be refreshed" + (c.reason ? " (" + c.reason + ")" : "") +
+      ". Showing the copy loaded " + c.time + "; statuses may be out of date. Retry, or load a downloaded copy of the report.";
+  },
+  unavailable: function(c){
+    return "The " + c.name + " could not be loaded" + (c.reason ? " (" + c.reason + ")" : "") +
+      ". Retry, or load a downloaded copy of the report.";
+  }
+};
+
+// The badge's tooltip / accessible name: state, time, source and the views
+// that use the report.
+function freshnessDetail(c){
+  var views = reportViewNames(c.id);
+  return c.label + ": " + c.word + (c.time ? ", loaded " + c.time : "") + (c.state === "file" ? c.file : "") +
+    (c.via === "database" && c.state !== "file" ? ", read straight from the database (the report is not published yet)" : "") +
+    (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
+    ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
 }
 
 // Draw the badges (every report) and the banner (the selected view's report).
@@ -4319,234 +4347,578 @@ var STATE = {
 // A supplemental report may arrive minutes after staff start using the list.
 // Keep local disclosures/selections without carrying old report content forward.
 function captureRecordUi(){
-  var saved={rows:new Map(),focus:null,y:window.scrollY};
-  document.querySelectorAll('#list .rec').forEach(function(row){
-    var panel=row.querySelector('.cpanel'),hydrated=panel && panel.getAttribute('data-hydrated')==='1';
-    var comments=[];
-    row.querySelectorAll('.task-comments[open]').forEach(function(d){var t=d.closest('.track');comments.push([t.getAttribute('data-trk'),t.getAttribute('data-label'),!!d._searchOpened]);});
-    if(row._expandedTasks || hydrated || comments.length) saved.rows.set(row.getAttribute('data-record-id'),{
-      expanded:Object.assign({},row._expandedTasks || {}),comments:comments,hydrated:hydrated,
-      contactOpen:panel && !panel.classList.contains('hidden'),
-      templateOpen:!!(panel && panel.querySelector('.tmpl-body.open')),
-      template:hydrated && panel.querySelector('input[type=radio]:checked') ? panel.querySelector('input[type=radio]:checked').value : '',
-      selected:hydrated ? Array.from(panel.querySelectorAll('.pick:checked')).map(function(e){return e.getAttribute('data-email');}) : []
+  var saved = { rows: new Map(), focus: null, y: window.scrollY };
+  document.querySelectorAll("#list .rec").forEach(function(row){
+    var panel = row.querySelector(".cpanel"),
+      hydrated = panel && panel.getAttribute("data-hydrated") === "1";
+    var comments = [];
+    row.querySelectorAll(".task-comments[open]").forEach(function(d){
+      var t = d.closest(".track");
+      comments.push([t.getAttribute("data-trk"), t.getAttribute("data-label"), !!d._searchOpened]);
     });
+    if (row._expandedTasks || hydrated || comments.length)
+      saved.rows.set(row.getAttribute("data-record-id"), {
+        expanded: Object.assign({}, row._expandedTasks || {}),
+        comments: comments,
+        hydrated: hydrated,
+        contactOpen: panel && !panel.classList.contains("hidden"),
+        templateOpen: !!(panel && panel.querySelector(".tmpl-body.open")),
+        template:
+          hydrated && panel.querySelector("input[type=radio]:checked")
+            ? panel.querySelector("input[type=radio]:checked").value
+            : "",
+        selected: hydrated
+          ? Array.from(panel.querySelectorAll(".pick:checked")).map(function(e){
+              return e.getAttribute("data-email");
+            })
+          : []
+      });
   });
-  var active=document.activeElement,row=active && active.closest('#list .rec');
-  if(row){
-    var selector=null;
-    if(active.id) selector='#'+cssEscape(active.id);
-    else if(active.hasAttribute('data-dial')) selector='[data-dial="'+cssEscape(active.getAttribute('data-dial'))+'"]';
-    else if(active.matches('.pick')) selector='.pick[data-email="'+cssEscape(active.getAttribute('data-email'))+'"]';
-    else if(active.matches('input[type=radio]')) selector='input[type=radio][value="'+cssEscape(active.value)+'"]';
-    else if(active.matches('.task-comments summary')){var t=active.closest('.track');selector='.track[data-trk="'+cssEscape(t.getAttribute('data-trk'))+'"][data-label="'+cssEscape(t.getAttribute('data-label'))+'"] .task-comments summary';}
-    else if(active.classList.length) selector=active.tagName.toLowerCase()+'.'+cssEscape(active.classList[0]);
-    saved.focus={record:row.getAttribute('data-record-id'),selector:selector};
+  var active = document.activeElement,
+    row = active && active.closest("#list .rec");
+  if (row) {
+    var selector = null;
+    if (active.id) selector = "#" + cssEscape(active.id);
+    else if (active.hasAttribute("data-dial"))
+      selector = '[data-dial="' + cssEscape(active.getAttribute("data-dial")) + '"]';
+    else if (active.matches(".pick"))
+      selector = '.pick[data-email="' + cssEscape(active.getAttribute("data-email")) + '"]';
+    else if (active.matches("input[type=radio]"))
+      selector = 'input[type=radio][value="' + cssEscape(active.value) + '"]';
+    else if (active.matches(".task-comments summary")) {
+      var t = active.closest(".track");
+      selector =
+        '.track[data-trk="' +
+        cssEscape(t.getAttribute("data-trk")) +
+        '"][data-label="' +
+        cssEscape(t.getAttribute("data-label")) +
+        '"] .task-comments summary';
+    } else if (active.classList.length)
+      selector = active.tagName.toLowerCase() + "." + cssEscape(active.classList[0]);
+    saved.focus = { record: row.getAttribute("data-record-id"), selector: selector };
   }
   return saved;
 }
-function restoreRecordUi(saved,focus){
-  if(!saved) return;
-  if(!focus) saved.rows.forEach(function(state,id){
-    var row=document.querySelector('#list .rec[data-record-id="'+cssEscape(id)+'"]');if(!row) return;
-    row._expandedTasks=state.expanded;
-    state.comments.forEach(function(key){var d=row.querySelector('.track[data-trk="'+cssEscape(key[0])+'"][data-label="'+cssEscape(key[1])+'"] .task-comments');if(d){d.open=true;d._searchOpened=key[2];}});
-    if(state.hydrated){
-      var panel=row.querySelector('.cpanel');if(!panel) return;hydrateContactPanel(panel);
-      panel.classList.toggle('hidden',!state.contactOpen);row.querySelector('.cbtn').setAttribute('aria-expanded',String(state.contactOpen));
-      var body=panel.querySelector('.tmpl-body'),toggle=panel.querySelector('.tmpl-toggle');
-      if(body) body.classList.toggle('open',state.templateOpen);if(toggle) toggle.setAttribute('aria-expanded',String(state.templateOpen));
-      panel.querySelectorAll('.pick').forEach(function(e){e.checked=state.selected.indexOf(e.getAttribute('data-email'))>=0;});
-      var choice=panel.querySelector('input[type=radio][value="'+cssEscape(state.template)+'"]');if(choice && !choice.disabled) choice.checked=true;
+// Re-open what captureRecordUi recorded, on the newly rendered rows.
+function restoreRecordUi(saved, focus){
+  if (!saved) return;
+  if (!focus)
+    saved.rows.forEach(function(state, id){
+      var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(id) + '"]');
+      if (!row) return;
+      row._expandedTasks = state.expanded;
+      state.comments.forEach(function(key){
+        var d = row.querySelector(
+          '.track[data-trk="' +
+            cssEscape(key[0]) +
+            '"][data-label="' +
+            cssEscape(key[1]) +
+            '"] .task-comments'
+        );
+        if (d) {
+          d.open = true;
+          d._searchOpened = key[2];
+        }
+      });
+      if (state.hydrated) {
+        var panel = row.querySelector(".cpanel");
+        if (!panel) return;
+        hydrateContactPanel(panel);
+        panel.classList.toggle("hidden", !state.contactOpen);
+        row.querySelector(".cbtn").setAttribute("aria-expanded", String(state.contactOpen));
+        var body = panel.querySelector(".tmpl-body"),
+          toggle = panel.querySelector(".tmpl-toggle");
+        if (body) body.classList.toggle("open", state.templateOpen);
+        if (toggle) toggle.setAttribute("aria-expanded", String(state.templateOpen));
+        panel.querySelectorAll(".pick").forEach(function(e){
+          e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
+        });
+        var choice = panel.querySelector('input[type=radio][value="' + cssEscape(state.template) + '"]');
+        if (choice && !choice.disabled) choice.checked = true;
+      }
+    });
+  if (focus && saved.focus) {
+    var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    var target = row && saved.focus.selector && row.querySelector(saved.focus.selector);
+    if (!target || row.classList.contains("hidden") || !target.getClientRects().length) {
+      document.getElementById("q").focus();
+      return;
     }
-  });
-  if(focus && saved.focus){
-    var row=document.querySelector('#list .rec[data-record-id="'+cssEscape(saved.focus.record)+'"]');
-    var target=row && saved.focus.selector && row.querySelector(saved.focus.selector);
-    if(!target || row.classList.contains('hidden') || !target.getClientRects().length){document.getElementById('q').focus();return;}
-    target.focus({preventScroll:true});window.scrollTo(0,saved.y);
+    target.focus({ preventScroll: true });
+    window.scrollTo(0, saved.y);
   }
 }
 // Personal edits use three-way merging, with Web Locks on supported origins.
 // Optional observation history cannot exhaust the space needed for staff notes.
-var WORK_HISTORY_KEY="permit-dash-history-v1";
-var WORK_BASE={personal:{},person:"",open:false,layout:"cards"};
-var WORK_EDIT_BASE=Object.create(null);
-var WORK_WRITE_QUEUE=Promise.resolve();
-function workClone(value){return JSON.parse(JSON.stringify(value));}
-function workMergePersonal(base,local,latest){
-  var merged=Object.create(null),keys=new Set(Object.keys(base).concat(Object.keys(local),Object.keys(latest)));
+var WORK_HISTORY_KEY = "permit-dash-history-v1";
+var WORK_BASE = { personal: {}, person: "", open: false, layout: "cards" };
+var WORK_EDIT_BASE = Object.create(null);
+var WORK_WRITE_QUEUE = Promise.resolve();
+// Deep copy of plain JSON data.
+function workClone(value){
+  return JSON.parse(JSON.stringify(value));
+}
+// Three-way merge per record against the copy this window started from:
+// whichever side changed it wins; if both changed it differently, refuse and
+// let the user reload to compare (their draft stays in this window).
+function workMergePersonal(base, local, latest){
+  var merged = Object.create(null),
+    keys = new Set(Object.keys(base).concat(Object.keys(local), Object.keys(latest)));
   keys.forEach(function(id){
-    var own=function(map){return Object.prototype.hasOwnProperty.call(map,id)?map[id]:undefined;};
-    var a=JSON.stringify(own(base)),b=JSON.stringify(own(local)),c=JSON.stringify(own(latest));
-    if(b!==a && c!==a && b!==c) throw new Error("Another window changed tracking for "+id+". Reload saved tracking to review both versions; your draft remains in this window.");
-    var chosen=b!==a?own(local):own(latest);if(chosen!==undefined) merged[id]=chosen;
+    var own = function(map){
+      return Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined;
+    };
+    var a = JSON.stringify(own(base)),
+      b = JSON.stringify(own(local)),
+      c = JSON.stringify(own(latest));
+    if (b !== a && c !== a && b !== c)
+      throw new Error(
+        "Another window changed tracking for " +
+          id +
+          ". Reload saved tracking to review both versions; your draft remains in this window."
+      );
+    var chosen = b !== a ? own(local) : own(latest);
+    if (chosen !== undefined) merged[id] = chosen;
   });
-  if(Object.keys(merged).length>CONFIG.WORK.MAX_PERSONAL) throw new Error("Combined personal tracking exceeds capacity. Clear an old record before saving.");
+  if (Object.keys(merged).length > CONFIG.WORK.MAX_PERSONAL)
+    throw new Error("Combined personal tracking exceeds capacity. Clear an old record before saving.");
   return merged;
 }
-function workMergeHistory(local,latest){
-  var sources=Object.create(null),events=Object.create(null);
-  [latest.sources || {},local.sources || {}].forEach(function(map){Object.keys(REPORT_SOURCES).forEach(function(id){var s=map[id];if(s && (!sources[id] || s.at>sources[id].at)) sources[id]=s;});});
-  (latest.events || []).concat(local.events || []).forEach(function(e){if(!e || typeof e.id!=="string") return;var old=events[e.id];events[e.id]=Object.assign({},e,{seen:!!e.seen || !!(old && old.seen)});});
-  return {version:1,sources:sources,events:Object.keys(events).map(function(k){return events[k];}).sort(function(a,b){return a.at.localeCompare(b.at) || a.id.localeCompare(b.id);}).slice(-CONFIG.WORK.MAX_EVENTS)};
+// Combine change history from this window and the stored copy: the newest
+// snapshot per report, events de-duplicated by id (acknowledged if either
+// side acknowledged it), latest MAX_EVENTS kept.
+function workMergeHistory(local, latest){
+  var sources = Object.create(null),
+    events = Object.create(null);
+  [latest.sources || {}, local.sources || {}].forEach(function(map){
+    Object.keys(REPORT_SOURCES).forEach(function(id){
+      var s = map[id];
+      if (s && (!sources[id] || s.at > sources[id].at)) sources[id] = s;
+    });
+  });
+  (latest.events || []).concat(local.events || []).forEach(function(e){
+    if (!e || typeof e.id !== "string") return;
+    var old = events[e.id];
+    events[e.id] = Object.assign({}, e, { seen: !!e.seen || !!(old && old.seen) });
+  });
+  return {
+    version: 1,
+    sources: sources,
+    events: Object.keys(events)
+      .map(function(k){
+        return events[k];
+      })
+      .sort(function(a, b){
+        return a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
+      })
+      .slice(-CONFIG.WORK.MAX_EVENTS)
+  };
 }
+// Read the stored copy, refusing (not overwriting) anything corrupt.
 function workReadStored(){
-  var saved=JSON.parse(localStorage.getItem(WORK_KEY) || "null");
-  if(saved && (saved.version!==1 || !saved.personal || typeof saved.personal!=="object" || Array.isArray(saved.personal))) throw new Error("Saved tracking has an unsupported or damaged format. Export your in-window tracking and recover the saved data before overwriting it.");
-  if(saved){
-    try {validateWorkBackup({format:"permit-dashboard-personal",version:1,personal:saved.personal});}
-    catch(ignored){throw new Error("Saved tracking contains damaged personal records. Export your draft and recover the saved data before overwriting it.");}
+  var saved = JSON.parse(localStorage.getItem(WORK_KEY) || "null");
+  if (
+    saved &&
+    (saved.version !== 1 ||
+      !saved.personal ||
+      typeof saved.personal !== "object" ||
+      Array.isArray(saved.personal))
+  )
+    throw new Error(
+      "Saved tracking has an unsupported or damaged format. Export your in-window tracking and recover the saved data before overwriting it."
+    );
+  if (saved) {
+    try {
+      validateWorkBackup({ format: "permit-dashboard-personal", version: 1, personal: saved.personal });
+    } catch (ignored) {
+      throw new Error(
+        "Saved tracking contains damaged personal records. Export your draft and recover the saved data before overwriting it."
+      );
+    }
   }
-  return saved || {version:1,personal:{}};
+  return saved || { version: 1, personal: {} };
 }
+// Merge with the latest stored copy and write it. When storage is full,
+// replaceable change history is dropped before staff notes are refused.
+// Returns false (with WORK.storageError set) when nothing was saved.
 function workCommit(){
   try {
-    var latest=workReadStored(),base=Object.assign(Object.create(null),workClone(WORK_BASE.personal));
-    Object.keys(WORK_EDIT_BASE).forEach(function(id){if(WORK_EDIT_BASE[id]===null) delete base[id];else base[id]=WORK_EDIT_BASE[id];});
-    var merged=workMergePersonal(base,WORK.personal,latest.personal);
-    var result={version:1,personal:merged};
-    ["person","open","layout"].forEach(function(k){result[k]=WORK[k]!==WORK_BASE[k]?WORK[k]:(latest[k]===undefined?WORK[k]:latest[k]);});
-    var history,historyError="";
-    try {var raw=localStorage.getItem(WORK_HISTORY_KEY);var prior=raw?JSON.parse(raw):latest;
-      if(raw && prior.version!==1) throw new Error("Unsupported history");
-      history=workMergeHistory(WORK,prior);
-    } catch(ignored){historyError="Personal tracking saved; existing change history could not be read and was preserved.";}
-    var encoded=JSON.stringify(result);
-    try {localStorage.setItem(WORK_KEY,encoded);}
-    catch(err){
+    var latest = workReadStored(),
+      base = Object.assign(Object.create(null), workClone(WORK_BASE.personal));
+    Object.keys(WORK_EDIT_BASE).forEach(function(id){
+      if (WORK_EDIT_BASE[id] === null) delete base[id];
+      else base[id] = WORK_EDIT_BASE[id];
+    });
+    var merged = workMergePersonal(base, WORK.personal, latest.personal);
+    var result = { version: 1, personal: merged };
+    ["person", "open", "layout"].forEach(function(k){
+      result[k] = WORK[k] !== WORK_BASE[k] ? WORK[k] : latest[k] === undefined ? WORK[k] : latest[k];
+    });
+    var history,
+      historyError = "";
+    try {
+      var raw = localStorage.getItem(WORK_HISTORY_KEY);
+      var prior = raw ? JSON.parse(raw) : latest;
+      if (raw && prior.version !== 1) throw new Error("Unsupported history");
+      history = workMergeHistory(WORK, prior);
+    } catch (ignored) {
+      historyError = "Personal tracking saved; existing change history could not be read and was preserved.";
+    }
+    var encoded = JSON.stringify(result);
+    try {
+      localStorage.setItem(WORK_KEY, encoded);
+    } catch (err) {
       // Storage quotas apply to the whole origin, not each key. Prefer staff
       // notes over replaceable history already occupying that quota.
-      var optional=localStorage.getItem(WORK_HISTORY_KEY);
-      if(!optional || !(err.name==="QuotaExceededError" || err.code===22 || err.code===1014) || JSON.parse(optional).version!==1) throw err;
+      var optional = localStorage.getItem(WORK_HISTORY_KEY);
+      if (
+        !optional ||
+        !(err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014) ||
+        JSON.parse(optional).version !== 1
+      )
+        throw err;
       localStorage.removeItem(WORK_HISTORY_KEY);
-      try {localStorage.setItem(WORK_KEY,encoded);}
-      catch(retry){try {localStorage.setItem(WORK_HISTORY_KEY,optional);}catch(ignored){}throw retry;}
+      try {
+        localStorage.setItem(WORK_KEY, encoded);
+      } catch (retry) {
+        try {
+          localStorage.setItem(WORK_HISTORY_KEY, optional);
+        } catch (ignored) {}
+        throw retry;
+      }
     }
-    WORK.personal=merged;WORK_BASE=workClone(result);WORK_EDIT_BASE=Object.create(null);
-    if(history) {
-      try {localStorage.setItem(WORK_HISTORY_KEY,JSON.stringify(history));WORK.sources=history.sources;WORK.events=history.events;}
-      catch(ignored){historyError="Personal tracking saved; change history is only in this window because browser storage is full or unavailable.";}
+    WORK.personal = merged;
+    WORK_BASE = workClone(result);
+    WORK_EDIT_BASE = Object.create(null);
+    if (history) {
+      try {
+        localStorage.setItem(WORK_HISTORY_KEY, JSON.stringify(history));
+        WORK.sources = history.sources;
+        WORK.events = history.events;
+      } catch (ignored) {
+        historyError =
+          "Personal tracking saved; change history is only in this window because browser storage is full or unavailable.";
+      }
     }
-    WORK.storageError=historyError;return true;
-  } catch(err){WORK.storageError=err && err.message && /Another window|unsupported|damaged|capacity/.test(err.message)?err.message:"Changes are only in this window. Browser storage is unavailable or full; they have not been saved.";return false;}
+    WORK.storageError = historyError;
+    return true;
+  } catch (err) {
+    WORK.storageError =
+      err && err.message && /Another window|unsupported|damaged|capacity/.test(err.message)
+        ? err.message
+        : "Changes are only in this window. Browser storage is unavailable or full; they have not been saved.";
+    return false;
+  }
 }
+// Run commits one at a time; with Web Locks, also one at a time across
+// windows, so two open windows cannot lose each other's edits.
 function workPersist(){
-  var save=function(){return navigator.locks && navigator.locks.request?navigator.locks.request(WORK_KEY,workCommit):workCommit();};
-  var pending=WORK_WRITE_QUEUE.then(save,save).catch(function(){WORK.storageError="Tracking could not be saved. Keep this window open and export a backup.";return false;});
-  WORK_WRITE_QUEUE=pending.then(function(){var el=document.getElementById("workStorage");if(el) el.textContent=WORK.storageError;});
+  var save = function(){
+    return navigator.locks && navigator.locks.request
+      ? navigator.locks.request(WORK_KEY, workCommit)
+      : workCommit();
+  };
+  var pending = WORK_WRITE_QUEUE.then(save, save).catch(function(){
+    WORK.storageError = "Tracking could not be saved. Keep this window open and export a backup.";
+    return false;
+  });
+  WORK_WRITE_QUEUE = pending.then(function(){
+    var el = document.getElementById("workStorage");
+    if (el) el.textContent = WORK.storageError;
+  });
   return pending;
 }
+// Re-read the saved copy (another window changed it). Local edits are kept
+// as drafts so nothing typed here is lost.
 function workReloadSaved(){
   workCaptureDrafts();
-  Object.keys(WORK.personal).forEach(function(id){if(JSON.stringify(WORK.personal[id])!==JSON.stringify(WORK_BASE.personal[id])) WORK.drafts[id]=workClone(WORK.personal[id]);});
-  WORK_EDIT_BASE=Object.create(null);WORK.personal=Object.create(null);WORK.sources=Object.create(null);WORK.events=[];workLoad();
-  document.getElementById("workBody").innerHTML="";renderWorkCenter();
-  document.getElementById("workMessage").textContent="Saved tracking reloaded. In-window drafts are preserved; review them before saving.";
+  Object.keys(WORK.personal).forEach(function(id){
+    if (JSON.stringify(WORK.personal[id]) !== JSON.stringify(WORK_BASE.personal[id]))
+      WORK.drafts[id] = workClone(WORK.personal[id]);
+  });
+  WORK_EDIT_BASE = Object.create(null);
+  WORK.personal = Object.create(null);
+  WORK.sources = Object.create(null);
+  WORK.events = [];
+  workLoad();
+  document.getElementById("workBody").innerHTML = "";
+  renderWorkCenter();
+  document.getElementById("workMessage").textContent =
+    "Saved tracking reloaded. In-window drafts are preserved; review them before saving.";
 }
 // ============================================================================
 // DAILY WORK — report facts plus clearly personal, browser-local tracking.
 // Never writes workflow state or shares a personal note with another user.
 // ============================================================================
 var WORK_KEY = "permit-dash-work-v1";
-var WORK = {person: "", bucket: "action", search: "", page: 1, open: false, layout: "cards", drill: null,
-  personal: Object.create(null), drafts: Object.create(null), expanded: new Set(), sources: Object.create(null), events: [], storageError: ""};
-var WORK_BUCKETS = {quality: "Data checks",due: "Follow-ups due",action: "Needs my action", warning: "Approaching / past warning", handoff: "Ready for handoff",
-  colleagues: "Other open reviews", applicant: "Waiting on applicant", followup: "Follow-ups", watch: "Watchlist",
-  changes: "Changes", all: "All reported work", team: "Team workload"};
+var WORK = {
+  person: "",
+  bucket: "action",
+  search: "",
+  page: 1,
+  open: false,
+  layout: "cards",
+  drill: null,
+  personal: Object.create(null),
+  drafts: Object.create(null),
+  expanded: new Set(),
+  sources: Object.create(null),
+  events: [],
+  storageError: ""
+};
+var WORK_BUCKETS = {
+  quality: "Data checks",
+  due: "Follow-ups due",
+  action: "Needs my action",
+  warning: "Approaching / past warning",
+  handoff: "Ready for handoff",
+  colleagues: "Other open reviews",
+  applicant: "Waiting on applicant",
+  followup: "Follow-ups",
+  watch: "Watchlist",
+  changes: "Changes",
+  all: "All reported work",
+  team: "Team workload"
+};
+// A follow-up date as stored: "YYYY-MM-DD" for a real calendar day, else "".
+// Round-tripping through parseDate rejects impossible days such as 2026-02-31.
 function workDate(value){
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return "";
   var d = parseDate(value);
   return d && workDay(d) === value ? value : "";
 }
+// Local calendar day as "YYYY-MM-DD" (the same form follow-ups are stored in,
+// so they compare as plain strings).
 function workDay(d){
-  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  return (
+    d.getFullYear() +
+    "-" +
+    String(d.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(d.getDate()).padStart(2, "0")
+  );
 }
+// Read saved personal tracking and change history. Anything malformed is
+// dropped field by field; an unknown history version is refused rather than
+// guessed at (see 64-work-storage.js for the write side).
 function workLoad(){
   try {
     var saved = JSON.parse(localStorage.getItem(WORK_KEY) || "null");
     if (!saved || saved.version !== 1) return;
-    WORK.person = typeof saved.person === "string" ? saved.person.slice(0,150) : "";
+    WORK.person = typeof saved.person === "string" ? saved.person.slice(0, 150) : "";
     WORK.open = saved.open === true;
     WORK.layout = saved.layout === "table" ? "table" : "cards";
     if (saved.personal && typeof saved.personal === "object" && !Array.isArray(saved.personal)) {
-      Object.keys(saved.personal).slice(0,CONFIG.WORK.MAX_PERSONAL).forEach(function(id){
-        var p = saved.personal[id];
-        if (!p || typeof p !== "object") return;
-        WORK.personal[id] = {watch: p.watch === true, followup: workDate(p.followup),
-          note: typeof p.note === "string" ? p.note.slice(0,CONFIG.WORK.NOTE_LENGTH) : "",
-          doing: p.doing === true};
-      });
+      Object.keys(saved.personal)
+        .slice(0, CONFIG.WORK.MAX_PERSONAL)
+        .forEach(function(id){
+          var p = saved.personal[id];
+          if (!p || typeof p !== "object") return;
+          WORK.personal[id] = {
+            watch: p.watch === true,
+            followup: workDate(p.followup),
+            note: typeof p.note === "string" ? p.note.slice(0, CONFIG.WORK.NOTE_LENGTH) : "",
+            doing: p.doing === true
+          };
+        });
     }
-    WORK_BASE=workClone({personal:WORK.personal,person:WORK.person,open:WORK.open,layout:WORK.layout});
-    var history=localStorage.getItem(WORK_HISTORY_KEY);
-    if(history){var parsed=JSON.parse(history);if(parsed.version!==1) throw new Error("Unknown history version");saved.sources=parsed.sources;saved.events=parsed.events;}
-    // History is local observation, not an authoritative workflow audit log.
-    if (saved.sources && typeof saved.sources === "object") Object.keys(REPORT_SOURCES).forEach(function(id){
-      var s = saved.sources[id];
-      if (!s || typeof s.at !== "string" || !s.items || typeof s.items !== "object" || Array.isArray(s.items)) return;
-      var keys=Object.keys(s.items);
-      if(keys.length>CONFIG.WORK.MAX_SNAPSHOT_TASKS) return;
-      var items=Object.create(null);
-      keys.forEach(function(key){var t=s.items[key];
-        if(t && typeof t.record === "string" && typeof t.label === "string" && typeof t.signature === "string" && typeof t.summary === "string")
-          items[key]={record:t.record,label:t.label,signature:t.signature,summary:t.summary,first:typeof t.first === "string" ? t.first : s.at};
-      });
-      WORK.sources[id]={at:s.at,items:items};
+    WORK_BASE = workClone({
+      personal: WORK.personal,
+      person: WORK.person,
+      open: WORK.open,
+      layout: WORK.layout
     });
-    if (Array.isArray(saved.events)) WORK.events = saved.events.filter(function(e){
-      return e && typeof e.id === "string" && typeof e.record === "string" && typeof e.text === "string" && typeof e.at === "string";
-    }).slice(-CONFIG.WORK.MAX_EVENTS);
-  } catch (ignored) { WORK.storageError = "Personal tracking could not be read. Browser storage may be unavailable or damaged."; }
+    var history = localStorage.getItem(WORK_HISTORY_KEY);
+    if (history) {
+      var parsed = JSON.parse(history);
+      if (parsed.version !== 1) throw new Error("Unknown history version");
+      saved.sources = parsed.sources;
+      saved.events = parsed.events;
+    }
+    // History is local observation, not an authoritative workflow audit log.
+    if (saved.sources && typeof saved.sources === "object")
+      Object.keys(REPORT_SOURCES).forEach(function(id){
+        var s = saved.sources[id];
+        if (
+          !s ||
+          typeof s.at !== "string" ||
+          !s.items ||
+          typeof s.items !== "object" ||
+          Array.isArray(s.items)
+        )
+          return;
+        var keys = Object.keys(s.items);
+        if (keys.length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) return;
+        var items = Object.create(null);
+        keys.forEach(function(key){
+          var t = s.items[key];
+          if (
+            t &&
+            typeof t.record === "string" &&
+            typeof t.label === "string" &&
+            typeof t.signature === "string" &&
+            typeof t.summary === "string"
+          )
+            items[key] = {
+              record: t.record,
+              label: t.label,
+              signature: t.signature,
+              summary: t.summary,
+              first: typeof t.first === "string" ? t.first : s.at
+            };
+        });
+        WORK.sources[id] = { at: s.at, items: items };
+      });
+    if (Array.isArray(saved.events))
+      WORK.events = saved.events
+        .filter(function(e){
+          return (
+            e &&
+            typeof e.id === "string" &&
+            typeof e.record === "string" &&
+            typeof e.text === "string" &&
+            typeof e.at === "string"
+          );
+        })
+        .slice(-CONFIG.WORK.MAX_EVENTS);
+  } catch (ignored) {
+    WORK.storageError = "Personal tracking could not be read. Browser storage may be unavailable or damaged.";
+  }
 }
-function workSave(){ return workCommit(); }
+// Kept as the public name; the merging write lives in 64-work-storage.js.
+function workSave(){
+  return workCommit();
+}
+// One record's tasks across every track, tagged with the report they came
+// from. Cached per record per day: ages change at midnight, report data only
+// changes with a new renderAll (which replaces the record objects).
 function workTasks(p){
-  var cache=STATE.workTaskCache,day=STATE.today.getTime();
-  if(cache && STATE.byId && STATE.byId.get(p.record_id)===p){
-    var entry=cache.get(p);if(entry && entry.day===day) return entry.tasks;
-    var tasks=calculateWorkTasks(p);cache.set(p,{day:day,tasks:tasks});return tasks;
+  var cache = STATE.workTaskCache,
+    day = STATE.today.getTime();
+  if (cache && STATE.byId && STATE.byId.get(p.record_id) === p) {
+    var entry = cache.get(p);
+    if (entry && entry.day === day) return entry.tasks;
+    var tasks = calculateWorkTasks(p);
+    cache.set(p, { day: day, tasks: tasks });
+    return tasks;
   }
   return calculateWorkTasks(p);
 }
+// `key` identifies a task across loads for change tracking; Land Use tasks
+// use their label because their ids are positional within one report.
 function calculateWorkTasks(p){
   var out = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     // Tracks, rather than views, prevent Sign/Zoning double counting.
     if (track === "lu" && !landUseRecordOpen(p)) return;
     tasksFor(p, track).forEach(function(t){
-      out.push(Object.assign({}, t, {record:p.record_id, key:JSON.stringify([p.record_id,track,track === "lu" ? t.label : t.id]),
-        source:(REVIEW_TYPES.filter(function(v){return v.track === track;})[0] || {}).report || "main"}));
+      out.push(
+        Object.assign({}, t, {
+          record: p.record_id,
+          key: JSON.stringify([p.record_id, track, track === "lu" ? t.label : t.id]),
+          source:
+            (
+              REVIEW_TYPES.filter(function(v){
+                return v.track === track;
+              })[0] || {}
+            ).report || "main"
+        })
+      );
     });
   });
   return out;
 }
-function workOwner(t){ return stageOwner(t.cat,t.sub,t.track); }
+// Whose move it is: "ours", "applicant", "pickup", "done" or "other".
+function workOwner(t){
+  return stageOwner(t.cat, t.sub, t.track);
+}
+// Open = still work for someone. Land Use relies on the explicit task flags
+// (active and not complete), never on approved-looking status text.
 function workOpen(t){
   if (t.track === "lu") return landUseTaskOpen(t);
   return workOwner(t) !== "done" && t.cat !== CAT_READY;
 }
+// Evidence-based handoffs only: LM readiness (every reported subtask
+// explicitly complete) and Permit Issuance. Nothing is inferred from text.
 function workHandoffs(p, tasks){
   var out = [];
-  var ready=STATE.landReadiness && STATE.byId && STATE.byId.get(p.record_id)===p ? STATE.landReadiness.get(p.record_id) : null;
-  ready=ready || landUseReadiness(p);
-  if (ready.ready) out.push({type:"LM verification", reason:"Active LM parent; every reported subtask explicitly complete.",
-    owner:(ready.parentId ? (tasks.filter(function(t){return t.id === ready.parentId && t.track === "lu";})[0] || {}).rev : "") || "Next owner not reported"});
-  if (p.ready) out.push({type:"Permit issuance",reason:"Permit issuance is the reported active workflow stage.",owner:"Next owner not reported"});
+  var ready =
+    STATE.landReadiness && STATE.byId && STATE.byId.get(p.record_id) === p
+      ? STATE.landReadiness.get(p.record_id)
+      : null;
+  ready = ready || landUseReadiness(p);
+  if (ready.ready)
+    out.push({
+      type: "LM verification",
+      reason: "Active LM parent; every reported subtask explicitly complete.",
+      owner:
+        (ready.parentId
+          ? (
+              tasks.filter(function(t){
+                return t.id === ready.parentId && t.track === "lu";
+              })[0] || {}
+            ).rev
+          : "") || "Next owner not reported"
+    });
+  if (p.ready)
+    out.push({
+      type: "Permit issuance",
+      reason: "Permit issuance is the reported active workflow stage.",
+      owner: "Next owner not reported"
+    });
   return out;
 }
+// The "Next action and team" block in Full details, once a name is chosen.
 function workContextHtml(p){
   if (!WORK.person) return "";
-  var tasks=workTasks(p);
-  return '<section class="work-context"><h3>Next action and team</h3><p>' + esc(workNext(p,tasks,WORK.person)) +
-    '</p><p>Other open reviews may run in parallel; they are not necessarily blockers.</p>' + workTeamHtml(tasks) + '</section>';
+  var tasks = workTasks(p);
+  return (
+    '<section class="work-context"><h3>Next action and team</h3><p>' +
+    esc(workNext(p, tasks, WORK.person)) +
+    "</p><p>Other open reviews may run in parallel; they are not necessarily blockers.</p>" +
+    workTeamHtml(tasks) +
+    "</section>"
+  );
 }
+// One plain sentence: the person's own open work first, then handoffs, then
+// what the record is waiting on. Parallel reviews are not called blockers.
 function workNext(p, tasks, person){
-  var mine = tasks.filter(function(t){return t.rev === person && workOpen(t) && workOwner(t) === "ours";});
-  if (person && mine.length) return "Your next action: review " + mine.map(function(t){return t.label;}).join(", ") + ".";
-  var handoffs = workHandoffs(p,tasks);
-  if (handoffs.length) return "Ready for " + handoffs.map(function(h){return h.type;}).join(", ") + "; verify current workflow in Accela.";
-  if (tasks.some(function(t){return workOpen(t) && workOwner(t) === "applicant";})) return "Follow up on reported applicant revisions when appropriate.";
-  if (tasks.some(function(t){return workOpen(t) && !t.rev;})) return "Review assignment needed for an open task.";
+  var mine = tasks.filter(function(t){
+    return t.rev === person && workOpen(t) && workOwner(t) === "ours";
+  });
+  if (person && mine.length)
+    return (
+      "Your next action: review " +
+      mine
+        .map(function(t){
+          return t.label;
+        })
+        .join(", ") +
+      "."
+    );
+  var handoffs = workHandoffs(p, tasks);
+  if (handoffs.length)
+    return (
+      "Ready for " +
+      handoffs
+        .map(function(h){
+          return h.type;
+        })
+        .join(", ") +
+      "; verify current workflow in Accela."
+    );
+  if (
+    tasks.some(function(t){
+      return workOpen(t) && workOwner(t) === "applicant";
+    })
+  )
+    return "Follow up on reported applicant revisions when appropriate.";
+  if (
+    tasks.some(function(t){
+      return workOpen(t) && !t.rev;
+    })
+  )
+    return "Review assignment needed for an open task.";
   return "Review the reported open tasks and coordinate with the assigned staff.";
 }
 // Called only for a successful server snapshot. Baselines are per source so
@@ -4555,214 +4927,738 @@ function workDiff(previous, items){
   var changes = [];
   if (!previous) return changes;
   Object.keys(items).forEach(function(key){
-    var a = previous[key], b = items[key];
-    if (!a) changes.push({record:b.record,text:"Newly reported: " + b.label});
-    else if (a.signature !== b.signature) changes.push({record:b.record,text:"Reported change: " + b.label + " — " + b.summary});
+    var a = previous[key],
+      b = items[key];
+    if (!a) changes.push({ record: b.record, text: "Newly reported: " + b.label });
+    else if (a.signature !== b.signature)
+      changes.push({ record: b.record, text: "Reported change: " + b.label + " — " + b.summary });
   });
   Object.keys(previous).forEach(function(key){
-    if (!Object.prototype.hasOwnProperty.call(items,key)) changes.push({record:previous[key].record,
-      text:"No longer reported: " + previous[key].label + ". This does not confirm completion."});
+    if (!Object.prototype.hasOwnProperty.call(items, key))
+      changes.push({
+        record: previous[key].record,
+        text: "No longer reported: " + previous[key].label + ". This does not confirm completion."
+      });
   });
   return changes;
 }
+// Snapshot each successful SERVER report and record what changed since the
+// last snapshot of that same report. Files, failures and partial loads are
+// skipped so a missing report can never read as completed work.
 function observeWork(){
   var changed = false;
   Object.keys(REPORT_SOURCES).forEach(function(source){
     var meta = STATE.reports[source];
     if (!meta || !meta.ok || meta.loading || meta.stale || meta.source !== "server" || !meta.at) return;
-    var at = meta.at.toISOString(), previous = WORK.sources[source];
+    var at = meta.at.toISOString(),
+      previous = WORK.sources[source];
     if (previous && previous.at === at) return;
     var items = Object.create(null);
     STATE.permits.forEach(function(p){
-      workTasks(p).filter(function(t){return t.source === source;}).forEach(function(t){
-        items[t.key] = {record:p.record_id,label:t.label,summary:(t.rev || "Unassigned") + "; " + (t.status || "Status not reported"),
-          signature:JSON.stringify([t.rev,t.status,t.date ? t.date.toISOString() : "",t.active,t.complete,t.completionKnown])};
+      workTasks(p)
+        .filter(function(t){
+          return t.source === source;
+        })
+        .forEach(function(t){
+          items[t.key] = {
+            record: p.record_id,
+            label: t.label,
+            summary: (t.rev || "Unassigned") + "; " + (t.status || "Status not reported"),
+            signature: JSON.stringify([
+              t.rev,
+              t.status,
+              t.date ? t.date.toISOString() : "",
+              t.active,
+              t.complete,
+              t.completionKnown
+            ])
+          };
+        });
+      var ready = workHandoffs(p, workTasks(p)).filter(function(h){
+        return (
+          (source === "landuse" && h.type === "LM verification") ||
+          (source === "main" && h.type === "Permit issuance")
+        );
       });
-      var ready = workHandoffs(p,workTasks(p)).filter(function(h){return (source === "landuse" && h.type === "LM verification") || (source === "main" && h.type === "Permit issuance");});
-      ready.forEach(function(h){items[JSON.stringify([p.record_id,"handoff",h.type])] = {record:p.record_id,label:h.type + " ready for handoff",summary:h.reason,signature:h.reason};});
+      ready.forEach(function(h){
+        items[JSON.stringify([p.record_id, "handoff", h.type])] = {
+          record: p.record_id,
+          label: h.type + " ready for handoff",
+          summary: h.reason,
+          signature: h.reason
+        };
+      });
     });
-    if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) { WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated."; return; }
+    if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
+      WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated.";
+      return;
+    }
     Object.keys(items).forEach(function(key){
-      items[key].first = previous && previous.items[key] && previous.items[key].first || at;
+      items[key].first = (previous && previous.items[key] && previous.items[key].first) || at;
     });
-    workDiff(previous && previous.items,items).forEach(function(e,i){
-      WORK.events.push({id:source+":"+at+":"+i,record:e.record,text:e.text,at:at,seen:false});
+    workDiff(previous && previous.items, items).forEach(function(e, i){
+      WORK.events.push({
+        id: source + ":" + at + ":" + i,
+        record: e.record,
+        text: e.text,
+        at: at,
+        seen: false
+      });
     });
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
-    WORK.sources[source] = {at:at,items:items}; changed = true;
+    WORK.sources[source] = { at: at, items: items };
+    changed = true;
   });
   if (changed) workPersist();
 }
+// One entry per loaded record: all its tasks, the chosen person's tasks
+// (mine), the ones that person must act on (owned) and any handoffs.
 function workGroups(){
   return STATE.permits.map(function(p){
-    var tasks = workTasks(p), personal = WORK.personal[p.record_id] || {};
-    var mine = tasks.filter(function(t){return WORK.person && t.rev === WORK.person;});
-    var owned = mine.filter(function(t){return workOpen(t) && workOwner(t) === "ours";});
-    return {p:p,tasks:tasks,personal:personal,mine:mine,owned:owned,handoffs:workHandoffs(p,tasks)};
+    var tasks = workTasks(p),
+      personal = WORK.personal[p.record_id] || {};
+    var mine = tasks.filter(function(t){
+      return WORK.person && t.rev === WORK.person;
+    });
+    var owned = mine.filter(function(t){
+      return workOpen(t) && workOwner(t) === "ours";
+    });
+    return {
+      p: p,
+      tasks: tasks,
+      personal: personal,
+      mine: mine,
+      owned: owned,
+      handoffs: workHandoffs(p, tasks)
+    };
   });
 }
-function workMatches(g,bucket){
+// Does a record belong in a queue? Each bucket is one rule, read top down.
+function workMatches(g, bucket){
   if (bucket === "quality") return workQualityIssues(g.p).length > 0;
   if (bucket === "due") return !!g.personal.followup && g.personal.followup <= workDay(new Date());
   if (bucket === "action") return g.owned.length > 0;
-  if (bucket === "warning") return g.owned.some(function(t){return taskColour(t) === "yellow" || taskColour(t) === "red";});
-  if (bucket === "handoff") return g.handoffs.length > 0 && (!WORK.person || g.mine.length > 0 || g.personal.watch);
-  if (bucket === "colleagues") return (g.mine.length > 0 || g.personal.watch) && g.tasks.some(function(t){return workOpen(t) && t.rev !== WORK.person;});
-  if (bucket === "applicant") return g.mine.some(function(t){return workOpen(t) && workOwner(t) === "applicant";});
+  if (bucket === "warning")
+    return g.owned.some(function(t){
+      return taskColour(t) === "yellow" || taskColour(t) === "red";
+    });
+  if (bucket === "handoff")
+    return g.handoffs.length > 0 && (!WORK.person || g.mine.length > 0 || g.personal.watch);
+  if (bucket === "colleagues")
+    return (
+      (g.mine.length > 0 || g.personal.watch) &&
+      g.tasks.some(function(t){
+        return workOpen(t) && t.rev !== WORK.person;
+      })
+    );
+  if (bucket === "applicant")
+    return g.mine.some(function(t){
+      return workOpen(t) && workOwner(t) === "applicant";
+    });
   if (bucket === "watch") return !!g.personal.watch;
   if (bucket === "followup") return !!g.personal.followup;
   return true;
 }
+// Every reported review on a record, open ones first, with the chosen
+// person's rows marked.
 function workTeamHtml(tasks){
-  return '<div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Reported team reviews</caption><thead><tr><th>Review</th><th>Staff / reported reviewer</th><th>State</th><th>Status updated</th></tr></thead><tbody>' +
-    tasks.slice().sort(function(a,b){return Number(!workOpen(a))-Number(!workOpen(b));}).map(function(t){
-      return '<tr' + (WORK.person && t.rev === WORK.person ? ' class="work-mine"' : '') + '><th scope="row">' + esc(t.label) + '</th><td>' + esc(t.rev || "Not assigned / not reported") +
-        (WORK.person && t.rev === WORK.person ? ' (you)' : '') + '</td><td>' + esc(t.status || "Not reported") + '</td><td>' + esc(t.date ? fmtDate(t.date) : "Not reported") + '<br>' + esc(t.days === null ? 'Age unknown' : t.days + ' business days in stage') + (taskColour(t) === 'red' ? ' — past warning' : taskColour(t) === 'yellow' ? ' — approaching warning' : '') + '</td></tr>';
-    }).join("") + '</tbody></table></div>';
+  return (
+    '<div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Reported team reviews</caption><thead><tr><th>Review</th><th>Staff / reported reviewer</th><th>State</th><th>Status updated</th></tr></thead><tbody>' +
+    tasks
+      .slice()
+      .sort(function(a, b){
+        return Number(!workOpen(a)) - Number(!workOpen(b));
+      })
+      .map(function(t){
+        return (
+          "<tr" +
+          (WORK.person && t.rev === WORK.person ? ' class="work-mine"' : "") +
+          '><th scope="row">' +
+          esc(t.label) +
+          "</th><td>" +
+          esc(t.rev || "Not assigned / not reported") +
+          (WORK.person && t.rev === WORK.person ? " (you)" : "") +
+          "</td><td>" +
+          esc(t.status || "Not reported") +
+          "</td><td>" +
+          esc(t.date ? fmtDate(t.date) : "Not reported") +
+          "<br>" +
+          esc(t.days === null ? "Age unknown" : t.days + " business days in stage") +
+          (taskColour(t) === "red"
+            ? " — past warning"
+            : taskColour(t) === "yellow"
+              ? " — approaching warning"
+              : "") +
+          "</td></tr>"
+        );
+      })
+      .join("") +
+    "</tbody></table></div>"
+  );
 }
-function workFirstSeen(record,type){
+// Earliest successful load in which a handoff was observed, in Central time.
+function workFirstSeen(record, type){
   var keys = Object.keys(WORK.sources);
   var times = [];
-  keys.forEach(function(k){var s=WORK.sources[k];if(s.items[JSON.stringify([record,"handoff",type])]) times.push(s.items[JSON.stringify([record,"handoff",type])].first || s.at);});
+  keys.forEach(function(k){
+    var s = WORK.sources[k];
+    if (s.items[JSON.stringify([record, "handoff", type])])
+      times.push(s.items[JSON.stringify([record, "handoff", type])].first || s.at);
+  });
   return times.length ? centralTimestamp(times.sort()[0]) : "Not observed from a successful server report";
 }
+// A full card: record facts, the person's tasks, handoffs and the personal
+// tracking form (unsaved drafts win over saved values).
 function workCardHtml(g){
-  var id = g.p.record_id, personal = WORK.drafts[g.p.record_id] || g.personal, today = workDay(new Date());
-  return '<article class="work-record" data-work-record="' + esc(id) + '"><div class="work-record-head"><h3>' + esc(id) + ' <span>' + esc(g.p.address || "") + '</span></h3>' +
-    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' + esc(workNext(g.p,g.tasks,WORK.person)) + '</p>' +
-    (personal.doing ? '<p class="work-personal-label">Personal: marked in progress on this computer</p>' : '') +
-    (personal.followup ? '<p class="work-personal-label">Personal follow-up: ' + esc(personal.followup) + (personal.followup <= today ? ' — due' : '') + '</p>' : '') +
-    g.handoffs.map(function(h){return '<p class="work-handoff"><strong>' + esc(h.type) + '</strong>: ' + esc(h.reason) + ' Next owner: ' + esc(h.owner) + '. First observed: ' + esc(workFirstSeen(id,h.type)) + '</p>';}).join("") +
-    '<details' + (WORK.expanded.has(id) ? ' open' : '') + '><summary>Team reviews (' + g.tasks.length + ') and personal tracking</summary>' + workTeamHtml(g.tasks) +
-    '<form class="work-personal" data-work-base="' + esc(JSON.stringify(WORK.personal[id] || null)) + '"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
-    '<label><input name="watch" type="checkbox"' + (personal.watch ? ' checked' : '') + '> Watch this record</label> ' +
-    '<label><input name="doing" type="checkbox"' + (personal.doing ? ' checked' : '') + '> My work in progress</label>' +
-    '<label>Follow up <input name="followup" type="date" value="' + esc(personal.followup || "") + '"></label>' +
-    '<label>Personal note <textarea name="note" maxlength="' + CONFIG.WORK.NOTE_LENGTH + '">' + esc(personal.note || "") + '</textarea></label>' +
-    '<button type="submit">Save personal tracking</button> <button type="button" data-work-act="clear-personal">Clear this record’s personal tracking</button></form></details></article>';
+  var id = g.p.record_id,
+    personal = WORK.drafts[g.p.record_id] || g.personal,
+    today = workDay(new Date());
+  return (
+    '<article class="work-record" data-work-record="' +
+    esc(id) +
+    '"><div class="work-record-head"><h3>' +
+    esc(id) +
+    " <span>" +
+    esc(g.p.address || "") +
+    "</span></h3>" +
+    '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' +
+    esc(workNext(g.p, g.tasks, WORK.person)) +
+    "</p>" +
+    (personal.doing
+      ? '<p class="work-personal-label">Personal: marked in progress on this computer</p>'
+      : "") +
+    (personal.followup
+      ? '<p class="work-personal-label">Personal follow-up: ' +
+        esc(personal.followup) +
+        (personal.followup <= today ? " — due" : "") +
+        "</p>"
+      : "") +
+    g.handoffs
+      .map(function(h){
+        return (
+          '<p class="work-handoff"><strong>' +
+          esc(h.type) +
+          "</strong>: " +
+          esc(h.reason) +
+          " Next owner: " +
+          esc(h.owner) +
+          ". First observed: " +
+          esc(workFirstSeen(id, h.type)) +
+          "</p>"
+        );
+      })
+      .join("") +
+    "<details" +
+    (WORK.expanded.has(id) ? " open" : "") +
+    "><summary>Team reviews (" +
+    g.tasks.length +
+    ") and personal tracking</summary>" +
+    workTeamHtml(g.tasks) +
+    '<form class="work-personal" data-work-base="' +
+    esc(JSON.stringify(WORK.personal[id] || null)) +
+    '"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
+    '<label><input name="watch" type="checkbox"' +
+    (personal.watch ? " checked" : "") +
+    "> Watch this record</label> " +
+    '<label><input name="doing" type="checkbox"' +
+    (personal.doing ? " checked" : "") +
+    "> My work in progress</label>" +
+    '<label>Follow up <input name="followup" type="date" value="' +
+    esc(personal.followup || "") +
+    '"></label>' +
+    '<label>Personal note <textarea name="note" maxlength="' +
+    CONFIG.WORK.NOTE_LENGTH +
+    '">' +
+    esc(personal.note || "") +
+    "</textarea></label>" +
+    '<button type="submit">Save personal tracking</button> <button type="button" data-work-act="clear-personal">Clear this record’s personal tracking</button></form></details></article>'
+  );
 }
+// Team workload: open tasks per staff member and task type. Each count is a
+// button that drills into exactly those tasks (workDrillTask).
 function workWorkloadHtml(groups){
   var staff = Object.create(null);
-  groups.forEach(function(g){ g.tasks.forEach(function(t){
-    if (!workOpen(t)) return;
-    var name=t.rev || "Unassigned / not reported", key=JSON.stringify([name,t.taskType || t.label]);
-    if (!staff[key]) staff[key]={name:name,type:t.taskType || t.label,action:0,waiting:0,warnings:0,records:new Set(),oldest:null};
-    var row=staff[key];row.records.add(g.p.record_id);
-    if (workOwner(t)==="ours") {row.action++;if(taskColour(t)==="red" || taskColour(t)==="yellow") row.warnings++;}
-    else row.waiting++;
-    if(t.days!==null) row.oldest=row.oldest===null?t.days:Math.max(row.oldest,t.days);
-  }); });
-  return '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Land Use shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
-    Object.keys(staff).sort().map(function(key){var r=staff[key];return '<tr data-work-staff="' + esc(r.name) + '" data-work-type="' + esc(r.type) + '"><th scope="row">' + esc(r.name) + '</th><td>' + esc(r.type) + '</td><td>' + workCountButton(r.records.size,'all') + '</td><td>' + workCountButton(r.action,'action') + '</td><td>' + workCountButton(r.waiting,'waiting') + '</td><td>' + workCountButton(r.warnings,'warning') + '</td><td>' + (r.oldest===null?'Unknown':r.oldest) + '</td></tr>';}).join("") + '</tbody></table></div>';
+  groups.forEach(function(g){
+    g.tasks.forEach(function(t){
+      if (!workOpen(t)) return;
+      var name = t.rev || "Unassigned / not reported",
+        key = JSON.stringify([name, t.taskType || t.label]);
+      if (!staff[key])
+        staff[key] = {
+          name: name,
+          type: t.taskType || t.label,
+          action: 0,
+          waiting: 0,
+          warnings: 0,
+          records: new Set(),
+          oldest: null
+        };
+      var row = staff[key];
+      row.records.add(g.p.record_id);
+      if (workOwner(t) === "ours") {
+        row.action++;
+        if (taskColour(t) === "red" || taskColour(t) === "yellow") row.warnings++;
+      } else row.waiting++;
+      if (t.days !== null) row.oldest = row.oldest === null ? t.days : Math.max(row.oldest, t.days);
+    });
+  });
+  return (
+    '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Land Use shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
+    Object.keys(staff)
+      .sort()
+      .map(function(key){
+        var r = staff[key];
+        return (
+          '<tr data-work-staff="' +
+          esc(r.name) +
+          '" data-work-type="' +
+          esc(r.type) +
+          '"><th scope="row">' +
+          esc(r.name) +
+          "</th><td>" +
+          esc(r.type) +
+          "</td><td>" +
+          workCountButton(r.records.size, "all") +
+          "</td><td>" +
+          workCountButton(r.action, "action") +
+          "</td><td>" +
+          workCountButton(r.waiting, "waiting") +
+          "</td><td>" +
+          workCountButton(r.warnings, "warning") +
+          "</td><td>" +
+          (r.oldest === null ? "Unknown" : r.oldest) +
+          "</td></tr>"
+        );
+      })
+      .join("") +
+    "</tbody></table></div>"
+  );
 }
+// Keep unsaved personal edits in memory before the panel is redrawn.
 function workCaptureDrafts(){
   document.querySelectorAll("#workBody .work-personal").forEach(function(form){
-    var id=form.closest("[data-work-record]").getAttribute("data-work-record");
-    var value={watch:form.elements.watch.checked,doing:form.elements.doing.checked,followup:workDate(form.elements.followup.value),note:form.elements.note.value};
-    if(JSON.stringify(value)!==JSON.stringify(WORK.personal[id] || {watch:false,doing:false,followup:"",note:""})) WORK.drafts[id]=value;
+    var id = form.closest("[data-work-record]").getAttribute("data-work-record");
+    var value = {
+      watch: form.elements.watch.checked,
+      doing: form.elements.doing.checked,
+      followup: workDate(form.elements.followup.value),
+      note: form.elements.note.value
+    };
+    if (
+      JSON.stringify(value) !==
+      JSON.stringify(WORK.personal[id] || { watch: false, doing: false, followup: "", note: "" })
+    )
+      WORK.drafts[id] = value;
     else delete WORK.drafts[id];
   });
   document.querySelectorAll("#workBody [data-work-record] details").forEach(function(details){
-    var id=details.closest("[data-work-record]").getAttribute("data-work-record");
-    if(details.open) WORK.expanded.add(id);else WORK.expanded.delete(id);
+    var id = details.closest("[data-work-record]").getAttribute("data-work-record");
+    if (details.open) WORK.expanded.add(id);
+    else WORK.expanded.delete(id);
   });
 }
+// Redraw the panel and put keyboard focus back on the same control (or the
+// same record's control) if the redraw replaced it.
 function renderWorkCenter(){
-  var active=document.activeElement,within=active && active.closest("#workCenter");
-  var id=within && active.id,act=within && active.getAttribute("data-work-act"),ack=within && active.getAttribute("data-work-ack");
-  var card=within && active.closest("[data-work-record]"),record=card && card.getAttribute("data-work-record");
+  var active = document.activeElement,
+    within = active && active.closest("#workCenter");
+  var id = within && active.id,
+    act = within && active.getAttribute("data-work-act"),
+    ack = within && active.getAttribute("data-work-ack");
+  var card = within && active.closest("[data-work-record]"),
+    record = card && card.getAttribute("data-work-record");
   renderWorkCenterContent();
-  if(within && !active.isConnected && WORK.open){
-    var target=id && document.getElementById(id);
-    var scope=record?document.querySelector('#workBody [data-work-record="'+cssEscape(record)+'"]'):document.getElementById("workCenter");
-    if(!target && scope && act) target=scope.querySelector('[data-work-act="'+cssEscape(act)+'"]');
-    if(!target && scope && ack) target=scope.querySelector('[data-work-ack="'+cssEscape(ack)+'"]');
-    (target || document.getElementById("workTitle")).focus({preventScroll:true});
+  if (within && !active.isConnected && WORK.open) {
+    var target = id && document.getElementById(id);
+    var scope = record
+      ? document.querySelector('#workBody [data-work-record="' + cssEscape(record) + '"]')
+      : document.getElementById("workCenter");
+    if (!target && scope && act) target = scope.querySelector('[data-work-act="' + cssEscape(act) + '"]');
+    if (!target && scope && ack) target = scope.querySelector('[data-work-ack="' + cssEscape(ack) + '"]');
+    (target || document.getElementById("workTitle")).focus({ preventScroll: true });
   }
 }
+// The panel is drawn in steps: the name picker, the header (counts, tabs,
+// freshness), then ONE body - Data checks, Team workload, Changes, or a
+// work queue. Each step reads the same workGroups() snapshot.
 function renderWorkCenterContent(){
-  var panel=document.getElementById("workCenter"); if(!panel) return;
-  panel.classList.toggle("hidden",!WORK.open);
-  document.getElementById("workCenterBtn").setAttribute("aria-expanded",String(WORK.open));
+  var panel = document.getElementById("workCenter");
+  if (!panel) return;
+  panel.classList.toggle("hidden", !WORK.open);
+  document.getElementById("workCenterBtn").setAttribute("aria-expanded", String(WORK.open));
   if (!WORK.open) return;
   // Report refreshes must not replace a note while staff are typing.
   if (document.activeElement && document.activeElement.closest(".work-personal")) return;
   workCaptureDrafts();
-  var picker=document.getElementById("workPerson"), selected=WORK.person;
-  var names=new Set(); (STATE.permits || []).forEach(function(p){workTasks(p).forEach(function(t){if(t.rev) names.add(t.rev);});});
-  if(selected) names.add(selected);
-  picker.innerHTML='<option value="">Choose your name</option>'+Array.from(names).sort().map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join("");picker.value=selected;
-  var groups=workGroups(), search=collapse(WORK.search);
-  var matches=groups.filter(function(g){return (WORK.drill ? g.tasks.some(function(t){return workDrillTask(t,WORK.drill);}) : workMatches(g,WORK.bucket)) && (!search || collapse([g.p.record_id,g.p.address,g.p.description].concat(g.tasks.map(function(t){return t.label+" "+t.rev;})).join(" ")).indexOf(search)>=0);});
-  matches.sort(function(a,b){
-    var follow=(a.personal.followup || "9999").localeCompare(b.personal.followup || "9999");
-    if(follow) return follow;
-    var rank=function(g){return g.owned.reduce(function(n,t){return Math.max(n,taskColour(t)==="red"?2:taskColour(t)==="yellow"?1:0);},0);};
-    var age=function(g){return g.owned.reduce(function(n,t){return Math.max(n,t.days || 0);},0);};
-    return rank(b)-rank(a) || age(b)-age(a) || a.p.record_id.localeCompare(b.p.record_id);
-  });
-  var action=groups.reduce(function(n,g){return n+g.owned.length;},0), records=groups.filter(function(g){return g.owned.length;}).length;
-  document.getElementById("workSummary").textContent=selected ? action+" actionable tasks across "+records+" records for "+selected : "Choose your name for personal queues. Team workload and all reported work remain available.";
-  renderWorkNavigation();
-  document.getElementById("workStorage").textContent=WORK.storageError;
-  document.getElementById("workFreshness").textContent=Object.keys(REPORT_SOURCES).map(function(id){return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState((STATE.reports || {})[id],new Date())].word;}).join(" · ")+". "+workCoverage()+" "+landUseWindowNote()+" Missing data is not evidence of completion.";
-  document.getElementById("workBuckets").innerHTML=Object.keys(WORK_BUCKETS).filter(function(key){return key!=="changes" && key!=="team" && key!=="due";}).map(function(key){
-    var n=key==="changes"?WORK.events.filter(function(e){return !e.seen;}).length:key==="team"?null:groups.filter(function(g){return workMatches(g,key);}).length;
-    return '<button type="button" data-work-bucket="'+key+'" aria-pressed="'+(WORK.bucket===key)+'">'+esc(WORK_BUCKETS[key])+(n===null?'':' ('+n+(key==="quality"?' records':'')+')')+'</button>';
-  }).join("");
-  var body=document.getElementById("workBody");
-  if(WORK.bucket==="quality") {body.innerHTML=renderWorkQuality(groups,search);return;}
-  if(WORK.bucket==="team") {body.innerHTML=workWorkloadHtml(groups);return;}
-  if(WORK.bucket==="changes") {
-    var events=WORK.events.filter(function(e){return !search || collapse(e.record+" "+e.text).indexOf(search)>=0;}).slice().reverse();
-    body.innerHTML='<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent '+CONFIG.WORK.MAX_EVENTS+' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>'+events.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(e){return '<article class="work-record" data-work-record="'+esc(e.record)+'"><strong>'+esc(e.record)+'</strong>'+((STATE.byId && STATE.byId.has(e.record))?'<button type="button" data-work-act="details">Open record</button>':'<span> — Record not in loaded reports</span>')+ '<p>'+esc(e.text)+'</p><small>Observed '+esc(centralTimestamp(e.at))+'</small> '+(e.seen?'Acknowledged':'<button type="button" data-work-ack="'+esc(e.id)+'">Acknowledge</button>')+'</article>';}).join("")+(events.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more changes</button>':'')+(!events.length?'<p>No observed changes yet.</p>':'');return;
-  }
-  var personalIds=Object.keys(WORK.personal).filter(function(id){return !(STATE.byId && STATE.byId.has(id)) && (WORK.bucket==="watch" && WORK.personal[id].watch || (WORK.bucket==="followup" || WORK.bucket==="due" && WORK.personal[id].followup <= workDay(new Date())) && WORK.personal[id].followup) && (!search || collapse(id).indexOf(search)>=0);});
-  body.innerHTML='<p>'+matches.length+' loaded records in this queue.</p>'+workDrillLabel()+matches.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(g){if(WORK.drill) g=Object.assign({},g,{tasks:g.tasks.filter(function(t){return workDrillTask(t,WORK.drill);})});return WORK.layout === "table" ? workCompactRow(g) : workCardHtml(g);}).join("")+(matches.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more records</button>':'')+personalIds.map(function(id){return '<article class="work-record" data-work-record="'+esc(id)+'"><strong>'+esc(id)+'</strong><p>No longer reported / not in loaded data. Completion is not confirmed.</p><p>Personal follow-up: '+esc(WORK.personal[id].followup || "None")+'</p><p>'+esc(WORK.personal[id].note || "")+'</p><button type="button" data-work-act="clear-personal">Clear personal tracking</button></article>';}).join("")+(!matches.length&&!personalIds.length?'<p>No matching work in the loaded reports.</p>':'');
+  renderWorkPersonPicker();
+  var groups = workGroups(),
+    search = collapse(WORK.search);
+  renderWorkHeader(groups);
+  var body = document.getElementById("workBody");
+  if (WORK.bucket === "quality") body.innerHTML = renderWorkQuality(groups, search);
+  else if (WORK.bucket === "team") body.innerHTML = workWorkloadHtml(groups);
+  else if (WORK.bucket === "changes") body.innerHTML = workChangesHtml(search);
+  else body.innerHTML = workQueueHtml(workQueueMatches(groups, search), workUntrackedIds(search));
 }
+
+// Every reported reviewer, plus the chosen name even when today's reports no
+// longer list it (so a choice is never silently dropped).
+function renderWorkPersonPicker(){
+  var picker = document.getElementById("workPerson"),
+    selected = WORK.person;
+  var names = new Set();
+  (STATE.permits || []).forEach(function(p){
+    workTasks(p).forEach(function(t){
+      if (t.rev) names.add(t.rev);
+    });
+  });
+  if (selected) names.add(selected);
+  picker.innerHTML =
+    '<option value="">Choose your name</option>' +
+    Array.from(names)
+      .sort()
+      .map(function(n){
+        return '<option value="' + esc(n) + '">' + esc(n) + "</option>";
+      })
+      .join("");
+  picker.value = selected;
+}
+
+function renderWorkHeader(groups){
+  var selected = WORK.person;
+  var action = groups.reduce(function(n, g){
+      return n + g.owned.length;
+    }, 0),
+    records = groups.filter(function(g){
+      return g.owned.length;
+    }).length;
+  document.getElementById("workSummary").textContent = selected
+    ? action + " actionable tasks across " + records + " records for " + selected
+    : "Choose your name for personal queues. Team workload and all reported work remain available.";
+  renderWorkNavigation();
+  document.getElementById("workStorage").textContent = WORK.storageError;
+  // Coverage is stated every time: a missing or stale report is not evidence
+  // that its work is finished.
+  document.getElementById("workFreshness").textContent =
+    Object.keys(REPORT_SOURCES)
+      .map(function(id){
+        return (
+          REPORT_SOURCES[id].label +
+          ": " +
+          FRESHNESS[freshnessState((STATE.reports || {})[id], new Date())].word
+        );
+      })
+      .join(" · ") +
+    ". " +
+    workCoverage() +
+    " " +
+    landUseWindowNote() +
+    " Missing data is not evidence of completion.";
+  // Changes, Team and Follow-ups due have their own tabs/buttons; the rest
+  // are personal queue buttons with live counts.
+  document.getElementById("workBuckets").innerHTML = Object.keys(WORK_BUCKETS)
+    .filter(function(key){
+      return key !== "changes" && key !== "team" && key !== "due";
+    })
+    .map(function(key){
+      var n = groups.filter(function(g){
+        return workMatches(g, key);
+      }).length;
+      return (
+        '<button type="button" data-work-bucket="' +
+        key +
+        '" aria-pressed="' +
+        (WORK.bucket === key) +
+        '">' +
+        esc(WORK_BUCKETS[key]) +
+        " (" +
+        n +
+        (key === "quality" ? " records" : "") +
+        ")" +
+        "</button>"
+      );
+    })
+    .join("");
+}
+
+// Records in the selected queue (or workload drill-down) that match the
+// panel's search, most pressing first: earliest personal follow-up, then the
+// worst age colour of the person's own tasks, then the oldest, then number.
+function workQueueMatches(groups, search){
+  var matches = groups.filter(function(g){
+    var inQueue = WORK.drill
+      ? g.tasks.some(function(t){
+          return workDrillTask(t, WORK.drill);
+        })
+      : workMatches(g, WORK.bucket);
+    if (!inQueue) return false;
+    if (!search) return true;
+    var text = [g.p.record_id, g.p.address, g.p.description].concat(
+      g.tasks.map(function(t){
+        return t.label + " " + t.rev;
+      })
+    );
+    return collapse(text.join(" ")).indexOf(search) >= 0;
+  });
+  // Rank and age are computed once per record, not once per comparison.
+  var keys = new Map();
+  matches.forEach(function(g){
+    keys.set(g, {
+      rank: g.owned.reduce(function(n, t){
+        var colour = taskColour(t);
+        return Math.max(n, colour === "red" ? 2 : colour === "yellow" ? 1 : 0);
+      }, 0),
+      age: g.owned.reduce(function(n, t){
+        return Math.max(n, t.days || 0);
+      }, 0)
+    });
+  });
+  return matches.sort(function(a, b){
+    var follow = (a.personal.followup || "9999").localeCompare(b.personal.followup || "9999");
+    if (follow) return follow;
+    var ka = keys.get(a),
+      kb = keys.get(b);
+    return kb.rank - ka.rank || kb.age - ka.age || a.p.record_id.localeCompare(b.p.record_id);
+  });
+}
+
+// Personally tracked records that no loaded report contains any more. They
+// stay visible in the queues that track them (watch, follow-ups) so a record
+// leaving the report is never mistaken for finished work.
+function workUntrackedIds(search){
+  var today = workDay(new Date());
+  return Object.keys(WORK.personal).filter(function(id){
+    var mine = WORK.personal[id];
+    if (STATE.byId && STATE.byId.has(id)) return false; // shown with its report row
+    if (search && collapse(id).indexOf(search) < 0) return false;
+    if (WORK.bucket === "watch") return mine.watch;
+    if (WORK.bucket === "followup") return !!mine.followup;
+    if (WORK.bucket === "due") return !!mine.followup && mine.followup <= today;
+    return false;
+  });
+}
+
+function workChangesHtml(search){
+  var events = WORK.events
+    .filter(function(e){
+      return !search || collapse(e.record + " " + e.text).indexOf(search) >= 0;
+    })
+    .slice()
+    .reverse();
+  var shown = WORK.page * CONFIG.WORK.PAGE_SIZE;
+  return (
+    "<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent " +
+    CONFIG.WORK.MAX_EVENTS +
+    ' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
+    events.slice(0, shown).map(workChangeHtml).join("") +
+    (events.length > shown ? '<button type="button" data-work-act="more">Show more changes</button>' : "") +
+    (!events.length ? "<p>No observed changes yet.</p>" : "")
+  );
+}
+
+function workChangeHtml(e){
+  return (
+    '<article class="work-record" data-work-record="' +
+    esc(e.record) +
+    '"><strong>' +
+    esc(e.record) +
+    "</strong>" +
+    (STATE.byId && STATE.byId.has(e.record)
+      ? '<button type="button" data-work-act="details">Open record</button>'
+      : "<span> — Record not in loaded reports</span>") +
+    "<p>" +
+    esc(e.text) +
+    "</p><small>Observed " +
+    esc(centralTimestamp(e.at)) +
+    "</small> " +
+    (e.seen ? "Acknowledged" : '<button type="button" data-work-ack="' + esc(e.id) + '">Acknowledge</button>') +
+    "</article>"
+  );
+}
+
+function workQueueHtml(matches, untrackedIds){
+  var shown = WORK.page * CONFIG.WORK.PAGE_SIZE;
+  return (
+    "<p>" +
+    matches.length +
+    " loaded records in this queue.</p>" +
+    workDrillLabel() +
+    matches
+      .slice(0, shown)
+      .map(function(g){
+        // A drill-down shows only the tasks it counted, not the whole record.
+        if (WORK.drill)
+          g = Object.assign({}, g, {
+            tasks: g.tasks.filter(function(t){
+              return workDrillTask(t, WORK.drill);
+            })
+          });
+        return WORK.layout === "table" ? workCompactRow(g) : workCardHtml(g);
+      })
+      .join("") +
+    (matches.length > shown ? '<button type="button" data-work-act="more">Show more records</button>' : "") +
+    untrackedIds.map(workUntrackedHtml).join("") +
+    (!matches.length && !untrackedIds.length ? "<p>No matching work in the loaded reports.</p>" : "")
+  );
+}
+
+function workUntrackedHtml(id){
+  return (
+    '<article class="work-record" data-work-record="' +
+    esc(id) +
+    '"><strong>' +
+    esc(id) +
+    "</strong><p>No longer reported / not in loaded data. Completion is not confirmed.</p><p>Personal follow-up: " +
+    esc(WORK.personal[id].followup || "None") +
+    "</p><p>" +
+    esc(WORK.personal[id].note || "") +
+    '</p><button type="button" data-work-act="clear-personal">Clear personal tracking</button></article>'
+  );
+}
+// One-time event wiring; handlers are delegated so redraws need no rewiring.
 function wireWorkCenter(){
   workLoad();
   wireWorkTools();
-  document.getElementById("workCenter").addEventListener("change",function(ev){
-    if(ev.target.id!=="workQualityType") return;
-    WORK.qualityType=ev.target.value;WORK.page=1;renderWorkCenter();document.getElementById("workQualityType").focus();
+  document.getElementById("workCenter").addEventListener("change", function(ev){
+    if (ev.target.id !== "workQualityType") return;
+    WORK.qualityType = ev.target.value;
+    WORK.page = 1;
+    renderWorkCenter();
+    document.getElementById("workQualityType").focus();
   });
-  document.getElementById("workCenterBtn").addEventListener("click",function(){WORK.open=!WORK.open;workPersist();renderWorkCenter();if(WORK.open) document.getElementById("workTitle").focus();});
-  document.getElementById("workPerson").addEventListener("change",function(){WORK.person=this.value;WORK.page=1;workPersist();renderWorkCenter();});
-  document.getElementById("workSearch").addEventListener("input",function(){WORK.search=this.value;WORK.page=1;renderWorkCenter();});
-  document.getElementById("workCenter").addEventListener("click",function(ev){
-    var btn=ev.target.closest("button");if(!btn) return;
-    var bucket=btn.getAttribute("data-work-bucket"), act=btn.getAttribute("data-work-act"), ack=btn.getAttribute("data-work-ack"), card=btn.closest("[data-work-record]");
-    if(bucket){WORK.drill=null;WORK.bucket=bucket;WORK.page=1;renderWorkCenter();document.querySelector('[data-work-bucket="'+bucket+'"]').focus();return;}
-    if(btn.hasAttribute("data-work-count")){
-      var row=btn.closest("[data-work-staff]");
-      WORK.drill={staff:row.getAttribute("data-work-staff"),type:row.getAttribute("data-work-type"),kind:btn.getAttribute("data-work-count")};
-      WORK.bucket="all";WORK.search="";document.getElementById("workSearch").value="";WORK.page=1;renderWorkCenter();document.getElementById("workTitle").focus();return;
-    }
-    if(act==="clear-drill"){WORK.drill=null;renderWorkCenter();return;}
-    if(act==="copy-summary" && card){var record=STATE.byId && STATE.byId.get(card.getAttribute("data-work-record"));
-      if(record) copyText(workCoordinationSummary(record),function(ok){document.getElementById("workMessage").textContent=ok?"Coordination summary copied; personal notes excluded.":"Copy failed. Try again using your browser’s clipboard permission.";});return;
-    }
-    if(ack){WORK.events.forEach(function(e){if(e.id===ack) e.seen=true;});workPersist();renderWorkCenter();return;}
-    if(act==="details" && card) {openDrawer(card.getAttribute("data-work-record"),btn);return;}
-    if(act==="clear-personal" && card) {var cleared=card.getAttribute("data-work-record");var f=card.querySelector(".work-personal");WORK_EDIT_BASE[cleared]=f?JSON.parse(f.getAttribute("data-work-base") || "null"):(WORK_BASE.personal[cleared] || null);delete WORK.personal[cleared];delete WORK.drafts[cleared];card.remove();workPersist().then(function(ok){document.getElementById("workMessage").textContent=ok?"Personal tracking cleared.":"Clear was not saved. Reload saved tracking to review the current record.";});renderWorkCenter();}
-    if(act==="ack-all"){WORK.events.forEach(function(e){e.seen=true;});workPersist();renderWorkCenter();}
-    if(act==="more"){WORK.page++;renderWorkCenter();}
+  document.getElementById("workCenterBtn").addEventListener("click", function(){
+    WORK.open = !WORK.open;
+    workPersist();
+    renderWorkCenter();
+    if (WORK.open) document.getElementById("workTitle").focus();
   });
-  document.getElementById("workCenter").addEventListener("submit",function(ev){
-    if(!ev.target.classList.contains("work-personal")) return;ev.preventDefault();
-    var form=ev.target,id=form.closest("[data-work-record]").getAttribute("data-work-record");
-    if(!Object.prototype.hasOwnProperty.call(WORK.personal,id) && Object.keys(WORK.personal).length>=CONFIG.WORK.MAX_PERSONAL){WORK.storageError="Personal tracking capacity reached. Clear an old record first.";renderWorkCenter();return;}
-    WORK_EDIT_BASE[id]=JSON.parse(form.getAttribute("data-work-base") || "null");
-    WORK.personal[id]={watch:form.elements.watch.checked,doing:form.elements.doing.checked,followup:workDate(form.elements.followup.value),note:form.elements.note.value.slice(0,CONFIG.WORK.NOTE_LENGTH)};
+  document.getElementById("workPerson").addEventListener("change", function(){
+    WORK.person = this.value;
+    WORK.page = 1;
+    workPersist();
+    renderWorkCenter();
+  });
+  document.getElementById("workSearch").addEventListener("input", function(){
+    WORK.search = this.value;
+    WORK.page = 1;
+    renderWorkCenter();
+  });
+  document.getElementById("workCenter").addEventListener("click", function(ev){
+    var btn = ev.target.closest("button");
+    if (!btn) return;
+    var bucket = btn.getAttribute("data-work-bucket"),
+      act = btn.getAttribute("data-work-act"),
+      ack = btn.getAttribute("data-work-ack"),
+      card = btn.closest("[data-work-record]");
+    if (bucket) {
+      WORK.drill = null;
+      WORK.bucket = bucket;
+      WORK.page = 1;
+      renderWorkCenter();
+      document.querySelector('[data-work-bucket="' + bucket + '"]').focus();
+      return;
+    }
+    if (btn.hasAttribute("data-work-count")) {
+      var row = btn.closest("[data-work-staff]");
+      WORK.drill = {
+        staff: row.getAttribute("data-work-staff"),
+        type: row.getAttribute("data-work-type"),
+        kind: btn.getAttribute("data-work-count")
+      };
+      WORK.bucket = "all";
+      WORK.search = "";
+      document.getElementById("workSearch").value = "";
+      WORK.page = 1;
+      renderWorkCenter();
+      document.getElementById("workTitle").focus();
+      return;
+    }
+    if (act === "clear-drill") {
+      WORK.drill = null;
+      renderWorkCenter();
+      return;
+    }
+    if (act === "copy-summary" && card) {
+      var record = STATE.byId && STATE.byId.get(card.getAttribute("data-work-record"));
+      if (record)
+        copyText(workCoordinationSummary(record), function(ok){
+          document.getElementById("workMessage").textContent = ok
+            ? "Coordination summary copied; personal notes excluded."
+            : "Copy failed. Try again using your browser’s clipboard permission.";
+        });
+      return;
+    }
+    if (ack) {
+      WORK.events.forEach(function(e){
+        if (e.id === ack) e.seen = true;
+      });
+      workPersist();
+      renderWorkCenter();
+      return;
+    }
+    if (act === "details" && card) {
+      openDrawer(card.getAttribute("data-work-record"), btn);
+      return;
+    }
+    if (act === "clear-personal" && card) {
+      var cleared = card.getAttribute("data-work-record");
+      var f = card.querySelector(".work-personal");
+      WORK_EDIT_BASE[cleared] = f
+        ? JSON.parse(f.getAttribute("data-work-base") || "null")
+        : WORK_BASE.personal[cleared] || null;
+      delete WORK.personal[cleared];
+      delete WORK.drafts[cleared];
+      card.remove();
+      workPersist().then(function(ok){
+        document.getElementById("workMessage").textContent = ok
+          ? "Personal tracking cleared."
+          : "Clear was not saved. Reload saved tracking to review the current record.";
+      });
+      renderWorkCenter();
+    }
+    if (act === "ack-all") {
+      WORK.events.forEach(function(e){
+        e.seen = true;
+      });
+      workPersist();
+      renderWorkCenter();
+    }
+    if (act === "more") {
+      WORK.page++;
+      renderWorkCenter();
+    }
+  });
+  document.getElementById("workCenter").addEventListener("submit", function(ev){
+    if (!ev.target.classList.contains("work-personal")) return;
+    ev.preventDefault();
+    var form = ev.target,
+      id = form.closest("[data-work-record]").getAttribute("data-work-record");
+    if (
+      !Object.prototype.hasOwnProperty.call(WORK.personal, id) &&
+      Object.keys(WORK.personal).length >= CONFIG.WORK.MAX_PERSONAL
+    ) {
+      WORK.storageError = "Personal tracking capacity reached. Clear an old record first.";
+      renderWorkCenter();
+      return;
+    }
+    WORK_EDIT_BASE[id] = JSON.parse(form.getAttribute("data-work-base") || "null");
+    WORK.personal[id] = {
+      watch: form.elements.watch.checked,
+      doing: form.elements.doing.checked,
+      followup: workDate(form.elements.followup.value),
+      note: form.elements.note.value.slice(0, CONFIG.WORK.NOTE_LENGTH)
+    };
     delete WORK.drafts[id];
-    document.getElementById("workMessage").textContent="Saving personal tracking…";
+    document.getElementById("workMessage").textContent = "Saving personal tracking…";
     workPersist().then(function(ok){
-      if(ok && form.isConnected) form.setAttribute("data-work-base",JSON.stringify(WORK.personal[id] || null));
-      document.getElementById("workMessage").textContent=ok?"Personal tracking saved for "+id:"Personal tracking could not be saved. Review the storage warning.";
+      if (ok && form.isConnected)
+        form.setAttribute("data-work-base", JSON.stringify(WORK.personal[id] || null));
+      document.getElementById("workMessage").textContent = ok
+        ? "Personal tracking saved for " + id
+        : "Personal tracking could not be saved. Review the storage warning.";
     });
     // Keep the form and its focus in place after saving.
-    document.getElementById("workStorage").textContent=WORK.storageError;
+    document.getElementById("workStorage").textContent = WORK.storageError;
   });
   renderWorkCenter();
 }
@@ -4770,181 +5666,620 @@ function wireWorkCenter(){
 // report snapshots, observation history, drafts and shared workflow state.
 var WORK_IMPORT = null;
 var WORK_IMPORT_SEQUENCE = 0;
+// A workload table count that opens the matching tasks.
 function workCountButton(n, kind){
-  return '<button type="button" data-work-count="'+kind+'" aria-label="Show '+n+' '+(kind==="all"?"records":kind+" tasks")+'">'+n+'</button>';
+  return (
+    '<button type="button" data-work-count="' +
+    kind +
+    '" aria-label="Show ' +
+    n +
+    " " +
+    (kind === "all" ? "records" : kind + " tasks") +
+    '">' +
+    n +
+    "</button>"
+  );
 }
-function workDrillTask(t,d){
-  if(!workOpen(t) || (t.rev || "Unassigned / not reported")!==d.staff || (t.taskType || t.label)!==d.type) return false;
-  if(d.kind==="action") return workOwner(t)==="ours";
-  if(d.kind==="waiting") return workOwner(t)!=="ours";
-  if(d.kind==="warning") return workOwner(t)==="ours" && (taskColour(t)==="red" || taskColour(t)==="yellow");
+// Is this task one of those a workload count (d) refers to?
+function workDrillTask(t, d){
+  if (
+    !workOpen(t) ||
+    (t.rev || "Unassigned / not reported") !== d.staff ||
+    (t.taskType || t.label) !== d.type
+  )
+    return false;
+  if (d.kind === "action") return workOwner(t) === "ours";
+  if (d.kind === "waiting") return workOwner(t) !== "ours";
+  if (d.kind === "warning")
+    return workOwner(t) === "ours" && (taskColour(t) === "red" || taskColour(t) === "yellow");
   return true;
 }
+// The note above a drilled-down list, with a way back out.
 function workDrillLabel(){
-  if(!WORK.drill) return "";
-  return '<p>Workload drill-down: '+esc(WORK.drill.staff)+' · '+esc(WORK.drill.type)+' · '+esc(WORK.drill.kind)+' tasks. Only matching tasks are shown below. <button type="button" data-work-act="clear-drill">Clear workload drill-down</button></p>';
+  if (!WORK.drill) return "";
+  return (
+    "<p>Workload drill-down: " +
+    esc(WORK.drill.staff) +
+    " · " +
+    esc(WORK.drill.type) +
+    " · " +
+    esc(WORK.drill.kind) +
+    ' tasks. Only matching tasks are shown below. <button type="button" data-work-act="clear-drill">Clear workload drill-down</button></p>'
+  );
 }
+// The "table" layout: one line per record instead of a card.
 function workCompactRow(g){
-  var tasks=WORK.drill?g.tasks.filter(function(t){return workDrillTask(t,WORK.drill);}):g.tasks;
-  return '<article class="work-record work-compact" data-work-record="'+esc(g.p.record_id)+'"><div><h3>'+esc(g.p.record_id)+'</h3><p>'+esc(g.p.address || "No address reported")+'</p></div><div><p>'+esc(workNext(g.p,tasks,WORK.person))+'</p><p>'+esc(tasks.map(function(t){return t.label+": "+(t.rev || "Unassigned / not reported")+" — "+(t.status || "Not reported");}).join("; "))+'</p></div><div><button type="button" data-work-act="details">Open record</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>';
+  var tasks = WORK.drill
+    ? g.tasks.filter(function(t){
+        return workDrillTask(t, WORK.drill);
+      })
+    : g.tasks;
+  return (
+    '<article class="work-record work-compact" data-work-record="' +
+    esc(g.p.record_id) +
+    '"><div><h3>' +
+    esc(g.p.record_id) +
+    "</h3><p>" +
+    esc(g.p.address || "No address reported") +
+    "</p></div><div><p>" +
+    esc(workNext(g.p, tasks, WORK.person)) +
+    "</p><p>" +
+    esc(
+      tasks
+        .map(function(t){
+          return (
+            t.label + ": " + (t.rev || "Unassigned / not reported") + " — " + (t.status || "Not reported")
+          );
+        })
+        .join("; ")
+    ) +
+    '</p></div><div><button type="button" data-work-act="details">Open record</button> <button type="button" data-work-act="copy-summary">Copy coordination summary</button></div></article>'
+  );
 }
+// Counts only cover what is loaded; say so when any report is not current.
 function workCoverage(){
-  var incomplete=Object.keys(REPORT_SOURCES).some(function(id){return freshnessState((STATE.reports || {})[id],new Date())!=="current";});
-  return incomplete?"Combined workload is incomplete or may be out of date. Counts cover only loaded report copies.":"Counts cover the currently loaded reports, not necessarily all agency work.";
-}
-function renderWorkNavigation(){
-  var tab=WORK.bucket==="changes"?"Changes":WORK.bucket==="team"?"Team":"Personal";
-  document.querySelectorAll('#workTabs [role="tab"]').forEach(function(b){var on=b.id==="workTab"+tab;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;});
-  document.getElementById("workTabChanges").textContent="Changes ("+WORK.events.filter(function(e){return !e.seen;}).length+")";
-  document.getElementById("workPanel").setAttribute("aria-labelledby","workTab"+tab);
-  document.getElementById("workBuckets").classList.toggle("hidden",tab!=="Personal");
-  document.getElementById("workLayout").value=WORK.layout;
-  var due=Object.keys(WORK.personal).filter(function(id){return workDate(WORK.personal[id].followup) && WORK.personal[id].followup<=workDay(new Date());}).length;
-  document.getElementById("workDue").innerHTML='<button type="button" data-work-bucket="due">'+due+' personal follow-ups due through today</button> — includes tracked records outside loaded reports.';
-  document.getElementById("workFreshness").setAttribute("data-incomplete",String(workCoverage().indexOf("incomplete")>=0));
-}
-function workCoordinationSummary(p){
-  var tasks=workTasks(p);
-  return ["Record: "+p.record_id,"Address: "+(p.address || "Not reported"),"Coordination summary from loaded reports; verify current workflow.",workCoverage(),landUseWindowNote()]
-    .concat(Object.keys(REPORT_SOURCES).map(function(id){var m=(STATE.reports || {})[id];return REPORT_SOURCES[id].label+": "+FRESHNESS[freshnessState(m,new Date())].word+(m&&m.at?"; loaded "+centralTimestamp(m.at):"");}))
-    .concat(tasks.map(function(t){return t.label+" | Staff / reported reviewer: "+(t.rev || "Not reported")+" | "+(t.status || "Status not reported")+" | "+(workOpen(t)?"Open":"Completed / not open");}))
-    .concat(workHandoffs(p,tasks).map(function(h){return "Handoff: "+h.type+" — "+h.reason+" Next owner: "+h.owner;}))
-    .concat(["Other open reviews may run in parallel; they are not necessarily blockers."]).join("\n");
-}
-function workBackup(){
-  return {format:"permit-dashboard-personal",version:1,exportedAt:new Date().toISOString(),person:WORK.person,personal:WORK.personal};
-}
-function validateWorkBackup(value){
-  if(!value || value.format!=="permit-dashboard-personal" || value.version!==1 || !value.personal || typeof value.personal!=="object" || Array.isArray(value.personal)) throw new Error("Choose a version 1 personal tracking backup exported by this dashboard.");
-  var ids=Object.keys(value.personal), personal=Object.create(null);
-  if(ids.length>CONFIG.WORK.MAX_PERSONAL) throw new Error("Backup exceeds the personal record limit.");
-  ids.forEach(function(id){
-    var p=value.personal[id];
-    if(!id || id.length>200 || !p || typeof p!=="object" || Array.isArray(p) || typeof p.watch!=="boolean" || typeof p.doing!=="boolean" || typeof p.note!=="string" || p.note.length>CONFIG.WORK.NOTE_LENGTH || typeof p.followup!=="string" || (p.followup && !workDate(p.followup))) throw new Error("Backup contains invalid personal tracking. No records were restored.");
-    personal[id]={watch:p.watch,doing:p.doing,note:p.note,followup:p.followup};
+  var incomplete = Object.keys(REPORT_SOURCES).some(function(id){
+    return freshnessState((STATE.reports || {})[id], new Date()) !== "current";
   });
-  return {person:typeof value.person==="string"?value.person.slice(0,150):"",personal:personal};
+  return incomplete
+    ? "Combined workload is incomplete or may be out of date. Counts cover only loaded report copies."
+    : "Counts cover the currently loaded reports, not necessarily all agency work.";
 }
-function mergeWorkBackup(current,incoming,replace){
-  var merged=Object.create(null);
-  Object.keys(current).forEach(function(id){merged[id]=current[id];});
-  Object.keys(incoming).forEach(function(id){if(replace || !Object.prototype.hasOwnProperty.call(merged,id)) merged[id]=incoming[id];});
-  if(Object.keys(merged).length>CONFIG.WORK.MAX_PERSONAL) throw new Error("Combined tracking exceeds the personal record limit. No records were restored.");
+// Tabs (Personal / Changes / Team), the layout choice and the due count.
+function renderWorkNavigation(){
+  var tab = WORK.bucket === "changes" ? "Changes" : WORK.bucket === "team" ? "Team" : "Personal";
+  document.querySelectorAll('#workTabs [role="tab"]').forEach(function(b){
+    var on = b.id === "workTab" + tab;
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  document.getElementById("workTabChanges").textContent =
+    "Changes (" +
+    WORK.events.filter(function(e){
+      return !e.seen;
+    }).length +
+    ")";
+  document.getElementById("workPanel").setAttribute("aria-labelledby", "workTab" + tab);
+  document.getElementById("workBuckets").classList.toggle("hidden", tab !== "Personal");
+  document.getElementById("workLayout").value = WORK.layout;
+  var due = Object.keys(WORK.personal).filter(function(id){
+    return workDate(WORK.personal[id].followup) && WORK.personal[id].followup <= workDay(new Date());
+  }).length;
+  document.getElementById("workDue").innerHTML =
+    '<button type="button" data-work-bucket="due">' +
+    due +
+    " personal follow-ups due through today</button> — includes tracked records outside loaded reports.";
+  document
+    .getElementById("workFreshness")
+    .setAttribute("data-incomplete", String(workCoverage().indexOf("incomplete") >= 0));
+}
+// Plain text for pasting into an email or Teams. Private notes are never
+// included; report freshness is.
+function workCoordinationSummary(p){
+  var tasks = workTasks(p);
+  return [
+    "Record: " + p.record_id,
+    "Address: " + (p.address || "Not reported"),
+    "Coordination summary from loaded reports; verify current workflow.",
+    workCoverage(),
+    landUseWindowNote()
+  ]
+    .concat(
+      Object.keys(REPORT_SOURCES).map(function(id){
+        var m = (STATE.reports || {})[id];
+        return (
+          REPORT_SOURCES[id].label +
+          ": " +
+          FRESHNESS[freshnessState(m, new Date())].word +
+          (m && m.at ? "; loaded " + centralTimestamp(m.at) : "")
+        );
+      })
+    )
+    .concat(
+      tasks.map(function(t){
+        return (
+          t.label +
+          " | Staff / reported reviewer: " +
+          (t.rev || "Not reported") +
+          " | " +
+          (t.status || "Status not reported") +
+          " | " +
+          (workOpen(t) ? "Open" : "Completed / not open")
+        );
+      })
+    )
+    .concat(
+      workHandoffs(p, tasks).map(function(h){
+        return "Handoff: " + h.type + " — " + h.reason + " Next owner: " + h.owner;
+      })
+    )
+    .concat(["Other open reviews may run in parallel; they are not necessarily blockers."])
+    .join("\n");
+}
+// The exported personal backup (format/version checked on restore).
+function workBackup(){
+  return {
+    format: "permit-dashboard-personal",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    person: WORK.person,
+    personal: WORK.personal
+  };
+}
+// All-or-nothing: one bad entry rejects the whole file, with a reason.
+function validateWorkBackup(value){
+  if (
+    !value ||
+    value.format !== "permit-dashboard-personal" ||
+    value.version !== 1 ||
+    !value.personal ||
+    typeof value.personal !== "object" ||
+    Array.isArray(value.personal)
+  )
+    throw new Error("Choose a version 1 personal tracking backup exported by this dashboard.");
+  var ids = Object.keys(value.personal),
+    personal = Object.create(null);
+  if (ids.length > CONFIG.WORK.MAX_PERSONAL) throw new Error("Backup exceeds the personal record limit.");
+  ids.forEach(function(id){
+    var p = value.personal[id];
+    if (
+      !id ||
+      id.length > 200 ||
+      !p ||
+      typeof p !== "object" ||
+      Array.isArray(p) ||
+      typeof p.watch !== "boolean" ||
+      typeof p.doing !== "boolean" ||
+      typeof p.note !== "string" ||
+      p.note.length > CONFIG.WORK.NOTE_LENGTH ||
+      typeof p.followup !== "string" ||
+      (p.followup && !workDate(p.followup))
+    )
+      throw new Error("Backup contains invalid personal tracking. No records were restored.");
+    personal[id] = { watch: p.watch, doing: p.doing, note: p.note, followup: p.followup };
+  });
+  return { person: typeof value.person === "string" ? value.person.slice(0, 150) : "", personal: personal };
+}
+// Existing tracking wins unless the user explicitly chose replacement.
+function mergeWorkBackup(current, incoming, replace){
+  var merged = Object.create(null);
+  Object.keys(current).forEach(function(id){
+    merged[id] = current[id];
+  });
+  Object.keys(incoming).forEach(function(id){
+    if (replace || !Object.prototype.hasOwnProperty.call(merged, id)) merged[id] = incoming[id];
+  });
+  if (Object.keys(merged).length > CONFIG.WORK.MAX_PERSONAL)
+    throw new Error("Combined tracking exceeds the personal record limit. No records were restored.");
   return merged;
 }
+// Tab keyboard navigation, layout, backup export and the reviewed import.
 function wireWorkTools(){
-  window.addEventListener("storage",function(ev){
-    if(ev.key===WORK_KEY && ev.oldValue!==ev.newValue) document.getElementById("workMessage").textContent="Tracking changed in another window. Reload saved tracking to review it; your in-window draft is retained.";
+  window.addEventListener("storage", function(ev){
+    if (ev.key === WORK_KEY && ev.oldValue !== ev.newValue)
+      document.getElementById("workMessage").textContent =
+        "Tracking changed in another window. Reload saved tracking to review it; your in-window draft is retained.";
   });
-  document.getElementById("workReload").addEventListener("click",workReloadSaved);
-  document.getElementById("workTabs").addEventListener("keydown",function(ev){
-    var tabs=Array.from(this.querySelectorAll('[role="tab"]')),i=tabs.indexOf(ev.target);
-    if(i<0 || ["ArrowLeft","ArrowRight","Home","End"].indexOf(ev.key)<0) return;
-    ev.preventDefault();i=ev.key==="Home"?0:ev.key==="End"?tabs.length-1:(i+(ev.key==="ArrowRight"?1:tabs.length-1))%tabs.length;tabs[i].click();tabs[i].focus();
+  document.getElementById("workReload").addEventListener("click", workReloadSaved);
+  document.getElementById("workTabs").addEventListener("keydown", function(ev){
+    var tabs = Array.from(this.querySelectorAll('[role="tab"]')),
+      i = tabs.indexOf(ev.target);
+    if (i < 0 || ["ArrowLeft", "ArrowRight", "Home", "End"].indexOf(ev.key) < 0) return;
+    ev.preventDefault();
+    i =
+      ev.key === "Home"
+        ? 0
+        : ev.key === "End"
+          ? tabs.length - 1
+          : (i + (ev.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+    tabs[i].click();
+    tabs[i].focus();
   });
-  document.getElementById("workLayout").addEventListener("change",function(){WORK.layout=this.value;workPersist();renderWorkCenter();});
-  document.getElementById("workExport").addEventListener("click",function(){
-    var blob=new Blob([JSON.stringify(workBackup(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-    a.href=url;a.download="permit-personal-"+workDay(new Date())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
-    document.getElementById("workMessage").textContent="Backup downloaded. It contains saved personal notes; store it in an approved location. Unsaved drafts and report history are excluded.";
+  document.getElementById("workLayout").addEventListener("change", function(){
+    WORK.layout = this.value;
+    workPersist();
+    renderWorkCenter();
   });
-  document.getElementById("workImport").addEventListener("change",function(){
-    var input=this,file=input.files[0],sequence=++WORK_IMPORT_SEQUENCE;WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");
-    if(!file) return;
-    if(file.size>CONFIG.WORK.BACKUP_BYTES){document.getElementById("workMessage").textContent="Backup is too large. No tracking changed.";input.value="";return;}
-    file.text().then(function(text){
-      if(sequence!==WORK_IMPORT_SEQUENCE) return;
-      var parsed;
-      try {parsed=JSON.parse(text);}catch(ignored){throw new Error("Invalid backup JSON. No personal tracking changed.");}
-      WORK_IMPORT=validateWorkBackup(parsed);
-      var ids=Object.keys(WORK_IMPORT.personal),conflicts=ids.filter(function(id){return Object.prototype.hasOwnProperty.call(WORK.personal,id);}).length;
-      document.getElementById("workImportSummary").textContent="Review restore: "+ids.length+" records, including "+conflicts+" conflicts. Existing tracking is kept unless you select replacement. Report data, history, and acknowledgments will not change.";
-      document.getElementById("workImportReplace").checked=false;document.getElementById("workImportPreview").classList.remove("hidden");
-    }).catch(function(err){if(sequence!==WORK_IMPORT_SEQUENCE) return;WORK_IMPORT=null;document.getElementById("workMessage").textContent="Invalid backup: "+err.message;}).finally(function(){if(sequence===WORK_IMPORT_SEQUENCE) input.value="";});
+  document.getElementById("workExport").addEventListener("click", function(){
+    var blob = new Blob([JSON.stringify(workBackup(), null, 2)], { type: "application/json" }),
+      url = URL.createObjectURL(blob),
+      a = document.createElement("a");
+    a.href = url;
+    a.download = "permit-personal-" + workDay(new Date()) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){
+      URL.revokeObjectURL(url);
+    }, 1000);
+    document.getElementById("workMessage").textContent =
+      "Backup downloaded. It contains saved personal notes; store it in an approved location. Unsaved drafts and report history are excluded.";
   });
-  document.getElementById("workImportCancel").addEventListener("click",function(){WORK_IMPORT_SEQUENCE++;WORK_IMPORT=null;document.getElementById("workImport").value="";document.getElementById("workImportPreview").classList.add("hidden");});
-  document.getElementById("workImportApply").addEventListener("click",function(){
-    if(!WORK_IMPORT) return;
+  document.getElementById("workImport").addEventListener("change", function(){
+    var input = this,
+      file = input.files[0],
+      sequence = ++WORK_IMPORT_SEQUENCE;
+    WORK_IMPORT = null;
+    document.getElementById("workImportPreview").classList.add("hidden");
+    if (!file) return;
+    if (file.size > CONFIG.WORK.BACKUP_BYTES) {
+      document.getElementById("workMessage").textContent = "Backup is too large. No tracking changed.";
+      input.value = "";
+      return;
+    }
+    file
+      .text()
+      .then(function(text){
+        if (sequence !== WORK_IMPORT_SEQUENCE) return;
+        var parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (ignored) {
+          throw new Error("Invalid backup JSON. No personal tracking changed.");
+        }
+        WORK_IMPORT = validateWorkBackup(parsed);
+        var ids = Object.keys(WORK_IMPORT.personal),
+          conflicts = ids.filter(function(id){
+            return Object.prototype.hasOwnProperty.call(WORK.personal, id);
+          }).length;
+        document.getElementById("workImportSummary").textContent =
+          "Review restore: " +
+          ids.length +
+          " records, including " +
+          conflicts +
+          " conflicts. Existing tracking is kept unless you select replacement. Report data, history, and acknowledgments will not change.";
+        document.getElementById("workImportReplace").checked = false;
+        document.getElementById("workImportPreview").classList.remove("hidden");
+      })
+      .catch(function(err){
+        if (sequence !== WORK_IMPORT_SEQUENCE) return;
+        WORK_IMPORT = null;
+        document.getElementById("workMessage").textContent = "Invalid backup: " + err.message;
+      })
+      .finally(function(){
+        if (sequence === WORK_IMPORT_SEQUENCE) input.value = "";
+      });
+  });
+  document.getElementById("workImportCancel").addEventListener("click", function(){
+    WORK_IMPORT_SEQUENCE++;
+    WORK_IMPORT = null;
+    document.getElementById("workImport").value = "";
+    document.getElementById("workImportPreview").classList.add("hidden");
+  });
+  document.getElementById("workImportApply").addEventListener("click", function(){
+    if (!WORK_IMPORT) return;
     try {
       workCaptureDrafts();
-      var old=WORK.personal,person=WORK.person,merged=mergeWorkBackup(old,WORK_IMPORT.personal,document.getElementById("workImportReplace").checked);
-      WORK.personal=merged;if(!WORK.person) WORK.person=WORK_IMPORT.person;
-      document.getElementById("workMessage").textContent="Restoring personal backup…";
-      document.getElementById("workImportApply").disabled=true;
-      document.getElementById("workImport").disabled=true;document.getElementById("workImportCancel").disabled=true;
-      return workPersist().then(function(ok){
-        if(!ok){WORK.personal=old;WORK.person=person;document.getElementById("workMessage").textContent="Restore could not be saved. Existing tracking retained. "+WORK.storageError;return;}
-      WORK_IMPORT=null;document.getElementById("workImportPreview").classList.add("hidden");
-      // Preserve in-memory drafts, but don't let old form fields recapture saved
-      // values as new drafts after restoring an explicitly reviewed backup.
-      document.getElementById("workBody").innerHTML="";renderWorkCenter();document.getElementById("workMessage").textContent="Personal backup restored. Any unsaved drafts remain in this window.";
-      }).catch(function(){document.getElementById("workMessage").textContent="Restore could not finish. Review saved tracking before trying again.";}).finally(function(){
-        document.getElementById("workImportApply").disabled=false;document.getElementById("workImport").disabled=false;document.getElementById("workImportCancel").disabled=false;
-      });
-    } catch(err){document.getElementById("workMessage").textContent=err.message;}
+      var old = WORK.personal,
+        person = WORK.person,
+        merged = mergeWorkBackup(
+          old,
+          WORK_IMPORT.personal,
+          document.getElementById("workImportReplace").checked
+        );
+      WORK.personal = merged;
+      if (!WORK.person) WORK.person = WORK_IMPORT.person;
+      document.getElementById("workMessage").textContent = "Restoring personal backup…";
+      document.getElementById("workImportApply").disabled = true;
+      document.getElementById("workImport").disabled = true;
+      document.getElementById("workImportCancel").disabled = true;
+      return workPersist()
+        .then(function(ok){
+          if (!ok) {
+            WORK.personal = old;
+            WORK.person = person;
+            document.getElementById("workMessage").textContent =
+              "Restore could not be saved. Existing tracking retained. " + WORK.storageError;
+            return;
+          }
+          WORK_IMPORT = null;
+          document.getElementById("workImportPreview").classList.add("hidden");
+          // Preserve in-memory drafts, but don't let old form fields recapture saved
+          // values as new drafts after restoring an explicitly reviewed backup.
+          document.getElementById("workBody").innerHTML = "";
+          renderWorkCenter();
+          document.getElementById("workMessage").textContent =
+            "Personal backup restored. Any unsaved drafts remain in this window.";
+        })
+        .catch(function(){
+          document.getElementById("workMessage").textContent =
+            "Restore could not finish. Review saved tracking before trying again.";
+        })
+        .finally(function(){
+          document.getElementById("workImportApply").disabled = false;
+          document.getElementById("workImport").disabled = false;
+          document.getElementById("workImportCancel").disabled = false;
+        });
+    } catch (err) {
+      document.getElementById("workMessage").textContent = err.message;
+    }
   });
 }
 // Data checks explain evidence gaps; they never edit assignments or workflow.
-var WORK_QUALITY_TYPES = {all:"All checks", assignment:"Reviewer / assignment", dates:"Missing dates", status:"Unrecognized / missing status", flags:"Workflow completion flags"};
+var WORK_QUALITY_TYPES = {
+  all: "All checks",
+  assignment: "Reviewer / assignment",
+  dates: "Missing dates",
+  status: "Unrecognized / missing status",
+  flags: "Workflow completion flags"
+};
+// Cached per record object until the next renderAll (which replaces both the
+// records and this cache). The checks never depend on today's date.
 function workQualityIssues(p){
-  var cache=STATE.workQualityCache;
-  if(cache && STATE.byId && STATE.byId.get(p.record_id)===p){
-    if(cache.has(p)) return cache.get(p);
-    var issues=calculateWorkQualityIssues(p);cache.set(p,issues);return issues;
+  var cache = STATE.workQualityCache;
+  if (cache && STATE.byId && STATE.byId.get(p.record_id) === p) {
+    if (cache.has(p)) return cache.get(p);
+    var issues = calculateWorkQualityIssues(p);
+    cache.set(p, issues);
+    return issues;
   }
   return calculateWorkQualityIssues(p);
 }
+// Evidence gaps for one record. Building-side tracks are checked first, then
+// each Land Use task; each issue says what to verify and where.
 function calculateWorkQualityIssues(p){
-  var issues=[],intakeFlagged=false;
-  function add(kind,t,detail,action){
-    issues.push({kind:kind,label:t.label || t.task || "Record",reviewer:t.rev || t.reviewer || "Not reported",source:t.source || "landuse",detail:detail,action:action});
+  var issues = [],
+    intakeFlagged = false;
+  function add(kind, t, detail, action){
+    issues.push({
+      kind: kind,
+      label: t.label || t.task || "Record",
+      reviewer: t.rev || t.reviewer || "Not reported",
+      source: t.source || "landuse",
+      detail: detail,
+      action: action
+    });
   }
   function dates(t){
-    if(!t.date && !countFromIntake(t.status)) add("dates",t,"A usable task status date is not reported. Stage age may fall back to the record intake date.","Check the task status date in Accela and the report export.");
-    if((countFromIntake(t.status) || !t.date) && !p.intake_date && !intakeFlagged) { intakeFlagged=true;add("dates",t,"A usable record intake/open date is not reported, so the age clock has no reliable start.","Verify the record intake/open date and report fields."); }
+    if (!t.date && !countFromIntake(t.status))
+      add(
+        "dates",
+        t,
+        "A usable task status date is not reported. Stage age may fall back to the record intake date.",
+        "Check the task status date in Accela and the report export."
+      );
+    if ((countFromIntake(t.status) || !t.date) && !p.intake_date && !intakeFlagged) {
+      intakeFlagged = true;
+      add(
+        "dates",
+        t,
+        "A usable record intake/open date is not reported, so the age clock has no reliable start.",
+        "Verify the record intake/open date and report fields."
+      );
+    }
   }
-  workTasks(p).filter(function(t){return t.track!=="lu" && workOpen(t);}).forEach(function(t){
-    if(workOwner(t)==="ours" && !t.rev) add("assignment",t,"No reviewer is reported for actionable work. This report may not expose the current assignment.","Check the actual assignment in Accela; assign or correct the source report as appropriate.");
-    var def=REVIEW_TRACKS[t.track] || {},key=collapse(t.status);
-    if(!key || (!Object.prototype.hasOwnProperty.call(STATUS_TO_CATEGORY,key) && !Object.prototype.hasOwnProperty.call(def.statusCategories || {},key)))
-      add("status",t,key?'Status is not recognized by the dashboard: "'+t.status+'".':"Task status is not reported.","Verify the workflow status in Accela; ask the report/dashboard maintainer to review the mapping if needed.");
-    dates(t);
-  });
-  if(!landUseRecordOpen(p)) return issues;
-  var lm=landUseReadiness(p);
+  workTasks(p)
+    .filter(function(t){
+      return t.track !== "lu" && workOpen(t);
+    })
+    .forEach(function(t){
+      checkReviewTask(t, add, dates);
+    });
+  if (!landUseRecordOpen(p)) return issues;
+  var lm = landUseReadiness(p);
   (p.lu_tasks || []).forEach(function(t){
-    var status=collapse(t.status),rules=CONFIG.LAND_USE.STATUS_RULES || [];
-    var rule=rules.filter(function(r){return r.match.test(status);})[0];
-    var meaning=rule || (CONFIG.LAND_USE.KNOWN_WORK_STATUSES.indexOf(status)>=0 ? {cat:"needs"} : null);
-    var child=!!lm.parentId && collapse(t.parent)===collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
-    // Completed or inactive tasks are not current workload, but explicit
-    // status/flag differences and unknown LM-child completion still matter.
-    if(STATUS_INACTIVE[status]) return;
-    if(t.completionKnown && meaning && ((t.complete && meaning.cat!=="done") || (!t.complete && meaning.cat==="done")))
-      add("flags",t,'Reported status "'+t.status+'" and completion flag '+(t.complete?'Y':'N')+' suggest different stages. An approved-looking task can legitimately await advancement.',"Verify the task completion flag and current workflow before advancing; do not infer completion from the status text.");
-    var inspect=(!t.completionKnown || !t.complete) && (!t.activityKnown || t.active || child);
-    if(!inspect) return;
-    if(!t.activityKnown) add("flags",t,"Task activity flag is missing or invalid; active work cannot be confirmed.","Verify IsActive in the report and current task in Accela.");
-    if(!t.completionKnown) add("flags",t,"Task completion flag is missing or invalid; completion cannot be confirmed.","Verify IsComplete in the report. LM readiness requires explicit completion for every reported child.");
-    if(t.activityKnown && !t.active) return; // readiness evidence, not workload
-    if(landUseTaskOpen(t) && stageOwner(landUseCategory(t)[0],landUseCategory(t)[1],"lu")==="ours" && !t.reviewer)
-      add("assignment",t,"No assigned staff member is reported for an active, unfinished task. A previous actor is not a current assignee.","Verify AssignedTo in Accela and arrange assignment or correct the report.");
-    if(!status || (!rule && CONFIG.LAND_USE.KNOWN_WORK_STATUSES.indexOf(status)<0)) add("status",t,status?'Status is not recognized by the Land Use mapping: "'+t.status+'".':"Task status is not reported.","Verify the workflow status and review the provisional Land Use status rules with the maintainer.");
-    dates(t);
+    checkLandUseTask(t, lm, add, dates);
   });
   return issues;
 }
-function renderWorkQuality(groups,search){
-  var type=WORK.qualityType || "all",records=groups.map(function(g){return {g:g,issues:workQualityIssues(g.p)};});
-  var all=records.reduce(function(n,r){return n+r.issues.length;},0);
-  records=records.map(function(r){return {g:r.g,issues:r.issues.filter(function(i){return (type==="all" || i.kind===type) && (!search || collapse([r.g.p.record_id,r.g.p.address,i.label,i.reviewer,i.detail].join(" ")).indexOf(search)>=0);})};}).filter(function(r){return r.issues.length;});
-  var count=records.reduce(function(n,r){return n+r.issues.length;},0);
-  return '<p>All reported staff and review types, independent of your selected name. These checks identify gaps to verify, not confirmed workflow errors. '+count+' checks across '+records.length+' records shown ('+all+' checks before filters). Sign/Zoning tasks are counted once.</p>'+workQualityFilters(type)+
-    records.slice(0,WORK.page*CONFIG.WORK.PAGE_SIZE).map(function(r){return '<article class="work-record" data-work-record="'+esc(r.g.p.record_id)+'"><div class="work-record-head"><h3>'+esc(r.g.p.record_id)+' '+esc(r.g.p.address || "")+'</h3><button type="button" data-work-act="details">Open record / Accela</button></div><ul>'+r.issues.map(function(i){var meta=(STATE.reports || {})[i.source];return '<li><strong>'+esc(WORK_QUALITY_TYPES[i.kind])+': '+esc(i.label)+'</strong><p>'+esc(i.detail)+'</p><p>Staff / reported reviewer: '+esc(i.reviewer)+'. Source: '+esc(REPORT_SOURCES[i.source].label)+' — '+esc(FRESHNESS[freshnessState(meta,new Date())].word)+'.</p><p>'+esc(i.action)+'</p></li>';}).join("")+'</ul></article>';}).join("")+
-    (records.length>WORK.page*CONFIG.WORK.PAGE_SIZE?'<button type="button" data-work-act="more">Show more records</button>':'')+(!records.length?'<p>No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.</p>':'');
+// Building-side (and Historic) task: unassigned actionable work and statuses
+// the dashboard has no mapping for.
+function checkReviewTask(t, add, dates){
+  if (workOwner(t) === "ours" && !t.rev)
+    add(
+      "assignment",
+      t,
+      "No reviewer is reported for actionable work. This report may not expose the current assignment.",
+      "Check the actual assignment in Accela; assign or correct the source report as appropriate."
+    );
+  var def = REVIEW_TRACKS[t.track] || {},
+    key = collapse(t.status);
+  if (
+    !key ||
+    (!Object.prototype.hasOwnProperty.call(STATUS_TO_CATEGORY, key) &&
+      !Object.prototype.hasOwnProperty.call(def.statusCategories || {}, key))
+  )
+    add(
+      "status",
+      t,
+      key ? 'Status is not recognized by the dashboard: "' + t.status + '".' : "Task status is not reported.",
+      "Verify the workflow status in Accela; ask the report/dashboard maintainer to review the mapping if needed."
+    );
+  dates(t);
 }
+
+// What a Land Use status text means under CONFIG.LAND_USE: the first matching
+// STATUS_RULES entry, else a known in-progress wording ("needs"), else null.
+function landUseStatusMeaning(status){
+  var rules = CONFIG.LAND_USE.STATUS_RULES || [];
+  var rule = rules.filter(function(r){
+    return r.match.test(status);
+  })[0];
+  var known = CONFIG.LAND_USE.KNOWN_WORK_STATUSES.indexOf(status) >= 0;
+  return { rule: rule || null, meaning: rule || (known ? { cat: "needs" } : null), known: !!rule || known };
+}
+
+// One Land Use task. Completed or inactive tasks are not current workload,
+// but explicit status/flag disagreements and unknown LM-child completion
+// still matter, because readiness depends on them.
+function checkLandUseTask(t, lm, add, dates){
+  var status = collapse(t.status);
+  if (STATUS_INACTIVE[status]) return;
+  var m = landUseStatusMeaning(status);
+  var child = !!lm.parentId && collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK);
+  if (t.completionKnown && m.meaning && !!t.complete !== (m.meaning.cat === "done"))
+    add(
+      "flags",
+      t,
+      'Reported status "' +
+        t.status +
+        '" and completion flag ' +
+        (t.complete ? "Y" : "N") +
+        " suggest different stages. An approved-looking task can legitimately await advancement.",
+      "Verify the task completion flag and current workflow before advancing; do not infer completion from the status text."
+    );
+  // Only unfinished tasks that are (or may be) active - or LM children, whose
+  // completion decides readiness - are inspected further.
+  var unfinished = !t.completionKnown || !t.complete;
+  if (!unfinished || !(!t.activityKnown || t.active || child)) return;
+  if (!t.activityKnown)
+    add(
+      "flags",
+      t,
+      "Task activity flag is missing or invalid; active work cannot be confirmed.",
+      "Verify IsActive in the report and current task in Accela."
+    );
+  if (!t.completionKnown)
+    add(
+      "flags",
+      t,
+      "Task completion flag is missing or invalid; completion cannot be confirmed.",
+      "Verify IsComplete in the report. LM readiness requires explicit completion for every reported child."
+    );
+  if (t.activityKnown && !t.active) return; // readiness evidence, not workload
+  var cat = landUseCategory(t);
+  if (landUseTaskOpen(t) && stageOwner(cat[0], cat[1], "lu") === "ours" && !t.reviewer)
+    add(
+      "assignment",
+      t,
+      "No assigned staff member is reported for an active, unfinished task. A previous actor is not a current assignee.",
+      "Verify AssignedTo in Accela and arrange assignment or correct the report."
+    );
+  if (!status || !m.known)
+    add(
+      "status",
+      t,
+      status
+        ? 'Status is not recognized by the Land Use mapping: "' + t.status + '".'
+        : "Task status is not reported.",
+      "Verify the workflow status and review the provisional Land Use status rules with the maintainer."
+    );
+  dates(t);
+}
+
+// The Data checks queue, filtered by check type and search, paged.
+function renderWorkQuality(groups, search){
+  var type = WORK.qualityType || "all",
+    records = groups.map(function(g){
+      return { g: g, issues: workQualityIssues(g.p) };
+    });
+  var all = records.reduce(function(n, r){
+    return n + r.issues.length;
+  }, 0);
+  records = records
+    .map(function(r){
+      return {
+        g: r.g,
+        issues: r.issues.filter(function(i){
+          return (
+            (type === "all" || i.kind === type) &&
+            (!search ||
+              collapse([r.g.p.record_id, r.g.p.address, i.label, i.reviewer, i.detail].join(" ")).indexOf(
+                search
+              ) >= 0)
+          );
+        })
+      };
+    })
+    .filter(function(r){
+      return r.issues.length;
+    });
+  var count = records.reduce(function(n, r){
+    return n + r.issues.length;
+  }, 0);
+  return (
+    "<p>All reported staff and review types, independent of your selected name. These checks identify gaps to verify, not confirmed workflow errors. " +
+    count +
+    " checks across " +
+    records.length +
+    " records shown (" +
+    all +
+    " checks before filters). Sign/Zoning tasks are counted once.</p>" +
+    workQualityFilters(type) +
+    records
+      .slice(0, WORK.page * CONFIG.WORK.PAGE_SIZE)
+      .map(function(r){
+        return (
+          '<article class="work-record" data-work-record="' +
+          esc(r.g.p.record_id) +
+          '"><div class="work-record-head"><h3>' +
+          esc(r.g.p.record_id) +
+          " " +
+          esc(r.g.p.address || "") +
+          '</h3><button type="button" data-work-act="details">Open record / Accela</button></div><ul>' +
+          r.issues
+            .map(function(i){
+              var meta = (STATE.reports || {})[i.source];
+              return (
+                "<li><strong>" +
+                esc(WORK_QUALITY_TYPES[i.kind]) +
+                ": " +
+                esc(i.label) +
+                "</strong><p>" +
+                esc(i.detail) +
+                "</p><p>Staff / reported reviewer: " +
+                esc(i.reviewer) +
+                ". Source: " +
+                esc(REPORT_SOURCES[i.source].label) +
+                " — " +
+                esc(FRESHNESS[freshnessState(meta, new Date())].word) +
+                ".</p><p>" +
+                esc(i.action) +
+                "</p></li>"
+              );
+            })
+            .join("") +
+          "</ul></article>"
+        );
+      })
+      .join("") +
+    (records.length > WORK.page * CONFIG.WORK.PAGE_SIZE
+      ? '<button type="button" data-work-act="more">Show more records</button>'
+      : "") +
+    (!records.length
+      ? "<p>No matching checks in the loaded reports. Missing or unavailable reports cannot be evaluated.</p>"
+      : "")
+  );
+}
+// The check-type <select>.
 function workQualityFilters(selected){
-  return '<label>Check type <select id="workQualityType">'+Object.keys(WORK_QUALITY_TYPES).map(function(key){return '<option value="'+key+'"'+(key===selected?' selected':'')+'>'+esc(WORK_QUALITY_TYPES[key])+'</option>';}).join("")+'</select></label>';
+  return (
+    '<label>Check type <select id="workQualityType">' +
+    Object.keys(WORK_QUALITY_TYPES)
+      .map(function(key){
+        return (
+          '<option value="' +
+          key +
+          '"' +
+          (key === selected ? " selected" : "") +
+          ">" +
+          esc(WORK_QUALITY_TYPES[key]) +
+          "</option>"
+        );
+      })
+      .join("") +
+    "</select></label>"
+  );
 }
 // ============================================================================
 // RENDERING
@@ -5661,60 +6996,65 @@ function renderOneRecord(p){
   );
 }
 
+// One review task as a row. `b` describes it: {track, label, has, reviewer,
+// status, dateText, comments, cat, variant (task id when a track has
+// several), lead (the task that decides the record's status), dept}.
 // dept: the department a task is assigned to (Land Use), shown after the
 // person. The track's reviewerLabel / emptyStatus (REVIEW_TRACKS) name the
 // person and a task with no status yet.
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, variant, lead, dept){
-  if (!has) return "";
-  var def = REVIEW_TRACKS[trkType] || {};
+function renderTrackBlock(p, b){
+  var def = REVIEW_TRACKS[b.track] || {}, status = b.status || "";
+  if (!b.has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
-  if ((REVIEW_TRACKS[trkType] || {}).readyOverride && p.ready && !status.trim()) return "";
-  if (cat === null && status.trim()) return "";
+  if (def.readyOverride && p.ready && !status.trim()) return "";
+  if (b.cat === null && status.trim()) return "";
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def) + trackCommentsHtml(b.comments) + '</div>';
+}
 
-  // Everything sits on ONE row: review type, reviewer, status, status date.
-  // The intake date is deliberately left out - the record header already
-  // carries it, and repeating it here cost a line on every permit.
-  // Comments, when there are any, get a second row of their own.
-  var revTxt = clean(reviewer) || "Waiting To Be Assigned";
-  // No status recorded yet means the application has been taken in but no
-  // review has started - say so, rather than showing an empty dash.
-  // Building statuses get their staff names (statusDisplay); a land use task
-  // shows Accela's own wording.
-  var stTxt  = (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
-
+function trackOpenTag(p, b, def){
+  var trk = b.track, variant = b.variant;
   // Easter egg: celebration styling on the Building Code Review track only,
   // when the permit's intake date lands on a date in CONFIG.CELEBRATIONS.
   // Purely cosmetic - filtering, sorting, counts and search are untouched.
-  var theme = (trkType === "plan") ? celebrationFor(p.intake_date) : "";
+  var theme = (trk === "plan") ? celebrationFor(p.intake_date) : "";
   var bday = theme ? (" bday bday-" + theme) : "";
+  return '<div class="track t-' + trk + (variant ? ' t-' + trk + '-' + variant : '') + (b.lead ? ' is-lead' : '') +
+    bday + ' hidden" data-trk="' + trk + '" data-label="' + esc(b.label) + '"' +
+    (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>';
+}
 
-  var parts = [
-    '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + (lead ? ' is-lead' : '') + bday + ' hidden" data-trk="' + trkType +
-      '" data-label="' + esc(label) + '"' + (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>',
-    '<div class="trk-r">',
-      '<span class="trk-h">' + esc(label) +
-        (lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') + '\u2019s status, age and queue">Most urgent</span>' : '') +
-        '</span>',
-      '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
-        (clean(reviewer) ? esc(revTxt)
-                         : '<span class="kv-none">' + esc(revTxt) + '</span>') +
-        (dept ? ' <span class="kv-dept">(' + esc(dept) + ')</span>' : '') +
-        '</span>',
-      '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>',
-      // The status date is hidden on the review being viewed - the record
-      // header already shows it on the right - and visible on the other
-      // review, where nothing else reports it.
-      '<span class="kv trk-date"><b>Status date:</b> ' +
-        (sdateTxt ? esc(sdateTxt) : '<span class="kv-none">\u2014</span>') +
-        '</span>',
-    '</div>'
-  ];
-  if (comments) parts.push(comments.length > 160
+// Everything sits on ONE row: review type, reviewer, status, status date.
+// The intake date is deliberately left out - the record header already
+// carries it, and repeating it here cost a line on every permit.
+function trackRowHtml(b, def){
+  var reviewer = clean(b.reviewer), revTxt = reviewer || "Waiting To Be Assigned";
+  var stTxt = taskStatusText(b.track, b.status);
+  return '<div class="trk-r">' +
+    '<span class="trk-h">' + esc(b.label) +
+      (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
+        '\u2019s status, age and queue">Most urgent</span>' : '') +
+      '</span>' +
+    '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
+      (reviewer ? esc(revTxt) : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+      (b.dept ? ' <span class="kv-dept">(' + esc(b.dept) + ')</span>' : '') +
+      '</span>' +
+    '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>' +
+    // The status date is hidden on the review being viewed - the record
+    // header already shows it on the right - and visible on the other
+    // review, where nothing else reports it.
+    '<span class="kv trk-date"><b>Status date:</b> ' +
+      (b.dateText ? esc(b.dateText) : '<span class="kv-none">\u2014</span>') +
+      '</span>' +
+  '</div>';
+}
+
+// Comments get a second row; long ones fold behind a disclosure.
+function trackCommentsHtml(comments){
+  if (!comments) return "";
+  return comments.length > 160
     ? '<details class="task-comments"><summary>Comments</summary><div class="trk-c">' + esc(comments) + '</div></details>'
-    : '<div class="trk-c">' + esc(comments) + '</div>');
-  parts.push('</div>');
-  return parts.join("");
+    : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
@@ -5924,10 +7264,7 @@ var _drawer = {id: null, modal: true, returnTo: null};
 function drawerTaskHtml(task){
   var th = thresholdsFor(task.cat, task.sub, task.track);
   var u = ageUrgency(task.days, th);
-  var owner = stageOwner(task.cat, task.sub, task.track);
-  // "With the City" is left out: it is the normal case and the stage says so.
-  var whose = owner === "applicant" ? "With the applicant" :
-    owner === "pickup" ? "Ready for the applicant" : owner === "done" ? "This review is done" : "";
+  var whose = DRAWER_WHOSE[stageOwner(task.cat, task.sub, task.track)] || "";
   // The age badge carries the limit in its tooltip; the long "Clock" sentence
   // that used to sit here was dropped at staff request as noise.
   return '<section class="dr-task" data-track="' + esc(task.track) + '">' +
@@ -5937,16 +7274,32 @@ function drawerTaskHtml(task){
       '<span class="age-t">' + esc(u.text) + '</span></p>' +
     '<dl class="dr-kv">' +
       '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
-      '<dt>Status</dt><dd>' + esc(((REVIEW_TRACKS[task.track] || {}).taskList ? clean(task.status) : statusDisplay(task.status)) ||
-        (REVIEW_TRACKS[task.track] || {}).emptyStatus || "Application In Line") + '</dd>' +
+      '<dt>Status</dt><dd>' + esc(taskStatusText(task.track, task.status)) + '</dd>' +
       '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
-      (task.actionBy && task.actionBy !== task.rev ? '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>' : '') +
-      (task.track === "lu" ? '<dt>Task active</dt><dd>' + (task.activityKnown ? (task.active ? "Yes" : "No") : "Not reported") +
-        '</dd><dt>Task complete</dt><dd>' + (task.completionKnown ? (task.complete ? "Yes" : "No") : "Not reported") + '</dd>' : '') +
+      drawerLastActionHtml(task) + drawerFlagsHtml(task) +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
   '</section>';
+}
+
+// Who the stage is waiting on. "With the City" is left out: it is the normal
+// case and the stage says so.
+var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the applicant", done: "This review is done" };
+
+// Land Use: the last person to act, when that is not the assignee (a previous
+// actor is history, not the current assignment).
+function drawerLastActionHtml(task){
+  if (!task.actionBy || task.actionBy === task.rev) return "";
+  return '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>';
+}
+
+// Land Use: the report's explicit workflow flags, which readiness relies on.
+function drawerFlagsHtml(task){
+  if (task.track !== "lu") return "";
+  function flag(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
+  return '<dt>Task active</dt><dd>' + flag(task.activityKnown, task.active) +
+    '</dd><dt>Task complete</dt><dd>' + flag(task.completionKnown, task.complete) + '</dd>';
 }
 
 // What sits beside the number in the window's title line: the address and the
@@ -6164,136 +7517,174 @@ function checkedVals(cls){
 // them on every keystroke was work whose result could not differ.
 var _appliedView = null;
 var _healthSection = null;   // the section the data notes were last written for
+// One filter pass: read the controls, show/hide every row, then refresh the
+// counts and notices. The work is split into the steps below; when the view
+// itself changed, the per-view layout is redone as well (applyViewChange).
 function apply(opts){
+  var f = readFilters();
+  syncFilterControls(f, opts);
+  var result = filterRecords(f);
+  document.getElementById("countbar").textContent =
+    result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
+  renderEmptyState(f, result.shown);
+  renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
+  applyHighlight(f.term, true);
+  recountCards(result.chipCounts);
+  updateSubChips(result.chipCounts, result.subChipCounts, f.cats);
+  updateSaveFiltersBtn();
+  if (_appliedView !== f.rt) applyViewChange(f);
+}
 
-  var term = document.getElementById("q").value.trim().toLowerCase();
-  var cats = checkedVals("f-cat");
+// Everything the filter pass needs, read once from the controls.
+function readFilters(){
+  var f = {};
+  f.term = document.getElementById("q").value.trim().toLowerCase();
+  f.cats = checkedVals("f-cat");
   // Sub-chips only bite while their parent chip is selected. Without this
   // test a stale sub-selection would keep filtering for one pass after
   // Needs Review was switched off, quietly dropping a record.
-  var needSubs = (cats.indexOf(CAT_NEEDS_REV) >= 0)
-    ? checkedVals("f-needsub") : [];
-  var rt = reviewType();
+  f.needSubs = (f.cats.indexOf(CAT_NEEDS_REV) >= 0) ? checkedVals("f-needsub") : [];
+  f.rt = reviewType();
   // Reviewer names belong to a section (syncSectionPills): a name ticked in
   // the other section's list must not filter this one.
-  var section = sectionOf(rt);
-  var revs = checkedVals("f-rev").filter(function(name){
+  f.section = sectionOf(f.rt);
+  f.revs = checkedVals("f-rev").filter(function(name){
     var pill = document.querySelector('.f-rev[value="' + cssEscape(name) + '"]');
     var sections = pill ? (pill.closest("label").getAttribute("data-sections") || "") : "";
-    return !sections || sections.split(" ").indexOf(section) >= 0;
+    return !sections || sections.split(" ").indexOf(f.section) >= 0;
   });
-  var anyRevChecked = revs.length > 0;
-  var viewChanged = _appliedView !== rt;
-  _activeFilterView = rt;
-  var preset = document.getElementById("queuePreset").value;
-  var myReviewer = document.getElementById("myReviewer").value;
-  document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
-  var view = reviewTypeDef(rt);
-  var landTaskType = rt === "lu" ? document.getElementById("landTaskType").value : "";
-  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", rt !== "lu");
-  document.getElementById("landTaskHint").classList.toggle("hidden", rt !== "lu");
-  document.querySelector('#queuePreset option[value="ready"]').hidden = rt !== "lu";
-  renderLandUseAdvanceAlert();
-  if(!opts || !opts.textOnly) renderWorkCenter();
-  renderReportStatus(view.report || "main");
-  var activeTrack = view.track;
+  f.preset = document.getElementById("queuePreset").value;
+  f.myReviewer = document.getElementById("myReviewer").value;
+  f.view = reviewTypeDef(f.rt);
+  f.track = f.view.track;
+  f.landTaskType = f.rt === "lu" ? document.getElementById("landTaskType").value : "";
   // Group filter, per view: Historic's district / landmark groups (a permit
   // matches if it is in ANY selected group; groupFilter, which also shows the
   // header bubbles), or a value per TASK (Land Use: the department a task is
   // assigned to; taskGroup), which must hold for the same task as the queue,
   // reviewer and status filters. Each view has its own pills.
-  var hasGroups = !!(view.groupFilter || view.taskGroup);
-  var groups = hasGroups ? Array.prototype.slice.call(document.querySelectorAll(
-    '#histGroupList label[data-view="' + rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
-  var recordGroups = view.groupFilter ? groups : [];
-  var taskGroups = view.taskGroup ? groups : [];
-  document.getElementById("histGroupWrap").classList.toggle("hidden", !hasGroups);
-  document.getElementById("list").setAttribute("data-rt", rt);
-  document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
+  f.hasGroups = !!(f.view.groupFilter || f.view.taskGroup);
+  f.groups = f.hasGroups ? Array.prototype.slice.call(document.querySelectorAll(
+    '#histGroupList label[data-view="' + f.rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
+  f.recordGroups = f.view.groupFilter ? f.groups : [];
+  f.taskGroups = f.view.taskGroup ? f.groups : [];
+  // Land Use filters on staff or task type must match an explicitly open
+  // task: a finished task's assignee is history, not current work.
+  f.openTasksOnly = f.rt === "lu" && !!(f.landTaskType || f.revs.length ||
+    f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
+  // Any filter that narrows tasks (not just records) shows the matching tasks.
+  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || f.preset !== "all");
+  return f;
+}
 
+// Controls whose visibility depends on the view or queue, and the panels
+// that follow the filters.
+function syncFilterControls(f, opts){
+  _activeFilterView = f.rt;
+  document.getElementById("myReviewerLabel").classList.toggle("hidden", f.preset !== "mine");
+  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", f.rt !== "lu");
+  document.getElementById("landTaskHint").classList.toggle("hidden", f.rt !== "lu");
+  document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
+  renderLandUseAdvanceAlert();
+  if (!opts || !opts.textOnly) renderWorkCenter();
+  renderReportStatus(f.view.report || "main");
+  document.getElementById("histGroupWrap").classList.toggle("hidden", !f.hasGroups);
+  document.getElementById("list").setAttribute("data-rt", f.rt);
+  document.getElementById("list").setAttribute("data-groups", f.view.groupFilter ? "1" : "0");
+}
 
+// The record's tasks on the view's track that pass the queue, reviewer,
+// task-type and group filters. Every filter must hold for the SAME task.
+function filteredTasks(f, permit, allTasks){
+  var ready = f.preset === "ready" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
+  return allTasks.filter(function(t){
+    if (f.openTasksOnly && !landUseTaskOpen(t)) return false;
+    if (f.landTaskType && t.taskType !== f.landTaskType) return false;
+    if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
+    return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(t.rev) >= 0) &&
+      (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
+  });
+}
 
-  var recs = document.querySelectorAll(".rec");
-  var shown = 0;
-  // "N of M": M is the permits in THIS review type, not every permit
-  // loaded. (A Historic-only permit is not one of the Building permits,
-  // and counting it made the Building view say "of 600" with 450 in it.)
-  var inType = 0;
-  // Chip counts are computed with every filter applied EXCEPT the category
-  // checkboxes themselves. A deselected chip therefore still shows how many
-  // permits it is holding back, instead of collapsing to zero and hiding
-  // the very thing the reader wants to know.
-  var chipCounts = {};
-  var subChipCounts = {};
-  recs.forEach(function(r){
-    // Which permits a view lists: REVIEW_TYPES requires / excludes.
+// Does the record pass the record-level filters (view, search, groups)?
+function recordPasses(f, r, permit){
+  if (!inReviewType(r, f.rt) || (f.rt === "lu" && !landUseRecordOpen(permit))) return false;
+  if (f.term && r.getAttribute("data-search").indexOf(f.term) < 0) return false;
+  if (f.recordGroups.length) {
+    var mine = (r.getAttribute("data-hist-groups") || "").split("|");
+    if (!f.recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) return false;
+  }
+  return true;
+}
+
+// Show or hide every row. Returns the counts the header needs.
+//
+// "N of M": M is the permits in THIS review type, not every permit loaded.
+// (A Historic-only permit is not one of the Building permits, and counting
+// it made the Building view say "of 600" with 450 in it.)
+//
+// Chip counts are computed with every filter applied EXCEPT the category
+// checkboxes themselves. A deselected chip therefore still shows how many
+// permits it is holding back, instead of collapsing to zero and hiding the
+// very thing the reader wants to know.
+function filterRecords(f){
+  var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
+  document.querySelectorAll(".rec").forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var ok = inReviewType(r, rt) && (rt !== "lu" || landUseRecordOpen(permit));
-    if (ok) inType++;
-
-    var allTasks = (STATE.tasks.get(permit.record_id) || {})[activeTrack] || [];
-    var ready = (STATE.landReadiness || new Map()).get(permit.record_id);
-    var tasks = allTasks.filter(function(t){
-      var openFilter = rt === "lu" && (landTaskType || anyRevChecked || preset === "mine" || preset === "unassigned" || preset === "ready");
-      if (openFilter && !landUseTaskOpen(t)) return false;
-      if (landTaskType && t.taskType !== landTaskType) return false;
-      if (rt === "lu" && preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
-      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
-        (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
-    });
-    if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
-    if (ok && recordGroups.length) {
-      var mine = (r.getAttribute("data-hist-groups") || "").split("|");
-      if (!recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
+    if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
+    var allTasks = (STATE.tasks.get(permit.record_id) || {})[f.track] || [];
+    var tasks = recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
+    if (tasks.length) {
+      countChips(tasks, out);
+      tasks = tasks.filter(function(t){ return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
+        (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0); });
     }
-    if (ok && !tasks.length) ok = false;
-    if (ok) {
-      var counted = {}, subCounted = {};
-      tasks.forEach(function(t){
-        if (!counted[t.cat]) { chipCounts[t.cat] = (chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
-        if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
-          subChipCounts[t.sub] = (subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
-        }
-      });
-      tasks = tasks.filter(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
-        (!(needSubs.length && t.cat === CAT_NEEDS_REV) || needSubs.indexOf(t.sub) >= 0); });
-      ok = tasks.length > 0;
-    }
-
+    var ok = tasks.length > 0;
     r.classList.toggle("hidden", !ok);
-    if (ok) {
-      shown++;
-      if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, activeTrack, allTasks, tasks,
-        anyRevChecked || landTaskType || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
+    if (!ok) return;
+    out.shown++;
+    if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, f.track, allTasks, tasks, f.narrowsTasks, f.term);
+  });
+  return out;
+}
+
+// A record counts once per category (and Needs Review sub-status) it has.
+function countChips(tasks, out){
+  var counted = {}, subCounted = {};
+  tasks.forEach(function(t){
+    if (!counted[t.cat]) { out.chipCounts[t.cat] = (out.chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
+    if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
+      out.subChipCounts[t.sub] = (out.subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
     }
   });
-  document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
-  var empty = document.getElementById("emptyState");
-  empty.classList.toggle("hidden", shown !== 0);
+}
+
+// Why nothing is shown, most specific reason first.
+function emptyStateText(f){
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
-  var viewReport = (STATE.reports || {})[view.report || "main"];
-  var reportMissing = !viewReport || !viewReport.at;
-  document.getElementById("emptyStateText").textContent = reportMissing
-    ? "This view has no permits until the " + (REPORT_SOURCES[view.report || "main"] || {label: ""}).label +
-      " report loads. See the notice above."
-    : preset === "mine" && !myReviewer
-    ? "Choose your reviewer name to show your review queue."
-    : rt === "lu" && preset === "ready"
-    ? "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete."
-    : rt === "lu" && (landTaskType || anyRevChecked)
-    ? "No records have an active, unfinished task matching these task-type and assigned-staff filters."
-    : STATE.permits.length === 0
-    ? "No permits in this report. Refresh data to check again later."
-    : "No " + (view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
-  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
+  var viewReport = (STATE.reports || {})[f.view.report || "main"];
+  if (!viewReport || !viewReport.at) return "This view has no permits until the " +
+    (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
+  if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
+  if (f.rt === "lu" && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
+  if (f.rt === "lu" && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
+  if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
+  return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
+}
 
-  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, landTaskType);
-  applyHighlight(term, true);
-  recountCards(chipCounts);
-  updateSubChips(chipCounts, subChipCounts, cats);
-  updateSaveFiltersBtn();
-  if (!viewChanged) return;
+function renderEmptyState(f, shown){
+  var viewReport = (STATE.reports || {})[f.view.report || "main"];
+  var reportMissing = !viewReport || !viewReport.at;
+  document.getElementById("emptyState").classList.toggle("hidden", shown !== 0);
+  document.getElementById("emptyStateText").textContent = emptyStateText(f);
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
+}
+
+// The review type changed: relayout the rows for its track and refresh
+// everything that depends on the view (labels, ages, sort, metrics).
+function applyViewChange(f){
+  var rt = f.rt;
   _appliedView = rt;
   syncSectionUi(rt);
   syncSectionPills(rt);
@@ -6308,7 +7699,7 @@ function apply(opts){
   fitTrackColumns();
   updateCategoryLabels(rt);
   _drillKey = null;          // filters changed; any open drill-down is stale
-  renderMetrics(activeTrack);
+  renderMetrics(f.track);
 }
 
 // A compact list is a projection only: every task remains in the model,
@@ -6694,8 +8085,12 @@ function metricsHtml(m, activeTrack){
     return '<p class="m-empty">Nothing matches the current review ' +
       'type, so there is nothing to measure.</p>';
   }
-  var bits = [];
+  return metricsTilesHtml(m, doneLabel, pickup) + metricsReviewerTableHtml(m, doneLabel, pickup) +
+    metricsBlockersHtml(m, activeTrack, trackName);
+}
 
+function metricsTilesHtml(m, doneLabel, pickup){
+  var bits = [];
   // --- Where the work sits -------------------------------------------
   bits.push('<div class="m-tiles">' +
     '<div class="m-tile m-ours"><span class="m-n">' + m.ours + '</span>' +
@@ -6713,7 +8108,11 @@ function metricsHtml(m, activeTrack){
     (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
       '<span class="m-l">ready to issue</span></div>' : '') +
   '</div>');
+  return bits.join("");
+}
 
+function metricsReviewerTableHtml(m, doneLabel, pickup){
+  var bits = [];
   // --- Who is working on what -----------------------------------------
   var revs = Object.keys(m.byReviewer).filter(function(n){
     var d = m.byReviewer[n];
@@ -6752,7 +8151,11 @@ function metricsHtml(m, activeTrack){
     bits.push('</tbody></table>');
     bits.push('<div id="mDrill" class="m-drill-panel hidden"></div>');
   }
+  return bits.join("");
+}
 
+function metricsBlockersHtml(m, activeTrack, trackName){
+  var bits = [];
   // --- Finished here, held elsewhere ----------------------------------
   var blockKeys = Object.keys(m.doneBlockedBy).sort(function(a, b){
     return m.doneBlockedBy[b] - m.doneBlockedBy[a];
@@ -6770,7 +8173,6 @@ function metricsHtml(m, activeTrack){
     });
     bits.push('</tbody></table>');
   }
-
   return bits.join("");
 }
 
@@ -7173,129 +8575,129 @@ function flashCopied(btn, originalHTML){
 // (75-drawer.js). Both carry data-record-id on an ancestor, which is how
 // every action here finds its permit.
 function recordClick(ev){
-  var t = ev.target;
-  var tasksToggle = t.closest(".tasks-toggle");
-  if (tasksToggle) {
-    var row = tasksToggle.closest(".rec"), track = trackFor(reviewType());
-    row._expandedTasks = row._expandedTasks || {};
-    row._expandedTasks[track] = !row._expandedTasks[track];
-    apply();
-    return;
+  for (var i = 0; i < RECORD_ACTIONS.length; i++) {
+    var el = ev.target.closest(RECORD_ACTIONS[i][0]);
+    if (el) { RECORD_ACTIONS[i][1](el, ev); return; }
   }
+}
 
-  // Permit ID link: copy the number as it opens.
-  // The Accela record link is session-sensitive and sometimes lands on
-  // "Access is denied (capTabSummary 8395R)". Putting the permit number
-  // on the clipboard at click time means the recovery is always a single
-  // paste into Accela's search box - no going back to the dashboard.
-  var pidLink = t.closest("a.pid");
-  if (pidLink) {
-    var recEl0 = pidLink.closest("[data-record-id]");
-    if (recEl0) syncCopy(recEl0.getAttribute("data-record-id") || "");
-    // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
-    // leave those to the browser.
-    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
-    ev.preventDefault();
-    openAccela(pidLink.getAttribute("href"));
-    return;
-  }
+// [selector, handler] in priority order: the first control the click is
+// inside wins (closest(), so clicking text inside a button still matches).
+var RECORD_ACTIONS = [
+  [".tasks-toggle", toggleRecordTasks],
+  ["a.pid", openPermitLink],
+  [".pid-copy", copyPermitNumber],
+  [".addr", copyButtonValue],              // address
+  [".balance", copyButtonValue],
+  ["button.age", toggleAgeSort],
+  ["button.cp", copyPhone],
+  [".cbtn", toggleContactPanel],
+  [".tmpl-toggle", toggleTemplateList],
+  [".emailsel", sendSelectedEmails]        // "Generate Template"
+];
 
-  // Permit ID hover-menu "Copy Permit Number"
-  // Use closest() so clicking text inside the button still matches
-  var pidCopyBtn = t.closest(".pid-copy");
-  if (pidCopyBtn) {
-    ev.preventDefault();
-    var recEl = pidCopyBtn.closest("[data-record-id]");
-    syncCopy(recEl.getAttribute("data-record-id") || "");
-    // Guard against rapid re-clicks capturing "Copied!" as the label.
-    if (!pidCopyBtn.dataset.label) {
-      pidCopyBtn.dataset.label = pidCopyBtn.textContent;
-    }
-    pidCopyBtn.textContent = "Copied!";
-    pidCopyBtn.style.color = "var(--success)";
-    clearTimeout(pidCopyBtn._t);
-    pidCopyBtn._t = setTimeout(function(){
-      pidCopyBtn.textContent = pidCopyBtn.dataset.label;
-      pidCopyBtn.style.color = "";
-    }, 800);
-    return;
+// "Show all tasks" on a multi-task record, remembered per track.
+function toggleRecordTasks(btn){
+  var row = btn.closest(".rec"), track = trackFor(reviewType());
+  row._expandedTasks = row._expandedTasks || {};
+  row._expandedTasks[track] = !row._expandedTasks[track];
+  apply();
+}
+
+// Permit ID link: copy the number as it opens.
+// The Accela record link is session-sensitive and sometimes lands on
+// "Access is denied (capTabSummary 8395R)". Putting the permit number
+// on the clipboard at click time means the recovery is always a single
+// paste into Accela's search box - no going back to the dashboard.
+function openPermitLink(link, ev){
+  var rec = link.closest("[data-record-id]");
+  if (rec) syncCopy(rec.getAttribute("data-record-id") || "");
+  // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
+  // leave those to the browser.
+  if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+  ev.preventDefault();
+  openAccela(link.getAttribute("href"));
+}
+
+// Permit ID hover-menu "Copy Permit Number".
+function copyPermitNumber(btn, ev){
+  ev.preventDefault();
+  var rec = btn.closest("[data-record-id]");
+  syncCopy(rec.getAttribute("data-record-id") || "");
+  // Guard against rapid re-clicks capturing "Copied!" as the label.
+  if (!btn.dataset.label) {
+    btn.dataset.label = btn.textContent;
   }
-  // Address / Balance click-to-copy
-  var addrBtn = t.closest(".addr");
-  var balBtn = !addrBtn ? t.closest(".balance") : null;
-  var copyBtn = addrBtn || balBtn;
-  if (copyBtn) {
-    // Read the value from the attribute, not from the button's text:
-    // flashCopied swaps that text to "Copied!" for 800ms, so a quick
-    // second click used to put the acknowledgement on the clipboard.
-    var copyText = copyBtn.getAttribute("data-copy");
-    if (copyText === null) copyText = copyBtn.textContent;
-    if (!copyText) return;
-    syncCopy(copyText);
-    // Restore plain text, not the old innerHTML (it may hold stale search
-    // <mark>s). A button whose label is not the value itself - the drawer's
-    // "Copy address" - names its label in data-label.
-    flashCopied(copyBtn, esc(copyBtn.getAttribute("data-label") || copyText));
-    return;
+  btn.textContent = "Copied!";
+  btn.style.color = "var(--success)";
+  clearTimeout(btn._t);
+  btn._t = setTimeout(function(){
+    btn.textContent = btn.dataset.label;
+    btn.style.color = "";
+  }, 800);
+}
+
+// Address / Balance click-to-copy.
+function copyButtonValue(btn){
+  // Read the value from the attribute, not from the button's text:
+  // flashCopied swaps that text to "Copied!" for 800ms, so a quick
+  // second click used to put the acknowledgement on the clipboard.
+  var value = btn.getAttribute("data-copy");
+  if (value === null) value = btn.textContent;
+  if (!value) return;
+  syncCopy(value);
+  // Restore plain text, not the old innerHTML (it may hold stale search
+  // <mark>s). A button whose label is not the value itself - the drawer's
+  // "Copy address" - names its label in data-label.
+  flashCopied(btn, esc(btn.getAttribute("data-label") || value));
+}
+
+// Age chip: toggles the sort direction.
+function toggleAgeSort(btn, ev){
+  ev.preventDefault();
+  STATE.ageDir = -STATE.ageDir;
+  sortByAge();
+}
+
+// Phone: copy the digits to dial (never the extension; see phoneDialDigits).
+function copyPhone(btn){
+  var dial = btn.getAttribute("data-dial") || "";
+  if (!dial) return;
+  syncCopy(dial);
+  if (!btn.dataset.label) {
+    btn.dataset.label = btn.textContent;
   }
-  // Age chip — toggles sort direction
-  var ageBtn = t.closest("button.age");
-  if (ageBtn) {
-    ev.preventDefault();
-    STATE.ageDir = -STATE.ageDir;
-    sortByAge();
-    return;
+  btn.textContent = "Copied " + dial;
+  btn.classList.add("copied");
+  clearTimeout(btn._t);
+  btn._t = setTimeout(function(){
+    btn.textContent = btn.dataset.label;
+    btn.classList.remove("copied");
+    var term = document.getElementById("q").value.trim().toLowerCase();
+    if (term) applyHighlight(term);
+  }, 1200);
+}
+
+// Contact bubble: built on first open (hydrateContactPanel), then toggled.
+function toggleContactPanel(btn, ev){
+  ev.preventDefault();
+  ev.stopPropagation();          // the document click handler closes panels
+  var panel = btn.parentNode.querySelector(".cpanel");
+  hydrateContactPanel(panel);
+  var open = panel.classList.toggle("hidden") === false;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) {
+    applyHighlight(document.getElementById("q").value.trim().toLowerCase());
+    var first = panel.querySelector("button, a[href], input:not(:disabled)");
+    if (first) first.focus();
   }
-  // Phone copy
-  var phoneBtn = t.closest("button.cp");
-  if (phoneBtn) {
-    var dial = phoneBtn.getAttribute("data-dial") || "";
-    if (!dial) return;
-    syncCopy(dial);
-    if (!phoneBtn.dataset.label) {
-      phoneBtn.dataset.label = phoneBtn.textContent;
-    }
-    phoneBtn.textContent = "Copied " + dial;
-    phoneBtn.classList.add("copied");
-    clearTimeout(phoneBtn._t);
-    phoneBtn._t = setTimeout(function(){
-      phoneBtn.textContent = phoneBtn.dataset.label;
-      phoneBtn.classList.remove("copied");
-      var term = document.getElementById("q").value.trim().toLowerCase();
-      if (term) applyHighlight(term);
-    }, 1200);
-    return;
-  }
-  // Contact bubble toggle
-  var cBtn = t.closest(".cbtn");
-  if (cBtn) {
-    ev.preventDefault();
-    ev.stopPropagation();
-    var panel = cBtn.parentNode.querySelector(".cpanel");
-    hydrateContactPanel(panel);
-    var open = panel.classList.toggle("hidden") === false;
-    cBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) {
-      applyHighlight(document.getElementById("q").value.trim().toLowerCase());
-      var first = panel.querySelector("button, a[href], input:not(:disabled)");
-      if (first) first.focus();
-    }
-    return;
-  }
-  // Email template toggle
-  var tmplBtn = t.closest(".tmpl-toggle");
-  if (tmplBtn) {
-    var body = tmplBtn.parentNode.querySelector(".tmpl-body");
-    var openT = body.classList.toggle("open");
-    tmplBtn.setAttribute("aria-expanded", openT ? "true" : "false");
-    return;
-  }
-  // "Generate Template" — opens mailto with chosen template
-  var emailBtn = t.closest(".emailsel");
-  if (emailBtn) {
-    sendSelectedEmails(emailBtn);
-    return;
-  }
+}
+
+// "Email templates" disclosure inside a contact panel.
+function toggleTemplateList(btn){
+  var body = btn.parentNode.querySelector(".tmpl-body");
+  var open = body.classList.toggle("open");
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 // Wired ONCE from init(). All record interactions are delegated from #list
@@ -7475,47 +8877,51 @@ function launchMail(url){
   }, 0);
 }
 
+// Ticked addresses in a contact panel, de-duplicated across contacts.
+// Addresses are split and validated by splitEmails (see above), shared with
+// the click-to-email links so both paths agree on what a usable address is.
+function selectedRecipients(box){
+  var picks = [], seen = {};
+  Array.prototype.slice.call(box.querySelectorAll(".pick:checked")).forEach(function(e){
+    splitEmails(e.getAttribute("data-email")).forEach(function(addr){
+      var key = addr.toLowerCase();
+      if (seen[key]) return;          // same address on two contacts
+      seen[key] = true;
+      picks.push(addr);
+    });
+  });
+  return picks;
+}
+
+// The template ticked in this panel, else the view's default. Only a
+// template this Review Type offers counts: a tick left over from another
+// view must not decide what is sent.
+function chosenTemplate(box, rt){
+  var radio = box.querySelector('input[name^="tmpl-"]:checked');
+  if (radio) {
+    for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
+      if (EMAIL_TEMPLATES[k].id === radio.value &&
+          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rt)) return EMAIL_TEMPLATES[k];
+    }
+  }
+  return defaultTemplate(rt);
+}
+
+// "Generate Template": open a draft to the ticked contacts using the chosen
+// template. A body too long for a mailto link is copied for pasting instead
+// (planEmail).
 function sendSelectedEmails(btn){
   var box = btn.closest(".cpanel");
-  // Addresses are split and validated by splitEmails (see above), shared
-  // with the click-to-email links so both paths agree on what a usable
-  // address is.
-  var picks = [];
-  var seenPick = {};
-  Array.prototype.slice.call(box.querySelectorAll(".pick:checked"))
-    .forEach(function(e){
-      splitEmails(e.getAttribute("data-email")).forEach(function(addr){
-        var key = addr.toLowerCase();
-        if (seenPick[key]) return;          // same address on two contacts
-        seenPick[key] = true;
-        picks.push(addr);
-      });
-    });
+  var picks = selectedRecipients(box);
   if (!picks.length) {
     alert("Tick one or more email boxes first.\n\n" +
           "(If a box is ticked, the address on file may be incomplete.)");
     return;
   }
   var rec = btn.closest("[data-record-id]");
-  var recordId = rec.getAttribute("data-record-id") || "";
-  // Find permit object
-  var p = null;
-  for (var i = 0; i < STATE.permits.length; i++) {
-    if (STATE.permits[i].record_id === recordId) { p = STATE.permits[i]; break; }
-  }
+  var p = STATE.byId && STATE.byId.get(rec.getAttribute("data-record-id") || "");
   if (!p) return;
-  // Find chosen template (radio selected in this bubble)
-  var radio = box.querySelector('input[name^="tmpl-"]:checked');
-  var rtNow = reviewType();
-  var tmpl = defaultTemplate(rtNow);
-  if (radio) {
-    for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
-      // Only a template this Review Type offers: a tick left over from
-      // another view must not decide what is sent.
-      if (EMAIL_TEMPLATES[k].id === radio.value &&
-          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rtNow)) { tmpl = EMAIL_TEMPLATES[k]; break; }
-    }
-  }
+  var tmpl = chosenTemplate(box, reviewType());
   // Belt and braces: the selector disables unfinished templates, but the
   // guard that matters is the one next to the action. A placeholder body
   // must never reach an applicant's draft.
@@ -7815,7 +9221,35 @@ function init(){
   showServerVersion();
   startHeartbeat();
 
-  // Apply any per-machine overrides before the first render.
+  applyMachineOverrides();
+
+  // Wire all delegated record/reviewer handlers exactly once.
+  wireRecordHandlers();
+  wireDrawer();
+  wireDataHealth();
+  wireWorkCenter();
+
+  wireFilterControls();
+  startDayRefresh();
+  wireResetButton();
+  wireHeaderButtons();
+  wireMetricsPanel();
+  wireRecoveryButtons();
+  wireFileLoading();
+
+  // Column widths depend on the viewport, so re-fit when it changes.
+  var resizeTimer = null;
+  window.addEventListener("resize", function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitTrackColumns, 150);
+  });
+
+  loadData();
+}
+
+// Per-machine overrides (?email=, ?module=) apply before the first render,
+// and the header notes any that are active.
+function applyMachineOverrides(){
   var moduleOverride = applyModuleOverride();
   var emailOverride  = applyEmailModeOverride();
   var notes = [];
@@ -7826,13 +9260,10 @@ function init(){
     document.getElementById("genTimeMeta")
       .setAttribute("data-module-note", notes.join(" \u00b7 "));
   }
+}
 
-  // Wire all delegated record/reviewer handlers exactly once.
-  wireRecordHandlers();
-  wireDrawer();
-  wireDataHealth();
-  wireWorkCenter();
-
+// Search, status chips, view and section switches, queue and task type.
+function wireFilterControls(){
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.
   document.getElementById("cardsArea").addEventListener("change", function(ev){
@@ -7869,7 +9300,10 @@ function init(){
     try { localStorage.setItem("permit-dash-my-reviewer", this.value); } catch (e) {}
     apply();
   });
-  startDayRefresh();
+}
+
+// "Reset filters": everything back to the section's first view, unfiltered.
+function wireResetButton(){
   document.getElementById("clear").addEventListener("click", function(){
     document.getElementById("q").value = "";
     document.getElementById("queuePreset").value = "all";
@@ -7888,7 +9322,10 @@ function init(){
     if (planRadio) planRadio.checked = true;
     apply();
   });
+}
 
+// Refresh, manual file load and the save-my-filters toggle.
+function wireHeaderButtons(){
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
   });
@@ -7905,7 +9342,9 @@ function init(){
     writeSavedFilters(sameFilters(saved, now) ? null : now);
     updateSaveFiltersBtn();
   });
+}
 
+function wireMetricsPanel(){
   // Metrics panel: hidden by default so the permit list stays the focus.
   // Clicking a permit number in the attention list jumps to that record.
   document.getElementById("metricsPanel").addEventListener("click", function(ev){
@@ -7941,7 +9380,10 @@ function init(){
       if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
     }
   });
+}
 
+// The loading / error overlay and the empty-state reset.
+function wireRecoveryButtons(){
   document.getElementById("retryBtn").addEventListener("click", loadData);
   document.getElementById("helpBtn").addEventListener("click", showHelp);
   document.getElementById("openRecoveryBtn").addEventListener("click", function(){
@@ -7960,17 +9402,6 @@ function init(){
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
-
-  wireFileLoading();
-
-  // Column widths depend on the viewport, so re-fit when it changes.
-  var resizeTimer = null;
-  window.addEventListener("resize", function(){
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(fitTrackColumns, 150);
-  });
-
-  loadData();
 }
 
 function clearSavedView(){

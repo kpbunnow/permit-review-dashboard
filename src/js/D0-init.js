@@ -48,7 +48,35 @@ function init(){
   showServerVersion();
   startHeartbeat();
 
-  // Apply any per-machine overrides before the first render.
+  applyMachineOverrides();
+
+  // Wire all delegated record/reviewer handlers exactly once.
+  wireRecordHandlers();
+  wireDrawer();
+  wireDataHealth();
+  wireWorkCenter();
+
+  wireFilterControls();
+  startDayRefresh();
+  wireResetButton();
+  wireHeaderButtons();
+  wireMetricsPanel();
+  wireRecoveryButtons();
+  wireFileLoading();
+
+  // Column widths depend on the viewport, so re-fit when it changes.
+  var resizeTimer = null;
+  window.addEventListener("resize", function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitTrackColumns, 150);
+  });
+
+  loadData();
+}
+
+// Per-machine overrides (?email=, ?module=) apply before the first render,
+// and the header notes any that are active.
+function applyMachineOverrides(){
   var moduleOverride = applyModuleOverride();
   var emailOverride  = applyEmailModeOverride();
   var notes = [];
@@ -59,13 +87,10 @@ function init(){
     document.getElementById("genTimeMeta")
       .setAttribute("data-module-note", notes.join(" \u00b7 "));
   }
+}
 
-  // Wire all delegated record/reviewer handlers exactly once.
-  wireRecordHandlers();
-  wireDrawer();
-  wireDataHealth();
-  wireWorkCenter();
-
+// Search, status chips, view and section switches, queue and task type.
+function wireFilterControls(){
   document.getElementById("q").addEventListener("input", onSearchInput);
   // The summary chips ARE the category filter now - clicking one toggles it.
   document.getElementById("cardsArea").addEventListener("change", function(ev){
@@ -102,7 +127,10 @@ function init(){
     try { localStorage.setItem("permit-dash-my-reviewer", this.value); } catch (e) {}
     apply();
   });
-  startDayRefresh();
+}
+
+// "Reset filters": everything back to the section's first view, unfiltered.
+function wireResetButton(){
   document.getElementById("clear").addEventListener("click", function(){
     document.getElementById("q").value = "";
     document.getElementById("queuePreset").value = "all";
@@ -121,7 +149,10 @@ function init(){
     if (planRadio) planRadio.checked = true;
     apply();
   });
+}
 
+// Refresh, manual file load and the save-my-filters toggle.
+function wireHeaderButtons(){
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
   });
@@ -138,7 +169,9 @@ function init(){
     writeSavedFilters(sameFilters(saved, now) ? null : now);
     updateSaveFiltersBtn();
   });
+}
 
+function wireMetricsPanel(){
   // Metrics panel: hidden by default so the permit list stays the focus.
   // Clicking a permit number in the attention list jumps to that record.
   document.getElementById("metricsPanel").addEventListener("click", function(ev){
@@ -174,7 +207,10 @@ function init(){
       if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
     }
   });
+}
 
+// The loading / error overlay and the empty-state reset.
+function wireRecoveryButtons(){
   document.getElementById("retryBtn").addEventListener("click", loadData);
   document.getElementById("helpBtn").addEventListener("click", showHelp);
   document.getElementById("openRecoveryBtn").addEventListener("click", function(){
@@ -193,17 +229,6 @@ function init(){
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
-
-  wireFileLoading();
-
-  // Column widths depend on the viewport, so re-fit when it changes.
-  var resizeTimer = null;
-  window.addEventListener("resize", function(){
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(fitTrackColumns, 150);
-  });
-
-  loadData();
 }
 
 function clearSavedView(){

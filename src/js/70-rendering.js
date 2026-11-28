@@ -713,60 +713,65 @@ function renderOneRecord(p){
   );
 }
 
+// One review task as a row. `b` describes it: {track, label, has, reviewer,
+// status, dateText, comments, cat, variant (task id when a track has
+// several), lead (the task that decides the record's status), dept}.
 // dept: the department a task is assigned to (Land Use), shown after the
 // person. The track's reviewerLabel / emptyStatus (REVIEW_TRACKS) name the
 // person and a task with no status yet.
-function renderTrackBlock(p, trkType, label, has, reviewer, status, sdateTxt, comments, cat, sub, variant, lead, dept){
-  if (!has) return "";
-  var def = REVIEW_TRACKS[trkType] || {};
+function renderTrackBlock(p, b){
+  var def = REVIEW_TRACKS[b.track] || {}, status = b.status || "";
+  if (!b.has) return "";
   // "Permit Issuance" hides a review that never started; that is about the
   // Building/Zoning pair, not the independent Historic task.
-  if ((REVIEW_TRACKS[trkType] || {}).readyOverride && p.ready && !status.trim()) return "";
-  if (cat === null && status.trim()) return "";
+  if (def.readyOverride && p.ready && !status.trim()) return "";
+  if (b.cat === null && status.trim()) return "";
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def) + trackCommentsHtml(b.comments) + '</div>';
+}
 
-  // Everything sits on ONE row: review type, reviewer, status, status date.
-  // The intake date is deliberately left out - the record header already
-  // carries it, and repeating it here cost a line on every permit.
-  // Comments, when there are any, get a second row of their own.
-  var revTxt = clean(reviewer) || "Waiting To Be Assigned";
-  // No status recorded yet means the application has been taken in but no
-  // review has started - say so, rather than showing an empty dash.
-  // Building statuses get their staff names (statusDisplay); a land use task
-  // shows Accela's own wording.
-  var stTxt  = (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
-
+function trackOpenTag(p, b, def){
+  var trk = b.track, variant = b.variant;
   // Easter egg: celebration styling on the Building Code Review track only,
   // when the permit's intake date lands on a date in CONFIG.CELEBRATIONS.
   // Purely cosmetic - filtering, sorting, counts and search are untouched.
-  var theme = (trkType === "plan") ? celebrationFor(p.intake_date) : "";
+  var theme = (trk === "plan") ? celebrationFor(p.intake_date) : "";
   var bday = theme ? (" bday bday-" + theme) : "";
+  return '<div class="track t-' + trk + (variant ? ' t-' + trk + '-' + variant : '') + (b.lead ? ' is-lead' : '') +
+    bday + ' hidden" data-trk="' + trk + '" data-label="' + esc(b.label) + '"' +
+    (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>';
+}
 
-  var parts = [
-    '<div class="track t-' + trkType + (variant ? ' t-' + trkType + '-' + variant : '') + (lead ? ' is-lead' : '') + bday + ' hidden" data-trk="' + trkType +
-      '" data-label="' + esc(label) + '"' + (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>',
-    '<div class="trk-r">',
-      '<span class="trk-h">' + esc(label) +
-        (lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') + '\u2019s status, age and queue">Most urgent</span>' : '') +
-        '</span>',
-      '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
-        (clean(reviewer) ? esc(revTxt)
-                         : '<span class="kv-none">' + esc(revTxt) + '</span>') +
-        (dept ? ' <span class="kv-dept">(' + esc(dept) + ')</span>' : '') +
-        '</span>',
-      '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>',
-      // The status date is hidden on the review being viewed - the record
-      // header already shows it on the right - and visible on the other
-      // review, where nothing else reports it.
-      '<span class="kv trk-date"><b>Status date:</b> ' +
-        (sdateTxt ? esc(sdateTxt) : '<span class="kv-none">\u2014</span>') +
-        '</span>',
-    '</div>'
-  ];
-  if (comments) parts.push(comments.length > 160
+// Everything sits on ONE row: review type, reviewer, status, status date.
+// The intake date is deliberately left out - the record header already
+// carries it, and repeating it here cost a line on every permit.
+function trackRowHtml(b, def){
+  var reviewer = clean(b.reviewer), revTxt = reviewer || "Waiting To Be Assigned";
+  var stTxt = taskStatusText(b.track, b.status);
+  return '<div class="trk-r">' +
+    '<span class="trk-h">' + esc(b.label) +
+      (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
+        '\u2019s status, age and queue">Most urgent</span>' : '') +
+      '</span>' +
+    '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
+      (reviewer ? esc(revTxt) : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+      (b.dept ? ' <span class="kv-dept">(' + esc(b.dept) + ')</span>' : '') +
+      '</span>' +
+    '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>' +
+    // The status date is hidden on the review being viewed - the record
+    // header already shows it on the right - and visible on the other
+    // review, where nothing else reports it.
+    '<span class="kv trk-date"><b>Status date:</b> ' +
+      (b.dateText ? esc(b.dateText) : '<span class="kv-none">\u2014</span>') +
+      '</span>' +
+  '</div>';
+}
+
+// Comments get a second row; long ones fold behind a disclosure.
+function trackCommentsHtml(comments){
+  if (!comments) return "";
+  return comments.length > 160
     ? '<details class="task-comments"><summary>Comments</summary><div class="trk-c">' + esc(comments) + '</div></details>'
-    : '<div class="trk-c">' + esc(comments) + '</div>');
-  parts.push('</div>');
-  return parts.join("");
+    : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate

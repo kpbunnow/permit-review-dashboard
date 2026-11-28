@@ -215,31 +215,55 @@ function reportViewNames(id){
 function reportFreshness(id, meta, now){
   var provider = REPORT_SOURCES[id] || {label: id};
   var state = freshnessState(meta, now), def = FRESHNESS[state];
-  var name = provider.label + " report";
-  var at = meta && meta.at, time = freshTime(at, now);
-  var reason = meta && meta.message ? errorSummary(meta.message) : "";
-  var file = meta && meta.filename ? " (" + meta.filename + ")" : "";
-  var short = def.word, banner = "";
-  if (state === "current") short += " \u00b7 " + time + (meta.via === "database" ? " \u00b7 database" : "");
-  else if (state === "refreshing") short += " showing the " + time + " copy";
-  else if (state === "old") short = "Loaded " + freshAgo(at, now);
-  else if (state === "file") short += " \u00b7 " + time;
-  else if (state === "stale") short += " \u00b7 showing " + time;
-  if (state === "loading") banner = "The " + name + " is still loading. Its permits appear here when it arrives.";
-  else if (state === "old") banner = "The " + name + " was last loaded " + freshAgo(at, now) + " (" + time +
-    "). Refresh data to see current statuses.";
-  else if (state === "file") banner = "Showing a downloaded copy of the " + name + file + ", loaded " + time +
-    ". It does not update by itself; use Refresh data when the report server is reachable.";
-  else if (state === "stale") banner = "The " + name + " could not be refreshed" + (reason ? " (" + reason + ")" : "") +
-    ". Showing the copy loaded " + time + "; statuses may be out of date. Retry, or load a downloaded copy of the report.";
-  else if (state === "unavailable") banner = "The " + name + " could not be loaded" + (reason ? " (" + reason + ")" : "") +
-    ". Retry, or load a downloaded copy of the report.";
-  var detail = provider.label + ": " + def.word + (time ? ", loaded " + time : "") + (state === "file" ? file : "") +
-    (meta && meta.via === "database" && state !== "file" ? ", read straight from the database (the report is not published yet)" : "") +
-    (reason && (state === "stale" || state === "unavailable") ? ". " + reason : "") + ". Used by the " + reportViewNames(id) + " view" +
-    (reportViewNames(id).indexOf(" and ") >= 0 ? "s" : "") + ".";
-  return {state: state, icon: def.icon, word: def.word, short: short, detail: detail,
+  var at = meta && meta.at;
+  var c = { id: id, label: provider.label, name: provider.label + " report", word: def.word, state: state,
+    at: at, now: now, time: freshTime(at, now), via: (meta && meta.via) || "",
+    reason: meta && meta.message ? errorSummary(meta.message) : "",
+    file: meta && meta.filename ? " (" + meta.filename + ")" : "" };
+  var banner = FRESHNESS_BANNER[state] ? FRESHNESS_BANNER[state](c) : "";
+  return {state: state, icon: def.icon, word: def.word,
+    short: FRESHNESS_SHORT[state] ? FRESHNESS_SHORT[state](c) : def.word, detail: freshnessDetail(c),
     banner: def.banner ? banner : "", error: state === "stale" || state === "unavailable", hasCopy: !!at};
+}
+
+// The badge text per state (states not listed show just the word).
+var FRESHNESS_SHORT = {
+  current:    function(c){ return c.word + " · " + c.time + (c.via === "database" ? " · database" : ""); },
+  refreshing: function(c){ return c.word + " showing the " + c.time + " copy"; },
+  old:        function(c){ return "Loaded " + freshAgo(c.at, c.now); },
+  file:       function(c){ return c.word + " · " + c.time; },
+  stale:      function(c){ return c.word + " · showing " + c.time; }
+};
+
+// The banner above the list per state; each says what to do next.
+var FRESHNESS_BANNER = {
+  loading: function(c){ return "The " + c.name + " is still loading. Its permits appear here when it arrives."; },
+  old: function(c){
+    return "The " + c.name + " was last loaded " + freshAgo(c.at, c.now) + " (" + c.time +
+      "). Refresh data to see current statuses.";
+  },
+  file: function(c){
+    return "Showing a downloaded copy of the " + c.name + c.file + ", loaded " + c.time +
+      ". It does not update by itself; use Refresh data when the report server is reachable.";
+  },
+  stale: function(c){
+    return "The " + c.name + " could not be refreshed" + (c.reason ? " (" + c.reason + ")" : "") +
+      ". Showing the copy loaded " + c.time + "; statuses may be out of date. Retry, or load a downloaded copy of the report.";
+  },
+  unavailable: function(c){
+    return "The " + c.name + " could not be loaded" + (c.reason ? " (" + c.reason + ")" : "") +
+      ". Retry, or load a downloaded copy of the report.";
+  }
+};
+
+// The badge's tooltip / accessible name: state, time, source and the views
+// that use the report.
+function freshnessDetail(c){
+  var views = reportViewNames(c.id);
+  return c.label + ": " + c.word + (c.time ? ", loaded " + c.time : "") + (c.state === "file" ? c.file : "") +
+    (c.via === "database" && c.state !== "file" ? ", read straight from the database (the report is not published yet)" : "") +
+    (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
+    ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
 }
 
 // Draw the badges (every report) and the banner (the selected view's report).
