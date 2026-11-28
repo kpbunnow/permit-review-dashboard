@@ -256,14 +256,10 @@ function jumpToRecord(id){
   // display:none element does nothing at all, which reads as a dead link.
   // Clear the filters that could be hiding it and re-run the pass first,
   // so the counts on screen stay consistent with what is shown.
-  if (target.classList.contains("hidden")) {
-    document.getElementById("q").value = "";
-    document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-rev").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-hgrp").forEach(function(e){ e.checked = false; });
-    apply();
-  }
+  // removeFilter(null) also resets the queue preset (My queue, Unassigned...)
+  // and the Land Use task type: either can hide a record the drill-down
+  // lists, and clearing only the chips used to leave the jump doing nothing.
+  if (target.classList.contains("hidden")) removeFilter(null);
   // Still hidden means the record isn't in the selected Review Type, which
   // the metrics panel's own scoping should already have prevented. Leave
   // the view alone rather than switching it under the user.

@@ -305,6 +305,24 @@ async function main() {
       await p.locator('#mDrill .m-jump').click(); await count(p, 4);
       assert.equal(await p.locator('#q').inputValue(), '');
     });
+    await scenario("metrics jump also clears a queue preset that hides the permit", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.selectOption('#queuePreset', 'unassigned');
+      await p.locator('#metricsBtn').click();
+      await p.locator('.m-drill[data-rev="Pat Reviewer"][data-bucket="ours"]').click();
+      const id = await p.locator('#mDrill .m-jump').first().getAttribute('data-id');
+      await p.locator('#mDrill .m-jump').first().click();
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'all');
+      assert.equal(await p.locator('.rec[data-record-id="' + id + '"]').isVisible(), true);
+      assert.equal(await p.evaluate(i => document.activeElement.getAttribute('data-record-id'), id), id);
+    });
+    await scenario("the drawer's Copy address button keeps its label after copying", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('.rec:not(.hidden) .drawer-btn').first().click();
+      const btn = p.locator('#drawer button.addr');
+      await btn.click(); assert.equal(await btn.textContent(), 'Copied!');
+      await p.waitForFunction(() => document.querySelector('#drawer button.addr').textContent === 'Copy address', null, {timeout: 3000});
+    });
 
     await scenario("contact controls hydrate once and remain searchable before opening", async p => {
       await p.goto(origin); await count(p, 4);
@@ -355,6 +373,20 @@ async function main() {
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#sourceBanner').innerText(), /chosen.xml/);
       await count(p, 1);
+    });
+    await scenario("a file that fails to read does not discard a pending network response", async p => {
+      let held;
+      const intercepted = new Promise(resolve => { held = resolve; });
+      await p.route('**/ssrs.xml', route => held(route));
+      await p.goto(origin); const route = await intercepted;
+      await p.locator('#fileInput').setInputFiles({name:'signin.xml',mimeType:'application/xml',buffer:Buffer.from('<html><body>Sign in</body></html>')});
+      await p.waitForSelector('#statusOverlay:not(.hidden) #statusErr:not(.hidden)');
+      assert.equal(await p.locator('#refreshBtn').isDisabled(), true);    // the fetch is still running
+      await route.fulfill({contentType:'application/xml',body:xml});
+      await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
     });
     await scenario("failed refresh keeps data, successful retry clears stale notice", async p => {
       await p.goto(origin); await count(p, 4);

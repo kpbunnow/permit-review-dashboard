@@ -89,7 +89,7 @@ function drawerHtml(p, rt){
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
         '<button type="button" class="pid-copy dr-btn">Copy Permit Number</button>' +
-        (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '">Copy address</button>' : '') +
+        (p.address ? '<button type="button" class="addr dr-btn" data-copy="' + esc(p.address) + '" data-label="Copy address">Copy address</button>' : '') +
       '</div>' +
       (facts.length ? '<dl class="dr-facts">' + facts.map(function(f){
         return '<div class="dr-fact"><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';

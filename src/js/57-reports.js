@@ -109,34 +109,41 @@ function paintAvailableReports(source, filename){
 }
 
 function loadReports(seq){
-  Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = true; });
+  Object.keys(REPORT_SOURCES).forEach(function(id){
+    REPORT_SOURCES[id].loading = true;
+    REPORT_SOURCES[id].fetchSeq = seq;
+  });
   if (_lastGoodData) updateReportMetadata();
   return Promise.all(Object.keys(REPORT_SOURCES).map(function(id){
     var provider = REPORT_SOURCES[id];
+    // Staleness is per report: a downloaded file replaces only the reports it
+    // contains (commitFileReports), so the other fetches still land. A bad
+    // file used to discard every in-flight fetch and leave them "loading".
+    var current = function(){ return provider.fetchSeq === seq; };
     return fetchReportText(provider).then(function(text){ return provider.parse(text, provider.label + " report"); })
       .then(function(snapshot){
-        if (seq !== _loadSeq) return;
+        if (!current()) return;
         provider.snapshot = snapshot; provider.at = new Date(); provider.error = null;
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
-      }, function(err){ if (seq === _loadSeq) { err.report = id; provider.error = err; } })
+      }, function(err){ if (current()) { err.report = id; provider.error = err; } })
       .then(function(){
-        if (seq !== _loadSeq) return;
+        if (!current()) return;
         provider.loading = false;
         paintAvailableReports();
       });
   }));
 }
-
 function commitFileReports(results, seq){
-  if (seq !== _loadSeq) return;
+  if (seq !== _fileSeq) return;
   var seen = {};
   results.forEach(function(result){
     if (seen[result.report]) throw new Error("Choose one file per report, then try again.");
     seen[result.report] = true;
   });
-  Object.keys(REPORT_SOURCES).forEach(function(id){ REPORT_SOURCES[id].loading = false; });
   results.forEach(function(result){
     var provider = REPORT_SOURCES[result.report];
+    provider.fetchSeq = null;          // a pending fetch of THIS report no longer applies
+    provider.loading = false;
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.source = "file"; provider.filename = result.filename;
   });

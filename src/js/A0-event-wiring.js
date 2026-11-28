@@ -166,7 +166,10 @@ function recordClick(ev){
     if (copyText === null) copyText = copyBtn.textContent;
     if (!copyText) return;
     syncCopy(copyText);
-    flashCopied(copyBtn, esc(copyText));
+    // Restore plain text, not the old innerHTML (it may hold stale search
+    // <mark>s). A button whose label is not the value itself - the drawer's
+    // "Copy address" - names its label in data-label.
+    flashCopied(copyBtn, esc(copyBtn.getAttribute("data-label") || copyText));
     return;
   }
   // Age chip — toggles sort direction
@@ -323,7 +326,10 @@ function wireRecordHandlers(){
 // machines. Plain ASCII behaves identically everywhere.
 function asciiFold(s){
   if (!CONFIG.EMAIL_FORCE_ASCII) return s;
-  return String(s)
+  var t = String(s);
+  // Drop accents rather than whole letters: "José" -> "Jose", not "Jos".
+  if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return t
     .replace(/[\u2022\u25CF\u25AA]/g, "-")     // bullets
     .replace(/[\u2013\u2014]/g, "-")           // en / em dash
     .replace(/[\u2018\u2019\u201B]/g, "'")     // curly single quotes

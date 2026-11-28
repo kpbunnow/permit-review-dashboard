@@ -7,9 +7,11 @@ var CONFIG = {
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
-  // then SQL while unpublished. Keep 10 seconds for local response handling.
-  // Budget invariant is checked against serve_dashboard.py in Python tests.
-  LAND_USE_REPORT_TIMEOUT_MS: 310000,
+  // then SQL while unpublished (300 s budget), and the server's single-flight
+  // wait allows 5 s more. Keep 30 seconds over the budget so a slow city PC
+  // still sees the server's own answer (with its hint) rather than the
+  // browser giving up first. Python tests check the margin.
+  LAND_USE_REPORT_TIMEOUT_MS: 330000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always
@@ -544,7 +546,7 @@ var EMAIL_TEMPLATES = [
     scope: "hist",
     longMessage: true,           // past EMAIL_MAX_LINK: sent by copy-and-paste, see planEmail
     label: "Historic or Landmark Application Instructions",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Historic or Landmark Application Instructions"; },
+    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : "") + " - Historic or Landmark Application Instructions"; },
     body: function(p){
       var H = CONFIG.HISTORIC;
       var rid  = p.record_id || "[RECORD NUMBER]";

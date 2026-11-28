@@ -255,25 +255,28 @@ function wireFileLoading(){
   function handleFiles(files){
     files = Array.prototype.slice.call(files || []);
     if (!files.length) return;
-    var seq = ++_loadSeq;
-    _loadInFlight = true;
+    // Files take their own number: they must not cancel a server fetch of a
+    // report the files do not contain, and a bad file must cancel nothing.
+    var seq = ++_fileSeq;
     setRefreshBusy(true);
     showStatusLoading("Reading downloaded report files\u2026");
     Promise.all(files.map(readFileAndParse))
       .then(function(results){
-        if (seq !== _loadSeq) return;     // superseded by a newer load
+        if (seq !== _fileSeq) return;     // superseded by a newer file load
         commitFileReports(results, seq);
+        // The chosen data is on screen, so Refresh is offered again even if
+        // a fetch of another report is still pending (a new Refresh
+        // supersedes it).
+        _loadInFlight = false;
       })
       .catch(function(err){
-        if (seq !== _loadSeq) return;
+        if (seq !== _fileSeq) return;
         console.error("File load failed:", err);
         showStatusError(err);
       })
       .then(function(){
-        if (seq === _loadSeq) {
-          _loadInFlight = false;
-          setRefreshBusy(false);
-        }
+        // A file that failed to read leaves a pending server load busy.
+        if (seq === _fileSeq) setRefreshBusy(_loadInFlight);
       });
   }
 
@@ -309,18 +312,22 @@ function wireFileLoading(){
 
 // Load (or reload) permit data.
 //
-// Every load - automatic fetch or hand-loaded file - takes a number from
-// _loadSeq, and only the newest number is allowed to render, show an error,
-// or clear the busy state. That single rule covers all three races:
+// Every server load takes a number from _loadSeq, stamped on each report it
+// fetches (provider.fetchSeq); only the newest number may store a report,
+// render, show an error or clear the busy state. Hand-loaded files take a
+// number from _fileSeq instead. Together that covers the races:
 //   * Duplicate work - a second Refresh click while a fetch is running is
 //     ignored rather than launching another PowerShell fetch upstream.
 //   * Stale renders - a slow response that arrives after a newer one has
 //     already rendered is discarded instead of overwriting fresher data.
-//   * Competing sources - a dropped file supersedes a pending fetch (see
-//     handleFile), so the data the user chose is the data that stays.
+//   * Competing sources - a dropped file supersedes the pending fetch of
+//     the reports it contains (commitFileReports), so the data the user
+//     chose is the data that stays. Fetches of the other reports still
+//     land, and a file that fails to read cancels nothing.
 // The Refresh button is disabled while a load is in flight so the state is
 // visible rather than the click seeming to do nothing.
 var _loadSeq = 0;
+var _fileSeq = 0;
 var _loadInFlight = false;
 var _lastGoodData = null;
 var _lastGoodSource = null;

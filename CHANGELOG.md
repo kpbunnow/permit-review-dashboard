@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.57
+
+- A downloaded file now replaces only the reports it contains. A file that fails to read (for example a saved sign-in page) no longer discards a report that was still arriving from the server, and no longer leaves the report badges stuck on loading.
+- Metrics "jump to permit" also clears the queue preset and Land Use task type, so the record it names is always shown. The Full details "Copy address" button keeps its label after copying.
+- Email text drops accents instead of whole letters ("José" becomes "Jose"). The Historic instructions subject has no stray separator when the address is blank. LM Agency Verification subtask labels follow the configured parent task name.
+- Recovery help points to the dashboard log file instead of a console window the desktop app does not have. The browser waits 30 seconds beyond the server's Land Use budget. Unknown saved theme values are ignored.
+
 ## 5.56
 
 - Preserve expanded tasks/comments, open contacts, selected recipients/templates and list keyboard focus when late reports rebuild the list. Reuse the shared normalized task cache outside its construction.

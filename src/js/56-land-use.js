@@ -154,7 +154,7 @@ function mergeLandUseRow(p, row){
   if (!task) return;
   // The LM Agency Verification subtasks are named under their parent, so
   // "Traffic Engineering" reads as the agency review it is.
-  var label = parent && parent !== task && parent === "LM Agency Verification" ? parent + " › " + task : task;
+  var label = parent && parent !== task && collapse(parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) ? parent + " › " + task : task;
   var rawDate = luVal(row, "DateStatus");
   var t = { id: "", parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
