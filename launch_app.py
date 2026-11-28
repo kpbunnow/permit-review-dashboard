@@ -59,6 +59,14 @@ try:
 except SystemExit:
     sd = None
     IMPORT_PROBLEM = _captured.getvalue().strip() or "The dashboard server could not start."
+except ImportError:
+    # A program file next to serve_dashboard.py (report_scripts.py) is
+    # missing: a damaged copy. Say what to do instead of failing silently
+    # under pythonw, which has no console to show a traceback.
+    sd = None
+    IMPORT_PROBLEM = ("Part of the dashboard program is missing from this computer. "
+                      "Run Install_Dashboard.bat again from the shared folder, or ask "
+                      "the dashboard maintainer.")
 finally:
     sys.stderr = _real_stderr
 

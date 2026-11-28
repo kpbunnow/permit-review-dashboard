@@ -23,3 +23,60 @@ test('ASCII email folding keeps accented letters as their base letter', () => {
   assert.equal(d.asciiFold('José Müller — café'), 'Jose Muller - cafe');
   assert.equal(d.asciiFold('“quoted” …'), '"quoted" ...');
 });
+
+// Helpers extracted in the 5.58/5.59 maintainability passes.
+test('a ready permit files every active track under Permit Ready To Issue', () => {
+  const d = load();
+  assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, true, 'Needs Review', 'Under Review') }, { cat: 'Permit Ready To Issue', sub: '' });
+  assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, false, 'Needs Review', 'x') }, { cat: '', sub: '' });
+  assert.deepEqual({ ...d.readyAwareFilter({ ready: false }, true, null, null) }, { cat: '', sub: '' });
+  assert.deepEqual({ ...d.readyAwareFilter({ ready: false }, true, 'Needs Review', 'Under Review') }, { cat: 'Needs Review', sub: 'Under Review' });
+});
+
+test('Land Use status meaning: first rule, known in-progress wording, or unknown', () => {
+  const d = load();
+  assert.equal(d.landUseStatusMeaning('approved').meaning.cat, 'done');
+  const known = d.landUseStatusMeaning('in review');
+  assert.equal(known.rule, null); assert.equal(known.meaning.cat, 'needs'); assert.equal(known.known, true);
+  const unknown = d.landUseStatusMeaning('zzz synthetic');
+  assert.equal(unknown.meaning, null); assert.equal(unknown.known, false);
+});
+
+test('untracked personal records appear only in the queues that track them', () => {
+  const d = load();
+  d.STATE.byId = new Map([['LOADED-2026-1', {}]]);
+  d.WORK.personal = Object.assign(Object.create(null), {
+    'LOADED-2026-1': { watch: true, followup: '2000-01-01', note: '', doing: false },
+    'GONE-2026-2': { watch: true, followup: '', note: '', doing: false },
+    'GONE-2026-3': { watch: false, followup: '2000-01-01', note: '', doing: false },
+    'GONE-2026-4': { watch: false, followup: '2999-01-01', note: '', doing: false }
+  });
+  const ids = (bucket, search) => { d.WORK.bucket = bucket; return Array.from(d.workUntrackedIds(search || '')); };
+  assert.deepEqual(ids('watch'), ['GONE-2026-2']);
+  assert.deepEqual(ids('followup'), ['GONE-2026-3', 'GONE-2026-4']);
+  assert.deepEqual(ids('due'), ['GONE-2026-3']);
+  assert.deepEqual(ids('action'), []);
+  assert.deepEqual(ids('followup', 'gone-2026-4'), ['GONE-2026-4']);
+});
+
+test('the empty-state reason is the most specific one', () => {
+  const d = load();
+  const view = d.reviewTypeDef('plan');
+  const f = (extra) => Object.assign({ view, rt: 'plan', preset: 'all', myReviewer: '', landTaskType: '', revs: [] }, extra);
+  d.STATE.reports = {}; d.STATE.permits = [];
+  assert.match(d.emptyStateText(f()), /until the Active workflow report loads/);
+  d.STATE.reports = { main: { at: new Date() } };
+  assert.match(d.emptyStateText(f({ preset: 'mine' })), /Choose your reviewer name/);
+  assert.match(d.emptyStateText(f()), /No permits in this report/);
+  d.STATE.permits = [{}];
+  assert.match(d.emptyStateText(f()), /match this review type and your filters/);
+});
+
+test('missing Land Use flags are each reported once', () => {
+  const d = load(), out = [];
+  d.checkMissingFlags({ activityKnown: false, completionKnown: false }, (kind, t, detail) => out.push(detail));
+  assert.equal(out.length, 2);
+  out.length = 0; d.checkMissingFlags({ activityKnown: true, completionKnown: true }, () => out.push(1));
+  assert.equal(out.length, 0);
+  assert.equal(Object.prototype.hasOwnProperty.call(d.WORK_ACTIONS, 'toString'), false);
+});

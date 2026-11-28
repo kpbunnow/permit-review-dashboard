@@ -12,6 +12,9 @@ Two runtime pieces, both deliberately dependency-free:
   `127.0.0.1:8765`. Serves the dashboard HTML and proxies `/ssrs.xml` to the
   SSRS report, fetching it via PowerShell `Invoke-WebRequest
   -UseDefaultCredentials` (Windows-integrated auth, which `urllib` can't do).
+  The fixed text it runs (the Land Use SQL and both PowerShell scripts) and
+  the error-page reason parser are in `report_scripts.py`, shipped beside it
+  in every release.
 - `Permit_Review_Dashboard.html` — a single self-contained file (~5,700
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
@@ -42,7 +45,7 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
+python -m pyflakes serve_dashboard.py report_scripts.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
@@ -132,7 +135,7 @@ no city network and no SSRS access. Therefore:
    Staff open the dashboard from a desktop shortcut that runs
    `Permit_Dashboard.pyw` under `pythonw` (no console at all; see
    `docs/DESKTOP_APP.md`). So on every path that app runs
-   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`):
+   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `report_scripts.py`):
    `sys.stdout`/`sys.stderr` may be `None`, so do not `print()` or write to
    them unguarded; any failure the user must know about goes through
    `launch_app.show_message` (a dialog); and a child console program (such as
@@ -186,10 +189,13 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
 | Land Use Review and its report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
-| Email (mailto / Outlook web) | `buildComposeUrl`, `sendSelectedEmails`, `CONFIG.EMAIL_*` |
-| Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderContactPanel` |
+| Email (mailto / Outlook web) | `A0-event-wiring.js` — `buildComposeUrl`, `sendSelectedEmails`; templates `EMAIL_TEMPLATES` and `CONFIG.EMAIL_*` in `10-config.js` |
+| Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderTrackBlock` |
+| Contact bubble / panel | `72-contacts.js` — `renderContactBubble`, `hydrateContactPanel`, `renderContactPanel`, `splitEmails`, `mailtoHref` |
 | Permit detail drawer | `75-drawer.js` — `drawerHtml` (pure), `openDrawer`, `closeDrawer`; its actions reuse `recordClick` (`A0-event-wiring.js`) |
-| Filters / saved filters | `80-filtering.js` — `apply`, `currentFilterSnapshot`, `applySavedFilters` |
+| Filters | `80-filtering.js` — `apply` (composes `readFilters`, `filterRecords`, `applyViewChange`) |
+| Saved filters | `71-saved-filters.js` — `currentFilterSnapshot`, `applySavedFilters`, `switchReviewType` |
+| My work & team panel | `62`–`68`: `64-work-storage.js` (saving), `65-work-center.js` (tasks, queues, change tracking), `66-work-tools.js` (navigation, backups), `67-work-quality.js` (data checks), `68-work-render.js` (drawing and wiring) |
 | Metrics panel | `90-metrics.js` — `collectMetrics` (reads the page), `metricsHtml` (pure), `renderMetrics` (DOM wrapper), `renderDrill` |
 | Event wiring, theme, status overlay | `A0-event-wiring.js`, `B0-theme.js`, `C0-status-overlay.js` |
 | Boot / data loading | `D0-init.js` — `init`, `loadData`, `wireFileLoading` |
@@ -222,11 +228,13 @@ report with one row per task. Its status rules (`CONFIG.LAND_USE.STATUS_RULES`)
 are provisional until checked against a real export. Its fixture is
 `tests/fixtures/land_use_report.xml` (synthetic). While the report is not
 published (the server answers rsItemNotFound / 404), `serve_dashboard.py`
-runs `LAND_USE_SQL` (a copy of the report's query) against
+runs `LAND_USE_SQL` (a copy of the report's query, in `report_scripts.py`) against
 `LAND_USE_SQL_SERVER` / `LAND_USE_SQL_DATABASE` with the user's Windows
 sign-in through PowerShell's SqlClient and returns the same XML shape
 (`LAND_USE_SOURCE`; `tests/test_land_use_database.py`). Never make it read a
-query from a shared file, and never add credentials to the connection string.
+query from a shared file (`tests/test_report_scripts.py` checks that
+`report_scripts.py` only holds fixed text), and never add credentials to the
+connection string.
 
 ## Adding a view
 

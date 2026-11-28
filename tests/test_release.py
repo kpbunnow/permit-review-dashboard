@@ -21,7 +21,7 @@ class ReleaseTests(unittest.TestCase):
         artifact = ROOT / artifact_line.removeprefix("Wrote ")
         expected = {
             "Start_Dashboard.bat", "Start_Dashboard.ps1",
-            "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py",
+            "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py", "report_scripts.py",
             "launch_app.py", "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md",
             "launcher_settings.ini", "Install_Dashboard.bat", "Uninstall_Dashboard.bat", "Check_Update_Folder.bat",
             "install_dashboard.py",
@@ -42,7 +42,7 @@ class ReleaseTests(unittest.TestCase):
                       archive.read("PermitDashboard/RELEASE_FILES.txt").decode().splitlines()
                       if line.strip() and not line.startswith("#")]
             self.assertEqual(set(listed), {"Start_Dashboard.bat", "Start_Dashboard.ps1",
-                "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py", "launch_app.py",
+                "Run_Service.bat", "Run_Service.ps1", "serve_dashboard.py", "report_scripts.py", "launch_app.py",
                 "Permit_Review_Dashboard.html", "INSTALL_SERVICE.md", "launcher_settings.ini"})
             for name in listed:
                 self.assertIn("PermitDashboard/" + name, archive.namelist())

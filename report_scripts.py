@@ -1,0 +1,340 @@
+"""Fixed text the Permit Review Dashboard server runs, kept out of the server code.
+
+Part of every release (tools/make_release.py VERSION_FILES): serve_dashboard.py
+imports it from the same folder. Nothing here is ever read from the shared
+drive or any other file at run time - changing what every computer runs
+against the report server or the database takes a new release.
+
+  LAND_USE_SQL       the Land Use report's query (database fallback)
+  PS_FETCH_SCRIPT    PowerShell that fetches a report as the signed-in user
+  PS_SQL_SCRIPT      PowerShell that runs LAND_USE_SQL and writes report XML
+  report_server_reason()  the report server's own explanation from an error page
+
+Standard library only. The PowerShell must stay ASCII-only Windows PowerShell
+5.1 syntax (tests/test_land_use_database.py and tests/test_server.py check).
+"""
+
+import re
+
+# Based on the report's query from the Land Use Active Workflow Tasks .rdl
+# (dataset ActiveTasks, 2026-11-25). It lives HERE, in code shipped with each
+# release, not read from the .rdl on the shared drive, so that nobody can
+# change what every computer runs against the database by editing a file. Change it together with the report. The
+# column aliases are what the dashboard reads (56-land-use.js). For strict
+# readiness it also includes inactive unfinished children of an active LM
+# Agency Verification parent; mirror that coverage when publishing SSRS.
+LAND_USE_SQL = r"""
+SELECT
+    wf.RECORD_ID                        AS RecordId,
+    wf.AGENCY_ID                        AS AgencyId,
+    wf.T_ID1                            AS TID1,
+    wf.T_ID2                            AS TID2,
+    wf.T_ID3                            AS TID3,
+    wf.T_ID4                            AS TID4,
+    wf.T_ID5                            AS TID5,
+    wf.RECORD_TYPE                      AS RecordType,
+    bw.B1_WORK_DESC                     AS DetailedDescription,
+    wf.RECORD_STATUS                    AS RecordStatus,
+    wf.RECORD_OPEN_DATE                 AS RecordOpenDate,
+    ad.SiteAddress                      AS SiteAddress,
+    LTRIM(RTRIM(ISNULL(lu.CONTACT_RespParty_FirstName, '') + ' '
+              + ISNULL(lu.CONTACT_RespParty_LastName,  ''))) AS RespPartyName,
+    lu.CONTACT_RespParty_OrgName        AS RespPartyOrg,
+    lu.CONTACT_RespParty_Email          AS RespPartyEmail,
+    LTRIM(RTRIM(ISNULL(lu.CONTACT_Applicant_FirstName, '') + ' '
+              + ISNULL(lu.CONTACT_Applicant_LastName,  ''))) AS ApplicantName,
+    lu.CONTACT_Applicant_OrgName        AS ApplicantOrg,
+    lu.CONTACT_Applicant_Email          AS ApplicantEmail,
+    CASE
+        WHEN wf.[PARENT_TASK#] = 'LM Agency Verification'
+             THEN 'LM Agency Verification Subtask'
+        ELSE 'Other Active Task'
+    END                                 AS RowSource,
+    wf.[PARENT_TASK#]                   AS ParentTask,
+    wf.TASK                             AS Task,
+    wf.STATUS                           AS TaskStatus,
+    wf.TASK_IS_ACTIVE                   AS IsActive,
+    wf.TASK_IS_COMPLETE                 AS IsComplete,
+    wf.[ACTION_BY_NAME_FML#]            AS ActionBy,
+    wf.ACTION_BY_DEPT                   AS ActionByDept,
+    wf.[ASSIGNED_NAME_FML#]             AS AssignedTo,
+    wf.ASSIGNED_DEPT                    AS AssignedDept,
+    wf.DATE_ASSIGNED                    AS DateAssigned,
+    wf.DATE_STATUS                      AS DateStatus,
+    wf.COMMENTS                         AS Comments
+FROM dbo.PL_LAND_WORKFLOW AS wf
+LEFT JOIN dbo.PL_LNDUSE AS lu
+       ON lu.RECORD_RecordID = wf.RECORD_ID
+LEFT JOIN dbo.BWORKDES AS bw                       -- Detailed Description (B1_WORK_DESC)
+       ON  bw.SERV_PROV_CODE = wf.AGENCY_ID
+       AND bw.B1_PER_ID1     = wf.T_ID1
+       AND bw.B1_PER_ID2     = wf.T_ID2
+       AND bw.B1_PER_ID3     = wf.T_ID3
+OUTER APPLY (
+    -- Site address built from B3ADDRES, primary address first (one row per record)
+    SELECT TOP 1 LTRIM(RTRIM(
+        ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)), '') +
+        (CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START, '') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_DIR, '')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_NAME, '')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX, '')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR, '')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '') = '' AND ISNULL(y.B1_UNIT_START, '') <> ''
+              THEN ', #' + y.B1_UNIT_START ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '') <> ''
+              THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START, '') ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_CITY, '')  = '' THEN '' ELSE ', ' + y.B1_SITUS_CITY  END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_STATE, '') = '' THEN '' ELSE ', ' + y.B1_SITUS_STATE END) +
+        ' ' + ISNULL(y.B1_SITUS_ZIP, '')
+    )) AS SiteAddress
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = wf.AGENCY_ID
+      AND y.B1_PER_ID1     = wf.T_ID1
+      AND y.B1_PER_ID2     = wf.T_ID2
+      AND y.B1_PER_ID3     = wf.T_ID3
+      AND y.REC_STATUS     = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG, ''), 'N') DESC,
+             y.B1_ADDRESS_NBR
+) AS ad
+WHERE (   wf.RECORD_ID LIKE 'LNDUSE%'
+       OR wf.RECORD_ID LIKE 'LNDMAP%'
+       OR wf.RECORD_ID LIKE 'LNDMAC%'
+       OR wf.RECORD_ID LIKE 'LNDSPR%')
+  AND ISNULL(wf.RECORD_STATUS, '') <> 'Closed'
+  AND wf.RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date))
+  AND (
+        wf.TASK_IS_ACTIVE = 'Y'
+        OR (
+              wf.[PARENT_TASK#] = 'LM Agency Verification'
+          -- Include every reported child, even inactive/unfinished ones:
+          -- omitting them could incorrectly imply all agency work is complete.
+          AND EXISTS (
+                SELECT 1
+                FROM dbo.PL_LAND_WORKFLOW AS p
+                WHERE p.RECORD_ID      = wf.RECORD_ID
+                  AND p.TASK           = 'LM Agency Verification'
+                  AND p.TASK_IS_ACTIVE = 'Y'
+              )
+           )
+      )
+ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK;
+"""
+
+
+# PowerShell does the actual HTTP request. It authenticates as the account this
+# process runs under, then writes either "OK:<base64-bytes>" or
+# "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
+# On an HTTP error it ALSO sends the error page the report server returned,
+# after a line "BODY64:<base64>": SSRS puts the real reason there
+# ("An error has occurred during report processing. (rsProcessingAborted)"),
+# while the .NET message only says "(500) Internal Server Error". In November
+# 2026 that difference cost a round of manual testing in a browser. Reading
+# the page is wrapped in its own try, so a problem there can never hide the
+# error itself; the success path is untouched.
+PS_FETCH_SCRIPT = r"""
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+# Windows PowerShell 5.1 still defaults to TLS 1.0/1.1, which modern
+# HTTPS servers refuse. Force TLS 1.2 (and 1.3 where available) or the
+# request fails with a vague "underlying connection was closed" error.
+try {
+    [Net.ServicePointManager]::SecurityProtocol =
+        [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
+} catch {}
+try {
+    $timeout = [int]$env:SSRS_TIMEOUT_SEC
+    $resp = Invoke-WebRequest -Uri $env:SSRS_URL `
+        -UseDefaultCredentials `
+        -UseBasicParsing `
+        -TimeoutSec $timeout `
+        -ErrorAction Stop
+    $bytes = $resp.Content
+    if ($bytes -is [string]) {
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($bytes)
+    }
+    [Console]::Out.Write("OK:")
+    [Console]::Out.Write([Convert]::ToBase64String($bytes))
+} catch [System.Net.WebException] {
+    $code = 0
+    $msg = $_.Exception.Message
+    $errResp = $_.Exception.Response
+    # Windows PowerShell 5.1 reads the error page itself before throwing: the
+    # text is in the error record's ErrorDetails.Message and the response
+    # stream is already at its end (found by the Windows CI test, which saw
+    # an empty page). So take ErrorDetails first, and only then the stream,
+    # rewound when it can be.
+    $errText = $null
+    try { if ($_.ErrorDetails -ne $null) { $errText = $_.ErrorDetails.Message } } catch {}
+    $detail = ""
+    if ($errResp -ne $null) {
+        try { $code = [int]$errResp.StatusCode } catch {}
+    }
+    if ($errText) {
+        try {
+            if ($errText.Length -gt 65536) { $errText = $errText.Substring(0, 65536) }
+            $detail = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($errText))
+        } catch {}
+    } elseif ($errResp -ne $null) {
+        try {
+            $stream = $errResp.GetResponseStream()
+            if ($stream.CanSeek) { $stream.Position = 0 }
+            $buf = New-Object byte[] 65536
+            $total = 0
+            while ($total -lt $buf.Length) {
+                $n = $stream.Read($buf, $total, $buf.Length - $total)
+                if ($n -le 0) { break }
+                $total += $n
+            }
+            if ($total -gt 0) { $detail = [Convert]::ToBase64String($buf, 0, $total) }
+        } catch {}
+    }
+    [Console]::Out.Write("ERR:" + $code + ":" + $msg)
+    if ($detail) { [Console]::Out.Write("`nBODY64:" + $detail) }
+} catch {
+    [Console]::Out.Write("ERR:0:" + $_.Exception.Message)
+}
+"""
+
+
+# Runs LAND_USE_SQL with the user's Windows sign-in through .NET's SqlClient,
+# which every Windows PowerShell 5.1 has (nothing to install), and writes the
+# rows as the report's own XML export would look - same namespace, same
+# Det_<column> attribute names - so the page reads it exactly like the
+# published report. Values go through XmlWriter (escaped); control
+# characters XML cannot hold become spaces. ASCII only, PowerShell 5.1 syntax.
+# LAND_USE_SQL_SELFTEST reads a small built-in table instead of the database,
+# so the Windows CI runner can check the XML writing without a SQL Server.
+PS_SQL_SCRIPT = r"""
+$ErrorActionPreference = "Stop"
+$conn = $null
+try {
+    $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:LAND_USE_SQL_B64))
+    if ($env:LAND_USE_SQL_SELFTEST -eq "1") {
+        $table = New-Object System.Data.DataTable
+        [void]$table.Columns.Add("RecordId", [string])
+        [void]$table.Columns.Add("RecordOpenDate", [datetime])
+        [void]$table.Columns.Add("Comments", [string])
+        [void]$table.Rows.Add("LNDUSE-2026-1", (Get-Date -Year 2026 -Month 11 -Day 2 -Hour 0 -Minute 0 -Second 0), ("A & B <c> " + [char]7 + "d"))
+        [void]$table.Rows.Add("LNDUSE-2026-2", [System.DBNull]::Value, [System.DBNull]::Value)
+        $reader = $table.CreateDataReader()
+    } else {
+        $conn = New-Object System.Data.SqlClient.SqlConnection $env:LAND_USE_SQL_CONNECTION
+        $conn.Open()
+        $cmd = $conn.CreateCommand()
+        $cmd.CommandText = $sql
+        $cmd.CommandTimeout = [int]$env:LAND_USE_SQL_TIMEOUT_SEC
+        $reader = $cmd.ExecuteReader()
+    }
+    $ns = $env:LAND_USE_XML_NS
+    $settings = New-Object System.Xml.XmlWriterSettings
+    $settings.Encoding = New-Object System.Text.UTF8Encoding($false)
+    $ms = New-Object System.IO.MemoryStream
+    $w = [System.Xml.XmlWriter]::Create($ms, $settings)
+    $w.WriteStartElement("Report", $ns)
+    $w.WriteAttributeString("Name", $env:LAND_USE_REPORT_NAME)
+    $w.WriteAttributeString("DashboardSource", "database")
+    $w.WriteStartElement("TaskTablix", $ns)
+    $w.WriteStartElement("Details_Collection", $ns)
+    $bad = New-Object System.Text.RegularExpressions.Regex "[\x00-\x08\x0B\x0C\x0E-\x1F]"
+    $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    while ($reader.Read()) {
+        $w.WriteStartElement("Details", $ns)
+        for ($i = 0; $i -lt $reader.FieldCount; $i++) {
+            $v = ""
+            if (-not $reader.IsDBNull($i)) {
+                $o = $reader.GetValue($i)
+                if ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
+                else { $v = $bad.Replace([System.Convert]::ToString($o, $inv), " ") }
+            }
+            $w.WriteAttributeString("Det_" + $reader.GetName($i), $v)
+        }
+        $w.WriteEndElement()
+    }
+    $reader.Close()
+    $w.WriteEndElement()
+    $w.WriteEndElement()
+    $w.WriteEndElement()
+    $w.Flush()
+    [Console]::Out.Write("OK:" + [System.Convert]::ToBase64String($ms.ToArray()))
+} catch {
+    $e = $_.Exception
+    while ($e -and -not ($e -is [System.Data.SqlClient.SqlException]) -and $e.InnerException) { $e = $e.InnerException }
+    $code = 0
+    if ($e -is [System.Data.SqlClient.SqlException]) {
+        $n = $e.Number
+        if ($n -eq 18456 -or $n -eq 18452 -or $n -eq 229 -or $n -eq 230 -or $n -eq 4060 -or $n -eq 916) { $code = 403 }
+        elseif ($n -eq -2) { $code = 504 }
+        elseif ($n -eq 53 -or $n -eq -1 -or $n -eq 2 -or $n -eq 10054 -or $n -eq 10060 -or $n -eq 10061 -or $n -eq 11001) { $code = 0 }
+        else { $code = 500 }
+    }
+    $msg = ($e.Message -replace "[\r\n]+", " ")
+    [Console]::Out.Write("ERR:" + $code + ":" + $msg)
+} finally {
+    if ($conn) { $conn.Close() }
+}
+"""
+
+
+# Report-server error pages: what to keep. SSRS lists the error and its causes
+# as "<li>Text. (rsSomeCode)</li>" items, outermost first, with links ("Get
+# Online Help") and boilerplate around them.
+REASON_MAX_CHARS = 400
+REASON_SKIP = re.compile(
+    r"^(get online help|report server error|for more information about this error"
+    r"|power bi report server|sql server reporting services|reporting services error"
+    r"|home|back|close)\b", re.I)
+# Page titles and footers. Windows PowerShell 5.1 hands the error page over
+# with the tags removed and NO line breaks ("Report Server ErrorAn error has
+# occurred ...", as the Windows CI test showed), gluing these onto the real
+# sentences, so they are removed wherever they appear. None of them is ever
+# part of an SSRS error sentence.
+REASON_BOILERPLATE = re.compile(
+    r"report server error|power bi report server|sql server reporting services"
+    r"|reporting services error", re.I)
+
+
+def report_server_reason(body):
+    """The report server's own explanation from an error page, as one line.
+
+    Returns '' when the page has nothing recognisable. Takes the lines that
+    carry an SSRS error code ("(rsProcessingAborted)"), innermost cause last,
+    else the first meaningful line; strips markup and boilerplate; caps the
+    length. Only error-page text is kept: an error page holds no report data.
+    """
+    if isinstance(body, bytes):
+        text = None
+        for enc in ("utf-8", "utf-16"):
+            try:
+                text = body.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            text = body.decode("latin-1")
+    else:
+        text = str(body)
+    text = re.sub(r"(?is)<(script|style|head)\b.*?</\1>", " ", text)
+    text = re.sub(r"(?i)<br\s*/?>|</?(li|ul|ol|p|div|h\d|tr|td|table|title)\b[^>]*>", "\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = (text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
+                .replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'"))
+    # Text that arrives already flattened (Windows PowerShell 5.1) has no
+    # structure left, so cut it at what SSRS itself marks: the end of each
+    # error, "(rsCode)", and its "Get Online Help" link. Leftover style rules
+    # ("body{...}") go too.
+    text = REASON_BOILERPLATE.sub("\n", text)
+    text = re.sub(r"[A-Za-z0-9_.#:,-]*\{[^{}]*\}", " ", text)
+    text = re.sub(r"(?i)get online help", "\n", text)
+    text = re.sub(r"(\(rs[A-Za-z]+\))", "\\1\n", text)
+    lines = []
+    for raw in text.splitlines():
+        line = re.sub(r"\s+", " ", raw).strip(" \t-*\u2022")
+        if len(line) < 3 or REASON_SKIP.match(line) or line in lines:
+            continue
+        lines.append(line)
+    coded = [l for l in lines if re.search(r"\(rs[A-Za-z]+\)", l)]
+    picked = coded or lines[:1]
+    reason = " ".join(picked)
+    if len(reason) > REASON_MAX_CHARS:
+        reason = reason[:REASON_MAX_CHARS - 3].rstrip() + "..."
+    return reason

@@ -1,0 +1,161 @@
+// ============================================================================
+// SAVED FILTERS — each view's filter choices: the snapshot of the controls,
+// its validation, per-view memory while switching, and "Save my filters"
+// (stored on this computer only). Applied by renderAll and switchReviewType.
+// ============================================================================
+// --- Saved filters -------------------------------------------------------
+// One button in the header stores this person's usual view - review type,
+// status categories, reviewers and their sub-statuses - so the dashboard
+// opens on their own work instead of the full list. Saved per browser, so
+// it never affects anyone else.
+//
+// The search box is deliberately NOT saved: it's a momentary lookup, not a
+// standing preference, and restoring an old search term would look broken.
+var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
+var VIEW_FILTERS_KEY = "permit-dash-view-filters";
+var _viewFilters = {};
+var _activeFilterView = null;
+function savedViewMap(){
+  try { var value = JSON.parse(localStorage.getItem(VIEW_FILTERS_KEY) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch (e) { return {}; }
+}
+function switchReviewType(){
+  var next = reviewType(), previous = _activeFilterView;
+  if (previous) { var snap = currentFilterSnapshot(); snap.rt = previous; _viewFilters[previous] = snap; }
+  applySavedFilters(_viewFilters[next] || readSavedFilters(next) || {rt:next});
+  apply();
+}
+
+// Browser storage can outlive a release or be edited independently of the UI.
+// Treat it as input, never as a trusted selector or array of selections.
+function normalizeSavedFilters(snap){
+  if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
+  if (reviewTypeIds().indexOf(snap.rt) < 0) return null;
+  function values(v, allowed){
+    if (!Array.isArray(v)) return [];
+    return v.filter(function(x, i){
+      return typeof x === "string" && (!allowed || allowed.indexOf(x) >= 0) &&
+        v.indexOf(x) === i;
+    }).sort();
+  }
+  return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
+    needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
+    revs: values(snap.revs), groups: values(snap.groups),
+    taskType: snap.rt === "lu" && typeof snap.taskType === "string" ? snap.taskType : "",
+    preset: ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
+}
+
+function readSavedFilters(rt){
+  if (rt) {
+    var perView = normalizeSavedFilters(savedViewMap()[rt]);
+    if (perView && perView.rt === rt) return perView;
+  }
+  try {
+    var raw = localStorage.getItem(SAVED_FILTERS_KEY);
+    var snap = raw ? normalizeSavedFilters(JSON.parse(raw)) : null;
+    if (raw && !snap) localStorage.removeItem(SAVED_FILTERS_KEY);
+    return rt && snap && snap.rt !== rt ? null : snap;
+  } catch (e) {
+    try { localStorage.removeItem(SAVED_FILTERS_KEY); } catch (ignored) {}
+    return null;
+  }
+}
+
+function writeSavedFilters(obj){
+  try {
+    var views = savedViewMap(), rt = obj ? obj.rt : reviewType();
+    if (obj) views[rt] = normalizeSavedFilters(obj); else delete views[rt];
+    localStorage.setItem(VIEW_FILTERS_KEY, JSON.stringify(views));
+    if (obj) localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(obj));
+    else { var last = readSavedFilters(); if (last && last.rt === rt) localStorage.removeItem(SAVED_FILTERS_KEY); }
+  } catch (e) {}
+}
+
+// Snapshot of the filter controls, in a form that survives a data refresh.
+function currentFilterSnapshot(){
+  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
+  document.querySelectorAll(".f-cat").forEach(function(e){
+    if (e.checked) snap.cats.push(e.value);
+  });
+  document.querySelectorAll(".f-needsub").forEach(function(e){
+    if (e.checked) snap.needSubs.push(e.value);
+  });
+  document.querySelectorAll(".f-rev").forEach(function(e){
+    if (e.checked) snap.revs.push(e.value);
+  });
+  document.querySelectorAll(".f-hgrp").forEach(function(e){
+    if (e.checked) snap.groups.push(e.value);
+  });
+  return snap;
+}
+
+function sameFilters(a, b){
+  if (!a || !b) return false;
+  return JSON.stringify(normalizeSavedFilters(a)) === JSON.stringify(normalizeSavedFilters(b));
+}
+
+// Put a saved snapshot back onto the controls. Anything that no longer
+// exists (a reviewer who left, a category with no permits today) is
+// skipped rather than filtering the view down to nothing.
+function applySavedFilters(snap){
+  snap = normalizeSavedFilters(snap);
+  if (!snap) return false;
+  var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
+  if (radio) radio.checked = true;
+  document.getElementById("queuePreset").value = snap.preset;
+  restoreLandTaskType(snap.taskType);
+  if (snap.cats) {
+    document.querySelectorAll(".f-cat").forEach(function(e){
+      e.checked = snap.cats.indexOf(e.value) >= 0;
+    });
+    // No guard needed for an empty set: with no chip selected the category
+    // filter is simply off and every record shows.
+  }
+  document.querySelectorAll(".f-needsub").forEach(function(e){
+    e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
+  });
+  // Independently loaded reports may not have supplied this person's name
+  // yet. Retain the choice until that report arrives; a partial first render
+  // must not silently widen a saved task/staff queue.
+  var report = reviewTypeDef(snap.rt).report || "main";
+  if ((STATE.reports || {})[report] && STATE.reports[report].loading) {
+    (snap.revs || []).forEach(function(name){
+      if (Array.prototype.some.call(document.querySelectorAll(".f-rev"), function(cb){ return cb.value === name; })) return;
+      var label = document.createElement("label"); label.className = "revpill";
+      label.setAttribute("data-sections", sectionOf(snap.rt));
+      var input = document.createElement("input"); input.type = "checkbox"; input.className = "f-rev"; input.value = name;
+      var text = document.createElement("span"); text.textContent = name + " (waiting for report)";
+      label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
+    });
+  }
+  document.querySelectorAll(".f-rev").forEach(function(cb){
+    cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
+  });
+  document.querySelectorAll(".f-hgrp").forEach(function(cb){
+    cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
+  });
+  return true;
+}
+
+// Keep the header button's label and state in step with what a click does.
+function updateSaveFiltersBtn(){
+  var btn = document.getElementById("saveFiltersBtn");
+  if (!btn) return;
+  var saved = readSavedFilters(reviewType());
+  var label = btn.querySelector(".hdr-btn-label");
+  var on = saved && sameFilters(saved, currentFilterSnapshot());
+  btn.classList.toggle("is-on", !!saved);
+  if (on) {
+    if (label) label.textContent = "Filters saved";
+    btn.title = "Click to clear the saved filters for this review view.";
+    btn.setAttribute("aria-pressed", "true");
+  } else {
+    if (label) label.textContent = saved ? "Update saved" : "Save my filters";
+    btn.title = saved
+      ? "Replace your saved filters with the ones set now."
+      : "Remember these filters so the dashboard opens on your own work " +
+        "every time. Saved on this computer only.";
+    btn.setAttribute("aria-pressed", "false");
+  }
+}

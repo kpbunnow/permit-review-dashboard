@@ -42,7 +42,9 @@ Python's `urllib` cannot negotiate without third-party packages. PowerShell
 ships with Windows and authenticates as the current user. The URL is passed
 by environment variable rather than interpolated into the script, and the
 response comes back base64-encoded (`OK:<b64>` / `ERR:<code>:<msg>`) to
-avoid text-encoding corruption.
+avoid text-encoding corruption. The PowerShell and SQL text itself is in
+`report_scripts.py` (fixed text, shipped with each release; never read from a
+file at run time), so this module holds only the server logic.
 
 Protections against a slow or failing SSRS:
 
@@ -68,8 +70,12 @@ committed:
 ```
 src/template.html   page shell with @@STYLES@@ / @@SCRIPT@@ marker lines
 src/styles.css      all CSS
-src/js/             00-prologue  10-config  20-helpers  30-permit-model
-                    40-accela  50-xml-ingest  60-state  70-rendering
+src/js/             00-prologue  10-config  15-review-types  20-helpers
+                    30-permit-model  35-review-tasks  40-accela
+                    50-xml-ingest  55-historic  56-land-use  57-reports
+                    60-state  62-record-ui  64-work-storage  65-work-center
+                    66-work-tools  67-work-quality  68-work-render
+                    70-rendering  71-saved-filters  72-contacts  75-drawer
                     80-filtering  90-metrics  A0-event-wiring  B0-theme
                     C0-status-overlay  D0-init  ZZ-epilogue
 ```

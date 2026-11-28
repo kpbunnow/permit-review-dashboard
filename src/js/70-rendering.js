@@ -166,163 +166,6 @@ function buildNeedsReviewSubChips(){
   }).join("");
 }
 
-// --- Saved filters -------------------------------------------------------
-// One button in the header stores this person's usual view - review type,
-// status categories, reviewers and their sub-statuses - so the dashboard
-// opens on their own work instead of the full list. Saved per browser, so
-// it never affects anyone else.
-//
-// The search box is deliberately NOT saved: it's a momentary lookup, not a
-// standing preference, and restoring an old search term would look broken.
-var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
-var VIEW_FILTERS_KEY = "permit-dash-view-filters";
-var _viewFilters = {};
-var _activeFilterView = null;
-function savedViewMap(){
-  try { var value = JSON.parse(localStorage.getItem(VIEW_FILTERS_KEY) || "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-  } catch (e) { return {}; }
-}
-function switchReviewType(){
-  var next = reviewType(), previous = _activeFilterView;
-  if (previous) { var snap = currentFilterSnapshot(); snap.rt = previous; _viewFilters[previous] = snap; }
-  applySavedFilters(_viewFilters[next] || readSavedFilters(next) || {rt:next});
-  apply();
-}
-
-// Browser storage can outlive a release or be edited independently of the UI.
-// Treat it as input, never as a trusted selector or array of selections.
-function normalizeSavedFilters(snap){
-  if (!snap || typeof snap !== "object" || Array.isArray(snap)) return null;
-  if (reviewTypeIds().indexOf(snap.rt) < 0) return null;
-  function values(v, allowed){
-    if (!Array.isArray(v)) return [];
-    return v.filter(function(x, i){
-      return typeof x === "string" && (!allowed || allowed.indexOf(x) >= 0) &&
-        v.indexOf(x) === i;
-    }).sort();
-  }
-  return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
-    needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
-    revs: values(snap.revs), groups: values(snap.groups),
-    taskType: snap.rt === "lu" && typeof snap.taskType === "string" ? snap.taskType : "",
-    preset: ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
-}
-
-function readSavedFilters(rt){
-  if (rt) {
-    var perView = normalizeSavedFilters(savedViewMap()[rt]);
-    if (perView && perView.rt === rt) return perView;
-  }
-  try {
-    var raw = localStorage.getItem(SAVED_FILTERS_KEY);
-    var snap = raw ? normalizeSavedFilters(JSON.parse(raw)) : null;
-    if (raw && !snap) localStorage.removeItem(SAVED_FILTERS_KEY);
-    return rt && snap && snap.rt !== rt ? null : snap;
-  } catch (e) {
-    try { localStorage.removeItem(SAVED_FILTERS_KEY); } catch (ignored) {}
-    return null;
-  }
-}
-
-function writeSavedFilters(obj){
-  try {
-    var views = savedViewMap(), rt = obj ? obj.rt : reviewType();
-    if (obj) views[rt] = normalizeSavedFilters(obj); else delete views[rt];
-    localStorage.setItem(VIEW_FILTERS_KEY, JSON.stringify(views));
-    if (obj) localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(obj));
-    else { var last = readSavedFilters(); if (last && last.rt === rt) localStorage.removeItem(SAVED_FILTERS_KEY); }
-  } catch (e) {}
-}
-
-// Snapshot of the filter controls, in a form that survives a data refresh.
-function currentFilterSnapshot(){
-  var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
-  document.querySelectorAll(".f-cat").forEach(function(e){
-    if (e.checked) snap.cats.push(e.value);
-  });
-  document.querySelectorAll(".f-needsub").forEach(function(e){
-    if (e.checked) snap.needSubs.push(e.value);
-  });
-  document.querySelectorAll(".f-rev").forEach(function(e){
-    if (e.checked) snap.revs.push(e.value);
-  });
-  document.querySelectorAll(".f-hgrp").forEach(function(e){
-    if (e.checked) snap.groups.push(e.value);
-  });
-  return snap;
-}
-
-function sameFilters(a, b){
-  if (!a || !b) return false;
-  return JSON.stringify(normalizeSavedFilters(a)) === JSON.stringify(normalizeSavedFilters(b));
-}
-
-// Put a saved snapshot back onto the controls. Anything that no longer
-// exists (a reviewer who left, a category with no permits today) is
-// skipped rather than filtering the view down to nothing.
-function applySavedFilters(snap){
-  snap = normalizeSavedFilters(snap);
-  if (!snap) return false;
-  var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
-  if (radio) radio.checked = true;
-  document.getElementById("queuePreset").value = snap.preset;
-  restoreLandTaskType(snap.taskType);
-  if (snap.cats) {
-    document.querySelectorAll(".f-cat").forEach(function(e){
-      e.checked = snap.cats.indexOf(e.value) >= 0;
-    });
-    // No guard needed for an empty set: with no chip selected the category
-    // filter is simply off and every record shows.
-  }
-  document.querySelectorAll(".f-needsub").forEach(function(e){
-    e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
-  });
-  // Independently loaded reports may not have supplied this person's name
-  // yet. Retain the choice until that report arrives; a partial first render
-  // must not silently widen a saved task/staff queue.
-  var report = reviewTypeDef(snap.rt).report || "main";
-  if ((STATE.reports || {})[report] && STATE.reports[report].loading) {
-    (snap.revs || []).forEach(function(name){
-      if (Array.prototype.some.call(document.querySelectorAll(".f-rev"), function(cb){ return cb.value === name; })) return;
-      var label = document.createElement("label"); label.className = "revpill";
-      label.setAttribute("data-sections", sectionOf(snap.rt));
-      var input = document.createElement("input"); input.type = "checkbox"; input.className = "f-rev"; input.value = name;
-      var text = document.createElement("span"); text.textContent = name + " (waiting for report)";
-      label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
-    });
-  }
-  document.querySelectorAll(".f-rev").forEach(function(cb){
-    cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
-  });
-  document.querySelectorAll(".f-hgrp").forEach(function(cb){
-    cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
-  });
-  return true;
-}
-
-// Keep the header button's label and state in step with what a click does.
-function updateSaveFiltersBtn(){
-  var btn = document.getElementById("saveFiltersBtn");
-  if (!btn) return;
-  var saved = readSavedFilters(reviewType());
-  var label = btn.querySelector(".hdr-btn-label");
-  var on = saved && sameFilters(saved, currentFilterSnapshot());
-  btn.classList.toggle("is-on", !!saved);
-  if (on) {
-    if (label) label.textContent = "Filters saved";
-    btn.title = "Click to clear the saved filters for this review view.";
-    btn.setAttribute("aria-pressed", "true");
-  } else {
-    if (label) label.textContent = saved ? "Update saved" : "Save my filters";
-    btn.title = saved
-      ? "Replace your saved filters with the ones set now."
-      : "Remember these filters so the dashboard opens on your own work " +
-        "every time. Saved on this computer only.";
-    btn.setAttribute("aria-pressed", "false");
-  }
-}
-
 // The reviewer pills and "My review queue" names. Each name is tagged with
 // the section(s) it has tasks in, so Building Code Review lists its own
 // reviewers and Land Use Review its own (syncSectionPills shows one set).
@@ -489,18 +332,8 @@ function recordFilterState(p){
   // its review type filtered as "Permit Ready To Issue". So whenever the track
   // is active, its filter category is CAT_READY - we must NOT leave it empty,
   // or the record would be filtered out of every category view.
-  var planCatFilter, zonCatFilter, planSubFilter, zonSubFilter;
-  if (p.ready) {
-    planCatFilter = hasPlanActive ? CAT_READY : "";
-    zonCatFilter  = hasZonActive  ? CAT_READY : "";
-    planSubFilter = "";
-    zonSubFilter  = "";
-  } else {
-    planCatFilter = planCat || "";
-    zonCatFilter  = zonCat  || "";
-    planSubFilter = planSub || "";
-    zonSubFilter  = zonSub  || "";
-  }
+  var planFilter = readyAwareFilter(p, hasPlanActive, planCat, planSub);
+  var zonFilter  = readyAwareFilter(p, hasZonActive, zonCat, zonSub);
 
   return {
     sign: sign,
@@ -509,8 +342,8 @@ function recordFilterState(p){
     histCat: histCat, histSub: histSub,
     hasPlanActive: hasPlanActive, hasZonActive: hasZonActive,
     hasHistActive: hasHistActive,
-    planCatFilter: planCatFilter, zonCatFilter: zonCatFilter,
-    planSubFilter: planSubFilter, zonSubFilter: zonSubFilter,
+    planCatFilter: planFilter.cat, zonCatFilter: zonFilter.cat,
+    planSubFilter: planFilter.sub, zonSubFilter: zonFilter.sub,
     histCatFilter: histCat || "", histSubFilter: histSub || "",
     planReviewer: planActive ? clean(p.plan_reviewer) : "",
     zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : "",
@@ -521,6 +354,14 @@ function recordFilterState(p){
     histReviewers: hasHistActive ? histReviewersFor(p) : [],
     histGroups: hasHistActive ? histGroupsFor(p) : []
   };
+}
+
+// A track's filter category and sub-status. On a ready permit every active
+// track files under "Permit Ready To Issue" with no sub-status (see the
+// comment in recordFilterState).
+function readyAwareFilter(p, active, cat, sub){
+  if (p.ready) return { cat: active ? CAT_READY : "", sub: "" };
+  return { cat: cat || "", sub: sub || "" };
 }
 
 // The dates shown on a row and the ages derived from them, as of
@@ -595,31 +436,6 @@ function renderPermitIdLink(p){
       '<button type="button" class="pid-copy">Copy Permit Number</button>' +
     '</span>' +
   '</span>';
-}
-
-// The "Contact (n)" button and the panel it opens.
-function renderContactBubble(p, contacts, designers){
-
-  var contactCount = contacts.length + designers.length;
-  var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
-  return '<div class="cbubble">' +
-      '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
-        'Contact (' + contactCount + ') ▾' +
-      '</button>' +
-      '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
-
-      '</div>' +
-    '</div>';
-}
-
-function hydrateContactPanel(panel){
-  if (panel.getAttribute("data-hydrated") === "1") return;
-  var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
-  if (!p) return;
-  panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
-    '<button class="emailsel" type="button">Generate Template</button>';
-  panel.setAttribute("data-hydrated", "1");
-  syncTemplateChoices(reviewType(), true);
 }
 
 // The data-* attributes on a row, which the filters, sort and search read.
@@ -774,142 +590,6 @@ function trackCommentsHtml(comments){
     : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
-// nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
-// group from the same permit's row panel.
-function renderContactPanel(p, contacts, designers, nameSuffix){
-  var bits = [];
-  // Building permits carry a contractor and a designer; a land use record
-  // its applicant and responsible party (p.contact_labels).
-  var labels = p.contact_labels || { contacts: "Contractor", designers: "Designer" };
-  if (contacts.length) {
-    bits.push('<div class="csection">' + esc(labels.contacts) + '</div>');
-    for (var i = 0; i < contacts.length; i++) bits.push(renderOneContact(contacts[i], p.record_id));
-  }
-  if (designers.length) {
-    bits.push('<div class="csection">' + esc(labels.designers) + '</div>');
-    for (var j = 0; j < designers.length; j++) bits.push(renderOneContact(designers[j], p.record_id));
-  }
-  if (!bits.length) bits.push('<div class="contact muted">No contact on file</div>');
-
-  // Email template selector
-  bits.push(
-    '<div class="tmpl-section">' +
-      '<button type="button" class="tmpl-toggle" aria-expanded="false">Email templates \u25BE</button>' +
-      '<div class="tmpl-body">'
-  );
-  var firstUsable = defaultTemplate();
-  for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
-    var tmpl = EMAIL_TEMPLATES[t];
-    // A scoped template (the Historic one) is built only into records it can
-    // apply to, and shown only on its view (see syncTemplateChoices).
-    if (!templateOfferedFor(tmpl, p)) continue;
-    // An unfinished template stays visible but disabled, so it is obvious
-    // the option exists and is not ready, rather than appearing to have
-    // been removed.
-    bits.push(
-      '<label class="tmpl-opt' + (tmpl.unavailable ? ' is-disabled' : '') + '"' +
-      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
-      (tmpl.unavailable ? ' title="' + esc(tmpl.unavailable) + '"' : '') + '>' +
-      '<input type="radio" name="tmpl-' + esc(p.record_id + (nameSuffix || "")) + '" value="' + esc(tmpl.id) + '"' +
-      (tmpl.scope ? ' data-scope="' + esc(tmpl.scope) + '"' : '') +
-      (tmpl.unavailable ? ' disabled' : '') +
-      (firstUsable && tmpl.id === firstUsable.id ? ' checked' : '') + '> ' +
-      esc(tmpl.label) +
-      (tmpl.unavailable ? ' <span class="tmpl-na">(' + esc(tmpl.unavailable) + ')</span>' : '') +
-      '</label>'
-    );
-  }
-  bits.push('</div></div>');
-  return bits.join("");
-}
-
-// One "email" field in the report can hold several addresses separated by
-// ; or , (live data: "A@example.com; B@example.net"), and can also hold
-// something that is not an address at all ("JWdesignshvac.com", no @).
-// Split them out and keep only plausible ones, de-duplicated.
-var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function splitEmails(raw){
-  var out = [], seen = {};
-  String(raw || "").split(/[;,]/).forEach(function(one){
-    var addr = one.trim();
-    if (!EMAIL_RE.test(addr)) return;
-    var key = addr.toLowerCase();
-    if (seen[key]) return;
-    seen[key] = true;
-    out.push(addr);
-  });
-  return out;
-}
-
-// Build the href for a click-to-email link.
-//
-// esc() makes a value safe as HTML, which is not the same as safe as a URL.
-// A contact field reading "person@example.com?bcc=someone@example.net"
-// passes through HTML escaping untouched (the &amp; is decoded back by the
-// parser), and the mail client then honours the parameter - adding a
-// recipient nobody chose. Validate, then percent-encode each address, the
-// same treatment the template path already gives them. "@" is left literal
-// because several Outlook builds fail to parse %40.
-function mailtoHref(rawEmail){
-  var addrs = splitEmails(rawEmail);
-  if (!addrs.length) return "";
-  return "mailto:" + addrs.map(function(a){
-    return encodeURIComponent(a).replace(/%40/g, "@");
-  }).join(CONFIG.EMAIL_SEPARATOR);
-}
-
-// The first template a user is allowed to choose. Unfinished templates are
-// disabled, so the default selection has to skip them.
-function defaultTemplate(rt){
-  var scope = templateScopeFor(rt || REVIEW_TYPES[0].id);
-  for (var i = 0; i < EMAIL_TEMPLATES.length; i++) {
-    if (!EMAIL_TEMPLATES[i].unavailable && templateScope(EMAIL_TEMPLATES[i]) === scope) {
-      return EMAIL_TEMPLATES[i];
-    }
-  }
-  return null;
-}
-
-function renderOneContact(triple, recordId){
-  var name = triple[0], phone = triple[1], email = triple[2];
-  var bits = ['<div class="contact">'];
-  if (name)  bits.push('<div class="cn">' + esc(name) + '</div>');
-  if (phone) bits.push(renderPhoneButton(phone));
-  if (email) {
-    var href = mailtoHref(email);
-    bits.push(
-      '<label class="cemail">' +
-        '<input type="checkbox" class="pick" data-email="' + esc(email) + '"> ' +
-        (href
-          ? '<a href="' + esc(href) + '">' + esc(email) + '</a>'
-          : '<span class="cemail-bad" title="Not a usable email address">' +
-              esc(email) + '</span>') +
-      '</label>'
-    );
-  }
-  bits.push('</div>');
-  return bits.join("");
-}
-
-function renderPhoneButton(phone){
-  var digits = phoneDialDigits(phone);
-  if (digits.length === 11 && digits.charAt(0) === "1") digits = digits.slice(1);
-  // 7 to 15 digits is a plausible phone number (the international maximum is
-  // 15). Anything else - "1", "12345", a pasted web address - cannot be
-  // dialled, so show it as plain text instead of a button that copies junk.
-  if (digits.length < 7 || digits.length > 15) {
-    return '<div class="cp">' + esc(phone) + '</div>';
-  }
-  var dialStr = digits.length === 10 ? CONFIG.PHONE_DIAL_PREFIX + digits : digits;
-  var ext = phoneExtension(phone);
-  return (
-    '<button class="cp" type="button" data-dial="' + esc(dialStr) + '"' +
-    ' title="Click to copy ' + esc(dialStr) + ' for dialing' +
-    (ext ? ' (extension ' + esc(ext) + ' is not included)' : '') + '">' + esc(phone) + '</button>'
-  );
-}
-
 function renderBalancePill(balRaw){
   var formatted = formatBalance(balRaw);
   if (!formatted) return "";
@@ -952,4 +632,3 @@ function buildSearchBlob(p, contacts, designers){
   bucket(contacts); bucket(designers);
   return parts.join(" ").toLowerCase();
 }
-

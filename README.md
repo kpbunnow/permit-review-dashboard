@@ -76,6 +76,7 @@ matrix and browser checks (Actions → that main run → Artifacts). See
 | Path | What it is |
 |---|---|
 | `serve_dashboard.py` | Local server + SSRS proxy. Config constants at the top. |
+| `report_scripts.py` | The fixed text the server runs: the Land Use SQL, the two PowerShell scripts, and the error-page reason parser. Ships with every release. |
 | `src/` | Dashboard source: `template.html` (page shell), `styles.css`, and `js/*.js` partials, one per section of the script, joined in filename order. `CONFIG` is `js/10-config.js`. |
 | `Permit_Review_Dashboard.html` | **Built** from `src/` and committed; the one file staff run. Do not edit by hand. |
 | `Install_Dashboard.bat`, `install_dashboard.py` | Staff run once: installs the desktop app for the current user and creates the desktop and Start-menu shortcut. |

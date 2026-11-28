@@ -37,6 +37,7 @@ VERSION_FILES = [
     "Run_Service.bat",
     "Run_Service.ps1",
     "serve_dashboard.py",
+    "report_scripts.py",       # imported by serve_dashboard.py from the same folder
     "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",

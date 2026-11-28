@@ -1,8 +1,27 @@
-// Personal edits use three-way merging, with Web Locks on supported origins.
-// Optional observation history cannot exhaust the space needed for staff notes.
+// ============================================================================
+// PERSONAL TRACKING STORAGE (browser localStorage, this computer only)
+//
+// Staff often keep the dashboard open in two windows. Each window holds its
+// own copy of the tracking, so a plain "write what I have" would let one
+// window silently erase notes typed in the other. Instead every save is a
+// three-way merge: what this window started from (the base), what it has now
+// (local) and what is stored now (latest). A record changed on only one side
+// takes that side; changed differently on both, the save is refused and the
+// user reloads to compare - their draft stays in the window.
+//
+// Two keys: WORK_KEY holds the notes, follow-ups and settings, which only
+// staff can recreate; WORK_HISTORY_KEY holds observed report changes, which
+// the next load can rebuild. When storage is full, history gives way first.
+// ============================================================================
 var WORK_HISTORY_KEY = "permit-dash-history-v1";
+// The stored copy this window last read or wrote: the merge base.
 var WORK_BASE = { personal: {}, person: "", open: false, layout: "cards" };
+// Per record being saved or cleared, the value its form showed when it was
+// drawn (the form's data-work-base; null = not tracked then). Overrides
+// WORK_BASE for that record, so the merge compares against what the user
+// actually saw and edited, even if this window reloaded in between.
 var WORK_EDIT_BASE = Object.create(null);
+// Saves run one after another (workPersist).
 var WORK_WRITE_QUEUE = Promise.resolve();
 // Deep copy of plain JSON data.
 function workClone(value){
@@ -21,12 +40,15 @@ function workMergePersonal(base, local, latest){
     var a = JSON.stringify(own(base)),
       b = JSON.stringify(own(local)),
       c = JSON.stringify(own(latest));
+    // Both windows changed this record, differently: no safe choice exists.
     if (b !== a && c !== a && b !== c)
       throw new Error(
         "Another window changed tracking for " +
           id +
           ". Reload saved tracking to review both versions; your draft remains in this window."
       );
+    // Changed here: keep ours. Otherwise take the stored value, which may
+    // carry the other window's edit (or its deletion).
     var chosen = b !== a ? own(local) : own(latest);
     if (chosen !== undefined) merged[id] = chosen;
   });
@@ -46,6 +68,7 @@ function workMergeHistory(local, latest){
       if (s && (!sources[id] || s.at > sources[id].at)) sources[id] = s;
     });
   });
+  // An acknowledgement made in either window sticks.
   (latest.events || []).concat(local.events || []).forEach(function(e){
     if (!e || typeof e.id !== "string") return;
     var old = events[e.id];
@@ -101,42 +124,17 @@ function workCommit(){
     });
     var merged = workMergePersonal(base, WORK.personal, latest.personal);
     var result = { version: 1, personal: merged };
+    // Settings follow the same rule as records: changed here wins, otherwise
+    // keep what is stored (another window may have changed it).
     ["person", "open", "layout"].forEach(function(k){
       result[k] = WORK[k] !== WORK_BASE[k] ? WORK[k] : latest[k] === undefined ? WORK[k] : latest[k];
     });
-    var history,
-      historyError = "";
-    try {
-      var raw = localStorage.getItem(WORK_HISTORY_KEY);
-      var prior = raw ? JSON.parse(raw) : latest;
-      if (raw && prior.version !== 1) throw new Error("Unsupported history");
-      history = workMergeHistory(WORK, prior);
-    } catch (ignored) {
-      historyError = "Personal tracking saved; existing change history could not be read and was preserved.";
-    }
+    var merge = workMergedHistory(latest),
+      history = merge.history,
+      historyError = merge.error;
     var encoded = JSON.stringify(result);
-    try {
-      localStorage.setItem(WORK_KEY, encoded);
-    } catch (err) {
-      // Storage quotas apply to the whole origin, not each key. Prefer staff
-      // notes over replaceable history already occupying that quota.
-      var optional = localStorage.getItem(WORK_HISTORY_KEY);
-      if (
-        !optional ||
-        !(err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014) ||
-        JSON.parse(optional).version !== 1
-      )
-        throw err;
-      localStorage.removeItem(WORK_HISTORY_KEY);
-      try {
-        localStorage.setItem(WORK_KEY, encoded);
-      } catch (retry) {
-        try {
-          localStorage.setItem(WORK_HISTORY_KEY, optional);
-        } catch (ignored) {}
-        throw retry;
-      }
-    }
+    workWriteNotes(encoded);
+    // Saved: what was written becomes the new merge base.
     WORK.personal = merged;
     WORK_BASE = workClone(result);
     WORK_EDIT_BASE = Object.create(null);
@@ -153,11 +151,53 @@ function workCommit(){
     WORK.storageError = historyError;
     return true;
   } catch (err) {
+    // Our own refusals already say what to do; anything else is the browser
+    // refusing storage (private window, quota, policy).
     WORK.storageError =
       err && err.message && /Another window|unsupported|damaged|capacity/.test(err.message)
         ? err.message
         : "Changes are only in this window. Browser storage is unavailable or full; they have not been saved.";
     return false;
+  }
+}
+// History is merged separately and is optional: if it cannot be read, the
+// notes are still saved and the stored history is left as it was.
+function workMergedHistory(latest){
+  try {
+    var raw = localStorage.getItem(WORK_HISTORY_KEY);
+    var prior = raw ? JSON.parse(raw) : latest;
+    if (raw && prior.version !== 1) throw new Error("Unsupported history");
+    return { history: workMergeHistory(WORK, prior), error: "" };
+  } catch (ignored) {
+    return { history: null, error: "Personal tracking saved; existing change history could not be read and was preserved." };
+  }
+}
+
+// Write the notes key, making room by dropping replaceable history if the
+// browser's storage quota is full. Throws when the notes still cannot be
+// written (and puts the history back).
+function workWriteNotes(encoded){
+  try {
+    localStorage.setItem(WORK_KEY, encoded);
+  } catch (err) {
+    // Storage quotas apply to the whole origin, not each key. Prefer staff
+    // notes over replaceable history already occupying that quota.
+    var optional = localStorage.getItem(WORK_HISTORY_KEY);
+    if (
+      !optional ||
+      !(err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014) ||
+      JSON.parse(optional).version !== 1
+    )
+      throw err;
+    localStorage.removeItem(WORK_HISTORY_KEY);
+    try {
+      localStorage.setItem(WORK_KEY, encoded);
+    } catch (retry) {
+      try {
+        localStorage.setItem(WORK_HISTORY_KEY, optional);
+      } catch (ignored) {}
+      throw retry;
+    }
   }
 }
 // Run commits one at a time; with Web Locks, also one at a time across
