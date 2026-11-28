@@ -42,136 +42,174 @@ function checkedVals(cls){
 // them on every keystroke was work whose result could not differ.
 var _appliedView = null;
 var _healthSection = null;   // the section the data notes were last written for
+// One filter pass: read the controls, show/hide every row, then refresh the
+// counts and notices. The work is split into the steps below; when the view
+// itself changed, the per-view layout is redone as well (applyViewChange).
 function apply(opts){
+  var f = readFilters();
+  syncFilterControls(f, opts);
+  var result = filterRecords(f);
+  document.getElementById("countbar").textContent =
+    result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
+  renderEmptyState(f, result.shown);
+  renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
+  applyHighlight(f.term, true);
+  recountCards(result.chipCounts);
+  updateSubChips(result.chipCounts, result.subChipCounts, f.cats);
+  updateSaveFiltersBtn();
+  if (_appliedView !== f.rt) applyViewChange(f);
+}
 
-  var term = document.getElementById("q").value.trim().toLowerCase();
-  var cats = checkedVals("f-cat");
+// Everything the filter pass needs, read once from the controls.
+function readFilters(){
+  var f = {};
+  f.term = document.getElementById("q").value.trim().toLowerCase();
+  f.cats = checkedVals("f-cat");
   // Sub-chips only bite while their parent chip is selected. Without this
   // test a stale sub-selection would keep filtering for one pass after
   // Needs Review was switched off, quietly dropping a record.
-  var needSubs = (cats.indexOf(CAT_NEEDS_REV) >= 0)
-    ? checkedVals("f-needsub") : [];
-  var rt = reviewType();
+  f.needSubs = (f.cats.indexOf(CAT_NEEDS_REV) >= 0) ? checkedVals("f-needsub") : [];
+  f.rt = reviewType();
   // Reviewer names belong to a section (syncSectionPills): a name ticked in
   // the other section's list must not filter this one.
-  var section = sectionOf(rt);
-  var revs = checkedVals("f-rev").filter(function(name){
+  f.section = sectionOf(f.rt);
+  f.revs = checkedVals("f-rev").filter(function(name){
     var pill = document.querySelector('.f-rev[value="' + cssEscape(name) + '"]');
     var sections = pill ? (pill.closest("label").getAttribute("data-sections") || "") : "";
-    return !sections || sections.split(" ").indexOf(section) >= 0;
+    return !sections || sections.split(" ").indexOf(f.section) >= 0;
   });
-  var anyRevChecked = revs.length > 0;
-  var viewChanged = _appliedView !== rt;
-  _activeFilterView = rt;
-  var preset = document.getElementById("queuePreset").value;
-  var myReviewer = document.getElementById("myReviewer").value;
-  document.getElementById("myReviewerLabel").classList.toggle("hidden", preset !== "mine");
-  var view = reviewTypeDef(rt);
-  var landTaskType = rt === "lu" ? document.getElementById("landTaskType").value : "";
-  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", rt !== "lu");
-  document.getElementById("landTaskHint").classList.toggle("hidden", rt !== "lu");
-  document.querySelector('#queuePreset option[value="ready"]').hidden = rt !== "lu";
-  renderLandUseAdvanceAlert();
-  if(!opts || !opts.textOnly) renderWorkCenter();
-  renderReportStatus(view.report || "main");
-  var activeTrack = view.track;
+  f.preset = document.getElementById("queuePreset").value;
+  f.myReviewer = document.getElementById("myReviewer").value;
+  f.view = reviewTypeDef(f.rt);
+  f.track = f.view.track;
+  f.landTaskType = f.rt === "lu" ? document.getElementById("landTaskType").value : "";
   // Group filter, per view: Historic's district / landmark groups (a permit
   // matches if it is in ANY selected group; groupFilter, which also shows the
   // header bubbles), or a value per TASK (Land Use: the department a task is
   // assigned to; taskGroup), which must hold for the same task as the queue,
   // reviewer and status filters. Each view has its own pills.
-  var hasGroups = !!(view.groupFilter || view.taskGroup);
-  var groups = hasGroups ? Array.prototype.slice.call(document.querySelectorAll(
-    '#histGroupList label[data-view="' + rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
-  var recordGroups = view.groupFilter ? groups : [];
-  var taskGroups = view.taskGroup ? groups : [];
-  document.getElementById("histGroupWrap").classList.toggle("hidden", !hasGroups);
-  document.getElementById("list").setAttribute("data-rt", rt);
-  document.getElementById("list").setAttribute("data-groups", view.groupFilter ? "1" : "0");
+  f.hasGroups = !!(f.view.groupFilter || f.view.taskGroup);
+  f.groups = f.hasGroups ? Array.prototype.slice.call(document.querySelectorAll(
+    '#histGroupList label[data-view="' + f.rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
+  f.recordGroups = f.view.groupFilter ? f.groups : [];
+  f.taskGroups = f.view.taskGroup ? f.groups : [];
+  // Land Use filters on staff or task type must match an explicitly open
+  // task: a finished task's assignee is history, not current work.
+  f.openTasksOnly = f.rt === "lu" && !!(f.landTaskType || f.revs.length ||
+    f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
+  // Any filter that narrows tasks (not just records) shows the matching tasks.
+  f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || f.preset !== "all");
+  return f;
+}
 
+// Controls whose visibility depends on the view or queue, and the panels
+// that follow the filters.
+function syncFilterControls(f, opts){
+  _activeFilterView = f.rt;
+  document.getElementById("myReviewerLabel").classList.toggle("hidden", f.preset !== "mine");
+  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", f.rt !== "lu");
+  document.getElementById("landTaskHint").classList.toggle("hidden", f.rt !== "lu");
+  document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
+  renderLandUseAdvanceAlert();
+  if (!opts || !opts.textOnly) renderWorkCenter();
+  renderReportStatus(f.view.report || "main");
+  document.getElementById("histGroupWrap").classList.toggle("hidden", !f.hasGroups);
+  document.getElementById("list").setAttribute("data-rt", f.rt);
+  document.getElementById("list").setAttribute("data-groups", f.view.groupFilter ? "1" : "0");
+}
 
+// The record's tasks on the view's track that pass the queue, reviewer,
+// task-type and group filters. Every filter must hold for the SAME task.
+function filteredTasks(f, permit, allTasks){
+  var ready = f.preset === "ready" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
+  return allTasks.filter(function(t){
+    if (f.openTasksOnly && !landUseTaskOpen(t)) return false;
+    if (f.landTaskType && t.taskType !== f.landTaskType) return false;
+    if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
+    return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(t.rev) >= 0) &&
+      (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
+  });
+}
 
-  var recs = document.querySelectorAll(".rec");
-  var shown = 0;
-  // "N of M": M is the permits in THIS review type, not every permit
-  // loaded. (A Historic-only permit is not one of the Building permits,
-  // and counting it made the Building view say "of 600" with 450 in it.)
-  var inType = 0;
-  // Chip counts are computed with every filter applied EXCEPT the category
-  // checkboxes themselves. A deselected chip therefore still shows how many
-  // permits it is holding back, instead of collapsing to zero and hiding
-  // the very thing the reader wants to know.
-  var chipCounts = {};
-  var subChipCounts = {};
-  recs.forEach(function(r){
-    // Which permits a view lists: REVIEW_TYPES requires / excludes.
+// Does the record pass the record-level filters (view, search, groups)?
+function recordPasses(f, r, permit){
+  if (!inReviewType(r, f.rt) || (f.rt === "lu" && !landUseRecordOpen(permit))) return false;
+  if (f.term && r.getAttribute("data-search").indexOf(f.term) < 0) return false;
+  if (f.recordGroups.length) {
+    var mine = (r.getAttribute("data-hist-groups") || "").split("|");
+    if (!f.recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) return false;
+  }
+  return true;
+}
+
+// Show or hide every row. Returns the counts the header needs.
+//
+// "N of M": M is the permits in THIS review type, not every permit loaded.
+// (A Historic-only permit is not one of the Building permits, and counting
+// it made the Building view say "of 600" with 450 in it.)
+//
+// Chip counts are computed with every filter applied EXCEPT the category
+// checkboxes themselves. A deselected chip therefore still shows how many
+// permits it is holding back, instead of collapsing to zero and hiding the
+// very thing the reader wants to know.
+function filterRecords(f){
+  var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
+  document.querySelectorAll(".rec").forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var ok = inReviewType(r, rt) && (rt !== "lu" || landUseRecordOpen(permit));
-    if (ok) inType++;
-
-    var allTasks = (STATE.tasks.get(permit.record_id) || {})[activeTrack] || [];
-    var ready = (STATE.landReadiness || new Map()).get(permit.record_id);
-    var tasks = allTasks.filter(function(t){
-      var openFilter = rt === "lu" && (landTaskType || anyRevChecked || preset === "mine" || preset === "unassigned" || preset === "ready");
-      if (openFilter && !landUseTaskOpen(t)) return false;
-      if (landTaskType && t.taskType !== landTaskType) return false;
-      if (rt === "lu" && preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
-      return taskMatchesQueue(t, preset, myReviewer) && (!anyRevChecked || revs.indexOf(t.rev) >= 0) &&
-        (!taskGroups.length || taskGroups.indexOf(view.taskGroup(t)) >= 0);
-    });
-    if (ok && term && r.getAttribute("data-search").indexOf(term) < 0) ok = false;
-    if (ok && recordGroups.length) {
-      var mine = (r.getAttribute("data-hist-groups") || "").split("|");
-      if (!recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) ok = false;
+    if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
+    var allTasks = (STATE.tasks.get(permit.record_id) || {})[f.track] || [];
+    var tasks = recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
+    if (tasks.length) {
+      countChips(tasks, out);
+      tasks = tasks.filter(function(t){ return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
+        (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0); });
     }
-    if (ok && !tasks.length) ok = false;
-    if (ok) {
-      var counted = {}, subCounted = {};
-      tasks.forEach(function(t){
-        if (!counted[t.cat]) { chipCounts[t.cat] = (chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
-        if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
-          subChipCounts[t.sub] = (subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
-        }
-      });
-      tasks = tasks.filter(function(t){ return (!cats.length || cats.indexOf(t.cat) >= 0) &&
-        (!(needSubs.length && t.cat === CAT_NEEDS_REV) || needSubs.indexOf(t.sub) >= 0); });
-      ok = tasks.length > 0;
-    }
-
+    var ok = tasks.length > 0;
     r.classList.toggle("hidden", !ok);
-    if (ok) {
-      shown++;
-      if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, activeTrack, allTasks, tasks,
-        anyRevChecked || landTaskType || cats.length > 0 || taskGroups.length > 0 || preset !== "all", term);
+    if (!ok) return;
+    out.shown++;
+    if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, f.track, allTasks, tasks, f.narrowsTasks, f.term);
+  });
+  return out;
+}
+
+// A record counts once per category (and Needs Review sub-status) it has.
+function countChips(tasks, out){
+  var counted = {}, subCounted = {};
+  tasks.forEach(function(t){
+    if (!counted[t.cat]) { out.chipCounts[t.cat] = (out.chipCounts[t.cat] || 0) + 1; counted[t.cat] = true; }
+    if (t.cat === CAT_NEEDS_REV && t.sub && !subCounted[t.sub]) {
+      out.subChipCounts[t.sub] = (out.subChipCounts[t.sub] || 0) + 1; subCounted[t.sub] = true;
     }
   });
-  document.getElementById("countbar").textContent = shown + " of " + inType + " " + (view.noun || "permits") + " shown";
-  var empty = document.getElementById("emptyState");
-  empty.classList.toggle("hidden", shown !== 0);
+}
+
+// Why nothing is shown, most specific reason first.
+function emptyStateText(f){
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
-  var viewReport = (STATE.reports || {})[view.report || "main"];
-  var reportMissing = !viewReport || !viewReport.at;
-  document.getElementById("emptyStateText").textContent = reportMissing
-    ? "This view has no permits until the " + (REPORT_SOURCES[view.report || "main"] || {label: ""}).label +
-      " report loads. See the notice above."
-    : preset === "mine" && !myReviewer
-    ? "Choose your reviewer name to show your review queue."
-    : rt === "lu" && preset === "ready"
-    ? "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete."
-    : rt === "lu" && (landTaskType || anyRevChecked)
-    ? "No records have an active, unfinished task matching these task-type and assigned-staff filters."
-    : STATE.permits.length === 0
-    ? "No permits in this report. Refresh data to check again later."
-    : "No " + (view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
-  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
+  var viewReport = (STATE.reports || {})[f.view.report || "main"];
+  if (!viewReport || !viewReport.at) return "This view has no permits until the " +
+    (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
+  if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
+  if (f.rt === "lu" && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
+  if (f.rt === "lu" && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
+  if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
+  return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
+}
 
-  renderActiveFilters(term, preset, myReviewer, cats, needSubs, revs, groups, landTaskType);
-  applyHighlight(term, true);
-  recountCards(chipCounts);
-  updateSubChips(chipCounts, subChipCounts, cats);
-  updateSaveFiltersBtn();
-  if (!viewChanged) return;
+function renderEmptyState(f, shown){
+  var viewReport = (STATE.reports || {})[f.view.report || "main"];
+  var reportMissing = !viewReport || !viewReport.at;
+  document.getElementById("emptyState").classList.toggle("hidden", shown !== 0);
+  document.getElementById("emptyStateText").textContent = emptyStateText(f);
+  document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
+}
+
+// The review type changed: relayout the rows for its track and refresh
+// everything that depends on the view (labels, ages, sort, metrics).
+function applyViewChange(f){
+  var rt = f.rt;
   _appliedView = rt;
   syncSectionUi(rt);
   syncSectionPills(rt);
@@ -186,7 +224,7 @@ function apply(opts){
   fitTrackColumns();
   updateCategoryLabels(rt);
   _drillKey = null;          // filters changed; any open drill-down is stale
-  renderMetrics(activeTrack);
+  renderMetrics(f.track);
 }
 
 // A compact list is a projection only: every task remains in the model,

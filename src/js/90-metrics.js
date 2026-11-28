@@ -79,8 +79,12 @@ function metricsHtml(m, activeTrack){
     return '<p class="m-empty">Nothing matches the current review ' +
       'type, so there is nothing to measure.</p>';
   }
-  var bits = [];
+  return metricsTilesHtml(m, doneLabel, pickup) + metricsReviewerTableHtml(m, doneLabel, pickup) +
+    metricsBlockersHtml(m, activeTrack, trackName);
+}
 
+function metricsTilesHtml(m, doneLabel, pickup){
+  var bits = [];
   // --- Where the work sits -------------------------------------------
   bits.push('<div class="m-tiles">' +
     '<div class="m-tile m-ours"><span class="m-n">' + m.ours + '</span>' +
@@ -98,7 +102,11 @@ function metricsHtml(m, activeTrack){
     (pickup ? '<div class="m-tile m-muted"><span class="m-n">' + m.pickup + '</span>' +
       '<span class="m-l">ready to issue</span></div>' : '') +
   '</div>');
+  return bits.join("");
+}
 
+function metricsReviewerTableHtml(m, doneLabel, pickup){
+  var bits = [];
   // --- Who is working on what -----------------------------------------
   var revs = Object.keys(m.byReviewer).filter(function(n){
     var d = m.byReviewer[n];
@@ -137,7 +145,11 @@ function metricsHtml(m, activeTrack){
     bits.push('</tbody></table>');
     bits.push('<div id="mDrill" class="m-drill-panel hidden"></div>');
   }
+  return bits.join("");
+}
 
+function metricsBlockersHtml(m, activeTrack, trackName){
+  var bits = [];
   // --- Finished here, held elsewhere ----------------------------------
   var blockKeys = Object.keys(m.doneBlockedBy).sort(function(a, b){
     return m.doneBlockedBy[b] - m.doneBlockedBy[a];
@@ -155,7 +167,6 @@ function metricsHtml(m, activeTrack){
     });
     bits.push('</tbody></table>');
   }
-
   return bits.join("");
 }
 

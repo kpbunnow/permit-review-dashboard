@@ -54,6 +54,14 @@ function tasksFor(p,track){
   return cache && cache[track] ? cache[track] : reviewTasks(p,track);
 }
 
+// The status as staff read it. Building-side statuses get the office's
+// wording (statusDisplay); a Land Use task shows Accela's own words. No
+// status yet means the application is in, but no review has started.
+function taskStatusText(track, status){
+  var def = REVIEW_TRACKS[track] || {};
+  return (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
+}
+
 function primaryReviewTask(tasks, track){
   var priority = (REVIEW_TRACKS[track] || {}).priority ||
     [CAT_NEEDS_REV, CAT_IN_LINE, CAT_ON_APPL, CAT_OTHER, CAT_REV_DONE, CAT_READY];
@@ -111,8 +119,9 @@ function renderReviewBlocks(p){
       var list = tasksFor(p, track);
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
-        return renderTrackBlock(p, track, t.label, true, t.rev, t.status, t.date ? fmtDate(t.date) : "",
-          t.comments, t.cat, t.sub, t.id, lead !== null && lead === t.id, t.dept);
+        return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
+          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat,
+          variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept });
       }).join("");
     }
     // With several open tasks on one track (Historic), mark the one that
@@ -122,10 +131,10 @@ function renderReviewBlocks(p){
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
-      return renderTrackBlock(p, track, spec.label || def.name, !!p[spec.present],
-        clean(p[prefix + "_reviewer"]), raw, date ? fmtDate(date) : "",
-        clean(p[prefix + "_comments"]), tr[0], tr[1],
-        def.tasks.length > 1 ? spec.id : "", leadId !== null && leadId === spec.id);
+      return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
+        reviewer: clean(p[prefix + "_reviewer"]), status: raw, dateText: date ? fmtDate(date) : "",
+        comments: clean(p[prefix + "_comments"]), cat: tr[0],
+        variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id });
     }).join("");
   }).join("");
 }

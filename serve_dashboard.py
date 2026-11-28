@@ -56,7 +56,7 @@ import xml.etree.ElementTree as ET
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.57"
+VERSION = "5.58"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -1285,39 +1285,39 @@ def collect_diagnostics(skip_ssrs=False):
     """
     checks = []
 
-    def add(name, status, message):
-        checks.append({"check": name, "status": status, "message": message})
+    def check(name, ok, passed, failed):
+        checks.append({"check": name, "status": "pass" if ok else "fail",
+                       "message": passed if ok else failed})
 
-    supported = sys.version_info >= (3, 14)
-    add("python", "pass" if supported else "fail",
-        "Python meets the minimum requirement." if supported
-        else "Install Python 3.14 or newer and run the command again.")
+    check("python", sys.version_info >= (3, 14), "Python meets the minimum requirement.",
+          "Install Python 3.14 or newer and run the command again.")
     windows = os.name == "nt"
-    add("windows", "pass" if windows else "fail",
-        "Running on Windows." if windows else "Run this diagnostic on the staff Windows PC for integrated-authentication checks.")
+    check("windows", windows, "Running on Windows.",
+          "Run this diagnostic on the staff Windows PC for integrated-authentication checks.")
     dashboard = os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), DASHBOARD_FILENAME))
-    add("dashboard_file", "pass" if dashboard else "fail",
-        "Dashboard file is present." if dashboard else "Extract the complete staff ZIP into one folder and try again.")
+    check("dashboard_file", dashboard, "Dashboard file is present.",
+          "Extract the complete staff ZIP into one folder and try again.")
     powershell = _diagnostic_powershell() if windows else False
-    add("powershell", ("pass" if powershell else "fail") if windows else "skipped",
-        "PowerShell 5.1 or newer runs." if powershell else "Windows PowerShell could not be verified. Run on Windows and ask support to check PowerShell 5.1 or newer.")
+    check("powershell", powershell, "PowerShell 5.1 or newer runs.",
+          "Windows PowerShell could not be verified. Run on Windows and ask support to check PowerShell 5.1 or newer.")
+    if not windows:
+        checks[-1]["status"] = "skipped"      # PowerShell is only expected on Windows
     health = _diagnostic_local_probe("/health", b"ok")
-    add("local_health", "pass" if health else "fail",
-        "The local dashboard answers health checks." if health else "Start the dashboard on this PC and rerun. If already running, check the configured port with the maintainer.")
+    check("local_health", health, "The local dashboard answers health checks.",
+          "Start the dashboard on this PC and rerun. If already running, check the configured port with the maintainer.")
     version = _diagnostic_local_probe("/version", VERSION.encode("ascii")) if health else False
-    add("local_version", "pass" if version else "fail",
-        "The running dashboard matches this release." if version else "The running release could not be verified. Restart the dashboard from this release folder and rerun.")
-    if skip_ssrs or not windows or not powershell:
-        add("ssrs", "skipped", "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access.")
-        add("ssrs_historic", "skipped", "The Historic report was not checked, for the same reason.")
-        add("ssrs_land_use", "skipped", "The Land Use report was not checked, for the same reason.")
-    else:
-        status, message = _diagnostic_ssrs()
-        add("ssrs", status, message)
-        status, message = _diagnostic_historic()
-        add("ssrs_historic", status, message)
-        status, message = _diagnostic_land_use()
-        add("ssrs_land_use", status, message)
+    check("local_version", version, "The running dashboard matches this release.",
+          "The running release could not be verified. Restart the dashboard from this release folder and rerun.")
+    reports = (("ssrs", _diagnostic_ssrs,
+                "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access."),
+               ("ssrs_historic", _diagnostic_historic, "The Historic report was not checked, for the same reason."),
+               ("ssrs_land_use", _diagnostic_land_use, "The Land Use report was not checked, for the same reason."))
+    for name, probe, skipped in reports:
+        if skip_ssrs or not windows or not powershell:
+            status, message = "skipped", skipped
+        else:
+            status, message = probe()
+        checks.append({"check": name, "status": status, "message": message})
     statuses = {item["status"] for item in checks}
     result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
     return {"schema_version": 1, "dashboard_version": VERSION,
@@ -1353,7 +1353,7 @@ def _url_for(host):
     return "http://%s/" % host if PORT == 80 else "http://%s:%d/" % (host, PORT)
 
 
-def main():
+def _argument_parser():
     parser = argparse.ArgumentParser(description="Permit Review Dashboard server")
     parser.add_argument("--service", action="store_true",
                         help="Run unattended: no browser launch, log to file only.")
@@ -1369,6 +1369,65 @@ def main():
                         help="With --diagnose, skip the authenticated report check.")
     parser.add_argument("--diagnostics-output", metavar="NEW_FILE",
                         help="With --diagnose, also save to a new file (never overwrite).")
+    return parser
+
+
+def _exit_with_error(msg, service_mode, *advice):
+    """Log a start-up failure, show it on the console when there is one, exit 1."""
+    log.error(msg)
+    if not service_mode:
+        print("ERROR: " + msg)
+        for line in advice:
+            print("       " + line)
+    sys.exit(1)
+
+
+def _bind_or_exit(service_mode):
+    """Create the server, or exit with advice that says what to do next."""
+    try:
+        return create_server()
+    except PermissionError:
+        _exit_with_error(
+            "Could not bind to port %d - Windows refused permission. "
+            "Ports below 1024 need Administrator; %d should not. "
+            "Try a different port by setting the PERMIT_DASH_PORT "
+            "environment variable (e.g. 8766)." % (PORT, PORT), service_mode)
+    except OSError as exc:
+        _exit_with_error(
+            "Could not bind to port %d: %s.\n\n"
+            "Most likely the dashboard is ALREADY RUNNING on this "
+            "computer - look for another Command Prompt window, or just "
+            "open http://localhost:%d/ in your browser.\n"
+            "If that's not it, another program is using the port; set "
+            "PERMIT_DASH_PORT to a different number (e.g. 8766)."
+            % (PORT, exc, PORT), service_mode)
+
+
+def _print_banner():
+    line = "=" * 62
+    for text in (line, " Permit Review Dashboard   v%s" % VERSION, line, "",
+                 "   Your dashboard:  %s" % _url_for("localhost"), "",
+                 " A browser tab should open automatically.",
+                 " If it doesn't, copy the address above into your browser.", "",
+                 " LEAVE THIS WINDOW OPEN while you use the dashboard.",
+                 " Closing it (or pressing Ctrl+C) shuts the dashboard down.", "",
+                 line, ""):
+        print(text)
+
+
+def _open_browser_soon():
+    """Open the dashboard once the server is accepting connections."""
+    def _open():
+        time.sleep(0.5)
+        try:
+            webbrowser.open(_url_for("localhost"))
+        except Exception:  # pylint: disable=broad-except
+            pass
+    threading.Thread(target=_open, daemon=True).start()
+
+
+def main():
+    parser = _argument_parser()
     args = parser.parse_args()
     if (args.skip_ssrs or args.diagnostics_output) and not args.diagnose:
         parser.error("--skip-ssrs and --diagnostics-output require --diagnose")
@@ -1382,74 +1441,21 @@ def main():
         return
 
     service_mode = args.service
-    open_browser = not service_mode and not args.no_browser
-
     setup_logging(to_console=not service_mode)
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     os.chdir(script_dir)
-
     if not os.path.exists(DASHBOARD_FILENAME):
-        msg = "%s was not found in %s" % (DASHBOARD_FILENAME, script_dir)
-        log.error(msg)
-        if not service_mode:
-            print("ERROR: " + msg)
-            print("       Put the dashboard HTML next to this script and try again.")
-        sys.exit(1)
+        _exit_with_error("%s was not found in %s" % (DASHBOARD_FILENAME, script_dir), service_mode,
+                         "Put the dashboard HTML next to this script and try again.")
 
-    try:
-        server = create_server()
-    except PermissionError:
-        msg = ("Could not bind to port %d - Windows refused permission. "
-               "Ports below 1024 need Administrator; %d should not. "
-               "Try a different port by setting the PERMIT_DASH_PORT "
-               "environment variable (e.g. 8766)." % (PORT, PORT))
-        log.error(msg)
-        if not service_mode:
-            print("ERROR: " + msg)
-        sys.exit(1)
-    except OSError as exc:
-        msg = ("Could not bind to port %d: %s.\n\n"
-               "Most likely the dashboard is ALREADY RUNNING on this "
-               "computer - look for another Command Prompt window, or just "
-               "open http://localhost:%d/ in your browser.\n"
-               "If that's not it, another program is using the port; set "
-               "PERMIT_DASH_PORT to a different number (e.g. 8766)."
-               % (PORT, exc, PORT))
-        log.error(msg)
-        if not service_mode:
-            print("ERROR: " + msg)
-        sys.exit(1)
-
-    hostname = socket.gethostname()
+    server = _bind_or_exit(service_mode)
     log.info("Permit Dashboard server v%s starting on port %d (host %s)",
-             VERSION, PORT, hostname)
-
+             VERSION, PORT, socket.gethostname())
     if not service_mode:
-        line = "=" * 62
-        print(line)
-        print(" Permit Review Dashboard   v%s" % VERSION)
-        print(line)
-        print()
-        print("   Your dashboard:  %s" % _url_for("localhost"))
-        print()
-        print(" A browser tab should open automatically.")
-        print(" If it doesn't, copy the address above into your browser.")
-        print()
-        print(" LEAVE THIS WINDOW OPEN while you use the dashboard.")
-        print(" Closing it (or pressing Ctrl+C) shuts the dashboard down.")
-        print()
-        print(line)
-        print()
-
-    if open_browser:
-        def _open():
-            time.sleep(0.5)
-            try:
-                webbrowser.open(_url_for("localhost"))
-            except Exception:  # pylint: disable=broad-except
-                pass
-        threading.Thread(target=_open, daemon=True).start()
+        _print_banner()
+        if not args.no_browser:
+            _open_browser_soon()
 
     try:
         server.serve_forever()

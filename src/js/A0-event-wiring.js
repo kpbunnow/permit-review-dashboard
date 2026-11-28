@@ -107,129 +107,129 @@ function flashCopied(btn, originalHTML){
 // (75-drawer.js). Both carry data-record-id on an ancestor, which is how
 // every action here finds its permit.
 function recordClick(ev){
-  var t = ev.target;
-  var tasksToggle = t.closest(".tasks-toggle");
-  if (tasksToggle) {
-    var row = tasksToggle.closest(".rec"), track = trackFor(reviewType());
-    row._expandedTasks = row._expandedTasks || {};
-    row._expandedTasks[track] = !row._expandedTasks[track];
-    apply();
-    return;
+  for (var i = 0; i < RECORD_ACTIONS.length; i++) {
+    var el = ev.target.closest(RECORD_ACTIONS[i][0]);
+    if (el) { RECORD_ACTIONS[i][1](el, ev); return; }
   }
+}
 
-  // Permit ID link: copy the number as it opens.
-  // The Accela record link is session-sensitive and sometimes lands on
-  // "Access is denied (capTabSummary 8395R)". Putting the permit number
-  // on the clipboard at click time means the recovery is always a single
-  // paste into Accela's search box - no going back to the dashboard.
-  var pidLink = t.closest("a.pid");
-  if (pidLink) {
-    var recEl0 = pidLink.closest("[data-record-id]");
-    if (recEl0) syncCopy(recEl0.getAttribute("data-record-id") || "");
-    // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
-    // leave those to the browser.
-    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
-    ev.preventDefault();
-    openAccela(pidLink.getAttribute("href"));
-    return;
-  }
+// [selector, handler] in priority order: the first control the click is
+// inside wins (closest(), so clicking text inside a button still matches).
+var RECORD_ACTIONS = [
+  [".tasks-toggle", toggleRecordTasks],
+  ["a.pid", openPermitLink],
+  [".pid-copy", copyPermitNumber],
+  [".addr", copyButtonValue],              // address
+  [".balance", copyButtonValue],
+  ["button.age", toggleAgeSort],
+  ["button.cp", copyPhone],
+  [".cbtn", toggleContactPanel],
+  [".tmpl-toggle", toggleTemplateList],
+  [".emailsel", sendSelectedEmails]        // "Generate Template"
+];
 
-  // Permit ID hover-menu "Copy Permit Number"
-  // Use closest() so clicking text inside the button still matches
-  var pidCopyBtn = t.closest(".pid-copy");
-  if (pidCopyBtn) {
-    ev.preventDefault();
-    var recEl = pidCopyBtn.closest("[data-record-id]");
-    syncCopy(recEl.getAttribute("data-record-id") || "");
-    // Guard against rapid re-clicks capturing "Copied!" as the label.
-    if (!pidCopyBtn.dataset.label) {
-      pidCopyBtn.dataset.label = pidCopyBtn.textContent;
-    }
-    pidCopyBtn.textContent = "Copied!";
-    pidCopyBtn.style.color = "var(--success)";
-    clearTimeout(pidCopyBtn._t);
-    pidCopyBtn._t = setTimeout(function(){
-      pidCopyBtn.textContent = pidCopyBtn.dataset.label;
-      pidCopyBtn.style.color = "";
-    }, 800);
-    return;
+// "Show all tasks" on a multi-task record, remembered per track.
+function toggleRecordTasks(btn){
+  var row = btn.closest(".rec"), track = trackFor(reviewType());
+  row._expandedTasks = row._expandedTasks || {};
+  row._expandedTasks[track] = !row._expandedTasks[track];
+  apply();
+}
+
+// Permit ID link: copy the number as it opens.
+// The Accela record link is session-sensitive and sometimes lands on
+// "Access is denied (capTabSummary 8395R)". Putting the permit number
+// on the clipboard at click time means the recovery is always a single
+// paste into Accela's search box - no going back to the dashboard.
+function openPermitLink(link, ev){
+  var rec = link.closest("[data-record-id]");
+  if (rec) syncCopy(rec.getAttribute("data-record-id") || "");
+  // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
+  // leave those to the browser.
+  if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+  ev.preventDefault();
+  openAccela(link.getAttribute("href"));
+}
+
+// Permit ID hover-menu "Copy Permit Number".
+function copyPermitNumber(btn, ev){
+  ev.preventDefault();
+  var rec = btn.closest("[data-record-id]");
+  syncCopy(rec.getAttribute("data-record-id") || "");
+  // Guard against rapid re-clicks capturing "Copied!" as the label.
+  if (!btn.dataset.label) {
+    btn.dataset.label = btn.textContent;
   }
-  // Address / Balance click-to-copy
-  var addrBtn = t.closest(".addr");
-  var balBtn = !addrBtn ? t.closest(".balance") : null;
-  var copyBtn = addrBtn || balBtn;
-  if (copyBtn) {
-    // Read the value from the attribute, not from the button's text:
-    // flashCopied swaps that text to "Copied!" for 800ms, so a quick
-    // second click used to put the acknowledgement on the clipboard.
-    var copyText = copyBtn.getAttribute("data-copy");
-    if (copyText === null) copyText = copyBtn.textContent;
-    if (!copyText) return;
-    syncCopy(copyText);
-    // Restore plain text, not the old innerHTML (it may hold stale search
-    // <mark>s). A button whose label is not the value itself - the drawer's
-    // "Copy address" - names its label in data-label.
-    flashCopied(copyBtn, esc(copyBtn.getAttribute("data-label") || copyText));
-    return;
+  btn.textContent = "Copied!";
+  btn.style.color = "var(--success)";
+  clearTimeout(btn._t);
+  btn._t = setTimeout(function(){
+    btn.textContent = btn.dataset.label;
+    btn.style.color = "";
+  }, 800);
+}
+
+// Address / Balance click-to-copy.
+function copyButtonValue(btn){
+  // Read the value from the attribute, not from the button's text:
+  // flashCopied swaps that text to "Copied!" for 800ms, so a quick
+  // second click used to put the acknowledgement on the clipboard.
+  var value = btn.getAttribute("data-copy");
+  if (value === null) value = btn.textContent;
+  if (!value) return;
+  syncCopy(value);
+  // Restore plain text, not the old innerHTML (it may hold stale search
+  // <mark>s). A button whose label is not the value itself - the drawer's
+  // "Copy address" - names its label in data-label.
+  flashCopied(btn, esc(btn.getAttribute("data-label") || value));
+}
+
+// Age chip: toggles the sort direction.
+function toggleAgeSort(btn, ev){
+  ev.preventDefault();
+  STATE.ageDir = -STATE.ageDir;
+  sortByAge();
+}
+
+// Phone: copy the digits to dial (never the extension; see phoneDialDigits).
+function copyPhone(btn){
+  var dial = btn.getAttribute("data-dial") || "";
+  if (!dial) return;
+  syncCopy(dial);
+  if (!btn.dataset.label) {
+    btn.dataset.label = btn.textContent;
   }
-  // Age chip — toggles sort direction
-  var ageBtn = t.closest("button.age");
-  if (ageBtn) {
-    ev.preventDefault();
-    STATE.ageDir = -STATE.ageDir;
-    sortByAge();
-    return;
+  btn.textContent = "Copied " + dial;
+  btn.classList.add("copied");
+  clearTimeout(btn._t);
+  btn._t = setTimeout(function(){
+    btn.textContent = btn.dataset.label;
+    btn.classList.remove("copied");
+    var term = document.getElementById("q").value.trim().toLowerCase();
+    if (term) applyHighlight(term);
+  }, 1200);
+}
+
+// Contact bubble: built on first open (hydrateContactPanel), then toggled.
+function toggleContactPanel(btn, ev){
+  ev.preventDefault();
+  ev.stopPropagation();          // the document click handler closes panels
+  var panel = btn.parentNode.querySelector(".cpanel");
+  hydrateContactPanel(panel);
+  var open = panel.classList.toggle("hidden") === false;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) {
+    applyHighlight(document.getElementById("q").value.trim().toLowerCase());
+    var first = panel.querySelector("button, a[href], input:not(:disabled)");
+    if (first) first.focus();
   }
-  // Phone copy
-  var phoneBtn = t.closest("button.cp");
-  if (phoneBtn) {
-    var dial = phoneBtn.getAttribute("data-dial") || "";
-    if (!dial) return;
-    syncCopy(dial);
-    if (!phoneBtn.dataset.label) {
-      phoneBtn.dataset.label = phoneBtn.textContent;
-    }
-    phoneBtn.textContent = "Copied " + dial;
-    phoneBtn.classList.add("copied");
-    clearTimeout(phoneBtn._t);
-    phoneBtn._t = setTimeout(function(){
-      phoneBtn.textContent = phoneBtn.dataset.label;
-      phoneBtn.classList.remove("copied");
-      var term = document.getElementById("q").value.trim().toLowerCase();
-      if (term) applyHighlight(term);
-    }, 1200);
-    return;
-  }
-  // Contact bubble toggle
-  var cBtn = t.closest(".cbtn");
-  if (cBtn) {
-    ev.preventDefault();
-    ev.stopPropagation();
-    var panel = cBtn.parentNode.querySelector(".cpanel");
-    hydrateContactPanel(panel);
-    var open = panel.classList.toggle("hidden") === false;
-    cBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) {
-      applyHighlight(document.getElementById("q").value.trim().toLowerCase());
-      var first = panel.querySelector("button, a[href], input:not(:disabled)");
-      if (first) first.focus();
-    }
-    return;
-  }
-  // Email template toggle
-  var tmplBtn = t.closest(".tmpl-toggle");
-  if (tmplBtn) {
-    var body = tmplBtn.parentNode.querySelector(".tmpl-body");
-    var openT = body.classList.toggle("open");
-    tmplBtn.setAttribute("aria-expanded", openT ? "true" : "false");
-    return;
-  }
-  // "Generate Template" — opens mailto with chosen template
-  var emailBtn = t.closest(".emailsel");
-  if (emailBtn) {
-    sendSelectedEmails(emailBtn);
-    return;
-  }
+}
+
+// "Email templates" disclosure inside a contact panel.
+function toggleTemplateList(btn){
+  var body = btn.parentNode.querySelector(".tmpl-body");
+  var open = body.classList.toggle("open");
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 // Wired ONCE from init(). All record interactions are delegated from #list
@@ -409,47 +409,51 @@ function launchMail(url){
   }, 0);
 }
 
+// Ticked addresses in a contact panel, de-duplicated across contacts.
+// Addresses are split and validated by splitEmails (see above), shared with
+// the click-to-email links so both paths agree on what a usable address is.
+function selectedRecipients(box){
+  var picks = [], seen = {};
+  Array.prototype.slice.call(box.querySelectorAll(".pick:checked")).forEach(function(e){
+    splitEmails(e.getAttribute("data-email")).forEach(function(addr){
+      var key = addr.toLowerCase();
+      if (seen[key]) return;          // same address on two contacts
+      seen[key] = true;
+      picks.push(addr);
+    });
+  });
+  return picks;
+}
+
+// The template ticked in this panel, else the view's default. Only a
+// template this Review Type offers counts: a tick left over from another
+// view must not decide what is sent.
+function chosenTemplate(box, rt){
+  var radio = box.querySelector('input[name^="tmpl-"]:checked');
+  if (radio) {
+    for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
+      if (EMAIL_TEMPLATES[k].id === radio.value &&
+          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rt)) return EMAIL_TEMPLATES[k];
+    }
+  }
+  return defaultTemplate(rt);
+}
+
+// "Generate Template": open a draft to the ticked contacts using the chosen
+// template. A body too long for a mailto link is copied for pasting instead
+// (planEmail).
 function sendSelectedEmails(btn){
   var box = btn.closest(".cpanel");
-  // Addresses are split and validated by splitEmails (see above), shared
-  // with the click-to-email links so both paths agree on what a usable
-  // address is.
-  var picks = [];
-  var seenPick = {};
-  Array.prototype.slice.call(box.querySelectorAll(".pick:checked"))
-    .forEach(function(e){
-      splitEmails(e.getAttribute("data-email")).forEach(function(addr){
-        var key = addr.toLowerCase();
-        if (seenPick[key]) return;          // same address on two contacts
-        seenPick[key] = true;
-        picks.push(addr);
-      });
-    });
+  var picks = selectedRecipients(box);
   if (!picks.length) {
     alert("Tick one or more email boxes first.\n\n" +
           "(If a box is ticked, the address on file may be incomplete.)");
     return;
   }
   var rec = btn.closest("[data-record-id]");
-  var recordId = rec.getAttribute("data-record-id") || "";
-  // Find permit object
-  var p = null;
-  for (var i = 0; i < STATE.permits.length; i++) {
-    if (STATE.permits[i].record_id === recordId) { p = STATE.permits[i]; break; }
-  }
+  var p = STATE.byId && STATE.byId.get(rec.getAttribute("data-record-id") || "");
   if (!p) return;
-  // Find chosen template (radio selected in this bubble)
-  var radio = box.querySelector('input[name^="tmpl-"]:checked');
-  var rtNow = reviewType();
-  var tmpl = defaultTemplate(rtNow);
-  if (radio) {
-    for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
-      // Only a template this Review Type offers: a tick left over from
-      // another view must not decide what is sent.
-      if (EMAIL_TEMPLATES[k].id === radio.value &&
-          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rtNow)) { tmpl = EMAIL_TEMPLATES[k]; break; }
-    }
-  }
+  var tmpl = chosenTemplate(box, reviewType());
   // Belt and braces: the selector disables unfinished templates, but the
   // guard that matters is the one next to the action. A placeholder body
   // must never reach an applicant's draft.
