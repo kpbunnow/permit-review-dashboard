@@ -60,7 +60,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.59"
+VERSION = "5.60"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -454,7 +454,7 @@ def _run_powershell_sql(selftest=False):
     env["LAND_USE_REPORT_NAME"] = "Land Use Active Workflow Tasks"
     if selftest:
         env["LAND_USE_SQL_SELFTEST"] = "1"
-    where = "the Land Use data in the %s database" % LAND_USE_SQL_DATABASE
+    where = "the Site Plan data in the %s database" % LAND_USE_SQL_DATABASE
     try:
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive",
@@ -468,7 +468,7 @@ def _run_powershell_sql(selftest=False):
         raise SSRSError(500, "powershell.exe was not found. This server requires PowerShell, "
                              "which ships with every supported version of Windows.")
     except subprocess.TimeoutExpired:
-        raise SSRSError(504, "Database: the Land Use query did not finish within %d seconds. "
+        raise SSRSError(504, "Database: the Site Plan query did not finish within %d seconds. "
                              "Try Refresh data again later." % (LAND_USE_SQL_TIMEOUT + 30))
     stdout = result.stdout.decode("utf-8", errors="replace").strip()
     if stdout.startswith("OK:"):
@@ -485,20 +485,20 @@ def _run_powershell_sql(selftest=False):
         detail = parts[1] if len(parts) > 1 else "(no message)"
         if code == 403:
             raise SSRSError(403, "Database: your Windows account cannot read %s.\n\n"
-                            "The Land Use report is not published on the report server yet, so the "
+                            "The Site Plan report (\"Land Use Active Workflow Tasks\") is not published on the report server yet, so the "
                             "dashboard reads the database directly, which needs your own read access. "
                             "Ask for read access to that database, or for the report to be published; "
                             "you can also load an exported XML file.\n\nDetail: %s" % (where, detail))
         if code == 504:
-            raise SSRSError(504, "Database: the Land Use query timed out. Try Refresh data again "
+            raise SSRSError(504, "Database: the Site Plan query timed out. Try Refresh data again "
                                  "later.\n\nDetail: %s" % detail)
         if code == 0:
-            raise SSRSError(502, "Database: could not reach the database server for the Land Use "
+            raise SSRSError(502, "Database: could not reach the database server for the Site Plan "
                                  "data. Check the city network or VPN.\n\nDetail: %s" % detail)
-        raise SSRSError(500, "Database: the Land Use query failed. The query in serve_dashboard.py "
+        raise SSRSError(500, "Database: the Site Plan query failed. The query in report_scripts.py "
                              "(LAND_USE_SQL) may no longer match the database.\n\nDetail: %s" % detail)
     stderr = result.stderr.decode("utf-8", errors="replace").strip()
-    raise SSRSError(500, "Unexpected PowerShell output from the Land Use query.\n\n"
+    raise SSRSError(500, "Unexpected PowerShell output from the Site Plan query.\n\n"
                          "stdout (first 400 chars):\n%s\n\nstderr:\n%s"
                     % (stdout[:400], stderr or "(empty)"))
 
@@ -971,10 +971,10 @@ def _diagnostic_historic():
 
 
 def _diagnostic_land_use():
-    """The Land Use report (only the Land Use Review section depends on it),
+    """The Site Plan report (only the Site Plan Review section depends on it),
     or the database while the report is not published (LAND_USE_SOURCE)."""
     return _diagnostic_report(fetch_land_use_upstream, _LAND_USE_REPORT_ROOTS,
-                              "Land Use report")
+                              "Site Plan report")
 
 
 def collect_diagnostics(skip_ssrs=False):
@@ -1012,7 +1012,7 @@ def collect_diagnostics(skip_ssrs=False):
     reports = (("ssrs", _diagnostic_ssrs,
                 "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access."),
                ("ssrs_historic", _diagnostic_historic, "The Historic report was not checked, for the same reason."),
-               ("ssrs_land_use", _diagnostic_land_use, "The Land Use report was not checked, for the same reason."))
+               ("ssrs_land_use", _diagnostic_land_use, "The Site Plan report was not checked, for the same reason."))
     for name, probe, skipped in reports:
         if skip_ssrs or not windows or not powershell:
             status, message = "skipped", skipped
@@ -1065,7 +1065,7 @@ def _argument_parser():
                              "scripts that need to know which port this "
                              "machine is set to before opening a browser.")
     parser.add_argument("--diagnose", action="store_true",
-                        help="Print privacy-safe Windows/local-server/SSRS diagnostics and exit. Authenticated checks may include sequential SSRS and Land Use SQL timeouts (up to %s seconds for Land Use)." % LAND_USE_FETCH_BUDGET_SECONDS)
+                        help="Print privacy-safe Windows/local-server/SSRS diagnostics and exit. Authenticated checks may include sequential SSRS and Site Plan SQL timeouts (up to %s seconds for Site Plan)." % LAND_USE_FETCH_BUDGET_SECONDS)
     parser.add_argument("--skip-ssrs", action="store_true",
                         help="With --diagnose, skip the authenticated report check.")
     parser.add_argument("--diagnostics-output", metavar="NEW_FILE",

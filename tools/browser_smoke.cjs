@@ -1194,7 +1194,7 @@ async function main() {
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       // Opens on Building Code Review, which shows only its own reports.
-      assert.deepEqual(await p.locator('#sectionSwitch .section-opt span').allInnerTexts(), ["Building Code Review", "Land Use Review"]);
+      assert.deepEqual(await p.locator('#sectionSwitch .section-opt span').allInnerTexts(), ["Building Code Review", "Site Plan Review"]);
       assert.equal(await p.locator('input[name=section][value=bcr]').isChecked(), true);
       assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["main", "historic"]);
       await openFilters(p);
@@ -1227,7 +1227,7 @@ async function main() {
       assert.equal(await p.locator('.rec:not(.hidden) .rec-top.age-warn, .rec:not(.hidden) .rec-top.age-alert').count(), 0);
       const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
       assert.ok(chips.every(t => !/Overdue|Due soon/.test(t)), chips.join("|"));
-      assert.match(await p.locator('.rec:not(.hidden) .age').first().getAttribute('title'), /No time limit is set for Land Use tasks yet/);
+      assert.match(await p.locator('.rec:not(.hidden) .age').first().getAttribute('title'), /No time limit is set for Site Plan tasks yet/);
       // Status cards: no "Permit Ready To Issue"; finished tasks are "Complete".
       assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"]').isVisible(), false);
       assert.match(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').innerText(), /Has completed tasks/);
@@ -1288,8 +1288,8 @@ async function main() {
       assert.equal(await p.locator('input[name=section][value=lu]').locator('..').evaluate(el => el.classList.contains('src-warn')), true);
       await p.locator('input[name=section][value=lu]').locator('..').click();
       await count(p, 0);
-      assert.match(await p.locator('#sourceBanner').innerText(), /Land Use report could not be loaded \(HTTP 404\)/);
-      assert.match(await p.locator('#emptyStateText').innerText(), /no records until the Land Use report loads|no permits until the Land Use report loads/);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Site Plan report could not be loaded \(HTTP 404\)/);
+      assert.match(await p.locator('#emptyStateText').innerText(), /no records until the Site Plan report loads|no permits until the Site Plan report loads/);
       await p.locator('#fileInput').setInputFiles({name:'land use.xml',mimeType:'application/xml',buffer:Buffer.from(landUseXml)});
       await count(p, 4);
       assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'), 'file');

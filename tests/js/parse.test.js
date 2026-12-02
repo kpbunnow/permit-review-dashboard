@@ -586,7 +586,7 @@ test("land use: task categories, the reviewer (assigned to), department and no t
   assert.equal(D.taskColour(old), "green");
   const th = D.thresholdsFor(old.cat, old.sub, "lu");
   assert.equal(D.ageUrgency(400, th).state, "ok");
-  assert.match(D.thresholdText(th), /No time limit is set for Land Use tasks yet/);
+  assert.match(D.thresholdText(th), /No time limit is set for Site Plan tasks yet/);
   assert.equal(D.ageUrgency(12, D.thresholdsFor(cu[1].cat, cu[1].sub, "lu")).text, "Review done · 12 business days");
   // A withdrawn task no longer counts.
   assert.deepEqual(Array.from(D.landUseCategory({status: "Withdrawn"})), [null, null]);

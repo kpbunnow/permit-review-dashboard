@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.60
+
+- Rename the Land Use Review section to **Site Plan Review**: the header switch, its view, report badge and banners, the age-limit note, data checks, the Work Center notes and the server's database and diagnostic messages now say Site Plan. The SSRS report keeps its name ("Land Use Active Workflow Tasks"); the recovery link names it. Saved filters and personal tracking are unaffected (the internal id stays `lu`).
+
 ## 5.59
 
 - Maintainability only; no intended change in behaviour. The fixed text the server runs (the Land Use SQL, both PowerShell scripts) and the error-page reason parser move from `serve_dashboard.py` into a new `report_scripts.py`, which ships with every release. If that file is ever missing, the desktop app shows a "reinstall" dialog instead of failing silently.
