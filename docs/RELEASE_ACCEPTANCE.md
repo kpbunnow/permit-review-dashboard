@@ -123,7 +123,7 @@ Before distribution, also verify on a city machine, in the desktop app window:
 |---|---|---|---|---|---|
 | 5.42 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
-## Land Use Review acceptance (5.46)
+## Site Plan Review acceptance (5.46; named Land Use Review until 5.60)
 
 - In Report Builder, run "Land Use Active Workflow Tasks", export it as XML,
   and load that file with "Load XML reports". Switch to Land Use Review and

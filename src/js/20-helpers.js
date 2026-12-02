@@ -375,5 +375,5 @@ function centralTimestamp(value){
   return isNaN(date.getTime()) ? "Not reported" : date.toLocaleString("en-US",{timeZone:"America/Chicago"})+" CT";
 }
 function landUseWindowNote(){
-  return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Land Use: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
+  return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Site Plan: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
 }

@@ -127,7 +127,7 @@
   }
   .hdr-btn:disabled { opacity:.6; cursor:default; }
   .theme-toggle { font-size:18px; padding:6px 10px; display:inline-flex; align-items:center; justify-content:center; min-height:32px; }
-  /* Section switch in the header: Building Code Review | Land Use Review. */
+  /* Section switch in the header: Building Code Review | Site Plan Review. */
   .section-switch { display:inline-flex; margin:10px 0 4px; border:1px solid rgba(255,255,255,.3);
     border-radius:var(--radius-sm); overflow:hidden; max-width:100%; }
   .section-opt { position:relative; display:inline-flex; }
@@ -147,7 +147,7 @@
     .section-opt span { width:100%; justify-content:center; text-align:center; white-space:normal;
       font-size:13px; padding:6px 8px; line-height:1.2; }
   }
-  /* Land Use tasks: each row says its own status date and department. */
+  /* Site Plan (Land Use) tasks: each row says its own status date and department. */
   .track.t-lu .trk-date { display:inline; }
   .kv-dept { color:var(--muted); }
   /* Compact / Comfortable switch in the header. */
@@ -1325,7 +1325,7 @@
           <a id="openReportLink" class="steplink" href="#" target="_blank" rel="noopener noreferrer">
             Open the permit report &#x2197;</a>
           <a id="openHistoricReportLink" href="#" target="_blank" rel="noopener noreferrer">Open the Historic report &#x2197;</a>
-          <a id="openLandUseReportLink" href="#" target="_blank" rel="noopener noreferrer">Open the Land Use report (may be unpublished) &#x2197;</a>
+          <a id="openLandUseReportLink" href="#" target="_blank" rel="noopener noreferrer">Open the Site Plan report (&ldquo;Land Use Active Workflow Tasks&rdquo;; may be unpublished) &#x2197;</a>
           <div class="stepnote">Opens in a new tab and downloads an XML file
             (your browser may put it straight in Downloads).</div>
         </li>
@@ -1363,7 +1363,7 @@
     <div>
       <h1>Permit Review Dashboard</h1>
       <!-- Built from SECTIONS (15-review-types.js): Building Code Review |
-           Land Use Review. Each has its own views, filters and reports. -->
+           Site Plan Review. Each has its own views, filters and reports. -->
       <div class="section-switch" id="sectionSwitch" role="radiogroup" aria-label="Review area"></div>
       <div class="meta" id="genTimeMeta">Loading…</div>
       <div class="meta hidden" id="versionMeta"></div>
@@ -1418,7 +1418,7 @@
       <option value="all">All permits</option><option value="mine">My review queue</option>
       <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
       <option value="applicant">Waiting on Applicant</option><option value="ready" hidden>LM ready to advance</option></select></label>
-    <label id="landTaskTypeLabel" class="fb-field hidden">Open task type <select id="landTaskType" aria-label="Open Land Use task type"><option value="">Any task type</option></select></label>
+    <label id="landTaskTypeLabel" class="fb-field hidden">Open task type <select id="landTaskType" aria-label="Open Site Plan task type"><option value="">Any task type</option></select></label>
     <label id="myReviewerLabel" class="fb-field hidden">Reviewer <select id="myReviewer" aria-label="My reviewer name"></select></label>
     <div class="fb-search">
       <label for="q" class="visually-hidden">Search permits</label>
@@ -2185,7 +2185,7 @@ var REVIEW_TRACKS = {
   // Land use workflow tasks (56-land-use.js). No time limits yet (staff
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.
-  lu: { suppress:function(p){return !landUseRecordOpen(p);}, name: "Land Use", otherName: "", others: [], present: "has_lu", pickup: false,
+  lu: { suppress:function(p){return !landUseRecordOpen(p);}, name: "Site Plan", otherName: "", others: [], present: "has_lu", pickup: false,
         reviewerLabel: "Assigned to", emptyStatus: "Not started",
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
@@ -2197,7 +2197,7 @@ var REVIEW_TRACKS = {
 // belongs to one; the dashboard opens on the first.
 var SECTIONS = [
   { id: "bcr", label: "Building Code Review" },
-  { id: "lu", label: "Land Use Review" }
+  { id: "lu", label: "Site Plan Review" }
 ];
 
 // The views, in button order. The first is where the dashboard opens and
@@ -2238,7 +2238,7 @@ var REVIEW_TYPES = [
     approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
     report: "historic", section: "bcr" },
-  { id: "lu", label: "Land Use", track: "lu", section: "lu", report: "landuse",
+  { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [],
     approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
@@ -2703,7 +2703,7 @@ function centralTimestamp(value){
   return isNaN(date.getTime()) ? "Not reported" : date.toLocaleString("en-US",{timeZone:"America/Chicago"})+" CT";
 }
 function landUseWindowNote(){
-  return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Land Use: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
+  return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Site Plan: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
 }
 // ============================================================================
 // PERMIT MODEL — originally ported from the v2 Python generator (docs/archive/)
@@ -3813,7 +3813,7 @@ function landUseRootMatches(root){
 // The report's XML as plain row objects (column -> value), refusing anything
 // that is not this report or no longer has the columns this view reads.
 function parseLandUseXml(text, sourceLabel){
-  try { return parseLandUseXmlContent(text, sourceLabel || "The Land Use report"); }
+  try { return parseLandUseXmlContent(text, sourceLabel || "The Site Plan report"); }
   catch (err) { err.stage = "parse"; throw err; }
 }
 
@@ -4020,7 +4020,7 @@ var REPORT_SOURCES = {
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },
-  landuse: { label: "Land Use", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
+  landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
@@ -5726,9 +5726,9 @@ function checkLandUseTask(t, lm, add, dates){
       "status",
       t,
       status
-        ? 'Status is not recognized by the Land Use mapping: "' + t.status + '".'
+        ? 'Status is not recognized by the Site Plan mapping: "' + t.status + '".'
         : "Task status is not reported.",
-      "Verify the workflow status and review the provisional Land Use status rules with the maintainer."
+      "Verify the workflow status and review the provisional Site Plan status rules with the maintainer."
     );
   dates(t);
 }
@@ -6001,7 +6001,7 @@ function workWorkloadHtml(groups){
     });
   });
   return (
-    '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Land Use shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
+    '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Site Plan shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
     Object.keys(staff)
       .sort()
       .map(function(key){

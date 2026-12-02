@@ -159,7 +159,7 @@ function workWorkloadHtml(groups){
     });
   });
   return (
-    '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Land Use shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
+    '<p>All loaded reports; independent of department list filters. Counts are tasks, not measures of staff productivity. Site Plan shows age without a formal deadline.</p><div class="work-table-wrap" role="region" aria-label="Review table; scroll horizontally on narrow screens" tabindex="0"><table class="work-table"><caption>Staff workload by review task</caption><thead><tr><th>Staff</th><th>Task type</th><th>Records</th><th>Actionable tasks</th><th>Waiting tasks</th><th>Warning tasks</th><th>Oldest stage age (business days)</th></tr></thead><tbody>' +
     Object.keys(staff)
       .sort()
       .map(function(key){

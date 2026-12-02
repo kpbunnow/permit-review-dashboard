@@ -25,8 +25,8 @@ shortcut (the desktop app: `Permit_Dashboard.pyw` / `launch_app.py`, which
 updates itself from a shared folder; see `docs/DESKTOP_APP.md`).
 `Start_Dashboard.bat` is the older console launcher and still works.
 The dashboard has two sections, switched in the header: **Building Code
-Review** (views Building Code, Zoning, Sign, Historic) and **Land Use
-Review**. It reads three SSRS reports: the main active-workflow report, the
+Review** (views Building Code, Zoning, Sign, Historic) and **Site Plan
+Review** (reads the Land Use report). It reads three SSRS reports: the main active-workflow report, the
 Historic report and the Land Use report (proxied at `/ssrs.xml`,
 `/historic.xml` and `/landuse.xml`).
 There is no shared server, and staff need no build step: they receive the
@@ -181,14 +181,14 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Area | Find it by |
 |---|---|
 | All configuration | `10-config.js` — `var CONFIG = {` |
-| The sections and views (Building Code Review: Building Code, Zoning, Sign, Historic; Land Use Review) | `15-review-types.js` — `SECTIONS`, `REVIEW_TYPES`, `REVIEW_TRACKS`, `inReviewType`, `syncSectionUi` |
+| The sections and views (Building Code Review: Building Code, Zoning, Sign, Historic; Site Plan Review) | `15-review-types.js` — `SECTIONS`, `REVIEW_TYPES`, `REVIEW_TRACKS`, `inReviewType`, `syncSectionUi` |
 | Status → category mapping | `10-config.js` — `STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
 | Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween` |
 | Permit model, tracks, categories | `30-permit-model.js` — `mergeRow`, `permitCategories` |
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
-| Land Use Review and its report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
+| Site Plan Review and its (Land Use) report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
 | Email (mailto / Outlook web) | `A0-event-wiring.js` — `buildComposeUrl`, `sendSelectedEmails`; templates `EMAIL_TEMPLATES` and `CONFIG.EMAIL_*` in `10-config.js` |
 | Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderTrackBlock` |
 | Contact bubble / panel | `72-contacts.js` — `renderContactBubble`, `hydrateContactPanel`, `renderContactPanel`, `splitEmails`, `mailtoHref` |
@@ -217,7 +217,9 @@ code is in `55-historic.js`; the generic parts of the `hist` track are in
 35/70/80/90; independent source loading is in 57-reports.js. Its fixture is `tests/fixtures/historic_report.xml` (synthetic;
 never commit a real export).
 
-**Land Use Review** reads a third report ("Land Use Active Workflow Tasks",
+**Site Plan Review** (called Land Use Review before 5.60; the code still
+names it `lu` / `landuse` / `LAND_USE`, and the report keeps its name) reads a
+third report ("Land Use Active Workflow Tasks",
 `/landuse.xml`, `LAND_USE_URL`): one row per active workflow task on a land
 use record (LNDUSE / LNDMAP / LNDMAC / LNDSPR). Its columns are named after
 the report's textboxes (`Det_RecordId`, `Det_Task`, ...; the `Det_` prefix is

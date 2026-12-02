@@ -77,7 +77,7 @@ function landUseRootMatches(root){
 // The report's XML as plain row objects (column -> value), refusing anything
 // that is not this report or no longer has the columns this view reads.
 function parseLandUseXml(text, sourceLabel){
-  try { return parseLandUseXmlContent(text, sourceLabel || "The Land Use report"); }
+  try { return parseLandUseXmlContent(text, sourceLabel || "The Site Plan report"); }
   catch (err) { err.stage = "parse"; throw err; }
 }
 

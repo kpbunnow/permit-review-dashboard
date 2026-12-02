@@ -265,7 +265,7 @@ class LandUseDiagnosticTests(unittest.TestCase):
                                return_value=b'<Report xmlns="ActiveLandmarkHistoricReviewPermits"/>'):
             status, message = sd._diagnostic_land_use()
         self.assertEqual(status, "fail")
-        self.assertIn("Land Use report", message)
+        self.assertIn("Site Plan report", message)
 
     def test_not_published_yet_says_what_to_do_without_the_address(self):
         # 5.48: a missing report falls back to the database; with the report

@@ -173,9 +173,9 @@ function checkLandUseTask(t, lm, add, dates){
       "status",
       t,
       status
-        ? 'Status is not recognized by the Land Use mapping: "' + t.status + '".'
+        ? 'Status is not recognized by the Site Plan mapping: "' + t.status + '".'
         : "Task status is not reported.",
-      "Verify the workflow status and review the provisional Land Use status rules with the maintainer."
+      "Verify the workflow status and review the provisional Site Plan status rules with the maintainer."
     );
   dates(t);
 }
