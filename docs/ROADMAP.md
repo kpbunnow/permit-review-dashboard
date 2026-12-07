@@ -57,6 +57,8 @@ Ship focused PRs; do not combine a defect fix, broad refactor and new queue.
 
 ### A1 — Fix empty SQL fallback (highest priority)
 
+**Status:** code done in 5.65 ([#73](https://github.com/kpbunnow/permit-review-dashboard/pull/73)); real-PC check of the normal database load pending (A6).
+
 **Objective:** an unexpectedly empty active-workflow query must not silently
 erase Building, Zoning and Sign work.
 
@@ -70,6 +72,8 @@ SSRS; database-only remains database-only; legitimate empty Historic data
 remains valid. Existing last-good-data/error behavior still passes.
 
 ### A2 — Preserve every active Historic task (highest priority)
+
+**Status:** code done in 5.66; real-PC comparison of Historic task lists pending (A6).
 
 **Objective:** an active blank Landmark or Local Historic task remains visible
 when its companion review has populated fields.

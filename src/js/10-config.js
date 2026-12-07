@@ -108,7 +108,11 @@ var CONFIG = {
       LAND_STATUS_DATE: "LandmarkStatusDate", REVIEWER: "HistoricReviewer", STATUS: "HistoricStatus",
       COMMENTS: "HistoricComments", STATUS_DATE: "HistoricStatusDate", CONTRACTOR_NAME: "ContractorName",
       CONTRACTOR_PHONE: "ContractorPhone", CONTRACTOR_EMAIL: "ContractorEmail",
-      ACCELA_ID1: "AccelaID1", ACCELA_ID2: "AccelaID2", ACCELA_ID3: "AccelaID3"
+      ACCELA_ID1: "AccelaID1", ACCELA_ID2: "AccelaID2", ACCELA_ID3: "AccelaID3",
+      // Explicit workflow flags (database only, 5.66; roadmap A2): Y/N, or
+      // missing when the task is not on the permit.
+      LAND_ACTIVE: "LandmarkActive", LAND_COMPLETE: "LandmarkComplete",
+      HIST_ACTIVE: "HistoricActive", HIST_COMPLETE: "HistoricComplete"
     },
     COLUMNS: {
       RECORD_ID: "cell0", ADDRESS: "cell1", DISTRICT: "cell2", DESIGNATION: "cell3",
@@ -122,7 +126,11 @@ var CONFIG = {
       LAND_REVIEWER: "cell11", LAND_STATUS: "cell12", LAND_COMMENTS: "cell13", LAND_STATUS_DATE: "cell14",
       REVIEWER: "cell15", STATUS: "cell16", COMMENTS: "cell17", STATUS_DATE: "cell18",
       CONTRACTOR_NAME: "cell19", CONTRACTOR_PHONE: "cell20", CONTRACTOR_EMAIL: "cell21",
-      ACCELA_ID1: "cell22", ACCELA_ID2: "cell23", ACCELA_ID3: "cell24"
+      ACCELA_ID1: "cell22", ACCELA_ID2: "cell23", ACCELA_ID3: "cell24",
+      // Not in the positional report: only the named database columns carry
+      // them, under these (non-positional) keys after normalization.
+      LAND_ACTIVE: "LandmarkActive", LAND_COMPLETE: "LandmarkComplete",
+      HIST_ACTIVE: "HistoricActive", HIST_COMPLETE: "HistoricComplete"
     }
   },
 

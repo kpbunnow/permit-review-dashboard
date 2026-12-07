@@ -188,7 +188,8 @@ WITH Iss AS (
 ),
 RT AS (
     SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3,
-           B.SD_PRO_DES AS TASK, B.SD_CHK_LV1 AS IS_ACTIVE,
+           B.SD_PRO_DES AS TASK, ISNULL(NULLIF(B.SD_CHK_LV1,''''),''N'') AS IS_ACTIVE,
+           ISNULL(NULLIF(B.SD_CHK_LV2,''''),''N'') AS IS_DONE,
            CASE WHEN iss.B1_PER_ID1 IS NOT NULL THEN 1 ELSE 0 END AS ISS,
            ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL THEN B.GA_MNAME + '' '' ELSE '''' END
              + ISNULL(B.GA_LNAME,'''') AS BY_NAME,
@@ -217,7 +218,14 @@ SELECT SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3,
        MAX(CASE WHEN TASK = ''Local Historic Review'' THEN BY_NAME  END) AS H_BY,
        MAX(CASE WHEN TASK = ''Local Historic Review'' THEN STATUS   END) AS H_ST,
        MAX(CASE WHEN TASK = ''Local Historic Review'' THEN COMMENTS END) AS H_CM,
-       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN DT       END) AS H_DT
+       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN DT       END) AS H_DT,
+       -- Explicit workflow flags per task (roadmap A2): NULL = the task is not on the
+       -- permit (or not listed), Y/N = SD_CHK_LV1 active / SD_CHK_LV2 complete. The page
+       -- reads presence from these, never from blank reviewer/status/comments.
+       MAX(CASE WHEN TASK = ''Landmark Review''       THEN IS_ACTIVE END) AS L_ACT,
+       MAX(CASE WHEN TASK = ''Landmark Review''       THEN IS_DONE   END) AS L_DONE,
+       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN IS_ACTIVE END) AS H_ACT,
+       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN IS_DONE   END) AS H_DONE
 INTO #rp
 FROM RT
 WHERE rn = 1
@@ -275,6 +283,8 @@ SELECT A.B1_ALT_ID AS RecordID, ad.AddrLine AS Address, ISNULL(pa.Dist,'''') AS 
        D.BALANCE AS Balance, atk.TASKS AS Tasks, ink.DT AS IntakeDate,
        rp.L_BY AS LandmarkReviewer, rp.L_ST AS LandmarkStatus, rp.L_CM AS LandmarkComments, rp.L_DT AS LandmarkStatusDate,
        rp.H_BY AS HistoricReviewer, rp.H_ST AS HistoricStatus, rp.H_CM AS HistoricComments, rp.H_DT AS HistoricStatusDate,
+       rp.L_ACT AS LandmarkActive, rp.L_DONE AS LandmarkComplete,
+       rp.H_ACT AS HistoricActive, rp.H_DONE AS HistoricComplete,
        pr.NM AS ContractorName, pr.PH AS ContractorPhone, pr.EM AS ContractorEmail,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
 FROM #rp AS rp

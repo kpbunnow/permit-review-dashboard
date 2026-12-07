@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.66
+
+- Roadmap A2: the Historic view no longer hides an active review task whose fields are still blank. With the database source, the query now reports each Landmark / Local Historic task's own workflow flags (active, complete), and the page shows every **active** task, blank or not (blank = not started). Before, a task was shown only if it had a reviewer, status or comments, so a new Landmark Review beside an approved Local Historic Review disappeared from the list, the status cards, the reviewer filter and the workload counts.
+- An approved (inactive) review beside an active one is no longer counted as current work or under its reviewer; Full details lists it as "Other Historic review". Permits waiting on Permit Issuance with approved reviews show as before. The report-server fallback, which has no flags, keeps the older rule.
+
 ## 5.65
 
 - Roadmap A1: on `auto`, an empty database answer for Building Code Review now really falls back to the report server. The 5.64 check looked for the text `<Details`, which the database's empty answer also contains (its `<Details_Collection>` wrapper), so an empty Building Code, Zoning and Sign list could still show with a "database" badge. The server now counts the actual rows. It also falls back, once, when the database answer is not readable XML or its rows lack the record-number column the page needs (Historic too). An empty Historic queue is still accepted, and `database` still means the database only.
