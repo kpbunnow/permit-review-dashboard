@@ -7,6 +7,7 @@ against the report server or the database takes a new release.
 
   LAND_USE_SQL       the Land Use report's query (database fallback)
   ACTIVE_WORKFLOW_SQL the active workflow report's query (ACTIVE_WORKFLOW_SOURCE)
+  HISTORIC_SQL       the Historic view's live query (HISTORIC_SOURCE)
   PS_FETCH_SCRIPT    PowerShell that fetches a report as the signed-in user
   PS_SQL_SCRIPT      PowerShell that runs a report's query and writes report XML
   DB_PROBES          read-only checks for --diagnose --database (one number each)
@@ -156,6 +157,181 @@ SELECT w.[RECORD_ID]
       ,w.[Prof_Phone1]
       ,w.[Prof_Email]
   FROM dbo.BI_PERMIT_ACTIVE_WORKFLOW AS w;
+"""
+
+# The Historic view's query (direct-SQL migration Phase 3, December 2026),
+# used only when HISTORIC_SOURCE (serve_dashboard.py) says so. The Historic
+# report reads live Accela data, and the AccelaReporting base tables are a
+# day-old copy, so this reads live data too: the batch runs ON the Accela-hosted
+# database through the ERDBPROD linked server on the same SQL Server
+# (EXEC ... AT; OPENQUERY's 8,000-character, one-statement limit would not fit
+# it). Step 1 saves the permits Historic lists in a temporary #rp table once;
+# step 2 looks up details only for those. Without the temporary table the
+# remote side re-ran step 1 for every lookup and timed out after 10 minutes
+# (with it: 124 permits in about a second, measured 2026-12-07). Read-only:
+# the temporary table is the only thing it creates, and it is dropped.
+# Population, as decided with the Historic reviewers (2026-12-07): Landmark
+# Review or Local Historic Review active, OR Permit Issuance active with one of
+# those reviews Approved, at any age. Column names are CONFIG.HISTORIC.NAMED_COLUMNS.
+HISTORIC_SQL = r"""
+DECLARE @q nvarchar(max) = N'
+SET NOCOUNT ON;
+
+-- Step 1: the permits Historic lists, with both review tasks side by side, saved once.
+-- Decided 2026-12-07: keep the approved-awaiting-issuance rule with no age limit (old ones handled manually).
+-- Population: Landmark Review or Local Historic Review is active, OR Permit Issuance is
+-- active and one of those reviews is ''Approved''.
+WITH Iss AS (
+    SELECT DISTINCT P.SERV_PROV_CODE, P.B1_PER_ID1, P.B1_PER_ID2, P.B1_PER_ID3
+    FROM dbo.GPROCESS AS P
+    WHERE P.SERV_PROV_CODE = ''MADISON'' AND P.SD_PRO_DES = ''Permit Issuance'' AND P.SD_CHK_LV1 = ''Y''
+),
+RT AS (
+    SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3,
+           B.SD_PRO_DES AS TASK, B.SD_CHK_LV1 AS IS_ACTIVE,
+           CASE WHEN iss.B1_PER_ID1 IS NOT NULL THEN 1 ELSE 0 END AS ISS,
+           ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL THEN B.GA_MNAME + '' '' ELSE '''' END
+             + ISNULL(B.GA_LNAME,'''') AS BY_NAME,
+           B.SD_APP_DES AS STATUS, B.SD_COMMENT AS COMMENTS, B.G6_STAT_DD AS DT,
+           ROW_NUMBER() OVER (PARTITION BY A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, B.SD_PRO_DES
+                              ORDER BY CASE WHEN B.SD_CHK_LV1 = ''Y'' THEN 0 ELSE 1 END, B.G6_STAT_DD DESC) AS rn
+    FROM dbo.B1PERMIT AS A
+    JOIN dbo.GPROCESS AS B
+      ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
+     AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
+    LEFT JOIN Iss AS iss
+      ON iss.SERV_PROV_CODE = A.SERV_PROV_CODE AND iss.B1_PER_ID1 = A.B1_PER_ID1
+     AND iss.B1_PER_ID2 = A.B1_PER_ID2 AND iss.B1_PER_ID3 = A.B1_PER_ID3
+    WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+      AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
+      AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
+      AND (A.B1_APPL_CLASS = ''COMPLETE'' OR NULLIF(A.B1_APPL_CLASS,'''') IS NULL)
+      AND B.SD_PRO_DES IN (''Landmark Review'',''Local Historic Review'')
+      AND (B.SD_CHK_LV1 = ''Y'' OR iss.B1_PER_ID1 IS NOT NULL)
+)
+SELECT SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3,
+       MAX(CASE WHEN TASK = ''Landmark Review''       THEN BY_NAME  END) AS L_BY,
+       MAX(CASE WHEN TASK = ''Landmark Review''       THEN STATUS   END) AS L_ST,
+       MAX(CASE WHEN TASK = ''Landmark Review''       THEN COMMENTS END) AS L_CM,
+       MAX(CASE WHEN TASK = ''Landmark Review''       THEN DT       END) AS L_DT,
+       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN BY_NAME  END) AS H_BY,
+       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN STATUS   END) AS H_ST,
+       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN COMMENTS END) AS H_CM,
+       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN DT       END) AS H_DT
+INTO #rp
+FROM RT
+WHERE rn = 1
+GROUP BY SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3
+HAVING MAX(CASE WHEN IS_ACTIVE = ''Y'' THEN 1 ELSE 0 END) = 1
+    OR (MAX(ISS) = 1 AND MAX(CASE WHEN STATUS = ''Approved'' THEN 1 ELSE 0 END) = 1);
+
+CREATE CLUSTERED INDEX ix_rp ON #rp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+-- Step 2: details, looked up only for the permits saved in #rp. Columns are named the way
+-- the dashboard reads them (CONFIG.HISTORIC.NAMED_COLUMNS). One row per permit.
+WITH ATK AS (   -- every active task on the permit, comma-separated
+    SELECT g.SERV_PROV_CODE, g.B1_PER_ID1, g.B1_PER_ID2, g.B1_PER_ID3,
+           STRING_AGG(g.SD_PRO_DES, '', '') WITHIN GROUP (ORDER BY g.SD_PRO_DES) AS TASKS
+    FROM (SELECT DISTINCT b.SERV_PROV_CODE, b.B1_PER_ID1, b.B1_PER_ID2, b.B1_PER_ID3, b.SD_PRO_DES
+          FROM dbo.GPROCESS AS b
+          JOIN #rp AS k ON k.SERV_PROV_CODE = b.SERV_PROV_CODE AND k.B1_PER_ID1 = b.B1_PER_ID1
+                       AND k.B1_PER_ID2 = b.B1_PER_ID2 AND k.B1_PER_ID3 = b.B1_PER_ID3
+          WHERE b.SD_CHK_LV1 = ''Y'') AS g
+    GROUP BY g.SERV_PROV_CODE, g.B1_PER_ID1, g.B1_PER_ID2, g.B1_PER_ID3
+),
+INK AS (        -- latest Intake status date
+    SELECT h.SERV_PROV_CODE, h.B1_PER_ID1, h.B1_PER_ID2, h.B1_PER_ID3, MAX(h.SD_APP_DD) AS DT
+    FROM dbo.GPROCESS_HISTORY AS h
+    JOIN #rp AS k ON k.SERV_PROV_CODE = h.SERV_PROV_CODE AND k.B1_PER_ID1 = h.B1_PER_ID1
+                 AND k.B1_PER_ID2 = h.B1_PER_ID2 AND k.B1_PER_ID3 = h.B1_PER_ID3
+    WHERE h.REC_STATUS = ''A'' AND h.SD_PRO_DES = ''Intake''
+    GROUP BY h.SERV_PROV_CODE, h.B1_PER_ID1, h.B1_PER_ID2, h.B1_PER_ID3
+),
+PR AS (         -- licensed professional, primary first
+    SELECT c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3,
+           c.B1_BUS_NAME AS NM, c.B1_PHONE1 AS PH, c.B1_EMAIL AS EM,
+           ROW_NUMBER() OVER (PARTITION BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3
+                              ORDER BY CASE WHEN COALESCE(NULLIF(c.B1_PRINT_FLAG,''''),''N'') = ''Y'' THEN 0 ELSE 1 END,
+                                       c.B1_BUS_NAME) AS rn
+    FROM dbo.B3CONTRA AS c
+    JOIN #rp AS k ON k.SERV_PROV_CODE = c.SERV_PROV_CODE AND k.B1_PER_ID1 = c.B1_PER_ID1
+                 AND k.B1_PER_ID2 = c.B1_PER_ID2 AND k.B1_PER_ID3 = c.B1_PER_ID3
+),
+AC AS (         -- application contact (custom fields; FN_GET_APP_SPEC_INFO is not used)
+    SELECT c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3,
+           MAX(CASE WHEN c.B1_CHECKBOX_DESC = ''Contact Person''   THEN c.B1_CHECKLIST_COMMENT END) AS NM,
+           MAX(CASE WHEN c.B1_CHECKBOX_DESC = ''Telephone Number'' THEN c.B1_CHECKLIST_COMMENT END) AS PH,
+           MAX(CASE WHEN c.B1_CHECKBOX_DESC = ''Email''            THEN c.B1_CHECKLIST_COMMENT END) AS EM
+    FROM dbo.BCHCKBOX AS c
+    JOIN #rp AS k ON k.SERV_PROV_CODE = c.SERV_PROV_CODE AND k.B1_PER_ID1 = c.B1_PER_ID1
+                 AND k.B1_PER_ID2 = c.B1_PER_ID2 AND k.B1_PER_ID3 = c.B1_PER_ID3
+    WHERE c.REC_STATUS = ''A'' AND c.B1_CHECKBOX_DESC IN (''Contact Person'',''Telephone Number'',''Email'')
+    GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3
+)
+SELECT A.B1_ALT_ID AS RecordID, ad.AddrLine AS Address, ISNULL(pa.Dist,'''') AS District,
+       CASE pa.LM WHEN ''L'' THEN ''Landmark'' WHEN ''A'' THEN ''Adjacent to Landmark'' ELSE ISNULL(pa.LM,'''') END AS Designation,
+       BW.B1_WORK_DESC AS Description,
+       ac.NM AS DesignerName, ac.PH AS DesignerPhone, ac.EM AS DesignerEmail,
+       D.BALANCE AS Balance, atk.TASKS AS Tasks, ink.DT AS IntakeDate,
+       rp.L_BY AS LandmarkReviewer, rp.L_ST AS LandmarkStatus, rp.L_CM AS LandmarkComments, rp.L_DT AS LandmarkStatusDate,
+       rp.H_BY AS HistoricReviewer, rp.H_ST AS HistoricStatus, rp.H_CM AS HistoricComments, rp.H_DT AS HistoricStatusDate,
+       pr.NM AS ContractorName, pr.PH AS ContractorPhone, pr.EM AS ContractorEmail,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
+FROM #rp AS rp
+JOIN dbo.B1PERMIT AS A
+  ON A.SERV_PROV_CODE = rp.SERV_PROV_CODE AND A.B1_PER_ID1 = rp.B1_PER_ID1
+ AND A.B1_PER_ID2 = rp.B1_PER_ID2 AND A.B1_PER_ID3 = rp.B1_PER_ID3
+JOIN dbo.BPERMIT_DETAIL AS D
+  ON D.SERV_PROV_CODE = A.SERV_PROV_CODE AND D.B1_PER_ID1 = A.B1_PER_ID1
+ AND D.B1_PER_ID2 = A.B1_PER_ID2 AND D.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN dbo.BWORKDES AS BW
+  ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
+ AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN ATK AS atk ON atk.SERV_PROV_CODE = A.SERV_PROV_CODE AND atk.B1_PER_ID1 = A.B1_PER_ID1
+                    AND atk.B1_PER_ID2 = A.B1_PER_ID2 AND atk.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN INK AS ink ON ink.SERV_PROV_CODE = A.SERV_PROV_CODE AND ink.B1_PER_ID1 = A.B1_PER_ID1
+                    AND ink.B1_PER_ID2 = A.B1_PER_ID2 AND ink.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN PR AS pr ON pr.SERV_PROV_CODE = A.SERV_PROV_CODE AND pr.B1_PER_ID1 = A.B1_PER_ID1
+                  AND pr.B1_PER_ID2 = A.B1_PER_ID2 AND pr.B1_PER_ID3 = A.B1_PER_ID3 AND pr.rn = 1
+LEFT JOIN AC AS ac ON ac.SERV_PROV_CODE = A.SERV_PROV_CODE AND ac.B1_PER_ID1 = A.B1_PER_ID1
+                  AND ac.B1_PER_ID2 = A.B1_PER_ID2 AND ac.B1_PER_ID3 = A.B1_PER_ID3
+OUTER APPLY (   -- street line, primary address first (replaces FN_GET_ADDRESS_INFO)
+    SELECT TOP 1 UPPER(LTRIM(
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+           )) AS AddrLine
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+) AS ad
+OUTER APPLY (   -- Local Historic District and Landmark: ADDRESS attributes (Landmark join fixed)
+    SELECT TOP 1 a1.L1_ATTRIBUTE_VALUE AS Dist, a2.L1_ATTRIBUTE_VALUE AS LM
+    FROM dbo.B3ADDRES AS ba
+    JOIN dbo.XPARADDR AS x
+      ON x.L1_ADDRESS_NBR = ba.L1_ADDRESS_NBR AND x.SOURCE_SEQ_NBR = 155 AND x.REC_STATUS = ''A''
+    LEFT JOIN dbo.L3APO_ATTRIBUTE AS a1
+      ON CAST(x.L1_ADDRESS_NBR AS varchar(24)) = a1.L1_APO_NBR AND x.SOURCE_SEQ_NBR = a1.SOURCE_SEQ_NBR
+     AND a1.L1_APO_TYPE = ''ADDRESS'' AND a1.L1_ATTRIBUTE_NAME = ''LOCAL HISTORIC DISTRICT''
+    LEFT JOIN dbo.L3APO_ATTRIBUTE AS a2
+      ON CAST(x.L1_ADDRESS_NBR AS varchar(24)) = a2.L1_APO_NBR AND x.SOURCE_SEQ_NBR = a2.SOURCE_SEQ_NBR
+     AND a2.L1_APO_TYPE = ''ADDRESS'' AND a2.L1_ATTRIBUTE_NAME = ''LANDMARK''
+    WHERE ba.SERV_PROV_CODE = A.SERV_PROV_CODE AND ba.B1_PER_ID1 = A.B1_PER_ID1
+      AND ba.B1_PER_ID2 = A.B1_PER_ID2 AND ba.B1_PER_ID3 = A.B1_PER_ID3
+    ORDER BY ISNULL(NULLIF(ba.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC,
+             CASE WHEN x.L1_PARCEL_NBR IS NULL THEN 1 ELSE 0 END, ba.B1_ADDRESS_NBR
+) AS pa
+ORDER BY CASE WHEN ink.DT IS NULL THEN 1 ELSE 0 END, ink.DT, A.B1_ALT_ID;
+
+DROP TABLE #rp;
+';
+EXEC (@q) AT ERDBPROD;
 """
 
 # PowerShell does the actual HTTP request. It authenticates as the account this
@@ -309,7 +485,7 @@ try {
     $code = 0
     if ($e -is [System.Data.SqlClient.SqlException]) {
         $n = $e.Number
-        if ($n -eq 18456 -or $n -eq 18452 -or $n -eq 229 -or $n -eq 230 -or $n -eq 4060 -or $n -eq 916) { $code = 403 }
+        if ($n -eq 18456 -or $n -eq 18452 -or $n -eq 229 -or $n -eq 230 -or $n -eq 4060 -or $n -eq 916 -or $n -eq 7416 -or $n -eq 15274) { $code = 403 }
         elseif ($n -eq -2) { $code = 504 }
         elseif ($n -eq 53 -or $n -eq -1 -or $n -eq 2 -or $n -eq 10054 -or $n -eq 10060 -or $n -eq 10061 -or $n -eq 11001) { $code = 0 }
         else { $code = 500 }

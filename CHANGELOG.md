@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.63
+
+- The Historic view can read live Accela data straight from the database instead of through the report server: direct-SQL migration Phase 3. Off unless a computer chooses it, with `historic_source` in `%LOCALAPPDATA%\PermitDashboard\settings.ini` (`report`, the default; `database`; or `auto`). It lists the same permits the Historic reviewers agreed on: Landmark Review or Local Historic Review active, or Permit Issuance active with one of those reviews approved. It also fills in the Landmark designation and district. It reads through the reporting database's link to Accela, so the person's account must be allowed to use that link; the Historic badge says "database" when it was used.
+
 ## 5.62
 
 - Building Code Review can read its data (the active workflow report) straight from the database instead of through the report server: direct-SQL migration Phase 2. Off unless a computer chooses it, with `active_workflow_source` in `%LOCALAPPDATA%\PermitDashboard\settings.ini` (`report`, the default; `database`; or `auto`, the database first and the report server if that fails). The query is the report's own (a plain read of the same view), so the same permits appear; the Active workflow badge says "database" when it was used. Needs the person's own read access to that database.

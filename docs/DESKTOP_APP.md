@@ -53,6 +53,42 @@ Tell the app where it is, in **one** of these ways:
 
 Leave it blank and updates are off: staff keep the version they installed.
 
+## Reading the data straight from the database (5.62 onward)
+
+Each computer chooses, per report, whether the dashboard reads it from the
+report server (the default) or straight from the database with the person's
+own Windows sign-in. In `%LOCALAPPDATA%\PermitDashboard\settings.ini`:
+
+```ini
+[launcher]
+active_workflow_source = database
+historic_source = database
+```
+
+| Value | Meaning |
+|---|---|
+| `report` | The report server, as before (the default) |
+| `database` | Only the database; the report server is not used |
+| `auto` | The database first; the report server if the database fails |
+
+- `active_workflow_source`: Building Code Review (Building Code, Zoning,
+  Sign). It reads the same view the report reads, so the same permits appear.
+- `historic_source`: the Historic view. It reads live Accela data through the
+  reporting database's link to it, so the account must be allowed to use that
+  link.
+- Site Plan already uses the database by itself while its report is not
+  published (`LAND_USE_SOURCE` in `serve_dashboard.py`).
+
+The report's badge says "database" when the data came from there. A
+misspelt value is ignored (the log says so) and that report stays on the
+report server. Close and reopen the dashboard after changing the file. To
+check access first, run `python serve_dashboard.py --diagnose --database`
+from the version folder: it reads one number from each source and shows
+nothing else.
+
+To make the database the default for everyone later, set the same keys in
+the release's `launcher_settings.ini` before publishing it.
+
 ## Publishing a release (after the first install)
 
 **When you copy releases by hand** (the usual case: whoever builds the release

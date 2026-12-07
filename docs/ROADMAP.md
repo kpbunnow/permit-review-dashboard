@@ -35,6 +35,24 @@ a view" in `AGENTS.md`.
 | Land Use Review: a second section (header switch) built on the Land Use Active Workflow Tasks report | 5.46 |
 | Description on the number/address line; Full details title line | 5.47 |
 | Land Use read straight from the database while its report is not published | 5.48 |
+| Direct-SQL migration, Phase 1: `--diagnose --database` access and freshness check | 5.61 |
+| Phase 2: Building Code Review read straight from the database, per computer (`active_workflow_source`) | 5.62 |
+| Phase 3: Historic read straight from live Accela data, per computer (`historic_source`) | 5.63 |
+
+### Direct-SQL migration: what is left
+
+Phase 4 is making the database the default for everyone (with `auto`, so the
+report server remains the fallback). It is a settings change, not code: set
+`active_workflow_source` and `historic_source` in the release's
+`launcher_settings.ini`. Do it only after:
+
+1. One computer has run each report on `database` for a few working days and
+   the lists matched the report server's.
+2. Another staff account has passed `--diagnose --database` (access is per
+   person).
+3. The database administrator has agreed to the Historic view's use of the
+   linked server, or published a view for it (which would replace
+   `HISTORIC_SQL` with a plain `SELECT`).
 
 ## Next
 

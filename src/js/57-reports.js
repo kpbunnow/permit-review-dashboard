@@ -6,7 +6,7 @@ var REPORT_SOURCES = {
     matches: function(root){ return root && root.localName === "Report" &&
       (root.namespaceURI === SSRS_NS || root.getAttribute("Name") === SSRS_NS || (!root.namespaceURI && !root.getAttribute("Name"))); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },
-  historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, parse: parseHistoricXml, merge: mergeHistoricRows,
+  historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, timeoutMs: CONFIG.HISTORIC_REPORT_TIMEOUT_MS, parse: parseHistoricXml, merge: mergeHistoricRows,
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },

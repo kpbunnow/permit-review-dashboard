@@ -167,8 +167,9 @@ def read_settings(root, version_dir):
     return {
         "update_source": source.strip().strip('"'),
         "window_size": (int(m.group(1)), int(m.group(2))) if m else (1366, 900),
-        # Checked by serve_dashboard.set_active_workflow_source; blank = default.
+        # Checked by serve_dashboard.set_data_source; blank = the default.
         "active_workflow_source": str(section.get("active_workflow_source", "")).strip().strip('"'),
+        "historic_source": str(section.get("historic_source", "")).strip().strip('"'),
     }
 
 
@@ -644,11 +645,18 @@ def _main(root, version_dir, argv=None):
         if updated and updated != installed:
             relaunch(root)
             return 0
-    source = settings.get("active_workflow_source", "")
-    if not sd.set_active_workflow_source(source):
-        # A typo must not stop the app: keep the report server and say so in
-        # the log (there is no console to tell).
-        log.warning("active_workflow_source = %r is not one of %s; using %s",
-                    source, ", ".join(sd.ACTIVE_WORKFLOW_SOURCES), sd.ACTIVE_WORKFLOW_SOURCE)
-    log.info("Active workflow source: %s", sd.ACTIVE_WORKFLOW_SOURCE)
+    apply_data_sources(settings)
     return run_app(root, settings)
+
+
+def apply_data_sources(settings):
+    """Hand the settings.ini source choices to the server. A typo must not
+    stop the app: that report stays on its default and the log says so
+    (there is no console to tell)."""
+    for report, (_var, key, _env) in sorted(sd.SOURCE_SETTINGS.items()):
+        value = settings.get(key, "")
+        if not sd.set_data_source(report, value):
+            log.warning("%s = %r is not one of %s; it was ignored",
+                        key, value, ", ".join(sd.DATA_SOURCES))
+    log.info("Data sources: active workflow %s, Historic %s",
+             sd.ACTIVE_WORKFLOW_SOURCE, sd.HISTORIC_SOURCE)
