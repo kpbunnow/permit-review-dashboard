@@ -154,7 +154,8 @@ def call_with_timeout(fn, seconds, default=None):
 # ---------------------------------------------------------------------------
 
 def read_settings(root, version_dir):
-    """update_source, window_size, active_workflow_source and historic_source.
+    """update_source, window_size, active_workflow_source, historic_source and
+    land_use_source.
     Per-machine settings.ini beats the default shipped in the release;
     PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
     PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""
@@ -171,6 +172,7 @@ def read_settings(root, version_dir):
         # Checked by serve_dashboard.set_data_source; blank = the default.
         "active_workflow_source": str(section.get("active_workflow_source", "")).strip().strip('"'),
         "historic_source": str(section.get("historic_source", "")).strip().strip('"'),
+        "land_use_source": str(section.get("land_use_source", "")).strip().strip('"'),
     }
 
 
@@ -661,5 +663,5 @@ def apply_data_sources(settings):
         if not sd.set_data_source(report, value):
             log.warning("%s = %r is not one of %s; it was ignored",
                         key, value, ", ".join(sd.DATA_SOURCES))
-    log.info("Data sources: active workflow %s, Historic %s",
-             sd.ACTIVE_WORKFLOW_SOURCE, sd.HISTORIC_SOURCE)
+    log.info("Data sources: active workflow %s, Historic %s, Site Plan %s",
+             sd.ACTIVE_WORKFLOW_SOURCE, sd.HISTORIC_SOURCE, sd.LAND_USE_SOURCE)

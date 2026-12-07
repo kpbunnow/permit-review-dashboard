@@ -134,3 +134,13 @@ test("freshness: badge and banner text (times in Central, like the header)", () 
   assert.equal(old.short, "Loaded 6 hours ago");
   assert.match(old.banner, /last loaded 6 hours ago/);
 });
+
+test("recovery help names the report's sources and the right next step (A5)", () => {
+  const denied = D.fetchRecoveryText(D.REPORT_SOURCES.landuse,
+    "Site Plan could not be loaded from the database or from the report server.\n\nDatabase: This Windows account cannot read the Site Plan tables.");
+  assert.match(denied, /^The Site Plan data could not be loaded\. The dashboard reads it straight from the database/);
+  assert.match(denied, /ask the database administrator for read access/);
+  const network = D.fetchRecoveryText(D.REPORT_SOURCES.main, "HTTP 0 could not reach the server");
+  assert.match(network, /Check your city network or VPN/);
+  assert.doesNotMatch(network, /read access/);
+});

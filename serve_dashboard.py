@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.67"
+VERSION = "5.68"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -138,17 +138,20 @@ LAND_USE_URL = (
     "&rs:Format=XML&rs:Command=Render"
 )
 
-# Until "Land Use Active Workflow Tasks" is published at LAND_USE_URL, the
-# dashboard runs the report's own query against its database instead, as the
-# person using the dashboard (Windows sign-in, the way SSMS and the report's
-# embedded connection do). Only people whose own account can read that
-# database see Land Use data this way; everyone else sees "report
-# unavailable" until the report is published.
-#   "auto"     - the report first; the database only while the report server
-#                says the report does not exist (rsItemNotFound / 404). Once
-#                it is published, the report is used with no change here.
+# Where Site Plan Review's data comes from: the report's own query run
+# against its database, as the person using the dashboard (Windows sign-in,
+# the way SSMS and the report's embedded connection do), or the "Land Use
+# Active Workflow Tasks" report at LAND_USE_URL (not published yet).
+#   "auto"     - the database first; the report server if that fails or its
+#                answer is unusable. The same rule as the other two sources
+#                since 5.68 (roadmap A5). Before, auto meant the report first
+#                and the database only while the report was unpublished, so
+#                publishing the report would have switched the source by
+#                itself, and a report error never tried a working database.
 #   "report"   - the report only.
 #   "database" - the database only.
+# A computer chooses with land_use_source in settings.ini (launch_app.py) or
+# PERMIT_DASH_LAND_USE_SOURCE, like the other two (SOURCE_SETTINGS).
 LAND_USE_SOURCE = "auto"
 LAND_USE_SQL_SERVER = "sqlelam"
 LAND_USE_SQL_DATABASE = "AccelaReporting"
@@ -192,6 +195,7 @@ HISTORIC_SQL = report_scripts.HISTORIC_SQL
 SOURCE_SETTINGS = {
     "active_workflow": ("ACTIVE_WORKFLOW_SOURCE", "active_workflow_source", "PERMIT_DASH_ACTIVE_SOURCE"),
     "historic": ("HISTORIC_SOURCE", "historic_source", "PERMIT_DASH_HISTORIC_SOURCE"),
+    "land_use": ("LAND_USE_SOURCE", "land_use_source", "PERMIT_DASH_LAND_USE_SOURCE"),
 }
 
 
@@ -214,6 +218,10 @@ def set_active_workflow_source(value):
 
 def set_historic_source(value):
     return set_data_source("historic", value)
+
+
+def set_land_use_source(value):
+    return set_data_source("land_use", value)
 
 
 # A typo here is reported when the server starts (main), not at import.
@@ -540,10 +548,10 @@ _SQL_REPORTS = {
         "name": "Land Use Active Workflow Tasks", "tablix": "TaskTablix",
         "prefix": "Det_", "omit_null": False,
         "label": "Site Plan", "query_name": "LAND_USE_SQL",
-        "why": ("The Site Plan report (\"Land Use Active Workflow Tasks\") is not published on the "
-                "report server yet, so the dashboard reads the database directly, which needs your "
-                "own read access. Ask for read access to that database, or for the report to be "
-                "published; you can also load an exported XML file."),
+        "why": ("Site Plan Review reads the database directly, which needs your own read access "
+                "(its report, \"Land Use Active Workflow Tasks\", is not published on the report "
+                "server yet). Ask for read access to that database; you can also load an exported "
+                "XML file."),
     },
     "historic": {
         "sql": "HISTORIC_SQL", "timeout": "HISTORIC_SQL_TIMEOUT",
@@ -782,17 +790,12 @@ def _report_not_published(exc):
 
 
 def fetch_land_use_upstream():
-    """The Land Use XML from the report, or - while it is not published - from
-    the database (LAND_USE_SOURCE). Raise SSRSError on failure."""
-    if LAND_USE_SOURCE == "database":
-        return _run_powershell_sql()
-    try:
-        return _run_powershell_fetch(LAND_USE_URL)
-    except SSRSError as exc:
-        if LAND_USE_SOURCE == "report" or not _report_not_published(exc):
-            raise
-        log.info("Land Use report is not published; reading the database instead")
-        return _run_powershell_sql()
+    """The Site Plan XML from the database or the report server
+    (LAND_USE_SOURCE), with the same rule as the other sources. Raise
+    SSRSError on failure."""
+    return _from_source(LAND_USE_SOURCE, lambda: _run_powershell_sql(),
+                        lambda: _run_powershell_fetch(LAND_USE_URL), "Site Plan",
+                        required=("Det_RecordId",))
 
 
 def _report_rows(data):
@@ -846,17 +849,34 @@ def _from_source(source, from_database, from_report, label, need_rows=False,
     """
     if source == "database":
         return from_database()
-    if source == "auto":
-        try:
-            data = from_database()
-            problem = _database_answer_problem(data, need_rows, required)
-            if not problem:
-                return data
-            log.warning("%s from the database %s; using the report server", label, problem)
-        except SSRSError as exc:
-            log.warning("%s from the database failed (%s); using the report server",
-                        label, exc.http_code)
-    return from_report()
+    if source != "auto":
+        return from_report()
+    try:
+        data = from_database()
+        problem = _database_answer_problem(data, need_rows, required)
+        if not problem:
+            return data
+        log.warning("%s from the database %s; using the report server", label, problem)
+        db_failure = SSRSError(502, "The answer from the database %s." % problem)
+    except SSRSError as exc:
+        log.warning("%s from the database failed (%s); using the report server",
+                    label, exc.http_code)
+        db_failure = exc
+    try:
+        return from_report()
+    except SSRSError as exc:
+        raise _both_sources_failed(label, db_failure, exc)
+
+
+def _both_sources_failed(label, db_failure, report_failure):
+    """One error naming both tries, so recovery help can say which source
+    failed and why (roadmap A5). An unpublished report (Site Plan) is not the
+    interesting failure: the database's code and advice come first then."""
+    lead = db_failure if _report_not_published(report_failure) else report_failure
+    message = ("%s could not be loaded from the database or from the report server.\n\n"
+               "Database: %s\n\nReport server: %s"
+               % (label, db_failure.message.strip(), report_failure.message.strip()))
+    return SSRSError(lead.http_code, message)
 
 
 def fetch_active_workflow_upstream():

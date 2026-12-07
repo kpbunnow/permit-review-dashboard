@@ -696,7 +696,8 @@ test("an active workflow read straight from the database says so (5.62)", () => 
   assert.match(main.short, /database/);
   assert.match(main.detail, /read straight from the database\./);
   assert.doesNotMatch(main.detail, /not published/);
-  assert.match(D.reportFreshness("landuse", meta, now).detail, /not published yet/);
+  // 5.68 (A5): Site Plan is database-first by policy, not because its report is unpublished.
+  assert.doesNotMatch(D.reportFreshness("landuse", meta, now).detail, /not published/);
 });
 
 test("Historic read straight from live data says so (5.63)", () => {

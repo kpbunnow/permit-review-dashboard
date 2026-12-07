@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.68
+
+- Roadmap A5: Site Plan Review follows the same source rule as Building Code Review and Historic. On `auto` (the default) it reads the database first and the report server only if that fails or answers unusably. Before, `auto` meant the report first and the database only while the report was unpublished, so publishing the report would have switched Site Plan's source by itself, and a report-server error never tried a working database. A computer can choose with `land_use_source` in its `settings.ini` (`report`, `database`, `auto`) or `PERMIT_DASH_LAND_USE_SOURCE`, like the other two. The 30-day test window is unchanged.
+- When both the database and the report server fail, the error now names each one's answer ("Database: …", "Report server: …"). For Site Plan, whose report is not published, the database's reason and code come first. Recovery help for a report that could not be fetched now says that it is read from the database first and the report server second, and suggests asking for read access when the account was refused, instead of always suggesting the network or VPN.
+
 ## 5.67
 
 - Roadmap A4: report badges no longer say "Current" just because a refresh worked. They say when the data was fetched and what kind of source it is: "Updated 9:58 AM · live data" for the active workflow and Historic (both read live Accela data), and "source age unknown" for Site Plan, whose tables are probably a daily copy but have no confirmed load time. The time is when the server actually fetched the data (it can serve a copy up to 20 seconds old), sent by the server with the answer. A downloaded file says it does not know when the report was run. The support summary lists each report's freshness.

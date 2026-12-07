@@ -228,12 +228,13 @@ as a list (`p.lu_tasks`), and the `lu` track reads it through
 `taskList` / `categorize` instead of fixed task fields: the pattern for any
 report with one row per task. Its status rules (`CONFIG.LAND_USE.STATUS_RULES`)
 are provisional until checked against a real export. Its fixture is
-`tests/fixtures/land_use_report.xml` (synthetic). While the report is not
-published (the server answers rsItemNotFound / 404), `serve_dashboard.py`
+`tests/fixtures/land_use_report.xml` (synthetic). Like the other two
+sources, on `auto` (the default since 5.68) `serve_dashboard.py` first
 runs `LAND_USE_SQL` (a copy of the report's query, in `report_scripts.py`) against
 `LAND_USE_SQL_SERVER` / `LAND_USE_SQL_DATABASE` with the user's Windows
 sign-in through PowerShell's SqlClient and returns the same XML shape
-(`LAND_USE_SOURCE`; `tests/test_land_use_database.py`). Never make it read a
+(`LAND_USE_SOURCE`, per computer `land_use_source`; the report server is the
+fallback; `tests/test_land_use_database.py`). Never make it read a
 query from a shared file (`tests/test_report_scripts.py` checks that
 `report_scripts.py` only holds fixed text), and never add credentials to the
 connection string.
