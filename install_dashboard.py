@@ -179,10 +179,28 @@ def remove_shortcuts(dirs=("@Desktop", "@Programs")):
 
 
 def write_settings(root, update_source):
-    """Write this computer's settings.ini naming the update folder."""
+    """Set the update folder in this computer's settings.ini, keeping any
+    other choice already made there (active_workflow_source, ...).
+
+    Only update_source is ever written. Until 5.64 a package that named a
+    folder had its whole launcher_settings.ini copied here, which froze that
+    release's defaults on this computer: a settings.ini value beats the
+    release's own, so a later release changing a default (as 5.64 did for the
+    data sources) never reached it.
+    """
     path = os.path.join(root, launch_app.SETTINGS_NAME)
+    kept = []
+    try:
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read(path, encoding="utf-8")
+        if parser.has_section("launcher"):
+            kept = [(k, v) for k, v in parser.items("launcher") if k != "update_source"]
+    except (OSError, configparser.Error):
+        kept = []
+    lines = ["[launcher]", "update_source = %s" % update_source]
+    lines += ["%s = %s" % (k, v) for k, v in kept]
     with open(path, "w", encoding="utf-8", newline="") as fh:
-        fh.write("[launcher]\r\nupdate_source = %s\r\n" % update_source)
+        fh.write("\r\n".join(lines) + "\r\n")
 
 
 def install(source_dir, root, shortcuts=True, update_source=None,
@@ -212,9 +230,9 @@ def install(source_dir, root, shortcuts=True, update_source=None,
         if update_source is not None:
             write_settings(root, update_source)
         elif template_update_source(template):
-            shutil.copyfile(template, settings)
-        elif not os.path.exists(settings) and os.path.isfile(template):
-            shutil.copyfile(template, settings)
+            write_settings(root, template_update_source(template))
+        elif not os.path.exists(settings):
+            write_settings(root, "")
         launch_app.set_current(root, version)
         launch_app.prune_versions(root)
     except (OSError, ValueError) as exc:

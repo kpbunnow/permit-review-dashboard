@@ -530,6 +530,7 @@ _SQL_REPORTS = {
         "ns": "ActiveLandmarkHistoricReviewPermits", "name": "ActiveLandmarkHistoricReviewPermits",
         "tablix": "Tablix1", "prefix": "", "omit_null": True,
         "label": "Historic", "query_name": "HISTORIC_SQL",
+        "where": "live Accela data for the Historic view",
         "why": ("This computer is set to read the Historic data straight from the database "
                 "(historic_source in settings.ini). It reads live Accela data through the "
                 "reporting database's link to it, which your own account must be allowed to use. "
@@ -568,7 +569,7 @@ def _run_sql_report(report, selftest=False):
     if selftest:
         env["REPORT_SQL_SELFTEST"] = "1"
     label = spec["label"]
-    where = "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
+    where = spec.get("where") or "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
     try:
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive",
@@ -769,14 +770,22 @@ def fetch_land_use_upstream():
         return _run_powershell_sql()
 
 
-def _from_source(source, from_database, from_report, label):
+def _from_source(source, from_database, from_report, label, need_rows=False):
     """The shared rule behind every source setting: "database" only, "auto"
-    the database then the report server, otherwise the report server."""
+    the database then the report server, otherwise the report server.
+
+    need_rows: on "auto", a database answer with no rows at all counts as a
+    failure too (the active workflow is never empty; an empty answer means
+    the view or the query is wrong, and the report server is the better bet).
+    """
     if source == "database":
         return from_database()
     if source == "auto":
         try:
-            return from_database()
+            data = from_database()
+            if not need_rows or b"<Details" in data:
+                return data
+            log.warning("%s from the database had no rows; using the report server", label)
         except SSRSError as exc:
             log.warning("%s from the database failed (%s); using the report server",
                         label, exc.http_code)
@@ -788,7 +797,7 @@ def fetch_active_workflow_upstream():
     (ACTIVE_WORKFLOW_SOURCE). Raise SSRSError on failure."""
     # Looked up by name at call time, so tests can replace either function.
     return _from_source(ACTIVE_WORKFLOW_SOURCE, lambda: _run_powershell_active_sql(),
-                        lambda: _run_powershell_fetch(), "Active workflow")
+                        lambda: _run_powershell_fetch(), "Active workflow", need_rows=True)
 
 
 def fetch_historic_upstream():

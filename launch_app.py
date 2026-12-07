@@ -653,7 +653,9 @@ def apply_data_sources(settings):
     """Hand the settings.ini source choices to the server. A typo must not
     stop the app: that report stays on its default and the log says so
     (there is no console to tell)."""
-    for report, (_var, key, _env) in sorted(sd.SOURCE_SETTINGS.items()):
+    for report, (_var, key, env) in sorted(sd.SOURCE_SETTINGS.items()):
+        if os.environ.get(env, "").strip():
+            continue                    # PERMIT_DASH_*_SOURCE (applied at import) wins, as for the update folder
         value = settings.get(key, "")
         if not sd.set_data_source(report, value):
             log.warning("%s = %r is not one of %s; it was ignored",
