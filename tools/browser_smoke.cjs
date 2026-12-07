@@ -1496,9 +1496,11 @@ async function main() {
     });
 
     await scenario("a stalled supplemental request times out without blocking the main views", async p => {
-      const shortDeadline = fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace('REPORT_TIMEOUT_MS: 160000','REPORT_TIMEOUT_MS: 300');
+      const shortDeadline = fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace('HISTORIC_REPORT_TIMEOUT_MS: 270000','HISTORIC_REPORT_TIMEOUT_MS: 300');
       await p.route(origin+'/', r => r.fulfill({contentType:'text/html',body:shortDeadline}));
       await p.route('**/historic.xml', () => {});
+      // Historic has its own deadline since 5.63 (it may try the database first).
+      assert.notEqual(shortDeadline.indexOf('HISTORIC_REPORT_TIMEOUT_MS: 300'), -1);
       await p.goto(origin); await count(p,4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('.src-badge[data-report=historic]').getAttribute('title'), /timed out/);
