@@ -41,18 +41,27 @@ a view" in `AGENTS.md`.
 
 ### Direct-SQL migration: what is left
 
-Phase 4 is making the database the default for everyone (with `auto`, so the
-report server remains the fallback). It is a settings change, not code: set
-`active_workflow_source` and `historic_source` in the release's
-`launcher_settings.ini`. Do it only after:
+Phase 4, the database as the default for everyone with `auto` (the report
+server remains the fallback), shipped in 5.64 at the maintainer's request on
+2026-12-07, before these checks were done. Still to do, and the way back if
+one fails (set the key to `report` in `launcher_settings.ini` and publish):
 
-1. One computer has run each report on `database` for a few working days and
-   the lists matched the report server's.
-2. Another staff account has passed `--diagnose --database` (access is per
-   person).
-3. The database administrator has agreed to the Historic view's use of the
-   linked server, or published a view for it (which would replace
+1. Confirm over a few working days that the Building Code, Zoning, Sign and
+   Historic lists match the report server's.
+2. Have another staff account pass `--diagnose --database` (access is per
+   person; anyone without it falls back to the report server, a little
+   slower).
+3. Get the database administrator's agreement to the Historic view's use of
+   the linked server, or a published view for it (which would replace
    `HISTORIC_SQL` with a plain `SELECT`).
+
+### New views from direct database queries
+
+See `docs/DIRECT_SQL_VIEWS_ROADMAP.md`: groundwork (one table for database
+views, measuring each source's freshness), then queues from the workflow
+view (ready to issue, trade and agency reviews), turnaround metrics,
+inspections and code enforcement. The 2026-12-07 review of the migration
+is `docs/CODE_REVIEW_2026-12-07.md`.
 
 ## Next
 

@@ -60,7 +60,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.63"
+VERSION = "5.64"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -162,16 +162,18 @@ LAND_USE_SQL = report_scripts.LAND_USE_SQL
 # of one view on the same database server as the Site Plan fallback, so
 # reading that view directly returns the same permits without the report
 # server in between.
-#   "report"   - the report server, as always (the default).
+#   "report"   - the report server only (the only source before 5.62).
 #   "database" - the view directly, as the signed-in user; the report server
 #                is not used.
 #   "auto"     - the view first; the report server if the database fails.
+#                The default since 5.64 (migration Phase 4): anyone whose
+#                account cannot read the database still gets the report.
 # Not edited here: a computer chooses with active_workflow_source in
 # settings.ini (launch_app.py), or PERMIT_DASH_ACTIVE_SOURCE for the console
 # server, so testing it never means editing an installed file.
 DATA_SOURCES = ("report", "database", "auto")
 ACTIVE_WORKFLOW_SOURCES = DATA_SOURCES
-ACTIVE_WORKFLOW_SOURCE = "report"
+ACTIVE_WORKFLOW_SOURCE = "auto"
 ACTIVE_WORKFLOW_SQL_TIMEOUT = 60
 ACTIVE_WORKFLOW_SQL = report_scripts.ACTIVE_WORKFLOW_SQL
 
@@ -180,7 +182,7 @@ ACTIVE_WORKFLOW_SQL = report_scripts.ACTIVE_WORKFLOW_SQL
 # reads LIVE Accela data through the ERDBPROD linked server (see
 # report_scripts.HISTORIC_SQL), as the person using the dashboard; their
 # account must be allowed to use that link. Phase 3 of the migration.
-HISTORIC_SOURCE = "report"
+HISTORIC_SOURCE = "auto"
 HISTORIC_SQL_TIMEOUT = 60
 HISTORIC_SQL = report_scripts.HISTORIC_SQL
 
@@ -528,6 +530,7 @@ _SQL_REPORTS = {
         "ns": "ActiveLandmarkHistoricReviewPermits", "name": "ActiveLandmarkHistoricReviewPermits",
         "tablix": "Tablix1", "prefix": "", "omit_null": True,
         "label": "Historic", "query_name": "HISTORIC_SQL",
+        "where": "live Accela data for the Historic view",
         "why": ("This computer is set to read the Historic data straight from the database "
                 "(historic_source in settings.ini). It reads live Accela data through the "
                 "reporting database's link to it, which your own account must be allowed to use. "
@@ -566,7 +569,7 @@ def _run_sql_report(report, selftest=False):
     if selftest:
         env["REPORT_SQL_SELFTEST"] = "1"
     label = spec["label"]
-    where = "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
+    where = spec.get("where") or "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
     try:
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive",
@@ -767,14 +770,22 @@ def fetch_land_use_upstream():
         return _run_powershell_sql()
 
 
-def _from_source(source, from_database, from_report, label):
+def _from_source(source, from_database, from_report, label, need_rows=False):
     """The shared rule behind every source setting: "database" only, "auto"
-    the database then the report server, otherwise the report server."""
+    the database then the report server, otherwise the report server.
+
+    need_rows: on "auto", a database answer with no rows at all counts as a
+    failure too (the active workflow is never empty; an empty answer means
+    the view or the query is wrong, and the report server is the better bet).
+    """
     if source == "database":
         return from_database()
     if source == "auto":
         try:
-            return from_database()
+            data = from_database()
+            if not need_rows or b"<Details" in data:
+                return data
+            log.warning("%s from the database had no rows; using the report server", label)
         except SSRSError as exc:
             log.warning("%s from the database failed (%s); using the report server",
                         label, exc.http_code)
@@ -786,7 +797,7 @@ def fetch_active_workflow_upstream():
     (ACTIVE_WORKFLOW_SOURCE). Raise SSRSError on failure."""
     # Looked up by name at call time, so tests can replace either function.
     return _from_source(ACTIVE_WORKFLOW_SOURCE, lambda: _run_powershell_active_sql(),
-                        lambda: _run_powershell_fetch(), "Active workflow")
+                        lambda: _run_powershell_fetch(), "Active workflow", need_rows=True)
 
 
 def fetch_historic_upstream():

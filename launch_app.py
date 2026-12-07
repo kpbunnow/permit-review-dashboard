@@ -154,9 +154,10 @@ def call_with_timeout(fn, seconds, default=None):
 # ---------------------------------------------------------------------------
 
 def read_settings(root, version_dir):
-    """update_source, window_size and active_workflow_source. Per-machine
-    settings.ini beats the default shipped in the release;
-    PERMIT_DASH_UPDATE_SOURCE beats both for the update folder."""
+    """update_source, window_size, active_workflow_source and historic_source.
+    Per-machine settings.ini beats the default shipped in the release;
+    PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
+    PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""
     parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
     parser.read([os.path.join(version_dir, DEFAULT_SETTINGS_NAME),
                  os.path.join(root, SETTINGS_NAME)], encoding="utf-8")
@@ -653,7 +654,9 @@ def apply_data_sources(settings):
     """Hand the settings.ini source choices to the server. A typo must not
     stop the app: that report stays on its default and the log says so
     (there is no console to tell)."""
-    for report, (_var, key, _env) in sorted(sd.SOURCE_SETTINGS.items()):
+    for report, (_var, key, env) in sorted(sd.SOURCE_SETTINGS.items()):
+        if os.environ.get(env, "").strip():
+            continue                    # PERMIT_DASH_*_SOURCE (applied at import) wins, as for the update folder
         value = settings.get(key, "")
         if not sd.set_data_source(report, value):
             log.warning("%s = %r is not one of %s; it was ignored",

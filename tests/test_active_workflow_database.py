@@ -73,15 +73,30 @@ class SourceTests(unittest.TestCase):
 
     def test_auto_uses_the_database_and_falls_back_to_the_report(self):
         self.use("auto")
+        rows = b'<Report><Tablix1><Details_Collection><Details RECORD_ID="TEST-2026-0001"/></Details_Collection></Tablix1></Report>'
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
-             mock.patch.object(sd, "_run_powershell_active_sql", return_value=b"<db/>"):
-            self.assertEqual(sd.fetch_active_workflow_upstream(), b"<db/>")
+             mock.patch.object(sd, "_run_powershell_active_sql", return_value=rows):
+            self.assertEqual(sd.fetch_active_workflow_upstream(), rows)
         fetch.assert_not_called()
         for code in (0, 403, 500, 504):
             with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>"), \
                  mock.patch.object(sd, "_run_powershell_active_sql", side_effect=sd.SSRSError(code, "x")), \
                  self.assertLogs("permit_dashboard", "WARNING"):
                 self.assertEqual(sd.fetch_active_workflow_upstream(), b"<report/>")
+
+    def test_auto_treats_an_empty_database_answer_as_a_failure(self):
+        self.use("auto")
+        empty = b'<Report xmlns="Permit_Active_Workflow" DashboardSource="database"><Tablix1/></Report>'
+        with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
+             mock.patch.object(sd, "_run_powershell_active_sql", return_value=empty), \
+             self.assertLogs("permit_dashboard", "WARNING") as logs:
+            self.assertEqual(sd.fetch_active_workflow_upstream(), b"<report/>")
+        fetch.assert_called_once_with()
+        self.assertIn("no rows", logs.output[0])
+        # "database" means the database only, even when it is empty.
+        self.use("database")
+        with mock.patch.object(sd, "_run_powershell_active_sql", return_value=empty):
+            self.assertEqual(sd.fetch_active_workflow_upstream(), empty)
 
     def test_a_typo_changes_nothing(self):
         self.use("database")
@@ -161,11 +176,12 @@ class LauncherSettingTests(unittest.TestCase):
         shutil.copyfile(os.path.join(ROOT, "launcher_settings.ini"),
                         os.path.join(self.version_dir, "launcher_settings.ini"))
 
-    def test_the_shipped_settings_say_report(self):
+    def test_the_shipped_settings_say_auto(self):
         parser = configparser.ConfigParser(interpolation=None)
         parser.read(os.path.join(ROOT, "launcher_settings.ini"), encoding="utf-8")
-        self.assertEqual(parser["launcher"]["active_workflow_source"], "report")
-        self.assertEqual(la.read_settings(self.root, self.version_dir)["active_workflow_source"], "report")
+        # Phase 4 (5.64): the database first, the report server as the fallback.
+        self.assertEqual(parser["launcher"]["active_workflow_source"], "auto")
+        self.assertEqual(la.read_settings(self.root, self.version_dir)["active_workflow_source"], "auto")
 
     def test_one_computer_can_choose_the_database(self):
         with open(os.path.join(self.root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:

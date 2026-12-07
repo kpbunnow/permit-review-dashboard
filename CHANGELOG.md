@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.64
+
+- Direct-SQL migration Phase 4: Building Code Review and the Historic view now read straight from the database by default (`auto`), and fall back to the report server by themselves if the database cannot be read (for example, an account without access). Each report's badge says "database" when it was used. A computer can go back to the report server with `active_workflow_source = report` / `historic_source = report` in its `settings.ini`.
+- The installer now writes only the update folder into a computer's `settings.ini`. It used to copy the release's whole `launcher_settings.ini` there, which froze that release's defaults on the computer (a `settings.ini` value beats the release's own), so a later change of default, such as this one, would never have reached it. Choices already made in `settings.ini` are kept.
+- On `auto`, an empty answer from the database for Building Code Review now counts as a failure and the report server is used. `PERMIT_DASH_ACTIVE_SOURCE` / `PERMIT_DASH_HISTORIC_SOURCE` now win over `settings.ini` in the desktop app too, as `PERMIT_DASH_UPDATE_SOURCE` does. A refused Historic database read names live Accela data rather than the reporting database.
+
 ## 5.63
 
 - The Historic view can read live Accela data straight from the database instead of through the report server: direct-SQL migration Phase 3. Off unless a computer chooses it, with `historic_source` in `%LOCALAPPDATA%\PermitDashboard\settings.ini` (`report`, the default; `database`; or `auto`). It lists the same permits the Historic reviewers agreed on: Landmark Review or Local Historic Review active, or Permit Issuance active with one of those reviews approved. It also fills in the Landmark designation and district. It reads through the reporting database's link to Accela, so the person's account must be allowed to use that link; the Historic badge says "database" when it was used.

@@ -113,6 +113,7 @@ class QueryTests(unittest.TestCase):
         self.assertEqual(cm.exception.http_code, 403)
         self.assertIn("historic_source = report", cm.exception.message)
         self.assertIn("database administrator", cm.exception.message)
+        self.assertIn("live Accela data for the Historic view", cm.exception.message)
 
     def test_the_browser_waits_for_database_then_report(self):
         budget = sd.HISTORIC_SQL_TIMEOUT + 30 + sd.SSRS_TIMEOUT + 30
@@ -145,9 +146,25 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual((sd.ACTIVE_WORKFLOW_SOURCE, sd.HISTORIC_SOURCE), ("report", "database"))
         self.assertTrue(any("active_workflow_source" in line and "ignored" in line for line in logs.output))
 
-    def test_the_shipped_settings_keep_the_report_server(self):
+    def test_the_environment_variable_beats_settings_ini(self):
+        sd.HISTORIC_SOURCE = "report"
+        with mock.patch.dict(os.environ, {"PERMIT_DASH_HISTORIC_SOURCE": "report"}):
+            la.apply_data_sources({"historic_source": "database"})
+        self.assertEqual(sd.HISTORIC_SOURCE, "report")
+
+    def test_the_shipped_settings_use_the_database_with_the_report_as_fallback(self):
+        # Phase 4 (5.64). A computer can still choose report in its settings.ini.
         settings = la.read_settings(self.root, self.version_dir)
-        self.assertEqual((settings["active_workflow_source"], settings["historic_source"]), ("report", "report"))
+        self.assertEqual((settings["active_workflow_source"], settings["historic_source"]), ("auto", "auto"))
+        with open(os.path.join(self.root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:
+            fh.write("[launcher]\nhistoric_source = report\n")
+        self.assertEqual(la.read_settings(self.root, self.version_dir)["historic_source"], "report")
+
+    def test_the_console_server_defaults_match(self):
+        with open(os.path.join(ROOT, "serve_dashboard.py"), encoding="utf-8") as fh:
+            code = fh.read()
+        self.assertIn('\nACTIVE_WORKFLOW_SOURCE = "auto"\n', code)
+        self.assertIn('\nHISTORIC_SOURCE = "auto"\n', code)
 
 
 @unittest.skipUnless(sys.platform == "win32" and shutil.which("powershell.exe"),

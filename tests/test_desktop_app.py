@@ -795,6 +795,22 @@ class DeploymentTests(Base):
         inst.install(blank, self.root, shortcuts=False, verify=False)
         self.assertIn("Y:\\production", read_file(settings))
 
+    def test_the_installer_never_freezes_release_defaults_on_a_computer(self):
+        # 5.64: copying the whole launcher_settings.ini into settings.ini froze
+        # that release's data-source defaults, so a later default never arrived.
+        version, _t = publish_release.publish(self.share, with_installer=True, update_source="X:\\prod")
+        package = os.path.join(self.share, "Install")
+        os.makedirs(self.root, exist_ok=True)
+        with open(os.path.join(self.root, la.SETTINGS_NAME), "w") as fh:
+            fh.write("[launcher]\nupdate_source = X:\\old\nhistoric_source = report\n")
+        inst.install(package, self.root, shortcuts=False, verify=False)
+        text = read_file(os.path.join(self.root, la.SETTINGS_NAME))
+        self.assertIn("update_source = X:\\prod", text)
+        self.assertNotIn("X:\\old", text)
+        self.assertIn("historic_source = report", text)          # this computer's own choice stays
+        self.assertNotIn("active_workflow_source", text)         # the release's default is not copied
+        self.assertNotIn("window_size", text)
+
     def test_installer_says_plainly_when_the_update_folder_cannot_be_read(self):
         self.install_local("5.1")
         with open(os.path.join(self.root, la.SETTINGS_NAME), "w") as fh:
