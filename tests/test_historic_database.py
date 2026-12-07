@@ -98,6 +98,14 @@ class QueryTests(unittest.TestCase):
         for column in _named_columns():
             self.assertIn(column, aliases)
 
+    def test_it_reports_explicit_task_flags(self):
+        # Roadmap A2: the page reads task presence from these, not from blank fields.
+        sql = report_scripts.HISTORIC_SQL
+        self.assertIn("SD_CHK_LV1", sql)
+        self.assertIn("SD_CHK_LV2", sql)
+        for alias in ("LandmarkActive", "LandmarkComplete", "HistoricActive", "HistoricComplete"):
+            self.assertIn("AS %s" % alias, sql)
+
     def test_it_reads_live_data_and_only_creates_its_own_temporary_table(self):
         sql = report_scripts.HISTORIC_SQL
         self.assertTrue(sql.strip().endswith("EXEC (@q) AT ERDBPROD;"))

@@ -93,7 +93,8 @@ function drawerHtml(p, rt){
     ['Balance due', balance || ""],
     ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
     ['Permit Issuance', p.ready ? "Ready to issue" : ""],
-    ['District or landmark', groups.join(", ")]
+    ['District or landmark', groups.join(", ")],
+    ['Other Historic review', histContextText(p)]
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     workContextHtml(p) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
@@ -121,6 +122,18 @@ function drawerHtml(p, rt){
       '</section>' +
     '</div>' +
   '</div>';
+}
+
+// An inactive Historic task beside an active one (roadmap A2): shown as
+// context only, e.g. "Local Historic Review: Approved by A. Reviewer, Dec 1, 2026".
+function histContextText(p){
+  return (p.hist_context || []).map(function(c){
+    var s = c.label + ": " + (c.status || "no status");
+    if (c.reviewer) s += " by " + c.reviewer;
+    if (c.date) s += ", " + fmtDate(c.date);
+    if (!c.complete) s += " (inactive, not marked complete)";
+    return s;
+  }).join("; ");
 }
 
 function drawerIsOpen(){ return _drawer.id !== null; }

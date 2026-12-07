@@ -61,35 +61,25 @@ function mergeHistoricRow(p, row){
   takeFirst(p, "hist_designation", cellVal(row, C.DESIGNATION));
   takeFirst(p, "hist_tasks", cellVal(row, C.TASKS));
 
-  // Every row in this report is a permit with an active Landmark and/or
-  // Local Historic review task, so the track exists even before anyone has
-  // acted on it (blank status). Each task is shown when IT HAS DATA (a
-  // reviewer, status or comments): one with data shows alone, both with data
-  // show both. When neither has any data yet, one block stands for "not
-  // started": the Local Historic task if the report lists it as open, else
-  // the Landmark task if that is listed, else (an older export that names no
-  // task) the Local Historic task. In the live report the Landmark columns
-  // are usually empty, so showing a task merely for being open would put a
-  // blank Landmark block on every permit that lists it.
   var tasksTxt = cellVal(row, C.TASKS);
-  var hldStatus = cellVal(row, C.STATUS), hldRev = cellVal(row, C.REVIEWER);
-  var hldComm = cellVal(row, C.COMMENTS), hldRaw = cellVal(row, C.STATUS_DATE);
-  var landStatus = cellVal(row, C.LAND_STATUS), landRev = cellVal(row, C.LAND_REVIEWER);
-  var landComm = cellVal(row, C.LAND_COMMENTS), landRaw = cellVal(row, C.LAND_STATUS_DATE);
-  var landHas = !!(landStatus || landRev || landComm);
-  var hldHas  = !!(hldStatus || hldRev || hldComm);
-  if (!landHas && !hldHas) {
-    var landListed = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_LANDMARK) >= 0;
-    var hldListed  = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_HISTORIC) >= 0;
-    if (landListed && !hldListed) landHas = true; else hldHas = true;
-  }
-  if (landHas) {
+  var land = { status: cellVal(row, C.LAND_STATUS), rev: cellVal(row, C.LAND_REVIEWER),
+               comm: cellVal(row, C.LAND_COMMENTS), raw: cellVal(row, C.LAND_STATUS_DATE),
+               active: cellVal(row, C.LAND_ACTIVE).toUpperCase(),
+               complete: cellVal(row, C.LAND_COMPLETE).toUpperCase() };
+  var hld  = { status: cellVal(row, C.STATUS), rev: cellVal(row, C.REVIEWER),
+               comm: cellVal(row, C.COMMENTS), raw: cellVal(row, C.STATUS_DATE),
+               active: cellVal(row, C.HIST_ACTIVE).toUpperCase(),
+               complete: cellVal(row, C.HIST_COMPLETE).toUpperCase() };
+  var shown = (land.active || hld.active)
+    ? histTasksFromFlags(p, land, hld)
+    : histTasksFromData(land, hld, tasksTxt);
+  if (shown.land) {
     p.has_land = true;
-    adoptTrack(p, "land", landStatus, landRev, parseDate(landRaw), landComm, landRaw);
+    adoptTrack(p, "land", land.status, land.rev, parseDate(land.raw), land.comm, land.raw);
   }
-  if (hldHas) {
+  if (shown.hld) {
     p.has_hld = true;
-    adoptTrack(p, "hist", hldStatus, hldRev, parseDate(hldRaw), hldComm, hldRaw);
+    adoptTrack(p, "hist", hld.status, hld.rev, parseDate(hld.raw), hld.comm, hld.raw);
   }
   p.has_hist = p.has_land || p.has_hld;
 
@@ -97,6 +87,50 @@ function mergeHistoricRow(p, row){
     fmtPhone(cellVal(row, C.CONTRACTOR_PHONE)), cellVal(row, C.CONTRACTOR_EMAIL));
   addContact(p.designers, cellVal(row, C.DESIGNER_NAME),
     fmtPhone(cellVal(row, C.DESIGNER_PHONE)), cellVal(row, C.DESIGNER_EMAIL));
+}
+
+// Which Historic tasks to show, from the database's explicit workflow flags
+// (roadmap A2, 5.66). Before this, presence was guessed from a task's data,
+// so an active Landmark task with blank fields vanished beside an approved
+// Local Historic task (independent review 2026-12-07, finding 2). Now:
+// - any task that is active is shown, blank or not (blank = not started);
+// - when some task is active, an inactive companion is not current work: it
+//   is kept as context (p.hist_context, shown in Full details) and does not
+//   enter queues, status cards, reviewer filters or workload counts;
+// - when none is active (the permit is waiting on Permit Issuance with an
+//   approved review), every task on the permit is shown, as before.
+function histTasksFromFlags(p, land, hld){
+  var anyActive = land.active === "Y" || hld.active === "Y";
+  var out = { land: false, hld: false };
+  [["land", land, CONFIG.HISTORIC.TASK_LANDMARK], ["hld", hld, CONFIG.HISTORIC.TASK_HISTORIC]].forEach(function(t){
+    var task = t[1];
+    if (!task.active) return;                      // not on the permit
+    if (!anyActive || task.active === "Y") { out[t[0]] = true; return; }
+    if (!p.hist_context) p.hist_context = [];
+    if (p.hist_context.some(function(c){ return c.label === t[2]; })) return;
+    p.hist_context.push({ label: t[2], status: task.status, reviewer: task.rev,
+                          date: parseDate(task.raw), complete: task.complete === "Y" });
+  });
+  return out;
+}
+
+// The report server's layout has no workflow flags, so there the older rule
+// stays (its own adapter; the positional report is a fallback now): each task
+// is shown when IT HAS DATA (a reviewer, status or comments). When neither
+// has data, one block stands for "not started": the Local Historic task if
+// the report lists it as open, else the Landmark task if that is listed, else
+// (an older export that names no task) the Local Historic task. In that
+// report the Landmark columns are usually empty, so showing a task merely for
+// being open would put a blank Landmark block on every permit that lists it.
+function histTasksFromData(land, hld, tasksTxt){
+  var out = { land: !!(land.status || land.rev || land.comm),
+              hld:  !!(hld.status || hld.rev || hld.comm) };
+  if (!out.land && !out.hld) {
+    var landListed = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_LANDMARK) >= 0;
+    var hldListed  = tasksTxt.indexOf(CONFIG.HISTORIC.TASK_HISTORIC) >= 0;
+    if (landListed && !hldListed) out.land = true; else out.hld = true;
+  }
+  return out;
 }
 
 // The Historic groups a permit belongs to (see CONFIG.HISTORIC.GROUPS), in

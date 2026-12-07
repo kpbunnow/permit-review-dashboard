@@ -1297,6 +1297,23 @@ async function main() {
       await count(p, 4);
     });
 
+    await scenario("Historic from the database: a blank active Landmark task stays beside an approved companion", async p => {
+      // Roadmap A2: presence comes from the explicit workflow flags.
+      const xml = '<Report xmlns="ActiveLandmarkHistoricReviewPermits" Name="ActiveLandmarkHistoricReviewPermits" DashboardSource="database">' +
+        '<Tablix1><Details_Collection><Details RecordID="BLDRES-2026-77001" Address="1 EXAMPLE ST" IntakeDate="2026-11-02T00:00:00" ' +
+        'Tasks="Landmark Review, Permit Issuance" HistoricStatus="Approved" HistoricReviewer="Example Companion" ' +
+        'LandmarkActive="Y" LandmarkComplete="N" HistoricActive="N" HistoricComplete="Y" /></Details_Collection></Tablix1></Report>';
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:xml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 1);
+      const rec = p.locator('.rec[data-record-id="BLDRES-2026-77001"]');
+      assert.match(await rec.innerText(), /Landmark Review/);
+      assert.doesNotMatch(await rec.innerText(), /Example Companion/);
+      await rec.locator('.drawer-btn').click();
+      assert.match(await p.locator('.dr-record').innerText(), /Local Historic Review: Approved by Example Companion/);
+      assert.equal(await p.locator('.dr-task').count(), 1);
+    });
+
     await scenario("Land Use Review: data read straight from the database says so on its badge", async p => {
       const fromDb = landUseXml.replace('Name="Land Use Active Workflow Tasks"', 'Name="Land Use Active Workflow Tasks" DashboardSource="database"');
       await p.route("**/landuse.xml", route => route.fulfill({contentType:"application/xml",body:fromDb}));
