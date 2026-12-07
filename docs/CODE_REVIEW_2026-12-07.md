@@ -6,12 +6,22 @@ Date: 2026-12-07. Scope:
 
 The earlier reviews (2026-11-27 and 2026-11-28) cover the unchanged code line by line.
 
+## Follow-up correction (2026-12-07)
+
+The [independent review](INDEPENDENT_REVIEW_2026-12-07.md) reproduced an empty
+SQL response using the serializer's actual `Details_Collection` wrapper.
+Finding 2 below is **reopened**: v5.64's substring check also matches that
+wrapper and does not invoke fallback. [Roadmap item A1](ROADMAP.md#a1--fix-empty-sql-fallback-highest-priority)
+tracks the remaining fix. The roadmap also tracks Historic task presence,
+assignment evidence, freshness and source-policy gaps; this document is the
+original migration review, not the current completion checklist.
+
 ## Summary
 
 | # | Severity | Where | Finding | Status |
 |---|---|---|---|---|
 | 1 | **High** | `install_dashboard.py` `install()` | The installer copied the release's whole `launcher_settings.ini` into the computer's `settings.ini`, freezing that release's defaults | Fixed in 5.64 |
-| 2 | Medium | `serve_dashboard.py` `_from_source` | `auto` used an empty database answer instead of falling back | Fixed in 5.64 (Active workflow) |
+| 2 | Medium | `serve_dashboard.py` `_from_source` | `auto` used an empty database answer instead of falling back | Reopened: actual empty serializer shape bypasses the v5.64 check; roadmap A1 |
 | 3 | Low | `launch_app.py` `apply_data_sources` | `PERMIT_DASH_*_SOURCE` was overridden by `settings.ini` in the desktop app | Fixed in 5.64 |
 | 4 | Low | `serve_dashboard.py` `_SQL_REPORTS` | A refused Historic read said "the AccelaReporting database"; it reads live Accela data | Fixed in 5.64 |
 | 5 | Low | `tools/browser_smoke.cjs` | The stalled-Historic scenario shortened the wrong timeout after Historic got its own | Fixed in 5.63 (found by CI) |
@@ -44,11 +54,15 @@ elif template_update_source(template):
 - Open `%LOCALAPPDATA%\PermitDashboard\settings.ini` and delete the `active_workflow_source` and `historic_source` lines, unless that computer chose them on purpose.
 - Only installs made with 5.63's `Install_Dashboard.bat` are affected. Ordinary updates never touch `settings.ini`.
 
-## 2. `auto` used an empty database answer (Medium, fixed for Active workflow)
+## 2. `auto` used an empty database answer (reopened; roadmap A1)
 
 If the view or query broke so that it returned no rows, `auto` passed the empty answer to the page. Every Building Code, Zoning and Sign list would then show nothing, with a "database" badge, instead of falling back.
 
-**Fix:** `_from_source(..., need_rows=True)` treats an answer without a `<Details` row as a failure on `auto` (logged), and the report server is used. `database` still returns exactly what the database said.
+**Attempted fix in v5.64:** `_from_source(..., need_rows=True)` looks for the
+substring `<Details`. However, `<Details_Collection />` also matches it, so
+the actual zero-row serializer output is still accepted. Replace this with
+actual-row detection and test the wrapper shape. `database` must still return
+exactly what the database said.
 
 Historic is left as it was, because an empty Historic list is possible. Test: `test_auto_treats_an_empty_database_answer_as_a_failure`.
 

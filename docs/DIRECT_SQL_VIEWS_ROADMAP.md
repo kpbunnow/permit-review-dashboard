@@ -1,151 +1,260 @@
-# Roadmap: new views from direct database queries
+# Direct SQL views: implementation and acceptance guide
 
-Written 2026-12-07, after the direct-SQL migration (5.61 to 5.64). It answers one question: how should views beyond Building Code, Zoning, Sign, Historic and Site Plan be developed, now that the dashboard can read the database itself?
+Updated 2026-12-07 for v5.64. [ROADMAP](ROADMAP.md) owns priorities, task IDs,
+dependencies and completion status. This file owns the technical contract for
+A4–B2 and future C–E views. All changes described as planned remain unimplemented
+until their PR/release evidence is recorded in the roadmap.
 
-## Where things stand
+## Start here
 
-- **One connection does it all.** The dashboard reads SQLELAM with the user's own Windows sign-in, through PowerShell's SqlClient, and turns the rows into report-shaped XML that the page already knows how to read.
-- **Three queries run this way today**, all fixed text in `report_scripts.py` and SELECT-only:
-  - Active workflow (`ACTIVE_WORKFLOW_SQL`)
-  - Historic (`HISTORIC_SQL`, live through the `ERDBPROD` linked server)
-  - Site Plan (`LAND_USE_SQL`)
-- **No new report needs SSRS.** A view can come straight from a query, so new work no longer waits for someone to publish a report.
+1. Resolve the current-work defects and source semantics in Phase A.
+2. Implement the smallest B1 registry that supports the existing sources and
+   the first issuance trial. Keep the single-file/stdlib deployment.
+3. Build one C view at a time using the checklist at the end of this guide.
+4. Record evidence before general rollout; keep unrelated offline work moving
+   while DBA or staff acceptance is pending.
 
-What's available, from the SQLELAM reference pack (`SQLELAM_Accela_BI_Schema_Reference.md`):
+New database-only views need no SSRS publication. Existing SSRS exports remain
+supported fallback/file inputs with their own compatibility adapters.
 
-| Source | Grain | Use for |
+## Current behavior versus target behavior
+
+| Source | v5.64 behavior | Planned target |
 |---|---|---|
-| `BI_PERMIT_WORKFLOW` | One row per task, active **and** completed | Any review queue: fire, engineering, plumbing, electrical, HVAC, utilities, Permit Issuance |
-| `BI_PERMIT_WORKFLOW_HISTORY` | Many rows per task | Turnaround times, resubmittal counts, issuance dates |
-| `BI_PERMIT_INSPECTION` | One row per inspection | Inspection scheduling and results |
-| `BI_PERMIT_RECORD` | One row per permit | Record facts: type, valuation, parcel, owner |
-| `BI_PERMIT_FEE` / `_PAYMENT_HISTORY` | Per fee line / per payment | Balances and fees due before issuance |
-| `BI_PERMIT_PROFESSIONAL` | One row per licensed professional | Contractor details, license expiry |
-| `BI_ENF_*` (record, workflow, inspection, history) | As the permit views | Code enforcement cases |
-| `PL_*` | Per Land Use record or task | Already used by Site Plan |
-| `BCHCKBOX`, `L3APO_ATTRIBUTE` (base tables) | Per custom field / per address attribute | Custom fields and address attributes (Landmark, district, zoning) |
+| Active workflow: Building/Zoning/Sign | SQL first on auto; SSRS fallback on SQL failure; incomplete empty-result detection | A1 actual-row validation, A3 assignment evidence, A4 freshness; same legacy endpoint |
+| Historic | SQL through the linked server first on auto; SSRS fallback; named SQL columns and positional SSRS support | A2 explicit task flags, A3 assignment, A4 freshness, A6 verified remote access |
+| Site Plan | SSRS first on auto; SQL only when report is unpublished; source constant in server code | A5 explicit settings and database-first auto; retain 30-day test scope |
+| New database-only source | Not implemented | B1 descriptor-driven endpoint with clear failure and last-good-copy behavior; no fabricated SSRS fallback |
 
-**Freshness:**
-- The `AccelaReporting` base tables are a **daily copy**.
-- `BI_PERMIT_ACTIVE_WORKFLOW` was measured **live**.
-- Whether each other BI view is live or daily is **unknown** and must be measured before a view relies on it (step 0.2).
-- Live data is always reachable through `ERDBPROD`.
+The existing endpoints are `/ssrs.xml`, `/historic.xml` and `/landuse.xml`.
+Keep them compatible; new database-only endpoints may use `/db/<approved-id>.xml`.
+A shared registry must not silently change a source's established behavior.
 
-## Stage 0: groundwork (do once, before the first new view)
+## B1: server and browser registry contract
 
-### 0.1 One table for database reports (code)
+Keep fixed queries in `report_scripts.py`. Add a `DATABASE_VIEWS` descriptor
+table in `serve_dashboard.py`, building on `_SQL_REPORTS`, `REPORT_ENDPOINTS`
+and the existing single-flight caches. This is registration of trusted code,
+not a mechanism for user-supplied SQL or arbitrary query files.
 
-Today each database report is wired by hand in five places:
-- a query constant
-- an `_SQL_REPORTS` entry
-- a source setting
-- a cache and fetch function
-- a page `REPORT_SOURCES` descriptor
+Each server descriptor must define:
 
-Views that have **no SSRS report at all** need less: no source setting and no fallback.
-
-**Change:**
-- Add a `DATABASE_VIEWS` table in `serve_dashboard.py`. Each entry gives the query constant, the timeout, the XML shape (namespace, name, attribute prefix, NULL handling) and the endpoint path (`/db/<name>.xml`).
-- `REPORT_ENDPOINTS`, the caches and the `--diagnose --database` probes are generated from it.
-- On the page, a matching `REPORT_SOURCES` descriptor with a parser and a merge adapter, as "ADDING A REPORT" in `55-historic.js` already describes.
-
-**Done when:** adding a database-only view means a query in `report_scripts.py`, one table entry, one page descriptor, a fixture and tests, with nothing copied by hand.
-
-### 0.2 Measure each source before using it (no code)
-
-For each view a new feature will read, run in SSMS:
-- `SELECT COUNT(*)`
-- the newest change date, compared with live (`EXEC ... AT ERDBPROD`), to classify the source as live or daily
-- a timing of the actual query, at a busy time
-
-Record the results in this file. A view that reads a daily source must say so on its badge (step 0.3).
-
-### 0.3 Say how current each source is (code)
-
-Add a `freshness` field to each descriptor: `live`, or `daily copy`. The badge tooltip then shows it, for example "Inspections: loaded 9:58, from the daily copy (yesterday's data)", so nobody mistakes yesterday's state for now.
-
-### 0.4 Agree access once (people)
-
-- **Read access:** confirm with the DBA that staff accounts may read the BI views used.
-- **Linked server:** confirm that using `ERDBPROD` is acceptable, or ask for views on SQLELAM instead. That question is already open for Historic.
-- **One database role:** ask for a role that grants exactly what the dashboard reads, so new staff get all views at once instead of view by view.
-
-## Stage 1: queues from the workflow view (high value, low risk)
-
-Site Plan already does what these views need: one row per task, held on the record as a list (`p.lu_tasks`), read through `taskList` / `categorize` in `REVIEW_TRACKS`. Every queue below follows that pattern with a different task filter on `BI_PERMIT_WORKFLOW` (`TASK_IS_ACTIVE = 'Y'`, Gotcha 15).
-
-| View | Query | Notes |
-|---|---|---|
-| **Ready to issue** | Active `Permit Issuance` tasks with the reviews' final statuses | The question staff ask most. Show balance due (`BI_PERMIT_FEE.AMOUNT_DUE#`), since fees often hold issuance. |
-| **Trade reviews** (Plumbing, Electrical, HVAC) | Active tasks named per trade | One view with a trade filter is better than three views. Confirm the exact task names first. |
-| **Other agency reviews** (Fire, Engineering, Traffic, Utilities) | Active tasks by name or assigned department | Matches the "assigned department" grouping Site Plan already has. |
-
-**Per view:**
-1. Get the task names from a real export (`SELECT DISTINCT TASK FROM BI_PERMIT_WORKFLOW WHERE TASK_IS_ACTIVE = 'Y'`).
-2. Write the status rules (`STATUS_RULES`, as `CONFIG.LAND_USE`).
-3. Write the query, using one `REVIEW_TRACKS` entry and one `REVIEW_TYPES` entry (AGENTS.md "Adding a view").
-4. Add a synthetic fixture, parse and render tests, and a browser scenario.
-
-**Done when:**
-- The view's list matches what Accela shows for the same tasks on one working day.
-- `--diagnose --database` reports its count.
-
-## Stage 2: turnaround and history (reporting value)
-
-Built on `BI_PERMIT_WORKFLOW_HISTORY` (many rows per task; use `ROW_NUMBER()` for the first and last status). It adds to the Metrics panel rather than adding a list:
-
-| Measure | How |
+| Field / responsibility | Required behavior |
 |---|---|
-| Days from intake to each review's first decision | First status after intake, per task |
-| Resubmittal rounds per permit | Count of returns to "Additional Info Required" |
-| Days from approval to issuance | Uses the history as the issuance date (Gotcha 7) |
-| Throughput per reviewer per week | Completed tasks by `ACTION_BY` |
+| Stable source ID and endpoint | Allowlisted; never rename shipped IDs or expose arbitrary filesystem paths |
+| Query reference | A fixed constant in the release; SELECT-only except its own temporary tables |
+| Schema version and row grain | Declare one record, task instance or aggregate per row; identify stable keys |
+| XML shape | Namespace, report name, table/attribute prefix, nullable-column handling |
+| Required/optional fields | Validate the source contract before caching success; distinguish NULL from missing required schema |
+| Empty-result policy | Active workflow suspicious-empty policy differs from a legitimately empty Historic/new queue |
+| Source selection | database/report/auto where supported; explicit fallback order and at most one fallback |
+| Time budget | Connect, command, subprocess, fallback, cache-wait and browser budgets documented together |
+| Cache policy | TTL, single-flight, bounded waits and isolated error/last-good behavior |
+| Freshness/provenance | Actual chosen source, source classification, fetch time, nullable source-as-of and watermark meaning |
+| Diagnostics | Exercise the actual source contract/permission scope with no report content or raw errors in support output |
 
-**Design notes:**
-- These are aggregates. The query should return one row per permit per measure, not the raw history, to keep the payload small.
-- Business days still come from the page's `daysBetween` (city holidays), so return dates, not day counts.
-- Fetch them only when the Metrics panel opens, not on every refresh.
+Generate endpoint dispatch, cache construction and diagnostic registration from
+these descriptors where practical. Do not generate code strings or create a
+universal query builder. For new database-only sources, omit meaningless
+report URL/settings/fallback branches.
 
-**Done when:** the measures agree with a hand count on ten permits.
+On the browser side, add a `REPORT_SOURCES` descriptor with URL, schema-aware
+parser, merge adapter, timeout and load policy. Retain independent snapshots,
+generation checks, stale-data handling, saved filters, focus and error boundaries.
+Do not mutate a different source's cached snapshot during merge.
 
-## Stage 3: inspections (new audience)
+**Proof of completion:** existing sources still pass their tests, an unknown
+source cannot choose a query, and the first new trial source is added without
+copying endpoint/cache request plumbing.
 
-`BI_PERMIT_INSPECTION`, one row per inspection:
-- **What it shows:** scheduled today and this week, results, failed inspections waiting on reinspection, and permits with no inspection long after issuance.
-- **Who it's for:** inspectors, a different audience from plan reviewers. It probably becomes a third section in the header switch (`SECTIONS`), as Site Plan did.
-- **Start small:** check with the inspection supervisor what they would use daily.
+## A2–A3 / B2: task and record contract
 
-## Stage 4: code enforcement (separate data, same pattern)
+Map these concepts to verified source columns; the names below describe a
+contract, not an assertion that particular database columns exist.
 
-`BI_ENF_RECORD`, `BI_ENF_WORKFLOW` and `BI_ENF_INSPECTION` mirror the permit views:
-- **Cases:** open cases by stage, ages, upcoming hearing dates (`TSI_*` in `BI_ENF_WORKFLOW_HISTORY`).
-- **Its own section.** Enforcement data is more sensitive (complainants, prosecutions; Gotcha 11 on PII), so it needs its own section, and confirmation of who may see it before anything is built.
+| Concept | Meaning / rule |
+|---|---|
+| Record identity | Agency plus Accela internal IDs; public record number for display/link compatibility |
+| Task identity | Stable workflow-instance key and any cycle/sequence necessary to distinguish repetitions |
+| Task type and parent | Separate machine key/type, display label and parent-instance relationship |
+| Assignment | Current assigned user ID, display name, department and assigned date; unknown stays unknown |
+| Action-by | Last actor and action time, separate from current assignment |
+| Workflow flags | Explicit presence, active and complete states, including unknown/missing evidence |
+| Status | Raw status plus source-specific category mapping; approved-looking text alone cannot establish completion |
+| Dates | Preserve validated full timestamps for ordering; derive day-only values for displayed ages |
+| Context | Comments, contact references and other necessary record details |
+| Provenance | Source ID, fetch time, classification and source-as-of attached to the relevant evidence |
 
-## Rules every new view follows
+Use current assignment for open workload and action-by for completed-history
+attribution. Prefer stable user IDs; display names can collide or change.
+Unassigned and assignment-not-reported are distinct when the source can tell them apart.
 
-These are the rules the migration already follows, and AGENTS.md enforces most of them:
+Use task IDs for merging and change tracking. Site Plan currently deduplicates
+by parent/task label and creates positional local IDs. Verify what TID4/TID5
+mean in the reference schema before adopting them; do not assume their meaning.
+Join duplicates of one instance should collapse; two legitimate same-name
+instances or review cycles must survive.
 
-1. **Fixed SQL in `report_scripts.py`, SELECT-only.** Never read a query from a file or the shared drive. The only object a query may create is its own temporary table, dropped at the end. Tests check this.
-2. **The user's own Windows sign-in.** No stored credentials, no service account. Someone without access gets a clear "ask for read access" message.
-3. **Report-shaped XML.** The server writes rows in the shape the page parses, so parsers stay pure and testable with synthetic fixtures (`tests/fixtures/`, never real exports).
-4. **Grain first.** Know the view's rows-per-record before writing the merge. Several BI views fan out (fees, professionals, history). Aggregate in SQL or hold a list on the record (`lu_tasks`). Never let duplicates inflate counts.
-5. **Cheap at refresh time.** Every query must finish in seconds at busy times. Large history queries load on demand, not with every refresh. Measure before shipping (0.2).
-6. **Freshness is visible.** Badges say "database" and, after 0.3, whether it's live or a daily copy.
-7. **Off until verified.** A new view ships hidden or labelled as a trial until one working day of its lists has been checked against Accela.
+Historic needs explicit task-presence/activity/completion evidence so an
+active blank task does not vanish beside a completed companion. Normalize its
+named SQL and older positional SSRS inputs into the same model through
+separate adapters. Missing SQL values must not become proof of absent work.
 
-## Suggested order
+Open workload requires an active, unfinished task when reliable flags exist.
+If flags are unavailable, expose the limitation and define a conservative
+source-specific rule. Do not silently turn missing completion evidence into
+complete. Completed context can remain visible without counting as open work.
 
-| Order | Work | Why first |
+## A4 / A6: freshness, access and source acceptance
+
+The repository records that AccelaReporting base tables are a daily copy and
+that BI_PERMIT_ACTIVE_WORKFLOW was measured live. Treat other BI/PL views as
+unclassified until verified; joins can combine different freshness levels.
+Historic currently reaches live data through ERDBPROD, subject to each account's
+permissions and linked-server mapping. Do not promise universal reachability.
+
+For each source, ask the DBA to identify its underlying tables, refresh schedule,
+successful-load watermark, permission scope and remote execution identity.
+Measure the complete dashboard query during ordinary and busy conditions.
+Comparing COUNT or MAX(activity date) with live data is useful evidence, but
+cannot prove copy freshness or population equivalence by itself.
+
+Carry these values separately:
+- `fetchedAt`: when the server obtained this response; the browser can also
+  record when it received it.
+- `sourceAsOf`: verified source/snapshot timestamp, or null when unknown.
+- `freshnessClass`: live, daily copy, unknown; state the measurement basis.
+- `actualSource`: database or SSRS, including fallback; downloaded files remain
+  identified as loaded copies with no invented export time.
+
+Display, for example, “Loaded 9:58 CT · daily copy · source as-of unknown.”
+Never label a newly fetched unknown/daily source “live” or automatically
+describe it as yesterday's data. Keep both component timestamps visible when
+mixed-source evidence drives readiness.
+
+Verify SQL session encryption and trusted certificate/hostname configuration
+with IT. The current connection string does not explicitly request encryption;
+server enforcement must be checked. Prefer validated encryption without a
+certificate-verification bypass. Confirm linked-server least-privilege mapping.
+A GPROCESS diagnostic succeeding does not establish permission for every table
+read by the actual Historic query.
+
+Use [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md) and
+[the acceptance record template](ACCEPTANCE_RECORD_TEMPLATE.md) for dated
+evidence. Test a second staff identity and compare actual IDs, task instances,
+assignment, status, completion and readiness over several working days.
+Resolve differences from SSRS against the agreed Accela population; matching
+an old report's omission is not the correctness objective. Store only sanitized
+findings and counts in Git.
+
+## Source candidates: verify before use
+
+The earlier SQLELAM reference pack supplies candidate names below. It is an
+external schema reference, not an executable contract in this repository.
+Verify columns, keys, freshness, permissions and actual grain before coding.
+
+| Candidate | Expected use | Particular checks |
 |---|---|---|
-| 1 | Stage 0.1 (table-driven database views) and 0.2 (measure sources) | Every later view gets cheaper, and the live-versus-daily question is answered once |
-| 2 | Ready to issue | Highest daily value; reuses Building Code data plus fees |
-| 3 | Trade and agency review queues | Same pattern as Site Plan; little new code per view |
-| 4 | Turnaround metrics | Answers "how long do reviews take?" without a new list |
-| 5 | Inspections section | New audience; needs their input first |
-| 6 | Enforcement section | Separate data and sensitivity; needs approval first |
+| BI_PERMIT_WORKFLOW | Issuance, trade and agency tasks | Active/completion/assignment fields, task-instance identity, exact task names |
+| BI_PERMIT_WORKFLOW_HISTORY | Decisions and review cycles | Event identity, true decision statuses, duplicate history, reopening/cycle boundaries |
+| BI_PERMIT_RECORD | Record facts | Agency/internal IDs and one-row-per-record uniqueness |
+| BI_PERMIT_FEE / BI_PERMIT_PAYMENT_HISTORY | Issuance financial evidence | Financial authority, latest balance semantics, pre-aggregation and holds |
+| BI_PERMIT_PROFESSIONAL | Contractor context | Multiple professionals, primary selection and inactive records |
+| BI_PERMIT_INSPECTION | Scheduling/results | Scheduling changes, cancellations and reinspections |
+| BI_ENF_* | Enforcement | Separate authorization and minimum necessary sensitive fields |
+| PL_*, BCHCKBOX, L3APO_ATTRIBUTE | Site Plan/custom-field/address context | Freshness, active records, address selection and join fan-out |
 
-## Not planned
+Aggregate one-to-many fee/payment/contact/history sources to the required grain
+before joining, or retain an explicit list. Adding an unrelated join row must
+not change balances, readiness, task counts or reviewer attribution.
 
-- **Writing to Accela.** The dashboard stays read-only. Status changes happen in Accela.
-- **A shared server.** Every computer still reads with its own sign-in (AGENTS.md Hard rule 2).
-- **Reading query text from anywhere but the release.**
+## C1: issuance rules before implementation
+
+The first operational queue should answer what prevents issuance.
+
+- **At Permit Issuance:** the explicitly active issuance task is reported.
+- **Ready to issue:** all agreed required review/completion evidence is clear,
+  financial and other holds are resolved, and evidence is sufficiently current
+  under the staff-agreed policy.
+- **Needs verification:** a prerequisite, completion flag, owner, balance,
+  hold or source freshness cannot be established.
+
+Confirm required reviews and exceptions with staff; do not assume every
+department is required on every record. Missing evidence is not clearance.
+Show the reason, next owner, evidence time and an Accela action link.
+The dashboard never advances workflow or changes fees.
+
+For Site Plan's separate LM alert, retain an active unfinished LM Agency
+Verification parent, at least one reported subtask and explicit completion of
+every reported subtask. Keep the wording “reported subtasks”; do not claim the
+source proves a complete required-agency roster unless that roster is supplied.
+
+## D1: metric definitions
+
+Agree and document:
+- first qualifying decision statuses, excluding assignment/intake events;
+- actual resubmission cycles rather than repeated identical status rows;
+- reopened task handling and deterministic ordering for tied timestamps;
+- gross elapsed time versus staff time versus applicant waiting;
+- attribution to the actor who performed a decision, not today's assignee;
+- excluded/missing evidence and business-day/holiday interval endpoints.
+
+Return bounded aggregates or date boundaries, not raw histories at every
+refresh. Fetch history when Metrics opens. Ten varied hand-checked permits,
+including reopened and applicant-wait examples, must agree before publication.
+Explain coverage; raw counts alone should not imply comparable staff productivity.
+
+## B2 / D2: loading, scale and display objectives
+
+Keep the current comfortable office-monitor layout, density options, keyboard
+support and detail width. New views should use the same status language and
+filter placement, explicitly distinguishing record counts from task counts.
+Show a compact “why this needs attention / next owner / evidence time” line.
+
+Load a source when its selected view, daily-work scope or opened Metrics needs it.
+A combined team view must request its full declared scope and identify pending,
+missing, stale or limited-window sources. Do not optimize by silently omitting work.
+
+Measure query, PowerShell serialization, payload transfer, XML parsing, merge,
+render and filter costs independently. The cache is per workstation, so
+evaluate multi-user database load. Do not add automatic frequent polling merely
+because SQL is direct. Preserve single-flight and source failure isolation.
+
+Use Phase D2's recorded pilot budgets and 1k/5k/10k fixtures to choose rendering
+changes. Pagination/incremental rendering must retain complete search, accurate
+counts, print output and keyboard/focus continuity. Test Full HD at
+100/125/150% scaling, 200% equivalent zoom, both themes and long task/comments.
+
+## New-view definition of done
+
+Use this checklist in every new-view PR; mark external checks Pending rather
+than implying they passed in CI.
+
+- [ ] State the staff question, target audience, view/track IDs and source scope.
+- [ ] Record verified keys, row grain, required/optional fields, assignment and
+      completion semantics, freshness, permissions and trial/rollback behavior.
+- [ ] Ship a fixed query, server registry entry, browser parser/merge adapter
+      and REVIEW_TRACKS/REVIEW_TYPES metadata; keep existing view IDs stable.
+- [ ] Add synthetic cases for empty/malformed output, NULLs, missing fields,
+      unknown statuses, duplicate join rows, repeated task names, ties,
+      reassignment, cancellation, reopening and incomplete/unknown completion.
+- [ ] Verify parser-to-render behavior, same-task staff/type filters, exact
+      count drill-down, personal tracking continuity and readiness explanations.
+- [ ] Exercise SQL failure, permission denial, timeout, fallback, downloaded
+      files, stale last-good data and partial source outages with mocks.
+- [ ] Run AGENTS.md's Python, JS, build and lint checks; run browser scenarios
+      for DOM/filter changes, using synthetic reports only.
+- [ ] Record query/payload/render timings and check startup does not fetch
+      unrelated new sources.
+- [ ] Complete city-machine checks with a second account, record the actual
+      query/record/task comparison and staff acceptance, and verify rollback.
+- [ ] Update roadmap status with PR, release and sanitized acceptance evidence.
+
+## Boundaries retained
+
+Fixed SQL in the release, staff Windows sign-in, least privilege, loopback-only
+serving, standard-library runtime and single built HTML remain requirements.
+Do not commit real report data, store credentials or add arbitrary SQL execution.
+No Accela writes, shared hosting, shared notes or messaging are included.
+Site Plan remains in its approved 30-day test window without new formal deadlines.
+Inspections and enforcement remain later discovery items under Phase E.
