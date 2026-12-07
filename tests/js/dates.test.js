@@ -108,7 +108,17 @@ test("freshness: badge and banner text (times in Central, like the header)", () 
   const at = new Date(2026, 10, 22, 13, 30);
   const ok = D.reportFreshness("main", { ok: true, at, source: "server" }, now);
   assert.equal(ok.banner, "");
-  assert.match(ok.short, /^Current \u00b7 1:30\sPM$/);
+  // A4: "Updated", never "Current", plus what the server says about the source.
+  assert.match(ok.short, /^Updated 1:30\sPM \u00b7 source age unknown$/);
+  assert.match(ok.detail, /has not been verified/);
+  const live = D.reportFreshness("main", { ok: true, at, source: "server", freshness: "live", via: "database" }, now);
+  assert.match(live.short, /^Updated 1:30\sPM \u00b7 live data \u00b7 database$/);
+  assert.match(live.detail, /read live from Accela/);
+  const lu = D.reportFreshness("landuse", { ok: true, at, source: "server", freshness: "unknown" }, now);
+  assert.doesNotMatch(lu.short + lu.detail, /live|Current/);
+  const copy = D.reportFreshness("landuse", { ok: true, at, source: "server", freshness: "daily copy" }, now);
+  assert.match(copy.short, /daily copy$/);
+  assert.match(copy.detail, /time of that copy is not reported/);
   assert.match(ok.detail, /Used by the Building Code, Zoning and Sign views\.$/);
   const down = D.reportFreshness("historic", { ok: false, message: "HTTP 404\n\nnot found" }, now);
   assert.equal(down.error, true);
@@ -118,6 +128,8 @@ test("freshness: badge and banner text (times in Central, like the header)", () 
   assert.match(stale.banner, /could not be refreshed \(HTTP 500\)\. Showing the copy loaded 1:30\sPM; statuses may be out of date/);
   const file = D.reportFreshness("main", { ok: true, at, source: "file", filename: "main.xml" }, now);
   assert.match(file.banner, /downloaded copy of the Active workflow report \(main\.xml\)/);
+  assert.match(file.detail, /does not say when the report was run/);
+  assert.doesNotMatch(file.detail, /live/);
   const old = D.reportFreshness("main", { ok: true, at: new Date(2026, 10, 22, 8, 0), source: "server" }, now);
   assert.equal(old.short, "Loaded 6 hours ago");
   assert.match(old.banner, /last loaded 6 hours ago/);

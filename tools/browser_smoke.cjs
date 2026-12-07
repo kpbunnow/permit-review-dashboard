@@ -986,7 +986,7 @@ async function main() {
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
-      assert.match(await p.locator('.src-badge[data-report=main]').innerText(), /Active workflow\s+Current \u00b7 \d+:\d\d [AP]M/);
+      assert.match(await p.locator('.src-badge[data-report=main]').innerText(), /Active workflow\s+Updated \d+:\d\d [AP]M \u00b7 (live data|source age unknown)/);
       assert.equal(await p.locator('.src-badge.is-view').getAttribute('data-report'), 'main');
       assert.equal(await p.locator('#sourceBanner').isVisible(), false);
       // Left open all afternoon: both reports say so, and the banner offers Refresh.

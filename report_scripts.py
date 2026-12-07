@@ -517,7 +517,8 @@ try {
 #                       (the same view, so the same population; it is live)
 #   db_copy_age_hours   hours since the newest workflow change in the base
 #                       tables, which are a DAILY copy of Accela (December 2026:
-#                       a day behind). Measures the copy, not the view.
+#                       a day behind). Measures the latest recorded activity
+#                       in the copy, not when the copy ran (roadmap A4).
 #   db_site_plan        active tasks LAND_USE_SQL would list (same record
 #                       types, not Closed, opened in the last 30 days; 5.61
 #                       counted the whole table: 68,666 on a real PC)

@@ -4109,25 +4109,34 @@ function parseReportFile(text, filename){
   return {report: id, filename: filename, snapshot: REPORT_SOURCES[id].parse(text, "That file")};
 }
 
+// Resolves {text, fetchedAt, freshness}: the server says when it fetched the
+// data and how fresh its source is (X-Dashboard-Fetched-At / -Freshness,
+// serve_dashboard.REPORT_PROVENANCE; roadmap A4). An older server sends
+// neither: fetchedAt is then null (the receive time is used) and the
+// freshness unknown.
 function fetchReportText(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
   return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal})
     .then(function(response){ return response.text().then(function(text){
       if (!response.ok) throw new Error("HTTP " + response.status + "\n\n" + text);
-      return text;
+      var stamp = response.headers.get("X-Dashboard-Fetched-At");
+      var at = stamp ? new Date(stamp) : null;
+      return {text: text, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
+              freshness: response.headers.get("X-Dashboard-Freshness") || ""};
     }); }).catch(function(err){
       if (err.name === "AbortError") err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report.");
       if (!err.stage) err.stage = "fetch";
       throw err;
-    }).then(function(text){ clearTimeout(timer); return text; }, function(err){ clearTimeout(timer); throw err; });
+    }).then(function(got){ clearTimeout(timer); return got; }, function(err){ clearTimeout(timer); throw err; });
 }
 
 function reportMeta(provider){
   return {ok: !!provider.snapshot && !provider.error, loading: provider.loading,
     stale: !!provider.snapshot && !!provider.error, at: provider.at, source: provider.source,
     filename: provider.filename || "", message: provider.error ? provider.error.message : "",
-    via: provider.source === "file" ? "" : (provider.via || "")};
+    via: provider.source === "file" ? "" : (provider.via || ""),
+    freshness: provider.source === "file" ? "" : (provider.freshness || "")};
 }
 
 function combineReports(){
@@ -4189,11 +4198,13 @@ function loadReports(seq){
     // contains (commitFileReports), so the other fetches still land. A bad
     // file used to discard every in-flight fetch and leave them "loading".
     var current = function(){ return provider.fetchSeq === seq; };
-    return fetchReportText(provider).then(function(text){ return provider.parse(text, provider.label + " report"); })
+    var got = null;
+    return fetchReportText(provider).then(function(answer){ got = answer; return provider.parse(answer.text, provider.label + " report"); })
       .then(function(snapshot){
         if (!current()) return;
-        provider.snapshot = snapshot; provider.at = new Date(); provider.error = null;
+        provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
+        provider.freshness = got.freshness;
       }, function(err){ if (current()) { err.report = id; provider.error = err; } })
       .then(function(){
         if (!current()) return;
@@ -4214,7 +4225,7 @@ function commitFileReports(results, seq){
     provider.fetchSeq = null;          // a pending fetch of THIS report no longer applies
     provider.loading = false;
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
-    provider.source = "file"; provider.filename = result.filename;
+    provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
   });
   paintAvailableReports("file", results.map(function(r){ return r.filename; }).join(", "));
 }
@@ -4228,7 +4239,10 @@ function commitFileReports(results, seq){
 // successful load" line did).
 //   loading     - first load still running, no copy yet
 //   refreshing  - a refresh is running; the earlier copy is still shown
-//   current     - loaded from the report server within REPORT_OLD_AFTER_MINUTES
+//   current     - loaded from the server within REPORT_OLD_AFTER_MINUTES. Says
+//                 "Updated", not "Current": a successful refresh says nothing
+//                 about how fresh the data underneath is (roadmap A4), so the
+//                 badge adds the source's own freshness (FRESHNESS_CLASS).
 //   old         - loaded from the report server, but longer ago than that
 //                 (a window left open overnight)
 //   file        - from a downloaded XML file, which never updates itself
@@ -4237,7 +4251,7 @@ function commitFileReports(results, seq){
 var FRESHNESS = {
   loading:     {icon: "\u21bb", word: "Loading\u2026", banner: true},
   refreshing:  {icon: "\u21bb", word: "Refreshing\u2026", banner: false},
-  current:     {icon: "\u2713", word: "Current", banner: false},
+  current:     {icon: "\u2713", word: "Updated", banner: false},
   old:         {icon: "\u25f7", word: "Not refreshed recently", banner: true},
   file:        {icon: "\u21e9", word: "Downloaded file", banner: true},
   stale:       {icon: "\u26a0", word: "Refresh failed", banner: true},
@@ -4253,6 +4267,16 @@ function freshnessState(meta, now){
   if (meta.at && now && now.getTime() - meta.at.getTime() >= limit) return "old";
   return "current";
 }
+
+// What the server says about the data underneath (REPORT_PROVENANCE in
+// serve_dashboard.py): [badge words, tooltip sentence]. Anything else,
+// including an older server that sends nothing, is unknown.
+var FRESHNESS_CLASS = {
+  "live":       ["live data", "The data was read live from Accela at that time."],
+  "daily copy": ["daily copy", "The data comes from a daily copy of Accela; the time of that copy is not reported."],
+  "unknown":    ["source age unknown", "How old the data underneath is has not been verified; changes made in Accela today may not appear yet."]
+};
+function freshnessClass(c){ return FRESHNESS_CLASS[c] || FRESHNESS_CLASS.unknown; }
 
 // "8:41 AM" today, "Nov 21, 8:41 AM" on another day - in Central time, as
 // the header's "Loaded ... CT" is, so the two never disagree on a PC set to
@@ -4287,6 +4311,7 @@ function reportFreshness(id, meta, now){
   var at = meta && meta.at;
   var c = { id: id, label: provider.label, name: provider.label + " report", word: def.word, state: state,
     at: at, now: now, time: freshTime(at, now), via: (meta && meta.via) || "",
+    cls: freshnessClass(meta && meta.freshness),
     reason: meta && meta.message ? errorSummary(meta.message) : "",
     file: meta && meta.filename ? " (" + meta.filename + ")" : "" };
   var banner = FRESHNESS_BANNER[state] ? FRESHNESS_BANNER[state](c) : "";
@@ -4297,7 +4322,7 @@ function reportFreshness(id, meta, now){
 
 // The badge text per state (states not listed show just the word).
 var FRESHNESS_SHORT = {
-  current:    function(c){ return c.word + " · " + c.time + (c.via === "database" ? " · database" : ""); },
+  current:    function(c){ return c.word + " " + c.time + " · " + c.cls[0] + (c.via === "database" ? " · database" : ""); },
   refreshing: function(c){ return c.word + " showing the " + c.time + " copy"; },
   old:        function(c){ return "Loaded " + freshAgo(c.at, c.now); },
   file:       function(c){ return c.word + " · " + c.time; },
@@ -4333,6 +4358,7 @@ function freshnessDetail(c){
     (c.via === "database" && c.state !== "file" ? ", read straight from the database" +
       (c.id === "landuse" ? " (the report is not published yet)" : "") : "") +
     (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
+    (c.state === "file" ? ". A downloaded copy does not say when the report was run" : ". " + c.cls[1].replace(/\.$/, "")) +
     ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
 }
 
@@ -9711,7 +9737,8 @@ function updateSupportSummary(){
   Object.keys(STATE.reports || {}).forEach(function(id){
     var state = STATE.reports[id];
     lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
-      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server"));
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server") +
+      (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));
   });
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
