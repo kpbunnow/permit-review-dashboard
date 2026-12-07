@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.67
+
+- Roadmap A4: report badges no longer say "Current" just because a refresh worked. They say when the data was fetched and what kind of source it is: "Updated 9:58 AM · live data" for the active workflow and Historic (both read live Accela data), and "source age unknown" for Site Plan, whose tables are probably a daily copy but have no confirmed load time. The time is when the server actually fetched the data (it can serve a copy up to 20 seconds old), sent by the server with the answer. A downloaded file says it does not know when the report was run. The support summary lists each report's freshness.
+- `--diagnose --database`: the copy-age check now says what it measures, "the newest workflow activity in the daily copy was recorded about N hours ago", instead of claiming the copy itself was updated then.
+
 ## 5.66
 
 - Roadmap A2: the Historic view no longer hides an active review task whose fields are still blank. With the database source, the query now reports each Landmark / Local Historic task's own workflow flags (active, complete), and the page shows every **active** task, blank or not (blank = not started). Before, a task was shown only if it had a reviewer, status or comments, so a new Landmark Review beside an approved Local Historic Review disappeared from the list, the status cards, the reviewer filter and the workload counts.

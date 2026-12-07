@@ -252,7 +252,8 @@ function updateSupportSummary(){
   Object.keys(STATE.reports || {}).forEach(function(id){
     var state = STATE.reports[id];
     lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
-      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server"));
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server") +
+      (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));
   });
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);

@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.66"
+VERSION = "5.67"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -258,6 +258,25 @@ REPORT_ENDPOINTS = {
     PROXY_PATH: "fetch_ssrs_xml",
     HISTORIC_PROXY_PATH: "fetch_historic_xml",
     LAND_USE_PROXY_PATH: "fetch_land_use_xml",
+}
+
+# How fresh each endpoint's data is, and the cache that knows when it was
+# fetched (roadmap A4). Sent with each answer as X-Dashboard-Freshness and
+# X-Dashboard-Fetched-At, so the page can say "Updated 9:58 · live data"
+# instead of calling every successful refresh "Current".
+#   live       - read from live Accela data at fetch time: the active workflow
+#                view (measured live against the daily copy, December 2026;
+#                the report reads the same view) and Historic (ERDBPROD, or a
+#                report on /AccelaProd1).
+#   unknown    - not verified: Site Plan reads the PL_* tables, which probably
+#                follow the AccelaReporting daily copy, but no load watermark
+#                has been confirmed with the DBA. Never call it live or
+#                "yesterday's data" until one is.
+#   daily copy - reserved for a source whose daily-copy schedule is confirmed.
+REPORT_PROVENANCE = {
+    PROXY_PATH: ("_cache", "live"),
+    HISTORIC_PROXY_PATH: ("_historic_cache", "live"),
+    LAND_USE_PROXY_PATH: ("_land_use_cache", "unknown"),
 }
 
 # Short server-side cache for the SSRS response. When several staff click
@@ -721,9 +740,14 @@ def _db_probe_success(name, value):
     if name == "db_copy_age_hours":
         hours = max(value, 0)
         if hours > DB_COPY_MAX_AGE_HOURS:
-            return "fail", ("The daily copy of Accela looks %d hours old. Ask the database administrator "
-                            "whether the nightly copy is still running." % hours)
-        return "pass", "The daily copy of Accela was last updated about %d hours ago." % hours
+            return "fail", ("The newest workflow activity in the daily copy of Accela was recorded %d hours ago. "
+                            "Ask the database administrator whether the nightly copy is still running." % hours)
+        # Roadmap A4: MAX(REC_DATE) is the latest recorded activity, not the
+        # time the copy last ran (a quiet weekend makes a healthy copy look
+        # old). Say what was measured until the DBA gives a load watermark.
+        return "pass", ("The newest workflow activity in the daily copy of Accela was recorded about "
+                        "%d hours ago (latest recorded activity; the copy's own load time is not "
+                        "reported)." % hours)
     if name == "db_active_workflow" and value <= 0:
         return "fail", ("The active workflow view returned no rows. Ask the dashboard maintainer "
                         "to compare it with the report.")
@@ -886,6 +910,12 @@ class _SSRSCache:
         self._ts = 0.0
         self._error = None          # (http_code, message), not an exception
         self._error_ts = 0.0
+        self._fetched_at = None     # wall-clock time (time.time()) of _data
+
+    def fetched_at_for(self, data):
+        """When `data` was fetched (time.time()), if it is this cache's copy."""
+        with self._lock:
+            return self._fetched_at if data is self._data else None
 
     def _check_cached(self):
         """Return (data, True) if fresh, raise a fresh error, or return None."""
@@ -947,6 +977,7 @@ class _SSRSCache:
             with self._lock:
                 self._data = data
                 self._ts = time.monotonic()
+                self._fetched_at = time.time()
                 self._error = None
             return data, False                  # freshly fetched from SSRS
         finally:
@@ -1025,7 +1056,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         path = self.path.split("?", 1)[0]
         if path in REPORT_ENDPOINTS:
-            self._serve_proxy(globals()[REPORT_ENDPOINTS[path]])
+            self._serve_proxy(globals()[REPORT_ENDPOINTS[path]], path)
         elif path in ("/", "", "/" + DASHBOARD_FILENAME):
             self._serve_dashboard()
         elif path == "/health":
@@ -1065,7 +1096,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send_bytes(200, "text/html; charset=utf-8", body)
 
-    def _serve_proxy(self, fetch):
+    def _serve_proxy(self, fetch, path=None):
         # `fetch` is looked up by the caller at request time (not bound at
         # import), so tests that replace fetch_ssrs_xml still take effect.
         try:
@@ -1079,14 +1110,17 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             log.exception("Unexpected error proxying SSRS")
             self._send_text(500, "Unexpected error proxying SSRS: %s" % exc)
             return
-        self._send_bytes(200, "application/xml; charset=utf-8", body)
+        self._send_bytes(200, "application/xml; charset=utf-8", body,
+                         _provenance_headers(path, body))
 
     # -- low-level response helpers -----------------------------------------
 
-    def _send_bytes(self, code, content_type, body):
+    def _send_bytes(self, code, content_type, body, extra_headers=()):
         try:
             self.send_response(code)
             self.send_header("Content-Type", content_type)
+            for name, value in extra_headers:
+                self.send_header(name, value)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
             self.send_header("Pragma", "no-cache")
@@ -1105,6 +1139,20 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if args and isinstance(args[0], str) and len(args[0].split(" ")) > 1 and args[0].split(" ")[1].partition("?")[0] == "/ping":
             return
         log.info("%s - %s", self.address_string(), fmt % args)
+
+
+def _provenance_headers(path, body):
+    """X-Dashboard-Freshness / X-Dashboard-Fetched-At for a report answer
+    (REPORT_PROVENANCE). No fetch time when the cache did not produce `body`
+    (a test that replaces the fetch function), so the page uses its own."""
+    cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
+    headers = [("X-Dashboard-Freshness", freshness)]
+    cache = globals().get(cache_name) if cache_name else None
+    at = cache.fetched_at_for(body) if cache is not None else None
+    if at is not None:
+        headers.append(("X-Dashboard-Fetched-At",
+                        time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))))
+    return headers
 
 
 class ThreadingHTTPServer(socketserver.ThreadingTCPServer):

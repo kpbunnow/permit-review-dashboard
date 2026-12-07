@@ -103,6 +103,8 @@ Site Plan's existing same-open-task staff/type filtering still passes.
 
 ### A4 — Show source freshness honestly
 
+**Status:** code done in 5.67: server sends `X-Dashboard-Fetched-At` / `X-Dashboard-Freshness` (`REPORT_PROVENANCE`); badges say "Updated … · live data / source age unknown"; diagnostic wording corrected. `sourceAsOf` stays null everywhere until the DBA supplies a load watermark (A6).
+
 **Objective:** staff can distinguish a successful refresh from fresh underlying data.
 
 **Instructions:** carry source classification (`live`, `daily copy`, `unknown`),

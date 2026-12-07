@@ -331,6 +331,29 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(body, b"<Report/>")
         self.assertIn("application/xml", headers["Content-Type"])
 
+    def test_proxy_says_how_fresh_its_source_is(self):
+        # Roadmap A4: the fetch time comes from the cache that produced the
+        # bytes, and each endpoint names its source's freshness class.
+        data = b"<Report/>"
+        with mock.patch.object(sd._cache, "_data", data), \
+             mock.patch.object(sd._cache, "_fetched_at", 1796659200.0), \
+             mock.patch.object(sd, "fetch_ssrs_xml", return_value=data):
+            status, headers, _ = self._req(sd.PROXY_PATH)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["X-Dashboard-Freshness"], "live")
+        self.assertEqual(headers["X-Dashboard-Fetched-At"], "2026-12-07T16:00:00Z")
+        # Bytes the cache did not produce get no invented fetch time.
+        with mock.patch.object(sd, "fetch_land_use_xml", return_value=b"<Report/>"):
+            _, headers, _ = self._req(sd.LAND_USE_PROXY_PATH)
+        self.assertEqual(headers["X-Dashboard-Freshness"], "unknown")
+        self.assertNotIn("X-Dashboard-Fetched-At", headers)
+
+    def test_every_report_endpoint_has_a_freshness_class(self):
+        self.assertEqual(set(sd.REPORT_PROVENANCE), set(sd.REPORT_ENDPOINTS))
+        for cache_name, freshness in sd.REPORT_PROVENANCE.values():
+            self.assertIsInstance(getattr(sd, cache_name), sd._SSRSCache)
+            self.assertIn(freshness, ("live", "daily copy", "unknown"))
+
     def test_proxy_error_returns_plain_text_with_code(self):
         with mock.patch.object(sd, "fetch_ssrs_xml",
                                side_effect=sd.SSRSError(403, "no access")):
