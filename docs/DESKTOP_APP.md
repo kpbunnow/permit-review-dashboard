@@ -67,9 +67,9 @@ historic_source = database
 
 | Value | Meaning |
 |---|---|
-| `report` | The report server, as before (the default) |
+| `report` | Only the report server (as before 5.62) |
 | `database` | Only the database; the report server is not used |
-| `auto` | The database first; the report server if the database fails |
+| `auto` | The database first; the report server if the database fails (the default since 5.64) |
 
 - `active_workflow_source`: Building Code Review (Building Code, Zoning,
   Sign). It reads the same view the report reads, so the same permits appear.
@@ -86,8 +86,10 @@ check access first, run `python serve_dashboard.py --diagnose --database`
 from the version folder: it reads one number from each source and shows
 nothing else.
 
-To make the database the default for everyone later, set the same keys in
-the release's `launcher_settings.ini` before publishing it.
+The release's `launcher_settings.ini` sets both to `auto` (5.64), so every
+computer tries the database first. To put one computer back on the report
+server, set the key to `report` in its `settings.ini`; to put everyone back,
+set it to `report` in the release's `launcher_settings.ini` and publish.
 
 ## Publishing a release (after the first install)
 

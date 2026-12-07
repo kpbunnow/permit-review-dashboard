@@ -161,11 +161,12 @@ class LauncherSettingTests(unittest.TestCase):
         shutil.copyfile(os.path.join(ROOT, "launcher_settings.ini"),
                         os.path.join(self.version_dir, "launcher_settings.ini"))
 
-    def test_the_shipped_settings_say_report(self):
+    def test_the_shipped_settings_say_auto(self):
         parser = configparser.ConfigParser(interpolation=None)
         parser.read(os.path.join(ROOT, "launcher_settings.ini"), encoding="utf-8")
-        self.assertEqual(parser["launcher"]["active_workflow_source"], "report")
-        self.assertEqual(la.read_settings(self.root, self.version_dir)["active_workflow_source"], "report")
+        # Phase 4 (5.64): the database first, the report server as the fallback.
+        self.assertEqual(parser["launcher"]["active_workflow_source"], "auto")
+        self.assertEqual(la.read_settings(self.root, self.version_dir)["active_workflow_source"], "auto")
 
     def test_one_computer_can_choose_the_database(self):
         with open(os.path.join(self.root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:

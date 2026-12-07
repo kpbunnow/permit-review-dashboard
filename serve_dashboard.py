@@ -60,7 +60,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.63"
+VERSION = "5.64"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -162,16 +162,18 @@ LAND_USE_SQL = report_scripts.LAND_USE_SQL
 # of one view on the same database server as the Site Plan fallback, so
 # reading that view directly returns the same permits without the report
 # server in between.
-#   "report"   - the report server, as always (the default).
+#   "report"   - the report server only (the only source before 5.62).
 #   "database" - the view directly, as the signed-in user; the report server
 #                is not used.
 #   "auto"     - the view first; the report server if the database fails.
+#                The default since 5.64 (migration Phase 4): anyone whose
+#                account cannot read the database still gets the report.
 # Not edited here: a computer chooses with active_workflow_source in
 # settings.ini (launch_app.py), or PERMIT_DASH_ACTIVE_SOURCE for the console
 # server, so testing it never means editing an installed file.
 DATA_SOURCES = ("report", "database", "auto")
 ACTIVE_WORKFLOW_SOURCES = DATA_SOURCES
-ACTIVE_WORKFLOW_SOURCE = "report"
+ACTIVE_WORKFLOW_SOURCE = "auto"
 ACTIVE_WORKFLOW_SQL_TIMEOUT = 60
 ACTIVE_WORKFLOW_SQL = report_scripts.ACTIVE_WORKFLOW_SQL
 
@@ -180,7 +182,7 @@ ACTIVE_WORKFLOW_SQL = report_scripts.ACTIVE_WORKFLOW_SQL
 # reads LIVE Accela data through the ERDBPROD linked server (see
 # report_scripts.HISTORIC_SQL), as the person using the dashboard; their
 # account must be allowed to use that link. Phase 3 of the migration.
-HISTORIC_SOURCE = "report"
+HISTORIC_SOURCE = "auto"
 HISTORIC_SQL_TIMEOUT = 60
 HISTORIC_SQL = report_scripts.HISTORIC_SQL
 
