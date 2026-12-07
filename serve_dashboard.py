@@ -60,7 +60,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.62"
+VERSION = "5.63"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -169,27 +169,53 @@ LAND_USE_SQL = report_scripts.LAND_USE_SQL
 # Not edited here: a computer chooses with active_workflow_source in
 # settings.ini (launch_app.py), or PERMIT_DASH_ACTIVE_SOURCE for the console
 # server, so testing it never means editing an installed file.
-ACTIVE_WORKFLOW_SOURCES = ("report", "database", "auto")
+DATA_SOURCES = ("report", "database", "auto")
+ACTIVE_WORKFLOW_SOURCES = DATA_SOURCES
 ACTIVE_WORKFLOW_SOURCE = "report"
 ACTIVE_WORKFLOW_SQL_TIMEOUT = 60
 ACTIVE_WORKFLOW_SQL = report_scripts.ACTIVE_WORKFLOW_SQL
 
+# Where the Historic view's data comes from, with the same three choices
+# (historic_source in settings.ini, PERMIT_DASH_HISTORIC_SOURCE). "database"
+# reads LIVE Accela data through the ERDBPROD linked server (see
+# report_scripts.HISTORIC_SQL), as the person using the dashboard; their
+# account must be allowed to use that link. Phase 3 of the migration.
+HISTORIC_SOURCE = "report"
+HISTORIC_SQL_TIMEOUT = 60
+HISTORIC_SQL = report_scripts.HISTORIC_SQL
 
-def set_active_workflow_source(value):
-    """Choose ACTIVE_WORKFLOW_SOURCE; returns False (and changes nothing) for
-    a value that is not one of ACTIVE_WORKFLOW_SOURCES. Blank keeps it."""
-    global ACTIVE_WORKFLOW_SOURCE
+# Each source setting: its module variable, settings.ini key and environment
+# variable. launch_app.py applies the settings.ini keys.
+SOURCE_SETTINGS = {
+    "active_workflow": ("ACTIVE_WORKFLOW_SOURCE", "active_workflow_source", "PERMIT_DASH_ACTIVE_SOURCE"),
+    "historic": ("HISTORIC_SOURCE", "historic_source", "PERMIT_DASH_HISTORIC_SOURCE"),
+}
+
+
+def set_data_source(report, value):
+    """Choose where `report` (a SOURCE_SETTINGS key) is read from. Returns
+    False (and changes nothing) for a value not in DATA_SOURCES; blank keeps
+    the current choice."""
     choice = str(value or "").strip().lower()
     if not choice:
         return True
-    if choice not in ACTIVE_WORKFLOW_SOURCES:
+    if choice not in DATA_SOURCES:
         return False
-    ACTIVE_WORKFLOW_SOURCE = choice
+    globals()[SOURCE_SETTINGS[report][0]] = choice
     return True
 
 
+def set_active_workflow_source(value):
+    return set_data_source("active_workflow", value)
+
+
+def set_historic_source(value):
+    return set_data_source("historic", value)
+
+
 # A typo here is reported when the server starts (main), not at import.
-_ACTIVE_SOURCE_ENV_OK = set_active_workflow_source(os.environ.get("PERMIT_DASH_ACTIVE_SOURCE", ""))
+_SOURCE_ENV_PROBLEMS = [env for report, (_var, _key, env) in sorted(SOURCE_SETTINGS.items())
+                        if not set_data_source(report, os.environ.get(env, ""))]
 
 # Hostnames this server will answer to (the Host header, port ignored).
 # Binding to 127.0.0.1 keeps other computers out, but a web page the user is
@@ -211,6 +237,8 @@ LAND_USE_FETCH_BUDGET_SECONDS = SSRS_TIMEOUT + 30 + LAND_USE_SQL_TIMEOUT + 30
 # The same for the active workflow on "auto": the database, then the report.
 # The page's CONFIG.ACTIVE_REPORT_TIMEOUT_MS must cover it (a test checks).
 ACTIVE_WORKFLOW_FETCH_BUDGET_SECONDS = ACTIVE_WORKFLOW_SQL_TIMEOUT + 30 + SSRS_TIMEOUT + 30
+# And for Historic (CONFIG.HISTORIC_REPORT_TIMEOUT_MS).
+HISTORIC_FETCH_BUDGET_SECONDS = HISTORIC_SQL_TIMEOUT + 30 + SSRS_TIMEOUT + 30
 
 # The proxy endpoints the dashboard fetches from: the main report, the
 # Historic report (see HISTORIC_URL) and the Land Use report (LAND_USE_URL).
@@ -495,6 +523,17 @@ _SQL_REPORTS = {
                 "own read access. Ask for read access to that database, or for the report to be "
                 "published; you can also load an exported XML file."),
     },
+    "historic": {
+        "sql": "HISTORIC_SQL", "timeout": "HISTORIC_SQL_TIMEOUT",
+        "ns": "ActiveLandmarkHistoricReviewPermits", "name": "ActiveLandmarkHistoricReviewPermits",
+        "tablix": "Tablix1", "prefix": "", "omit_null": True,
+        "label": "Historic", "query_name": "HISTORIC_SQL",
+        "why": ("This computer is set to read the Historic data straight from the database "
+                "(historic_source in settings.ini). It reads live Accela data through the "
+                "reporting database's link to it, which your own account must be allowed to use. "
+                "Ask the database administrator for that access, or set historic_source = report "
+                "to use the report server again."),
+    },
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -582,6 +621,11 @@ def _run_powershell_sql(selftest=False):
 def _run_powershell_active_sql(selftest=False):
     """The active workflow rows from the database, as the report's XML."""
     return _run_sql_report("active_workflow", selftest)
+
+
+def _run_powershell_historic_sql(selftest=False):
+    """The Historic rows from live Accela data, as the report's XML."""
+    return _run_sql_report("historic", selftest)
 
 
 # ----------------------------------------------------------------------------
@@ -723,18 +767,33 @@ def fetch_land_use_upstream():
         return _run_powershell_sql()
 
 
+def _from_source(source, from_database, from_report, label):
+    """The shared rule behind every source setting: "database" only, "auto"
+    the database then the report server, otherwise the report server."""
+    if source == "database":
+        return from_database()
+    if source == "auto":
+        try:
+            return from_database()
+        except SSRSError as exc:
+            log.warning("%s from the database failed (%s); using the report server",
+                        label, exc.http_code)
+    return from_report()
+
+
 def fetch_active_workflow_upstream():
     """The active workflow XML from the report server or the database
     (ACTIVE_WORKFLOW_SOURCE). Raise SSRSError on failure."""
-    if ACTIVE_WORKFLOW_SOURCE == "database":
-        return _run_powershell_active_sql()
-    if ACTIVE_WORKFLOW_SOURCE == "auto":
-        try:
-            return _run_powershell_active_sql()
-        except SSRSError as exc:
-            log.warning("Active workflow from the database failed (%s); using the report server",
-                        exc.http_code)
-    return _run_powershell_fetch()
+    # Looked up by name at call time, so tests can replace either function.
+    return _from_source(ACTIVE_WORKFLOW_SOURCE, lambda: _run_powershell_active_sql(),
+                        lambda: _run_powershell_fetch(), "Active workflow")
+
+
+def fetch_historic_upstream():
+    """The Historic XML from the report server or live Accela data
+    (HISTORIC_SOURCE). Raise SSRSError on failure."""
+    return _from_source(HISTORIC_SOURCE, lambda: _run_powershell_historic_sql(),
+                        lambda: _run_powershell_fetch(HISTORIC_URL), "Historic")
 
 
 # Reading the reason out of a report-server error page lives in
@@ -843,7 +902,8 @@ _cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECON
 # The Historic report has its own cache, so one report's failure or slowness
 # never holds the other back.
 _historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
-                             PROXY_WAIT_SECONDS, url=HISTORIC_URL)
+                             PROXY_WAIT_SECONDS, url=HISTORIC_URL,
+                             fetcher="fetch_historic_upstream")
 _land_use_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
                              LAND_USE_FETCH_BUDGET_SECONDS + 5, url=LAND_USE_URL,
                              fetcher="fetch_land_use_upstream")
@@ -1381,10 +1441,9 @@ def main():
     server = _bind_or_exit(service_mode)
     log.info("Permit Dashboard server v%s starting on port %d (host %s)",
              VERSION, PORT, socket.gethostname())
-    if not _ACTIVE_SOURCE_ENV_OK:
-        log.warning("PERMIT_DASH_ACTIVE_SOURCE is not one of %s; using %s",
-                    ", ".join(ACTIVE_WORKFLOW_SOURCES), ACTIVE_WORKFLOW_SOURCE)
-    log.info("Active workflow source: %s", ACTIVE_WORKFLOW_SOURCE)
+    for env in _SOURCE_ENV_PROBLEMS:
+        log.warning("%s is not one of %s; it was ignored", env, ", ".join(DATA_SOURCES))
+    log.info("Data sources: active workflow %s, Historic %s", ACTIVE_WORKFLOW_SOURCE, HISTORIC_SOURCE)
     if not service_mode:
         _print_banner()
         if not args.no_browser:

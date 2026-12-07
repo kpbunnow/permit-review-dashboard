@@ -1548,6 +1548,8 @@ var CONFIG = {
   // tries the database (up to 90 s) and then the report server (150 s): a
   // 240-second budget, plus the same 30-second margin. Python tests check it.
   ACTIVE_REPORT_TIMEOUT_MS: 270000,
+  // Historic has the same choice (HISTORIC_SOURCE) and the same budget.
+  HISTORIC_REPORT_TIMEOUT_MS: 270000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always
@@ -3647,6 +3649,9 @@ function parseHistoricXmlContent(text, where){
     "dashboard expects, so it was not used. " + problem +
     " The report was probably edited; the column table CONFIG.HISTORIC in " +
     "the dashboard needs updating to match.");
+  // Read straight from live Accela data (serve_dashboard.py HISTORIC_SOURCE):
+  // the badge and support details say so.
+  rows.via = root.getAttribute("DashboardSource") || "";
   return rows;
 }
 
@@ -4028,7 +4033,7 @@ var REPORT_SOURCES = {
     matches: function(root){ return root && root.localName === "Report" &&
       (root.namespaceURI === SSRS_NS || root.getAttribute("Name") === SSRS_NS || (!root.namespaceURI && !root.getAttribute("Name"))); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },
-  historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, parse: parseHistoricXml, merge: mergeHistoricRows,
+  historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, timeoutMs: CONFIG.HISTORIC_REPORT_TIMEOUT_MS, parse: parseHistoricXml, merge: mergeHistoricRows,
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },

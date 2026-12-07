@@ -698,3 +698,16 @@ test("an active workflow read straight from the database says so (5.62)", () => 
   assert.doesNotMatch(main.detail, /not published/);
   assert.match(D.reportFreshness("landuse", meta, now).detail, /not published yet/);
 });
+
+test("Historic read straight from live data says so (5.63)", () => {
+  const xml = '<Report xmlns="ActiveLandmarkHistoricReviewPermits" Name="ActiveLandmarkHistoricReviewPermits" DashboardSource="database">' +
+    '<Tablix1><Details_Collection><Details RecordID="BLDRES-2026-88001" IntakeDate="2026-03-01T00:00:00" ' +
+    'Tasks="Local Historic Review" HistoricReviewer="Test Reviewer" HistoricStatus="In Review"/>' +
+    '</Details_Collection></Tablix1></Report>';
+  const rows = D.parseHistoricXml(xml, "The Historic report");
+  assert.equal(rows.length, 1);
+  assert.equal(rows.via, "database");
+  const now = new Date(2026, 11, 7, 10, 0);
+  const detail = D.reportFreshness("historic", {ok: true, at: new Date(2026, 11, 7, 9, 58), source: "server", via: "database"}, now).detail;
+  assert.match(detail, /read straight from the database\./);
+});

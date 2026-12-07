@@ -237,6 +237,9 @@ function parseHistoricXmlContent(text, where){
     "dashboard expects, so it was not used. " + problem +
     " The report was probably edited; the column table CONFIG.HISTORIC in " +
     "the dashboard needs updating to match.");
+  // Read straight from live Accela data (serve_dashboard.py HISTORIC_SOURCE):
+  // the badge and support details say so.
+  rows.via = root.getAttribute("DashboardSource") || "";
   return rows;
 }
 

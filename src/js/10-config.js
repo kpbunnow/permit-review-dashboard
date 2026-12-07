@@ -16,6 +16,8 @@ var CONFIG = {
   // tries the database (up to 90 s) and then the report server (150 s): a
   // 240-second budget, plus the same 30-second margin. Python tests check it.
   ACTIVE_REPORT_TIMEOUT_MS: 270000,
+  // Historic has the same choice (HISTORIC_SOURCE) and the same budget.
+  HISTORIC_REPORT_TIMEOUT_MS: 270000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always
