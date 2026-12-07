@@ -21,6 +21,8 @@ class ReportScriptsTests(unittest.TestCase):
         self.assertIs(sd._PS_FETCH_SCRIPT, report_scripts.PS_FETCH_SCRIPT)
         self.assertIs(sd._PS_SQL_SCRIPT, report_scripts.PS_SQL_SCRIPT)
         self.assertIs(sd.report_server_reason, report_scripts.report_server_reason)
+        self.assertIs(sd.DB_PROBES, report_scripts.DB_PROBES)
+        self.assertIs(sd._PS_DB_PROBE_SCRIPT, report_scripts.PS_DB_PROBE_SCRIPT)
 
     def test_it_is_fixed_text_that_never_reads_a_file(self):
         # AGENTS.md: the query must never come from a shared (editable) file.
@@ -31,7 +33,8 @@ class ReportScriptsTests(unittest.TestCase):
         self.assertNotRegex(code, r"\bopen\(|\bexec\(|\beval\(|__import__")
 
     def test_powershell_stays_ascii(self):
-        for script in (report_scripts.PS_FETCH_SCRIPT, report_scripts.PS_SQL_SCRIPT):
+        for script in (report_scripts.PS_FETCH_SCRIPT, report_scripts.PS_SQL_SCRIPT,
+                       report_scripts.PS_DB_PROBE_SCRIPT):
             self.assertTrue(all(ord(c) < 128 for c in script))
 
 

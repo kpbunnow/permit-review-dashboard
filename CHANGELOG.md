@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.61
+
+- New support check for the planned move from report-server reports to reading the databases directly (Phase 1; nothing staff see changes): `python serve_dashboard.py --diagnose --database` also checks, with the signed-in user's Windows account, that it can read the active workflow view, the Site Plan tables and live Accela data for Historic, and how old the daily copy of Accela is (more than 96 hours fails). Each check reports only pass/fail and a count; no rows, server names or error text. Off unless `--database` is given; `--skip-ssrs` skips it too. The four read-only queries are fixed text in `report_scripts.py`.
+
 ## 5.60
 
 - Rename the Land Use Review section to **Site Plan Review**: the header switch, its view, report badge and banners, the age-limit note, data checks, the Work Center notes and the server's database and diagnostic messages now say Site Plan. The SSRS report keeps its name ("Land Use Active Workflow Tasks"); the recovery link names it. Saved filters and personal tracking are unaffected (the internal id stays `lu`).
