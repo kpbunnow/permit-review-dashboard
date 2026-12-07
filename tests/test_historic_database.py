@@ -70,6 +70,27 @@ class SourceTests(unittest.TestCase):
         fetch.assert_called_once_with(sd.HISTORIC_URL)
         self.assertIn("Historic", logs.output[0])
 
+    def test_auto_keeps_a_legitimately_empty_historic_queue(self):
+        # Historic can really be empty; only the active workflow treats empty as broken.
+        empty = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits" DashboardSource="database">'
+                 b'<Tablix1><Details_Collection /></Tablix1></Report>')
+        self.assertTrue(sd.set_historic_source("auto"))
+        with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
+             mock.patch.object(sd, "_run_powershell_historic_sql", return_value=empty):
+            self.assertEqual(sd.fetch_historic_upstream(), empty)
+        fetch.assert_not_called()
+
+    def test_auto_falls_back_when_rows_lack_the_record_column(self):
+        bad = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits"><Tablix1><Details_Collection>'
+               b'<Details Address="1 EXAMPLE ST" /></Details_Collection></Tablix1></Report>')
+        self.assertTrue(sd.set_historic_source("auto"))
+        with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
+             mock.patch.object(sd, "_run_powershell_historic_sql", return_value=bad), \
+             self.assertLogs("permit_dashboard", "WARNING") as logs:
+            self.assertEqual(sd.fetch_historic_upstream(), b"<report/>")
+        fetch.assert_called_once_with(sd.HISTORIC_URL)
+        self.assertIn("missing RecordID", logs.output[0])
+
 
 class QueryTests(unittest.TestCase):
     def test_it_returns_every_column_the_historic_view_reads(self):

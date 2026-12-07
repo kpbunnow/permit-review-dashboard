@@ -35,6 +35,7 @@ import argparse
 import base64
 import http.client
 import http.server
+import io
 import json
 import logging
 import logging.handlers
@@ -60,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.64"
+VERSION = "5.65"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -770,22 +771,64 @@ def fetch_land_use_upstream():
         return _run_powershell_sql()
 
 
-def _from_source(source, from_database, from_report, label, need_rows=False):
+def _report_rows(data):
+    """(rows, rows_with_key) for report-shaped XML: how many <Details> rows it
+    holds, counted by element name in any namespace, and the attribute names
+    seen on them. None when it is not XML at all.
+
+    A substring test is not enough: the database serializer always writes a
+    <Details_Collection> wrapper, even around zero rows, and "<Details" matches
+    it (independent review 2026-12-07, finding 1; roadmap A1)."""
+    rows = 0
+    names = set()
+    try:
+        for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
+            if el.tag.rsplit("}", 1)[-1] == "Details":
+                rows += 1
+                names.update(el.attrib)
+            el.clear()
+    except ET.ParseError:
+        return None
+    return rows, names
+
+
+def _database_answer_problem(data, need_rows, required):
+    """Why an "auto" database answer must not be used, or "" when it is fine.
+    A small schema contract only: is it XML, does it hold rows when the source
+    is never legitimately empty, and do its rows carry the key column the page
+    needs. Business rules stay in the page."""
+    seen = _report_rows(data)
+    if seen is None:
+        return "was not readable XML"
+    rows, names = seen
+    if need_rows and not rows:
+        return "had no rows"
+    if rows and required and not set(required) <= names:
+        return "was missing %s" % ", ".join(sorted(set(required) - names))
+    return ""
+
+
+def _from_source(source, from_database, from_report, label, need_rows=False,
+                 required=()):
     """The shared rule behind every source setting: "database" only, "auto"
     the database then the report server, otherwise the report server.
 
-    need_rows: on "auto", a database answer with no rows at all counts as a
-    failure too (the active workflow is never empty; an empty answer means
-    the view or the query is wrong, and the report server is the better bet).
+    On "auto", a database answer that breaks the source's contract counts as a
+    failure too, and the report server is tried once:
+    need_rows: no rows at all (the active workflow is never empty; an empty
+        answer means the view or the query is wrong). Historic can be empty.
+    required: attribute names the rows must carry (the page's key column).
+    "database" returns whatever the database said; the page reports it.
     """
     if source == "database":
         return from_database()
     if source == "auto":
         try:
             data = from_database()
-            if not need_rows or b"<Details" in data:
+            problem = _database_answer_problem(data, need_rows, required)
+            if not problem:
                 return data
-            log.warning("%s from the database had no rows; using the report server", label)
+            log.warning("%s from the database %s; using the report server", label, problem)
         except SSRSError as exc:
             log.warning("%s from the database failed (%s); using the report server",
                         label, exc.http_code)
@@ -797,14 +840,16 @@ def fetch_active_workflow_upstream():
     (ACTIVE_WORKFLOW_SOURCE). Raise SSRSError on failure."""
     # Looked up by name at call time, so tests can replace either function.
     return _from_source(ACTIVE_WORKFLOW_SOURCE, lambda: _run_powershell_active_sql(),
-                        lambda: _run_powershell_fetch(), "Active workflow", need_rows=True)
+                        lambda: _run_powershell_fetch(), "Active workflow",
+                        need_rows=True, required=("RECORD_ID",))
 
 
 def fetch_historic_upstream():
     """The Historic XML from the report server or live Accela data
     (HISTORIC_SOURCE). Raise SSRSError on failure."""
     return _from_source(HISTORIC_SOURCE, lambda: _run_powershell_historic_sql(),
-                        lambda: _run_powershell_fetch(HISTORIC_URL), "Historic")
+                        lambda: _run_powershell_fetch(HISTORIC_URL), "Historic",
+                        required=("RecordID",))
 
 
 # Reading the reason out of a report-server error page lives in
