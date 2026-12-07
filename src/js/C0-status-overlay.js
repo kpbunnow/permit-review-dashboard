@@ -36,7 +36,9 @@ function showStatusError(err, forceOverlay){
   openStatusOverlay();
   document.getElementById("returnToDataBtn").classList.toggle("hidden", !_lastGoodData);
   title.textContent = titles[stage] || "Could not load the report";
-  msg.textContent = stage === "render"
+  var provider = err && err.report && REPORT_SOURCES[err.report];
+  msg.textContent = stage === "fetch" && provider ? fetchRecoveryText(provider, err.message || "")
+    : stage === "render"
     ? "The report was received, but the page could not display it. Clear saved preferences below and retry. If it continues, report the version and failing step from Support details."
     : stage === "parse"
       ? "The file or response was not a recognized active workflow report. Download a fresh XML report and load it below."
@@ -48,6 +50,21 @@ function showStatusError(err, forceOverlay){
   actions.classList.remove("hidden");
   manual.classList.remove("hidden");   // offer the always-works fallback
   document.getElementById("statusSupport").classList.remove("hidden");
+}
+
+// Recovery help for one report that could not be fetched, naming its sources
+// (roadmap A5). Every report is read from the database first and the report
+// server second (auto); the server's message names each failure, so this
+// only says what to try. The access advice is shown when the server's
+// message says access was refused.
+function fetchRecoveryText(provider, message){
+  var denied = /access|permission|denied|cannot read/i.test(message);
+  return "The " + provider.label + " data could not be loaded. The dashboard reads it straight from the " +
+    "database with your Windows sign-in and, if that fails, from the report server; the details below " +
+    "say what each one answered. " +
+    (denied ? "If your account was refused, ask the database administrator for read access. "
+            : "Check your city network or VPN connection and retry. ") +
+    "You can also download the report and load the XML file below.";
 }
 
 function showStatusLoading(customMsg){

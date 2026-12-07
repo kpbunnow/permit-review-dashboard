@@ -1322,7 +1322,8 @@ async function main() {
       const badge = p.locator('.src-badge[data-report=landuse]');
       assert.equal(await badge.getAttribute('data-state'), 'current');
       assert.match(await badge.innerText(), /database/);
-      assert.match(await badge.getAttribute('title'), /read straight from the database \(the report is not published yet\)/);
+      assert.match(await badge.getAttribute('title'), /read straight from the database/);
+      assert.doesNotMatch(await badge.getAttribute('title'), /not published/);
       assert.equal(await p.locator('#sourceBanner').isVisible(), false);
     });
 

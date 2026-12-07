@@ -29,30 +29,82 @@ def _completed(stdout, returncode=0):
 
 
 class FallbackTests(unittest.TestCase):
-    def test_a_published_report_is_used_and_the_database_is_not_touched(self):
+    # Roadmap A5 (5.68): auto is database-first, as for the other two sources.
+    # These replace the 5.48-5.67 tests that locked "report first, database only
+    # while unpublished".
+    ROWS = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" '
+            b'DashboardSource="database"><TaskTablix><Details_Collection>'
+            b'<Details Det_RecordId="LNDUSE-2026-00001" Det_Task="Planning Review" />'
+            b'</Details_Collection></TaskTablix></Report>')
+
+    def setUp(self):
+        saved = sd.LAND_USE_SOURCE
+        self.addCleanup(lambda: setattr(sd, "LAND_USE_SOURCE", saved))
+        sd.LAND_USE_SOURCE = "auto"
+
+    def test_auto_reads_the_database_and_does_not_touch_the_report(self):
+        with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
+             mock.patch.object(sd, "_run_powershell_sql", return_value=self.ROWS):
+            self.assertEqual(sd.fetch_land_use_upstream(), self.ROWS)
+        fetch.assert_not_called()
+
+    def test_an_empty_site_plan_answer_is_legitimate(self):
+        # The 30-day window can genuinely be empty; only the active workflow is never empty.
+        empty = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" '
+                 b'DashboardSource="database"><TaskTablix><Details_Collection /></TaskTablix></Report>')
+        with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
+             mock.patch.object(sd, "_run_powershell_sql", return_value=empty):
+            self.assertEqual(sd.fetch_land_use_upstream(), empty)
+        fetch.assert_not_called()
+
+    def test_a_failing_database_falls_back_to_the_report_once(self):
         with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<Report r/>") as fetch, \
-             mock.patch.object(sd, "_run_powershell_sql") as sql:
+             mock.patch.object(sd, "_run_powershell_sql", side_effect=sd.SSRSError(403, "no access")) as sql, \
+             self.assertLogs("permit_dashboard", "WARNING"):
             self.assertEqual(sd.fetch_land_use_upstream(), b"<Report r/>")
         fetch.assert_called_once_with(sd.LAND_USE_URL)
-        sql.assert_not_called()
+        sql.assert_called_once_with()
 
-    def test_a_report_that_does_not_exist_falls_back_to_the_database(self):
-        # What the report server said in November 2026: HTTP 500, rsItemNotFound.
-        for err in (sd.SSRSError(500, "Report server: The item '/Prod/...' cannot be found. (rsItemNotFound)"),
-                    sd.SSRSError(404, "Not Found")):
-            with mock.patch.object(sd, "_run_powershell_fetch", side_effect=err), \
-                 mock.patch.object(sd, "_run_powershell_sql", return_value=b"<Report db/>") as sql:
-                self.assertEqual(sd.fetch_land_use_upstream(), b"<Report db/>")
-            sql.assert_called_once_with()
-
-    def test_a_published_report_that_fails_is_reported_not_hidden(self):
-        err = sd.SSRSError(500, "Report server: An error has occurred during report processing. (rsProcessingAborted)")
-        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=err), \
-             mock.patch.object(sd, "_run_powershell_sql") as sql:
+    def test_when_both_fail_the_error_names_both_and_leads_with_the_database(self):
+        # The report is not published, so the database's reason is the useful one.
+        missing = sd.SSRSError(500, "Report server: The item '/Prod/...' cannot be found. (rsItemNotFound)")
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=missing), \
+             mock.patch.object(sd, "_run_powershell_sql", side_effect=sd.SSRSError(403, "Ask for read access.")), \
+             self.assertLogs("permit_dashboard", "WARNING"):
             with self.assertRaises(sd.SSRSError) as cm:
                 sd.fetch_land_use_upstream()
+        self.assertEqual(cm.exception.http_code, 403)
+        self.assertIn("Database: Ask for read access.", cm.exception.message)
+        self.assertIn("Report server: ", cm.exception.message)
+        self.assertIn("rsItemNotFound", cm.exception.message)
+
+    def test_a_published_report_that_fails_keeps_its_own_code(self):
+        err = sd.SSRSError(500, "Report server: An error has occurred during report processing. (rsProcessingAborted)")
+        with mock.patch.object(sd, "_run_powershell_fetch", side_effect=err), \
+             mock.patch.object(sd, "_run_powershell_sql", side_effect=sd.SSRSError(504, "timed out")), \
+             self.assertLogs("permit_dashboard", "WARNING"):
+            with self.assertRaises(sd.SSRSError) as cm:
+                sd.fetch_land_use_upstream()
+        self.assertEqual(cm.exception.http_code, 500)
         self.assertIn("rsProcessingAborted", cm.exception.message)
-        sql.assert_not_called()
+        self.assertIn("Database: timed out", cm.exception.message)
+
+    def test_rows_without_the_record_column_fall_back(self):
+        bad = b'<Report xmlns="x"><Details Det_Task="Planning Review" /></Report>'
+        with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<Report r/>") as fetch, \
+             mock.patch.object(sd, "_run_powershell_sql", return_value=bad), \
+             self.assertLogs("permit_dashboard", "WARNING") as logs:
+            self.assertEqual(sd.fetch_land_use_upstream(), b"<Report r/>")
+        fetch.assert_called_once_with(sd.LAND_USE_URL)
+        self.assertIn("missing Det_RecordId", logs.output[0])
+
+    def test_it_is_a_per_computer_setting_like_the_others(self):
+        self.assertEqual(sd.SOURCE_SETTINGS["land_use"],
+                         ("LAND_USE_SOURCE", "land_use_source", "PERMIT_DASH_LAND_USE_SOURCE"))
+        self.assertTrue(sd.set_land_use_source("report"))
+        self.assertEqual(sd.LAND_USE_SOURCE, "report")
+        self.assertFalse(sd.set_land_use_source("sql"))
+        self.assertEqual(sd.LAND_USE_SOURCE, "report")
 
     def test_the_source_setting(self):
         missing = sd.SSRSError(404, "Not Found")

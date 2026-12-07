@@ -119,6 +119,8 @@ fallbacks keep accurate wording. Time-zone and stale-source tests pass.
 
 ### A5 — Normalize source policy and recovery
 
+**Status:** code done in 5.68 (`land_use_source`, database-first `auto`, one combined two-source error, source-aware recovery help). Real-PC rehearsal of the per-source rollback pending (A6).
+
 **Objective:** source choice and fallback are predictable across sections.
 
 **Instructions:** make Site Plan database-first on `auto`, with explicit

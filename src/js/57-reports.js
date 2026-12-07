@@ -286,8 +286,7 @@ var FRESHNESS_BANNER = {
 function freshnessDetail(c){
   var views = reportViewNames(c.id);
   return c.label + ": " + c.word + (c.time ? ", loaded " + c.time : "") + (c.state === "file" ? c.file : "") +
-    (c.via === "database" && c.state !== "file" ? ", read straight from the database" +
-      (c.id === "landuse" ? " (the report is not published yet)" : "") : "") +
+    (c.via === "database" && c.state !== "file" ? ", read straight from the database" : "") +
     (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
     (c.state === "file" ? ". A downloaded copy does not say when the report was run" : ". " + c.cls[1].replace(/\.$/, "")) +
     ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
