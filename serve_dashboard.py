@@ -60,7 +60,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.61"
+VERSION = "5.62"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -157,6 +157,40 @@ LAND_USE_SQL_TIMEOUT = 120
 # read from the shared drive).
 LAND_USE_SQL = report_scripts.LAND_USE_SQL
 
+# Where Building Code Review's data (the active workflow report) comes from.
+# Direct-SQL migration, Phase 2 (December 2026): the report is a plain SELECT
+# of one view on the same database server as the Site Plan fallback, so
+# reading that view directly returns the same permits without the report
+# server in between.
+#   "report"   - the report server, as always (the default).
+#   "database" - the view directly, as the signed-in user; the report server
+#                is not used.
+#   "auto"     - the view first; the report server if the database fails.
+# Not edited here: a computer chooses with active_workflow_source in
+# settings.ini (launch_app.py), or PERMIT_DASH_ACTIVE_SOURCE for the console
+# server, so testing it never means editing an installed file.
+ACTIVE_WORKFLOW_SOURCES = ("report", "database", "auto")
+ACTIVE_WORKFLOW_SOURCE = "report"
+ACTIVE_WORKFLOW_SQL_TIMEOUT = 60
+ACTIVE_WORKFLOW_SQL = report_scripts.ACTIVE_WORKFLOW_SQL
+
+
+def set_active_workflow_source(value):
+    """Choose ACTIVE_WORKFLOW_SOURCE; returns False (and changes nothing) for
+    a value that is not one of ACTIVE_WORKFLOW_SOURCES. Blank keeps it."""
+    global ACTIVE_WORKFLOW_SOURCE
+    choice = str(value or "").strip().lower()
+    if not choice:
+        return True
+    if choice not in ACTIVE_WORKFLOW_SOURCES:
+        return False
+    ACTIVE_WORKFLOW_SOURCE = choice
+    return True
+
+
+# A typo here is reported when the server starts (main), not at import.
+_ACTIVE_SOURCE_ENV_OK = set_active_workflow_source(os.environ.get("PERMIT_DASH_ACTIVE_SOURCE", ""))
+
 # Hostnames this server will answer to (the Host header, port ignored).
 # Binding to 127.0.0.1 keeps other computers out, but a web page the user is
 # visiting could still point its own hostname at 127.0.0.1 ("DNS rebinding")
@@ -174,6 +208,9 @@ SSRS_TIMEOUT = 120
 # The automatic Land Use source can spend one process budget on SSRS and
 # another on SQL. Its client and single-flight wait must cover both stages.
 LAND_USE_FETCH_BUDGET_SECONDS = SSRS_TIMEOUT + 30 + LAND_USE_SQL_TIMEOUT + 30
+# The same for the active workflow on "auto": the database, then the report.
+# The page's CONFIG.ACTIVE_REPORT_TIMEOUT_MS must cover it (a test checks).
+ACTIVE_WORKFLOW_FETCH_BUDGET_SECONDS = ACTIVE_WORKFLOW_SQL_TIMEOUT + 30 + SSRS_TIMEOUT + 30
 
 # The proxy endpoints the dashboard fetches from: the main report, the
 # Historic report (see HISTORIC_URL) and the Land Use report (LAND_USE_URL).
@@ -429,10 +466,10 @@ def _run_powershell_fetch(url=None):
 
 
 # ----------------------------------------------------------------------------
-# Land Use straight from the database (see LAND_USE_SOURCE)
+# Reports straight from the database (LAND_USE_SOURCE, ACTIVE_WORKFLOW_SOURCE)
 # ----------------------------------------------------------------------------
 
-# The PowerShell that runs LAND_USE_SQL and writes report-shaped XML: see
+# The PowerShell that runs a report's query and writes report-shaped XML: see
 # report_scripts.py.
 _PS_SQL_SCRIPT = report_scripts.PS_SQL_SCRIPT
 
@@ -443,24 +480,60 @@ def _land_use_connection_string():
             % (LAND_USE_SQL_SERVER, LAND_USE_SQL_DATABASE))
 
 
-def _run_powershell_sql(selftest=False):
-    """Run LAND_USE_SQL with the user's Windows sign-in and return the rows as
-    the Land Use report's XML (bytes), or raise SSRSError with what to do."""
+# What differs between the reports read straight from the database: the
+# query, how long it may run, how its XML must look so the page reads it like
+# the report's own export (see PS_SQL_SCRIPT), and what to tell staff.
+_SQL_REPORTS = {
+    "land_use": {
+        "sql": "LAND_USE_SQL", "timeout": "LAND_USE_SQL_TIMEOUT",
+        "ns": "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
+        "name": "Land Use Active Workflow Tasks", "tablix": "TaskTablix",
+        "prefix": "Det_", "omit_null": False,
+        "label": "Site Plan", "query_name": "LAND_USE_SQL",
+        "why": ("The Site Plan report (\"Land Use Active Workflow Tasks\") is not published on the "
+                "report server yet, so the dashboard reads the database directly, which needs your "
+                "own read access. Ask for read access to that database, or for the report to be "
+                "published; you can also load an exported XML file."),
+    },
+    "active_workflow": {
+        "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
+        "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
+        "prefix": "", "omit_null": True,
+        "label": "active workflow", "query_name": "ACTIVE_WORKFLOW_SQL",
+        "why": ("This computer is set to read the active workflow data straight from the database "
+                "(active_workflow_source in settings.ini), which needs your own read access. Ask "
+                "for read access to that database, or set active_workflow_source = report to use "
+                "the report server again."),
+    },
+}
+
+
+def _run_sql_report(report, selftest=False):
+    """Run one report's query (_SQL_REPORTS) with the user's Windows sign-in
+    and return the rows as that report's XML (bytes), or raise SSRSError with
+    what to do."""
+    spec = _SQL_REPORTS[report]
+    sql = globals()[spec["sql"]]            # looked up now, so tests can replace it
+    timeout = globals()[spec["timeout"]]
     env = os.environ.copy()
-    env["LAND_USE_SQL_B64"] = base64.b64encode(LAND_USE_SQL.encode("utf-8")).decode("ascii")
-    env["LAND_USE_SQL_CONNECTION"] = _land_use_connection_string()
-    env["LAND_USE_SQL_TIMEOUT_SEC"] = str(LAND_USE_SQL_TIMEOUT)
-    env["LAND_USE_XML_NS"] = "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks"
-    env["LAND_USE_REPORT_NAME"] = "Land Use Active Workflow Tasks"
+    env["REPORT_SQL_B64"] = base64.b64encode(sql.encode("utf-8")).decode("ascii")
+    env["REPORT_SQL_CONNECTION"] = _land_use_connection_string()
+    env["REPORT_SQL_TIMEOUT_SEC"] = str(timeout)
+    env["REPORT_XML_NS"] = spec["ns"]
+    env["REPORT_XML_NAME"] = spec["name"]
+    env["REPORT_XML_TABLIX"] = spec["tablix"]
+    env["REPORT_XML_PREFIX"] = spec["prefix"]
+    env["REPORT_XML_OMIT_NULL"] = "1" if spec["omit_null"] else "0"
     if selftest:
-        env["LAND_USE_SQL_SELFTEST"] = "1"
-    where = "the Site Plan data in the %s database" % LAND_USE_SQL_DATABASE
+        env["REPORT_SQL_SELFTEST"] = "1"
+    label = spec["label"]
+    where = "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
     try:
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive",
              "-ExecutionPolicy", "Bypass", "-Command", _PS_SQL_SCRIPT],
             capture_output=True,
-            timeout=LAND_USE_SQL_TIMEOUT + 30,
+            timeout=timeout + 30,
             env=env,
             creationflags=_NO_WINDOW,
         )
@@ -468,8 +541,8 @@ def _run_powershell_sql(selftest=False):
         raise SSRSError(500, "powershell.exe was not found. This server requires PowerShell, "
                              "which ships with every supported version of Windows.")
     except subprocess.TimeoutExpired:
-        raise SSRSError(504, "Database: the Site Plan query did not finish within %d seconds. "
-                             "Try Refresh data again later." % (LAND_USE_SQL_TIMEOUT + 30))
+        raise SSRSError(504, "Database: the %s query did not finish within %d seconds. "
+                             "Try Refresh data again later." % (label, timeout + 30))
     stdout = result.stdout.decode("utf-8", errors="replace").strip()
     if stdout.startswith("OK:"):
         try:
@@ -484,23 +557,32 @@ def _run_powershell_sql(selftest=False):
             code = 0
         detail = parts[1] if len(parts) > 1 else "(no message)"
         if code == 403:
-            raise SSRSError(403, "Database: your Windows account cannot read %s.\n\n"
-                            "The Site Plan report (\"Land Use Active Workflow Tasks\") is not published on the report server yet, so the "
-                            "dashboard reads the database directly, which needs your own read access. "
-                            "Ask for read access to that database, or for the report to be published; "
-                            "you can also load an exported XML file.\n\nDetail: %s" % (where, detail))
+            raise SSRSError(403, "Database: your Windows account cannot read %s.\n\n%s\n\nDetail: %s"
+                            % (where, spec["why"], detail))
         if code == 504:
-            raise SSRSError(504, "Database: the Site Plan query timed out. Try Refresh data again "
-                                 "later.\n\nDetail: %s" % detail)
+            raise SSRSError(504, "Database: the %s query timed out. Try Refresh data again "
+                                 "later.\n\nDetail: %s" % (label, detail))
         if code == 0:
-            raise SSRSError(502, "Database: could not reach the database server for the Site Plan "
-                                 "data. Check the city network or VPN.\n\nDetail: %s" % detail)
-        raise SSRSError(500, "Database: the Site Plan query failed. The query in report_scripts.py "
-                             "(LAND_USE_SQL) may no longer match the database.\n\nDetail: %s" % detail)
+            raise SSRSError(502, "Database: could not reach the database server for the %s "
+                                 "data. Check the city network or VPN.\n\nDetail: %s" % (label, detail))
+        raise SSRSError(500, "Database: the %s query failed. The query in report_scripts.py "
+                             "(%s) may no longer match the database.\n\nDetail: %s"
+                        % (label, spec["query_name"], detail))
     stderr = result.stderr.decode("utf-8", errors="replace").strip()
-    raise SSRSError(500, "Unexpected PowerShell output from the Site Plan query.\n\n"
+    raise SSRSError(500, "Unexpected PowerShell output from the %s query.\n\n"
                          "stdout (first 400 chars):\n%s\n\nstderr:\n%s"
-                    % (stdout[:400], stderr or "(empty)"))
+                    % (label, stdout[:400], stderr or "(empty)"))
+
+
+def _run_powershell_sql(selftest=False):
+    """The Site Plan (Land Use) rows from the database, as the report's XML."""
+    return _run_sql_report("land_use", selftest)
+
+
+def _run_powershell_active_sql(selftest=False):
+    """The active workflow rows from the database, as the report's XML."""
+    return _run_sql_report("active_workflow", selftest)
+
 
 # ----------------------------------------------------------------------------
 # Direct database access check (--diagnose --database; migration Phase 1)
@@ -560,9 +642,15 @@ def _run_powershell_db_probes(selftest=False):
 _DB_PROBE_LABELS = {
     "db_active_workflow": "the active workflow view",
     "db_copy_age_hours": "the daily copy of Accela",
-    "db_site_plan": "the Site Plan tables",
+    "db_site_plan": "the Site Plan tables",  # counted as LAND_USE_SQL lists them
     "db_historic_live": "live Accela data for Historic",
 }
+
+
+def _sentence(text):
+    """First letter up, the rest as written (str.capitalize() lowercased
+    "Site Plan" and "Accela" in 5.61)."""
+    return text[:1].upper() + text[1:]
 
 
 def _db_probe_failure(name, code):
@@ -573,12 +661,12 @@ def _db_probe_failure(name, code):
         if name == "db_historic_live":
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
-        return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % label.capitalize()
+        return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
     if code == "!504":
-        return "%s did not answer within %d seconds. Try again later." % (label.capitalize(), DB_PROBE_TIMEOUT)
+        return "%s did not answer within %d seconds. Try again later." % (_sentence(label), DB_PROBE_TIMEOUT)
     if code == "!0":
         return "The reporting database could not be reached. Check the city network or VPN and try again."
-    return "%s could not be read. Ask the dashboard maintainer for help." % label.capitalize()
+    return "%s could not be read. Ask the dashboard maintainer for help." % _sentence(label)
 
 
 def _db_probe_success(name, value):
@@ -593,7 +681,7 @@ def _db_probe_success(name, value):
                         "to compare it with the report.")
     counted = {"db_active_workflow": "%d rows", "db_site_plan": "%d active tasks",
                "db_historic_live": "%d active review tasks"}[name] % value
-    return "pass", "%s can be read (%s)." % (_DB_PROBE_LABELS[name].capitalize(), counted)
+    return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
 
 def _diagnostic_database():
@@ -633,6 +721,20 @@ def fetch_land_use_upstream():
             raise
         log.info("Land Use report is not published; reading the database instead")
         return _run_powershell_sql()
+
+
+def fetch_active_workflow_upstream():
+    """The active workflow XML from the report server or the database
+    (ACTIVE_WORKFLOW_SOURCE). Raise SSRSError on failure."""
+    if ACTIVE_WORKFLOW_SOURCE == "database":
+        return _run_powershell_active_sql()
+    if ACTIVE_WORKFLOW_SOURCE == "auto":
+        try:
+            return _run_powershell_active_sql()
+        except SSRSError as exc:
+            log.warning("Active workflow from the database failed (%s); using the report server",
+                        exc.http_code)
+    return _run_powershell_fetch()
 
 
 # Reading the reason out of a report-server error page lives in
@@ -736,7 +838,8 @@ class _SSRSCache:
             self._fetch_lock.release()
 
 
-_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECONDS)
+_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECONDS,
+                    fetcher="fetch_active_workflow_upstream")
 # The Historic report has its own cache, so one report's failure or slowness
 # never holds the other back.
 _historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
@@ -1278,6 +1381,10 @@ def main():
     server = _bind_or_exit(service_mode)
     log.info("Permit Dashboard server v%s starting on port %d (host %s)",
              VERSION, PORT, socket.gethostname())
+    if not _ACTIVE_SOURCE_ENV_OK:
+        log.warning("PERMIT_DASH_ACTIVE_SOURCE is not one of %s; using %s",
+                    ", ".join(ACTIVE_WORKFLOW_SOURCES), ACTIVE_WORKFLOW_SOURCE)
+    log.info("Active workflow source: %s", ACTIVE_WORKFLOW_SOURCE)
     if not service_mode:
         _print_banner()
         if not args.no_browser:

@@ -6,8 +6,9 @@ drive or any other file at run time - changing what every computer runs
 against the report server or the database takes a new release.
 
   LAND_USE_SQL       the Land Use report's query (database fallback)
+  ACTIVE_WORKFLOW_SQL the active workflow report's query (ACTIVE_WORKFLOW_SOURCE)
   PS_FETCH_SCRIPT    PowerShell that fetches a report as the signed-in user
-  PS_SQL_SCRIPT      PowerShell that runs LAND_USE_SQL and writes report XML
+  PS_SQL_SCRIPT      PowerShell that runs a report's query and writes report XML
   DB_PROBES          read-only checks for --diagnose --database (one number each)
   PS_DB_PROBE_SCRIPT PowerShell that runs DB_PROBES, prints name=number lines
   report_server_reason()  the report server's own explanation from an error page
@@ -123,6 +124,40 @@ ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK
 """
 
 
+# The active workflow report's own query (Permit_Active_Workflow.rdl, dataset
+# on /AccelaReporting, December 2026), minus its RecordURL column, which the
+# dashboard builds itself (40-accela.js). The report is a plain SELECT of this
+# view, so reading the view directly returns the same permits and values; the
+# column names are the XML attribute names the page reads (50-xml-ingest.js).
+# Used only when ACTIVE_WORKFLOW_SOURCE (serve_dashboard.py) says so. Change it
+# together with the report.
+ACTIVE_WORKFLOW_SQL = r"""
+SELECT w.[RECORD_ID]
+      ,w.[T_ID1]
+      ,w.[T_ID2]
+      ,w.[T_ID3]
+      ,w.[ADDR_LINE]
+      ,w.[DESCRIPTION]
+      ,w.[ASI_CONTACT_PERSON]
+      ,w.[ASI_TELEPHONE_NUMBER]
+      ,w.[ASI_EMAIL]
+      ,w.[BALANCE_DUE]
+      ,w.[ACTIVE_WORKFLOW]
+      ,w.[Intake_STATUS_DATE]
+      ,w.[PlanReview_ACTION_BY_NAME_FML]
+      ,w.[PlanReview_STATUS]
+      ,w.[PlanReview_COMMENTS]
+      ,w.[PlanReview_STATUS_DATE]
+      ,w.[ZoningReview_ACTION_BY_NAME_FML]
+      ,w.[ZoningReview_STATUS]
+      ,w.[ZoningReview_COMMENTS]
+      ,w.[ZoningReview_STATUS_DATE]
+      ,w.[Prof_Business_Name]
+      ,w.[Prof_Phone1]
+      ,w.[Prof_Email]
+  FROM dbo.BI_PERMIT_ACTIVE_WORKFLOW AS w;
+"""
+
 # PowerShell does the actual HTTP request. It authenticates as the account this
 # process runs under, then writes either "OK:<base64-bytes>" or
 # "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
@@ -198,20 +233,26 @@ try {
 """
 
 
-# Runs LAND_USE_SQL with the user's Windows sign-in through .NET's SqlClient,
-# which every Windows PowerShell 5.1 has (nothing to install), and writes the
-# rows as the report's own XML export would look - same namespace, same
-# Det_<column> attribute names - so the page reads it exactly like the
-# published report. Values go through XmlWriter (escaped); control
-# characters XML cannot hold become spaces. ASCII only, PowerShell 5.1 syntax.
-# LAND_USE_SQL_SELFTEST reads a small built-in table instead of the database,
-# so the Windows CI runner can check the XML writing without a SQL Server.
+# Runs a report's query (LAND_USE_SQL or ACTIVE_WORKFLOW_SQL) with the user's
+# Windows sign-in through .NET's SqlClient, which every Windows PowerShell 5.1
+# has (nothing to install), and writes the rows as that report's own XML
+# export would look - same namespace (REPORT_XML_NS), report name, table
+# element (REPORT_XML_TABLIX) and attribute names (REPORT_XML_PREFIX + column:
+# "Det_RecordId" for Land Use, plain "RECORD_ID" for the active workflow) - so
+# the page reads it exactly like the published report. The root also carries
+# DashboardSource="database" so the page can say where the data came from.
+# SSRS leaves a NULL value's attribute out entirely; REPORT_XML_OMIT_NULL=1
+# does the same (the active workflow report), otherwise NULL is written as "".
+# Values go through XmlWriter (escaped); control characters XML cannot hold
+# become spaces. ASCII only, PowerShell 5.1 syntax. REPORT_SQL_SELFTEST reads
+# a small built-in table instead of the database, so the Windows CI runner
+# can check the XML writing without a SQL Server.
 PS_SQL_SCRIPT = r"""
 $ErrorActionPreference = "Stop"
 $conn = $null
 try {
-    $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:LAND_USE_SQL_B64))
-    if ($env:LAND_USE_SQL_SELFTEST -eq "1") {
+    $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:REPORT_SQL_B64))
+    if ($env:REPORT_SQL_SELFTEST -eq "1") {
         $table = New-Object System.Data.DataTable
         [void]$table.Columns.Add("RecordId", [string])
         [void]$table.Columns.Add("RecordOpenDate", [datetime])
@@ -220,22 +261,24 @@ try {
         [void]$table.Rows.Add("LNDUSE-2026-2", [System.DBNull]::Value, [System.DBNull]::Value)
         $reader = $table.CreateDataReader()
     } else {
-        $conn = New-Object System.Data.SqlClient.SqlConnection $env:LAND_USE_SQL_CONNECTION
+        $conn = New-Object System.Data.SqlClient.SqlConnection $env:REPORT_SQL_CONNECTION
         $conn.Open()
         $cmd = $conn.CreateCommand()
         $cmd.CommandText = $sql
-        $cmd.CommandTimeout = [int]$env:LAND_USE_SQL_TIMEOUT_SEC
+        $cmd.CommandTimeout = [int]$env:REPORT_SQL_TIMEOUT_SEC
         $reader = $cmd.ExecuteReader()
     }
-    $ns = $env:LAND_USE_XML_NS
+    $ns = $env:REPORT_XML_NS
+    $prefix = [string]$env:REPORT_XML_PREFIX
+    $omitNull = ($env:REPORT_XML_OMIT_NULL -eq "1")
     $settings = New-Object System.Xml.XmlWriterSettings
     $settings.Encoding = New-Object System.Text.UTF8Encoding($false)
     $ms = New-Object System.IO.MemoryStream
     $w = [System.Xml.XmlWriter]::Create($ms, $settings)
     $w.WriteStartElement("Report", $ns)
-    $w.WriteAttributeString("Name", $env:LAND_USE_REPORT_NAME)
+    $w.WriteAttributeString("Name", $env:REPORT_XML_NAME)
     $w.WriteAttributeString("DashboardSource", "database")
-    $w.WriteStartElement("TaskTablix", $ns)
+    $w.WriteStartElement($env:REPORT_XML_TABLIX, $ns)
     $w.WriteStartElement("Details_Collection", $ns)
     $bad = New-Object System.Text.RegularExpressions.Regex "[\x00-\x08\x0B\x0C\x0E-\x1F]"
     $inv = [System.Globalization.CultureInfo]::InvariantCulture
@@ -243,12 +286,14 @@ try {
         $w.WriteStartElement("Details", $ns)
         for ($i = 0; $i -lt $reader.FieldCount; $i++) {
             $v = ""
-            if (-not $reader.IsDBNull($i)) {
+            if ($reader.IsDBNull($i)) {
+                if ($omitNull) { continue }
+            } else {
                 $o = $reader.GetValue($i)
                 if ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
                 else { $v = $bad.Replace([System.Convert]::ToString($o, $inv), " ") }
             }
-            $w.WriteAttributeString("Det_" + $reader.GetName($i), $v)
+            $w.WriteAttributeString($prefix + $reader.GetName($i), $v)
         }
         $w.WriteEndElement()
     }
@@ -287,7 +332,9 @@ try {
 #   db_copy_age_hours   hours since the newest workflow change in the base
 #                       tables, which are a DAILY copy of Accela (December 2026:
 #                       a day behind). Measures the copy, not the view.
-#   db_site_plan        active tasks in the table LAND_USE_SQL reads
+#   db_site_plan        active tasks LAND_USE_SQL would list (same record
+#                       types, not Closed, opened in the last 30 days; 5.61
+#                       counted the whole table: 68,666 on a real PC)
 #   db_historic_live    active Landmark / Local Historic Review tasks read live
 #                       through the ERDBPROD linked server, the route the
 #                       Historic query will take (EXEC ... AT runs it remotely;
@@ -299,7 +346,10 @@ DB_PROBES = (
      "SELECT DATEDIFF(hour, MAX(REC_DATE), GETDATE()) FROM dbo.GPROCESS "
      "WHERE SERV_PROV_CODE = 'MADISON'"),
     ("db_site_plan",
-     "SELECT COUNT_BIG(*) FROM dbo.PL_LAND_WORKFLOW WHERE TASK_IS_ACTIVE = 'Y'"),
+     "SELECT COUNT_BIG(*) FROM dbo.PL_LAND_WORKFLOW WHERE TASK_IS_ACTIVE = 'Y' "
+     "AND (RECORD_ID LIKE 'LNDUSE%' OR RECORD_ID LIKE 'LNDMAP%' OR RECORD_ID LIKE 'LNDMAC%' "
+     "OR RECORD_ID LIKE 'LNDSPR%') AND ISNULL(RECORD_STATUS, '') <> 'Closed' "
+     "AND RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date))"),
     ("db_historic_live",
      "EXEC ('SELECT COUNT_BIG(*) FROM dbo.GPROCESS WHERE SERV_PROV_CODE = ''MADISON'' "
      "AND SD_PRO_DES IN (''Landmark Review'', ''Local Historic Review'') "

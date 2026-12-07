@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.62
+
+- Building Code Review can read its data (the active workflow report) straight from the database instead of through the report server: direct-SQL migration Phase 2. Off unless a computer chooses it, with `active_workflow_source` in `%LOCALAPPDATA%\PermitDashboard\settings.ini` (`report`, the default; `database`; or `auto`, the database first and the report server if that fails). The query is the report's own (a plain read of the same view), so the same permits appear; the Active workflow badge says "database" when it was used. Needs the person's own read access to that database.
+- `--diagnose --database`: the Site Plan check now counts what the Site Plan list shows (its four record types, not closed, opened in the last 30 days) instead of every active task in the table, and the messages keep "Site Plan", "Accela" and "Historic" capitalised.
+
 ## 5.61
 
 - New support check for the planned move from report-server reports to reading the databases directly (Phase 1; nothing staff see changes): `python serve_dashboard.py --diagnose --database` also checks, with the signed-in user's Windows account, that it can read the active workflow view, the Site Plan tables and live Accela data for Historic, and how old the daily copy of Accela is (more than 96 hours fails). Each check reports only pass/fail and a count; no rows, server names or error text. Off unless `--database` is given; `--skip-ssrs` skips it too. The four read-only queries are fixed text in `report_scripts.py`.
