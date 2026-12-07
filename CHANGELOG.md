@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.69
+
+- Roadmap B1, server side (nothing staff see changes yet): views read only from the database now have one registry, `DATABASE_VIEWS` in `serve_dashboard.py`. Each entry gets its `/db/<id>.xml` endpoint, its own cache (one fetch at a time, errors remembered briefly), its freshness header and an answer check from the registry. Only registered ids are served, and an answer that breaks the check is an error, not data.
+- The first entry is the live workflow-task list (`/db/tasks.xml`, `TASKS_SQL`). It reads every active task on Building and Zoning permits (inspection and closing stages left out) from live Accela data, through the same link Historic uses. Each task comes with its own identity, its current assignee, assigned date and department (separately from the last person who acted), its active/complete flags, status and dates. The next releases use it for "who has this task now" (A3) and the other reviews on each permit.
+- `--diagnose --database` checks it too (`db_tasks_live`: the number of active tasks it would list).
+
 ## 5.68
 
 - Roadmap A5: Site Plan Review follows the same source rule as Building Code Review and Historic. On `auto` (the default) it reads the database first and the report server only if that fails or answers unusably. Before, `auto` meant the report first and the database only while the report was unpublished, so publishing the report would have switched Site Plan's source by itself, and a report-server error never tried a working database. A computer can choose with `land_use_source` in its `settings.ini` (`report`, `database`, `auto`) or `PERMIT_DASH_LAND_USE_SOURCE`, like the other two. The 30-day test window is unchanged.
