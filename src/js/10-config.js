@@ -12,6 +12,10 @@ var CONFIG = {
   // still sees the server's own answer (with its hint) rather than the
   // browser giving up first. Python tests check the margin.
   LAND_USE_REPORT_TIMEOUT_MS: 330000,
+  // The active workflow on "auto" (serve_dashboard.py ACTIVE_WORKFLOW_SOURCE)
+  // tries the database (up to 90 s) and then the report server (150 s): a
+  // 240-second budget, plus the same 30-second margin. Python tests check it.
+  ACTIVE_REPORT_TIMEOUT_MS: 270000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always

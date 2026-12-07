@@ -1544,6 +1544,10 @@ var CONFIG = {
   // still sees the server's own answer (with its hint) rather than the
   // browser giving up first. Python tests check the margin.
   LAND_USE_REPORT_TIMEOUT_MS: 330000,
+  // The active workflow on "auto" (serve_dashboard.py ACTIVE_WORKFLOW_SOURCE)
+  // tries the database (up to 90 s) and then the report server (150 s): a
+  // 240-second budget, plus the same 30-second margin. Python tests check it.
+  ACTIVE_REPORT_TIMEOUT_MS: 270000,
   // A report loaded from the report server longer ago than this is marked
   // "Not refreshed recently": the dashboard is often left open all day (or
   // overnight), and statuses change under it. Downloaded files are always
@@ -3332,7 +3336,11 @@ function parseReportXmlContent(text, sourceLabel){
   }
   if (details.length === 0) {
     // Only the report-specific namespace establishes a recognized empty export.
-    if (root.namespaceURI === SSRS_NS) return ingestDetailsElements(details);
+    if (root.namespaceURI === SSRS_NS) {
+      var empty = ingestDetailsElements(details);
+      empty.via = root.getAttribute("DashboardSource") || "";
+      return empty;
+    }
     throw new Error(where + " is valid XML but contains no permit records.\n\n" +
       "Either the report genuinely returned no rows, or the response came " +
       "from a different report. Check the report opens normally in the " +
@@ -3341,7 +3349,11 @@ function parseReportXmlContent(text, sourceLabel){
   if (!Array.prototype.some.call(details, function(el){ return el.hasAttribute("RECORD_ID"); })) {
     throw new Error(where + " has an unexpected column layout: RECORD_ID is missing. Download the active workflow report and try again.");
   }
-  return ingestDetailsElements(details);
+  var snapshot = ingestDetailsElements(details);
+  // Read straight from the database (serve_dashboard.py ACTIVE_WORKFLOW_SOURCE):
+  // the badge and support details say so, as for Site Plan.
+  snapshot.via = root.getAttribute("DashboardSource") || "";
+  return snapshot;
 }
 
 // Network coordination lives in 57-reports.js; each source settles independently.
@@ -4012,7 +4024,7 @@ function restoreLandTaskType(value){
 // load generation. Combining providers always starts from clean main records,
 // so supplemental fields can never mutate a cached main snapshot.
 var REPORT_SOURCES = {
-  main: { label: "Active workflow", url: CONFIG.PROXY_URL, parse: parseReportXml, merge: mergeMainSnapshot,
+  main: { label: "Active workflow", url: CONFIG.PROXY_URL, timeoutMs: CONFIG.ACTIVE_REPORT_TIMEOUT_MS, parse: parseReportXml, merge: mergeMainSnapshot,
     matches: function(root){ return root && root.localName === "Report" &&
       (root.namespaceURI === SSRS_NS || root.getAttribute("Name") === SSRS_NS || (!root.namespaceURI && !root.getAttribute("Name"))); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -4271,7 +4283,8 @@ var FRESHNESS_BANNER = {
 function freshnessDetail(c){
   var views = reportViewNames(c.id);
   return c.label + ": " + c.word + (c.time ? ", loaded " + c.time : "") + (c.state === "file" ? c.file : "") +
-    (c.via === "database" && c.state !== "file" ? ", read straight from the database (the report is not published yet)" : "") +
+    (c.via === "database" && c.state !== "file" ? ", read straight from the database" +
+      (c.id === "landuse" ? " (the report is not published yet)" : "") : "") +
     (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
     ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
 }

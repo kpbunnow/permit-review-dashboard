@@ -680,3 +680,21 @@ test('seeded task reorder and duplicate timestamps preserve reopened work and ol
   if(expected)assert.deepEqual(summary,expected);else expected=summary;
  }
 });
+
+test("an active workflow read straight from the database says so (5.62)", () => {
+  const db = '<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow" DashboardSource="database">' +
+    '<Tablix1><Details_Collection><Details RECORD_ID="TEST-2026-0901" ACTIVE_WORKFLOW="Plan Review"/>' +
+    '</Details_Collection></Tablix1></Report>';
+  const r = D.parseReportXml(db, "The report");
+  assert.equal(r.permits.size, 1);
+  assert.equal(r.via, "database");
+  assert.equal(D.parseReportXml(FIXTURE, "The report").via, "");
+  assert.equal(D.parseReportXml('<Report xmlns="Permit_Active_Workflow" DashboardSource="database"/>').via, "database");
+  const now = new Date(2026, 11, 7, 10, 0);
+  const meta = {ok: true, at: new Date(2026, 11, 7, 9, 58), source: "server", via: "database"};
+  const main = D.reportFreshness("main", meta, now);
+  assert.match(main.short, /database/);
+  assert.match(main.detail, /read straight from the database\./);
+  assert.doesNotMatch(main.detail, /not published/);
+  assert.match(D.reportFreshness("landuse", meta, now).detail, /not published yet/);
+});

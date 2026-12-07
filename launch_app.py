@@ -154,8 +154,9 @@ def call_with_timeout(fn, seconds, default=None):
 # ---------------------------------------------------------------------------
 
 def read_settings(root, version_dir):
-    """update_source and window_size. Per-machine settings.ini beats the
-    default shipped in the release; PERMIT_DASH_UPDATE_SOURCE beats both."""
+    """update_source, window_size and active_workflow_source. Per-machine
+    settings.ini beats the default shipped in the release;
+    PERMIT_DASH_UPDATE_SOURCE beats both for the update folder."""
     parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
     parser.read([os.path.join(version_dir, DEFAULT_SETTINGS_NAME),
                  os.path.join(root, SETTINGS_NAME)], encoding="utf-8")
@@ -166,6 +167,8 @@ def read_settings(root, version_dir):
     return {
         "update_source": source.strip().strip('"'),
         "window_size": (int(m.group(1)), int(m.group(2))) if m else (1366, 900),
+        # Checked by serve_dashboard.set_active_workflow_source; blank = default.
+        "active_workflow_source": str(section.get("active_workflow_source", "")).strip().strip('"'),
     }
 
 
@@ -641,4 +644,11 @@ def _main(root, version_dir, argv=None):
         if updated and updated != installed:
             relaunch(root)
             return 0
+    source = settings.get("active_workflow_source", "")
+    if not sd.set_active_workflow_source(source):
+        # A typo must not stop the app: keep the report server and say so in
+        # the log (there is no console to tell).
+        log.warning("active_workflow_source = %r is not one of %s; using %s",
+                    source, ", ".join(sd.ACTIVE_WORKFLOW_SOURCES), sd.ACTIVE_WORKFLOW_SOURCE)
+    log.info("Active workflow source: %s", sd.ACTIVE_WORKFLOW_SOURCE)
     return run_app(root, settings)

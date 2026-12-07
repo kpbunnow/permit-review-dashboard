@@ -2,7 +2,7 @@
 // load generation. Combining providers always starts from clean main records,
 // so supplemental fields can never mutate a cached main snapshot.
 var REPORT_SOURCES = {
-  main: { label: "Active workflow", url: CONFIG.PROXY_URL, parse: parseReportXml, merge: mergeMainSnapshot,
+  main: { label: "Active workflow", url: CONFIG.PROXY_URL, timeoutMs: CONFIG.ACTIVE_REPORT_TIMEOUT_MS, parse: parseReportXml, merge: mergeMainSnapshot,
     matches: function(root){ return root && root.localName === "Report" &&
       (root.namespaceURI === SSRS_NS || root.getAttribute("Name") === SSRS_NS || (!root.namespaceURI && !root.getAttribute("Name"))); },
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -261,7 +261,8 @@ var FRESHNESS_BANNER = {
 function freshnessDetail(c){
   var views = reportViewNames(c.id);
   return c.label + ": " + c.word + (c.time ? ", loaded " + c.time : "") + (c.state === "file" ? c.file : "") +
-    (c.via === "database" && c.state !== "file" ? ", read straight from the database (the report is not published yet)" : "") +
+    (c.via === "database" && c.state !== "file" ? ", read straight from the database" +
+      (c.id === "landuse" ? " (the report is not published yet)" : "") : "") +
     (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
     ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
 }

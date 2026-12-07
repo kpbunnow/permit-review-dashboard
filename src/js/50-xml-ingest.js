@@ -65,7 +65,11 @@ function parseReportXmlContent(text, sourceLabel){
   }
   if (details.length === 0) {
     // Only the report-specific namespace establishes a recognized empty export.
-    if (root.namespaceURI === SSRS_NS) return ingestDetailsElements(details);
+    if (root.namespaceURI === SSRS_NS) {
+      var empty = ingestDetailsElements(details);
+      empty.via = root.getAttribute("DashboardSource") || "";
+      return empty;
+    }
     throw new Error(where + " is valid XML but contains no permit records.\n\n" +
       "Either the report genuinely returned no rows, or the response came " +
       "from a different report. Check the report opens normally in the " +
@@ -74,7 +78,11 @@ function parseReportXmlContent(text, sourceLabel){
   if (!Array.prototype.some.call(details, function(el){ return el.hasAttribute("RECORD_ID"); })) {
     throw new Error(where + " has an unexpected column layout: RECORD_ID is missing. Download the active workflow report and try again.");
   }
-  return ingestDetailsElements(details);
+  var snapshot = ingestDetailsElements(details);
+  // Read straight from the database (serve_dashboard.py ACTIVE_WORKFLOW_SOURCE):
+  // the badge and support details say so, as for Site Plan.
+  snapshot.via = root.getAttribute("DashboardSource") || "";
+  return snapshot;
 }
 
 // Network coordination lives in 57-reports.js; each source settles independently.

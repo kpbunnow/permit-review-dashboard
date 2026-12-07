@@ -117,13 +117,16 @@ class QueryTests(unittest.TestCase):
         with mock.patch.object(sd.subprocess, "run", side_effect=fake_run):
             self.assertEqual(sd._run_powershell_sql(), b"<Report/>")
         env = captured["env"]
-        self.assertEqual(base64.b64decode(env["LAND_USE_SQL_B64"]).decode("utf-8"), sd.LAND_USE_SQL)
-        conn = env["LAND_USE_SQL_CONNECTION"]
+        self.assertEqual(base64.b64decode(env["REPORT_SQL_B64"]).decode("utf-8"), sd.LAND_USE_SQL)
+        conn = env["REPORT_SQL_CONNECTION"]
         self.assertIn("Data Source=%s;" % sd.LAND_USE_SQL_SERVER, conn)
         self.assertIn("Initial Catalog=%s;" % sd.LAND_USE_SQL_DATABASE, conn)
         self.assertIn("Integrated Security=SSPI", conn)
         self.assertNotIn("Password", conn)
-        self.assertNotIn("LAND_USE_SQL_SELFTEST", env)
+        self.assertNotIn("REPORT_SQL_SELFTEST", env)
+        # The Land Use report's own XML shape: Det_ names, NULL kept as "".
+        self.assertEqual((env["REPORT_XML_TABLIX"], env["REPORT_XML_PREFIX"], env["REPORT_XML_OMIT_NULL"]),
+                         ("TaskTablix", "Det_", "0"))
         # No console window on the desktop app (rule 10).
         self.assertEqual(captured["creationflags"], sd._NO_WINDOW)
         self.assertEqual(captured["cmd"][-1], sd._PS_SQL_SCRIPT)
