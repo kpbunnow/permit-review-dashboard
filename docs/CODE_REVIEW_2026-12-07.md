@@ -21,7 +21,7 @@ original migration review, not the current completion checklist.
 | # | Severity | Where | Finding | Status |
 |---|---|---|---|---|
 | 1 | **High** | `install_dashboard.py` `install()` | The installer copied the release's whole `launcher_settings.ini` into the computer's `settings.ini`, freezing that release's defaults | Fixed in 5.64 |
-| 2 | Medium | `serve_dashboard.py` `_from_source` | `auto` used an empty database answer instead of falling back | Reopened: actual empty serializer shape bypasses the v5.64 check; roadmap A1 |
+| 2 | Medium | `serve_dashboard.py` `_from_source` | `auto` used an empty database answer instead of falling back | Reopened in 5.64; fixed in 5.65 (roadmap A1) |
 | 3 | Low | `launch_app.py` `apply_data_sources` | `PERMIT_DASH_*_SOURCE` was overridden by `settings.ini` in the desktop app | Fixed in 5.64 |
 | 4 | Low | `serve_dashboard.py` `_SQL_REPORTS` | A refused Historic read said "the AccelaReporting database"; it reads live Accela data | Fixed in 5.64 |
 | 5 | Low | `tools/browser_smoke.cjs` | The stalled-Historic scenario shortened the wrong timeout after Historic got its own | Fixed in 5.63 (found by CI) |

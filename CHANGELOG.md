@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.65
+
+- Roadmap A1: on `auto`, an empty database answer for Building Code Review now really falls back to the report server. The 5.64 check looked for the text `<Details`, which the database's empty answer also contains (its `<Details_Collection>` wrapper), so an empty Building Code, Zoning and Sign list could still show with a "database" badge. The server now counts the actual rows. It also falls back, once, when the database answer is not readable XML or its rows lack the record-number column the page needs (Historic too). An empty Historic queue is still accepted, and `database` still means the database only.
+
 ## 5.64
 
 - Direct-SQL migration Phase 4: Building Code Review and the Historic view now read straight from the database by default (`auto`), and fall back to the report server by themselves if the database cannot be read (for example, an account without access). Each report's badge says "database" when it was used. A computer can go back to the report server with `active_workflow_source = report` / `historic_source = report` in its `settings.ini`.

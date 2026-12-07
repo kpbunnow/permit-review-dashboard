@@ -84,19 +84,63 @@ class SourceTests(unittest.TestCase):
                  self.assertLogs("permit_dashboard", "WARNING"):
                 self.assertEqual(sd.fetch_active_workflow_upstream(), b"<report/>")
 
+    # The exact shape report_scripts.PS_SQL_SCRIPT writes for zero rows: the
+    # Details_Collection wrapper is always there (independent review
+    # 2026-12-07, finding 1). The earlier test used <Tablix1/> and missed it.
+    EMPTY = (b'<?xml version="1.0" encoding="utf-8"?>'
+             b'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow" '
+             b'DashboardSource="database"><Tablix1><Details_Collection /></Tablix1></Report>')
+    ONE_ROW = (b'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow" '
+               b'DashboardSource="database"><Tablix1><Details_Collection>'
+               b'<Details RECORD_ID="BLD-2026-00001" ADDR_LINE="1 EXAMPLE ST" />'
+               b'</Details_Collection></Tablix1></Report>')
+
+    def test_the_empty_serializer_shape_is_counted_as_no_rows(self):
+        self.assertIn(b"<Details", self.EMPTY)  # why the old substring test passed it
+        self.assertEqual(sd._report_rows(self.EMPTY), (0, set()))
+        self.assertEqual(sd._report_rows(self.ONE_ROW)[0], 1)
+        self.assertIsNone(sd._report_rows(b"<Report><Details"))
+        # The serializer's own text still writes the wrapper this test models.
+        import report_scripts
+        self.assertIn('WriteStartElement("Details_Collection", $ns)', report_scripts.PS_SQL_SCRIPT)
+
     def test_auto_treats_an_empty_database_answer_as_a_failure(self):
         self.use("auto")
-        empty = b'<Report xmlns="Permit_Active_Workflow" DashboardSource="database"><Tablix1/></Report>'
-        with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
-             mock.patch.object(sd, "_run_powershell_active_sql", return_value=empty), \
-             self.assertLogs("permit_dashboard", "WARNING") as logs:
-            self.assertEqual(sd.fetch_active_workflow_upstream(), b"<report/>")
-        fetch.assert_called_once_with()
-        self.assertIn("no rows", logs.output[0])
+        for empty in (self.EMPTY,
+                      b'<Report xmlns="Permit_Active_Workflow" DashboardSource="database"><Tablix1/></Report>'):
+            with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
+                 mock.patch.object(sd, "_run_powershell_active_sql", return_value=empty), \
+                 self.assertLogs("permit_dashboard", "WARNING") as logs:
+                self.assertEqual(sd.fetch_active_workflow_upstream(), b"<report/>")
+            fetch.assert_called_once_with()
+            self.assertIn("no rows", logs.output[0])
         # "database" means the database only, even when it is empty.
         self.use("database")
-        with mock.patch.object(sd, "_run_powershell_active_sql", return_value=empty):
-            self.assertEqual(sd.fetch_active_workflow_upstream(), empty)
+        with mock.patch.object(sd, "_run_powershell_active_sql", return_value=self.EMPTY), \
+             mock.patch.object(sd, "_run_powershell_fetch") as fetch:
+            self.assertEqual(sd.fetch_active_workflow_upstream(), self.EMPTY)
+        fetch.assert_not_called()
+
+    def test_auto_uses_database_rows(self):
+        self.use("auto")
+        with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
+             mock.patch.object(sd, "_run_powershell_active_sql", return_value=self.ONE_ROW):
+            self.assertEqual(sd.fetch_active_workflow_upstream(), self.ONE_ROW)
+        fetch.assert_not_called()
+
+    def test_auto_falls_back_once_on_an_unusable_layout(self):
+        self.use("auto")
+        cases = ((b'<Report xmlns="Permit_Active_Workflow"><Details ADDR_LINE="x" /></Report>',
+                  "missing RECORD_ID"),
+                 (b'<Report><Details RECORD_ID="x"', "not readable XML"))
+        for bad, why in cases:
+            with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
+                 mock.patch.object(sd, "_run_powershell_active_sql", return_value=bad) as db, \
+                 self.assertLogs("permit_dashboard", "WARNING") as logs:
+                self.assertEqual(sd.fetch_active_workflow_upstream(), b"<report/>")
+            fetch.assert_called_once_with()
+            db.assert_called_once_with()
+            self.assertIn(why, logs.output[0])
 
     def test_a_typo_changes_nothing(self):
         self.use("database")
