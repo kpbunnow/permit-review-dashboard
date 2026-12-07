@@ -55,6 +55,14 @@ one fails (set the key to `report` in `launcher_settings.ini` and publish):
    the linked server, or a published view for it (which would replace
    `HISTORIC_SQL` with a plain `SELECT`).
 
+### New views from direct database queries
+
+See `docs/DIRECT_SQL_VIEWS_ROADMAP.md`: groundwork (one table for database
+views, measuring each source's freshness), then queues from the workflow
+view (ready to issue, trade and agency reviews), turnaround metrics,
+inspections and code enforcement. The 2026-12-07 review of the migration
+is `docs/CODE_REVIEW_2026-12-07.md`.
+
 ## Next
 
 Nothing is scheduled. Everything planned on 2026-11-21 is done (table

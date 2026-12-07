@@ -154,9 +154,10 @@ def call_with_timeout(fn, seconds, default=None):
 # ---------------------------------------------------------------------------
 
 def read_settings(root, version_dir):
-    """update_source, window_size and active_workflow_source. Per-machine
-    settings.ini beats the default shipped in the release;
-    PERMIT_DASH_UPDATE_SOURCE beats both for the update folder."""
+    """update_source, window_size, active_workflow_source and historic_source.
+    Per-machine settings.ini beats the default shipped in the release;
+    PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
+    PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""
     parser = configparser.ConfigParser(interpolation=None)   # a "%" in a path is just a "%"
     parser.read([os.path.join(version_dir, DEFAULT_SETTINGS_NAME),
                  os.path.join(root, SETTINGS_NAME)], encoding="utf-8")
