@@ -8,6 +8,8 @@ against the report server or the database takes a new release.
   LAND_USE_SQL       the Land Use report's query (database fallback)
   PS_FETCH_SCRIPT    PowerShell that fetches a report as the signed-in user
   PS_SQL_SCRIPT      PowerShell that runs LAND_USE_SQL and writes report XML
+  DB_PROBES          read-only checks for --diagnose --database (one number each)
+  PS_DB_PROBE_SCRIPT PowerShell that runs DB_PROBES, prints name=number lines
   report_server_reason()  the report server's own explanation from an error page
 
 Standard library only. The PowerShell must stay ASCII-only Windows PowerShell
@@ -274,6 +276,91 @@ try {
 }
 """
 
+
+# Direct-SQL migration, Phase 1: can this Windows account read each data source
+# the dashboard may read directly, and how current is it? Each probe returns
+# ONE number and nothing else (no rows, no names), so `--diagnose --database`
+# can report it without carrying report data. All are SELECT-only and run
+# against LAND_USE_SQL_DATABASE (AccelaReporting) on LAND_USE_SQL_SERVER.
+#   db_active_workflow  rows in the view the Permit_Active_Workflow report reads
+#                       (the same view, so the same population; it is live)
+#   db_copy_age_hours   hours since the newest workflow change in the base
+#                       tables, which are a DAILY copy of Accela (December 2026:
+#                       a day behind). Measures the copy, not the view.
+#   db_site_plan        active tasks in the table LAND_USE_SQL reads
+#   db_historic_live    active Landmark / Local Historic Review tasks read live
+#                       through the ERDBPROD linked server, the route the
+#                       Historic query will take (EXEC ... AT runs it remotely;
+#                       OPENQUERY's 8,000-character limit does not apply).
+DB_PROBES = (
+    ("db_active_workflow",
+     "SELECT COUNT_BIG(*) FROM dbo.BI_PERMIT_ACTIVE_WORKFLOW"),
+    ("db_copy_age_hours",
+     "SELECT DATEDIFF(hour, MAX(REC_DATE), GETDATE()) FROM dbo.GPROCESS "
+     "WHERE SERV_PROV_CODE = 'MADISON'"),
+    ("db_site_plan",
+     "SELECT COUNT_BIG(*) FROM dbo.PL_LAND_WORKFLOW WHERE TASK_IS_ACTIVE = 'Y'"),
+    ("db_historic_live",
+     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.GPROCESS WHERE SERV_PROV_CODE = ''MADISON'' "
+     "AND SD_PRO_DES IN (''Landmark Review'', ''Local Historic Review'') "
+     "AND SD_CHK_LV1 = ''Y''') AT ERDBPROD"),
+)
+
+
+# Runs each DB_PROBES query (DB_PROBE_<n>_NAME / DB_PROBE_<n>_SQL_B64) on one
+# Windows-sign-in connection and prints one line per probe: "name=<number>",
+# or "name=!<code>" when it failed (403 access refused, 404 linked server or
+# object missing, 504 timeout, 0 server not reached, 500 anything else). The
+# error text itself is never printed: support output must not carry server
+# names or messages. A failed connection marks every probe with its code.
+# DB_PROBE_SELFTEST answers fixed numbers without connecting, for Windows CI.
+PS_DB_PROBE_SCRIPT = r"""
+$ErrorActionPreference = "Stop"
+function Get-ProbeCode($err) {
+    $e = $err
+    while ($e -and -not ($e -is [System.Data.SqlClient.SqlException]) -and $e.InnerException) { $e = $e.InnerException }
+    if (-not ($e -is [System.Data.SqlClient.SqlException])) { return 500 }
+    $n = $e.Number
+    if ($n -eq 18456 -or $n -eq 18452 -or $n -eq 229 -or $n -eq 230 -or $n -eq 4060 -or $n -eq 916 -or $n -eq 7416 -or $n -eq 15274) { return 403 }
+    if ($n -eq 7202 -or $n -eq 208 -or $n -eq 7314) { return 404 }
+    if ($n -eq -2) { return 504 }
+    if ($n -eq 53 -or $n -eq -1 -or $n -eq 2 -or $n -eq 10054 -or $n -eq 10060 -or $n -eq 10061 -or $n -eq 11001) { return 0 }
+    return 500
+}
+$count = [int]$env:DB_PROBE_COUNT
+$conn = $null
+try {
+    if ($env:DB_PROBE_SELFTEST -ne "1") {
+        $conn = New-Object System.Data.SqlClient.SqlConnection $env:DB_PROBE_CONNECTION
+        $conn.Open()
+    }
+    for ($i = 1; $i -le $count; $i++) {
+        $name = [Environment]::GetEnvironmentVariable("DB_PROBE_" + $i + "_NAME")
+        try {
+            if ($env:DB_PROBE_SELFTEST -eq "1") {
+                $value = $i * 10
+            } else {
+                $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String([Environment]::GetEnvironmentVariable("DB_PROBE_" + $i + "_SQL_B64")))
+                $cmd = $conn.CreateCommand()
+                $cmd.CommandText = $sql
+                $cmd.CommandTimeout = [int]$env:DB_PROBE_TIMEOUT_SEC
+                $value = $cmd.ExecuteScalar()
+            }
+            if ($value -eq $null -or $value -is [System.DBNull]) { [Console]::Out.Write($name + "=!500`n") }
+            else { [Console]::Out.Write($name + "=" + [System.Convert]::ToInt64($value) + "`n") }
+        } catch {
+            [Console]::Out.Write($name + "=!" + (Get-ProbeCode $_.Exception) + "`n")
+        }
+    }
+} catch {
+    $code = Get-ProbeCode $_.Exception
+    for ($i = 1; $i -le $count; $i++) {
+        [Console]::Out.Write([Environment]::GetEnvironmentVariable("DB_PROBE_" + $i + "_NAME") + "=!" + $code + "`n")
+    }
+} finally {
+    if ($conn) { $conn.Close() }
+}
+"""
 
 # Report-server error pages: what to keep. SSRS lists the error and its causes
 # as "<li>Text. (rsSomeCode)</li>" items, outermost first, with links ("Get

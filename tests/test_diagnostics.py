@@ -111,7 +111,7 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(by_name['local_version']['status'], 'fail')
 
     def test_invalid_cli_combinations_do_not_start_server(self):
-        for flags in (['--skip-ssrs'], ['--diagnostics-output', 'unused.json'],
+        for flags in (['--skip-ssrs'], ['--diagnostics-output', 'unused.json'], ['--database'],
                       ['--diagnose', '--service'], ['--diagnose', '--print-port']):
             with mock.patch.object(sys, 'argv', ['serve_dashboard.py'] + flags), \
                     mock.patch.object(sd, 'ThreadingHTTPServer') as server, \
@@ -137,7 +137,7 @@ class DiagnosticTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as result:
                 sd.main()
             self.assertEqual(result.exception.code, 2)
-            diagnose.assert_called_once_with(True, None)
+            diagnose.assert_called_once_with(True, None, False)
             logging.assert_not_called()
             server.assert_not_called()
             browser.assert_not_called()
@@ -277,3 +277,117 @@ class LandUseDiagnosticTests(unittest.TestCase):
         self.assertEqual(status, "fail")
         self.assertIn("not found", message)
         self.assertNotIn("https://", message)
+
+
+class DatabaseDiagnosticTests(unittest.TestCase):
+    """--diagnose --database (5.61): direct-SQL access, numbers only."""
+
+    ANSWERS = {"db_active_workflow": 1234, "db_copy_age_hours": 20,
+               "db_site_plan": 56, "db_historic_live": 7}
+
+    def windows(self, stack):
+        stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
+        stack.enter_context(mock.patch.object(sd.sys, "version_info", (3, 14, 0)))
+        stack.enter_context(mock.patch.object(sd.os.path, "isfile", return_value=True))
+        stack.enter_context(mock.patch.object(sd, "_diagnostic_powershell", return_value=True))
+        stack.enter_context(mock.patch.object(sd, "_diagnostic_local_probe", return_value=True))
+        stack.enter_context(mock.patch.object(sd, "_run_powershell_fetch",
+                                              return_value=b'<Report xmlns="Permit_Active_Workflow"/>'))
+        stack.enter_context(mock.patch.object(sd, "_diagnostic_historic", return_value=("pass", "ok")))
+        stack.enter_context(mock.patch.object(sd, "_diagnostic_land_use", return_value=("pass", "ok")))
+
+    def test_off_by_default_and_never_runs_the_probes(self):
+        with contextlib.ExitStack() as stack:
+            self.windows(stack)
+            probes = stack.enter_context(mock.patch.object(sd, "_run_powershell_db_probes"))
+            report = sd.collect_diagnostics()
+        probes.assert_not_called()
+        self.assertEqual(len(report["checks"]), 9)
+
+    def test_each_probe_is_its_own_check_with_counts_only(self):
+        with contextlib.ExitStack() as stack:
+            self.windows(stack)
+            stack.enter_context(mock.patch.object(sd, "_run_powershell_db_probes", return_value=self.ANSWERS))
+            report = sd.collect_diagnostics(database=True)
+        by_name = {c["check"]: c for c in report["checks"]}
+        self.assertEqual([c["check"] for c in report["checks"][-4:]], [n for n, _ in sd.DB_PROBES])
+        self.assertTrue(all(by_name[n]["status"] == "pass" for n, _ in sd.DB_PROBES))
+        self.assertEqual(report["result"], "pass")
+        self.assertIn("1234 rows", by_name["db_active_workflow"]["message"])
+        self.assertIn("about 20 hours ago", by_name["db_copy_age_hours"]["message"])
+        text = json.dumps(report)
+        for leak in (sd.LAND_USE_SQL_SERVER, sd.LAND_USE_SQL_DATABASE, "ERDBPROD", "GPROCESS",
+                     "BI_PERMIT", "PL_LAND"):
+            self.assertNotIn(leak, text)
+
+    def test_skip_ssrs_also_skips_the_database(self):
+        with contextlib.ExitStack() as stack:
+            self.windows(stack)
+            probes = stack.enter_context(mock.patch.object(sd, "_run_powershell_db_probes"))
+            report = sd.collect_diagnostics(skip_ssrs=True, database=True)
+        probes.assert_not_called()
+        self.assertEqual({c["status"] for c in report["checks"][-4:]}, {"skipped"})
+        self.assertEqual(report["result"], "incomplete")
+
+    def test_failures_say_what_to_do_per_source(self):
+        answers = dict(self.ANSWERS, db_historic_live="!404", db_active_workflow="!403",
+                       db_site_plan="!504")
+        with contextlib.ExitStack() as stack:
+            self.windows(stack)
+            stack.enter_context(mock.patch.object(sd, "_run_powershell_db_probes", return_value=answers))
+            report = sd.collect_diagnostics(database=True)
+        by_name = {c["check"]: c for c in report["checks"]}
+        self.assertEqual(report["result"], "fail")
+        self.assertEqual(by_name["db_copy_age_hours"]["status"], "pass")
+        self.assertIn("read access", by_name["db_active_workflow"]["message"])
+        self.assertIn("database administrator", by_name["db_historic_live"]["message"])
+        self.assertIn("did not answer", by_name["db_site_plan"]["message"])
+
+    def test_a_stale_copy_fails_but_a_long_weekend_does_not(self):
+        self.assertEqual(sd._db_probe_success("db_copy_age_hours", 90)[0], "pass")
+        self.assertEqual(sd._db_probe_success("db_copy_age_hours", -3), ("pass", sd._db_probe_success("db_copy_age_hours", 0)[1]))
+        status, message = sd._db_probe_success("db_copy_age_hours", 200)
+        self.assertEqual(status, "fail")
+        self.assertIn("200 hours", message)
+        self.assertEqual(sd._db_probe_success("db_active_workflow", 0)[0], "fail")
+        self.assertEqual(sd._db_probe_success("db_historic_live", 0)[0], "pass")
+
+    def test_powershell_trouble_fails_every_probe_without_detail(self):
+        for error in (sd.SSRSError(500, "powershell.exe C:\\Users\\someone"), OSError("secret")):
+            with mock.patch.object(sd, "_run_powershell_db_probes", side_effect=error):
+                results = sd._diagnostic_database()
+            self.assertEqual([r[1] for r in results], ["fail"] * len(sd.DB_PROBES))
+            for _name, _status, message in results:
+                self.assertNotIn("someone", message)
+                self.assertNotIn("secret", message)
+
+    def test_the_runner_passes_fixed_probes_and_keeps_only_numbers(self):
+        out = ("db_active_workflow=1234\r\ndb_copy_age_hours=20\ndb_site_plan=!403\n"
+               "db_historic_live=Login failed for user CITY\\someone\nnoise\n").encode("ascii")
+        completed = subprocess.CompletedProcess([], 0, stdout=out, stderr=b"detail")
+        with mock.patch.object(sd.subprocess, "run", return_value=completed) as run:
+            answers = sd._run_powershell_db_probes()
+        self.assertEqual(answers, {"db_active_workflow": 1234, "db_copy_age_hours": 20,
+                                   "db_site_plan": "!403"})
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env["DB_PROBE_COUNT"], str(len(sd.DB_PROBES)))
+        self.assertIn("Integrated Security=SSPI", env["DB_PROBE_CONNECTION"])
+        self.assertNotIn("Password", env["DB_PROBE_CONNECTION"])
+        self.assertNotIn("DB_PROBE_SELFTEST", env)
+        self.assertEqual(run.call_args.kwargs["creationflags"], sd._NO_WINDOW)
+
+    def test_the_probes_are_single_read_only_statements(self):
+        for name, sql in sd.DB_PROBES:
+            self.assertRegex(name, r"^db_[a-z_]+$")
+            self.assertRegex(sql, r"^(SELECT |EXEC \('SELECT )")
+            self.assertNotIn(";", sql)
+            for word in ("INSERT", "UPDATE", "DELETE", "MERGE", "DROP", "ALTER", "CREATE", "TRUNCATE", "GRANT"):
+                self.assertNotRegex(sql.upper(), r"\b%s\b" % word)
+
+
+@unittest.skipUnless(sys.platform == "win32" and __import__("shutil").which("powershell.exe"),
+                     "runs the real PowerShell script, Windows only")
+class RealDatabaseProbeScriptTests(unittest.TestCase):
+    def test_selftest_prints_one_number_per_probe(self):
+        answers = sd._run_powershell_db_probes(selftest=True)
+        self.assertEqual(answers, {name: 10 * i for i, (name, _sql) in enumerate(sd.DB_PROBES, 1)})

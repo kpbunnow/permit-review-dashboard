@@ -60,7 +60,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.60"
+VERSION = "5.61"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -501,6 +501,118 @@ def _run_powershell_sql(selftest=False):
     raise SSRSError(500, "Unexpected PowerShell output from the Site Plan query.\n\n"
                          "stdout (first 400 chars):\n%s\n\nstderr:\n%s"
                     % (stdout[:400], stderr or "(empty)"))
+
+# ----------------------------------------------------------------------------
+# Direct database access check (--diagnose --database; migration Phase 1)
+# ----------------------------------------------------------------------------
+
+# The read-only probes and the PowerShell that runs them: see report_scripts.py.
+DB_PROBES = report_scripts.DB_PROBES
+_PS_DB_PROBE_SCRIPT = report_scripts.PS_DB_PROBE_SCRIPT
+# Seconds each probe may run. Counting the active workflow view takes as long
+# as the view itself; the live Historic probe goes to the Accela-hosted
+# database and back.
+DB_PROBE_TIMEOUT = 60
+# The base tables are a daily copy. A weekend plus a Monday holiday leaves the
+# newest workflow change about 3.5 days old on a Tuesday morning, so only an
+# age beyond that means the copy has stopped.
+DB_COPY_MAX_AGE_HOURS = 96
+_DB_PROBE_LINE = re.compile(r"^(db_[a-z_]{1,40})=(-?[0-9]{1,12}|![0-9]{1,3})$")
+
+
+def _run_powershell_db_probes(selftest=False):
+    """Run DB_PROBES with the user's Windows sign-in on the Site Plan database
+    server. Returns {name: int} for answers and {name: "!code"} for failures;
+    raises SSRSError when PowerShell itself could not run. Only numbers and
+    codes cross back: never rows, names or error text."""
+    env = os.environ.copy()
+    env["DB_PROBE_CONNECTION"] = _land_use_connection_string()
+    env["DB_PROBE_TIMEOUT_SEC"] = str(DB_PROBE_TIMEOUT)
+    env["DB_PROBE_COUNT"] = str(len(DB_PROBES))
+    for i, (name, sql) in enumerate(DB_PROBES, 1):
+        env["DB_PROBE_%d_NAME" % i] = name
+        env["DB_PROBE_%d_SQL_B64" % i] = base64.b64encode(sql.encode("utf-8")).decode("ascii")
+    if selftest:
+        env["DB_PROBE_SELFTEST"] = "1"
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive",
+             "-ExecutionPolicy", "Bypass", "-Command", _PS_DB_PROBE_SCRIPT],
+            capture_output=True,
+            timeout=DB_PROBE_TIMEOUT * len(DB_PROBES) + 30,
+            env=env,
+            creationflags=_NO_WINDOW,
+        )
+    except FileNotFoundError:
+        raise SSRSError(500, "powershell.exe was not found.")
+    except subprocess.TimeoutExpired:
+        raise SSRSError(504, "The database checks did not finish in time.")
+    answers = {}
+    for line in result.stdout.decode("ascii", errors="replace").splitlines():
+        match = _DB_PROBE_LINE.match(line.strip())
+        if match:
+            value = match.group(2)
+            answers[match.group(1)] = value if value.startswith("!") else int(value)
+    return answers
+
+
+# What each probe is called in support output, and what passing means.
+_DB_PROBE_LABELS = {
+    "db_active_workflow": "the active workflow view",
+    "db_copy_age_hours": "the daily copy of Accela",
+    "db_site_plan": "the Site Plan tables",
+    "db_historic_live": "live Accela data for Historic",
+}
+
+
+def _db_probe_failure(name, code):
+    label = _DB_PROBE_LABELS[name]
+    if code == "!403":
+        return "This Windows account cannot read %s. Ask the database administrator for read access." % label
+    if code == "!404":
+        if name == "db_historic_live":
+            return ("Live Accela data could not be reached through the reporting database. "
+                    "Ask the database administrator whether the dashboard may use that connection.")
+        return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % label.capitalize()
+    if code == "!504":
+        return "%s did not answer within %d seconds. Try again later." % (label.capitalize(), DB_PROBE_TIMEOUT)
+    if code == "!0":
+        return "The reporting database could not be reached. Check the city network or VPN and try again."
+    return "%s could not be read. Ask the dashboard maintainer for help." % label.capitalize()
+
+
+def _db_probe_success(name, value):
+    if name == "db_copy_age_hours":
+        hours = max(value, 0)
+        if hours > DB_COPY_MAX_AGE_HOURS:
+            return "fail", ("The daily copy of Accela looks %d hours old. Ask the database administrator "
+                            "whether the nightly copy is still running." % hours)
+        return "pass", "The daily copy of Accela was last updated about %d hours ago." % hours
+    if name == "db_active_workflow" and value <= 0:
+        return "fail", ("The active workflow view returned no rows. Ask the dashboard maintainer "
+                        "to compare it with the report.")
+    counted = {"db_active_workflow": "%d rows", "db_site_plan": "%d active tasks",
+               "db_historic_live": "%d active review tasks"}[name] % value
+    return "pass", "%s can be read (%s)." % (_DB_PROBE_LABELS[name].capitalize(), counted)
+
+
+def _diagnostic_database():
+    """One check per DB_PROBES entry: [(check, status, message)]."""
+    try:
+        answers = _run_powershell_db_probes()
+    except Exception:  # PowerShell/OS details must not enter support output
+        answers = {}
+    results = []
+    for name, _sql in DB_PROBES:
+        value = answers.get(name)
+        if value is None:
+            status, message = "fail", "The database check could not complete. Ask the dashboard maintainer for help."
+        elif isinstance(value, str):
+            status, message = "fail", _db_probe_failure(name, value)
+        else:
+            status, message = _db_probe_success(name, value)
+        results.append((name, status, message))
+    return results
 
 
 def _report_not_published(exc):
@@ -977,12 +1089,13 @@ def _diagnostic_land_use():
                               "Site Plan report")
 
 
-def collect_diagnostics(skip_ssrs=False):
+def collect_diagnostics(skip_ssrs=False, database=False):
     """Build an allowlisted report without env, paths, bodies or raw errors.
 
     Runs before server logging/browser startup. Only loopback health/version
-    and, on Windows, the configured SSRS fetch are probed. Nothing is uploaded
-    or cached; upstream bytes are used in memory only.
+    and, on Windows, the configured SSRS fetch are probed (with database=True,
+    also the read-only DB_PROBES). Nothing is uploaded or cached; upstream
+    bytes are used in memory only.
     """
     checks = []
 
@@ -1019,6 +1132,14 @@ def collect_diagnostics(skip_ssrs=False):
         else:
             status, message = probe()
         checks.append({"check": name, "status": status, "message": message})
+    if database:
+        if skip_ssrs or not windows or not powershell:
+            for name, _sql in DB_PROBES:
+                checks.append({"check": name, "status": "skipped",
+                               "message": "The database was not checked, for the same reason."})
+        else:
+            for name, status, message in _diagnostic_database():
+                checks.append({"check": name, "status": status, "message": message})
     statuses = {item["status"] for item in checks}
     result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
     return {"schema_version": 1, "dashboard_version": VERSION,
@@ -1026,8 +1147,8 @@ def collect_diagnostics(skip_ssrs=False):
             "result": result, "checks": checks}
 
 
-def run_diagnostics(skip_ssrs=False, output=None):
-    report = collect_diagnostics(skip_ssrs=skip_ssrs)
+def run_diagnostics(skip_ssrs=False, output=None, database=False):
+    report = collect_diagnostics(skip_ssrs=skip_ssrs, database=database)
     text = json.dumps(report, indent=2, ensure_ascii=True) + "\n"
     print(text, end="")
     if output:
@@ -1068,6 +1189,10 @@ def _argument_parser():
                         help="Print privacy-safe Windows/local-server/SSRS diagnostics and exit. Authenticated checks may include sequential SSRS and Site Plan SQL timeouts (up to %s seconds for Site Plan)." % LAND_USE_FETCH_BUDGET_SECONDS)
     parser.add_argument("--skip-ssrs", action="store_true",
                         help="With --diagnose, skip the authenticated report check.")
+    parser.add_argument("--database", action="store_true",
+                        help="With --diagnose, also check read access to the databases the dashboard may "
+                             "read directly, and how current the daily copy is (up to %d seconds)."
+                             % (DB_PROBE_TIMEOUT * len(DB_PROBES) + 30))
     parser.add_argument("--diagnostics-output", metavar="NEW_FILE",
                         help="With --diagnose, also save to a new file (never overwrite).")
     return parser
@@ -1130,12 +1255,12 @@ def _open_browser_soon():
 def main():
     parser = _argument_parser()
     args = parser.parse_args()
-    if (args.skip_ssrs or args.diagnostics_output) and not args.diagnose:
-        parser.error("--skip-ssrs and --diagnostics-output require --diagnose")
+    if (args.skip_ssrs or args.diagnostics_output or args.database) and not args.diagnose:
+        parser.error("--skip-ssrs, --database and --diagnostics-output require --diagnose")
     if args.diagnose:
         if args.service or args.no_browser or args.print_port:
             parser.error("--diagnose cannot be combined with server-start or --print-port options")
-        sys.exit(run_diagnostics(args.skip_ssrs, args.diagnostics_output))
+        sys.exit(run_diagnostics(args.skip_ssrs, args.diagnostics_output, args.database))
 
     if args.print_port:
         print(PORT)
