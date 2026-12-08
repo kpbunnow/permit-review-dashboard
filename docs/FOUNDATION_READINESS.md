@@ -5,7 +5,8 @@ repeat the proof, and what is still unknown. Companion to
 [FOUNDATION_PLAN.md](FOUNDATION_PLAN.md) (the plan) and
 [ROADMAP.md](ROADMAP.md) (R1–R10 corrections).
 
-Updated 2026-12-08 through v5.93 and [the next-actions review](CODE_REVIEW_2026-12-08_ACTIONS.md).
+Updated 2026-12-08 through v5.94: staff acceptance of 5.93 passed and the
+foundation readiness gate is **closed** (see [Readiness gate](#readiness-gate-closed-2026-12-08)).
 Current item status is authoritative only in [ROADMAP](ROADMAP.md#authoritative-status-register).
 **No deferred view is implemented or
 enabled**: no-review issuance, issued permits needing inspection, inspection
@@ -21,11 +22,11 @@ business rule; **enabled** = shipped to staff as a feature.
 
 | Capability | Contract | Schema | Access | Rules | Enabled |
 |---|---|---|---|---|---|
-| Active Plan/Zoning/Sign review lists | current software tested | mapped | A6 pending for SQL migration | existing rules; parity pending | yes |
-| Historic, Site Plan review lists | current software tested | mapped | A6 pending | Site Plan status rules provisional | yes |
-| Live task list (current assignment, Other reviews trial) | yes (R2/R3/R7/R8/R10) | yes | A6 pending | trial | yes (trial) |
-| Issuance (trial): ready = stage + $0 + all fees invoiced + no holds | yes (R1, F4 rule `issuance`) | yes | A6 pending | trial, to confirm | yes (trial) |
-| Review history metrics (D1) | yes (R5/R6) | yes | A6 pending | definitions proposed | yes (trial) |
+| Active Plan/Zoning/Sign review lists | current software tested | mapped | accepted (A6, 5.93) | accepted | yes |
+| Historic, Site Plan review lists | current software tested | mapped | accepted (A6, 5.93) | accepted (Site Plan 30-day window kept) | yes |
+| Live task list (current assignment, Other reviews) | yes (R2/R3/R7/R8/R10) | yes | accepted (A6, 5.93) | accepted | yes (5.94) |
+| Issuance: ready = stage + $0 + all fees invoiced + no holds | yes (R1, F4 rule `issuance`) | yes | accepted (A6, 5.93) | accepted | yes (5.94) |
+| Review history metrics (D1) | yes (R5/R6), bounded (F7) | yes | accepted (A6, 5.93) | definitions accepted | yes (5.94) |
 | Record without a review (identity, membership, lifecycle facts) | production aliases, whole-key provenance/conflict guards and owned evidence (v5.88); future key-first/cross-agency path conditional | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
@@ -159,8 +160,9 @@ not a claim that registering a selector alone completes the current pipeline.
   incomplete-instance exclusions remain. Actual scope/volumes, Windows process
   working sets and city-PC performance remain SA10/SA14/SA15. Ordinary lists/
   search/counts/print remain full scope.
-- **F8/A6:** documentation/tests establish only stated software scope. All
-  ordinary city-PC and DBA acceptance remains pending. Future source schema,
+- **F8/A6:** documentation/tests establish only stated software scope. City-PC
+  and DBA acceptance of 5.93 passed (2026-12-08), except that SQL transport
+  encryption was not confirmed (ROADMAP X1). Future source schema,
   access, watermarks and policy remain unknown; no agency-wide store is added.
 
 Corrections/development: [#99](https://github.com/kpbunnow/permit-review-dashboard/pull/99),
@@ -207,3 +209,23 @@ The test fixture simulates rollback; city-PC installation/rollback remains SA03.
 - Issued permits: which status or date marks issuance, and whether closed or
   withdrawn records stay readable.
 - Freshness: for each, live database or a daily copy.
+
+## Readiness gate (closed 2026-12-08)
+
+The foundation readiness gate in [FOUNDATION_PLAN](FOUNDATION_PLAN.md) is
+closed:
+
+- the software-foundation proof (F1–F7) passes in CI with synthetic data and
+  the test-only record-view profile;
+- the compatibility gate holds: existing view IDs, counts, links, layouts and
+  local tracking survive, and staff acceptance of 5.93 (A6, SA01–SA16) passed;
+- this record lists what is still unknown for each deferred view (the
+  capability matrix rows marked **deferred** and the DBA/staff questions above).
+
+Closing the gate does **not** start or enable any deferred view and does not
+show that their sources exist or may be read. Each one still begins with
+discovery when it is requested (ROADMAP, "Later, only on request"). Verified-key
+partitioning and cross-agency joins (F1/F5) were not needed: the current keys
+passed acceptance (SA07). A future source that brings a new key family must
+declare its own identity contract and migration.
+

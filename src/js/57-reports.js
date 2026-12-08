@@ -58,7 +58,7 @@ var REPORT_SOURCES = {
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "permits whose active task is Permit Issuance (trial); says nothing about permits without that task", complete: true,
+      scope: "permits whose active task is Permit Issuance; says nothing about permits without that task", complete: true,
       schema: 1, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },

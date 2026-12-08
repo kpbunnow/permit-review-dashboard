@@ -266,3 +266,24 @@ PR/release reference. The maintainer confirmed that real-workstation acceptance
 still needs to be completed. Use the itemized
 [staff acceptance checklist](STAFF_ACCEPTANCE_V5_75.md), SA01–SA16, for roles,
 numbered steps, expected results and a copyable Pass/Fail/Blocked record.
+
+## v5.93 staff acceptance (A6, SA01–SA16): accepted
+
+Recorded 2026-12-08 (America/Chicago). The maintainer reported that user
+testing of release 5.93 against the [staff acceptance checklist](STAFF_ACCEPTANCE_V5_75.md)
+was **accepted**. The detailed per-check records (tester, accounts, records
+compared) stay with the maintainer and are not committed, because they
+contain staff identifiers and real permit data.
+
+Decisions taken on that result:
+
+- The Issuance, Other reviews and Review history trials were promoted to
+  normal features in 5.94. Their rules and definitions are unchanged from
+  the tested release.
+- SA15 did **not** confirm the SQL server certificate, so the connection does
+  not request transport encryption. That stays open as roadmap item X1.
+- No other code change was required by the testing.
+
+A later release that changes a source query, a readiness rule or the history
+definitions needs its own acceptance record before it is distributed.
+

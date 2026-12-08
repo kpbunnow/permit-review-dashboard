@@ -11,7 +11,7 @@
 // has hard bounds (CONFIG.HISTORY.MAX_TASKS / MAX_STATUSES) and marks the rows
 // when one is reached; historyScope says what the rows cover.
 //
-// The definitions (proposed December 2026, a trial until staff confirm them;
+// The definitions (proposed December 2026, accepted in staff testing in 5.94;
 // the panel prints them so nobody has to guess what a number means):
 //   Decision: a status change to Approved, Approved with Conditions,
 //     Additional Info Required or Denied (CONFIG.HISTORY.DECISIONS). The same
@@ -292,7 +292,7 @@ function historyHtml(m){
   var bits = [];
   bits.push('<p class="m-sub">' + esc(taskName) + ' tasks, ' +
     esc(fmtDate(m.windowStart)) + ' to ' + esc(fmtDate(m.windowEnd)) +
-    ' (business days). Trial definitions: confirm with your supervisor before relying on them.</p>');
+    ' (business days). Definitions agreed in staff testing (December 2026); see How these are counted.</p>');
   // Roadmap F7 (5.87): a bounded payload is never shown as the full period.
   if (m.bounded) {
     bits.push('<p class="m-sub m-hist-bound">More review history exists than the dashboard loads at once (' +
