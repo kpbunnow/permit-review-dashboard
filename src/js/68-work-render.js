@@ -21,7 +21,7 @@ function workTeamHtml(tasks){
           '><th scope="row">' +
           esc(t.label) +
           "</th><td>" +
-          esc(t.rev || "Not assigned / not reported") +
+          esc(workPersonText(t, "Not assigned / not reported")) +
           (WORK.person && t.rev === WORK.person ? " (you)" : "") +
           "</td><td>" +
           esc(t.status || "Not reported") +
@@ -269,6 +269,9 @@ function renderWorkPersonPicker(){
   (STATE.permits || []).forEach(function(p){
     workTasks(p).forEach(function(t){
       if (t.rev) names.add(t.rev);
+      // When Accela does not report a current assignee, the last person to
+      // act on the task can still pick their own name.
+      else if (t.lastActor) names.add(t.lastActor);
     });
   });
   if (selected) names.add(selected);

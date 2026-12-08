@@ -40,9 +40,16 @@ function reviewTasks(p, track){
     if (p.ready && def.readyOverride) tr = [CAT_READY, null];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
+    // Roadmap A3: `rev` is the current assignee when the live task list
+    // reports one (assignment "known"), else the last person who acted,
+    // marked "unknown" so the work panel never treats them as the owner.
+    var asg = taskAssignment(p, spec.id, prefix);
+    var inactive = taskCategory(status, track)[0] === null;
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
-      rev: taskCategory(status, track)[0] === null ? "" : clean(p[prefix + "_reviewer"]), status: status, date: date,
+      rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
+      assignment: asg.known ? "known" : "unknown", actionBy: inactive ? "" : asg.actionBy,
+      assignedDate: asg.date, dept: asg.dept,
       days: taskAge(status, date, p.intake_date) });
   });
   return out;
@@ -109,6 +116,13 @@ function trackPresent(p, track){
   return (def.tasks || []).some(function(t){ return p[t.present]; });
 }
 
+// The word before the person on a fixed review row (A3): "Assigned to" only
+// when the live task list says so; otherwise the report's last actor is
+// called exactly that. Nobody at all: "Assigned to: Not reported".
+function assignmentLabel(asg){
+  return asg.known || !asg.name ? "Assigned to" : "Last action by";
+}
+
 function renderReviewBlocks(p){
   return Object.keys(REVIEW_TRACKS).map(function(track){
     var def = REVIEW_TRACKS[track];
@@ -131,9 +145,12 @@ function renderReviewBlocks(p){
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
+      var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
-        reviewer: clean(p[prefix + "_reviewer"]), status: raw, dateText: date ? fmtDate(date) : "",
-        comments: clean(p[prefix + "_comments"]), cat: tr[0],
+        reviewer: asg.name, status: raw, dateText: date ? fmtDate(date) : "",
+        comments: clean(p[prefix + "_comments"]), cat: tr[0], dept: asg.dept,
+        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Waiting To Be Assigned" : "Not reported",
+        reviewerTitle: asg.known ? "" : "Current assignment not reported",
         variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id });
     }).join("");
   }).join("");

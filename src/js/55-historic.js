@@ -191,8 +191,8 @@ function histTrack(p){
 // The primary task's own fields (what the age and the reviewer filter use).
 function histPrimaryFields(p){
   var which = histPrimary(p);
-  if (which === "land") return { status: p.land_status, date: p.land_status_date, reviewer: p.land_reviewer };
-  if (which === "hld")  return { status: p.hist_status, date: p.hist_status_date, reviewer: p.hist_reviewer };
+  if (which === "land") return { status: p.land_status, date: p.land_status_date, reviewer: taskAssignment(p, "land", "land").name };
+  if (which === "hld")  return { status: p.hist_status, date: p.hist_status_date, reviewer: taskAssignment(p, "hld", "hist").name };
   return { status: "", date: null, reviewer: "" };
 }
 
@@ -210,18 +210,17 @@ function histTaskList(p, intakeDays){
     out.push({ v: variant, rev: clean(reviewer), cat: tr[0], sub: tr[1] || "",
                days: (days === null || days === undefined) ? null : days });
   };
-  if (p.has_land) add("land", landTrack(p), p.land_reviewer, p.land_status, p.land_status_date);
-  if (p.has_hld)  add("hld",  hldTrack(p),  p.hist_reviewer, p.hist_status, p.hist_status_date);
+  if (p.has_land) add("land", landTrack(p), taskAssignment(p, "land", "land").name, p.land_status, p.land_status_date);
+  if (p.has_hld)  add("hld",  hldTrack(p),  taskAssignment(p, "hld", "hist").name, p.hist_status, p.hist_status_date);
   return out;
 }
 
 // Every reviewer on an ACTIVE Historic task (either task), for the filter.
 function histReviewersFor(p){
   var out = [];
-  if (landTrack(p)[0] !== null && clean(p.land_reviewer)) out.push(clean(p.land_reviewer));
-  if (hldTrack(p)[0] !== null && clean(p.hist_reviewer) && out.indexOf(clean(p.hist_reviewer)) < 0) {
-    out.push(clean(p.hist_reviewer));
-  }
+  var land = taskAssignment(p, "land", "land").name, hld = taskAssignment(p, "hld", "hist").name;
+  if (landTrack(p)[0] !== null && land) out.push(land);
+  if (hldTrack(p)[0] !== null && hld && out.indexOf(hld) < 0) out.push(hld);
   return out;
 }
 

@@ -64,7 +64,7 @@ function workCompactRow(g){
       tasks
         .map(function(t){
           return (
-            t.label + ": " + (t.rev || "Unassigned / not reported") + " — " + (t.status || "Not reported")
+            t.label + ": " + workPersonText(t) + " — " + (t.status || "Not reported")
           );
         })
         .join("; ")
@@ -143,7 +143,7 @@ function workCoordinationSummary(p){
         return (
           t.label +
           " | Staff / reported reviewer: " +
-          (t.rev || "Not reported") +
+          workPersonText(t, "Not reported") +
           " | " +
           (t.status || "Status not reported") +
           " | " +

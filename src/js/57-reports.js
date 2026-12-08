@@ -12,6 +12,12 @@ var REPORT_SOURCES = {
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (58-tasks.js). Last, so the permits it attaches to exist.
+  // usedBy: it is no view's own report; it tells the views who has each task.
+  tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
+    matches: tasksRootMatches, section: "bcr",
+    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
 
@@ -22,6 +28,10 @@ function reportsInSection(section){
   viewsInSection(section).forEach(function(t){
     var id = t.report || "main";
     if (ids.indexOf(id) < 0) ids.push(id);
+  });
+  // Sources that serve a whole section rather than one view (the task list).
+  Object.keys(REPORT_SOURCES).forEach(function(id){
+    if (REPORT_SOURCES[id].section === section && ids.indexOf(id) < 0) ids.push(id);
   });
   return ids;
 }
@@ -77,7 +87,9 @@ function combineReports(){
     var meta = data.reports[id] = reportMeta(provider);
     if (provider.snapshot !== null) {
       var merged = provider.merge(data.permits, provider.snapshot);
-      data.total += merged.rows; data.skipped += merged.skipped;
+      // Totals count the rows of the lists; the task list's own row count is
+      // on its line in the support details.
+      if (!provider.section) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
     }
   });
@@ -98,7 +110,10 @@ function updateReportMetadata(){
   updateDataHealth(_lastGoodData); apply(); updateSupportSummary();
 }
 function paintAvailableReports(source, filename){
-  if (Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].snapshot !== null; })) {
+  // A supplementary source (the task list) only adds to records another
+  // report lists, so on its own it is not data to show: with every list
+  // report failed, staff still get the file fallback.
+  if (Object.keys(REPORT_SOURCES).some(function(id){ return !REPORT_SOURCES[id].section && REPORT_SOURCES[id].snapshot !== null; })) {
     var ids = Object.keys(REPORT_SOURCES);
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     if (changed || !_lastGoodData) {
@@ -284,12 +299,14 @@ var FRESHNESS_BANNER = {
 // The badge's tooltip / accessible name: state, time, source and the views
 // that use the report.
 function freshnessDetail(c){
+  var usedBy = (REPORT_SOURCES[c.id] || {}).usedBy;
   var views = reportViewNames(c.id);
   return c.label + ": " + c.word + (c.time ? ", loaded " + c.time : "") + (c.state === "file" ? c.file : "") +
     (c.via === "database" && c.state !== "file" ? ", read straight from the database" : "") +
     (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
     (c.state === "file" ? ". A downloaded copy does not say when the report was run" : ". " + c.cls[1].replace(/\.$/, "")) +
-    ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
+    (usedBy ? ". Used for " + usedBy + "."
+            : ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".");
 }
 
 // Draw the badges (every report) and the banner (the selected view's report).
@@ -323,7 +340,11 @@ function renderReportStatus(viewReport){
   // The section switch says the same for a section you are not in.
   document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
     var input = label.querySelector("input");
-    var bad = (input ? reportsInSection(input.value) : []).map(function(id){
+    // A supplementary source (the task list) has its own badge but does not
+    // mark the whole section: the section's lists still work without it.
+    var bad = (input ? reportsInSection(input.value) : []).filter(function(id){
+      return !REPORT_SOURCES[id].section;
+    }).map(function(id){
       return reportFreshness(id, reports[id], now);
     }).filter(function(fr){ return fr.state === "stale" || fr.state === "unavailable"; });
     label.classList.toggle("src-warn", bad.length > 0);

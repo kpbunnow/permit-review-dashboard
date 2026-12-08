@@ -61,7 +61,7 @@ test("sections: Building Code Review holds the four building views, Site Plan Re
   assert.deepEqual(Array.from(D.viewsInSection("lu"), v => v.id), ["lu"]);
   assert.equal(D.sectionOf("hist"), "bcr");
   assert.equal(D.sectionOf("lu"), "lu");
-  assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic"]);
+  assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "tasks"]);  // 5.70: the live task list serves the whole section
   assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse"]);
 });
 

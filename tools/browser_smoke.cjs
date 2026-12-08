@@ -13,6 +13,15 @@ const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xm
 const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
 const historicXml = fs.readFileSync(path.join(root, "tests/fixtures/historic_report.xml"), "utf8");
 const landUseXml = fs.readFileSync(path.join(root, "tests/fixtures/land_use_report.xml"), "utf8");
+// Synthetic live task list (/db/tasks.xml, 5.70): the main fixture's
+// reviewers are also the current assignees, so the work and filter
+// scenarios see the same people as before assignment came from Accela.
+const taskRow = (id, step, task, who) => '<Details RecordID="' + id + '" ProcessId="9' + step + '" StepId="' + step +
+  '" Task="' + task + '" Active="Y" Complete="N" AssignedTo="' + who + '" AssignedDate="2026-03-04T00:00:00" AssignedDept="Example Section" ActionBy="' + who + '" />';
+const tasksXml = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+  taskRow("TEST-2026-0002", 1, "Plan Review", "Pat Reviewer") + taskRow("TEST-2026-0003", 2, "Plan Review", "Sam Checker") +
+  taskRow("TEST-2026-0004", 3, "Zoning Review", "Alex Zoner") + taskRow("ZON-TEST-0005", 4, "Zoning Review", "Sign Reviewer") +
+  '</Details_Collection></Tasks></Report>';
 // Reviewer and district pills live in the collapsible "Filters" area.
 const openFilters = async p => {
   if (await p.locator('#moreFilters').getAttribute('aria-expanded') !== 'true') await p.locator('#moreFilters').click();
@@ -46,12 +55,28 @@ async function main() {
       // The Land Use report is not published yet, so by default it answers 404
       // too; the Land Use scenarios replace this route.
       await page.route("**/landuse.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not published"}));
+      await page.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:tasksXml}));
       try {
         await run(page);
         assert.deepEqual(errors, []);
         console.log("PASS " + name);
       } finally { await context.close(); }
     }
+
+    await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
+      // Reassigned in Accela: the report still names the last actor.
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('AssignedTo="Pat Reviewer"','AssignedTo="Casey Owner"')}));
+      await p.goto(origin);await count(p,4);
+      const rec=p.locator('.rec[data-record-id="TEST-2026-0002"]');
+      assert.match(await rec.innerText(),/Assigned to:\s*Casey Owner/);
+      await p.unroute('**/db/tasks.xml');
+      await p.route('**/db/tasks.xml',r=>r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}));
+      await p.reload();await count(p,4);
+      const row=p.locator('.rec[data-record-id="TEST-2026-0002"]');
+      assert.match(await row.innerText(),/Last action by:\s*Pat Reviewer/);assert.doesNotMatch(await row.innerText(),/Assigned to:/);
+      await row.getByText('Full details').click();
+      assert.match(await p.locator('#drawer').innerText(),/Current assignment not reported/);
+    });
 
     await scenario("late supplemental data preserves task disclosures, contact choices and keyboard focus",async p=>{
       let release;const gate=new Promise(resolve=>{release=resolve;});
@@ -444,7 +469,7 @@ async function main() {
 
     await scenario("render failure restores the previous successful view", async p => {
       let delay=false,release;const gate=new Promise(resolve=>{release=resolve;});
-      for(const endpoint of ['historic.xml','landuse.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
+      for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled && localStorage.getItem('permit-dash-history-v1'));
       delay=true;
@@ -886,7 +911,7 @@ async function main() {
     await scenario("filtering keeps row order and column widths; new data re-measures columns", async p => {
       await p.goto(origin); await count(p, 4);
       const order = () => p.$$eval('#list .rec', e => e.map(x => x.getAttribute('data-record-id')).join(','));
-      // Column 2 of a track row is "Reviewer: <name>", so it is the one a longer name must widen.
+      // Column 2 of a track row is "Assigned to: <name>", so it is the one a longer name must widen.
       const widths = () => p.locator('#list').evaluate(el => [1, 2, 3].map(i => el.style.getPropertyValue('--trk-c' + i)).join(' '));
       const reviewerCol = async () => parseFloat((await widths()).split(' ')[1]);
       const o1 = await order(), w1 = await widths(), r1 = await reviewerCol();
@@ -901,6 +926,7 @@ async function main() {
       const longName = "Reviewer With An Extraordinarily Long Display Name For Measuring";
       const wide = xml.replace(/Pat Reviewer/g, longName);
       await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:wide}));
+      await p.route('**/db/tasks.xml', r => r.fulfill({contentType:'application/xml',body:tasksXml.replace(/Pat Reviewer/g, longName)}));
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
@@ -1196,7 +1222,8 @@ async function main() {
       // Opens on Building Code Review, which shows only its own reports.
       assert.deepEqual(await p.locator('#sectionSwitch .section-opt span').allInnerTexts(), ["Building Code Review", "Site Plan Review"]);
       assert.equal(await p.locator('input[name=section][value=bcr]').isChecked(), true);
-      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["main", "historic"]);
+      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["main", "historic", "tasks"]);
+      assert.match(await p.locator('.src-badge[data-report=tasks]').innerText(), /Assignments/);
       await openFilters(p);
       assert.equal(await p.locator('#reviewerList .revpill:not(.hidden)', {hasText: 'Lee Planner'}).count(), 0);
       // Land Use Review: no view buttons (one view), its records and badge.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.70
+
+- Roadmap A3: Building Code, Zoning, Sign and Historic now show who **has** each open review task, read live from Accela's workflow (the 5.69 task list), instead of the last person who acted on it. Rows say "Assigned to: <name>"; Full details adds the assigned date and department and keeps "Last action by" for the decision history. After a reassignment from A to B, My work, the reviewer filter and team workload count the task for B; A's earlier decision stays attributed to A.
+- If the task list cannot be read, or Accela reports no assignee for an open task, the dashboard does not guess: rows say "Last action by: <name>", Full details says "Current assignment not reported", team workload lists the task under "Unassigned / not reported", and My work tells you when you acted last on an open task whose assignment is not reported. You can still choose your name in My work from the people who acted last.
+- The task list has its own "Assignments" badge in Building Code Review. Its failure never blocks the lists: when the main report fails, the file fallback is still offered, and row totals in the support details count only the lists.
+
 ## 5.69
 
 - Roadmap B1, server side (nothing staff see changes yet): views read only from the database now have one registry, `DATABASE_VIEWS` in `serve_dashboard.py`. Each entry gets its `/db/<id>.xml` endpoint, its own cache (one fetch at a time, errors remembered briefly), its freshness header and an answer check from the registry. Only registered ids are served, and an answer that breaks the check is an error, not data.
