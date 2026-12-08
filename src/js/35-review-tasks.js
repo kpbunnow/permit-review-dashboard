@@ -37,7 +37,9 @@ function reviewTasks(p, track){
     if (!p[spec.present]) return;
     var prefix = spec.prefix, status = clean(p[prefix + "_status"]);
     var tr = taskCategory(status, track);
-    if (p.ready && def.readyOverride) tr = [CAT_READY, null];
+    // At Permit Issuance: filed under the issuance card, with the evidence's
+    // verdict as its sub-status (roadmap R1), never a bare "ready".
+    if (p.ready && def.readyOverride) tr = [CAT_READY, issuanceVerdict(p).sub];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
     // Roadmap A3: `rev` is the current assignee when the live task list

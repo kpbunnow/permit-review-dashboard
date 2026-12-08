@@ -251,6 +251,8 @@ function workHandoffs(p, tasks){
   if (p.ready)
     out.push({
       type: "Permit issuance",
+      // The stage only, never readiness (roadmap R1); kept fixed because it is
+      // also the change-tracking signature.
       reason: "Permit issuance is the reported active workflow stage.",
       owner: "Next owner not reported"
     });

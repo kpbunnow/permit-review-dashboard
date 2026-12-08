@@ -97,6 +97,13 @@ var SECTIONS = [
   { id: "lu", label: "Site Plan Review" }
 ];
 
+// Building, Zoning and Sign file a permit at Permit Issuance under that
+// stage's card. It used to be called "Permit Ready To Issue", but the stage
+// alone does not make a permit ready: the card says where it is, and its
+// sub-status says what the issuance evidence shows (roadmap R1, 5.79).
+// Display only: saved filters keep the category value.
+var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
+
 // The views, in button order. The first is where the dashboard opens and
 // where Reset returns.
 //   id         stored in saved filters: never rename one that has shipped
@@ -123,14 +130,14 @@ var SECTIONS = [
 //   categoryNames  per-view card names for shared categories (Issuance
 //              calls Needs Review "Needs verification")
 var REVIEW_TYPES = [
-  { id: "plan", label: "Building Code", track: "plan", report: "main", section: "bcr",
+  { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
     approvedLabel: "Approved – Zoning Review Due" },
-  { id: "zon", label: "Zoning", track: "zon", report: "main", section: "bcr",
+  { id: "zon", categoryNames: AT_ISSUANCE_NAMES, label: "Zoning", track: "zon", report: "main", section: "bcr",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", label: "Sign", track: "zon", report: "main", section: "bcr",
+  { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },

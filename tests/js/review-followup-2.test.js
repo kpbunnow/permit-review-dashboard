@@ -27,7 +27,8 @@ test('ASCII email folding keeps accented letters as their base letter', () => {
 // Helpers extracted in the 5.58/5.59 maintainability passes.
 test('a ready permit files every active track under Permit Ready To Issue', () => {
   const d = load();
-  assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, true, 'Needs Review', 'Under Review') }, { cat: 'Permit Ready To Issue', sub: '' });
+  // 5.79 (R1): the issuance verdict is the sub-status, never a bare "ready".
+  assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, true, 'Needs Review', 'Under Review') }, { cat: 'Permit Ready To Issue', sub: 'Readiness not verified' });
   assert.deepEqual({ ...d.readyAwareFilter({ ready: true }, false, 'Needs Review', 'x') }, { cat: '', sub: '' });
   assert.deepEqual({ ...d.readyAwareFilter({ ready: false }, true, null, null) }, { cat: '', sub: '' });
   assert.deepEqual({ ...d.readyAwareFilter({ ready: false }, true, 'Needs Review', 'Under Review') }, { cat: 'Needs Review', sub: 'Under Review' });

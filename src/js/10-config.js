@@ -75,7 +75,10 @@ var CONFIG = {
   //   against Accela if "Last action by" shows where "Assigned to" should.
   // The issuance queue (59-issuance.js; report_scripts.ISSUANCE_SQL).
   ISSUANCE: {
-    NAMESPACE: "DashboardPermitIssuance"
+    NAMESPACE: "DashboardPermitIssuance",
+    // Source classes (X-Dashboard-Freshness) whose evidence may support
+    // "Ready to issue" (roadmap R1). Unknown or daily-copy data cannot.
+    READY_FRESHNESS: ["live"]
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and are a trial until staff

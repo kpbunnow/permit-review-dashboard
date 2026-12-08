@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.79
+
+- Roadmap R1: "Ready to issue" is evidence, not a stage. A permit whose active workflow is Permit Issuance is now shown in Building Code, Zoning and Sign as "At Permit Issuance" with the same verdict the Issuance (trial) view gives it: Ready to issue, Needs verification (for example a fee assessed but not invoiced), Balance due, or "Readiness not verified" when the issuance queue has no current row for it. Full details says the same sentence. No view says Ready to issue while the Issuance view says otherwise.
+- The verdict needs a live, current issuance answer (`X-Dashboard-Freshness: live`, loaded within `CONFIG.REPORT_OLD_AFTER_MINUTES`). When the evidence changes (the clock passes the age limit with nothing reloaded, a refresh fails, a file is loaded, or a fresh live answer arrives) every row, card, filter and detail is recomputed, so a cached "Ready to issue" cannot outlive its evidence; a refresh in progress keeps the last good verdict. Accepted source classes are `CONFIG.ISSUANCE.READY_FRESHNESS`.
+
 ## 5.78
 
 - Roadmap R2: the Other reviews view works on its own. When the active workflow, Historic, Site Plan and issuance reports all fail but the live task list loads, Other reviews lists its tasks and its filters work; Building Code (and each other failed view) keeps its own "unavailable" badge with Retry and file recovery. If nothing loaded has a permit to show and the open view's own report failed, the recovery screen appears as before.

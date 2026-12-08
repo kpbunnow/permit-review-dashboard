@@ -265,7 +265,8 @@ test('Permit Issuance always supersedes underlying review categories', () => {
   assert.equal(D.permitCategories(p).length, 1);
   assert.equal(D.permitCategories(p)[0], f.planCatFilter);
   assert.equal(f.planCatFilter, f.zonCatFilter);
-  assert.equal(f.planSubFilter, '');
+  // 5.79 (R1): the stage is not readiness; without issuance evidence it says so.
+  assert.equal(f.planSubFilter, 'Readiness not verified');
   assert.equal(Object.hasOwn(D.CONFIG, 'READY_OVERRIDES_TRACKS'), false);
 });
 

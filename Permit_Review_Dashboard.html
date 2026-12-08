@@ -1615,7 +1615,10 @@ var CONFIG = {
   //   against Accela if "Last action by" shows where "Assigned to" should.
   // The issuance queue (59-issuance.js; report_scripts.ISSUANCE_SQL).
   ISSUANCE: {
-    NAMESPACE: "DashboardPermitIssuance"
+    NAMESPACE: "DashboardPermitIssuance",
+    // Source classes (X-Dashboard-Freshness) whose evidence may support
+    // "Ready to issue" (roadmap R1). Unknown or daily-copy data cannot.
+    READY_FRESHNESS: ["live"]
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and are a trial until staff
@@ -2311,6 +2314,13 @@ var SECTIONS = [
   { id: "lu", label: "Site Plan Review" }
 ];
 
+// Building, Zoning and Sign file a permit at Permit Issuance under that
+// stage's card. It used to be called "Permit Ready To Issue", but the stage
+// alone does not make a permit ready: the card says where it is, and its
+// sub-status says what the issuance evidence shows (roadmap R1, 5.79).
+// Display only: saved filters keep the category value.
+var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
+
 // The views, in button order. The first is where the dashboard opens and
 // where Reset returns.
 //   id         stored in saved filters: never rename one that has shipped
@@ -2337,14 +2347,14 @@ var SECTIONS = [
 //   categoryNames  per-view card names for shared categories (Issuance
 //              calls Needs Review "Needs verification")
 var REVIEW_TYPES = [
-  { id: "plan", label: "Building Code", track: "plan", report: "main", section: "bcr",
+  { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
     approvedLabel: "Approved – Zoning Review Due" },
-  { id: "zon", label: "Zoning", track: "zon", report: "main", section: "bcr",
+  { id: "zon", categoryNames: AT_ISSUANCE_NAMES, label: "Zoning", track: "zon", report: "main", section: "bcr",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", label: "Sign", track: "zon", report: "main", section: "bcr",
+  { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
@@ -3113,7 +3123,9 @@ function reviewTasks(p, track){
     if (!p[spec.present]) return;
     var prefix = spec.prefix, status = clean(p[prefix + "_status"]);
     var tr = taskCategory(status, track);
-    if (p.ready && def.readyOverride) tr = [CAT_READY, null];
+    // At Permit Issuance: filed under the issuance card, with the evidence's
+    // verdict as its sub-status (roadmap R1), never a bare "ready".
+    if (p.ready && def.readyOverride) tr = [CAT_READY, issuanceVerdict(p).sub];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
     // Roadmap A3: `rev` is the current assignee when the live task list
@@ -4408,7 +4420,10 @@ function updateReportMetadata(){
   _lastGoodData.historic = _lastGoodData.reports.historic;
   STATE.reports = _lastGoodData.reports;
   STATE.historic = _lastGoodData.historic;
-  updateDataHealth(_lastGoodData); apply(); updateSupportSummary();
+  // A metadata-only change (a refresh that started or failed, roadmap R1)
+  // can end the issuance evidence: then everything is drawn again.
+  if (!rerenderIfEvidenceChanged()) { updateDataHealth(_lastGoodData); apply(); }
+  updateSupportSummary();
 }
 function paintAvailableReports(source, filename){
   // Roadmap R2 (5.78): any source that contributes records is shown on its
@@ -5060,12 +5075,67 @@ function mergeIssuanceRows(permits, rows){
 }
 
 // Out-of-date or downloaded evidence never supports an unconditional claim.
-function issuanceDataCurrent(){
-  var meta = (STATE.reports || {}).issuance;
-  return !!meta && freshnessState(meta, new Date()) === "current";
+// Roadmap R1 (5.79): the evidence must be all of: loaded from the server
+// (not a file), its last refresh succeeded, younger than the age limit
+// (CONFIG.REPORT_OLD_AFTER_MINUTES), and from a source class on
+// CONFIG.ISSUANCE.READY_FRESHNESS (live). A refresh in progress keeps the
+// copy on screen current until it lands or fails; a recent fetch from a
+// source whose freshness is unknown does not qualify.
+function issuanceEvidence(meta, now){
+  var state = meta ? freshnessState(meta, now) : "loading";
+  if (state === "refreshing" && meta.ok && meta.at) state = freshnessState(Object.assign({}, meta, {loading: false}), now);
+  if (state !== "current") return {current: false, state: state};
+  if ((CONFIG.ISSUANCE.READY_FRESHNESS || []).indexOf(meta.freshness) < 0) return {current: false, state: "unverified"};
+  return {current: true, state: state};
 }
 
-var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due";
+function issuanceDataCurrent(){
+  return issuanceEvidence((STATE.reports || {}).issuance, new Date()).current;
+}
+
+// What a readiness claim on screen depends on besides the rows: whether the
+// issuance evidence qualifies, and which load it came from. When this changes
+// (a clock advance past the age limit, a refresh that failed or succeeded, a
+// file), every row, card, filter and detail is drawn again (D0-init.js), so
+// no cached "Ready to issue" outlives its evidence.
+function issuanceEvidenceKey(){
+  var meta = (STATE.reports || {}).issuance;
+  // Only whether the evidence qualifies, and which load qualified it: a
+  // change between two unqualified states (unavailable -> loading) cannot
+  // change any verdict, so it must not cost a full redraw.
+  if (!issuanceEvidence(meta, new Date()).current) return "none";
+  return "live|" + meta.at.getTime() + "|" + meta.freshness;
+}
+
+// Draw everything again when the issuance evidence changed since the last
+// render (roadmap R1): normalized tasks, cards and rows are cached per render,
+// so a claim must be recomputed, not just its badge. Returns whether it did.
+function rerenderIfEvidenceChanged(){
+  if (!_lastGoodData || STATE.evidenceKey === issuanceEvidenceKey()) return false;
+  // Called from a report load and the clock timer: a drawing failure here
+  // must not stop that load from finishing (its own render reports it).
+  try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
+  catch (e) { console.error(e); return false; }
+  return true;
+}
+
+// What the other views say about a permit at Permit Issuance (roadmap R1).
+// p.ready only means the issuance STAGE is present (the active workflow
+// names Permit Issuance); readiness is the Issuance view's evidence rule.
+// Every view and Full details use this, so none says "Ready to issue" while
+// the evidence says otherwise. Returns null when the stage is not present.
+function issuanceVerdict(p){
+  if (!p || !p.ready) return null;
+  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
+  var copy = Object.assign({}, t);
+  var c = issuanceCategory(copy);
+  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue (trial check): " + copy.comments};
+  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
+}
+
+var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due",
+    SUB_ISS_UNVERIFIED = "Readiness not verified";
 
 // One task -> [category, sub], and the sentence the row shows about it.
 function issuanceCategory(t){
@@ -5711,6 +5781,8 @@ function workHandoffs(p, tasks){
   if (p.ready)
     out.push({
       type: "Permit issuance",
+      // The stage only, never readiness (roadmap R1); kept fixed because it is
+      // also the change-tracking signature.
       reason: "Permit issuance is the reported active workflow stage.",
       owner: "Next owner not reported"
     });
@@ -7327,6 +7399,7 @@ function renderAll(data){
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
+  STATE.evidenceKey = issuanceEvidenceKey();
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
   STATE.landReadiness = new Map();
@@ -7657,11 +7730,11 @@ function recordFilterState(p){
   };
 }
 
-// A track's filter category and sub-status. On a ready permit every active
-// track files under "Permit Ready To Issue" with no sub-status (see the
-// comment in recordFilterState).
+// A track's filter category and sub-status. A permit at Permit Issuance files
+// every active track under that card (see the comment in recordFilterState),
+// with the issuance evidence's verdict as the sub-status (roadmap R1, 5.79).
 function readyAwareFilter(p, active, cat, sub){
-  if (p.ready) return { cat: active ? CAT_READY : "", sub: "" };
+  if (p.ready) return { cat: active ? CAT_READY : "", sub: active ? issuanceVerdict(p).sub : "" };
   return { cat: cat || "", sub: sub || "" };
 }
 
@@ -8387,7 +8460,7 @@ function drawerHtml(p, rt){
     ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],
     ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
-    ['Permit Issuance', p.ready ? "Ready to issue" : ""],
+    ['Permit Issuance', p.ready ? issuanceVerdict(p).text : ""],
     ['District or landmark', groups.join(", ")],
     ['Other Historic review', histContextText(p)]
   ].filter(function(f){ return f[1]; });
@@ -11185,7 +11258,11 @@ function startDayRefresh(){
   // "Not refreshed recently" depends on the clock, not on a load, so the
   // badges are re-read every minute and when the window comes back.
   function freshness(){
-    if (_lastGoodData) { renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); renderWorkCenter(); }
+    if (_lastGoodData) {
+      // Evidence can expire with the clock alone (roadmap R1): redraw first.
+      rerenderIfEvidenceChanged();
+      renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); renderWorkCenter();
+    }
   }
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
   setInterval(freshness, 60000);

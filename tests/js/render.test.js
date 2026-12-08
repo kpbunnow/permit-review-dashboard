@@ -123,7 +123,7 @@ test("recordFilterState: a ready permit filters under 'Permit Ready To Issue' on
   assert.equal(f.hasZonActive, true);
   assert.equal(f.planCatFilter, D.CONFIG.CAT_READY || f.planCatFilter);
   assert.notEqual(f.planCatFilter, "");
-  assert.equal(f.planSubFilter, "");
+  assert.equal(f.planSubFilter, "Readiness not verified");     // 5.79, roadmap R1
 });
 
 test("recordFilterState: ZON and BLDCRZ never have a Building Code track; ZON is a sign permit", () => {
