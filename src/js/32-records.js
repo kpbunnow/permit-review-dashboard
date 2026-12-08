@@ -245,8 +245,8 @@ var ELIGIBILITY_RULES = {
   // Issuance with current live evidence of $0, every fee invoiced, no holds
   // and no other open tasks.
   issuance: {version: "5.79", owner: "Building Inspection (trial, to confirm in the pilot)",
-    evaluate: function(p){
-      var v = issuanceVerdict(p);
+    evaluate: function(p, now){
+      var v = issuanceVerdict(p, now);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
       if (v.sub === SUB_ISS_READY) return {state: "eligible", reasons: [v.text], unknown: []};
       if (v.sub === SUB_ISS_UNVERIFIED || v.sub === SUB_ISS_VERIFY) return {state: "unknown", reasons: [v.text], unknown: [v.sub]};

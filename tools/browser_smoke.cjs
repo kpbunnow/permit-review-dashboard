@@ -110,6 +110,14 @@ async function main() {
       assert.match(await text('ISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
       assert.match(await text('ISS-2026-0003'),/Balance due \$40\.00/);
       assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
+      // These records do not occur in the main report: Full details must
+      // still use their own issuance evidence, not its missing stage flag.
+      await p.locator('.rec[data-record-id="ISS-2026-0001"] .drawer-btn').click();
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Ready to issue/);
+      await p.locator('#drawerClose').click();
+      await p.locator('.rec[data-record-id="ISS-2026-0002"] .drawer-btn').click();
+      assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+At Permit Issuance; needs verification/);
+      await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
     });

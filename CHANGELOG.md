@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.81
+
+- Issuance-only records now give the same readiness verdict in the issuance list, shared eligibility rule and Full details, even when the main active-workflow source does not list them. A missing main-report stage flag no longer makes an otherwise reported issuance task ineligible.
+- Eligibility honors its supplied evaluation time, including evidence expiry, instead of silently using the computer's current clock. Downloaded, stale and unverified evidence still cannot establish readiness.
+
 ## 5.80
 
 - Foundation readiness F1–F8 (docs/FOUNDATION_PLAN.md): the structure future lifecycle views will need, with no visible change for staff and no new view, query or rule. A record now has an identity that prefers Accela's internal key over the printed number, knows which loaded sources listed it (being absent from a source proves nothing), and can carry lifecycle facts and one-to-many subjects (for example attempts and their results) in a fixed order whatever order the rows arrive in. Each report declares what a row is and what its answer covers, and the server's database views say the same. Decisions such as "ready to issue" go through named rules that give their reasons; any rule not agreed with staff answers "unsupported". Lists and Full details read registered selectors and sections. All of it is proven with synthetic, test-only data (`tests/js/foundation.test.js`); `docs/FOUNDATION_READINESS.md` records the capability matrix, the evidence, how to repeat the proof, a contributor recipe and the open questions for the DBA and staff.
