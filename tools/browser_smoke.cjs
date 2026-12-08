@@ -43,6 +43,9 @@ async function main() {
     browser = await chromium.launch({headless: true,
       ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
     async function scenario(name, run) {
+      // SMOKE_ONLY=<regex> runs just the matching scenarios while developing;
+      // CI and release checks always run them all.
+      if (process.env.SMOKE_ONLY && !new RegExp(process.env.SMOKE_ONLY, "i").test(name)) return;
       const context = await browser.newContext();
       const page = await context.newPage();
       const errors = [];
@@ -147,6 +150,28 @@ async function main() {
       assert.match(await p.locator('#metricsPanel').innerText(),/needs review/i);
       fail=false;await p.locator('#historyRetry').click();
       await p.waitForFunction(()=>/No .* history in this period/.test(document.getElementById('mHistory').innerText));
+    });
+
+    await scenario("R5: a wrong history answer is a recoverable error; a failed refresh keeps the old copy and says so", async p=>{
+      let mode='wrong';
+      const good='<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><History><Details_Collection></Details_Collection></History></Report>';
+      await p.route('**/db/history.xml',r=>mode==='wrong'?r.fulfill({contentType:'application/xml',body:'<Wrong/>'}):
+        mode==='fail'?r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}):
+        r.fulfill({contentType:'application/xml',body:good}));
+      await p.goto(origin);await count(p,4);
+      await p.locator('#metricsBtn').click();
+      await p.waitForSelector('#historyRetry');
+      assert.match(await p.locator('#mHistory').innerText(),/not the dashboard's review history/);
+      mode='good';await p.locator('#historyRetry').click();
+      await p.waitForSelector('#historyRefresh');
+      mode='fail';await p.locator('#historyRefresh').click();
+      await p.waitForSelector('#historyRetry');
+      const text=await p.locator('#mHistory').innerText();
+      assert.match(text,/latest refresh failed: HTTP 502/);assert.match(text,/Showing the copy loaded earlier/);
+      assert.match(text,/No Plan Review history in this period/);
+      mode='good';await p.locator('#historyRetry').click();
+      await p.waitForSelector('#historyRefresh');
+      assert.doesNotMatch(await p.locator('#mHistory').innerText(),/refresh failed/);
     });
 
     await scenario("Other reviews (trial): task type, department and staff match the same open task", async p=>{

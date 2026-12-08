@@ -603,22 +603,30 @@ EXEC (@q) AT ERDBPROD;
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
-# status of the Plan Review and Zoning Review tasks on Building and Zoning
-# permits that had any such status in the last 180 days (the page's
-# CONFIG.HISTORY.WINDOW_DAYS; a test keeps them equal), read live from
+# status of the Plan Review and Zoning Review task INSTANCES (process + step)
+# on Building and Zoning permits that had a status in the last 180 days (the
+# page's CONFIG.HISTORY.WINDOW_DAYS; a test keeps them equal), read live from
 # Accela's workflow history through ERDBPROD. Earlier statuses of those same
-# tasks are included, so a cycle that began before the window still has its
-# start. One row per recorded status: dates, the status and who recorded it.
-# No comments or contacts. Seq orders a task's statuses (same-day statuses
-# by the time Accela recorded them). The page turns these into the agreed
-# measures (decisions, time to first decision, applicant waiting, re-review,
-# reopened reviews) with the city business-day calendar.
+# task instances are included, so a cycle that began before the window still
+# has its start. Since 5.76 (roadmap R6) only the instances that qualified
+# themselves are returned: an old, finished task of the other review on the
+# same permit no longer comes along and reads as open work, and the payload
+# is bounded by the qualifying instances, not by every task a permit ever had.
+# One row per recorded status: dates, the status and who recorded it.
+# No comments or contacts. Seq orders a task's statuses: by status date, then
+# the time Accela recorded the row, then the status text, so two rows with the
+# same times still come out in the same order every time (deterministic,
+# not a claim about which really came first; the event key is to be confirmed
+# with the DBA). The page turns these into the agreed measures (decisions,
+# time to first decision, applicant waiting, re-review, reopened reviews) with
+# the city business-day calendar.
 # Read-only: the temporary #hp table is the only thing it creates.
 HISTORY_SQL = r"""
 DECLARE @q nvarchar(max) = N'
 SET NOCOUNT ON;
 
-SELECT DISTINCT H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3
+SELECT DISTINCT H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+       H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES
 INTO #hp
 FROM dbo.GPROCESS_HISTORY AS H
 JOIN dbo.B1PERMIT AS A
@@ -629,24 +637,25 @@ WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
   AND H.G6_STAT_DD >= DATEADD(day, -180, CAST(GETDATE() AS date));
 
-CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, RELATION_SEQ_ID, SD_STP_NUM);
 
 SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), H.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), H.SD_STP_NUM) AS StepId,
        H.SD_PRO_DES AS Task, H.SD_APP_DES AS Status, H.G6_STAT_DD AS StatusDate,
        CONVERT(varchar(20), ROW_NUMBER() OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
-           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.G6_STAT_DD, H.REC_DATE)) AS Seq,
+           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES)) AS Seq,
        NULLIF(LTRIM(RTRIM(ISNULL(H.GA_FNAME,'''') + '' '' + ISNULL(H.GA_LNAME,''''))),'''') AS ActionBy
 FROM #hp AS p
 JOIN dbo.GPROCESS_HISTORY AS H
   ON H.SERV_PROV_CODE = p.SERV_PROV_CODE AND H.B1_PER_ID1 = p.B1_PER_ID1
  AND H.B1_PER_ID2 = p.B1_PER_ID2 AND H.B1_PER_ID3 = p.B1_PER_ID3
+ AND H.RELATION_SEQ_ID = p.RELATION_SEQ_ID AND H.SD_STP_NUM = p.SD_STP_NUM AND H.SD_PRO_DES = p.SD_PRO_DES
 JOIN dbo.B1PERMIT AS A
   ON A.SERV_PROV_CODE = p.SERV_PROV_CODE AND A.B1_PER_ID1 = p.B1_PER_ID1
  AND A.B1_PER_ID2 = p.B1_PER_ID2 AND A.B1_PER_ID3 = p.B1_PER_ID3
 WHERE H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
   AND H.G6_STAT_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
-ORDER BY A.B1_ALT_ID, H.RELATION_SEQ_ID, H.SD_STP_NUM, H.G6_STAT_DD, H.REC_DATE;
+ORDER BY A.B1_ALT_ID, H.RELATION_SEQ_ID, H.SD_STP_NUM, H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES;
 
 DROP TABLE #hp;
 ';

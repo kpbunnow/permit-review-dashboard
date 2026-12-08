@@ -152,3 +152,73 @@ test('parseHistoryXml reads the dashboard history and refuses anything else', ()
   assert.equal(D.historyTrackFor('zoning review'), 'zon');
   assert.equal(D.historyTrackFor('Landmark Review'), '');
 });
+
+// ---------------------------------------------------------------------------
+// Roadmap R6 (5.76): terminal and reopening transitions, the as-of bound,
+// and deterministic order. Each sequence is one task instance; hand-counted.
+function seq(id, list) {
+  return list.map(([status, date, by], i) => ({RecordID: id, ProcessId: '1', StepId: '3', Task: P, Status: status,
+    StatusDate: date + 'T00:00:00', Seq: String(i + 1), ActionBy: by || ''}));
+}
+
+test('R6: info required then approved with no resubmission closes the wait, unmeasured', () => {
+  const m = domain().historyMetrics(seq('T-1', [['Assigned for Review', '2026-03-02'],
+    ['Additional Info Required', '2026-03-03', 'Pat'], ['Approved', '2026-03-10', 'Pat']]), 'plan', TODAY);
+  assert.equal(m.approve, 1);
+  assert.equal(m.waitsOpen, 0);
+  assert.equal(m.waitsUnmeasured, 1);
+  assert.equal(m.waits.length, 0);           // no resubmission date is invented
+  assert.equal(m.cycles, 0);
+});
+
+test('R6: a withdrawal during re-review ends it; nothing is still open', () => {
+  const m = domain().historyMetrics(seq('T-2', [['Assigned for Review', '2026-03-02'],
+    ['Additional Info Required', '2026-03-03', 'Pat'], ['Revision Received', '2026-03-05'], ['Withdrawn', '2026-03-09']]), 'plan', TODAY);
+  assert.deepEqual(Array.from(m.waits), [2]);
+  assert.equal(m.reReviewOpen, 0);
+  assert.equal(m.reReviewUnmeasured, 1);
+  assert.equal(m.reReview.length, 0);
+});
+
+test('R6: approved then info required is a reopening (another decision counts)', () => {
+  const m = domain().historyMetrics(seq('T-3', [['Assigned for Review', '2026-03-02'],
+    ['Approved', '2026-03-04', 'Pat'], ['Additional Info Required', '2026-03-06', 'Sam']]), 'plan', TODAY);
+  assert.equal(m.reopened, 1);
+  assert.equal(m.decisions, 2);
+  assert.equal(m.waitsOpen, 1);
+});
+
+test('R6: withdrawn before any decision ended without one, not "not decided yet"', () => {
+  const m = domain().historyMetrics(seq('T-4', [['Assigned for Review', '2026-03-02'], ['Withdrawn', '2026-03-05']]), 'plan', TODAY);
+  assert.equal(m.firstOpen, 0);
+  assert.equal(m.endedUndecided, 1);
+  assert.equal(m.firstDecision.length, 0);
+  assert.equal(m.instances, 1);
+});
+
+test('R6: statuses dated after today are ignored and counted', () => {
+  const m = domain().historyMetrics(seq('T-5', [['Assigned for Review', '2026-03-02'], ['Approved', '2026-04-15', 'Pat']]), 'plan', TODAY);
+  assert.equal(m.futureIgnored, 1);
+  assert.equal(m.decisions, 0);
+  assert.equal(m.firstOpen, 1);
+  assert.match(m.windowEnd.toDateString(), /Mar 31 2026/);
+});
+
+test('R6: tied events sort the same whatever order the rows arrive in', () => {
+  const D = domain();
+  const rows = [
+    {RecordID: 'T-6', ProcessId: '1', StepId: '3', Task: P, Status: 'Assigned for Review', StatusDate: '2026-03-02T00:00:00', Seq: '1'},
+    {RecordID: 'T-6', ProcessId: '1', StepId: '3', Task: P, Status: 'Approved', StatusDate: '2026-03-04T00:00:00', Seq: '2', ActionBy: 'Pat'},
+    {RecordID: 'T-6', ProcessId: '1', StepId: '3', Task: P, Status: 'Denied', StatusDate: '2026-03-04T00:00:00', Seq: '2', ActionBy: 'Sam'},
+  ];
+  const a = Array.from(D.historyInstances(rows, 'plan')[0].events, e => e.status);
+  const b = Array.from(D.historyInstances(rows.slice().reverse(), 'plan')[0].events, e => e.status);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a, ['Assigned for Review', 'Approved', 'Denied']);
+});
+
+test('R6: an instance with no rows in the window and nothing open is not counted', () => {
+  const m = domain().historyMetrics(seq('T-7', [['Assigned for Review', '2025-01-02'], ['Approved', '2025-01-06', 'Pat']]), 'plan', TODAY);
+  assert.equal(m.instances, 0);
+  assert.equal(m.decisions, 0);
+});

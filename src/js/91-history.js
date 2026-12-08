@@ -3,8 +3,8 @@
 // ============================================================================
 //
 // serve_dashboard.DATABASE_VIEWS "history" (report_scripts.HISTORY_SQL): every
-// status ever set on a Plan Review or Zoning Review task of a Building or
-// Zoning permit that had one of those statuses in the last 180 days, one row
+// status ever set on a Plan Review or Zoning Review task instance of a Building
+// or Zoning permit that had a status in the last 180 days, one row
 // per status, in order (Seq) within each task instance (ProcessId + StepId).
 // It is read only when the Metrics panel opens: it is history, not the work
 // list, so nobody waits for it at start-up.
@@ -23,8 +23,10 @@
 //     to the resubmission. One still waiting is counted as open, never as a
 //     duration.
 //   Re-review time: business days from a resubmission to the next decision.
-//   Reopened: a task that had a status other than a decision after it was
-//     Approved or Denied.
+//   Reopened: a task that had any different status (including another
+//     decision) after it was Approved or Denied.
+//   Terminal statuses (Withdrawn, Void, ...; 5.76) close whatever was open
+//     without inventing an end date; see historyMetrics.
 //   Reviewer attribution: the person who made each decision (ActionBy), not
 //     whoever holds the task today.
 //   Window: an interval or decision counts when it ENDED in the last
@@ -32,7 +34,7 @@
 // Business days use daysBetween (20-helpers.js), so city holidays are
 // skipped exactly as the ages on the list skip them.
 
-var HISTORY = {rows: null, at: null, fetchedAt: null, loading: null, error: null, track: null};
+var HISTORY = {rows: null, at: null, fetchedAt: null, triedAt: null, loading: null, error: null, track: null};
 
 function parseHistoryXml(text, sourceLabel){
   var where = sourceLabel || "The review history";
@@ -74,6 +76,7 @@ function historyStatusKind(status){
   var decision = CONFIG.HISTORY.DECISIONS[s];
   if (decision) return decision;
   if (CONFIG.HISTORY.RESUBMISSIONS.indexOf(s) >= 0) return "resubmit";
+  if (CONFIG.HISTORY.TERMINAL.indexOf(s) >= 0) return "terminal";
   return "other";
 }
 
@@ -91,7 +94,9 @@ function historyInstances(rows, track){
   });
   var out = [];
   byKey.forEach(function(inst){
-    inst.events.sort(function(a, b){ return a.seq - b.seq || a.date - b.date; });
+    inst.events.sort(function(a, b){
+      return a.seq - b.seq || a.date - b.date || (a.norm < b.norm ? -1 : a.norm > b.norm ? 1 : 0);
+    });
     out.push(inst);
   });
   return out;
@@ -112,57 +117,95 @@ function historyWindowStart(today){
 
 // Everything the panel shows, from the history rows, for one track, as of
 // `today`. Pure: reads only its arguments and CONFIG.
+//
+// Each task instance is walked as a small state machine (5.76, roadmap R6).
+// Open intervals are closed by later evidence, never left "still waiting":
+//   - an applicant wait (Additional Info Required) ends at a resubmission
+//     (measured); a decision or terminal status with no resubmission between
+//     closes it as NOT measurable: no resubmission date is invented;
+//   - a re-review (from a resubmission) ends at the next decision (measured);
+//     a terminal status closes it unmeasured;
+//   - a task that reaches a terminal status (Withdrawn, Void, ...;
+//     CONFIG.HISTORY.TERMINAL) before any decision ended without one; it is
+//     not "not decided yet";
+//   - after Approved or Denied, the next DIFFERENT status, decision or not,
+//     reopens the task (the printed definition; an Approved followed by
+//     Additional Info Required is a reopening).
+// Events dated after `today` are ignored and counted (future-dated data is an
+// error in the source, not work). An interval or decision counts when it
+// ended inside [windowStart, today].
 function historyMetrics(rows, track, today){
   var start = historyWindowStart(today);
   var end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   var m = {track: track, windowStart: start, windowEnd: end, instances: 0,
     decisions: 0, approve: 0, info: 0, deny: 0,
-    firstDecision: [], firstExcluded: 0, firstOpen: 0,
-    waits: [], waitsOpen: 0, cycles: 0, reReview: [], reReviewOpen: 0,
-    reopened: 0, byPerson: {}};
-  var inWindow = function(d){ return d >= start; };
+    firstDecision: [], firstExcluded: 0, firstOpen: 0, endedUndecided: 0,
+    waits: [], waitsOpen: 0, waitsUnmeasured: 0, cycles: 0,
+    reReview: [], reReviewOpen: 0, reReviewUnmeasured: 0,
+    reopened: 0, futureIgnored: 0, byPerson: {}};
+  var inWindow = function(d){ return d >= start && d <= end; };
   historyInstances(rows, track).forEach(function(inst){
-    var ev = inst.events, touched = false;
-    var firstSeen = false, infoAt = null, resubAt = null, finalSeen = false, reopenedHere = false;
+    var ev = inst.events.filter(function(e){
+      if (e.date > end) { m.futureIgnored++; return false; }
+      return true;
+    });
+    if (!ev.length) return;
+    var touched = false, firstSeen = false, ended = false, infoAt = null, resubAt = null;
+    var finalNorm = null, reopenedHere = false;
+    var touch = function(d){ if (inWindow(d)) touched = true; };
     for (var i = 0; i < ev.length; i++) {
-      var e = ev[i];
-      var isDecision = e.kind !== "resubmit" && e.kind !== "other" &&
-        (i === 0 || ev[i - 1].norm !== e.norm);
-      if (isDecision) {
-        if (!firstSeen) {
-          firstSeen = true;
+      var e = ev[i], prev = i ? ev[i - 1] : null;
+      if (prev && prev.norm === e.norm) continue;         // a re-save changes nothing
+      if (finalNorm !== null && !reopenedHere) {
+        reopenedHere = true;
+        if (inWindow(e.date)) m.reopened++;
+        touch(e.date);
+      }
+      finalNorm = null;
+      var decision = e.kind === "approve" || e.kind === "deny" || e.kind === "info";
+      if (decision) {
+        if (!firstSeen && !ended) {
           if (i === 0) { if (inWindow(e.date)) m.firstExcluded++; }
           else if (inWindow(e.date)) m.firstDecision.push(daysBetween(ev[0].date, e.date));
         }
+        firstSeen = true; ended = false;
         if (resubAt) {
           if (inWindow(e.date)) m.reReview.push(daysBetween(resubAt, e.date));
           resubAt = null;
         }
+        if (infoAt && e.kind !== "info") {
+          if (inWindow(e.date)) m.waitsUnmeasured++;
+          infoAt = null;
+        }
         if (e.kind === "info" && !infoAt) infoAt = e.date;
         if (inWindow(e.date)) {
-          touched = true;
           m.decisions++; m[e.kind]++;
           var who = e.by || "Not recorded";
           if (!m.byPerson[who]) m.byPerson[who] = {decisions: 0, approve: 0, info: 0, deny: 0};
           m.byPerson[who].decisions++; m.byPerson[who][e.kind]++;
         }
-        finalSeen = e.kind === "approve" || e.kind === "deny";
-      } else if (e.kind !== "info" && e.kind !== "approve" && e.kind !== "deny") {
-        if (finalSeen && !reopenedHere) {
-          reopenedHere = true;
-          if (inWindow(e.date)) { m.reopened++; touched = true; }
-        }
-        finalSeen = false;
-        if (e.kind === "resubmit" && infoAt) {
-          if (inWindow(e.date)) { m.waits.push(daysBetween(infoAt, e.date)); m.cycles++; touched = true; }
+        touch(e.date);
+        if (e.kind !== "info") finalNorm = e.norm;
+      } else if (e.kind === "resubmit") {
+        if (infoAt) {
+          if (inWindow(e.date)) { m.waits.push(daysBetween(infoAt, e.date)); m.cycles++; }
+          touch(e.date);
           infoAt = null;
           resubAt = e.date;
         }
+      } else if (e.kind === "terminal") {
+        if (!firstSeen && !ended && inWindow(e.date)) m.endedUndecided++;
+        if (infoAt && inWindow(e.date)) m.waitsUnmeasured++;
+        if (resubAt && inWindow(e.date)) m.reReviewUnmeasured++;
+        infoAt = null; resubAt = null; ended = true;
+        touch(e.date);
+      } else {
+        ended = false;
       }
     }
     // Still open today: counted however long ago it started, since it is
-    // still running inside the window.
-    if (!firstSeen) { m.firstOpen++; touched = true; }
+    // still running at the end of the window.
+    if (!firstSeen && !ended) { m.firstOpen++; touched = true; }
     if (infoAt) { m.waitsOpen++; touched = true; }
     if (resubAt) { m.reReviewOpen++; touched = true; }
     if (touched) m.instances++;
@@ -198,11 +241,14 @@ function historyHtml(m){
   bits.push('<div class="m-tiles">' +
     tile(historyDays(m.medianFirst), "median to first decision",
       m.firstDecision.length + " measured" + (m.firstOpen ? ", " + m.firstOpen + " not decided yet" : "") +
-      (m.firstExcluded ? ", " + m.firstExcluded + " left out (no start)" : "")) +
+      (m.firstExcluded ? ", " + m.firstExcluded + " left out (no start)" : "") +
+      (m.endedUndecided ? ", " + m.endedUndecided + " ended without a decision" : "")) +
     tile(historyDays(m.medianWait), "median applicant wait",
-      m.waits.length + " measured" + (m.waitsOpen ? ", " + m.waitsOpen + " still waiting" : "")) +
+      m.waits.length + " measured" + (m.waitsOpen ? ", " + m.waitsOpen + " still waiting" : "") +
+      (m.waitsUnmeasured ? ", " + m.waitsUnmeasured + " closed without a resubmission" : "")) +
     tile(historyDays(m.medianReReview), "median re-review",
-      m.reReview.length + " measured" + (m.reReviewOpen ? ", " + m.reReviewOpen + " in re-review" : "")) +
+      m.reReview.length + " measured" + (m.reReviewOpen ? ", " + m.reReviewOpen + " in re-review" : "") +
+      (m.reReviewUnmeasured ? ", " + m.reReviewUnmeasured + " ended without a decision" : "")) +
     tile(String(m.cycles), "resubmission cycles", "") +
     tile(String(m.reopened), "reopened after decision", "") +
   '</div>');
@@ -225,11 +271,13 @@ function historyHtml(m){
     '<li><b>Decision</b>: a status change to Approved, Approved with Conditions, Additional Info Required or Denied. The same status saved twice in a row counts once.</li>' +
     '<li><b>Time to first decision</b>: from the task&rsquo;s first status to its first decision. A task whose first status is already a decision is left out.</li>' +
     '<li><b>Resubmission cycle</b>: an Additional Info Required followed by the next new submission.</li>' +
-    '<li><b>Applicant wait</b>: from Additional Info Required to that resubmission. Permits still waiting are counted separately, not as a duration.</li>' +
-    '<li><b>Re-review</b>: from a resubmission to the next decision.</li>' +
-    '<li><b>Reopened</b>: any other status after Approved or Denied.</li>' +
+    '<li><b>Applicant wait</b>: from Additional Info Required to that resubmission. Permits still waiting are counted separately, not as a duration. A wait closed by a decision or a withdrawal with no resubmission recorded is counted as closed, never given a made-up end date.</li>' +
+    '<li><b>Re-review</b>: from a resubmission to the next decision. Withdrawn or voided first is counted separately.</li>' +
+    '<li><b>Reopened</b>: any different status, including another decision, after Approved or Denied.</li>' +
+    '<li>A task withdrawn or voided before any decision ended without one; it is not counted as waiting.</li>' +
     '<li><b>Decided by</b>: the person who made each decision, not whoever holds the task today.</li>' +
-    '<li>Something is counted when it ended in this period, even if it started earlier.</li>' +
+    '<li>Something is counted when it ended in this period, even if it started earlier. Statuses dated after today are ignored' +
+      (m.futureIgnored ? ' (' + m.futureIgnored + ' here; check them in Accela)' : '') + '.</li>' +
     '</ul></details>');
   return bits.join("");
 }
@@ -242,6 +290,10 @@ function historyStatusLine(){
   return "Updated " + fmtDate(at) + " " + hh + ":" + mi + " · live data";
 }
 
+function historyErrorText(){
+  return esc(clean(HISTORY.error.message).split("\n")[0]);
+}
+
 function renderHistory(){
   var box = document.getElementById("mHistory");
   if (!box) return;
@@ -251,38 +303,59 @@ function renderHistory(){
     box.innerHTML = head + '<p class="m-empty">Review history covers Building Code and Zoning reviews only.</p>';
     return;
   }
-  var status = '<p class="m-sub m-hist-status">' + esc(historyStatusLine()) + '</p>';
+  var retry = '<button type="button" class="m-jump" id="historyRetry">Try again</button>';
+  // A small Refresh beside the time: history is fetched on demand, so the
+  // person reading it decides when an older copy is not good enough.
+  var status = '<p class="m-sub m-hist-status">' + esc(historyStatusLine()) +
+    (HISTORY.rows && !HISTORY.loading && !HISTORY.error
+      ? ' <button type="button" class="m-jump" id="historyRefresh">Refresh</button>' : '') + '</p>';
+  var html;
   if (HISTORY.error && !HISTORY.rows) {
-    box.innerHTML = head + '<p class="m-empty m-hist-error">Review history could not be loaded: ' +
-      esc(HISTORY.error.message.split("\n")[0]) + ' ' +
-      '<button type="button" class="m-jump" id="historyRetry">Try again</button></p>';
-    document.getElementById("historyRetry").addEventListener("click", function(){
-      HISTORY.error = null; historyEnsure(HISTORY.track);
-    });
-    return;
+    html = head + '<p class="m-empty m-hist-error">Review history could not be loaded: ' +
+      historyErrorText() + ' ' + (HISTORY.loading ? '' : retry) + '</p>';
+  } else if (!HISTORY.rows) {
+    html = head + status;
+  } else {
+    // A failed refresh keeps the last good copy, but says so (roadmap R5):
+    // old numbers are never shown as if they were the latest.
+    var stale = HISTORY.error
+      ? '<p class="m-sub m-hist-error">The latest refresh failed: ' + historyErrorText() +
+        '. Showing the copy loaded earlier. ' + (HISTORY.loading ? '' : retry) + '</p>'
+      : '';
+    html = head + status + stale + historyHtml(historyMetrics(HISTORY.rows, track, STATE.today || new Date()));
   }
-  if (!HISTORY.rows) { box.innerHTML = head + status; return; }
-  box.innerHTML = head + status + historyHtml(historyMetrics(HISTORY.rows, track, STATE.today || new Date()));
+  box.innerHTML = html;
+  ["historyRetry", "historyRefresh"].forEach(function(id){
+    var btn = document.getElementById(id);
+    if (btn) btn.addEventListener("click", function(){ historyEnsure(HISTORY.track, true); });
+  });
 }
 
 // Called whenever the Metrics panel draws: fetches the history once, then
-// reuses it for CONFIG.HISTORY.CACHE_MINUTES.
-function historyEnsure(track){
+// reuses it for CONFIG.HISTORY.CACHE_MINUTES. After a failure it waits as
+// long again before trying by itself; "Try again" (force) retries at once.
+// Every outcome, including a response that is not the history (a parse
+// error), clears `loading`, so one bad answer can never wedge the panel.
+function historyEnsure(track, force){
   HISTORY.track = track;
-  var fresh = HISTORY.rows && HISTORY.at &&
-    (Date.now() - HISTORY.at.getTime()) < CONFIG.HISTORY.CACHE_MINUTES * 60000;
-  if (fresh || HISTORY.loading || (track !== "plan" && track !== "zon") || HISTORY.error) {
+  var ttl = CONFIG.HISTORY.CACHE_MINUTES * 60000;
+  var recent = function(at){ return !!at && (Date.now() - at.getTime()) < ttl; };
+  var need = force || (!HISTORY.error ? !recent(HISTORY.at) : !recent(HISTORY.triedAt));
+  if (!need || HISTORY.loading || (track !== "plan" && track !== "zon")) {
     renderHistory();
     return;
   }
+  HISTORY.triedAt = new Date();
   HISTORY.loading = fetchReportText({url: CONFIG.HISTORY_PROXY_URL, label: "The review history",
       timeoutMs: CONFIG.HISTORY_REPORT_TIMEOUT_MS})
     .then(function(got){
-      HISTORY.rows = parseHistoryXml(got.text);
+      var rows = parseHistoryXml(got.text);
+      HISTORY.rows = rows;
       HISTORY.at = new Date();
       HISTORY.fetchedAt = got.fetchedAt;
       HISTORY.error = null;
-    }, function(err){ HISTORY.error = err; })
+    })
+    .catch(function(err){ HISTORY.error = err; })
     .then(function(){ HISTORY.loading = null; renderHistory(); });
   renderHistory();
 }

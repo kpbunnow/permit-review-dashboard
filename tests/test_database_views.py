@@ -216,6 +216,13 @@ class HistoryQueryTests(unittest.TestCase):
         self.assertEqual(used - aliases - {"ActionBy"}, set())
         self.assertIn("ActionBy", final)
 
+    def test_only_qualifying_task_instances_in_a_stable_order(self):
+        # Roadmap R6: the history of a task instance that qualified itself,
+        # not every review task on a qualifying permit; ties broken the same
+        # way every time.
+        self.assertIn("H.RELATION_SEQ_ID = p.RELATION_SEQ_ID AND H.SD_STP_NUM = p.SD_STP_NUM", self.SQL)
+        self.assertIn("ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES)) AS Seq", self.SQL)
+
     def test_task_names_and_window_match_the_page(self):
         config = self.config()
         for track in ("plan", "zon"):

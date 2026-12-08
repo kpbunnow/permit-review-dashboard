@@ -98,7 +98,11 @@ var CONFIG = {
       "additional info required": "info",
       "additional info requested": "info"
     },
-    RESUBMISSIONS: ["revision received", "revisions received", "resubmittal received"]
+    RESUBMISSIONS: ["revision received", "revisions received", "resubmittal received"],
+    // Statuses that end a task without a decision (5.76, roadmap R6): an
+    // open applicant wait or re-review closes unmeasured, and a task
+    // withdrawn before any decision is not "not decided yet".
+    TERMINAL: ["withdrawn", "void", "voided", "cancelled", "canceled", "closed", "not required", "no review required"]
   },
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",
