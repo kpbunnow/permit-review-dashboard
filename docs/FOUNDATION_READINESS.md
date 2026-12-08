@@ -5,35 +5,37 @@ repeat the proof, and what is still unknown. Companion to
 [FOUNDATION_PLAN.md](FOUNDATION_PLAN.md) (the plan) and
 [ROADMAP.md](ROADMAP.md) (R1–R10 corrections).
 
-Recorded with 5.80 (December 2026). **No deferred view is implemented or
+Updated 2026-12-08 against v5.80 and corrective releases v5.81–5.83.
+Current item status is authoritative only in [ROADMAP](ROADMAP.md#authoritative-status-register).
+**No deferred view is implemented or
 enabled**: no-review issuance, issued permits needing inspection, inspection
 history and expiration remain deferred. A passing test fixture is not
 evidence that a source exists, that staff may read it, or that a rule is agreed.
 
 ## Capability matrix
 
-Columns: **contract** = the software contract exists and is proven with
-synthetic data; **schema** = fields discovered in the real source; **access**
+Columns: **contract** = the stated helper/adapter capability has synthetic evidence
+(unless marked partial); it does not imply full pipeline integration; **schema** = fields discovered in the real source; **access**
 = read access and freshness verified on a city PC; **rules** = staff agreed the
 business rule; **enabled** = shipped to staff as a feature.
 
 | Capability | Contract | Schema | Access | Rules | Enabled |
 |---|---|---|---|---|---|
-| Active Plan/Zoning/Sign review lists | yes | yes | yes | yes | yes |
-| Historic, Site Plan review lists | yes | yes | yes (A6 pending for SQL path) | Site Plan status rules provisional | yes |
+| Active Plan/Zoning/Sign review lists | current software tested | mapped | A6 pending for SQL migration | existing rules; parity pending | yes |
+| Historic, Site Plan review lists | current software tested | mapped | A6 pending | Site Plan status rules provisional | yes |
 | Live task list (current assignment, Other reviews trial) | yes (R2/R3/R7/R8/R10) | yes | A6 pending | trial | yes (trial) |
 | Issuance (trial): ready = stage + $0 + all fees invoiced + no holds | yes (R1, F4 rule `issuance`) | yes | A6 pending | trial, to confirm | yes (trial) |
 | Review history metrics (D1) | yes (R5/R6) | yes | A6 pending | definitions proposed | yes (trial) |
-| Record without a review (identity, membership, lifecycle facts) | yes (F1, test-only source) | unknown | unknown | n/a | no |
+| Record without a review (identity, membership, lifecycle facts) | helper proof; production identity/merge integration partial (F1/F5) | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
 | No-review issuance eligibility | rule id answers "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
 | Inspection-required / expiring eligibility | rule ids answer "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
-| Record-oriented list and extra Full details section | yes (F6, test-only registration) | n/a | n/a | n/a | no |
+| Record-oriented list and extra Full details section | selector/drawer helper proof; normal view pipeline partial (F6) | n/a | n/a | n/a | no |
 
-## What each F item delivered
+## Implemented evidence and remaining integration
 
-| Item | Where | Evidence |
+| Item | Implemented contract | Evidence (full criteria remain in FOUNDATION_PLAN) |
 |---|---|---|
 | F1 identity and lifetime | `32-records.js`: `recordIdentity`, `sameRecord`, `mergeRecordFacts`, `recordIndex`/`findRecord`, membership (`markSource`, set by `combineReports`), `recordHome`/`recordListed`, `recordFact`/`recordLifecycle` | `tests/js/foundation.test.js` F1 tests: zero-review issued record retained and found by key or number, joined with the active report into one record, absent sources and removed reviews invent nothing, same number with different verified keys kept apart |
 | F2 typed subjects and timestamps | `attachSubject`, `subjectsOf`, `childSubjects`, `subjectId`; R7 (stable Site Plan keys), R10 (full timestamps) | F2 tests: two attempts + a result + a date fact; 09:00 before 14:00; duplicates collapse; reversed order, replay and one/two/one keep identity |
@@ -44,20 +46,28 @@ business rule; **enabled** = shipped to staff as a feature.
 | F7 bounded costs | sources load by view/section (B2); history on demand (D1/R5); R9 benchmark | F7 test (a registered source is not fetched unless declared); `docs/PERFORMANCE.md` standard baseline with exactly 20 completed passes |
 | F8 this record | this file, contributor recipe below | — |
 
-Pull requests: R5/R6 kpbunnow/permit-review-dashboard#86, R7/R8/R10
-kpbunnow/permit-review-dashboard#87, R2/R3/R4
-kpbunnow/permit-review-dashboard#88, R1 kpbunnow/permit-review-dashboard#89,
-F1–F8 and R9 in the 5.80 pull request.
+Pull requests: [#86](https://github.com/kpbunnow/permit-review-dashboard/pull/86),
+[#87](https://github.com/kpbunnow/permit-review-dashboard/pull/87),
+[#88](https://github.com/kpbunnow/permit-review-dashboard/pull/88),
+[#89](https://github.com/kpbunnow/permit-review-dashboard/pull/89),
+[#90](https://github.com/kpbunnow/permit-review-dashboard/pull/90).
+December 8 corrections: [#91](https://github.com/kpbunnow/permit-review-dashboard/pull/91)
+(source-only issuance and evaluation time),
+[#92](https://github.com/kpbunnow/permit-review-dashboard/pull/92)
+(owned nested evidence, lifecycle booleans/conflicts, safe IDs/dates and XML identity),
+[#93](https://github.com/kpbunnow/permit-review-dashboard/pull/93)
+(resubmissions after terminal/final statuses). See the
+[dated review](CODE_REVIEW_2026-12-08.md) for test results.
 
 ## Repeating the proof
 
 ```bash
 python tools/build_dashboard.py
 node --test tests/js/foundation.test.js
-python -m unittest tests.test_database_views -v
+python -m unittest discover -s tests -p test_database_views.py -v
 node --test
-NODE_PATH=$(npm root -g) node tools/browser_smoke.cjs
-NODE_PATH=$(npm root -g) node tools/performance_audit.cjs
+NODE_PATH=tools/browser/node_modules node tools/browser_smoke.cjs
+NODE_PATH=tools/browser/node_modules node tools/performance_audit.cjs
 ```
 
 The foundation tests must pass with the product's `DETAIL_SECTIONS` empty and
@@ -66,7 +76,9 @@ tests show existing views, counts, links, layout and local tracking unchanged.
 
 ## Contributor recipe: adding a record-oriented data family later
 
-Only when a maintainer asks for the view (the feature gate in the plan).
+Only when a maintainer asks for the view (the feature gate in the plan), after
+the relevant F integration criteria are demonstrated. This is the target recipe,
+not a claim that registering a selector alone completes the current pipeline.
 
 1. **Discover first.** Agree the source table/report, its keys, freshness and
    staff rule with the DBA and staff. Record them in the matrix above.
@@ -74,7 +86,8 @@ Only when a maintainer asks for the view (the feature gate in the plan).
    and one `DATABASE_VIEWS` line with `required`, `grain` and `scope`
    (`tests/test_database_views.py`). Never a query from the page or a file.
 3. **Adapter.** A parser and a merge function in a new `src/js/5x-*.js`:
-   create or find records with `makePermit`, add what the rows report with
+   create or find records through the F1 identity/alias policy (currently still
+   to be integrated; `makePermit` alone is not an identity guard), add what rows report with
    `recordFact` (lifecycle) and `attachSubject` (one-to-many: give each
    subject a `subjectId` from its keys, a parent where it has one, the full
    timestamp in `at`, and actors kept apart). Do not create review tasks.
@@ -83,23 +96,47 @@ Only when a maintainer asks for the view (the feature gate in the plan).
    scope, complete). Membership is marked for you by `combineReports`.
 5. **Rule.** An `ELIGIBILITY_RULES` entry returning state, reasons and unknown
    evidence, with version and owner. Missing rows stay unknown.
-6. **View.** A `RECORD_SELECTORS` entry and, if Full details needs it, a
-   `DETAIL_SECTIONS` entry; then the view in `REVIEW_TYPES`/`SECTIONS`.
+6. **View.** Declare a selector, dependencies, filters and count semantics in
+   the F6 profile path; add a `DETAIL_SECTIONS` entry when needed. Today
+   `renderAll` hardcodes `selectRecords("review", STATE.records)` and filtering
+   still uses review metadata. Prove that dispatch generically with a test-only
+   profile before this recipe can support a new record-oriented product view.
 7. **Tests.** Synthetic fixture under `tests/fixtures/`, contract tests like
    `foundation.test.js`, a browser scenario, and a benchmark run if the
    source can list many records.
 8. **Migration.** If a local tracking key changes, migrate only unambiguous
    matches (as `migrateWorkKeys` does) and keep view ids.
 
-## Known limitations (honest scope)
+## Remaining integration proof
 
-- Today's sources still join records by public number within one agency;
-  `mergeRecordFacts` is the contract for future sources that carry Accela keys.
-- `STATE.records` holds every merged record of the loaded sources only; there
-  is no agency-wide store, and none should be added.
-- Field authority between sources remains "first source keeps a field"
-  (`takeFirst`); future adapters get conflicts reported by `mergeRecordFacts`.
-- Production timings and source freshness on a city PC remain A6/SA work.
+- **F1/F5:** current adapters still join by public number within one agency.
+  `sameRecord`, `mergeRecordFacts` and `recordIndex` are separate helpers, not
+  the production join/lookup path. Integrate verified agency/internal identity,
+  explicit aliases/conflict handling and personal-key migration before claiming
+  cross-source identity readiness. Never reassign notes on an ambiguous alias.
+- **F2/F5:** #92 gives retained facts/subjects owned copies and recursive stable
+  ties. Production source adapters still use their established task structures;
+  use the subject contract as those adapters evolve, without inventing future
+  inspection schemas. Tie selection is deterministic, not a claim of authority.
+- **F3:** current contracts declare grain/keys/home/scope/completeness, but do
+  not yet implement the complete versioned schema, nullable-field, dependency,
+  paging/limit and source-as-of contract specified in the plan. Preserve
+  unknowns; a fetch timestamp is not a verified source watermark.
+- **F4:** evaluation time is honored after #91, but issuance still reads
+  `STATE.reports`; make source context an explicit input before calling the
+  evaluator fully pure. #92 requires explicit lifecycle booleans and preserves
+  contradictory flags. Unsupported future rules remain unsupported.
+- **F6:** tests call an alternate selector and `drawerHtml` directly. They do
+  not prove alternate selector dispatch through normal `renderAll`, filtering,
+  counts, source dependencies, focus and saved state. That end-to-end test-only
+  profile is the next gate; no product tab/query is needed to prove it.
+- **F7:** lazy loading and R9 measurement work. History selects qualifying
+  instances, then returns their history; this is not a demonstrated hard
+  row/byte bound or server aggregate. Define limit/completeness behavior before
+  scale grows. At 10k synthetic records DOM/render costs remain material.
+- **F8/A6:** documentation and tests prove only their stated software scope.
+  Every city-PC/DBA acceptance check remains pending. `STATE.records` contains
+  only loaded snapshots; there is no agency-wide store or future source access.
 
 ## Questions for the DBA and staff (not asked or queried yet)
 
