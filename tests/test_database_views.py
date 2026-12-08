@@ -274,6 +274,14 @@ class IssuanceQueryTests(unittest.TestCase):
 
 
 class HistoryQueryTests(unittest.TestCase):
+    def test_cap_ranking_and_payload_use_the_same_nonempty_status_population(self):
+        # A recent blank status must not rank an old instance ahead of
+        # measurable work while disappearing from the returned boundary.
+        ranking, payload = report_scripts.HISTORY_SQL.split("CREATE CLUSTERED INDEX", 1)
+        predicate = "NULLIF(H.SD_APP_DES,'''') IS NOT NULL"
+        self.assertIn(predicate, ranking)
+        self.assertIn(predicate, payload)
+
     """Roadmap D1: review history for the Metrics panel (report_scripts.HISTORY_SQL)."""
     SQL = report_scripts.HISTORY_SQL
 

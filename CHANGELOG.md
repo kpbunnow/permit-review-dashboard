@@ -2,6 +2,8 @@
 
 ## 5.89
 
+- History cap ranking excludes blank statuses, matching the returned event population; hidden blank events can no longer establish a misleading completeness boundary.
+
 - Bounded history now counts open intervals only inside its stated complete period. When no complete day is available, the panel explains the limitation rather than showing inverted dates, whole-period coverage or a misleading empty-history claim. Future-dated bounded answers cannot establish a complete period.
 - The on-demand history loader now checks the registered schema version before parsing, preserves its last good copy on an unsupported format and offers retry/update guidance like the other sources.
 
