@@ -2399,6 +2399,29 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() },
+  // No-review issuance (5.95, trial; maintainer request December 2026):
+  // permits at Permit Issuance whose Plan and Zoning Review tasks are all
+  // Not Required. Same track, readiness rule and evidence as Issuance (where
+  // they also stay listed); only the record selector differs, so nothing in
+  // loading, filters, counts or details branches on it (F6). Never rename
+  // the id "noreview": saved filters store it.
+  { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+    selector: "noreview", requires: ["hasiss"], excludes: [],
+    approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "Needs verification";
+      n[CAT_ON_APPL] = "Balance due";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "No review needed, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
+      b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
+      b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
   // Task names and owners checked by staff (roadmap C2/C3); promoted from
   // trial in 5.94. Never rename the id "other": saved filters store it.
   { id: "other", label: "Other reviews", track: "oth", report: "tasks", section: "bcr",
@@ -3132,11 +3155,12 @@ function permitCategories(p){
 //    implemented answers "unsupported", never a guess (F4);
 //  - selectors and detail sections (RECORD_SELECTORS / DETAIL_SECTIONS): a
 //    record-oriented list or a Full details section is registered, not
-//    branched into the generic code (F6). The product registers no detail
-//    section today; tests register synthetic ones.
+//    branched into the generic code (F6). Since 5.95 the product registers
+//    the no-review issuance selector and its Full details section; tests
+//    register synthetic ones.
 //
-// None of this adds a view, a query or a business rule for the deferred
-// lifecycle views (no-review issuance, inspections, expiration).
+// The other deferred lifecycle views (inspections, expiration) still have no
+// view, query or business rule here.
 
 // --- F1: identity -----------------------------------------------------------
 
@@ -3509,7 +3533,13 @@ function eligibility(ruleId, p, ctx){
 // REVIEW_TYPES). A later record-oriented view registers its own selector
 // instead of adding a branch to rendering or filtering.
 var RECORD_SELECTORS = {
-  review: function(records){ return records.filter(recordListed); }
+  review: function(records){ return records.filter(recordListed); },
+  // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
+  // and Zoning Review tasks the issuance queue reports as all Not Required
+  // (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
+  noreview: function(records){
+    return records.filter(function(p){ return !!(p.has_iss && p.iss_no_review); });
+  }
 };
 function selectRecords(selectorId, records, now){
   var fn = Object.prototype.hasOwnProperty.call(RECORD_SELECTORS, selectorId) ? RECORD_SELECTORS[selectorId] : null;
@@ -3559,7 +3589,16 @@ function recordViewAttrs(p){
 // Extra Full details sections: {id, title, applies(p), html(p)}. Each is
 // drawn after Reviews when it applies. Empty in the product: a section is
 // added with its view, never as a placeholder (FOUNDATION_PLAN F6).
-var DETAIL_SECTIONS = [];
+var DETAIL_SECTIONS = [
+  // No-review issuance (5.95): Full details says why the permit has no review
+  // and where that came from, so nobody takes a blank review as a skipped one.
+  { id: "noreview", title: "Reviews",
+    applies: function(p){ return !!(p && p.has_iss && p.iss_no_review); },
+    html: function(){
+      return '<p class="dr-note">No plan review needed: every Plan Review and Zoning Review task on this permit is ' +
+        'Not Required (live Accela data, issuance queue). Confirm in Accela before issuing.</p>';
+    } }
+];
 function detailSectionsHtml(p){
   return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){
     return '<section class="dr-extra" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
@@ -4822,7 +4861,7 @@ var REPORT_SOURCES = {
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "permits whose active task is Permit Issuance; says nothing about permits without that task", complete: true,
+      scope: "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task", complete: true,
       schema: 1, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -5749,8 +5788,12 @@ function mergeIssuanceRows(permits, rows){
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; }
+    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = false; }
     p.has_iss = true;
+    // No-review issuance (5.95): the query's explicit evidence that every Plan
+    // and Zoning Review task on the permit is Not Required. Only "Y" counts;
+    // a blank or missing column never means "no review needed".
+    if (clean(row.NoReview).toUpperCase() === "Y") p.iss_no_review = true;
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");

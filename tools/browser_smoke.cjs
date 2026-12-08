@@ -125,6 +125,29 @@ async function main() {
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
     });
 
+    await scenario("No-review issuance: lists only permits whose reviews are all Not Required; they stay in Issuance; saved view reopens", async p=>{
+      const row=(id,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
+        row('NRI-2026-0001','NoReview="Y"')+row('NRI-2026-0002','NoReview="Y" Balance="15.00"').replace('Balance="0.00" ','')+
+        row('ISS-2026-0003')+'</Details_Collection></Issuance></Report>';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
+      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,2);
+      const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
+      assert.deepEqual(ids,['NRI-2026-0001','NRI-2026-0002']);
+      assert.match(await p.locator('.rec[data-record-id="NRI-2026-0001"]').innerText(),/Confirm in Accela before issuing/);
+      assert.match(await p.locator('.rec[data-record-id="NRI-2026-0002"]').innerText(),/Balance due \$15\.00/);
+      await p.locator('.rec[data-record-id="NRI-2026-0001"] .drawer-btn').click();
+      assert.match(await p.locator('#drawer').innerText(),/No plan review needed/);
+      await p.locator('#drawerClose').click();
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=noreview]').isChecked(),true);
+      await count(p,1);
+    });
+
     await scenario("F1/F5: disputed record keys cannot show issuance ready in rows, filters or details", async p=>{
       const id='BLDRES-2026-0910';
       const main='<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" T_ID1="26CAP" T_ID2="00000" T_ID3="00011" />';
@@ -1008,7 +1031,7 @@ async function main() {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "Other reviews"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Other reviews"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);

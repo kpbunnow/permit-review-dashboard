@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.95
+
+- New view **No-review issuance (trial)** under Building Code Review: permits at Permit Issuance whose Plan Review and Zoning Review tasks are all "Not Required". It uses the same Ready to issue rule, reasons and evidence as Issuance, and these permits stay in Issuance too, so nothing disappears from anyone's list. Full details says "No plan review needed" for them.
+- The issuance queue now also includes such permits when their record type is not Building or Zoning (they were not in the dashboard before). Every other permit follows the same rule as before.
+- `--diagnose --database` counts these permits (`db_issuance_no_review`) so they can be compared with Accela. To be confirmed in staff testing (SA17) before the trial label is removed.
+
 ## 5.94
 
 - Staff acceptance testing of 5.93 (SA01–SA16) passed. The three trials are now normal features: the **Issuance** and **Other reviews** buttons lose "(trial)", a permit that meets every condition says "Ready to issue" (no longer "trial check"), and Review history in Metrics no longer asks you to confirm its definitions with a supervisor. The rules, definitions and figures are exactly the ones that were tested; nothing else changes.

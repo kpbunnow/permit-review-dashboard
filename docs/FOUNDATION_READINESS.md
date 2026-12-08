@@ -8,9 +8,9 @@ repeat the proof, and what is still unknown. Companion to
 Updated 2026-12-08 through v5.94: staff acceptance of 5.93 passed and the
 foundation readiness gate is **closed** (see [Readiness gate](#readiness-gate-closed-2026-12-08)).
 Current item status is authoritative only in [ROADMAP](ROADMAP.md#authoritative-status-register).
-**No deferred view is implemented or
-enabled**: no-review issuance, issued permits needing inspection, inspection
-history and expiration remain deferred. A passing test fixture is not
+**No-review issuance** was requested and ships as a trial in 5.95
+(selector `noreview` on the Issuance track). Issued permits needing
+inspection, inspection history and expiration remain deferred. A passing test fixture is not
 evidence that a source exists, that staff may read it, or that a rule is agreed.
 
 ## Capability matrix
@@ -30,7 +30,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Record without a review (identity, membership, lifecycle facts) | production aliases, whole-key provenance/conflict guards and owned evidence (v5.88); future key-first/cross-agency path conditional | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
-| No-review issuance eligibility | rule id answers "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
+| No-review issuance (5.95, trial): Permit Issuance + every Plan/Zoning Review Not Required | yes (`noreview` selector and Full details section; issuance rule reused) | `NoReview` in ISSUANCE_SQL; record types to confirm | SA17 pending | Not Required evidence to confirm (SA17) | yes (trial) |
 | Inspection-required / expiring eligibility | rule ids answer "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
 | Record-oriented list and extra Full details section | proven through the normal page path with a test-only profile (F6, 5.86) | n/a | n/a | n/a | no |
 
@@ -203,9 +203,10 @@ The test fixture simulates rollback; city-PC installation/rollback remains SA03.
   inspector of record; whether required inspections are listed anywhere.
 - Expiration: which date is authoritative (permit expiration, extension,
   renewal), who can change it, and whether it is reported or calculated.
-- No-review issuance: how a permit that never needed plan review is
-  identified (a record type, a workflow without review tasks, a flag), and
-  which fees/holds rules apply.
+- No-review issuance (answered by the maintainer, December 2026, now SA17):
+  such permits reach Permit Issuance with Plan Review and Zoning Review
+  listed as Not Required; the Issuance fee/hold rules apply. Still to
+  confirm: the exact status text and the record types involved.
 - Issued permits: which status or date marks issuance, and whether closed or
   withdrawn records stay readable.
 - Freshness: for each, live database or a daily copy.

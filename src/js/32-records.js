@@ -22,11 +22,12 @@
 //    implemented answers "unsupported", never a guess (F4);
 //  - selectors and detail sections (RECORD_SELECTORS / DETAIL_SECTIONS): a
 //    record-oriented list or a Full details section is registered, not
-//    branched into the generic code (F6). The product registers no detail
-//    section today; tests register synthetic ones.
+//    branched into the generic code (F6). Since 5.95 the product registers
+//    the no-review issuance selector and its Full details section; tests
+//    register synthetic ones.
 //
-// None of this adds a view, a query or a business rule for the deferred
-// lifecycle views (no-review issuance, inspections, expiration).
+// The other deferred lifecycle views (inspections, expiration) still have no
+// view, query or business rule here.
 
 // --- F1: identity -----------------------------------------------------------
 
@@ -399,7 +400,13 @@ function eligibility(ruleId, p, ctx){
 // REVIEW_TYPES). A later record-oriented view registers its own selector
 // instead of adding a branch to rendering or filtering.
 var RECORD_SELECTORS = {
-  review: function(records){ return records.filter(recordListed); }
+  review: function(records){ return records.filter(recordListed); },
+  // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
+  // and Zoning Review tasks the issuance queue reports as all Not Required
+  // (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
+  noreview: function(records){
+    return records.filter(function(p){ return !!(p.has_iss && p.iss_no_review); });
+  }
 };
 function selectRecords(selectorId, records, now){
   var fn = Object.prototype.hasOwnProperty.call(RECORD_SELECTORS, selectorId) ? RECORD_SELECTORS[selectorId] : null;
@@ -449,7 +456,16 @@ function recordViewAttrs(p){
 // Extra Full details sections: {id, title, applies(p), html(p)}. Each is
 // drawn after Reviews when it applies. Empty in the product: a section is
 // added with its view, never as a placeholder (FOUNDATION_PLAN F6).
-var DETAIL_SECTIONS = [];
+var DETAIL_SECTIONS = [
+  // No-review issuance (5.95): Full details says why the permit has no review
+  // and where that came from, so nobody takes a blank review as a skipped one.
+  { id: "noreview", title: "Reviews",
+    applies: function(p){ return !!(p && p.has_iss && p.iss_no_review); },
+    html: function(){
+      return '<p class="dr-note">No plan review needed: every Plan Review and Zoning Review task on this permit is ' +
+        'Not Required (live Accela data, issuance queue). Confirm in Accela before issuing.</p>';
+    } }
+];
 function detailSectionsHtml(p){
   return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){
     return '<section class="dr-extra" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
