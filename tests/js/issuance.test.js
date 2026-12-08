@@ -82,6 +82,31 @@ test('the queue adds permits only it lists, and the task list attaches to them',
   assert.throws(() => D.parseIssuanceXml('<Report xmlns="DashboardWorkflowTasks"/>'), /not the dashboard's issuance queue/);
 });
 
+test('an issuance-only permit has the same verdict in its list, eligibility and details', () => {
+  const D = domain(), permits = new Map();
+  D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([READY])));
+  const p = permits.get(READY.RecordID);
+  assert.equal(p.ready, false); // no active-workflow report supplied this record
+  assert.equal(D.reviewTasks(p, 'iss')[0].sub, 'Ready to issue');
+  assert.equal(D.issuanceVerdict(p).sub, 'Ready to issue');
+  assert.equal(D.eligibility('issuance', p).state, 'eligible');
+  assert.match(D.drawerHtml(p, 'issue'), /<dt>Permit Issuance<\/dt><dd>Ready to issue/);
+  D.STATE.reports.issuance.source = 'file';
+  assert.equal(D.eligibility('issuance', p).state, 'unknown');
+});
+
+test('issuance eligibility evaluates evidence at the supplied time', () => {
+  const D = domain(), permits = new Map();
+  D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([READY])));
+  const p = permits.get(READY.RecordID);
+  p.ready = true;
+  const at = new Date(2026, 0, 5, 9);
+  D.STATE.reports.issuance.at = at;
+  assert.equal(D.eligibility('issuance', p, new Date(2026, 0, 5, 10)).state, 'eligible');
+  const expired = new Date(at.getTime() + D.CONFIG.REPORT_OLD_AFTER_MINUTES * 60000);
+  assert.equal(D.eligibility('issuance', p, expired).state, 'unknown');
+});
+
 // Roadmap R1 (5.79): readiness is evidence, recomputed whenever the evidence
 // changes, and every view says the same thing about a permit at issuance.
 test('evidence expires with the clock, a failed refresh and unknown freshness', () => {
