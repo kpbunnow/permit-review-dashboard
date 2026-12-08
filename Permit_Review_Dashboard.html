@@ -4803,9 +4803,9 @@ var REPORT_SOURCES = {
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     contract: {grain: "one row per active workflow task on a land use record", keys: ["RecordId", "TID4", "TID5"], home: "lu",
-      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR active tasks; closed tasks for the approved 30-day window", complete: true,
+      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR tasks on records opened in the approved 30-day test window", complete: true,
       schema: 1, nullable: ["TID4", "TID5", "AssignedTo", "TaskStatus", "ParentTask", "contacts"],
-      depends: [], enriches: [], bounds: {window: "records opened in the last 30 days (closed tasks)", limit: null, paging: false}},
+      depends: [], enriches: [], bounds: {window: "records opened in the last 30 days", limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59-issuance.js): the Issuance view's own report. Before
   // the task list, so that list can attach to the permits it adds.
