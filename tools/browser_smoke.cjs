@@ -156,6 +156,30 @@ async function scenario(name, run) {
       await count(p,1);
     });
 
+    await scenario("no-review queue includes absent-task workflows with distinct evidence, readiness and schema coverage", async p=>{
+      let schema='2',include=true;
+      const row=(id,reason,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      await p.route('**/db/issuance.xml',r=>{
+        let rows=row('NRI-NONE','no_tasks')+row('NRI-EXPLICIT','not_required').replace('FeeNew="0"','FeeNew="1"')+row('NRI-BALANCE','no_tasks').replace('Balance="0"','Balance="25"')+row('ISS-REVIEWED','').replace('NoReview="Y"','NoReview=""');
+        if(!include)rows=rows.replace('RecordID="NRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y"','RecordID="NRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview=""');
+        return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':schema,'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+rows+'</Details_Collection></Report>'});
+      });
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,3);
+      const none=p.locator('.rec[data-record-id="NRI-NONE"]');await none.locator('.details-btn').click();
+      assert.match(await none.locator('.rec-details').innerText(),/No Plan Review or Zoning Review tasks are reported/);
+      assert.doesNotMatch(await none.locator('.rec-details').innerText(),/every Plan Review.*Not Required/);
+      const explicit=p.locator('.rec[data-record-id="NRI-EXPLICIT"]');await explicit.locator('.details-btn').click();
+      assert.match(await explicit.locator('.rec-details').innerText(),/every Plan Review.*Not Required/s);
+      assert.match(await explicit.innerText(),/assessed but not invoiced/);
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
+      assert.equal(await none.isVisible(),true);
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,3);
+      include=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
+      schema='1';await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
+      assert.match(await p.locator('#sourceBanner').innerText(),/cannot confirm full coverage/);
+    });
+
     await scenario("no-review detail provenance follows live, failed-refresh and downloaded evidence", async p=>{
       const id='NRI-TEST-PROVENANCE';let fail=false;
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>';

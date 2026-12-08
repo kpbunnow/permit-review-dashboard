@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.99
+
+- No-review issuance includes active Permit Issuance records with no Plan/Zoning Review tasks, alongside records whose reported reviews are all Not Required. The source reports the inclusion reason separately, without changing fee/hold/freshness checks.
+- The SQL queue and diagnostics share one fixed population, including non-Building record types and void exclusions. Permit counts deduplicate concurrent issuance rows and fee diagnostics count each item once.
+- Issuance schema 2 protects older pages from interpreting the new reason incorrectly. Older/unversioned copies show a coverage notice; inline details show the same inclusion explanation as the full window. Conflicting evidence does not qualify for the no-review view.
+
 ## 5.98
 
 - Inline Full details retains all reported concurrent review owners and assignment dates rather than hiding the secondary owners added by the live task list.

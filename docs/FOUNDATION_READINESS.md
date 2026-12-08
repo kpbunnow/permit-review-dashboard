@@ -30,7 +30,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Record without a review (identity, membership, lifecycle facts) | production aliases, whole-key provenance/conflict guards and owned evidence (v5.88); future key-first/cross-agency path conditional | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
-| No-review issuance (5.95, trial): Permit Issuance + every Plan/Zoning Review Not Required | yes (`noreview` selector and Full details section; issuance rule reused) | `NoReview` in ISSUANCE_SQL; record types to confirm | SA17 pending | Not Required evidence to confirm (SA17) | yes (trial) |
+| No-review issuance (5.99 expanded trial): active Permit Issuance + no Plan/Zoning tasks or all Not Required | yes; shared source/selector/rule, distinct basis, schema 2 and coverage warnings | `NoReview` / `NoReviewReason`; types/access still need SA17 | SA17 pending for expanded scope | Both classes and active stage confirmed; real semantics/examples pending SA17 | yes (trial) |
 | Inspection-required / expiring eligibility | rule ids answer "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
 | Record-oriented list and extra Full details section | proven through the normal page path with a test-only profile (F6, 5.86) | n/a | n/a | n/a | no |
 
@@ -204,9 +204,11 @@ The test fixture simulates rollback; city-PC installation/rollback remains SA03.
 - Expiration: which date is authoritative (permit expiration, extension,
   renewal), who can change it, and whether it is reported or calculated.
 - No-review issuance (answered by the maintainer, December 2026, now SA17):
-  such permits reach Permit Issuance with Plan Review and Zoning Review
-  listed as Not Required; the Issuance fee/hold rules apply. Still to
-  confirm: the exact status text and the record types involved.
+  both workflows with no Plan/Zoning tasks and workflows with all such
+  tasks Not Required qualify at active Permit Issuance. The fixed complete-
+  workflow query, not absence from another report, supplies that evidence.
+  Fee/hold/freshness checks are reused. Schema 2 and a distinct reason support
+  new/legacy copies; SA17 still confirms real types, access and examples.
 - Issued permits: which status or date marks issuance, and whether closed or
   withdrawn records stay readable.
 - Freshness: for each, live database or a daily copy.

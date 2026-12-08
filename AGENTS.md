@@ -248,7 +248,9 @@ connection string.
 **Highest long-term priority:** follow `docs/FOUNDATION_PLAN.md` (F1–F8)
 and the priority/status in `docs/ROADMAP.md`. Current R1–R10 defects remain
 immediate corrections. No-review issuance shipped as a trial in 5.95 (the `noreview` view and
-selector on the Issuance track: the worked example of a lifecycle view). The
+selector on the Issuance track: the worked example of a lifecycle view).
+Since 5.99 its fixed SQL includes both no Plan/Zoning tasks and all such tasks
+Not Required, with distinct evidence and active Permit Issuance required. The
 maintainer has deferred the issued-permit/inspection, inspection-history and
 expiration views; foundation
 work proves extensibility with synthetic data, without implementing those views.

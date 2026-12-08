@@ -59,7 +59,7 @@ var REPORT_SOURCES = {
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task", complete: true,
-      schema: 1, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      schema: 2, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
@@ -611,6 +611,11 @@ function freshnessDetail(c){
 // when their text changes: rewriting the banner under a focused Retry button
 // would drop keyboard focus.
 var _freshHtml = {badges: null, banner: null};
+function viewSourceNotice(view, meta){
+  if (!view || !view.reportSchema || !meta || !meta.ok || (meta.schema || 0) >= view.reportSchema) return "";
+  return "This older or unversioned copy cannot confirm full coverage for " + view.label +
+    ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
+}
 function renderReportStatus(viewReport){
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
@@ -630,9 +635,10 @@ function renderReportStatus(viewReport){
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
     var input = label.querySelector("input"), def = input ? reviewTypeDef(input.value) : null;
     var f = def ? reportFreshness(def.report || "main", reports[def.report || "main"], now) : null;
-    var warn = !!f && (f.state === "stale" || f.state === "unavailable");
+    var notice = def ? viewSourceNotice(def, reports[def.report || "main"]) : "";
+    var warn = !!notice || (!!f && (f.state === "stale" || f.state === "unavailable"));
     label.classList.toggle("src-warn", warn);
-    label.title = warn ? f.detail : "";
+    label.title = notice || (warn ? f.detail : "");
   });
   // The section switch says the same for a section you are not in.
   document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
@@ -650,6 +656,8 @@ function renderReportStatus(viewReport){
 
   var id = viewReport || "main";
   var f = reportFreshness(id, reports[id], now);
+  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id]);
+  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +
     '<span class="src-actions">' +

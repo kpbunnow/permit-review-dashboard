@@ -473,18 +473,46 @@ EXEC (@q) AT ERDBPROD;
 #   - Holds: applied conditions of Lock or Hold severity (B6CONDIT).
 #   - OtherOpen / OtherOpenCount: other active tasks on the permit (reviews
 #     still open), inspection and closing stages left out as in TASKS_SQL.
-#   - NoReview (5.95, no-review issuance trial): 'Y' when the permit has at
-#     least one Plan Review or Zoning Review task and EVERY such task's
-#     status is Not Required (staff, December 2026: these permits reach Permit
-#     Issuance with both reviews listed as Not Required). A missing review
-#     task never counts as "no review needed" (FOUNDATION_PLAN F4), and NULL
-#     otherwise, so ordinary rows are unchanged. Such permits are admitted
-#     whatever their record type, because staff reported they were outside
-#     the Building/Zoning types this queue read before; every other permit
-#     keeps the Building/Zoning rule. To be confirmed with the DBA and staff
-#     (the record types involved, and that Not Required is the exact status).
+#   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
+#     task of those types is Not Required. NoReviewReason distinguishes
+#     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
+#     not qualify. These permits are included across Permitting record types;
+#     ordinary reviewed records keep the Building/Zoning population.
+#     Active Permit Issuance remains mandatory. Missing review tasks alone
+#     outside that stage do not establish issuance eligibility.
 # Read-only: the temporary #iss, #fee and #hold tables are the only things it
 # creates, and they are dropped. Column names are CONFIG.ISSUANCE in the page.
+# Fixed issuance population shared by the queue and all three diagnostics.
+# Maintainer scope, December 8: at active Permit Issuance, both explicit
+# Not Required reviews and workflows with no Plan/Zoning Review tasks belong
+# in the no-review queue. Keep their evidence distinct; neither case bypasses
+# fee, hold, prerequisite or freshness checks. These constants have no inputs.
+ISSUANCE_REVIEW_BASIS_SQL = r"""CASE
+    WHEN NOT EXISTS (
+        SELECT 1 FROM dbo.GPROCESS AS r
+        WHERE r.SERV_PROV_CODE = A.SERV_PROV_CODE AND r.B1_PER_ID1 = A.B1_PER_ID1
+          AND r.B1_PER_ID2 = A.B1_PER_ID2 AND r.B1_PER_ID3 = A.B1_PER_ID3
+          AND r.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')) THEN ''no_tasks''
+    WHEN NOT EXISTS (
+        SELECT 1 FROM dbo.GPROCESS AS r
+        WHERE r.SERV_PROV_CODE = A.SERV_PROV_CODE AND r.B1_PER_ID1 = A.B1_PER_ID1
+          AND r.B1_PER_ID2 = A.B1_PER_ID2 AND r.B1_PER_ID3 = A.B1_PER_ID3
+          AND r.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
+          AND (r.SD_APP_DES IS NULL OR UPPER(LTRIM(RTRIM(r.SD_APP_DES))) <> ''NOT REQUIRED''))
+        THEN ''not_required''
+END"""
+ISSUANCE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+JOIN dbo.GPROCESS AS B
+  ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
+ AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
+CROSS APPLY (SELECT /* REVIEW_BASIS */ AS REVIEW_BASIS) AS nr
+WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+  AND A.B1_PER_GROUP = ''Permitting''
+  AND (A.B1_PER_TYPE IN (''Building'',''Zoning'') OR nr.REVIEW_BASIS IS NOT NULL)
+  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
+  AND B.SD_CHK_LV1 = ''Y''
+  AND B.SD_PRO_DES = ''Permit Issuance''""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
+
 ISSUANCE_SQL = r"""
 DECLARE @q nvarchar(max) = N'
 SET NOCOUNT ON;
@@ -498,33 +526,9 @@ SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
        LTRIM(RTRIM(ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL
              THEN B.GA_MNAME + '' '' ELSE '''' END + ISNULL(B.GA_LNAME,''''))) AS BY_NAME,
        B.ASGN_AGENCY_CODE, B.ASGN_BUREAU_CODE, B.ASGN_DIVISION_CODE, B.ASGN_SECTION_CODE,
-       B.ASGN_GROUP_CODE, B.ASGN_OFFICE_CODE, nr.NO_REVIEW
+       B.ASGN_GROUP_CODE, B.ASGN_OFFICE_CODE, nr.REVIEW_BASIS
 INTO #iss
-FROM dbo.B1PERMIT AS A
-JOIN dbo.GPROCESS AS B
-  ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
- AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
-CROSS APPLY (   -- no review needed: every Plan/Zoning Review task says Not Required
-    SELECT CASE WHEN EXISTS (
-               SELECT 1 FROM dbo.GPROCESS AS r
-               WHERE r.SERV_PROV_CODE = A.SERV_PROV_CODE AND r.B1_PER_ID1 = A.B1_PER_ID1
-                 AND r.B1_PER_ID2 = A.B1_PER_ID2 AND r.B1_PER_ID3 = A.B1_PER_ID3
-                 AND r.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
-                 AND UPPER(LTRIM(RTRIM(r.SD_APP_DES))) = ''NOT REQUIRED'')
-           AND NOT EXISTS (
-               SELECT 1 FROM dbo.GPROCESS AS r
-               WHERE r.SERV_PROV_CODE = A.SERV_PROV_CODE AND r.B1_PER_ID1 = A.B1_PER_ID1
-                 AND r.B1_PER_ID2 = A.B1_PER_ID2 AND r.B1_PER_ID3 = A.B1_PER_ID3
-                 AND r.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
-                 AND (r.SD_APP_DES IS NULL OR UPPER(LTRIM(RTRIM(r.SD_APP_DES))) <> ''NOT REQUIRED''))
-           THEN ''Y'' END AS NO_REVIEW
-) AS nr
-WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-  AND A.B1_PER_GROUP = ''Permitting''
-  AND (A.B1_PER_TYPE IN (''Building'',''Zoning'') OR nr.NO_REVIEW = ''Y'')
-  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-  AND B.SD_CHK_LV1 = ''Y''
-  AND B.SD_PRO_DES = ''Permit Issuance'';
+/* ISSUANCE_CANDIDATES */;
 
 CREATE CLUSTERED INDEX ix_iss ON #iss (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
 
@@ -561,7 +565,8 @@ SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(30), ISNULL(fe.FEE_NEW_AMT,0)) AS FeeNewAmount,
        CONVERT(varchar(20), ISNULL(h.HOLDS,0)) AS Holds,
        CONVERT(varchar(20), ISNULL(oo.N,0)) AS OtherOpenCount, op.NAMES AS OtherOpen,
-       t.NO_REVIEW AS NoReview,
+       CASE WHEN t.REVIEW_BASIS IS NOT NULL THEN ''Y'' END AS NoReview,
+       t.REVIEW_BASIS AS NoReviewReason,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
 FROM #iss AS t
 JOIN dbo.B1PERMIT AS A
@@ -626,7 +631,7 @@ DROP TABLE #fee;
 DROP TABLE #iss;
 ';
 EXEC (@q) AT ERDBPROD;
-"""
+""".replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL)
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
@@ -980,42 +985,20 @@ DB_PROBES = (
      "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') "
      "AND B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES NOT LIKE ''%Inspect%'' "
      "AND B.SD_PRO_DES NOT LIKE ''%Clos%''') AT ERDBPROD"),
-    # Roadmap C1 (5.72): the issuance queue, counted as ISSUANCE_SQL lists it,
-    # and how many fee items on those permits carry GF_ITEM_STATUS_FLAG 'NEW'
-    # (taken to mean assessed but not invoiced). Compare both with Accela
-    # before relying on "Ready to issue".
+    # One shared population: diagnostics count distinct permits, not duplicate
+    # active task rows. Fee items are counted once via EXISTS.
     ("db_issuance_live",
-     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.B1PERMIT AS A JOIN dbo.GPROCESS AS B ON "
-     "A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1 AND A.B1_PER_ID2 = "
-     "B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3 WHERE A.SERV_PROV_CODE = ''MADISON'' AND "
-     "A.REC_STATUS = ''A'' AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN "
-     "(''Building'',''Zoning'') AND B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES = ''Permit "
-     "Issuance''') AT ERDBPROD"),
+     "EXEC ('SELECT COUNT_BIG(*) FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
+     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL + ") AS permits') AT ERDBPROD"),
     ("db_issuance_fees_new",
-     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.F4FEEITEM AS F WHERE F.REC_STATUS = ''A'' AND "
-     "F.GF_ITEM_STATUS_FLAG = ''NEW'' AND EXISTS (SELECT 1 FROM dbo.B1PERMIT AS A JOIN "
-     "dbo.GPROCESS AS B ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1 "
-     "AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3 WHERE A.SERV_PROV_CODE = "
-     "F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 AND A.B1_PER_ID2 = F.B1_PER_ID2 AND "
-     "A.B1_PER_ID3 = F.B1_PER_ID3 AND A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
-     "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') AND "
-     "B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES = ''Permit Issuance'')') AT ERDBPROD"),
-    # No-review issuance trial (5.95): permits at Permit Issuance whose Plan
-    # and Zoning Review tasks all say Not Required (ISSUANCE_SQL's NoReview),
-    # of any record type. Compare with Accela before relying on the view.
+     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.F4FEEITEM AS F WHERE F.REC_STATUS = ''A'' "
+     "AND F.GF_ITEM_STATUS_FLAG = ''NEW'' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
+     " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
+     "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)') AT ERDBPROD"),
     ("db_issuance_no_review",
-     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.B1PERMIT AS A JOIN dbo.GPROCESS AS B ON "
-     "A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1 AND A.B1_PER_ID2 = "
-     "B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3 WHERE A.SERV_PROV_CODE = ''MADISON'' AND "
-     "A.REC_STATUS = ''A'' AND A.B1_PER_GROUP = ''Permitting'' AND B.SD_CHK_LV1 = ''Y'' AND "
-     "B.SD_PRO_DES = ''Permit Issuance'' AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS R WHERE "
-     "R.SERV_PROV_CODE = A.SERV_PROV_CODE AND R.B1_PER_ID1 = A.B1_PER_ID1 AND R.B1_PER_ID2 = "
-     "A.B1_PER_ID2 AND R.B1_PER_ID3 = A.B1_PER_ID3 AND R.SD_PRO_DES IN (''Plan Review'',''Zoning "
-     "Review'') AND UPPER(LTRIM(RTRIM(R.SD_APP_DES))) = ''NOT REQUIRED'') AND NOT EXISTS (SELECT 1 "
-     "FROM dbo.GPROCESS AS R WHERE R.SERV_PROV_CODE = A.SERV_PROV_CODE AND R.B1_PER_ID1 = "
-     "A.B1_PER_ID1 AND R.B1_PER_ID2 = A.B1_PER_ID2 AND R.B1_PER_ID3 = A.B1_PER_ID3 AND "
-     "R.SD_PRO_DES IN (''Plan Review'',''Zoning Review'') AND (R.SD_APP_DES IS NULL OR "
-     "UPPER(LTRIM(RTRIM(R.SD_APP_DES))) <> ''NOT REQUIRED''))') AT ERDBPROD"),
+     "EXEC ('SELECT COUNT_BIG(*) FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
+     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
+     " AND nr.REVIEW_BASIS IS NOT NULL) AS permits') AT ERDBPROD"),
     # Roadmap D1 (5.75): the review-history statuses HISTORY_SQL starts from
     # (Plan / Zoning Review statuses recorded in the last 180 days).
     ("db_history_live",
