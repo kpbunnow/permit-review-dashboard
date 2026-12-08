@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.82
+
+- Foundation evidence now requires explicit boolean lifecycle flags and reports conflicting issued flags. Facts and subjects own independent copies of nested evidence and dates; nested tie resolution is deterministic in either arrival order. Composite subject keys escape separators, unusual kind names are safe, and invalid dates remain undated.
+- Database answers must carry both the registered namespace and report name, and each Details row must belong to that namespace. Invalid documents are rejected before caching rather than silently becoming an empty browser result.
+
 ## 5.81
 
 - Issuance-only records now give the same readiness verdict in the issuance list, shared eligibility rule and Full details, even when the main active-workflow source does not list them. A missing main-report stage flag no longer makes an otherwise reported issuance task ineligible.

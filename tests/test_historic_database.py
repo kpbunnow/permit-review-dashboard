@@ -72,7 +72,7 @@ class SourceTests(unittest.TestCase):
 
     def test_auto_keeps_a_legitimately_empty_historic_queue(self):
         # Historic can really be empty; only the active workflow treats empty as broken.
-        empty = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits" DashboardSource="database">'
+        empty = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits" Name="ActiveLandmarkHistoricReviewPermits" DashboardSource="database">'
                  b'<Tablix1><Details_Collection /></Tablix1></Report>')
         self.assertTrue(sd.set_historic_source("auto"))
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
@@ -81,7 +81,7 @@ class SourceTests(unittest.TestCase):
         fetch.assert_not_called()
 
     def test_auto_falls_back_when_rows_lack_the_record_column(self):
-        bad = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits"><Tablix1><Details_Collection>'
+        bad = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits" Name="ActiveLandmarkHistoricReviewPermits"><Tablix1><Details_Collection>'
                b'<Details Address="1 EXAMPLE ST" /></Details_Collection></Tablix1></Report>')
         self.assertTrue(sd.set_historic_source("auto"))
         with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \

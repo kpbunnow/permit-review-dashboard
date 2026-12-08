@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.81"
+VERSION = "5.82"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -910,16 +910,17 @@ def fetch_land_use_upstream():
 
 
 def _report_rows(data, required=()):
-    """What report-shaped XML holds: (rows, names, root, bad_rows). rows counts
+    """What report-shaped XML holds: (rows, names, root, bad_rows, foreign_rows). rows counts
     <Details> elements by name in any namespace; names is every attribute name
     seen on them; root is (namespace, local name, Name attribute) of the
     document element; bad_rows counts rows missing any `required` attribute or
-    carrying it empty. None when it is not XML at all.
+    carrying it empty; foreign_rows counts Details outside the root namespace.
+    None when it is not XML at all.
 
     A substring test is not enough: the database serializer always writes a
     <Details_Collection> wrapper, even around zero rows, and "<Details" matches
     it (independent review 2026-12-07, finding 1; roadmap A1)."""
-    rows = bad = 0
+    rows = bad = foreign = 0
     names = set()
     root = None
     try:
@@ -932,13 +933,16 @@ def _report_rows(data, required=()):
                 continue
             if el.tag.rsplit("}", 1)[-1] == "Details":
                 rows += 1
+                ns = el.tag[1:].split("}", 1)[0] if el.tag.startswith("{") else ""
+                if ns != root[0]:
+                    foreign += 1
                 names.update(el.attrib)
                 if any(not (el.get(k) or "").strip() for k in required):
                     bad += 1
                 el.clear()
     except ET.ParseError:
         return None
-    return rows, names, root, bad
+    return rows, names, root, bad, foreign
 
 
 def _database_answer_problem(data, need_rows, required, report=None, columns=()):
@@ -952,11 +956,13 @@ def _database_answer_problem(data, need_rows, required, report=None, columns=())
     seen = _report_rows(data, required)
     if seen is None:
         return "was not readable XML"
-    rows, names, root, bad = seen
+    rows, names, root, bad, foreign = seen
     if report is not None:
         spec = _SQL_REPORTS[report]
-        if root is None or root[1] != "Report" or (root[0] != spec["ns"] and root[2] != spec["name"]):
+        if root is None or root[1] != "Report" or (root[0] != spec["ns"] or root[2] != spec["name"]):
             return "was not the %s document (wrong root or namespace)" % spec["label"]
+    if foreign:
+        return "had rows outside the report namespace"
     if need_rows and not rows:
         return "had no rows"
     if rows and required and not set(required) <= names:

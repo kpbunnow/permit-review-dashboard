@@ -11,6 +11,61 @@ const path = require('path');
 const {load} = require('./harness');
 const mainXml = fs.readFileSync(path.join(__dirname, '../fixtures/sample_report.xml'), 'utf8');
 
+test('missing lifecycle flags stay unknown and contradictory issuance evidence conflicts', () => {
+  const D = load();
+  for (const kind of ['issued', 'closed']) {
+    for (const value of [undefined, null, '', 0, 'false']) {
+      const p = D.makePermit('UNKNOWN');
+      D.recordFact(p, {kind, value, source: 'synthetic'});
+      assert.equal(D.recordLifecycle(p).state, 'unknown', kind + ': ' + String(value));
+    }
+  }
+  const p = D.makePermit('CONFLICT');
+  D.recordFact(p, {kind: 'issued', value: true, source: 'a'});
+  D.recordFact(p, {kind: 'issued', value: false, source: 'b'});
+  assert.equal(D.recordLifecycle(p).state, 'conflict');
+});
+
+test('nested subject evidence has deterministic tie resolution in either arrival order', () => {
+  const D = load();
+  const a = {source: 'test', kind: 'result', id: '1', evidence: {nested: {result: 'Pass'}}};
+  const b = {source: 'test', kind: 'result', id: '1', evidence: {nested: {result: 'Fail'}}};
+  const merge = rows => {
+    const p = D.makePermit('NESTED'); rows.forEach(r => D.attachSubject(p, r));
+    return JSON.stringify(D.subjectsOf(p, 'result'));
+  };
+  assert.equal(merge([a, b]), merge([b, a]));
+  assert.equal(merge([a, b, a, b]), merge([a, b]));
+});
+
+test('attached facts and subjects own their evidence rather than aliasing input snapshots', () => {
+  const D = load(), p = D.makePermit('SNAPSHOT');
+  const fact = {kind: 'issued', value: true, source: 'test', at: new Date(2026, 2, 4)};
+  const subject = {kind: 'result', id: '1', source: 'test', evidence: {result: 'Pass'}, at: new Date(2026, 2, 4)};
+  D.recordFact(p, fact); D.attachSubject(p, subject);
+  fact.value = false; fact.at.setFullYear(2020);
+  subject.evidence.result = 'Fail'; subject.at.setFullYear(2020);
+  assert.equal(D.recordLifecycle(p).state, 'issued');
+  assert.equal(D.factsOf(p, 'issued')[0].at.getFullYear(), 2026);
+  assert.equal(D.subjectsOf(p, 'result')[0].evidence.result, 'Pass');
+  assert.equal(D.subjectsOf(p, 'result')[0].at.getFullYear(), 2026);
+});
+
+test('composite subject keys cannot collide when a source key contains a separator', () => {
+  const D = load();
+  assert.notEqual(D.subjectId(['a/b', 'c']), D.subjectId(['a', 'b/c']));
+  assert.notEqual(D.subjectId(['a%2Fb', 'c']), D.subjectId(['a/b', 'c']));
+  assert.equal(D.subjectId(['1', '2']), '1/2');
+});
+
+test('unknown timestamps and subject kind names do not break evidence collection', () => {
+  const D = load(), p = D.makePermit('UNDATED');
+  const row = {source: 'test', kind: 'constructor', id: '1', at: new Date('invalid'), evidence: {value: 'a'}};
+  D.attachSubject(p, row);
+  D.attachSubject(p, {...row, evidence: {value: 'b'}});
+  assert.equal(D.subjectsOf(p, 'constructor').length, 1);
+});
+
 // A test-only "lifecycle" source: rows name a record and say it was issued.
 // It lists records for no section (home: null): retained, never a review row.
 function lifecycleSource(D, rows) {

@@ -108,7 +108,7 @@ class SourceTests(unittest.TestCase):
     def test_auto_treats_an_empty_database_answer_as_a_failure(self):
         self.use("auto")
         for empty in (self.EMPTY,
-                      b'<Report xmlns="Permit_Active_Workflow" DashboardSource="database"><Tablix1/></Report>'):
+                      b'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow" DashboardSource="database"><Tablix1/></Report>'):
             with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
                  mock.patch.object(sd, "_run_powershell_active_sql", return_value=empty), \
                  self.assertLogs("permit_dashboard", "WARNING") as logs:
@@ -131,7 +131,7 @@ class SourceTests(unittest.TestCase):
 
     def test_auto_falls_back_once_on_an_unusable_layout(self):
         self.use("auto")
-        cases = ((b'<Report xmlns="Permit_Active_Workflow"><Details ADDR_LINE="x" /></Report>',
+        cases = ((b'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Details ADDR_LINE="x" /></Report>',
                   "missing RECORD_ID"),
                  (b'<Report><Details RECORD_ID="x"', "not readable XML"))
         for bad, why in cases:
