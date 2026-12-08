@@ -180,3 +180,52 @@ Check that multi-task category counts overlap as explained, primary/matching tas
 Using authorized test records, check task-only, assigned-staff-only and combined filters. Selecting Traffic Engineering and a staff member must match that person's active unfinished Traffic Engineering task, rather than another task on the same record. A prior actor must not become the current assignee. Check saved filters before/after refresh, reopen and section switching.
 
 Verify a parent with two explicit completed children qualifies, while missing flags, missing children, an inactive/completed parent, a reopened child and an inactive unfinished child do not. Compare the section count, row indicator, Full details and ready queue. Use a downloaded/stale copy to confirm the qualification and verify current Accela workflow before advancing manually. No write/advance action is added by this dashboard. Ensure the published SSRS dataset includes all direct agency subtasks; its coverage must match the SQL fallback. The existing record-date window still limits which records are loaded.
+
+## Live sources and new views (5.65-5.74; roadmap A6)
+
+None of this was run against city systems during development. Record each
+check, the date, the computer, and which Windows account, in a copy of the
+[acceptance template](ACCEPTANCE_RECORD_TEMPLATE.md). Use a second staff
+account for every step marked **(2nd account)**. Compare record and task
+numbers, owners and statuses, not only counts.
+
+1. **Probes.** In the installed version's folder, run
+   `python serve_dashboard.py --diagnose --database` (as in
+   [DESKTOP_APP](DESKTOP_APP.md)). Expect a number for every probe:
+   `db_active_workflow`, `db_copy_age_hours`, `db_site_plan`,
+   `db_site_plan_repeats` (information), `db_historic_live`, `db_tasks_live`,
+   `db_issuance_live`, `db_issuance_fees_new`. A `!403` means the account
+   needs access; note which. **(2nd account)**
+2. **Every query, not only probes.** With the dashboard running, open each
+   in the browser and confirm rows come back: `/ssrs.xml`, `/historic.xml`,
+   `/landuse.xml`, `/db/tasks.xml`, `/db/issuance.xml`. **(2nd account)**
+3. **Current assignment (A3).** Pick three Building and two Zoning permits,
+   one recently reassigned. The row's "Assigned to" must match Accela's
+   current assignee; Full details' "Last action by" the last person who
+   acted. If a row says "Last action by" where Accela has an assignee, the
+   task name differs: compare with `CONFIG.TASKS.TRACK_TASKS`.
+4. **Historic flags (A2).** A permit with an active Landmark task beside an
+   approved Local Historic task shows the active one only, and Full details
+   lists the other as "Other Historic review".
+5. **Site Plan task keys (B2).** If `db_site_plan_repeats` is above 0, open
+   one such record: each repeated task appears once per workflow instance.
+6. **Issuance (C1, trial).** For five permits at Permit Issuance, including
+   one with fees assessed but not yet invoiced and one known ready: the
+   view's category and reasons match Accela (balance, NEW fee items, holds,
+   other open tasks). Confirm with the fee team that `NEW` means "assessed,
+   not invoiced"; if not, the trial must not be used to issue.
+7. **Other reviews (C2/C3, trial).** The task-type list contains only real
+   review tasks; any administrative task name goes into
+   `CONFIG.TASKS.NOT_OTHER`. Department and owner match Accela for five tasks.
+8. **Loading (B2).** Opening the dashboard in Building Code Review makes no
+   Site Plan request (the support details say "Site Plan: not loaded yet");
+   opening Site Plan or My work loads it once.
+9. **Freshness and timing (A4, D2).** Badges say "Updated <time> · live data"
+   for live sources. Copy the support details' "Timing" lines at a quiet and
+   a busy time; the server figure for each source is the one the 5 s SQL
+   budget applies to. Record them in [PERFORMANCE](PERFORMANCE.md).
+10. **Several working days.** Repeat 3, 6 and 7 on two more days, including a
+    busy period, and record any discrepancy and its explanation.
+
+The DBA/IT items in roadmap A6 (least-privilege access, linked-server identity
+mapping, source schedules, SQL transport encryption) are separate sign-offs.

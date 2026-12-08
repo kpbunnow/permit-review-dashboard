@@ -46,6 +46,11 @@ var _healthSection = null;   // the section the data notes were last written for
 // counts and notices. The work is split into the steps below; when the view
 // itself changed, the per-view layout is redone as well (applyViewChange).
 function apply(opts){
+  var started = perfNow();
+  try { applyFilters(opts); } finally { perfFilter(perfNow() - started); }
+}
+
+function applyFilters(opts){
   var f = readFilters();
   syncFilterControls(f, opts);
   var result = filterRecords(f);

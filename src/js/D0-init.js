@@ -259,6 +259,7 @@ function updateSupportSummary(){
       (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server") +
       (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));
   });
+  lines = lines.concat(perfSummaryLines());
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.textContent = lines.join("\n");
@@ -365,7 +366,8 @@ var _lastGoodAt = null;
 var _lastLoadError = null;
 
 function presentLoadedData(data, source, filename){
-  try { renderAll(data); }
+  var renderStart = perfNow();
+  try { renderAll(data); PERF.renderMs = perfNow() - renderStart; }
   catch (err) {
     err.stage = "render";
     // Restore the previous model and DOM if rendering failed part-way.
