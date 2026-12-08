@@ -378,10 +378,17 @@ function eligibility(ruleId, p, ctx){
   var rule = Object.prototype.hasOwnProperty.call(ELIGIBILITY_RULES, ruleId) ? ELIGIBILITY_RULES[ruleId] : null;
   if (!rule) return {state: "unsupported", rule: ruleId, reasons: ["No agreed rule for " + ruleId + "."], unknown: []};
   ctx = asSourceContext(ctx);
-  var r = rule.evaluate(p, ctx);
+  var plan = sourceLoadPlan(rule.sources || []);
+  var sourceIds = plan.ids.concat(Object.keys(plan.errors));
+  var blocked = sourceIds.filter(function(id){
+    var c = sourceCoverage(id, ctx.reports[id], ctx.now, ctx.reports);
+    return c.blocked || c.state === "unsupported";
+  });
+  var r = blocked.length ? {state: "unknown", reasons: ["Required report coverage is incomplete; refresh or check the source notices."], unknown: blocked}
+    : rule.evaluate(p, ctx);
   return {state: r.state, rule: ruleId, version: rule.version, reasons: r.reasons || [], unknown: r.unknown || [],
-    asOf: ctx.now, sources: (rule.sources || []).map(function(id){
-      return {id: id, coverage: sourceCoverage(id, ctx.reports[id], ctx.now).state};
+    asOf: ctx.now, sources: sourceIds.map(function(id){
+      return {id: id, coverage: sourceCoverage(id, ctx.reports[id], ctx.now, ctx.reports).state};
     })};
 }
 

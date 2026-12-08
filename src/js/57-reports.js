@@ -76,6 +76,27 @@ var REPORT_SOURCES = {
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
 
+// Resolve required dependencies per root. A bad descriptor blocks only its
+// own root, so unrelated sections still load. Optional enrichments are not
+// requests. IDs come from release-controlled descriptors, never from URLs.
+function sourceLoadPlan(roots){
+  var ids = [], errors = Object.create(null);
+  (roots || []).forEach(function(root){
+    var visiting = [], done = new Set(), local = [];
+    function visit(id){
+      if (!Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id)) throw new Error("A required report is not registered. Close and reopen the dashboard or ask for an update.");
+      if (visiting.indexOf(id) >= 0) throw new Error("Required reports contain a dependency cycle. Ask the dashboard maintainer to correct the report definitions.");
+      if (done.has(id)) return;
+      visiting.push(id);
+      ((REPORT_SOURCES[id].contract || {}).depends || []).forEach(visit);
+      visiting.pop(); done.add(id); local.push(id);
+    }
+    try { visit(root); local.forEach(function(id){ if (ids.indexOf(id) < 0) ids.push(id); }); }
+    catch (err) { err.stage = "dependency"; err.unsupported = true; errors[root] = err; }
+  });
+  return {ids: ids, errors: errors};
+}
+
 // The reports a section's views read, so its badges and warnings stay its own:
 // a Land Use outage is not Building Code Review's concern, and vice versa.
 function reportsInSection(section){
@@ -251,13 +272,17 @@ function paintAvailableReports(source, filename){
 // keeps every copy on screen current.
 function sourcesNeeded(){
   var ids = Object.keys(REPORT_SOURCES);
-  if (typeof WORK !== "undefined" && WORK && WORK.open) return ids;
+  if (typeof WORK !== "undefined" && WORK && WORK.open) {
+    var all = sourceLoadPlan(ids); return all.ids.concat(Object.keys(all.errors));
+  }
   // Before the first render the page still shows its default view; the
   // view it will open on is the saved one.
   var saved = _lastGoodData ? null : readSavedFilters();
   var section = sectionOf(saved ? saved.rt : reviewType());
   var wanted = reportsInSection(section);
-  return ids.filter(function(id){ return wanted.indexOf(id) >= 0 || REPORT_SOURCES[id].requested; });
+  var roots = ids.filter(function(id){ return wanted.indexOf(id) >= 0 || REPORT_SOURCES[id].requested; });
+  var plan = sourceLoadPlan(roots);
+  return plan.ids.concat(Object.keys(plan.errors));
 }
 
 // Fetch the needed reports that were never asked for (a section switch,
@@ -275,21 +300,34 @@ function ensureSources(){
 }
 
 function loadReports(seq, only){
-  var ids = only || sourcesNeeded();
+  var roots = only || sourcesNeeded(), plan = sourceLoadPlan(roots);
+  Object.keys(plan.errors).forEach(function(id){
+    var p = REPORT_SOURCES[id];
+    if (!p) return;
+    p.error = plan.errors[id]; p.requested = true; p.loading = false; p.fetchSeq = seq;
+  });
+  var ids = plan.ids.filter(function(id){
+    var p = REPORT_SOURCES[id];
+    // A lazy child need not fetch a dependency already loaded. Explicit
+    // refresh roots are refreshed, and failed dependencies retry with them.
+    return !only || roots.indexOf(id) >= 0 || !p.requested || p.loading || !!p.error;
+  });
   ids.forEach(function(id){
-    REPORT_SOURCES[id].loading = true;
-    REPORT_SOURCES[id].requested = true;
-    REPORT_SOURCES[id].fetchSeq = seq;
+    var p = REPORT_SOURCES[id];
+    if (!(p.loading && p.fetchSeq === seq && p.inFlight)) {
+      p.inFlight = null; p.inFlightSeq = null;
+      p.loading = true; p.requested = true; p.fetchSeq = seq;
+    }
   });
   if (_lastGoodData) updateReportMetadata();
-  return Promise.all(ids.map(function(id){
+  var jobs = ids.map(function(id){
     var provider = REPORT_SOURCES[id];
-    // Staleness is per report: a downloaded file replaces only the reports it
-    // contains (commitFileReports), so the other fetches still land. A bad
-    // file used to discard every in-flight fetch and leave them "loading".
-    var current = function(){ return provider.fetchSeq === seq; };
+    if (provider.inFlight && provider.inFlightSeq === seq && provider.loading) return provider.inFlight;
+    var token = {}; provider.fetchToken = token;
+    var current = function(){ return provider.fetchSeq === seq && provider.fetchToken === token; };
     var got = null, started = perfNow(), parsing = 0;
-    return fetchReportText(provider).then(function(answer){
+    provider.inFlightSeq = seq;
+    var pending = fetchReportText(provider).then(function(answer){
         got = answer; parsing = perfNow();
         schemaProblem(provider, answer.schema);
         return provider.parse(answer.text, provider.label + " report");
@@ -308,7 +346,20 @@ function loadReports(seq, only){
         provider.loading = false;
         paintAvailableReports();
       });
-  }));
+    provider.inFlight = pending;
+    return pending.then(function(value){
+      if (provider.inFlight === pending) provider.inFlight = null;
+      return value;
+    }, function(err){
+      if (provider.inFlight === pending) provider.inFlight = null;
+      throw err;
+    });
+  });
+  if (Object.keys(plan.errors).length) {
+    // Normal error UI remains scoped to its report, including an empty root.
+    try { paintAvailableReports(); } catch (err) { jobs.push(Promise.reject(err)); }
+  }
+  return Promise.all(jobs);
 }
 function commitFileReports(results, seq){
   if (seq !== _fileSeq) return;
@@ -319,7 +370,7 @@ function commitFileReports(results, seq){
   });
   results.forEach(function(result){
     var provider = REPORT_SOURCES[result.report];
-    provider.fetchSeq = null;          // a pending fetch of THIS report no longer applies
+    provider.fetchSeq = null; provider.fetchToken = null;          // a pending fetch of THIS report no longer applies
     provider.loading = false; provider.requested = true;
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
@@ -373,7 +424,7 @@ function freshnessState(meta, now){
 // "empty", "partial" (the source says its answer is bounded), "file",
 // "old" or "current", with the source's declared scope. Separate from the
 // freshness class (live / daily copy / unknown) and from fetch time.
-function sourceCoverage(id, meta, now){
+function sourceCoverage(id, meta, now, reports, trail){
   var d = REPORT_SOURCES[id] || {}, c = d.contract || {};
   var state = freshnessState(meta, now);
   if (state === "idle") state = "not requested";
@@ -381,7 +432,20 @@ function sourceCoverage(id, meta, now){
   if (meta && meta.unsupported) state = "unsupported";
   else if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) state = "empty";
   else if (state === "current" && (c.complete === false || (meta && meta.partial))) state = "partial";
-  return {state: state, scope: c.scope || "", grain: c.grain || "", freshness: (meta && meta.freshness) || "unknown",
+  reports = reports || STATE.reports || {}; trail = trail || [];
+  var ownState = state, dependencies = [], invalid = !Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id) || trail.indexOf(id) >= 0;
+  if (!invalid) (c.depends || []).forEach(function(dep){
+    var value = sourceCoverage(dep, reports[dep], now, reports, trail.concat(id));
+    dependencies.push({id: dep, state: value.state, current: value.current});
+  });
+  var blocked = dependencies.some(function(dep){ return !dep.current; });
+  if (invalid || dependencies.some(function(dep){ return dep.state === "unsupported"; })) state = "unsupported";
+  else if (blocked) state = "dependency unavailable";
+  var copy = meta && meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
+  var current = !invalid && !blocked && !(meta && meta.unsupported) && c.complete !== false && !(meta && meta.partial) &&
+    freshnessState(copy, now) === "current" && !!(meta && meta.at instanceof Date && !isNaN(meta.at.getTime()));
+  return {state: state, ownState: ownState, blocked: blocked || invalid, current: current, dependencies: dependencies,
+    scope: c.scope || "", grain: c.grain || "", freshness: (meta && meta.freshness) || "unknown",
     schema: (meta && meta.schema) || null, sourceAsOf: (meta && meta.sourceAsOf) || null,
     bounds: c.bounds || null, depends: (c.depends || []).slice(), enriches: (c.enriches || []).slice()};
 }
@@ -425,7 +489,17 @@ function reportViewNames(id){
 // callers escape it.
 function reportFreshness(id, meta, now){
   var provider = REPORT_SOURCES[id] || {label: id};
+  var coverage = sourceCoverage(id, meta, now);
   var state = freshnessState(meta, now), def = FRESHNESS[state];
+  if (coverage.blocked) {
+    var required = coverage.dependencies.filter(function(d){ return !d.current; }).map(function(d){
+      return ((REPORT_SOURCES[d.id] || {}).label || "Required report") + " (" + d.state + ")";
+    });
+    return {state: "unavailable", icon: "!", word: "Required report unavailable", short: "Required report unavailable",
+      detail: "Required report coverage is incomplete: " + required.join(", "),
+      banner: "The " + provider.label + " copy has incomplete required-report coverage" + (required.length ? ": " + required.join(", ") : ". Report definitions need an update") +
+        ". Retry or ask the dashboard maintainer for help. Loaded rows remain available for reference.", error: true, hasCopy: !!(meta && meta.at)};
+  }
   var at = meta && meta.at;
   var c = { id: id, label: provider.label, name: provider.label + " report", word: def.word, state: state,
     at: at, now: now, time: freshTime(at, now), via: (meta && meta.via) || "",
