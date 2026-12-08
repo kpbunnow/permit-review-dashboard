@@ -344,6 +344,117 @@ DROP TABLE #rp;
 EXEC (@q) AT ERDBPROD;
 """
 
+# Every active workflow task on a Building or Zoning permit, one row per task
+# instance, read LIVE through the ERDBPROD linked server like HISTORIC_SQL
+# (roadmap B1/A3/C, December 2026; decided with the maintainer: live, not the
+# daily copy). The first database-only view (serve_dashboard.DATABASE_VIEWS,
+# /db/tasks.xml). It carries, per task:
+#   - identity: RecordID plus ProcessId/StepId (GPROCESS RELATION_SEQ_ID /
+#     SD_STP_NUM = BI_PERMIT_WORKFLOW's T_ID4/T_ID5), so two tasks with the
+#     same name or a repeated cycle stay separate (B2);
+#   - CURRENT assignment (ASGN_* names, G6_ASGN_DD, the assigned department),
+#     separate from the last actor (GA_* names, the acting department), so My
+#     work follows who has the task now, not who touched it last (A3);
+#   - explicit Active / Complete flags (SD_CHK_LV1 / SD_CHK_LV2);
+#   - status, status date, due date, the parent task, a shortened comment,
+#     and record facts (address, description, Accela ids) so a permit that is
+#     only in this list can still be shown.
+# Inspection and closing stages are left out: every issued permit keeps an
+# active inspection task, which would multiply the rows without being review
+# work. Everything else that is active is kept, so a review task with an
+# unexpected name still appears ("Other reviews" groups by the name itself).
+# Read-only: the temporary #tk table is the only thing it creates, and it is
+# dropped. Column names are CONFIG.TASKS.COLUMNS in the page.
+TASKS_SQL = r"""
+DECLARE @q nvarchar(max) = N'
+SET NOCOUNT ON;
+
+SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
+       B.RELATION_SEQ_ID, B.SD_STP_NUM,
+       B.SD_PRO_DES AS TASK, B.SD_APP_DES AS STATUS, B.G6_STAT_DD AS STATUS_DT,
+       B.B1_DUE_DD AS DUE_DT, LEFT(B.SD_COMMENT, 1000) AS COMMENTS,
+       ISNULL(NULLIF(B.SD_CHK_LV1,''''),''N'') AS IS_ACTIVE,
+       ISNULL(NULLIF(B.SD_CHK_LV2,''''),''N'') AS IS_DONE,
+       LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.ASGN_MNAME,'''') IS NOT NULL
+             THEN B.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(B.ASGN_LNAME,''''))) AS ASGN_NAME,
+       B.G6_ASGN_DD AS ASGN_DT,
+       LTRIM(RTRIM(ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL
+             THEN B.GA_MNAME + '' '' ELSE '''' END + ISNULL(B.GA_LNAME,''''))) AS BY_NAME,
+       B.ASGN_AGENCY_CODE, B.ASGN_BUREAU_CODE, B.ASGN_DIVISION_CODE, B.ASGN_SECTION_CODE,
+       B.ASGN_GROUP_CODE, B.ASGN_OFFICE_CODE,
+       B.SD_AGENCY_CODE, B.SD_BUREAU_CODE, B.SD_DIVISION_CODE, B.SD_SECTION_CODE,
+       B.SD_GROUP_CODE, B.SD_OFFICE_CODE
+INTO #tk
+FROM dbo.B1PERMIT AS A
+JOIN dbo.GPROCESS AS B
+  ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
+ AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
+WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
+  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
+  AND (A.B1_APPL_CLASS = ''COMPLETE'' OR NULLIF(A.B1_APPL_CLASS,'''') IS NULL)
+  AND B.SD_CHK_LV1 = ''Y''
+  AND B.SD_PRO_DES NOT LIKE ''%Inspect%''
+  AND B.SD_PRO_DES NOT LIKE ''%Clos%'';
+
+CREATE CLUSTERED INDEX ix_tk ON #tk (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+SELECT A.B1_ALT_ID AS RecordID,
+       CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
+       t.TASK AS Task, pg.PARENT AS ParentTask, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
+       t.DUE_DT AS DueDate, t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
+       NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
+       NULLIF(t.BY_NAME,'''') AS ActionBy, D2.R3_DEPTNAME AS ActionDept,
+       t.COMMENTS AS Comments,
+       ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
+FROM #tk AS t
+JOIN dbo.B1PERMIT AS A
+  ON A.SERV_PROV_CODE = t.SERV_PROV_CODE AND A.B1_PER_ID1 = t.B1_PER_ID1
+ AND A.B1_PER_ID2 = t.B1_PER_ID2 AND A.B1_PER_ID3 = t.B1_PER_ID3
+LEFT JOIN dbo.BWORKDES AS BW
+  ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
+ AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN dbo.G3DPTTYP AS D1
+  ON D1.SERV_PROV_CODE = t.SERV_PROV_CODE AND D1.R3_AGENCY_CODE = t.ASGN_AGENCY_CODE
+ AND D1.R3_BUREAU_CODE = t.ASGN_BUREAU_CODE AND D1.R3_DIVISION_CODE = t.ASGN_DIVISION_CODE
+ AND D1.R3_SECTION_CODE = t.ASGN_SECTION_CODE AND D1.R3_GROUP_CODE = t.ASGN_GROUP_CODE
+ AND D1.R3_OFFICE_CODE = t.ASGN_OFFICE_CODE
+LEFT JOIN dbo.G3DPTTYP AS D2
+  ON D2.SERV_PROV_CODE = t.SERV_PROV_CODE AND D2.R3_AGENCY_CODE = t.SD_AGENCY_CODE
+ AND D2.R3_BUREAU_CODE = t.SD_BUREAU_CODE AND D2.R3_DIVISION_CODE = t.SD_DIVISION_CODE
+ AND D2.R3_SECTION_CODE = t.SD_SECTION_CODE AND D2.R3_GROUP_CODE = t.SD_GROUP_CODE
+ AND D2.R3_OFFICE_CODE = t.SD_OFFICE_CODE
+OUTER APPLY (   -- the parent task, for agency subtasks (BI_PERMIT_WORKFLOW PARENT_TASK#)
+    SELECT TOP 1 g.PARENTTASKNAME AS PARENT
+    FROM dbo.GPROCESS_GROUP AS g
+    WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
+      AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
+      AND g.RELATION_SEQ_ID = t.RELATION_SEQ_ID
+) AS pg
+OUTER APPLY (   -- street line, primary address first (as HISTORIC_SQL)
+    SELECT TOP 1 UPPER(LTRIM(
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+           )) AS AddrLine
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+) AS ad
+ORDER BY A.B1_ALT_ID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
+
+DROP TABLE #tk;
+';
+EXEC (@q) AT ERDBPROD;
+"""
+
 # PowerShell does the actual HTTP request. It authenticates as the account this
 # process runs under, then writes either "OK:<base64-bytes>" or
 # "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
@@ -541,6 +652,17 @@ DB_PROBES = (
      "EXEC ('SELECT COUNT_BIG(*) FROM dbo.GPROCESS WHERE SERV_PROV_CODE = ''MADISON'' "
      "AND SD_PRO_DES IN (''Landmark Review'', ''Local Historic Review'') "
      "AND SD_CHK_LV1 = ''Y''') AT ERDBPROD"),
+    # The live workflow-task list (TASKS_SQL), counted the same way: proves the
+    # account can read GPROCESS and B1PERMIT through the link, and gives the
+    # row count to compare with Accela (5.69).
+    ("db_tasks_live",
+     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.B1PERMIT AS A JOIN dbo.GPROCESS AS B "
+     "ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1 "
+     "AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3 "
+     "WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
+     "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') "
+     "AND B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES NOT LIKE ''%Inspect%'' "
+     "AND B.SD_PRO_DES NOT LIKE ''%Clos%''') AT ERDBPROD"),
 )
 
 

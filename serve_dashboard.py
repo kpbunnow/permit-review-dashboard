@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.68"
+VERSION = "5.69"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -190,6 +190,12 @@ HISTORIC_SOURCE = "auto"
 HISTORIC_SQL_TIMEOUT = 60
 HISTORIC_SQL = report_scripts.HISTORIC_SQL
 
+# The live workflow-task list (report_scripts.TASKS_SQL), the first view read
+# only from the database (DATABASE_VIEWS below). Like Historic it reaches live
+# Accela data through the ERDBPROD linked server.
+TASKS_SQL_TIMEOUT = 60
+TASKS_SQL = report_scripts.TASKS_SQL
+
 # Each source setting: its module variable, settings.ini key and environment
 # variable. launch_app.py applies the settings.ini keys.
 SOURCE_SETTINGS = {
@@ -286,6 +292,26 @@ REPORT_PROVENANCE = {
     HISTORIC_PROXY_PATH: ("_historic_cache", "live"),
     LAND_USE_PROXY_PATH: ("_land_use_cache", "unknown"),
 }
+
+# Views read ONLY from the database (roadmap B1): one entry per view, and the
+# endpoint, its cache, its provenance headers and its answer checks all come
+# from here, so a new view needs a fixed query in report_scripts.py, an
+# _SQL_REPORTS entry, one line here and the page's descriptor - no copied
+# request handler or cache plumbing. This is registration of trusted code:
+# the page can only name an id listed here (any other /db/ path is 404), and
+# nothing reads a query from anywhere but the release.
+#   report    - the _SQL_REPORTS entry to run
+#   freshness - live / daily copy / unknown (REPORT_PROVENANCE)
+#   required  - attributes every answer's rows must carry, checked before the
+#               answer is cached, so an unusable answer is an error, not data
+#   need_rows - an empty answer is an error (False: an empty queue is real)
+# There is no report-server fallback: these have no report.
+DATABASE_VIEWS = {
+    "tasks": {"report": "tasks", "freshness": "live", "need_rows": False,
+              "required": ("RecordID", "ProcessId", "StepId", "Task")},
+}
+DATABASE_VIEW_PREFIX = "/db/"
+DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}
 
 # Short server-side cache for the SSRS response. When several staff click
 # Refresh within a few seconds of each other, we serve them all from one
@@ -565,6 +591,18 @@ _SQL_REPORTS = {
                 "Ask the database administrator for that access, or set historic_source = report "
                 "to use the report server again."),
     },
+    "tasks": {
+        "sql": "TASKS_SQL", "timeout": "TASKS_SQL_TIMEOUT",
+        "ns": "DashboardWorkflowTasks", "name": "DashboardWorkflowTasks", "tablix": "Tasks",
+        "prefix": "", "omit_null": True,
+        "label": "workflow task", "query_name": "TASKS_SQL",
+        "where": "live Accela data for the workflow task list",
+        "why": ("The workflow task list (who each review is assigned to now, and the other "
+                "reviews on each permit) is read only from live Accela data, through the "
+                "reporting database's link to it, which your own account must be allowed to "
+                "use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -719,6 +757,7 @@ _DB_PROBE_LABELS = {
     "db_copy_age_hours": "the daily copy of Accela",
     "db_site_plan": "the Site Plan tables",  # counted as LAND_USE_SQL lists them
     "db_historic_live": "live Accela data for Historic",
+    "db_tasks_live": "live Accela data for the workflow task list",
 }
 
 
@@ -733,7 +772,7 @@ def _db_probe_failure(name, code):
     if code == "!403":
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
-        if name == "db_historic_live":
+        if name in ("db_historic_live", "db_tasks_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -760,7 +799,8 @@ def _db_probe_success(name, value):
         return "fail", ("The active workflow view returned no rows. Ask the dashboard maintainer "
                         "to compare it with the report.")
     counted = {"db_active_workflow": "%d rows", "db_site_plan": "%d active tasks",
-               "db_historic_live": "%d active review tasks"}[name] % value
+               "db_historic_live": "%d active review tasks",
+               "db_tasks_live": "%d active tasks"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
 
@@ -918,9 +958,10 @@ class _SSRSCache:
         a fresh 2-minute PowerShell timeout.
     """
 
-    def __init__(self, ttl, error_ttl, wait_timeout, url=None, fetcher=None):
+    def __init__(self, ttl, error_ttl, wait_timeout, url=None, fetcher=None, func=None):
         self.url = url              # None = the main report
         self.fetcher = fetcher      # name of a module function to call instead
+        self.func = func            # or a callable (DATABASE_VIEWS)
         self.ttl = ttl
         self.error_ttl = error_ttl
         self.wait_timeout = wait_timeout
@@ -983,7 +1024,9 @@ class _SSRSCache:
                 return cached
 
             try:
-                if self.fetcher:
+                if self.func is not None:
+                    data = self.func()
+                elif self.fetcher:
                     # Looked up by name at call time, so tests can replace it.
                     data = globals()[self.fetcher]()
                 else:
@@ -1014,6 +1057,38 @@ _historic_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
 _land_use_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
                              LAND_USE_FETCH_BUDGET_SECONDS + 5, url=LAND_USE_URL,
                              fetcher="fetch_land_use_upstream")
+
+
+def _fetch_database_view(view_id):
+    """Run one DATABASE_VIEWS query and check its answer before it is cached.
+    Raise SSRSError on failure."""
+    spec = DATABASE_VIEWS[view_id]
+    data = _run_sql_report(spec["report"])
+    problem = _database_answer_problem(data, spec["need_rows"], spec["required"])
+    if problem:
+        raise SSRSError(502, "Database: the %s answer %s, so it was not used. Ask the "
+                             "dashboard maintainer to check %s in report_scripts.py."
+                        % (_SQL_REPORTS[spec["report"]]["label"], problem,
+                           _SQL_REPORTS[spec["report"]]["query_name"]))
+    return data
+
+
+# One single-flight cache per database view, from the registry. Its wait
+# covers the query and its PowerShell start-up.
+_database_view_caches = {
+    view_id: _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
+                        globals()[_SQL_REPORTS[spec["report"]]["timeout"]] + 30 + 5,
+                        func=(lambda view_id=view_id: _fetch_database_view(view_id)))
+    for view_id, spec in DATABASE_VIEWS.items()
+}
+
+
+def fetch_database_view(view_id):
+    """A DATABASE_VIEWS view's XML (cached, single-flight). Raise SSRSError."""
+    data, from_cache = _database_view_caches[view_id].get()
+    log.info("Database view %s -> %d bytes (%s)", view_id, len(data),
+             "cache" if from_cache else "live")
+    return data
 
 
 def fetch_ssrs_xml():
@@ -1077,6 +1152,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path in REPORT_ENDPOINTS:
             self._serve_proxy(globals()[REPORT_ENDPOINTS[path]], path)
+        elif path in DATABASE_VIEW_PATHS:
+            view_id = DATABASE_VIEW_PATHS[path]
+            self._serve_proxy(lambda: fetch_database_view(view_id), path)
         elif path in ("/", "", "/" + DASHBOARD_FILENAME):
             self._serve_dashboard()
         elif path == "/health":
@@ -1097,7 +1175,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if not self._host_allowed():
             return
         path = self.path.split("?", 1)[0]
-        if path in REPORT_ENDPOINTS or path in ("/", "", "/" + DASHBOARD_FILENAME,
+        if path in REPORT_ENDPOINTS or path in DATABASE_VIEW_PATHS or path in ("/", "", "/" + DASHBOARD_FILENAME,
                                                 "/health", "/version", "/ping"):
             self.send_response(200)
             self.end_headers()
@@ -1165,9 +1243,14 @@ def _provenance_headers(path, body):
     """X-Dashboard-Freshness / X-Dashboard-Fetched-At for a report answer
     (REPORT_PROVENANCE). No fetch time when the cache did not produce `body`
     (a test that replaces the fetch function), so the page uses its own."""
-    cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
+    if path in DATABASE_VIEW_PATHS:
+        view_id = DATABASE_VIEW_PATHS[path]
+        freshness = DATABASE_VIEWS[view_id]["freshness"]
+        cache = _database_view_caches[view_id]
+    else:
+        cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
+        cache = globals().get(cache_name) if cache_name else None
     headers = [("X-Dashboard-Freshness", freshness)]
-    cache = globals().get(cache_name) if cache_name else None
     at = cache.fetched_at_for(body) if cache is not None else None
     if at is not None:
         headers.append(("X-Dashboard-Fetched-At",

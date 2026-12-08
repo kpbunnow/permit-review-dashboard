@@ -1,0 +1,149 @@
+"""Views read only from the database (serve_dashboard.DATABASE_VIEWS, roadmap
+B1, 5.69): the registry, its /db/<id>.xml endpoints, the answer contract and
+the first view, the live workflow-task list (report_scripts.TASKS_SQL).
+Subprocess and the query are mocked; nothing reaches a database."""
+
+import http.client
+import os
+import re
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, ROOT)
+import report_scripts  # noqa: E402
+import serve_dashboard as sd  # noqa: E402
+
+ROWS = (b'<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database">'
+        b'<Tasks><Details_Collection>'
+        b'<Details RecordID="BLD-2026-0001" ProcessId="1" StepId="3" Task="Example Review" Active="Y" Complete="N" />'
+        b'</Details_Collection></Tasks></Report>')
+EMPTY = (b'<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database">'
+         b'<Tasks><Details_Collection /></Tasks></Report>')
+
+
+class RegistryTests(unittest.TestCase):
+    def test_every_view_is_complete_and_points_at_fixed_text(self):
+        for view_id, spec in sd.DATABASE_VIEWS.items():
+            self.assertRegex(view_id, r"^[a-z][a-z0-9_]*$")
+            report = sd._SQL_REPORTS[spec["report"]]
+            self.assertIs(getattr(sd, report["sql"]), getattr(report_scripts, report["sql"]))
+            self.assertIn(spec["freshness"], ("live", "daily copy", "unknown"))
+            self.assertTrue(spec["required"])
+            self.assertIn("/db/%s.xml" % view_id, sd.DATABASE_VIEW_PATHS)
+            self.assertIn(view_id, sd._database_view_caches)
+            # The cache waits at least as long as the query and its PowerShell may take.
+            self.assertGreaterEqual(sd._database_view_caches[view_id].wait_timeout,
+                                    getattr(sd, report["timeout"]) + 30)
+
+    def test_a_view_answer_is_checked_before_it_is_used(self):
+        with mock.patch.object(sd, "_run_sql_report", return_value=ROWS) as run:
+            self.assertEqual(sd._fetch_database_view("tasks"), ROWS)
+        run.assert_called_once_with("tasks")
+        # An empty task list is a real answer (no review work open).
+        with mock.patch.object(sd, "_run_sql_report", return_value=EMPTY):
+            self.assertEqual(sd._fetch_database_view("tasks"), EMPTY)
+        for bad, why in ((b'<Report><Details RecordID="x" Task="y" /></Report>', "missing ProcessId, StepId"),
+                         (b"<Report><Details", "not readable XML")):
+            with mock.patch.object(sd, "_run_sql_report", return_value=bad):
+                with self.assertRaises(sd.SSRSError) as cm:
+                    sd._fetch_database_view("tasks")
+            self.assertEqual(cm.exception.http_code, 502)
+            self.assertIn(why, cm.exception.message)
+            self.assertIn("TASKS_SQL", cm.exception.message)
+
+    def test_the_cache_is_single_flight_and_remembers_errors(self):
+        cache = sd._SSRSCache(60, 60, 5, func=mock.Mock(side_effect=[ROWS]))
+        self.assertEqual(cache.get(), (ROWS, False))
+        self.assertEqual(cache.get(), (ROWS, True))
+        cache.func.assert_called_once_with()
+        failing = sd._SSRSCache(60, 60, 5, func=mock.Mock(side_effect=sd.SSRSError(403, "no")))
+        for _ in range(2):
+            with self.assertRaises(sd.SSRSError):
+                failing.get()
+        failing.func.assert_called_once_with()
+
+
+class EndpointTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._old_cwd = os.getcwd()
+        cls._tmp = tempfile.TemporaryDirectory()
+        os.chdir(cls._tmp.name)
+        cls.server = sd.ThreadingHTTPServer(("127.0.0.1", 0), sd.DashboardHandler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        os.chdir(cls._old_cwd)
+        cls._tmp.cleanup()
+
+    def _req(self, path, method="GET"):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request(method, path)
+            resp = conn.getresponse()
+            return resp.status, dict(resp.getheaders()), resp.read()
+        finally:
+            conn.close()
+
+    def test_a_registered_view_is_served_live_with_its_fetch_time(self):
+        fresh = sd._SSRSCache(0, 0, 5, func=lambda: sd._fetch_database_view("tasks"))
+        with mock.patch.dict(sd._database_view_caches, {"tasks": fresh}), \
+             mock.patch.object(sd, "_run_sql_report", return_value=ROWS):
+            status, headers, body = self._req("/db/tasks.xml")
+        self.assertEqual((status, body), (200, ROWS))
+        self.assertEqual(headers["X-Dashboard-Freshness"], "live")
+        self.assertRegex(headers["X-Dashboard-Fetched-At"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(self._req("/db/tasks.xml", "HEAD")[0], 200)
+
+    def test_only_registered_views_exist(self):
+        with mock.patch.object(sd, "_run_sql_report") as run:
+            for path in ("/db/", "/db/nope.xml", "/db/tasks", "/db/../ssrs.xml", "/db/TASKS.xml",
+                         "/db/tasks.xml/x"):
+                self.assertEqual(self._req(path)[0], 404, path)
+            self.assertEqual(self._req("/db/nope.xml", "HEAD")[0], 404)
+        run.assert_not_called()
+
+    def test_a_failing_view_answers_with_its_code_and_advice(self):
+        fresh = sd._SSRSCache(0, 0, 5, func=lambda: sd._fetch_database_view("tasks"))
+        with mock.patch.dict(sd._database_view_caches, {"tasks": fresh}), \
+             mock.patch.object(sd, "_run_sql_report", side_effect=sd.SSRSError(403, "Ask for access.")):
+            status, _headers, body = self._req("/db/tasks.xml")
+        self.assertEqual((status, body), (403, b"Ask for access."))
+
+
+class TasksQueryTests(unittest.TestCase):
+    SQL = report_scripts.TASKS_SQL
+
+    def test_it_reads_live_data_and_only_creates_its_own_temporary_table(self):
+        self.assertTrue(self.SQL.strip().endswith("EXEC (@q) AT ERDBPROD;"))
+        upper = self.SQL.upper()
+        for word in ("INSERT ", "UPDATE ", "DELETE ", "MERGE ", "ALTER ", "TRUNCATE ", "GRANT "):
+            self.assertNotIn(word, upper, word)
+        self.assertEqual(re.findall(r"\bINTO\s+(\S+)", self.SQL), ["#tk"])
+        self.assertEqual(re.findall(r"\bDROP TABLE\s+(\S+)", self.SQL), ["#tk;"])
+        self.assertTrue(all(ord(c) < 128 for c in self.SQL))
+
+    def test_it_returns_identity_assignment_and_flags(self):
+        final = self.SQL.split("CREATE CLUSTERED INDEX")[1]
+        aliases = set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M))
+        for column in sd.DATABASE_VIEWS["tasks"]["required"] + (
+                "AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "ActionDept",
+                "Active", "Complete", "Status", "StatusDate", "ParentTask",
+                "Address", "Description", "AccelaID1", "AccelaID2", "AccelaID3"):
+            self.assertIn(column, aliases)
+        # Current assignment and the last actor come from different columns (A3).
+        self.assertIn("B.ASGN_FNAME", self.SQL)
+        self.assertIn("B.GA_FNAME", self.SQL)
+        self.assertIn("B.SD_CHK_LV1 = ''Y''", self.SQL)
+
+
+if __name__ == "__main__":
+    unittest.main()

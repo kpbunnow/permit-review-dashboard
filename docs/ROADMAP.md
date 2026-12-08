@@ -163,6 +163,8 @@ that is an honest limited state, not completed assignment coverage.
 
 ### B1 — Introduce the database-view registry
 
+**Status:** server registry in 5.69 (`DATABASE_VIEWS`, `/db/<id>.xml`, first view `tasks` = live `TASKS_SQL`, `db_tasks_live` probe). Page descriptor and first consumer follow with A3.
+
 **Objective:** adding a database-only source requires a fixed query, one server
 descriptor, one browser descriptor/adapter, and its fixtures/tests.
 

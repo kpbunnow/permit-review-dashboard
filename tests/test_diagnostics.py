@@ -283,7 +283,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
     """--diagnose --database (5.61): direct-SQL access, numbers only."""
 
     ANSWERS = {"db_active_workflow": 1234, "db_copy_age_hours": 20,
-               "db_site_plan": 56, "db_historic_live": 7}
+               "db_site_plan": 56, "db_historic_live": 7, "db_tasks_live": 900}
 
     def windows(self, stack):
         stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
@@ -310,7 +310,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
             stack.enter_context(mock.patch.object(sd, "_run_powershell_db_probes", return_value=self.ANSWERS))
             report = sd.collect_diagnostics(database=True)
         by_name = {c["check"]: c for c in report["checks"]}
-        self.assertEqual([c["check"] for c in report["checks"][-4:]], [n for n, _ in sd.DB_PROBES])
+        self.assertEqual([c["check"] for c in report["checks"][-len(sd.DB_PROBES):]], [n for n, _ in sd.DB_PROBES])
         self.assertTrue(all(by_name[n]["status"] == "pass" for n, _ in sd.DB_PROBES))
         self.assertEqual(report["result"], "pass")
         self.assertIn("1234 rows", by_name["db_active_workflow"]["message"])
@@ -326,7 +326,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
             probes = stack.enter_context(mock.patch.object(sd, "_run_powershell_db_probes"))
             report = sd.collect_diagnostics(skip_ssrs=True, database=True)
         probes.assert_not_called()
-        self.assertEqual({c["status"] for c in report["checks"][-4:]}, {"skipped"})
+        self.assertEqual({c["status"] for c in report["checks"][-len(sd.DB_PROBES):]}, {"skipped"})
         self.assertEqual(report["result"], "incomplete")
 
     def test_failures_say_what_to_do_per_source(self):

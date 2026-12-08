@@ -253,6 +253,12 @@ not add `if (rt === ...)` branches elsewhere.
 - **Data from another report**: follow "ADDING A REPORT" at the top of
   `55-historic.js` (server: `REPORT_ENDPOINTS` plus a URL, cache, fetch
   function, URL-sync test and `--diagnose` check; page: a descriptor in `REPORT_SOURCES` with URL, root matcher, parser and merge adapter).
+- **Data read only from the database** (no SSRS report; 5.69 onward): a
+  fixed query in `report_scripts.py`, an `_SQL_REPORTS` entry and one
+  `DATABASE_VIEWS` line in `serve_dashboard.py` (its `/db/<id>.xml` endpoint,
+  cache, answer checks and freshness header come from that), a `db_*` probe
+  in `DB_PROBES`, and the page's `REPORT_SOURCES` descriptor. Never let the
+  page name a query: only registered ids are served. `tests/test_database_views.py`.
 - Tests: `tests/js/review-types.test.js` checks every entry is complete; add a
   browser scenario in `tools/browser_smoke.cjs` and synthetic fixture data.
 - Never rename a shipped view `id`: saved filters store it.
