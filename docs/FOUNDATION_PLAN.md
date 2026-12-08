@@ -1,8 +1,9 @@
 # Foundation readiness plan
 
 Priority adopted 2026-12-07, America/Chicago (2026-12-08 UTC).
-Reviewed 2026-12-08 through v5.93; requested next actions 1–4 are evidenced in
-[the action review](CODE_REVIEW_2026-12-08_ACTIONS.md).
+Reviewed 2026-12-08 through v5.94. Staff acceptance of 5.93 passed and the
+readiness gate is closed ([record](FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08));
+requested next actions 1–4 are evidenced in [the action review](CODE_REVIEW_2026-12-08_ACTIONS.md).
 [ROADMAP's status register](ROADMAP.md#authoritative-status-register) owns the
 current status for F1–F8. [FOUNDATION_READINESS](FOUNDATION_READINESS.md) records
 tested contracts and remaining integration. The target below remains binding;

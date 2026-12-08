@@ -99,7 +99,7 @@ async function main() {
       await p.reload();await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(landuse,2);
     });
 
-    await scenario("Issuance (trial): ready only on full evidence, reasons on every other row", async p=>{
+    await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
       const row=(id,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('ISS-2026-0001')+row('ISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
@@ -381,7 +381,7 @@ async function main() {
       assert.doesNotMatch(await p.locator('#mHistory').innerText(),/refresh failed/);
     });
 
-    await scenario("Other reviews (trial): task type, department and staff match the same open task", async p=>{
+    await scenario("Other reviews: task type, department and staff match the same open task", async p=>{
       const extra=(id,step,task,who,dept,more)=>'<Details RecordID="'+id+'" ProcessId="7" StepId="'+step+'" Task="'+task+'" Active="Y" Complete="N" AssignedTo="'+who+'" AssignedDept="'+dept+'" Address="'+step+' EXAMPLE ST" '+(more||'')+' />';
       const body=tasksXml.replace('</Details_Collection>',
         extra('TEST-2026-0002',11,'Fire Review','Finn Fire','Fire Prevention')+
@@ -1008,7 +1008,7 @@ async function main() {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance (trial)", "Other reviews (trial)"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "Other reviews"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);

@@ -81,8 +81,8 @@ var CONFIG = {
     READY_FRESHNESS: ["live"]
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
-  // definitions were proposed in December 2026 and are a trial until staff
-  // confirm them against Accela:
+  // definitions were proposed in December 2026 and accepted in staff testing
+  // against Accela (5.94; a trial until then). Change them only with staff:
   //   DECISIONS: a status change to one of these is a decision, attributed
   //   to the person who made it. "info" opens an applicant wait.
   //   RESUBMISSIONS: the statuses that end an applicant wait (the next new

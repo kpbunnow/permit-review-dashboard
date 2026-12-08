@@ -153,9 +153,9 @@ var REVIEW_TYPES = [
     approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
     report: "historic", section: "bcr" },
-  // A trial until staff check it against Accela (roadmap C1): the label
-  // says so. Never rename the id "issue": saved filters store it.
-  { id: "issue", label: "Issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+  // A trial until staff checked it against Accela (roadmap C1); accepted
+  // and promoted in 5.94. Never rename the id "issue": saved filters store it.
+  { id: "issue", label: "Issuance", track: "iss", report: "issuance", section: "bcr",
     requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -172,9 +172,9 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() },
-  // Trial (roadmap C2/C3) until staff check the task names and owners. Never
-  // rename the id "other": saved filters store it.
-  { id: "other", label: "Other reviews (trial)", track: "oth", report: "tasks", section: "bcr",
+  // Task names and owners checked by staff (roadmap C2/C3); promoted from
+  // trial in 5.94. Never rename the id "other": saved filters store it.
+  { id: "other", label: "Other reviews", track: "oth", report: "tasks", section: "bcr",
     requires: ["hasoth"], excludes: [], taskTypeFilter: true,
     approvedLabel: "Review done", hideCategories: [CAT_READY, CAT_REV_DONE],
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },

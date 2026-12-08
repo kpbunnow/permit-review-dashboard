@@ -1621,8 +1621,8 @@ var CONFIG = {
     READY_FRESHNESS: ["live"]
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
-  // definitions were proposed in December 2026 and are a trial until staff
-  // confirm them against Accela:
+  // definitions were proposed in December 2026 and accepted in staff testing
+  // against Accela (5.94; a trial until then). Change them only with staff:
   //   DECISIONS: a status change to one of these is a decision, attributed
   //   to the person who made it. "info" opens an applicant wait.
   //   RESUBMISSIONS: the statuses that end an applicant wait (the next new
@@ -2380,9 +2380,9 @@ var REVIEW_TYPES = [
     approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
     report: "historic", section: "bcr" },
-  // A trial until staff check it against Accela (roadmap C1): the label
-  // says so. Never rename the id "issue": saved filters store it.
-  { id: "issue", label: "Issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+  // A trial until staff checked it against Accela (roadmap C1); accepted
+  // and promoted in 5.94. Never rename the id "issue": saved filters store it.
+  { id: "issue", label: "Issuance", track: "iss", report: "issuance", section: "bcr",
     requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -2399,9 +2399,9 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() },
-  // Trial (roadmap C2/C3) until staff check the task names and owners. Never
-  // rename the id "other": saved filters store it.
-  { id: "other", label: "Other reviews (trial)", track: "oth", report: "tasks", section: "bcr",
+  // Task names and owners checked by staff (roadmap C2/C3); promoted from
+  // trial in 5.94. Never rename the id "other": saved filters store it.
+  { id: "other", label: "Other reviews", track: "oth", report: "tasks", section: "bcr",
     requires: ["hasoth"], excludes: [], taskTypeFilter: true,
     approvedLabel: "Review done", hideCategories: [CAT_READY, CAT_REV_DONE],
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },
@@ -3469,10 +3469,10 @@ function childSubjects(p, kind, parentId){
 // the evidence used and missing. Only rules agreed with staff are here; any
 // other id is "unsupported" (F4: an unimplemented policy is never a guess).
 var ELIGIBILITY_RULES = {
-  // The Issuance (trial) rule (59-issuance.js, C1/R1): a permit at Permit
+  // The Issuance rule (59-issuance.js, C1/R1): a permit at Permit
   // Issuance with current live evidence of $0, every fee invoiced, no holds
   // and no other open tasks.
-  issuance: {version: "5.88", owner: "Building Inspection (trial, to confirm in the pilot)", sources: ["issuance"],
+  issuance: {version: "5.88", owner: "Building Inspection (accepted in staff testing, 2026-12-08)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
@@ -4822,7 +4822,7 @@ var REPORT_SOURCES = {
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "permits whose active task is Permit Issuance (trial); says nothing about permits without that task", complete: true,
+      scope: "permits whose active task is Permit Issuance; says nothing about permits without that task", complete: true,
       schema: 1, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
@@ -5837,7 +5837,7 @@ function issuanceVerdict(p, ctx){
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
   var copy = Object.assign({}, t);
   var c = issuanceCategory(copy, ctx, p);
-  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue (trial check): " + copy.comments};
+  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue: " + copy.comments};
   return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
 }
 
@@ -10449,7 +10449,7 @@ function applyHighlight(term, incremental){
 // has hard bounds (CONFIG.HISTORY.MAX_TASKS / MAX_STATUSES) and marks the rows
 // when one is reached; historyScope says what the rows cover.
 //
-// The definitions (proposed December 2026, a trial until staff confirm them;
+// The definitions (proposed December 2026, accepted in staff testing in 5.94;
 // the panel prints them so nobody has to guess what a number means):
 //   Decision: a status change to Approved, Approved with Conditions,
 //     Additional Info Required or Denied (CONFIG.HISTORY.DECISIONS). The same
@@ -10730,7 +10730,7 @@ function historyHtml(m){
   var bits = [];
   bits.push('<p class="m-sub">' + esc(taskName) + ' tasks, ' +
     esc(fmtDate(m.windowStart)) + ' to ' + esc(fmtDate(m.windowEnd)) +
-    ' (business days). Trial definitions: confirm with your supervisor before relying on them.</p>');
+    ' (business days). Definitions agreed in staff testing (December 2026); see How these are counted.</p>');
   // Roadmap F7 (5.87): a bounded payload is never shown as the full period.
   if (m.bounded) {
     bits.push('<p class="m-sub m-hist-bound">More review history exists than the dashboard loads at once (' +

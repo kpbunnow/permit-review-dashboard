@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.93"
+VERSION = "5.94"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -362,7 +362,7 @@ DATABASE_VIEWS = {
                  "required": ("RecordID", "Task"),
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
-                 "scope": "permits whose active task is Permit Issuance (trial); says nothing about permits without that task"},
+                 "scope": "permits whose active task is Permit Issuance; says nothing about permits without that task"},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq"),
                 "grain": "one row per workflow status change",

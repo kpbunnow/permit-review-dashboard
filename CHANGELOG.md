@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.94
+
+- Staff acceptance testing of 5.93 (SA01–SA16) passed. The three trials are now normal features: the **Issuance** and **Other reviews** buttons lose "(trial)", a permit that meets every condition says "Ready to issue" (no longer "trial check"), and Review history in Metrics no longer asks you to confirm its definitions with a supervisor. The rules, definitions and figures are exactly the ones that were tested; nothing else changes.
+
 ## 5.93
 
 - Review history has a total budget of 100,000 rows, 32 MiB of UTF-8 XML and 8,192 characters per value. The fixed SQL returns at most one extra row for overflow detection; streaming SQL serialization, server validation and browser stream/parser guards reject an oversized answer before it can be cached or interpreted as complete.
