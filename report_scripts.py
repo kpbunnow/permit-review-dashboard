@@ -620,13 +620,27 @@ EXEC (@q) AT ERDBPROD;
 # with the DBA). The page turns these into the agreed measures (decisions,
 # time to first decision, applicant waiting, re-review, reopened reviews) with
 # the city business-day calendar.
+# Bounds (5.87, roadmap F7): at most 15000 task instances, the most recently
+# active first (latest status date, then their keys, so the cut is the same
+# every time), and at most 100 statuses per instance, the earliest by Seq.
+# The query never cuts silently. One extra instance is selected only to learn
+# whether more existed: then every row carries Bounded="Y". An instance with
+# more than 100 statuses carries Truncated="Y" on its rows. Both are NULL
+# (left out of the XML) normally. The page leaves truncated instances out of
+# the figures and counts them; when Bounded it narrows the period to the days
+# it holds completely (historyScope in 91-history.js). The page's
+# CONFIG.HISTORY.MAX_TASKS / MAX_STATUSES must equal these numbers (a test
+# checks). Worst case 1.5 million rows; a real 180 days is expected to be far
+# below either cap. The numbers are to be confirmed with the DBA (A6).
 # Read-only: the temporary #hp table is the only thing it creates.
 HISTORY_SQL = r"""
 DECLARE @q nvarchar(max) = N'
 SET NOCOUNT ON;
 
-SELECT DISTINCT H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
-       H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES
+SELECT TOP (15001) H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+       H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES,
+       ROW_NUMBER() OVER (ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+           H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES) AS Rk
 INTO #hp
 FROM dbo.GPROCESS_HISTORY AS H
 JOIN dbo.B1PERMIT AS A
@@ -635,16 +649,30 @@ JOIN dbo.B1PERMIT AS A
 WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
   AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
-  AND H.G6_STAT_DD >= DATEADD(day, -180, CAST(GETDATE() AS date));
+  AND H.G6_STAT_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))
+GROUP BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+         H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES
+ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+         H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES;
 
 CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, RELATION_SEQ_ID, SD_STP_NUM);
 
+DECLARE @bounded varchar(1) = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE Rk > 15000) THEN ''Y'' END;
+
+SELECT s.RecordID, s.ProcessId, s.StepId, s.Task, s.Status, s.StatusDate,
+       CONVERT(varchar(20), s.SeqN) AS Seq, s.ActionBy,
+       CASE WHEN s.SeqTotal > 100 THEN ''Y'' END AS Truncated,
+       @bounded AS Bounded
+FROM (
 SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), H.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), H.SD_STP_NUM) AS StepId,
        H.SD_PRO_DES AS Task, H.SD_APP_DES AS Status, H.G6_STAT_DD AS StatusDate,
-       CONVERT(varchar(20), ROW_NUMBER() OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
-           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES)) AS Seq,
-       NULLIF(LTRIM(RTRIM(ISNULL(H.GA_FNAME,'''') + '' '' + ISNULL(H.GA_LNAME,''''))),'''') AS ActionBy
+       ROW_NUMBER() OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
+           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN,
+       COUNT(*) OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
+           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM) AS SeqTotal,
+       NULLIF(LTRIM(RTRIM(ISNULL(H.GA_FNAME,'''') + '' '' + ISNULL(H.GA_LNAME,''''))),'''') AS ActionBy,
+       H.RELATION_SEQ_ID AS RelSeq, H.SD_STP_NUM AS StepNum, p.Rk AS Rk
 FROM #hp AS p
 JOIN dbo.GPROCESS_HISTORY AS H
   ON H.SERV_PROV_CODE = p.SERV_PROV_CODE AND H.B1_PER_ID1 = p.B1_PER_ID1
@@ -655,7 +683,9 @@ JOIN dbo.B1PERMIT AS A
  AND A.B1_PER_ID2 = p.B1_PER_ID2 AND A.B1_PER_ID3 = p.B1_PER_ID3
 WHERE H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
   AND H.G6_STAT_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
-ORDER BY A.B1_ALT_ID, H.RELATION_SEQ_ID, H.SD_STP_NUM, H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES;
+) AS s
+WHERE s.Rk <= 15000 AND s.SeqN <= 100
+ORDER BY s.RecordID, s.RelSeq, s.StepNum, s.SeqN;
 
 DROP TABLE #hp;
 ';

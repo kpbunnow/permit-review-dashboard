@@ -213,6 +213,25 @@ async function main() {
       assert.equal(hits,1);
     });
 
+    await scenario("F7: a bounded history payload narrows the period and says so; a truncated task is left out", async p=>{
+      const day=n=>{const d=new Date(Date.now()-n*86400000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T00:00:00';};
+      const row=(id,seq,status,n,by,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="3" Task="Plan Review" Status="'+status+'" StatusDate="'+day(n)+'" Seq="'+seq+'" ActionBy="'+(by||'')+'" Bounded="Y"'+(extra||'')+' />';
+      const body='<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory" DashboardSource="database"><History><Details_Collection>'+
+        row('BND-1',1,'Assigned for Review',40)+row('BND-1',2,'Approved',30,'Pat Reviewer')+
+        row('BND-2',1,'Assigned for Review',12)+row('BND-2',2,'Approved',10,'Sam Checker')+
+        row('BND-3',1,'Assigned for Review',20,'',' Truncated="Y"')+'</Details_Collection></History></Report>';
+      await p.route('**/db/history.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#metricsBtn').click();
+      await p.waitForSelector('#mHistory .m-defs');
+      const text=await p.locator('#mHistory').innerText();
+      assert.match(text,/More review history exists than the dashboard loads at once/);
+      assert.match(text,/The figures start on/);
+      assert.match(text,/1 task has more than 100 statuses and is left out/);
+      // Pat's decision fell on the oldest kept task's last day, not complete: only Sam's counts.
+      assert.match(text,/Sam Checker/);assert.doesNotMatch(text,/Pat Reviewer/);
+    });
+
     await scenario("Review history failure is shown in the panel with a retry, and the rest of Metrics works", async p=>{
       let fail=true;
       await p.route('**/db/history.xml',r=>fail?r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}):

@@ -291,8 +291,10 @@ class HistoryQueryTests(unittest.TestCase):
         self.assertTrue(all(ord(c) < 128 for c in self.SQL))
 
     def test_it_returns_every_column_the_page_reads(self):
-        final = self.SQL.split("SELECT A.B1_ALT_ID AS RecordID")[1]
-        aliases = set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M)) | {"RecordID"}
+        # The outer SELECT (5.87) is what reaches the page: passed-through
+        # s.<column>s and its own aliases.
+        final = self.SQL.split("SELECT s.RecordID")[1].split("FROM (")[0]
+        aliases = set(re.findall(r"(?:\bs\.|\bAS )(\w+)\s*(?:,|$)", final, re.M)) | {"RecordID"}
         for column in sd.DATABASE_VIEWS["history"]["required"]:
             self.assertIn(column, aliases)
         with open(os.path.join(ROOT, "src", "js", "91-history.js"), encoding="utf-8") as fh:
@@ -305,7 +307,30 @@ class HistoryQueryTests(unittest.TestCase):
         # not every review task on a qualifying permit; ties broken the same
         # way every time.
         self.assertIn("H.RELATION_SEQ_ID = p.RELATION_SEQ_ID AND H.SD_STP_NUM = p.SD_STP_NUM", self.SQL)
-        self.assertIn("ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES)) AS Seq", self.SQL)
+        self.assertIn("ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN", self.SQL)
+        self.assertIn("CONVERT(varchar(20), s.SeqN) AS Seq,", self.SQL)
+        self.assertIn("ORDER BY s.RecordID, s.RelSeq, s.StepNum, s.SeqN;", self.SQL)
+
+    def test_the_payload_is_bounded_and_says_so(self):
+        # Roadmap F7 (5.87): a hard cap on task instances (most recently
+        # active first, a deterministic tie-break) and on statuses per
+        # instance, never a silent cut: one extra instance is selected only
+        # to set Bounded, and an over-long instance is marked Truncated. The
+        # page's caps equal the query's.
+        config = self.config()
+        tasks = int(re.search(r"MAX_TASKS:\s*(\d+)", config).group(1))
+        statuses = int(re.search(r"MAX_STATUSES:\s*(\d+)", config).group(1))
+        self.assertIn("SELECT TOP (%d) H.SERV_PROV_CODE" % (tasks + 1), self.SQL)
+        self.assertIn("ROW_NUMBER() OVER (ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1", self.SQL)
+        self.assertIn("ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1", self.SQL)
+        self.assertIn("WHERE Rk > %d) THEN ''Y'' END;" % tasks, self.SQL)
+        self.assertIn("WHERE s.Rk <= %d AND s.SeqN <= %d" % (tasks, statuses), self.SQL)
+        self.assertIn("CASE WHEN s.SeqTotal > %d THEN ''Y'' END AS Truncated," % statuses, self.SQL)
+        self.assertIn("@bounded AS Bounded", self.SQL)
+        self.assertEqual(sd.DATABASE_VIEWS["history"]["bounds"],
+                         {"tasks": tasks, "statuses_per_task": statuses})
+        # Flags are NULL normally, so ordinary rows carry no extra attributes.
+        self.assertNotIn("ELSE", self.SQL.split("SELECT s.RecordID")[1].split("FROM (")[0])
 
     def test_task_names_and_window_match_the_page(self):
         config = self.config()

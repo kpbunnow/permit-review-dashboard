@@ -7,7 +7,9 @@
 // or Zoning permit that had a status in the last 180 days, one row
 // per status, in order (Seq) within each task instance (ProcessId + StepId).
 // It is read only when the Metrics panel opens: it is history, not the work
-// list, so nobody waits for it at start-up.
+// list, so nobody waits for it at start-up. Since 5.87 (roadmap F7) the query
+// has hard bounds (CONFIG.HISTORY.MAX_TASKS / MAX_STATUSES) and marks the rows
+// when one is reached; historyScope says what the rows cover.
 //
 // The definitions (proposed December 2026, a trial until staff confirm them;
 // the panel prints them so nobody has to guess what a number means):
@@ -102,6 +104,43 @@ function historyInstances(rows, track){
   return out;
 }
 
+// What the payload covers (5.87, roadmap F7). The query keeps at most
+// CONFIG.HISTORY.MAX_TASKS task instances, the most recently active first,
+// and at most MAX_STATUSES statuses of each (the earliest); it marks every
+// row Bounded="Y" when instances were left out and an over-long instance's
+// rows Truncated="Y". Pure.
+//   truncated: keys of instances whose later statuses are missing. Their
+//     state today is unknown, so the figures leave them out and count them.
+//   bounded: older instances were left out. Every instance whose latest
+//     status is AFTER the oldest kept instance's latest status was kept (the
+//     cut is by latest status), so everything that happened from the day
+//     after that date on is complete: completeFrom. Statuses on that day
+//     itself may belong to instances that were cut.
+// A truncated instance's real latest status is not in the rows, so it does
+// not set completeFrom (it was kept, so its real latest is no older).
+function historyScope(rows){
+  var scope = {bounded: false, truncated: new Set(), completeFrom: null};
+  var latest = new Map();
+  (rows || []).forEach(function(r){
+    var key = clean(r.RecordID) + "|" + clean(r.ProcessId) + "|" + clean(r.StepId);
+    if (r.Bounded === "Y") scope.bounded = true;
+    if (r.Truncated === "Y") scope.truncated.add(key);
+    var d = parseDate(r.StatusDate);
+    if (d && (!latest.has(key) || d > latest.get(key))) latest.set(key, d);
+  });
+  if (scope.bounded) {
+    var oldest = null;
+    latest.forEach(function(d, key){
+      if (scope.truncated.has(key)) return;
+      if (!oldest || d < oldest) oldest = d;
+    });
+    if (oldest) {
+      scope.completeFrom = new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate() + 1);
+    }
+  }
+  return scope;
+}
+
 function historyMedian(values){
   if (!values.length) return null;
   var v = values.slice().sort(function(a, b){ return a - b; });
@@ -137,7 +176,13 @@ function historyWindowStart(today){
 function historyMetrics(rows, track, today){
   var start = historyWindowStart(today);
   var end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  // A bounded payload (F7) is complete only from scope.completeFrom: the
+  // period narrows to that, and says so, rather than under-count silently.
+  var scope = historyScope(rows);
+  var narrowed = false;
+  if (scope.completeFrom && scope.completeFrom > start) { start = scope.completeFrom; narrowed = true; }
   var m = {track: track, windowStart: start, windowEnd: end, instances: 0,
+    bounded: scope.bounded, narrowed: narrowed, truncated: 0,
     decisions: 0, approve: 0, info: 0, deny: 0,
     firstDecision: [], firstExcluded: 0, firstOpen: 0, endedUndecided: 0,
     waits: [], waitsOpen: 0, waitsUnmeasured: 0, cycles: 0,
@@ -145,6 +190,7 @@ function historyMetrics(rows, track, today){
     reopened: 0, futureIgnored: 0, byPerson: {}};
   var inWindow = function(d){ return d >= start && d <= end; };
   historyInstances(rows, track).forEach(function(inst){
+    if (scope.truncated.has(inst.key)) { m.truncated++; return; }
     var ev = inst.events.filter(function(e){
       if (e.date > end) { m.futureIgnored++; return false; }
       return true;
@@ -238,6 +284,19 @@ function historyHtml(m){
   bits.push('<p class="m-sub">' + esc(taskName) + ' tasks, ' +
     esc(fmtDate(m.windowStart)) + ' to ' + esc(fmtDate(m.windowEnd)) +
     ' (business days). Trial definitions: confirm with your supervisor before relying on them.</p>');
+  // Roadmap F7 (5.87): a bounded payload is never shown as the full period.
+  if (m.bounded) {
+    bits.push('<p class="m-sub m-hist-bound">More review history exists than the dashboard loads at once (' +
+      CONFIG.HISTORY.MAX_TASKS + ' tasks, the most recently active). ' +
+      (m.narrowed
+        ? 'The figures start on ' + esc(fmtDate(m.windowStart)) + ', the earliest day loaded completely; tasks still open are counted only if they had a status since then.'
+        : 'The figures cover the whole period.') + '</p>');
+  }
+  if (m.truncated) {
+    bits.push('<p class="m-sub m-hist-bound">' + m.truncated + (m.truncated === 1 ? ' task has' : ' tasks have') +
+      ' more than ' + CONFIG.HISTORY.MAX_STATUSES + ' statuses and ' + (m.truncated === 1 ? 'is' : 'are') +
+      ' left out of these figures; check ' + (m.truncated === 1 ? 'it' : 'them') + ' in Accela.</p>');
+  }
   if (!m.instances) {
     bits.push('<p class="m-empty">No ' + esc(taskName) + ' history in this period.</p>');
     return bits.join("");

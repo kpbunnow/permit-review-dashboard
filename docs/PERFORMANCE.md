@@ -149,3 +149,23 @@ Linux, Node 24.22.1, Chromium 156.0.8078.79, viewport 1536 × 864. At 1k,
 last full render was 283 ms and synchronous filter p95 12 ms; at 10k, render
 was 2,488 ms with 425,492 DOM nodes. Treat this as container evidence only;
 city-PC timing and isolated SQL/process/serialization measurement remain open.
+
+## Review-history bounds (v5.87, roadmap F7)
+
+The history query (`report_scripts.HISTORY_SQL`) now returns at most 15,000
+task instances and 100 statuses per instance. The synthetic stress fixture in
+`tests/js/history.test.js` ("F7 stress") is the worst realistic case at the
+instance cap: 15,000 instances, 6 statuses each, so 90,000 rows. Measured in
+the development container (Node, `F7_REPORT=1 node --test tests/js/history.test.js`):
+
+| Step | Result |
+|---|---|
+| XML size | 15.5 MB |
+| `parseHistoryXml` | about 435 ms |
+| `historyMetrics` for both tracks | about 1,770 ms (the panel measures one track at a time, so about half) |
+
+This runs only when Metrics opens, never at start-up. The test budgets are
+deliberately generous (20 s each) so a shared CI runner does not fail
+spuriously; they catch an order-of-magnitude regression, not small drift.
+Server fetch and transfer time at this size are not measured here (no
+database); they belong to the city-PC timings (D2/A6).
