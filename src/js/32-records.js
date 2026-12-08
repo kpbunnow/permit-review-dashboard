@@ -34,9 +34,9 @@
 // internal IDs; without them the key is the normalized public number and is
 // marked unverified, so callers can say a link is by number only.
 function recordIdentity(p){
-  var number = String((p && p.record_id) || "").trim().toUpperCase();
+  var number = recordNumberKey(p && p.record_id);
   var agency = (p && p.agency) || CONFIG.ACCELA.AGENCY || "";
-  if (p && p.accela_id1 && p.accela_id2 && p.accela_id3) {
+  if (p && p.accela_id1 && p.accela_id2 && p.accela_id3 && !identityConflict(p)) {
     return {key: "accela:" + agency + ":" + p.accela_id1 + "-" + p.accela_id2 + "-" + p.accela_id3,
             number: number, agency: agency, verified: true};
   }
@@ -86,7 +86,7 @@ function recordIndex(records){
 }
 function findRecord(index, ref){
   if (index.byKey.has(ref)) return {record: index.byKey.get(ref)};
-  var keys = index.byNumber.get(String(ref || "").trim().toUpperCase()) || [];
+  var keys = index.byNumber.get(recordNumberKey(ref)) || [];
   if (keys.length === 1) return {record: index.byKey.get(keys[0])};
   return keys.length ? {ambiguous: true, keys: keys.slice()} : {};
 }
@@ -103,17 +103,79 @@ function markSource(p, source){
 }
 function recordSources(p){ return Object.keys((p && p.sources) || {}); }
 
+// The join key for a printed record number (F1's limited fallback for
+// sources without Accela keys): case, surrounding and repeated spaces are not
+// part of a number. "bld-2026-1 " and "BLD-2026-1" name the same record; any
+// other difference does not.
+function recordNumberKey(rid){
+  return String(rid === undefined || rid === null ? "" : rid).trim().replace(/\s+/g, " ").toUpperCase();
+}
+
 // Records a merge adapter looks up or stores are the ones its rows name.
 // combineReports hands each adapter this view of the shared map and marks
 // membership afterwards, so adapters need no membership code of their own.
-function membershipView(permits, touched){
+// Lookups go through the number aliases (recordNumberKey), so a source that
+// prints a number differently joins the same record instead of creating a
+// second one; the record keeps the number as its first source printed it,
+// which is also the key of personal notes, so notes stay attached.
+function membershipView(permits, touched, aliases){
+  aliases = aliases || new Map();
+  function resolve(id){
+    var key = aliases.get(recordNumberKey(id));
+    return key === undefined ? id : key;
+  }
   return {
-    get: function(id){ touched[id] = true; return permits.get(id); },
-    set: function(id, p){ touched[id] = true; permits.set(id, p); return this; },
-    has: function(id){ return permits.has(id); },
+    get: function(id){ var k = resolve(id); touched[k] = true; return permits.get(k); },
+    set: function(id, p){
+      var k = resolve(id);
+      if (!aliases.has(recordNumberKey(id))) aliases.set(recordNumberKey(id), k);
+      touched[k] = true; permits.set(k, p); return this;
+    },
+    has: function(id){ return permits.has(resolve(id)); },
     forEach: function(fn){ permits.forEach(fn); },
     get size(){ return permits.size; }
   };
+}
+
+// --- F1/F5: identity guard and field provenance ----------------------------
+
+// The source whose rows combineReports is merging now (null outside a
+// combine). Field authority is the fixed REPORT_SOURCES order, never the
+// order reports happened to arrive in: the first source that supplies a field
+// keeps it (takeFirst), and every later source that offers a DIFFERENT value
+// is recorded instead of being dropped silently.
+var _mergingSource = null;
+var IDENTITY_FIELDS = ["accela_id1", "accela_id2", "accela_id3"];
+
+// Called by takeFirst for every field a source offers.
+function noteFieldOffer(p, attr, value, kept){
+  if (!_mergingSource) return;
+  if (kept) {
+    if (!p.provenance) p.provenance = Object.create(null);
+    p.provenance[attr] = _mergingSource;
+    return;
+  }
+  if (IDENTITY_FIELDS.indexOf(attr) < 0 || String(p[attr]) === String(value)) return;
+  if (!p.identity_conflicts) p.identity_conflicts = [];
+  var from = (p.provenance && p.provenance[attr]) || "unknown";
+  var known = p.identity_conflicts.some(function(c){ return c.field === attr && c.offered === String(value) && c.source === _mergingSource; });
+  if (!known) p.identity_conflicts.push({field: attr, kept: String(p[attr]), keptFrom: from, offered: String(value), source: _mergingSource});
+}
+
+// When sources disagree on a record's Accela key, the record is NOT claimed
+// to be one verified record: its identity is unverified, no deep link is
+// built from the disputed key (40-accela.js) and Full details says so. The
+// rows stay on the record under its printed number, as before, so nothing
+// disappears from a list.
+function identityConflict(p){ return !!(p && p.identity_conflicts && p.identity_conflicts.length); }
+function identityConflictText(p){
+  if (!identityConflict(p)) return "";
+  var names = {};
+  p.identity_conflicts.forEach(function(c){
+    names[c.keptFrom] = true; names[c.source] = true;
+  });
+  var labels = Object.keys(names).map(function(id){ return (REPORT_SOURCES[id] || {}).label || id; });
+  return "Sources disagree on this record's Accela key (" + labels.join(", ") + "). Open it in Accela by its number and check.";
 }
 
 // Whether a record belongs on a review list at all. A record with any review

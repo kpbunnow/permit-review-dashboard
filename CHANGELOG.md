@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.84
+
+- Foundation F1/F5: records from different reports are joined the same way every time. A record number printed in a different case or with extra spaces by one report now joins the same permit instead of making a second row; the permit keeps the number as the active workflow report prints it, so personal notes stay attached. Each field remembers which report supplied it, and the first report in the fixed order keeps it whatever order the reports arrived in.
+- If two reports disagree on a permit's Accela key, the dashboard no longer quietly keeps one: Full details says "Sources disagree on this record's Accela key" and names the reports, and no direct Accela link is built from the disputed key (open the record by its number). The permit stays on every list it was on.
+
 ## 5.83
 
 - A reported resubmission now starts re-review even when no prior information request is recorded, including after approval or withdrawal. Reactivated work is counted as open; applicant waits and resubmission cycles still require their own evidence.

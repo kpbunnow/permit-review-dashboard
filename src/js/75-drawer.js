@@ -119,7 +119,8 @@ function drawerHtml(p, rt){
     ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
     ['Permit Issuance', issuance ? issuance.text : ""],
     ['District or landmark', groups.join(", ")],
-    ['Other Historic review', histContextText(p)]
+    ['Other Historic review', histContextText(p)],
+    ['Record identity', identityConflictText(p)]
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     workContextHtml(p) + landUseReadyHtml(p, true) + '<div class="dr-top">' +

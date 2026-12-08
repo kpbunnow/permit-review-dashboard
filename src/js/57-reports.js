@@ -83,7 +83,12 @@ function reportsInSection(section){
 
 function mergeMainSnapshot(permits, snapshot){
   snapshot.permits.forEach(function(p, id){
-    permits.set(id, Object.assign({}, p, {contacts: Object.assign({}, p.contacts), designers: Object.assign({}, p.designers), sources: {}}));
+    // Fields the report parse filled are the active workflow report's; each
+    // combine gets its own provenance and conflict list (snapshots stay as parsed).
+    var provenance = Object.create(null);
+    ["address", "description", "accela_id1", "accela_id2", "accela_id3"].forEach(function(f){ if (p[f]) provenance[f] = "main"; });
+    permits.set(id, Object.assign({}, p, {contacts: Object.assign({}, p.contacts), designers: Object.assign({}, p.designers),
+      sources: {}, provenance: provenance, identity_conflicts: []}));
   });
   return {rows: snapshot.total, skipped: snapshot.skipped};
 }
@@ -129,13 +134,17 @@ function reportMeta(provider){
 
 function combineReports(){
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
+  var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var provider = REPORT_SOURCES[id];
     var meta = data.reports[id] = reportMeta(provider);
     if (provider.snapshot !== null) {
-      // Membership (F1/F5): the records this source's rows named.
-      var touched = {};
-      var merged = provider.merge(membershipView(data.permits, touched), provider.snapshot);
+      // Membership (F1/F5): the records this source's rows named, joined by
+      // number alias; fields it offers are attributed to it (provenance).
+      var touched = {}, merged;
+      _mergingSource = id;
+      try { merged = provider.merge(membershipView(data.permits, touched, aliases), provider.snapshot); }
+      finally { _mergingSource = null; }
       Object.keys(touched).forEach(function(rid){ var p = data.permits.get(rid); if (p) markSource(p, id); });
       // Totals count the rows of the lists; the task list's own row count is
       // on its line in the support details.

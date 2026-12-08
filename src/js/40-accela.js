@@ -112,6 +112,9 @@ function accelaV360Url(recordId){
 // ID parts; returns "" when the report didn't supply them.
 function accelaClassicUrl(p){
   if (!(p.accela_id1 && p.accela_id2 && p.accela_id3)) return "";
+  // Sources disagree on the key (foundation F1): never deep-link to a record
+  // that may be the wrong one; staff open it by number instead.
+  if (identityConflict(p)) return "";
   var A = CONFIG.ACCELA;
   return A.HOST + "/portlets/cap/capsummary/CapTabSummary.do" +
     "?mode=list" +
@@ -128,6 +131,7 @@ function accelaClassicUrl(p){
 function accelaCustomUrl(p){
   var tpl = CONFIG.ACCELA.CUSTOM_URL_TEMPLATE;
   if (!tpl) return "";
+  if (identityConflict(p) && /\{id[123]\}/.test(tpl)) return "";
   var slug = clean(p.record_id).toLowerCase().replace(/[^a-z0-9]/g, "");
   return tpl
     .replace(/\{slug\}/g, slug)

@@ -103,11 +103,11 @@ remaining development. External acceptance is tracked through A6/SA01–SA16.
 
 | ID | Priority / status | Implemented evidence | Remaining objective / dependency |
 |---|---|---|---|
-| F1 | P1 long-term / partial | v5.80 identity, membership, retained zero-review records; foundation tests | Wire identity guard/aliases into production merges and lookup; preserve note/link association; F5 |
+| F1 | P1 long-term / partial | v5.80 identity, membership, retained zero-review records; v5.84 production aliases, identity conflicts and kept note keys (`identity.test.js`) | Accela-key-first joins when a source supplies keys without numbers; verify real keys in A6/SA07 |
 | F2 | P1 long-term / contract verified | v5.80 typed subjects, full times; #92 nested evidence/key/date regressions | Apply contract when adapters evolve; verify real keys in A6; no inspection adapter now |
 | F3 | P1 long-term / partial | v5.80 grain/scope/coverage; R2/R8 and #92 document validation | Version schemas; declare nullable fields, dependencies, bounds and source-as-of separately; F1/F5 |
 | F4 | P1 long-term / partial | v5.80 rules; #91 evaluation time; #92 explicit lifecycle/conflicts | Make source context an explicit evaluator input; retain one verdict across all consumers; F3 |
-| F5 | P1 long-term / partial | R7 migration, owned deterministic subjects in #92 | Integrate field authority/provenance and contract-version migrations across production adapters; F1/F3 |
+| F5 | P1 long-term / partial | R7 migration, owned deterministic subjects in #92; v5.84 field authority (source order) and provenance in every combine, order/replay/partial-refresh tests | Contract-version migrations with F3; provenance for decision facts beyond identity/address fields |
 | F6 | P1 long-term / partial | v5.80 selector/detail registries, retained STATE.records | Prove a test-only profile through normal loading, filter/count/render and details dispatch; F1/F3/F5 |
 | F7 | P1 long-term / partial | Lazy sources, on-demand history, corrected R9 sample | Define history payload bounds/completeness; preserve full-scope search/counts; D2 and A6 timings |
 | F8 | P1 long-term / evidence maintained | FOUNDATION_READINESS capability matrix and contributor recipe | Keep evidence aligned with F1–F7; readiness gate stays open until criteria are proved |
