@@ -1,7 +1,8 @@
 # Foundation readiness plan
 
 Priority adopted 2026-12-07, America/Chicago (2026-12-08 UTC).
-Reviewed 2026-12-08 against v5.87 and corrective foundation work through v5.90.
+Reviewed 2026-12-08 through v5.93; requested next actions 1–4 are evidenced in
+[the action review](CODE_REVIEW_2026-12-08_ACTIONS.md).
 [ROADMAP's status register](ROADMAP.md#authoritative-status-register) owns the
 current status for F1–F8. [FOUNDATION_READINESS](FOUNDATION_READINESS.md) records
 tested contracts and remaining integration. The target below remains binding;
@@ -56,7 +57,7 @@ non-review subjects must not need invented review tasks to fit that metadata.
 
 ## Implementation work
 
-The v5.80–5.90 contracts and integration provide the starting point. Complete remaining
+The v5.80–5.93 contracts and integration provide the starting point. Complete remaining
 integration in small reviewable changes, preserving existing behavior and
 personal tracking. Work on current defects can satisfy part of an F criterion;
 link its evidence once in the roadmap register rather than claiming a second
@@ -130,8 +131,11 @@ prove the minimal extensibility contract with synthetic inputs.
 - Distinguish not requested, unsupported, empty, unavailable, partial and stale
   results. Fetch time, source-as-of and verified freshness classification are
   separate; missing evidence remains unknown.
-- Declare required/optional dependencies and source load policy. A source that
-  contributes records renders independently of unrelated failures.
+- Declare required/optional dependencies and source load policy. The v5.91
+  loader resolves transitive `contract.depends`, validates missing IDs/cycles,
+  reuses in-flight requests and gates dependent decisions on required coverage.
+  `enriches` stays optional. Add graph/failure tests for new dependencies; a source
+  that contributes records renders independently of unrelated failures.
 
 **Done when:** one synthetic data family needs an adapter/descriptor/fixture
 and invariants, not a copied endpoint/cache/loader; query allowlists and root/
@@ -181,6 +185,11 @@ prove record facts can exist without computing a future eligibility rule.
 - Version normalized contracts and persistent observation keys. Preserve
   record-scoped notes, follow-ups, acknowledgments, saved view IDs and backups;
   migrate legacy keys only when a match is unambiguous.
+- Use the v5.92 observation envelope/contract migration rules in
+  [FOUNDATION_READINESS](FOUNDATION_READINESS.md#observation-storage-and-rollback).
+  Actual field-source revisions and provenance belong to decision observations;
+  changing the contract must not create false new/gone events. Unsupported
+  history is preserved; personal notes/backups retain their v1 contract.
 - Bound in-memory retention independently of personal tracking; do not turn
   the browser into an unbounded agency-wide warehouse.
 
@@ -226,6 +235,11 @@ unsupported sections are not shipped as misleading product placeholders.
   a limited payload is the full agency workload.
 - Separate server fetch, serialization, transfer, parse, merge, synchronous
   filter and user-visible rendering timings. Correct benchmark sampling.
+- Preserve the v5.93 history total row/byte/value guards and maximum-shape
+  audits in [PERFORMANCE](PERFORMANCE.md#current-review-history-load-budgets-v593-f7).
+  Over-budget answers are rejected in full with last-good retention, not
+  silently shortened into misleading metrics. Real scope/Windows working-set
+  acceptance remains SA10/SA14/SA15.
 - Reuse 1k/5k/10k synthetic workloads; adopt incremental rendering only when
   measurements justify it. Preserve full-scope counts/search/print or label
   their explicitly bounded scope.
@@ -296,10 +310,13 @@ The current capability matrix and integration gaps are maintained in
 and dependencies are in [ROADMAP](ROADMAP.md#authoritative-status-register).
 Use those records instead of superseded planning snapshots. Current adapters
 retain whole-key provenance, eligibility accepts explicit context, view profiles
-have per-view membership and history has explicit bounds. Remaining software
-proof centers on F3 required dependency loading/coverage, F5 observation contract
-migrations and F7 maximum payload budgets. F1 key-first/cross-agency work requires
-a verified source contract; tested profiles do not enable future product views.
+have per-view membership and history has explicit bounds. Implemented software
+proof now includes F3 required dependency loading/coverage, F5 observation
+contract migrations/provenance and F7 maximum row/byte/memory audits (#103–#105).
+Remaining work is acceptance and verified identity/source semantics: F1
+key-first/cross-agency work requires a verified source contract. A future
+adapter must prove its own dependencies, migration and budget; tested profiles
+do not enable future product views.
 Staff/DBA acceptance remains A6/SA01–SA16; future sources remain unknown.
 
 Do not introduce an ORM, generic plugin platform or a new database merely to

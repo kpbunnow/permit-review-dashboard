@@ -5,13 +5,15 @@ adding new lifecycle views.** [Foundation readiness plan](FOUNDATION_PLAN.md)
 (F1–F8). The maintainer has deferred those views; this priority defines
 structural readiness, not their implementation.
 
-Updated 2026-12-08 (America/Chicago), follow-up review of main v5.87
-(`e3b2621`) and merged developments #95–#98. Corrective/continuing foundation
-work: [#99](https://github.com/kpbunnow/permit-review-dashboard/pull/99),
-[#100](https://github.com/kpbunnow/permit-review-dashboard/pull/100) and
-[#101](https://github.com/kpbunnow/permit-review-dashboard/pull/101). See the [follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md)
-for reproductions, exact revisions and test evidence. The
-[earlier December 8 review](CODE_REVIEW_2026-12-08.md) remains historical evidence.
+Updated 2026-12-08 (America/Chicago), reviewed through v5.93. Requested
+next actions 1–4 and R1/R2/R7 received focused implementation and regression
+coverage in [#103](https://github.com/kpbunnow/permit-review-dashboard/pull/103),
+[#104](https://github.com/kpbunnow/permit-review-dashboard/pull/104) and
+[#105](https://github.com/kpbunnow/permit-review-dashboard/pull/105).
+See [the action review](CODE_REVIEW_2026-12-08_ACTIONS.md) for reproduced bugs,
+exact revisions, tests and remaining acceptance. The
+[follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md) and
+[earlier review](CODE_REVIEW_2026-12-08.md) remain historical evidence.
 
 **Success:** staff can quickly identify their next action, see the actual owner
 and status of parallel work, understand the age and limits of the evidence,
@@ -31,13 +33,13 @@ a shipped feature or green CI does not establish external acceptance.
 **Decision:** prepare the structure for future record/lifecycle views now in the
 development plan; keep the views themselves deferred. The current architecture
 is a useful base, but its full lifecycle extensibility has not been proved.
-The v5.84–5.87 work integrates production aliases/provenance, versioned source
-metadata, explicit evaluation context, test-only record-view dispatch and
-bounded history. This follow-up strengthens atomic identity evidence, alias
-collection preservation, per-view selector isolation and bounded-history
-coverage. Readiness remains scoped: source dependency enforcement, observation
-contract migrations, full payload budgets and real-workstation acceptance still
-need their stated proof. Future source access and rules remain unknown.
+The v5.84–5.93 work integrates production aliases/provenance, versioned source
+metadata and observations, explicit evaluation context, required-dependency
+loading, test-only record-view dispatch and bounded history with actual
+maximum-payload audits. This establishes the tested software contracts below;
+it does not certify future source access, real key mappings or staff rules.
+F1 key-first/cross-agency paths require verified source semantics. Current
+staff/DBA acceptance and city-PC performance remain open.
 
 [FOUNDATION_PLAN](FOUNDATION_PLAN.md) gives instructions, dependencies,
 compatibility requirements and measurable completion gates:
@@ -46,15 +48,15 @@ compatibility requirements and measurable completion gates:
 |---|---|---|
 | F1 | Record identity/lifetime independent of review tasks | A zero-review issued record survives normalization and source changes |
 | F2 | Stable typed subjects, relationships and full timestamps | Repeated tasks/attempts remain distinct through reorder/cardinality changes |
-| F3 | Versioned source contracts, coverage and independent loading | Validated snapshots declare contribution, scope, freshness and unknowns |
+| F3 | P1 long-term / software verified for current loader | #96 source contracts; #100 history schema recovery; #101 accurate scope; [#103](https://github.com/kpbunnow/permit-review-dashboard/pull/103) v5.91 transitive required dependencies, unknown/cycle isolation, shared in-flight requests, failed/unsupported decision coverage (`dependencies.test.js`, browser) | Current production sources have no required dependencies; future adapters must declare/test theirs. Verified watermarks/access: A6/SA11/SA15 |
 | F4 | Separate lifecycle facts, eligibility and display | Stage presence or missing data never becomes an unsupported ready/expired claim |
-| F5 | Deterministic merge, provenance and persistence migrations | Replay/arrival order/partial failure preserve the documented record and notes |
+| F5 | P1 long-term / partial | #99 owned evidence/replay/alias preservation; [#104](https://github.com/kpbunnow/permit-review-dashboard/pull/104) v5.92 observation contract/envelope migrations, canonical baselines, actual field-source revisions/provenance, unsupported/rollback retention and alias-safe personal notes (`observation-contracts.test.js`) | Verified-key partition/cross-agency mapping remains conditional F1/SA07; new persisted identity/signature/schema contracts require an explicit migration and compatibility fixture |
 | F6 | Shared selectors and composable record details | Test-only non-review selector/section plugs in without generic-engine changes |
-| F7 | Bounded queries/history/rendering with real measurements | Unused sources stay unloaded; complete samples and scope-aware counts are recorded |
+| F7 | P1 long-term / software verified for bounded history | #98/#100 bounded-period semantics; [#105](https://github.com/kpbunnow/permit-review-dashboard/pull/105) v5.93 100k rows / 32 MiB / 8,192-unit values, SQL/serializer/cache/browser guards, native maximum-shape and Python-memory audits; [measurements](PERFORMANCE.md#current-review-history-load-budgets-v593-f7) | City-PC/Windows working sets, real volumes/useful scope and busy-time SQL remain A6/SA10/SA14/SA15; no cap increase or trial promotion from CI |
 | F8 | Capability matrix and contributor recipe | Readiness evidence and future schema/access/rule unknowns are explicit |
 
 **Immediate priority:** fix any newly reproduced correctness regression before
-structural work. The follow-up fixes protect identity, workload preservation,
+structural work. The current corrections protect identity, workload preservation,
 view membership and metric coverage while advancing F1/F3/F4/F5/F6/F7.
 Preserve those regressions while advancing F; share evidence across IDs instead
 of commissioning a second rewrite. Additional feature scope stays behind F.
@@ -107,11 +109,11 @@ remaining development. External acceptance is tracked through A6/SA01–SA16.
 |---|---|---|---|
 | F1 | P1 long-term / partial | [#95](https://github.com/kpbunnow/permit-review-dashboard/pull/95) v5.84 aliases/conflicts; #99 v5.88 whole reported keys, per-source provenance, partial-key protection and alias-safe adapters (`identity.test.js`) | Verified-key collision partition/alias migration needs confirmed mapping semantics SA07; numbers-missing/cross-agency paths need a verified source contract; preserve personal keys |
 | F2 | P1 long-term / contract verified | v5.80 typed subjects, full times; #92 nested evidence/key/date regressions | Apply contract when adapters evolve; verify real keys in A6; no inspection adapter now |
-| F3 | P1 long-term / partial | [#96](https://github.com/kpbunnow/permit-review-dashboard/pull/96) v5.85 schema/null/dependency/bounds declarations, explicit source-as-of; #100 v5.89 history schema refusal/retry and page/server invariant; #101 accurate Site Plan population/window metadata | Enforce required dependency closure and failed-dependency coverage (declarations alone do not do this); optional enrichment stays optional; watermarks A6/SA11/SA15 |
+| F3 | P1 long-term / software verified for current loader | #96 source contracts; #100 history schema recovery; #101 accurate scope; [#103](https://github.com/kpbunnow/permit-review-dashboard/pull/103) v5.91 transitive required dependencies, unknown/cycle isolation, shared in-flight requests, failed/unsupported decision coverage (`dependencies.test.js`, browser) | Current production sources have no required dependencies; future adapters must declare/test theirs. Verified watermarks/access: A6/SA11/SA15 |
 | F4 | P1 long-term / software verified for current rule | v5.85 explicit sourceContext and as-of/coverage; #99 v5.88 disputes prevent issuance and LM readiness; compatible whole-key evidence retained | C1/SA09 rule acceptance; later policies only on request |
-| F5 | P1 long-term / partial | v5.84 fixed source authority; #99 v5.88 owned identity tuples in production/shared fact merges, replay/alias/partial-refresh coverage; existing R7 migration and storage conflict protection | Version normalized observation contracts; preserve notes/history across upgrades/rollback; retain provenance for decision evidence beyond common record fields; F3 |
+| F5 | P1 long-term / partial | #99 owned evidence/replay/alias preservation; [#104](https://github.com/kpbunnow/permit-review-dashboard/pull/104) v5.92 observation contract/envelope migrations, canonical baselines, actual field-source revisions/provenance, unsupported/rollback retention and alias-safe personal notes (`observation-contracts.test.js`) | Verified-key partition/cross-agency mapping remains conditional F1/SA07; new persisted identity/signature/schema contracts require an explicit migration and compatibility fixture |
 | F6 | P1 long-term / software verified for tested profiles | [#97](https://github.com/kpbunnow/permit-review-dashboard/pull/97) v5.86 normal-path profile; [#101](https://github.com/kpbunnow/permit-review-dashboard/pull/101) v5.90 per-view selector membership, cached full-universe selection and same-track isolation (unit/browser) | Required source dependency behavior is F3; keep profile test-only; no product record view until later scope/acceptance |
-| F7 | P1 long-term / partial | [#98](https://github.com/kpbunnow/permit-review-dashboard/pull/98) v5.87 task/status caps and completeness; #100 v5.89 honest complete-period/open counts and matching SQL ranking population | Caps allow 1.5m rows, but committed stress fixture exercises 90k; establish total payload/memory budget and worst-case proof before promotion; confirm real volumes in DBA/A6; D2 |
+| F7 | P1 long-term / software verified for bounded history | #98/#100 bounded-period semantics; [#105](https://github.com/kpbunnow/permit-review-dashboard/pull/105) v5.93 100k rows / 32 MiB / 8,192-unit values, SQL/serializer/cache/browser guards, native maximum-shape and Python-memory audits; [measurements](PERFORMANCE.md#current-review-history-load-budgets-v593-f7) | City-PC/Windows working sets, real volumes/useful scope and busy-time SQL remain A6/SA10/SA14/SA15; no cap increase or trial promotion from CI |
 | F8 | P1 long-term / evidence maintained | Updated capability matrix, extension recipe and dated review with linked PR/CI evidence | Keep F1–F7 scope and external evidence separate; F readiness gate remains open |
 | A1 | P0 preservation / software verified | #73 v5.65 serializer-wrapper/empty fallback regressions | Ordinary source loads/rollback: A6 |
 | A2 | P0 preservation / software verified | #74 blank-active Historic; #88 R4 inactive companion | Historic parity: SA05 |
@@ -120,56 +122,66 @@ remaining development. External acceptance is tracked through A6/SA01–SA16.
 | A5 | P0 preservation / software verified | #76 database-first policy; #87/#92 R8 contracts | Real-PC rollback and permissions: SA02/SA03/SA15 |
 | A6 | P0 rollout gate / external acceptance pending | Itemized STAFF_ACCEPTANCE_V5_75 and result template | Maintainer confirms pending; dated two-account, Accela, multi-day and DBA evidence required |
 | B1 | P1 / software verified for current registry | #77 fixed endpoints/caches; #87 drift invariants; #92 identity/per-row validation | Richer versioned source contract is F3; access is A6 |
-| B2 | P1 / software verified for current behavior | #79 lazy loading; #87 R7 keys; #88 independent rendering; #99 alias-safe repeated task collections | Workflow key semantics SA07; future required dependency loading F3 |
+| B2 | P1 / software verified for current behavior | #79 lazy loading; #87 R7 keys; #88 independent rendering; #99 alias-safe collections; #103 shared required-dependency requests; #104 partial-key observation protection | Real workflow key semantics SA07; any future source declares its own dependencies |
 | C1 | P1 / implemented trial | #80 queue; #89/#91 current-evidence verdict; #99 disputed identity cannot be ready | SA09 required-review, NEW-fee, holds and next-owner policy; no operational promotion |
 | C2 | P1 / implemented trial | #81 Other reviews; #88 R2/R3 | Exact trade task/status/assignment coverage: SA08; shared with C3 |
 | C3 | P1 / implemented trial | #81 Other reviews; #88 R2/R3 | Agency department/task coverage and parallel owners: SA08; shared with C2 |
-| D1 | P1 / implemented trial | #83 metrics; #86/#93 transitions; #98 caps; #100 schema recovery and bounded coverage corrections | Agree definitions/start origin/event key and ten real histories SA10; cap/performance proof F7 |
+| D1 | P1 / implemented trial | #83 metrics; #86/#93 transitions; #98/#100 scope corrections; #105 total payload rejection/last-good recovery and maximum proof | Agree definitions/start origin/event key and ten real histories SA10; real volumes/scope and Windows memory SA14/SA15 |
 | D2 | P1 / partial | #82 timings; #90 R9 corrected benchmark | Busy-time city-PC timings, agreed machine and large-list cost plan: SA14/F7 |
 | E1 | Later / deferred | Inspection-shaped synthetic subjects only | Explicit future request, source/access/rules discovery and F gate |
 | E2 | Later / deferred | No enforcement feature enabled | Explicit future request, authorized audience/query boundary and F gate |
-| R1 | P0 / software verified | #89/#91 evidence invalidation and source-only verdict; #99 identity-conflict readiness browser case | Preserve expiry/failure/file/schema/identity regressions; C1/A6 operational policy |
-| R2 | P0 / software verified | #88 v5.78 task-only rendered/filter browser case | Preserve independent empty/error/last-good behavior |
+| R1 | P0 / software verified | #89/#91 source/time verdict; #99 identity conflict; #103 invalid-time/required-source metadata expiry/failure; #104 My work handoffs/next action use the qualified verdict, including issuance-only permits (unit/browser) | Preserve clock/metadata/file/schema/fee/identity regressions; C1/SA09 business-rule acceptance remains pending |
+| R2 | P0 / software verified | #88 task-only rendered/filter cases; #103 failed-dependency isolation; #104 saved empty Other reviews boot with all unrelated sources failed (unit/browser), existing outage/last-good/recovery retained | Real task/status/assignment coverage and account access SA02/SA08 |
 | R3 | P0 / software verified | #88 v5.78 open-task selectors and workload/filter tests | Staff completion/status mapping: SA08 |
 | R4 | P0 / software verified | #88 v5.78 inactive Historic context regressions | Real Historic comparison: SA05 |
 | R5 | P0 / software verified | #86 v5.76 parse failure, stale copy, refresh/retry browser tests | Real history access/recovery: SA02/SA10 |
-| R6 | P0 / partial | #86/#93 transitions; #98 bounds; #100 matching SQL population, no inverted/unknown complete period and scoped open counts | Staff definitions/event identity and actual examples D1/SA10; maximum payload proof F7 |
-| R7 | P0 / software verified | #87 v5.77 one/two/one identity and unambiguous migration tests | Real key semantics: SA07; missing keys stay unverified |
+| R6 | P0 / partial | #86/#93 transitions; #98/#100 matching population and honest bounded periods; #105 maximum row/byte proof and whole-answer rejection | Staff definitions/event identity and actual examples D1/SA10; no further software claim from synthetic histories |
+| R7 | P0 / software verified | #87 stable one/two/one keys; #104 verified/partial key distinctions, unambiguous observation aliases and first-seen preservation, ambiguous/missing keys suppress inferred changes; notes keep physical keys | Real TID4/TID5 and record alias mapping semantics SA07; ambiguous personal keys stay unresolved |
 | R8 | P0 / software verified | #87 v5.77; #92 v5.82 both root identity fields and child namespace checks | Preserve schema/NULL/empty/fallback invariants; versioned declarations: F3 |
 | R9 | P1 / software verified | #90 v5.80 exactly 20 completed passes; repeat run in December 8 review | Busy-time database performance remains D2/A6 |
 | R10 | P0 / software verified | #87 v5.77 full assignment times, ties and Also active | Verified staff/instance mapping: SA04 |
 
 PR numbers above refer to this repository. Detailed linked evidence is in the
-[follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md), prior reviews and CHANGELOG.
+[action review](CODE_REVIEW_2026-12-08_ACTIONS.md), historical reviews and CHANGELOG.
+
+## Delivery of requested next actions 1–4
+
+This is a delivery/evidence map; the register above owns each item's status.
+
+| Requested action | Delivered evidence | Acceptance boundary |
+|---|---|---|
+| 1: immediate correctness, R1/R2/R7 | #103/#104: readiness timestamp/dependency/handoff fixes, independent saved empty queue, verified stable observations, alias-safe notes and canonical concurrency comparisons | R1/R2/R7 automated gates retained; SA07/SA08/SA09 pending |
+| 2: F3 required dependencies | #103: transitive load plan, graph validation, shared in-flight work, optional enrichment and failure coverage | Test-only graph; existing production section query counts unchanged |
+| 3: F5 observations | #104: history envelope v2 / observation contract v1, known-upgrade baseline, actual source revisions/provenance, unsupported preservation and legacy-writer rollback fixture | Personal notes/backups stay v1; mapping semantics remain SA07 |
+| 4: F7 total budget | #105: actual 100k-row/32 MiB shapes, whole-answer rejection and cache/browser recovery; CI maximum memory/load audits | Real scope/volumes/Windows process memory remain external |
 
 ## Next actions
 
-1. **P0 correctness:** retain the R regressions and new alias/key, per-view and
-   capped-history cases. Fix any new reproduced defect before expanding scope.
-2. **P1 F3 required dependencies (next independent foundation task):** resolve
-   each requested source's transitive required dependencies with cycle/unknown-ID
-   validation. Reuse in-flight requests, keep optional enrichment optional and
-   expose failed/unsupported required-source coverage to dependent decisions.
-   Prove missing, failed, shared and cyclic dependencies with test-only sources;
-   existing section loading/query counts must remain unchanged.
-3. **P1 F5 contract-aware observations:** define normalized observation versions
-   and explicit upgrade/rollback behavior before changing persisted identities.
-   Test old/current/unsupported formats, alias ambiguity, local notes/backups
-   and observed changes without relabeling an unchanged task as new/gone.
-   Expand decision-fact provenance with F3 source context.
-4. **P1 F7 payload budget:** exercise the actual worst-case row/byte bound,
-   not just 15k tasks with six events each. Specify safe total rows/bytes/memory,
-   bounded completeness and visible exclusions before changing caps. Benchmark
-   synthetic data only; ordinary list search/counts/print remain full scope.
-5. **External, in parallel:** coordinator runs SA01–SA16 with two accounts,
-   staff and DBA. Confirm real key semantics, fee/hold rules, history definitions,
-   source freshness/encryption, cap volumes and city-PC timings. Record dated
-   sanitized Pass/Fail/Blocked results; no source rollout expansion from CI.
+1. **P0 preservation:** fix any newly reproduced regression first. Retain all
+   R1–R10, dependency, observation/rollback, alias, per-view and maximum-history
+   tests. A new source or persisted contract must add its own failure/migration
+   coverage; a green current-source test does not certify a new source.
+2. **P0 external acceptance, A6:** coordinator runs [SA01–SA16](STAFF_ACCEPTANCE_V5_75.md)
+   with two staff accounts and DBA/IT. Start with SA02 access, SA07 key/alias
+   semantics, SA09 fee/hold/prerequisite rules, SA10 history definitions and
+   SA15 freshness/encryption. Record dated sanitized Pass/Fail/Blocked findings.
+   **Done:** evidence and owners are recorded; trials stay trials until their
+   required checks pass. CI does not close this gate.
+3. **P1 F1/F5 mapping decision, dependent on SA07:** document verified agency,
+   internal-key, number-alias and collision semantics before implementing
+   verified-key partitioning or cross-agency joins. Keep disputed keys qualified
+   and personal-note keys intact. **Done:** approved mapping examples and a safe
+   migration specification exist; future feature scope is still deferred.
+4. **P1 F7/D2 pilot, dependent on SA10/SA14/SA15:** collect quiet/busy city-PC
+   timings, Windows Python/PowerShell/browser working sets and actual history
+   volumes against the documented budget. If normal history exceeds the cap,
+   agree a narrower useful scope or a separate bounded-detail contract before
+   changing code. **Done:** machine, completed sample count, useful coverage and
+   limitations recorded; ordinary lists/search/counts/print retain full scope.
 
-F1 key-first/cross-agency extensions remain conditional on a verified future
-source contract. F6 product views and all deferred lifecycle queries/screens
-remain outside current scope. A developer owns code/tests; the maintainer owns
-priorities; staff and DBA/IT own the respective acceptance evidence.
+F1–F8 remains the highest long-term priority. Deferred lifecycle queries/screens
+and messaging stay outside current scope. A developer owns code/tests, the
+maintainer owns priorities, and staff/DBA/IT own their acceptance evidence.
 
 ## Correctness objectives and regression criteria (R1–R10)
 
