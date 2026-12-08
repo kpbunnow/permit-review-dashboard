@@ -139,6 +139,8 @@ chosen fallback budget; duplicate requests do not launch duplicate queries.
 
 ### A6 — Complete migration and access acceptance
 
+**Status:** external. The checklist for 5.65-5.74 is in [release acceptance](RELEASE_ACCEPTANCE.md#live-sources-and-new-views-565-574-roadmap-a6); results pending from staff, the maintainer and the DBA/IT.
+
 **Objective:** demonstrate correctness and access on ordinary city workstations.
 
 **Instructions:** the maintainer and staff compare record/task IDs, assignments,
@@ -213,6 +215,8 @@ or messaging system as part of these queues.
 
 ### D1 — Agree history definitions, then implement metrics
 
+**Status:** blocked on staff definitions (decision statuses, resubmission cycles, reopened reviews, applicant waiting time, reviewer attribution); no code until they are agreed.
+
 Define actual decision statuses, resubmission cycles, reopened reviews,
 applicant waiting time and reviewer attribution before writing aggregates.
 The first event after intake is not necessarily a decision; repeated
@@ -224,6 +228,8 @@ Use the existing city-business-day calculation with explicit interval endpoints.
 match a hand-checked calculation; definitions and exclusions are visible.
 
 ### D2 — Measure performance and refine the display
+
+**Status:** instrumentation and benchmark in 5.74 (`X-Dashboard-Fetch-Ms`, page `PERF`, support-details timing lines, `tools/performance_audit.cjs` at 1k/5k/10k); first results in [PERFORMANCE](PERFORMANCE.md): 1,000 records within both budgets, render is the bottleneck at scale (scoped limitation recorded). Source SQL timings need a city PC (A6).
 
 Capture SQL duration, row count, payload size, serialization, parsing, rendering
 and filtering separately, without report contents or staff identifiers.

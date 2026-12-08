@@ -424,3 +424,14 @@ test("a report not asked for yet is idle, not a failure (roadmap B2)", () => {
   // Once asked for, a failure is a failure again.
   assert.equal(D.freshnessState(Object.assign({}, meta, {requested: true}), new Date()), "unavailable");
 });
+
+test("timing lines carry durations and counts only (roadmap D2)", () => {
+  const D = load();
+  D.perfSource("main", {serverMs: 1200, waitMs: 1500.4, parseMs: 80.2, bytes: 2048 * 1024, rows: 800});
+  for (let i = 1; i <= 20; i++) D.perfFilter(i);
+  assert.equal(D.perfP95([5, 1, 3, 2, 4]), 5);
+  assert.equal(D.perfP95([]), null);
+  const lines = Array.from(D.perfSummaryLines());
+  assert.equal(lines[0], "Timing Active workflow: server 1200 ms, waited 1500 ms, parse 80 ms, 2048 KB, 800 rows");
+  assert.match(lines[lines.length - 1], /filter p95 19 ms over 20 passes/);
+});

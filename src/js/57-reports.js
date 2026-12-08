@@ -1,3 +1,29 @@
+// ---------------------------------------------------------------------------
+// Timing (roadmap D2): durations, sizes and counts only - never report
+// contents, record numbers or names - so support details can show where a
+// slow load spends its time. PERF.filters keeps the last 50 filter passes.
+var PERF = { sources: {}, renderMs: null, filters: [] };
+function perfNow(){ return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now(); }
+function perfSource(id, facts){ PERF.sources[id] = facts; }
+function perfFilter(ms){ PERF.filters.push(ms); if (PERF.filters.length > 50) PERF.filters.shift(); }
+function perfP95(list){
+  if (!list.length) return null;
+  var sorted = list.slice().sort(function(a, b){ return a - b; });
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)];
+}
+// The support-details lines, one per measured source plus render and filter.
+function perfSummaryLines(){
+  var ms = function(v){ return v === null || v === undefined ? "n/a" : Math.round(v) + " ms"; };
+  var lines = Object.keys(PERF.sources).map(function(id){
+    var s = PERF.sources[id];
+    return "Timing " + ((REPORT_SOURCES[id] || {}).label || id) + ": server " + ms(s.serverMs) + ", waited " + ms(s.waitMs) +
+      ", parse " + ms(s.parseMs) + ", " + Math.round(s.bytes / 1024) + " KB, " + s.rows + " rows";
+  });
+  lines.push("Timing page: last render " + ms(PERF.renderMs) + ", filter p95 " + ms(perfP95(PERF.filters)) +
+    " over " + PERF.filters.length + " passes");
+  return lines;
+}
+
 // Independent report providers. Snapshots are committed only for the current
 // load generation. Combining providers always starts from clean main records,
 // so supplemental fields can never mutate a cached main snapshot.
@@ -68,8 +94,10 @@ function fetchReportText(provider){
       if (!response.ok) throw new Error("HTTP " + response.status + "\n\n" + text);
       var stamp = response.headers.get("X-Dashboard-Fetched-At");
       var at = stamp ? new Date(stamp) : null;
+      var serverMs = parseInt(response.headers.get("X-Dashboard-Fetch-Ms") || "", 10);
       return {text: text, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
-              freshness: response.headers.get("X-Dashboard-Freshness") || ""};
+              freshness: response.headers.get("X-Dashboard-Freshness") || "",
+              serverMs: isNaN(serverMs) ? null : serverMs};
     }); }).catch(function(err){
       if (err.name === "AbortError") err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report.");
       if (!err.stage) err.stage = "fetch";
@@ -182,10 +210,15 @@ function loadReports(seq, only){
     // contains (commitFileReports), so the other fetches still land. A bad
     // file used to discard every in-flight fetch and leave them "loading".
     var current = function(){ return provider.fetchSeq === seq; };
-    var got = null;
-    return fetchReportText(provider).then(function(answer){ got = answer; return provider.parse(answer.text, provider.label + " report"); })
+    var got = null, started = perfNow(), parsing = 0;
+    return fetchReportText(provider).then(function(answer){
+        got = answer; parsing = perfNow();
+        return provider.parse(answer.text, provider.label + " report");
+      })
       .then(function(snapshot){
         if (!current()) return;
+        perfSource(id, {serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
+          bytes: got.text.length, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
         provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
         provider.freshness = got.freshness;

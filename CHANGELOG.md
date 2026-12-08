@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.74
+
+- Roadmap D2: the dashboard measures where a load spends its time, without recording any report contents. The server times each real fetch (query or report, PowerShell and serialization) and sends it as `X-Dashboard-Fetch-Ms` (and logs "Fetched N bytes in M ms"); the page records, per report, the wait, parse time, size and row count, plus the last render time and the 95th-percentile filter time. All of it appears as "Timing" lines in the support details, safe to copy into a support request.
+- `tools/performance_audit.cjs` now benchmarks 1,000 / 5,000 / 10,000 synthetic records with the page's own timings and reports each against the proposed budgets; first results and what they show are in `docs/PERFORMANCE.md` (rendering, not parsing, is the cost at scale; 1,000 records are well within budget).
+- Roadmap A6: `docs/RELEASE_ACCEPTANCE.md` has the real-PC checklist for the live sources and new views of 5.65-5.74.
+
 ## 5.73
 
 - Roadmap C2/C3, trial: a new **Other reviews (trial)** view in Building Code Review lists every other open review task on Building and Zoning permits (trade reviews such as Plumbing, Electrical and HVAC, agency reviews such as Fire, Engineering, Traffic and Utilities, and any task with a name nobody listed), from the live task list. Tasks the other views already show (Plan, Zoning, Landmark, Local Historic Review and Permit Issuance) are left out, and so is anything not explicitly active and unfinished.

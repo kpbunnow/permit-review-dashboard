@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.73"
+VERSION = "5.74"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -1002,11 +1002,18 @@ class _SSRSCache:
         self._error = None          # (http_code, message), not an exception
         self._error_ts = 0.0
         self._fetched_at = None     # wall-clock time (time.time()) of _data
+        self._fetch_ms = None       # how long that fetch took (roadmap D2)
 
     def fetched_at_for(self, data):
         """When `data` was fetched (time.time()), if it is this cache's copy."""
         with self._lock:
             return self._fetched_at if data is self._data else None
+
+    def fetch_ms_for(self, data):
+        """How many milliseconds fetching `data` took (query or report run,
+        PowerShell and serialization together), if it is this cache's copy."""
+        with self._lock:
+            return self._fetch_ms if data is self._data else None
 
     def _check_cached(self):
         """Return (data, True) if fresh, raise a fresh error, or return None."""
@@ -1053,6 +1060,7 @@ class _SSRSCache:
             if cached is not None:
                 return cached
 
+            started = time.monotonic()
             try:
                 if self.func is not None:
                     data = self.func()
@@ -1071,7 +1079,9 @@ class _SSRSCache:
                 self._data = data
                 self._ts = time.monotonic()
                 self._fetched_at = time.time()
+                self._fetch_ms = int((time.monotonic() - started) * 1000)
                 self._error = None
+            log.info("Fetched %d bytes in %d ms", len(data or b""), self._fetch_ms)
             return data, False                  # freshly fetched from SSRS
         finally:
             self._fetch_lock.release()
@@ -1285,6 +1295,11 @@ def _provenance_headers(path, body):
     if at is not None:
         headers.append(("X-Dashboard-Fetched-At",
                         time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))))
+    # Roadmap D2: a duration only, never content, so support details can say
+    # whether the source or the page is slow.
+    ms = cache.fetch_ms_for(body) if cache is not None else None
+    if ms is not None:
+        headers.append(("X-Dashboard-Fetch-Ms", str(ms)))
     return headers
 
 

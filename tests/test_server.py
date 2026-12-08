@@ -348,6 +348,25 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(headers["X-Dashboard-Freshness"], "unknown")
         self.assertNotIn("X-Dashboard-Fetched-At", headers)
 
+    def test_proxy_says_how_long_its_fetch_took(self):
+        # Roadmap D2: a duration header from the cache's own fetch, only.
+        data = b"<Report/>"
+        with mock.patch.object(sd._cache, "_data", data), \
+             mock.patch.object(sd._cache, "_fetch_ms", 4321), \
+             mock.patch.object(sd, "fetch_ssrs_xml", return_value=data):
+            _, headers, _ = self._req(sd.PROXY_PATH)
+        self.assertEqual(headers["X-Dashboard-Fetch-Ms"], "4321")
+        with mock.patch.object(sd, "fetch_land_use_xml", return_value=b"<Report/>"):
+            _, headers, _ = self._req(sd.LAND_USE_PROXY_PATH)
+        self.assertNotIn("X-Dashboard-Fetch-Ms", headers)
+
+    def test_a_fresh_fetch_records_its_duration(self):
+        cache = sd._SSRSCache(0, 0, 5, func=lambda: b"<Report/>")
+        data, cached = cache.get()
+        self.assertFalse(cached)
+        self.assertIsInstance(cache.fetch_ms_for(data), int)
+        self.assertIsNone(cache.fetch_ms_for(b"other"))
+
     def test_every_report_endpoint_has_a_freshness_class(self):
         self.assertEqual(set(sd.REPORT_PROVENANCE), set(sd.REPORT_ENDPOINTS))
         for cache_name, freshness in sd.REPORT_PROVENANCE.values():
