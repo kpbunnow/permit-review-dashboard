@@ -101,7 +101,7 @@ async function main() {
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('ISS-2026-0001')+row('ISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
         row('ISS-2026-0003','Balance="40.00"').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
-      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
       assert.match(await p.locator('.src-badge[data-report=issuance]').innerText(),/Updated/);
@@ -112,6 +112,30 @@ async function main() {
       assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
+    });
+
+    await scenario("R1: other views say Ready to issue only with the Issuance evidence, and lose it with the clock", async p=>{
+      await p.clock.install({time:new Date('2026-12-08T14:00:00Z')});
+      const main=(id)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved" />';
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main('BLDRES-2026-0901')+main('BLDRES-2026-0902')+'</Details_Collection>')}));
+      const row=(id,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="2" '+(extra||'FeeNew="0" FeeNewAmount="0"')+' Holds="0" OtherOpenCount="0" />';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
+        row('BLDRES-2026-0901')+row('BLDRES-2026-0902','FeeNew="1" FeeNewAmount="80.00"')+'</Details_Collection></Issuance></Report>';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
+      await p.goto(origin);await p.waitForSelector('.rec[data-record-id="BLDRES-2026-0901"]',{state:'attached'});
+      // Building Code asks for the issuance queue too, so its verdict is the same one.
+      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Ready to issue');
+      const sub=id=>p.locator('.rec[data-record-id="'+id+'"]').getAttribute('data-plan-sub');
+      assert.equal(await sub('BLDRES-2026-0902'),'Needs verification');
+      await p.locator('.rec[data-record-id="BLDRES-2026-0902"] .drawer-btn').click();
+      const drawer=await p.locator('#drawer').innerText();
+      assert.doesNotMatch(drawer,/Ready to issue/);assert.match(drawer,/not invoiced/);
+      await p.keyboard.press('Escape');
+      // Four hours on with nothing reloaded: the claim is withdrawn everywhere.
+      await p.clock.fastForward('04:01:00');
+      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Needs verification');
+      await p.locator('.rec[data-record-id="BLDRES-2026-0901"] .drawer-btn').click();
+      assert.doesNotMatch(await p.locator('#drawer').innerText(),/Ready to issue/);
     });
 
     await scenario("Review history loads only when Metrics opens, once, with definitions and attribution", async p=>{

@@ -12,7 +12,7 @@ function domain(current) {
   D.STATE.today = new Date(2026, 11, 8);
   D.STATE.reports = {issuance: current === false
     ? {ok: true, loading: false, requested: true, at: new Date(), source: 'file'}
-    : {ok: true, loading: false, requested: true, at: new Date(), source: 'server'}};
+    : {ok: true, loading: false, requested: true, at: new Date(), source: 'server', freshness: 'live'}};
   return D;
 }
 function xml(rows) {
@@ -80,4 +80,57 @@ test('the queue adds permits only it lists, and the task list attaches to them',
   assert.equal(p.has_iss, true);
   assert.equal(p.address, '1 EXAMPLE ST');
   assert.throws(() => D.parseIssuanceXml('<Report xmlns="DashboardWorkflowTasks"/>'), /not the dashboard's issuance queue/);
+});
+
+// Roadmap R1 (5.79): readiness is evidence, recomputed whenever the evidence
+// changes, and every view says the same thing about a permit at issuance.
+test('evidence expires with the clock, a failed refresh and unknown freshness', () => {
+  const D = domain();
+  const at = new Date(2026, 11, 8, 8, 0);
+  const meta = {ok: true, loading: false, requested: true, at, source: 'server', freshness: 'live'};
+  assert.equal(D.issuanceEvidence(meta, new Date(2026, 11, 8, 9, 0)).current, true);
+  // Past the age limit (CONFIG.REPORT_OLD_AFTER_MINUTES) with nothing reloaded.
+  const late = new Date(at.getTime() + (D.CONFIG.REPORT_OLD_AFTER_MINUTES || 240) * 60000);
+  assert.deepEqual(Object.assign({}, D.issuanceEvidence(meta, late)), {current: false, state: 'old'});
+  // A refresh in flight keeps the earlier good load's verdict...
+  assert.equal(D.issuanceEvidence(Object.assign({}, meta, {loading: true}), new Date(2026, 11, 8, 9, 0)).current, true);
+  // ...but a refresh that failed (old rows kept) does not.
+  assert.equal(D.issuanceEvidence(Object.assign({}, meta, {ok: false, stale: true}), new Date(2026, 11, 8, 9, 0)).state, 'stale');
+  // Freshness the server did not report, or a daily copy, is not live evidence.
+  assert.equal(D.issuanceEvidence(Object.assign({}, meta, {freshness: undefined}), new Date(2026, 11, 8, 9, 0)).state, 'unverified');
+  assert.equal(D.issuanceEvidence(Object.assign({}, meta, {freshness: 'daily copy'}), new Date(2026, 11, 8, 9, 0)).current, false);
+});
+
+test('unknown freshness needs verification, then recovers on a live load', () => {
+  const D = domain();
+  D.STATE.reports.issuance.freshness = 'unknown';
+  const before = D.issuanceEvidenceKey();
+  assert.equal(task(D, READY).sub, 'Needs verification');
+  D.STATE.reports.issuance.freshness = 'live';
+  assert.notEqual(D.issuanceEvidenceKey(), before);    // a re-render is due
+  assert.equal(task(D, READY).sub, 'Ready to issue');
+});
+
+test('other views only say Ready to issue when the Issuance evidence does', () => {
+  const D = domain();
+  assert.equal(D.issuanceVerdict({ready: false}), null);
+  // At the stage, no issuance row: never "Ready to issue".
+  const bare = D.issuanceVerdict({ready: true});
+  assert.equal(bare.sub, 'Readiness not verified');
+  assert.match(bare.text, /not verified/);
+  // Un-invoiced fees on a $0 balance: Building and Full details agree.
+  const permits = new Map();
+  D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([Object.assign({}, READY, {FeeNew: '1', FeeNewAmount: '40.00'})])));
+  const p = Object.assign(permits.get(READY.RecordID), {ready: true});
+  const v = D.issuanceVerdict(p);
+  assert.equal(v.sub, 'Needs verification');
+  assert.doesNotMatch(v.text, /^Ready to issue/);
+  assert.match(v.text, /not invoiced/);
+  // A clean row is ready, while the evidence holds.
+  const permits2 = new Map();
+  D.mergeIssuanceRows(permits2, D.parseIssuanceXml(xml([READY])));
+  const q = Object.assign(permits2.get(READY.RecordID), {ready: true});
+  assert.equal(D.issuanceVerdict(q).sub, 'Ready to issue');
+  D.STATE.reports.issuance.source = 'file';
+  assert.equal(D.issuanceVerdict(q).sub, 'Needs verification');
 });

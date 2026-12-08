@@ -554,7 +554,11 @@ function startDayRefresh(){
   // "Not refreshed recently" depends on the clock, not on a load, so the
   // badges are re-read every minute and when the window comes back.
   function freshness(){
-    if (_lastGoodData) { renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); renderWorkCenter(); }
+    if (_lastGoodData) {
+      // Evidence can expire with the clock alone (roadmap R1): redraw first.
+      rerenderIfEvidenceChanged();
+      renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); renderWorkCenter();
+    }
   }
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
   setInterval(freshness, 60000);

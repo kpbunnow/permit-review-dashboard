@@ -120,12 +120,67 @@ function mergeIssuanceRows(permits, rows){
 }
 
 // Out-of-date or downloaded evidence never supports an unconditional claim.
-function issuanceDataCurrent(){
-  var meta = (STATE.reports || {}).issuance;
-  return !!meta && freshnessState(meta, new Date()) === "current";
+// Roadmap R1 (5.79): the evidence must be all of: loaded from the server
+// (not a file), its last refresh succeeded, younger than the age limit
+// (CONFIG.REPORT_OLD_AFTER_MINUTES), and from a source class on
+// CONFIG.ISSUANCE.READY_FRESHNESS (live). A refresh in progress keeps the
+// copy on screen current until it lands or fails; a recent fetch from a
+// source whose freshness is unknown does not qualify.
+function issuanceEvidence(meta, now){
+  var state = meta ? freshnessState(meta, now) : "loading";
+  if (state === "refreshing" && meta.ok && meta.at) state = freshnessState(Object.assign({}, meta, {loading: false}), now);
+  if (state !== "current") return {current: false, state: state};
+  if ((CONFIG.ISSUANCE.READY_FRESHNESS || []).indexOf(meta.freshness) < 0) return {current: false, state: "unverified"};
+  return {current: true, state: state};
 }
 
-var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due";
+function issuanceDataCurrent(){
+  return issuanceEvidence((STATE.reports || {}).issuance, new Date()).current;
+}
+
+// What a readiness claim on screen depends on besides the rows: whether the
+// issuance evidence qualifies, and which load it came from. When this changes
+// (a clock advance past the age limit, a refresh that failed or succeeded, a
+// file), every row, card, filter and detail is drawn again (D0-init.js), so
+// no cached "Ready to issue" outlives its evidence.
+function issuanceEvidenceKey(){
+  var meta = (STATE.reports || {}).issuance;
+  // Only whether the evidence qualifies, and which load qualified it: a
+  // change between two unqualified states (unavailable -> loading) cannot
+  // change any verdict, so it must not cost a full redraw.
+  if (!issuanceEvidence(meta, new Date()).current) return "none";
+  return "live|" + meta.at.getTime() + "|" + meta.freshness;
+}
+
+// Draw everything again when the issuance evidence changed since the last
+// render (roadmap R1): normalized tasks, cards and rows are cached per render,
+// so a claim must be recomputed, not just its badge. Returns whether it did.
+function rerenderIfEvidenceChanged(){
+  if (!_lastGoodData || STATE.evidenceKey === issuanceEvidenceKey()) return false;
+  // Called from a report load and the clock timer: a drawing failure here
+  // must not stop that load from finishing (its own render reports it).
+  try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
+  catch (e) { console.error(e); return false; }
+  return true;
+}
+
+// What the other views say about a permit at Permit Issuance (roadmap R1).
+// p.ready only means the issuance STAGE is present (the active workflow
+// names Permit Issuance); readiness is the Issuance view's evidence rule.
+// Every view and Full details use this, so none says "Ready to issue" while
+// the evidence says otherwise. Returns null when the stage is not present.
+function issuanceVerdict(p){
+  if (!p || !p.ready) return null;
+  var t = p.has_iss && p.iss_tasks && p.iss_tasks[0];
+  if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
+  var copy = Object.assign({}, t);
+  var c = issuanceCategory(copy);
+  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue (trial check): " + copy.comments};
+  return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
+}
+
+var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due",
+    SUB_ISS_UNVERIFIED = "Readiness not verified";
 
 // One task -> [category, sub], and the sentence the row shows about it.
 function issuanceCategory(t){

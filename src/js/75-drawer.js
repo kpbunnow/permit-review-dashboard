@@ -116,7 +116,7 @@ function drawerHtml(p, rt){
     ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],
     ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
-    ['Permit Issuance', p.ready ? "Ready to issue" : ""],
+    ['Permit Issuance', p.ready ? issuanceVerdict(p).text : ""],
     ['District or landmark', groups.join(", ")],
     ['Other Historic review', histContextText(p)]
   ].filter(function(f){ return f[1]; });

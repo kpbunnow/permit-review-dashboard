@@ -30,6 +30,7 @@ function renderAll(data){
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
+  STATE.evidenceKey = issuanceEvidenceKey();
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
   STATE.landReadiness = new Map();
@@ -360,11 +361,11 @@ function recordFilterState(p){
   };
 }
 
-// A track's filter category and sub-status. On a ready permit every active
-// track files under "Permit Ready To Issue" with no sub-status (see the
-// comment in recordFilterState).
+// A track's filter category and sub-status. A permit at Permit Issuance files
+// every active track under that card (see the comment in recordFilterState),
+// with the issuance evidence's verdict as the sub-status (roadmap R1, 5.79).
 function readyAwareFilter(p, active, cat, sub){
-  if (p.ready) return { cat: active ? CAT_READY : "", sub: "" };
+  if (p.ready) return { cat: active ? CAT_READY : "", sub: active ? issuanceVerdict(p).sub : "" };
   return { cat: cat || "", sub: sub || "" };
 }
 

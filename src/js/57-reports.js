@@ -142,7 +142,10 @@ function updateReportMetadata(){
   _lastGoodData.historic = _lastGoodData.reports.historic;
   STATE.reports = _lastGoodData.reports;
   STATE.historic = _lastGoodData.historic;
-  updateDataHealth(_lastGoodData); apply(); updateSupportSummary();
+  // A metadata-only change (a refresh that started or failed, roadmap R1)
+  // can end the issuance evidence: then everything is drawn again.
+  if (!rerenderIfEvidenceChanged()) { updateDataHealth(_lastGoodData); apply(); }
+  updateSupportSummary();
 }
 function paintAvailableReports(source, filename){
   // Roadmap R2 (5.78): any source that contributes records is shown on its

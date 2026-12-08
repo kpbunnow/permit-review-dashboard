@@ -117,6 +117,8 @@ completion evidence. Detailed evidence is in [the review](CODE_REVIEW_V5_75.md).
 
 ### R1 — Recompute issuance readiness when evidence changes (high)
 
+**Status:** implemented in 5.79: `issuanceEvidence` (current + live freshness), `issuanceVerdict` shared by Building/Zoning/Sign rows, cards, filters and Full details (stage shown as "At Permit Issuance"), and a full redraw whenever `issuanceEvidenceKey` changes (clock timer, refresh start/failure/success, file). Tests: clock advance, failed refresh, unknown freshness and recovery, un-invoiced fees in other views; browser scenario on the rendered UI with a clock advance.
+
 **Objective:** old, failed, downloaded or unverified-source evidence cannot retain
 an unconditional Ready to issue classification.
 
