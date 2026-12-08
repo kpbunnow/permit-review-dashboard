@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.97
+
+- Simpler permit cards (staff choice "E"). Each card shows one line for the selected view's task: its status as a coloured pill (amber when it is with the applicant, green when done or ready, purple when it is with the City), then the person and their department. The repeated "Assigned to:" and "Status:" words, the task name (the view button already says it) and the status date (the age on the right counts from it) are gone. Historic names its two tasks only on a permit showing both; Site Plan and Other reviews keep their task names, which are the tasks themselves. A task the report cannot confirm an owner for still says "Last action by".
+- "Waiting To Be Assigned" now reads **Not Yet Assigned**. Searching for either wording finds unassigned work.
+- **Full details** now opens inside the card: an "All reviews on this permit" table with every review's status, assignee, department, status date and latest comment, this view's review first and marked. Its **Open in window** button opens the full details window as before (contacts, permit facts, email templates). An open panel stays open through a refresh, and follows a change of view.
+
 ## 5.96
 
 - Fixed: with a large list (1,000 permits or more), the Contact panel was cut off at the bottom of its permit's card, hiding the lower contacts and the email templates. It now shows in full, above the cards below it.

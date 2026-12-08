@@ -137,24 +137,25 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat,
-          variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept });
+          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
+          variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
     }
     // With several open tasks on one track (Historic), mark the one that
     // decides the permit's status, age and queue, so the two read differently.
     var openTasks = (def.tasks || []).length > 1 ? tasksFor(p, track) : [];
     var leadId = openTasks.length > 1 ? (primaryReviewTask(openTasks, track) || {}).id : null;
+    var shown = (def.tasks || []).filter(function(spec){ return !!p[spec.present]; }).length;
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
         reviewer: asg.name, status: raw, dateText: date ? fmtDate(date) : "",
-        comments: clean(p[prefix + "_comments"]), cat: tr[0], dept: asg.dept,
-        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Waiting To Be Assigned" : "Not reported",
+        comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
+        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",
-        variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id });
+        variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id, several: shown > 1 });
     }).join("");
   }).join("");
 }

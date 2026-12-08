@@ -139,8 +139,6 @@
     .section-opt span { width:100%; justify-content:center; text-align:center; white-space:normal;
       font-size:13px; padding:6px 8px; line-height:1.2; }
   }
-  /* Site Plan (Land Use) tasks: each row says its own status date and department. */
-  .track.t-lu .trk-date { display:inline; }
   .kv-dept { color:var(--muted); }
   /* Compact / Comfortable switch in the header. */
   .density {
@@ -685,9 +683,9 @@
   }
   .track:hover { border-color:var(--accent); }
 
-  /* One row per review: type, reviewer, status, status date. The review
-     type reads as the row's heading but sits inline, so a permit takes a
-     single line instead of two. */
+  /* One quiet line per task (5.97): status pill, then person and
+     department; the task name leads only where a view holds several tasks
+     (.has-h). */
   .trk-h {
     font-weight:700; font-size:var(--fs-track); color:var(--ink);
     flex:0 0 auto; margin-right:2px;
@@ -700,15 +698,30 @@
   .trk-r {
     display:grid;
     grid-template-columns:
+      var(--trk-c2, max-content)
+      var(--trk-c3, max-content)
+      auto;
+    align-items:center; column-gap:18px; row-gap:4px;
+    font-size:var(--fs-track); color:var(--body);
+  }
+  .trk-r.has-h {
+    grid-template-columns:
       var(--trk-c1, max-content)
       var(--trk-c2, max-content)
       var(--trk-c3, max-content)
-      auto
-      max-content;   /* comment marker, secondary tracks only */
-    align-items:baseline; column-gap:18px; row-gap:4px;
-    font-size:var(--fs-track); color:var(--body);
+      auto;
   }
   .trk-r > * { min-width:0; overflow-wrap:break-word; }
+  .trk-name { color:var(--ink); }
+  /* A status as a pill, toned by whose move it is (statusPillHtml). */
+  .st-pill {
+    display:inline-block; font-size:.88em; font-weight:700; line-height:1.35;
+    padding:2px 10px; border-radius:100px; border:1px solid transparent; white-space:nowrap;
+  }
+  .st-pill.st-city { background:var(--accent-bg); color:var(--accent-text); }
+  .st-pill.st-warn { background:var(--warn-chip-bg); color:var(--warn-chip-ink); }
+  .st-pill.st-ok   { background:var(--success-bg); color:var(--success); }
+  @media (forced-colors:active) { .st-pill { border-color:CanvasText; } }
   .kv-none { color:var(--muted); font-style:italic; }
   .kv { display:inline; }
   .kv b { color:var(--muted); font-weight:500; }
@@ -822,9 +835,6 @@
   .track.bday-dog .trk-h::after  { content:" \1F43E"; }
 
 
-  /* On the review being viewed the status date is redundant - the record
-     header carries it. (Full details shows every review's status date.) */
-  .track .trk-date { display:none; }
 
   /* Contact bubble */
   .cbubble { position:relative; }
@@ -1088,9 +1098,30 @@
   .dr-comments p { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .dr-comments { margin-top:8px; }
   .cpanel.dr-contacts { position:static; min-width:0; max-width:none; box-shadow:none; padding:12px; }
-  .drawer-btn { font:inherit; font-size:12px; font-weight:600; color:var(--accent); background:var(--panel);
+  .drawer-btn, .details-btn { font:inherit; font-size:12px; font-weight:600; color:var(--accent); background:var(--panel);
     border:1px solid var(--line); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
-  .drawer-btn:hover, .drawer-btn[aria-expanded="true"] { border-color:var(--accent); }
+  .drawer-btn:hover, .drawer-btn[aria-expanded="true"], .details-btn:hover { border-color:var(--accent); }
+  .details-btn[aria-expanded="true"] { background:var(--accent); border-color:var(--accent); color:var(--panel); }
+  /* Full details, inline under the card (5.97): every review on the permit. */
+  .rec-details { border-top:1px solid var(--line); padding:12px var(--row-pad-x) 14px; background:var(--track-bg);
+    border-radius:0 0 var(--radius-sm) var(--radius-sm); }
+  .rd-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+  .rd-title { margin:0; font-size:14px; color:var(--ink); }
+  .rd-note { margin:4px 0 10px; font-size:12.5px; color:var(--muted); }
+  .rd-wrap { overflow-x:auto; }
+  .rd-table { width:100%; border-collapse:collapse; font-size:var(--fs-track); color:var(--body); }
+  .rd-table th, .rd-table td { text-align:left; vertical-align:top; padding:7px 10px; border-bottom:1px solid var(--line); }
+  .rd-table thead th { font-size:12px; font-weight:600; color:var(--muted); padding-top:2px; }
+  .rd-table tbody th { font-weight:700; color:var(--ink); }
+  .rd-table tr.rd-this > * { background:var(--accent-bg); }
+  .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
+  .rd-tag { font-size:11px; font-weight:700; color:var(--accent-text); white-space:nowrap; }
+  .rd-cmt { white-space:pre-wrap; overflow-wrap:anywhere; max-width:48ch; }
+  @container permit-list (max-width:760px) {
+    .rd-table thead { display:none; }
+    .rd-table tr { display:block; padding:6px 0; border-bottom:1px solid var(--line); }
+    .rd-table th, .rd-table td { display:block; border:0; padding:2px 10px; }
+  }
   .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
   .age, .card-n, .rec-date, .src-t { font-variant-numeric:tabular-nums; }
   .hdr-icon { display:block; width:16px; height:16px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
@@ -1162,12 +1193,12 @@
     .filterbar { position:static; max-height:none; overflow:visible; }
   }
   @media (pointer:coarse), (max-width:640px) {
-    .hdr-btn, .theme-toggle, .density span, .cbtn, .drawer-btn, .age, .balance,
+    .hdr-btn, .theme-toggle, .density span, .cbtn, .drawer-btn, .details-btn, .age, .balance,
     .fchip, .fb-link, .fb-btn, .fb-clear, .src-act, .tmpl-toggle, button.cp, .pid-copy, .dr-btn, .seg-opt span,
     .empty-state button, #supportDetails button, #loadFailure button {
       min-height:36px;
     }
-    .cbtn, .drawer-btn, .age, .balance, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
+    .cbtn, .drawer-btn, .details-btn, .age, .balance, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
     .seg-opt span { justify-content:center; }
     .pid, .addr { padding-block:6px; }
     .rec-left { row-gap:0; }
@@ -1195,7 +1226,7 @@
   @media print {
     header { background:#fff !important; color:#000 !important; border-bottom:2px solid #000; }
     .card,.rec { break-inside:avoid; box-shadow:none; }
-    .skip-link, .hdr-actions, .filterbar, .searchrow, .drawer, .drawer-backdrop, .drawer-btn { display:none; }
+    .skip-link, .hdr-actions, .filterbar, .searchrow, .drawer, .drawer-backdrop, .drawer-btn, .details-btn { display:none; }
     body { background:#fff !important; color:#000 !important; }
     /* Keep printed copies plain — a printout may go in a file or to an
        applicant, so the easter egg stays on screen only. */

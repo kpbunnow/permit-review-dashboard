@@ -22,6 +22,72 @@
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null};
 
+// ----------------------------------------------------------------------------
+// Full details in the card (5.97). Staff chose to see only the selected
+// view's task on each card, with every other review one click away inside the
+// card: "Full details" now opens an "All reviews on this permit" table under
+// the card, and its "Open in window" button opens the full window above
+// (contacts, facts, templates), which staff asked to keep. Built only when
+// opened; remembered by permit number so a refresh brings it back open.
+var _inlineDetails = {};
+
+// Every review task on permit p, this view's first, one row each. Pure:
+// reads only p, STATE.today (through tasksFor) and config.
+function inlineDetailsHtml(p, rt){
+  var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
+  var tasks = [];
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    var def = REVIEW_TRACKS[track];
+    if (def.suppress && def.suppress(p)) return;
+    tasksFor(p, track).forEach(function(t){ tasks.push(t); });
+  });
+  var ours = tasks.filter(function(t){ return t.track === view.track; });
+  tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
+  var rows = tasks.map(function(t){
+    var mine = t.track === view.track;
+    var person = t.assignment === "unknown"
+      ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
+      : (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>');
+    return '<tr' + (mine ? ' class="rd-this"' : '') + '>' +
+      '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
+      '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) + '</td>' +
+      '<td>' + person + '</td>' +
+      '<td>' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td>' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
+    '</tr>';
+  }).join("");
+  return '<div class="rd-head"><h3 class="rd-title">All reviews on this permit</h3>' +
+      '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
+        ' aria-label="Open full details window for ' + esc(p.record_id) + '">Open in window</button></div>' +
+    (rows
+      ? '<p class="rd-note">This view’s review is marked. The window adds contacts, permit facts and email templates.</p>' +
+        '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
+        '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
+        '<th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<p class="rd-note">No open review tasks.</p>');
+}
+
+function toggleInlineDetails(rec, btn){
+  var id = rec.getAttribute("data-record-id");
+  var panel = rec.querySelector(".rec-details");
+  var open = btn.getAttribute("aria-expanded") !== "true";
+  var p = STATE.byId && STATE.byId.get(id);
+  if (open && !p) return;
+  if (open) { _inlineDetails[id] = true; panel.innerHTML = inlineDetailsHtml(p, reviewType()); }
+  else { delete _inlineDetails[id]; panel.innerHTML = ""; }
+  panel.classList.toggle("hidden", !open);
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+// Switching views changes which review is "this view": redraw open panels.
+function refreshInlineDetails(rt){
+  document.querySelectorAll(".rec .rec-details:not(.hidden)").forEach(function(panel){
+    var p = STATE.byId && STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
+    if (p) panel.innerHTML = inlineDetailsHtml(p, rt);
+  });
+}
+
 // One task, as a card of plain facts. Text is escaped here, once.
 function drawerTaskHtml(task){
   var th = thresholdsFor(task.cat, task.sub, task.track);
@@ -57,7 +123,7 @@ function drawerPersonHtml(task){
       '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
   }
   var label = task.assignment === "known" ? "Assigned to" : "Reviewer";
-  return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+  return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Not Yet Assigned</span>') +
     (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
     (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
     drawerOthersHtml(task) + drawerLastActionHtml(task);
@@ -68,7 +134,7 @@ function drawerPersonHtml(task){
 function drawerOthersHtml(task){
   if (!task.others || !task.others.length) return "";
   return '<dt>Also active</dt><dd>' + task.others.map(function(o){
-    return (o.name ? esc(o.name) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+    return (o.name ? esc(o.name) : '<span class="dr-muted">Not Yet Assigned</span>') +
       (o.date ? ' <span class="dr-muted">since ' + esc(fmtDate(o.date)) + '</span>' : '');
   }).join('; ') + '</dd>';
 }
@@ -217,6 +283,7 @@ function closeDrawer(){
   var target = _drawer.returnTo;
   if ((!target || !target.isConnected) && _drawer.workReturn) target = document.querySelector('#workBody [data-work-record="' + cssEscape(id) + '"] [data-work-act="details"]');
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .drawer-btn');
+  if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
   if (!target || target.getClientRects().length === 0) target = document.getElementById("q");
   _drawer.returnTo = null;
   target.focus({preventScroll:!!_drawer.workReturn});
@@ -269,6 +336,8 @@ function wireDrawer(){
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
   document.getElementById("list").addEventListener("click", function(ev){
+    var det = ev.target.closest(".details-btn");
+    if (det) { toggleInlineDetails(det.closest(".rec"), det); return; }
     var btn = ev.target.closest(".drawer-btn");
     if (!btn) return;
     var id = btn.closest(".rec").getAttribute("data-record-id");
