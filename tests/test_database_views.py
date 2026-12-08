@@ -189,6 +189,52 @@ class IssuanceQueryTests(unittest.TestCase):
         self.assertGreater(ms, sd._database_view_caches["issuance"].wait_timeout * 1000)
 
 
+class HistoryQueryTests(unittest.TestCase):
+    """Roadmap D1: review history for the Metrics panel (report_scripts.HISTORY_SQL)."""
+    SQL = report_scripts.HISTORY_SQL
+
+    def config(self):
+        with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_it_reads_live_data_and_only_creates_its_own_temporary_table(self):
+        self.assertTrue(self.SQL.strip().endswith("EXEC (@q) AT ERDBPROD;"))
+        upper = self.SQL.upper()
+        for word in ("INSERT ", "UPDATE ", "DELETE ", "MERGE ", "ALTER ", "TRUNCATE ", "GRANT "):
+            self.assertNotIn(word, upper, word)
+        self.assertEqual(re.findall(r"\bINTO\s+(\S+)", self.SQL), ["#hp"])
+        self.assertEqual(re.findall(r"\bDROP TABLE\s+(#\w+)", self.SQL), ["#hp"])
+        self.assertTrue(all(ord(c) < 128 for c in self.SQL))
+
+    def test_it_returns_every_column_the_page_reads(self):
+        final = self.SQL.split("SELECT A.B1_ALT_ID AS RecordID")[1]
+        aliases = set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M)) | {"RecordID"}
+        for column in sd.DATABASE_VIEWS["history"]["required"]:
+            self.assertIn(column, aliases)
+        with open(os.path.join(ROOT, "src", "js", "91-history.js"), encoding="utf-8") as fh:
+            used = set(re.findall(r"\br\.(\w+)", fh.read())) | {"RecordID", "Task", "Status"}
+        self.assertEqual(used - aliases - {"ActionBy"}, set())
+        self.assertIn("ActionBy", final)
+
+    def test_task_names_and_window_match_the_page(self):
+        config = self.config()
+        for track in ("plan", "zon"):
+            names = re.search(track + r':\s*\[([^\]]*)\]', config).group(1)
+            for name in re.findall(r'"([^"]+)"', names):
+                self.assertEqual(self.SQL.count("''%s''" % name), 2, name)
+        days = int(re.search(r"WINDOW_DAYS:\s*(\d+)", config).group(1))
+        self.assertIn("DATEADD(day, -%d," % days, self.SQL)
+
+    def test_the_page_asks_for_a_registered_view_and_waits_longer(self):
+        config = self.config()
+        url = re.search(r'HISTORY_PROXY_URL:\s*"([^"]+)"', config).group(1)
+        self.assertEqual(sd.DATABASE_VIEW_PATHS.get(url), "history")
+        ns = re.search(r'HISTORY: \{\s*NAMESPACE:\s*"([^"]+)"', config).group(1)
+        self.assertEqual(ns, sd._SQL_REPORTS["history"]["ns"])
+        ms = int(re.search(r"HISTORY_REPORT_TIMEOUT_MS:\s*(\d+)", config).group(1))
+        self.assertGreater(ms, sd._database_view_caches["history"].wait_timeout * 1000)
+
+
 if __name__ == "__main__":
     unittest.main()
 

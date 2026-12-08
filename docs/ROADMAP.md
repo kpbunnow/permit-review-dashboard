@@ -215,7 +215,7 @@ or messaging system as part of these queues.
 
 ### D1 — Agree history definitions, then implement metrics
 
-**Status:** blocked on staff definitions (decision statuses, resubmission cycles, reopened reviews, applicant waiting time, reviewer attribution); no code until they are agreed.
+**Status:** implemented as a trial in 5.75 on the definitions proposed in December 2026 (decision = change to Approved, Approved with Conditions, Additional Info Required or Denied; resubmission cycle = Additional Info Required then the next new submission; applicant wait = business days between them; attribution = who made the decision). `HISTORY_SQL` / `/db/history.xml`, `91-history.js`, ten hand-checked records in `tests/js/history.test.js`; definitions printed in the panel. Still to confirm: the definitions with staff, and on a city PC the history column names and resubmission status names (A6).
 
 Define actual decision statuses, resubmission cycles, reopened reviews,
 applicant waiting time and reviewer attribution before writing aggregates.
