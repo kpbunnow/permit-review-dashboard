@@ -147,9 +147,8 @@ function addContact(bucket, name, phone, email){
 function mergeRow(p, row){
   // Accela internal ID parts, if this report supplies them under any of
   // the accepted column names. Harmless no-op when absent.
-  takeFirst(p, "accela_id1", firstCell(row, CONFIG.ACCELA.ID1_FIELDS));
-  takeFirst(p, "accela_id2", firstCell(row, CONFIG.ACCELA.ID2_FIELDS));
-  takeFirst(p, "accela_id3", firstCell(row, CONFIG.ACCELA.ID3_FIELDS));
+  offerRecordIdentity(p, [firstCell(row, CONFIG.ACCELA.ID1_FIELDS),
+    firstCell(row, CONFIG.ACCELA.ID2_FIELDS), firstCell(row, CONFIG.ACCELA.ID3_FIELDS)], "main");
 
   takeFirst(p, "address", fmtAddress(cellVal(row, "ADDR_LINE")));
 

@@ -90,6 +90,7 @@ test('authority is the fixed source order, not arrival order; replay and partial
   const summary = (D, data) => { const p = data.permits.get('BLD-2026-0106');
     return JSON.stringify({ids: [p.accela_id1, p.accela_id2, p.accela_id3], prov: p.provenance, conflicts: p.identity_conflicts}); };
   const a = build(['main', 'issuance']), b = build(['issuance', 'main']);
+  const snapshotBefore = JSON.stringify(a.REPORT_SOURCES.main.snapshot.permits.get("BLD-2026-0106"));
   const first = summary(a, a.combineReports());
   assert.equal(summary(b, b.combineReports()), first);
   assert.equal(summary(a, a.combineReports()), first);     // replay: no duplicated conflicts
@@ -99,6 +100,81 @@ test('authority is the fixed source order, not arrival order; replay and partial
   assert.equal(D_conflicts(p), 0);
   assert.deepEqual(Array.from(a.recordSources(p)), ['main']);
   // The retained main snapshot is never marked by a combine.
-  assert.equal(a.REPORT_SOURCES.main.snapshot.permits.get('BLD-2026-0106').identity_conflicts, undefined);
+  assert.equal(JSON.stringify(a.REPORT_SOURCES.main.snapshot.permits.get('BLD-2026-0106')), snapshotBefore);
 });
 function D_conflicts(p) { return (p.identity_conflicts || []).length; }
+
+test('a conflicted record cannot be eligible or ready in any issuance consumer', () => {
+  const D = setup([mainRow('BLD-2026-0110', ['26CAP', '00000', '00011'])], [issRow('BLD-2026-0110', ['26CAP', '00000', '00099'])]);
+  const p = D.combineReports().permits.get('BLD-2026-0110');
+  D.STATE.reports = {issuance: {ok: true, requested: true, at: new Date(), source: 'server', freshness: 'live'}};
+  assert.equal(D.eligibility('issuance', p).state, 'unknown');
+  assert.equal(D.reviewTasks(p, 'iss')[0].sub, 'Needs verification');
+  assert.match(D.drawerHtml(p, 'plan'), /needs verification/i);
+});
+
+test('partial keys from different reports never fabricate a verified Accela key', () => {
+  const D = setup([mainRow('BLD-2026-0111', ['26CAP', '', ''])], [issRow('BLD-2026-0111', ['', '00000', '00011'])]);
+  const p = D.combineReports().permits.get('BLD-2026-0111');
+  assert.equal(D.recordIdentity(p).verified, false);
+  assert.equal(D.accelaLinkFor(p).url, '');
+});
+
+test('a complete reported key can replace compatible partial evidence as one tuple', () => {
+  const D = setup([mainRow('BLD-2026-0112', ['26CAP', '', ''])], [issRow('BLD-2026-0112', ['26CAP', '00000', '00012'])]);
+  const data = D.combineReports(), p = data.permits.get('BLD-2026-0112');
+  assert.equal(D.recordIdentity(p).verified, true);
+  for (const field of ['accela_id1', 'accela_id2', 'accela_id3']) assert.equal(p.provenance[field], 'issuance');
+  assert.equal(D.REPORT_SOURCES.main.snapshot.permits.get('BLD-2026-0112').accela_id2, '');
+  assert.equal(JSON.stringify(D.combineReports().permits.get(p.record_id)), JSON.stringify(p));
+});
+
+test('aliases within the main source retain both review tracks and the first note key', () => {
+  const D = setup([mainRow('BLD-2026-0113'), '<Details RECORD_ID="bld-2026-0113" ZoningReview_STATUS="Assigned for Review" />']);
+  const p = D.combineReports().permits.values().next().value;
+  assert.equal(p.record_id, 'BLD-2026-0113');
+  assert.equal(p.has_plan, true);
+  assert.equal(p.has_zon, true);
+});
+
+test('aliased issuance rows keep all distinct task instances', () => {
+  const D = setup([], [issRow('BLD-2026-0114'), issRow('bld-2026-0114').replace('ProcessId="5"', 'ProcessId="6"')]);
+  const data = D.combineReports();
+  assert.equal(data.permits.size, 1);
+  assert.equal(data.permits.values().next().value.iss_tasks.length, 2);
+});
+
+test('aliased Site Plan rows keep parent and subtasks, and task-only records keep parallel work', () => {
+  const D = load();
+  D.REPORT_SOURCES.landuse.snapshot = [
+    {RecordId: 'LNDUSE-2026-0115', Task: 'LM Agency Verification', TID4: '1', TID5: '1', IsActive: 'Y', IsComplete: 'N'},
+    {RecordId: 'lnduse-2026-0115', Task: 'Agency A', ParentTask: 'LM Agency Verification', TID4: '1', TID5: '2', IsActive: 'N', IsComplete: 'Y'}];
+  D.REPORT_SOURCES.tasks.snapshot = [
+    {RecordID: 'BLD-2026-0116', ProcessId: '1', StepId: '1', Task: 'Fire Review', Active: 'Y', Complete: 'N'},
+    {RecordID: 'bld-2026-0116', ProcessId: '1', StepId: '2', Task: 'Engineering Review', Active: 'Y', Complete: 'N'}];
+  const data = D.combineReports();
+  assert.equal(data.permits.size, 2);
+  assert.equal(data.permits.get('LNDUSE-2026-0115').lu_tasks.length, 2);
+  assert.equal(data.permits.get('BLD-2026-0116').wf_tasks.length, 2);
+});
+
+
+test('disputed Site Plan record identity prevents the ready-to-advance claim', () => {
+  const D = load();
+  D.REPORT_SOURCES.landuse.snapshot = [
+    {RecordId: 'LNDUSE-2026-0117', Task: 'LM Agency Verification', TID1: '26CAP', TID2: '0', TID3: '1', TID4: '1', TID5: '1', IsActive: 'Y', IsComplete: 'N'},
+    {RecordId: 'LNDUSE-2026-0117', Task: 'Agency A', ParentTask: 'LM Agency Verification', TID1: '26CAP', TID2: '0', TID3: '2', TID4: '1', TID5: '2', IsActive: 'N', IsComplete: 'Y'}];
+  const p = D.combineReports().permits.get('LNDUSE-2026-0117');
+  assert.equal(D.identityConflict(p), true);
+  assert.equal(D.landUseReadiness(p).ready, false);
+});
+
+
+test('the shared fact merge also preserves atomic identity evidence', () => {
+  const D = load(), p = D.makePermit('BLD-2026-0118');
+  p.accela_id1 = '26CAP';
+  const row = Object.assign(D.makePermit(p.record_id), {accela_id2: '00000', accela_id3: '00018'});
+  assert.equal(D.mergeRecordFacts(p, row, 'synthetic').merged, true);
+  assert.equal(D.recordIdentity(p).verified, false);
+  assert.equal(D.accelaLinkFor(p).url, '');
+});

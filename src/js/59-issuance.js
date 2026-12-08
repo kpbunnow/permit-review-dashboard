@@ -99,19 +99,17 @@ function issuanceTaskFromRow(row){
 // Issuance view alone). One Permit Issuance task per permit; a repeated row
 // of the same task instance collapses.
 function mergeIssuanceRows(permits, rows){
-  var skipped = 0, seen = {};
+  var skipped = 0, seen = new Set();
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen[rid]) { seen[rid] = true; p.iss_tasks = []; }
+    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; }
     p.has_iss = true;
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
-    takeFirst(p, "accela_id1", clean(row.AccelaID1));
-    takeFirst(p, "accela_id2", clean(row.AccelaID2));
-    takeFirst(p, "accela_id3", clean(row.AccelaID3));
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");
     var t = issuanceTaskFromRow(row);
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
@@ -191,7 +189,7 @@ function issuanceVerdict(p, ctx){
   if (!p || (!p.ready && !t)) return null;
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
   var copy = Object.assign({}, t);
-  var c = issuanceCategory(copy, ctx);
+  var c = issuanceCategory(copy, ctx, p);
   if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue (trial check): " + copy.comments};
   return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
 }
@@ -200,8 +198,9 @@ var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB
     SUB_ISS_UNVERIFIED = "Readiness not verified";
 
 // One task -> [category, sub], and the sentence the row shows about it.
-function issuanceCategory(t, ctx){
+function issuanceCategory(t, ctx, p){
   var reasons = (t.reasons || []).slice();
+  if (identityConflict(p)) reasons.push({kind: "verify", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
   if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
   t.comments = reasons.length
     ? reasons.map(function(r){ return r.text; }).join("; ") + "."

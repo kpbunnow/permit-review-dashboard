@@ -60,12 +60,17 @@ function sameRecord(a, b){
 function mergeRecordFacts(target, facts, source){
   if (!sameRecord(target, facts)) return {merged: false, conflict: "identity"};
   var conflicts = [];
-  ["address", "description", "accela_id1", "accela_id2", "accela_id3", "agency"].forEach(function(field){
+  ["address", "description", "agency"].forEach(function(field){
     var v = facts[field];
     if (v === undefined || v === null || v === "") return;
     if (!target[field]) target[field] = v;
     else if (String(target[field]) !== String(v)) conflicts.push(field);
   });
+  var parts = IDENTITY_FIELDS.map(function(field){
+    if (target[field] && facts[field] && String(target[field]) !== String(facts[field])) conflicts.push(field);
+    return facts[field] || "";
+  });
+  offerRecordIdentity(target, parts, source);
   if (source) markSource(target, source);
   return {merged: true, conflicts: conflicts};
 }
@@ -146,6 +151,37 @@ function membershipView(permits, touched, aliases){
 // is recorded instead of being dropped silently.
 var _mergingSource = null;
 var IDENTITY_FIELDS = ["accela_id1", "accela_id2", "accela_id3"];
+
+// Keep a record key as one reported tuple. Components from unrelated rows
+// must never manufacture an internal key that no source actually supplied.
+// Complete evidence wins over partial evidence in the fixed source order;
+// every contradictory nonempty component is retained as a conflict.
+function offerRecordIdentity(p, parts, source){
+  source = _mergingSource || source || "unknown";
+  parts = parts.map(function(v){ return clean(v); });
+  if (!parts.some(function(v){ return !!v; })) return;
+  if (!p.identity_evidence) {
+    p.identity_evidence = [];
+    var old = IDENTITY_FIELDS.map(function(f){ return p[f] || ""; });
+    if (old.some(function(v){ return !!v; })) p.identity_evidence.push({source: (p.provenance || {}).accela_id1 || "unknown", parts: old});
+  }
+  var evidence = p.identity_evidence;
+  if (!evidence.some(function(e){ return e.source === source && e.parts.every(function(v, i){ return v === parts[i]; }); })) {
+    evidence.push({source: source, parts: parts.slice()});
+  }
+  var chosen = evidence.filter(function(e){ return e.parts.every(function(v){ return !!v; }); })[0] || evidence[0];
+  if (!p.provenance) p.provenance = Object.create(null);
+  p.identity_conflicts = [];
+  IDENTITY_FIELDS.forEach(function(field, i){
+    p[field] = chosen.parts[i];
+    if (p[field]) p.provenance[field] = chosen.source;
+    else delete p.provenance[field];
+    evidence.forEach(function(e){
+      if (p[field] && e.parts[i] && p[field] !== e.parts[i]) p.identity_conflicts.push({
+        field: field, kept: p[field], keptFrom: chosen.source, offered: e.parts[i], source: e.source});
+    });
+  });
+}
 
 // Called by takeFirst for every field a source offers.
 function noteFieldOffer(p, attr, value, kept){
@@ -326,7 +362,7 @@ var ELIGIBILITY_RULES = {
   // The Issuance (trial) rule (59-issuance.js, C1/R1): a permit at Permit
   // Issuance with current live evidence of $0, every fee invoiced, no holds
   // and no other open tasks.
-  issuance: {version: "5.81", owner: "Building Inspection (trial, to confirm in the pilot)", sources: ["issuance"],
+  issuance: {version: "5.88", owner: "Building Inspection (trial, to confirm in the pilot)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};

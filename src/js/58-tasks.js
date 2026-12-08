@@ -78,22 +78,21 @@ function mergeTaskRows(permits, rows){
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid) || extra.get(rid);
-    if (!p) { p = makePermit(rid); extra.set(rid, p); }
+    var alias = recordNumberKey(rid);
+    var p = permits.get(rid) || extra.get(alias);
+    if (!p) { p = makePermit(rid); extra.set(alias, p); }
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
     if (!p.wf_tasks) { p.wf_tasks = []; touched.push(p); }
     var t = workflowTaskFromRow(row);
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "tasks");
     if (p.wf_tasks.some(function(x){ return x.id === t.id; })) return;
     p.wf_tasks.push(t);
-    takeFirst(p, "accela_id1", clean(row.AccelaID1));
-    takeFirst(p, "accela_id2", clean(row.AccelaID2));
-    takeFirst(p, "accela_id3", clean(row.AccelaID3));
   });
   touched.forEach(function(p){ p.oth_tasks = otherReviewTasks(p); p.has_oth = p.oth_tasks.length > 0; });
-  extra.forEach(function(p, rid){ if (p.has_oth) permits.set(rid, p); });
+  extra.forEach(function(p){ if (p.has_oth) permits.set(p.record_id, p); });
   return { rows: rows.length, skipped: skipped };
 }
 

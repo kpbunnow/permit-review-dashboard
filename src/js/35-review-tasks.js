@@ -22,7 +22,7 @@ function reviewTasks(p, track){
   // carries its own fields; the track decides its category.
   if (def.taskList) {
     return def.taskList(p).map(function(t){
-      var tr = def.categorize(t);
+      var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",

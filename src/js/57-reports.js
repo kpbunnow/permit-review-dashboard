@@ -98,7 +98,9 @@ function mergeMainSnapshot(permits, snapshot){
     var provenance = Object.create(null);
     ["address", "description", "accela_id1", "accela_id2", "accela_id3"].forEach(function(f){ if (p[f]) provenance[f] = "main"; });
     permits.set(id, Object.assign({}, p, {contacts: Object.assign({}, p.contacts), designers: Object.assign({}, p.designers),
-      sources: {}, provenance: provenance, identity_conflicts: []}));
+      sources: {}, provenance: provenance, identity_evidence: copyEvidence(p.identity_evidence ||
+        (IDENTITY_FIELDS.some(function(f){ return !!p[f]; }) ? [{source: "main", parts: IDENTITY_FIELDS.map(function(f){ return p[f] || ""; })}] : [])),
+      identity_conflicts: copyEvidence(p.identity_conflicts || [])}));
   });
   return {rows: snapshot.total, skipped: snapshot.skipped};
 }
