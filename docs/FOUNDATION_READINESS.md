@@ -122,14 +122,19 @@ not a claim that registering a selector alone completes the current pipeline.
   ties. Production source adapters still use their established task structures;
   use the subject contract as those adapters evolve, without inventing future
   inspection schemas. Tie selection is deterministic, not a claim of authority.
-- **F3:** current contracts declare grain/keys/home/scope/completeness, but do
-  not yet implement the complete versioned schema, nullable-field, dependency,
-  paging/limit and source-as-of contract specified in the plan. Preserve
-  unknowns; a fetch timestamp is not a verified source watermark.
-- **F4:** evaluation time is honored after #91, but issuance still reads
-  `STATE.reports`; make source context an explicit input before calling the
-  evaluator fully pure. #92 requires explicit lifecycle booleans and preserves
-  contradictory flags. Unsupported future rules remain unsupported.
+- **F3 (5.85):** every source's contract now has a schema version (sent by
+  the server as `X-Dashboard-Schema`; a newer format than the page knows is
+  refused with what to do, coverage "unsupported"), nullable fields,
+  dependencies/enrichment, and bounds (window, limit, paging; the Site Plan
+  30-day window is declared). Source-as-of is a separate field read from
+  `X-Dashboard-Source-As-Of`; no release sends it because no watermark is
+  confirmed, and a fetch time is never reported as one. Still open: paging or
+  limits for any source (none is bounded today besides the Site Plan window).
+- **F4 (5.85):** `eligibility(rule, p, ctx)` and the issuance verdict read only
+  an explicit `sourceContext(now, reports)`; the result names its as-of time
+  and each source's coverage. Screen code passes nothing and gets the page's
+  current state. Inherited names are not rules. Unsupported future rules
+  remain unsupported.
 - **F6:** tests call an alternate selector and `drawerHtml` directly. They do
   not prove alternate selector dispatch through normal `renderAll`, filtering,
   counts, source dependencies, focus and saved state. That end-to-end test-only

@@ -310,7 +310,10 @@ function childSubjects(p, kind, parentId){
 
 // --- F4: eligibility ----------------------------------------------------------
 
-// Each rule: {version, owner, evaluate(p, now) -> {state, reasons, unknown}}.
+// Each rule: {version, owner, sources, evaluate(p, ctx) -> {state, reasons,
+// unknown}}. ctx is the explicit source context (sourceContext: the as-of
+// time and the source metadata); a rule reads nothing else from the page, so
+// the same record, time and sources always give the same answer (F4).
 // state is "eligible", "not eligible" or "unknown"; reasons and unknown list
 // the evidence used and missing. Only rules agreed with staff are here; any
 // other id is "unsupported" (F4: an unimplemented policy is never a guess).
@@ -318,20 +321,27 @@ var ELIGIBILITY_RULES = {
   // The Issuance (trial) rule (59-issuance.js, C1/R1): a permit at Permit
   // Issuance with current live evidence of $0, every fee invoiced, no holds
   // and no other open tasks.
-  issuance: {version: "5.79", owner: "Building Inspection (trial, to confirm in the pilot)",
-    evaluate: function(p, now){
-      var v = issuanceVerdict(p, now);
+  issuance: {version: "5.81", owner: "Building Inspection (trial, to confirm in the pilot)", sources: ["issuance"],
+    evaluate: function(p, ctx){
+      var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
       if (v.sub === SUB_ISS_READY) return {state: "eligible", reasons: [v.text], unknown: []};
       if (v.sub === SUB_ISS_UNVERIFIED || v.sub === SUB_ISS_VERIFY) return {state: "unknown", reasons: [v.text], unknown: [v.sub]};
       return {state: "not eligible", reasons: [v.text], unknown: []};
     }}
 };
-function eligibility(ruleId, p, now){
-  var rule = ELIGIBILITY_RULES[ruleId];
+// ctx: a sourceContext, or a Date (that moment with the page's sources), or
+// nothing (now, the page's sources). Own rules only: "constructor" or
+// "toString" are not rules.
+function eligibility(ruleId, p, ctx){
+  var rule = Object.prototype.hasOwnProperty.call(ELIGIBILITY_RULES, ruleId) ? ELIGIBILITY_RULES[ruleId] : null;
   if (!rule) return {state: "unsupported", rule: ruleId, reasons: ["No agreed rule for " + ruleId + "."], unknown: []};
-  var r = rule.evaluate(p, now || new Date());
-  return {state: r.state, rule: ruleId, version: rule.version, reasons: r.reasons || [], unknown: r.unknown || []};
+  ctx = asSourceContext(ctx);
+  var r = rule.evaluate(p, ctx);
+  return {state: r.state, rule: ruleId, version: rule.version, reasons: r.reasons || [], unknown: r.unknown || [],
+    asOf: ctx.now, sources: (rule.sources || []).map(function(id){
+      return {id: id, coverage: sourceCoverage(id, ctx.reports[id], ctx.now).state};
+    })};
 }
 
 // --- F6: selectors and detail sections ---------------------------------------

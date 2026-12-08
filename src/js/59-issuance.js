@@ -134,8 +134,22 @@ function issuanceEvidence(meta, now){
   return {current: true, state: state};
 }
 
-function issuanceDataCurrent(now){
-  return issuanceEvidence((STATE.reports || {}).issuance, now || new Date()).current;
+// Foundation F4: what an evaluation reads besides the record - the time and
+// the source metadata - is an explicit input, so a verdict can be computed for
+// any as-of moment and source state without touching the page. Screen code
+// passes nothing and gets the page's current state (sourceContext()); a bare
+// Date (older callers, #91) is that moment with the page's sources.
+function sourceContext(now, reports){
+  return {now: now || new Date(), reports: reports || STATE.reports || {}};
+}
+function asSourceContext(x){
+  if (x && x.reports && x.now) return x;
+  return sourceContext(x instanceof Date ? x : null);
+}
+
+function issuanceDataCurrent(ctx){
+  ctx = asSourceContext(ctx);
+  return issuanceEvidence(ctx.reports.issuance, ctx.now).current;
 }
 
 // What a readiness claim on screen depends on besides the rows: whether the
@@ -169,14 +183,15 @@ function rerenderIfEvidenceChanged(){
 // names Permit Issuance); readiness is the Issuance view's evidence rule.
 // Every view and Full details use this, so none says "Ready to issue" while
 // the evidence says otherwise. Returns null when the stage is not present.
-function issuanceVerdict(p, now){
+function issuanceVerdict(p, ctx){
+  ctx = asSourceContext(ctx);
   // The issuance source can list a permit absent from the main report.
   // Its task is stage evidence too; p.ready is only the main report's flag.
   var t = p && p.has_iss && p.iss_tasks && p.iss_tasks[0];
   if (!p || (!p.ready && !t)) return null;
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
   var copy = Object.assign({}, t);
-  var c = issuanceCategory(copy, now);
+  var c = issuanceCategory(copy, ctx);
   if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue (trial check): " + copy.comments};
   return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
 }
@@ -185,9 +200,9 @@ var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB
     SUB_ISS_UNVERIFIED = "Readiness not verified";
 
 // One task -> [category, sub], and the sentence the row shows about it.
-function issuanceCategory(t, now){
+function issuanceCategory(t, ctx){
   var reasons = (t.reasons || []).slice();
-  if (!issuanceDataCurrent(now)) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
+  if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
   t.comments = reasons.length
     ? reasons.map(function(r){ return r.text; }).join("; ") + "."
     : "Balance $0.00, every fee invoiced, no holds and no other open tasks. Confirm in Accela before issuing.";

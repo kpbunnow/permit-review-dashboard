@@ -34,25 +34,33 @@ var REPORT_SOURCES = {
     // F3 contract: what a row is, its key, which section lists its records
     // without a review task (recordHome), and what the answer covers.
     contract: {grain: "one row per permit with an active workflow", keys: ["RECORD_ID"], home: "bcr",
-      scope: "active Plan/Zoning workflow, all permit types the report selects", complete: true},
+      scope: "active Plan/Zoning workflow, all permit types the report selects", complete: true,
+      schema: 1, nullable: ["ADDR_LINE", "DESCRIPTION", "Intake_STATUS_DATE", "BALANCE_DUE", "ACTIVE_WORKFLOW", "PlanReview_*", "ZoningReview_*", "Prof_*", "ASI_*"],
+      depends: [], enriches: [], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, timeoutMs: CONFIG.HISTORIC_REPORT_TIMEOUT_MS, parse: parseHistoricXml, merge: mergeHistoricRows,
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
     contract: {grain: "one row per permit with an active Historic or Landmark review", keys: ["RECORD_ID"], home: "bcr",
-      scope: "active Local Historic and Landmark reviews", complete: true},
+      scope: "active Local Historic and Landmark reviews", complete: true,
+      schema: 1, nullable: ["district", "designation", "task flags", "assigned fields"],
+      depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     contract: {grain: "one row per active workflow task on a land use record", keys: ["RecordId", "TID4", "TID5"], home: "lu",
-      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR active tasks; closed tasks for the approved 30-day window", complete: true},
+      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR active tasks; closed tasks for the approved 30-day window", complete: true,
+      schema: 1, nullable: ["TID4", "TID5", "AssignedTo", "TaskStatus", "ParentTask", "contacts"],
+      depends: [], enriches: [], bounds: {window: "records opened in the last 30 days (closed tasks)", limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59-issuance.js): the Issuance view's own report. Before
   // the task list, so that list can attach to the permits it adds.
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "permits whose active task is Permit Issuance (trial); says nothing about permits without that task", complete: true},
+      scope: "permits whose active task is Permit Issuance (trial); says nothing about permits without that task", complete: true,
+      schema: 1, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task, and it is the Other
@@ -62,7 +70,9 @@ var REPORT_SOURCES = {
     matches: tasksRootMatches, section: "bcr",
     usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views, and the Other reviews list",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "active, unfinished workflow tasks; cannot show that a review was never required", complete: true},
+      scope: "active, unfinished workflow tasks; cannot show that a review was never required", complete: true,
+      schema: 1, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
+      depends: [], enriches: ["main", "historic", "issuance"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
 
@@ -114,9 +124,17 @@ function fetchReportText(provider){
       var stamp = response.headers.get("X-Dashboard-Fetched-At");
       var at = stamp ? new Date(stamp) : null;
       var serverMs = parseInt(response.headers.get("X-Dashboard-Fetch-Ms") || "", 10);
+      // Foundation F3: the answer's format version, and the source's own
+      // load watermark when a release ever sends one (none does yet: a fetch
+      // time is not a watermark). Both unknown from an older server.
+      var schema = parseInt(response.headers.get("X-Dashboard-Schema") || "", 10);
+      var asOfText = response.headers.get("X-Dashboard-Source-As-Of");
+      var asOf = asOfText ? new Date(asOfText) : null;
       return {text: text, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
               freshness: response.headers.get("X-Dashboard-Freshness") || "",
-              serverMs: isNaN(serverMs) ? null : serverMs};
+              serverMs: isNaN(serverMs) ? null : serverMs,
+              schema: isNaN(schema) ? null : schema,
+              sourceAsOf: asOf && !isNaN(asOf.getTime()) ? asOf : null};
     }); }).catch(function(err){
       if (err.name === "AbortError") err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report.");
       if (!err.stage) err.stage = "fetch";
@@ -124,12 +142,27 @@ function fetchReportText(provider){
     }).then(function(got){ clearTimeout(timer); return got; }, function(err){ clearTimeout(timer); throw err; });
 }
 
+// Foundation F3: an answer in a NEWER format than this page understands is
+// refused before parsing (it would be misread), with what to do. An older
+// server that sends no version is accepted as before.
+function schemaProblem(provider, schema){
+  var known = (provider.contract || {}).schema;
+  if (!schema || !known || schema <= known) return;
+  var err = new Error(provider.label + " report is in a newer format (version " + schema + ") than this dashboard understands (version " +
+    known + "). Close and reopen the dashboard to load the current version, or ask for the update.");
+  err.unsupported = true; err.stage = "schema";
+  throw err;
+}
+
 function reportMeta(provider){
   return {ok: !!provider.snapshot && !provider.error, loading: provider.loading, requested: !!provider.requested,
     stale: !!provider.snapshot && !!provider.error, at: provider.at, source: provider.source,
     filename: provider.filename || "", message: provider.error ? provider.error.message : "",
     via: provider.source === "file" ? "" : (provider.via || ""),
-    freshness: provider.source === "file" ? "" : (provider.freshness || "")};
+    freshness: provider.source === "file" ? "" : (provider.freshness || ""),
+    schema: provider.source === "file" ? null : (provider.schema || null),
+    sourceAsOf: provider.source === "file" ? null : (provider.sourceAsOf || null),
+    unsupported: !!(provider.error && provider.error.unsupported)};
 }
 
 function combineReports(){
@@ -256,6 +289,7 @@ function loadReports(seq, only){
     var got = null, started = perfNow(), parsing = 0;
     return fetchReportText(provider).then(function(answer){
         got = answer; parsing = perfNow();
+        schemaProblem(provider, answer.schema);
         return provider.parse(answer.text, provider.label + " report");
       })
       .then(function(snapshot){
@@ -265,6 +299,7 @@ function loadReports(seq, only){
         provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
         provider.freshness = got.freshness;
+        provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
       }, function(err){ if (current()) { err.report = id; provider.error = err; } })
       .then(function(){
         if (!current()) return;
@@ -341,9 +376,12 @@ function sourceCoverage(id, meta, now){
   var state = freshnessState(meta, now);
   if (state === "idle") state = "not requested";
   else if (state === "refreshing") state = "loading";
-  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) state = "empty";
+  if (meta && meta.unsupported) state = "unsupported";
+  else if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) state = "empty";
   else if (state === "current" && (c.complete === false || (meta && meta.partial))) state = "partial";
-  return {state: state, scope: c.scope || "", grain: c.grain || "", freshness: (meta && meta.freshness) || "unknown"};
+  return {state: state, scope: c.scope || "", grain: c.grain || "", freshness: (meta && meta.freshness) || "unknown",
+    schema: (meta && meta.schema) || null, sourceAsOf: (meta && meta.sourceAsOf) || null,
+    bounds: c.bounds || null, depends: (c.depends || []).slice(), enriches: (c.enriches || []).slice()};
 }
 
 // What the server says about the data underneath (REPORT_PROVENANCE in
