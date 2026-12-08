@@ -212,6 +212,7 @@ function applyViewChange(f){
   var rt = f.rt;
   _appliedView = rt;
   syncSectionUi(rt);
+  ensureSources();                    // the new section's reports, if not loaded yet
   syncSectionPills(rt);
   updateLoadedMeta(rt);
   if (sectionOf(rt) !== _healthSection) { _healthSection = sectionOf(rt); updateDataHealth(_lastGoodData); }

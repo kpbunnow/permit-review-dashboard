@@ -493,7 +493,8 @@ function wireWorkCenter(){
     WORK.open = !WORK.open;
     workPersist();
     renderWorkCenter();
-    if (WORK.open) document.getElementById("workTitle").focus();
+    // Combined workload needs every section's reports (roadmap B2).
+    if (WORK.open) { ensureSources(); document.getElementById("workTitle").focus(); }
   });
   document.getElementById("workPerson").addEventListener("change", function(){
     WORK.person = this.value;

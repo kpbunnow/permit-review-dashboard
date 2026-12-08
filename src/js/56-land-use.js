@@ -128,6 +128,7 @@ function mergeLandUseRows(permits, rows){
     if (!seen[rid]) { seen[rid] = true; p.lu_tasks = []; }
     mergeLandUseRow(p, row);
   });
+  Object.keys(seen).forEach(function(rid){ landUseTaskKeys(permits.get(rid).lu_tasks); });
   return { rows: rows.length, skipped: skipped };
 }
 
@@ -156,7 +157,14 @@ function mergeLandUseRow(p, row){
   // "Traffic Engineering" reads as the agency review it is.
   var label = parent && parent !== task && collapse(parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) ? parent + " › " + task : task;
   var rawDate = luVal(row, "DateStatus");
-  var t = { id: "", parent: parent, task: task, label: label,
+  // Roadmap B2: the workflow row's own keys (TID4/TID5), when the source
+  // fills them, tell a repeated task (same name, another process or step)
+  // from a duplicate join row (same keys). Their exact Accela meaning is
+  // still to be confirmed (--diagnose --database: db_site_plan_repeats), so
+  // they only ever SEPARATE tasks; blank keys keep the name rule.
+  var instance = [luVal(row, "TID4"), luVal(row, "TID5")].join("/");
+  if (instance === "/") instance = "";
+  var t = { id: "", key: "", instance: instance, parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
     complete: luVal(row, "IsComplete").toUpperCase() === "Y",
     completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
@@ -171,7 +179,7 @@ function mergeLandUseRow(p, row){
   // keeps the later status date.
   for (var i = 0; i < p.lu_tasks.length; i++) {
     var old = p.lu_tasks[i];
-    if (old.parent === t.parent && old.task === t.task) {
+    if (old.parent === t.parent && old.task === t.task && old.instance === t.instance) {
       // Ordering retains the full validated workflow timestamp; date above
       // deliberately stays day-only for business-day ages and display.
       if ((t.time !== null && (old.time === null || t.time > old.time)) ||
@@ -183,6 +191,26 @@ function mergeLandUseRow(p, row){
   }
   t.id = "lu" + p.lu_tasks.length;
   p.lu_tasks.push(t);
+}
+
+// The key personal notes and change observations remember a task by. It is
+// the task's label, as before 5.71, so saved observations still match; only
+// tasks that share a label on one record add their workflow keys (or, with
+// none, their place among the same-named tasks), so they stay apart and keep
+// their own history when the report lists its rows in another order.
+function landUseTaskKeys(tasks){
+  var byLabel = {};
+  tasks.forEach(function(t){ (byLabel[t.label] = byLabel[t.label] || []).push(t); });
+  Object.keys(byLabel).forEach(function(label){
+    var same = byLabel[label];
+    if (same.length === 1) { same[0].key = label; return; }
+    // Same label, so they differ in keys or parent: sort on those, never on
+    // row order.
+    var order = function(t){ return t.instance + "|" + t.parent; };
+    same.slice().sort(function(a, b){
+      return order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0;
+    }).forEach(function(t, i){ t.key = label + " #" + (t.instance || String(i + 1)); });
+  });
 }
 
 // Open-task filters require explicit workflow flags, rather than guessing

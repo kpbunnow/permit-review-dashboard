@@ -251,6 +251,10 @@ function updateSupportSummary(){
     "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
   Object.keys(STATE.reports || {}).forEach(function(id){
     var state = STATE.reports[id];
+    if (state.requested === false && !state.loading && !state.at) {
+      lines.push(REPORT_SOURCES[id].label + ": not loaded yet (its section has not been opened)");
+      return;
+    }
     lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
       (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server") +
       (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));

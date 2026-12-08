@@ -73,7 +73,7 @@ function fetchReportText(provider){
 }
 
 function reportMeta(provider){
-  return {ok: !!provider.snapshot && !provider.error, loading: provider.loading,
+  return {ok: !!provider.snapshot && !provider.error, loading: provider.loading, requested: !!provider.requested,
     stale: !!provider.snapshot && !!provider.error, at: provider.at, source: provider.source,
     filename: provider.filename || "", message: provider.error ? provider.error.message : "",
     via: provider.source === "file" ? "" : (provider.via || ""),
@@ -125,20 +125,53 @@ function paintAvailableReports(source, filename){
     // under a global warning for an unavailable supplemental report.
     if (REPORT_SOURCES.main.error) showStatusError(REPORT_SOURCES.main.error);
   } else if (!Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].loading; })) {
-    throw REPORT_SOURCES.main.error || REPORT_SOURCES.historic.error || new Error("No report data is available.");
+    var failed = Object.keys(REPORT_SOURCES).filter(function(id){ return REPORT_SOURCES[id].error; })[0];
+    throw (failed && REPORT_SOURCES[failed].error) || new Error("No report data is available.");
   } else if (REPORT_SOURCES.main.error) {
     // Offer file recovery immediately even if another report is still slow.
     showStatusError(REPORT_SOURCES.main.error);
   }
 }
 
-function loadReports(seq){
-  Object.keys(REPORT_SOURCES).forEach(function(id){
+// Roadmap B2: which reports this page needs now. Only the open section's
+// reports (a Site Plan user never waits on, or loads the city database for,
+// Building Code's), every report while My work is open (its team and change
+// counts combine all sections), and anything already shown, so a refresh
+// keeps every copy on screen current.
+function sourcesNeeded(){
+  var ids = Object.keys(REPORT_SOURCES);
+  if (typeof WORK !== "undefined" && WORK && WORK.open) return ids;
+  // Before the first render the page still shows its default view; the
+  // view it will open on is the saved one.
+  var saved = _lastGoodData ? null : readSavedFilters();
+  var section = sectionOf(saved ? saved.rt : reviewType());
+  var wanted = reportsInSection(section);
+  return ids.filter(function(id){ return wanted.indexOf(id) >= 0 || REPORT_SOURCES[id].requested; });
+}
+
+// Fetch the needed reports that were never asked for (a section switch,
+// opening My work). One that is already loading is shared, not fetched again.
+function ensureSources(){
+  if (!_loadSeq) return;               // the first load has not started yet
+  var ids = sourcesNeeded().filter(function(id){
+    return !REPORT_SOURCES[id].requested && !REPORT_SOURCES[id].loading;
+  });
+  if (!ids.length) return;
+  loadReports(_loadSeq, ids).catch(function(err){
+    console.error("Permit dashboard load failed:", err);
+    showStatusError(err);
+  });
+}
+
+function loadReports(seq, only){
+  var ids = only || sourcesNeeded();
+  ids.forEach(function(id){
     REPORT_SOURCES[id].loading = true;
+    REPORT_SOURCES[id].requested = true;
     REPORT_SOURCES[id].fetchSeq = seq;
   });
   if (_lastGoodData) updateReportMetadata();
-  return Promise.all(Object.keys(REPORT_SOURCES).map(function(id){
+  return Promise.all(ids.map(function(id){
     var provider = REPORT_SOURCES[id];
     // Staleness is per report: a downloaded file replaces only the reports it
     // contains (commitFileReports), so the other fetches still land. A bad
@@ -169,7 +202,7 @@ function commitFileReports(results, seq){
   results.forEach(function(result){
     var provider = REPORT_SOURCES[result.report];
     provider.fetchSeq = null;          // a pending fetch of THIS report no longer applies
-    provider.loading = false;
+    provider.loading = false; provider.requested = true;
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
   });
@@ -195,6 +228,7 @@ function commitFileReports(results, seq){
 //   stale       - the last refresh failed; the earlier copy is still shown
 //   unavailable - failed and no copy to show
 var FRESHNESS = {
+  idle:        {icon: "\u2013", word: "Not loaded yet", banner: false},
   loading:     {icon: "\u21bb", word: "Loading\u2026", banner: true},
   refreshing:  {icon: "\u21bb", word: "Refreshing\u2026", banner: false},
   current:     {icon: "\u2713", word: "Updated", banner: false},
@@ -205,6 +239,8 @@ var FRESHNESS = {
 };
 
 function freshnessState(meta, now){
+  // Not asked for yet (another section's report; roadmap B2): not a failure.
+  if (meta && meta.requested === false && !meta.loading && !meta.at) return "idle";
   if (!meta || (meta.loading && !meta.at)) return "loading";
   if (meta.loading) return "refreshing";
   if (!meta.ok) return meta.stale ? "stale" : "unavailable";

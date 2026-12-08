@@ -180,6 +180,8 @@ existing source tests pass, and unknown source/query names are rejected.
 
 ### B2 — Add stable task identity and economical loading
 
+**Status:** code done in 5.71: per-section loading (`sourcesNeeded`, `ensureSources`; My work loads all; shared in-flight requests; "not loaded yet" state), Site Plan task keys (`landUseTaskKeys`, TID4/TID5 only separate tasks), `db_site_plan_repeats` probe. Still to confirm on a city PC: what TID4/TID5 hold (A6). Metrics stays section-scoped and needs no extra source until D1.
+
 **Objective:** repeated tasks do not collapse, and more views do not multiply
 every startup's work.
 

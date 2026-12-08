@@ -192,7 +192,7 @@ function calculateWorkTasks(p){
           rev: t.assignment === "unknown" ? "" : t.rev,
           lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
           record: p.record_id,
-          key: JSON.stringify([p.record_id, track, track === "lu" ? t.label : t.id]),
+          key: JSON.stringify([p.record_id, track, t.key || t.id]),
           source:
             (
               REVIEW_TYPES.filter(function(v){

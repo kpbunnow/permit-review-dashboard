@@ -283,7 +283,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
     """--diagnose --database (5.61): direct-SQL access, numbers only."""
 
     ANSWERS = {"db_active_workflow": 1234, "db_copy_age_hours": 20,
-               "db_site_plan": 56, "db_historic_live": 7, "db_tasks_live": 900}
+               "db_site_plan": 56, "db_site_plan_repeats": 2, "db_historic_live": 7, "db_tasks_live": 900}
 
     def windows(self, stack):
         stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
@@ -315,6 +315,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
         self.assertEqual(report["result"], "pass")
         self.assertIn("1234 rows", by_name["db_active_workflow"]["message"])
         self.assertIn("about 20 hours ago", by_name["db_copy_age_hours"]["message"])
+        self.assertIn("2 repeated task names", by_name["db_site_plan_repeats"]["message"])
         text = json.dumps(report)
         for leak in (sd.LAND_USE_SQL_SERVER, sd.LAND_USE_SQL_DATABASE, "ERDBPROD", "GPROCESS",
                      "BI_PERMIT", "PL_LAND"):

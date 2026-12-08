@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.71
+
+- Roadmap B2: the dashboard fetches a report only when a section that uses it is open. Building Code Review no longer waits on, or queries, the Site Plan source at start-up, and Site Plan staff no longer load Building Code's three sources. Opening the other section, or My work (whose team and change counts combine every section), fetches what it needs; switching back and forth while a report is loading shares the one request; Refresh data refreshes every report already shown. The page opens with the saved view's reports. A report not asked for yet shows as "not loaded yet" in the support details, is not a failure, and My work says its counts are incomplete until everything has loaded. Consequence: the Site Plan "N ready" count on the section switch appears once Site Plan (or My work) has been opened in that window.
+- Site Plan tasks keep their own identity: two tasks with the same name on one record are kept apart by their workflow keys when the source reports them (TID4/TID5), instead of collapsing into one, and each keeps its own personal notes and change history whatever order the report lists them in. A duplicate join row (same keys) is still one task, and a task whose name is unique keeps the identity it had before, so nothing saved changes.
+- `--diagnose --database` adds `db_site_plan_repeats`: how many Site Plan task names repeat on one record with different workflow keys (information only, never a failure).
+
 ## 5.70
 
 - Roadmap A3: Building Code, Zoning, Sign and Historic now show who **has** each open review task, read live from Accela's workflow (the 5.69 task list), instead of the last person who acted on it. Rows say "Assigned to: <name>"; Full details adds the assigned date and department and keeps "Last action by" for the decision history. After a reassignment from A to B, My work, the reviewer filter and team workload count the task for B; A's earlier decision stays attributed to A.

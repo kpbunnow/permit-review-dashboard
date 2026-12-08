@@ -63,6 +63,32 @@ async function main() {
       } finally { await context.close(); }
     }
 
+    await scenario("reports load with the section that uses them, once, and My work loads them all", async p=>{
+      const hits={landuse:0,tasks:0};let release;const gate=new Promise(r=>{release=r;});
+      await p.route('**/landuse.xml',async r=>{hits.landuse++;await gate;await r.fulfill({contentType:'application/xml',body:landUseXml});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits.landuse,0);
+      await p.locator('#supportDetails summary').click();assert.match(await p.locator('#supportSummary').innerText(),/Site Plan: not loaded yet/i);
+      // Switching back and forth while it loads shares the one request.
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await p.locator('input[name=section][value=bcr]').locator('..').click();
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      release();await count(p,4);assert.equal(hits.landuse,1);
+      // A refresh keeps every shown copy current.
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(hits.landuse,2);
+    });
+
+    await scenario("opening My work fetches the reports its combined counts need", async p=>{
+      let landuse=0;
+      await p.route('**/landuse.xml',r=>{landuse++;r.fulfill({contentType:'application/xml',body:landUseXml});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(landuse,0);
+      const fetched=p.waitForResponse(r=>r.url().endsWith('/landuse.xml'));
+      await p.locator('#workCenterBtn').click();await fetched;assert.equal(landuse,1);
+      // My work stays open across a reload, so the next start loads everything at once.
+      await p.reload();await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(landuse,2);
+    });
+
     await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
       // Reassigned in Accela: the report still names the last actor.
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('AssignedTo="Pat Reviewer"','AssignedTo="Casey Owner"')}));
@@ -111,10 +137,13 @@ async function main() {
     await scenario("large reports keep late search matches, old Land Use readiness and full print content",async p=>{
       const data=require('./performance_audit.cjs').synthetic(1200);
       await p.route('**/ssrs.xml',r=>r.fulfill({body:data.main,contentType:'application/xml'}));await p.route('**/landuse.xml',r=>r.fulfill({body:data.land,contentType:'application/xml'}));
-      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#list').evaluate(el=>el.classList.contains('large-report')),true);
+      // Site Plan's report loads when its section opens (5.71), so the 1,000-record
+      // threshold is reached with both reports after the switch below.
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#q').fill('TEST-2026-1199');await count(p,1);assert.match(await p.locator('#countbar').innerText(),/1 of 800/);
       await p.locator('.rec:not(.hidden) .drawer-btn').click();assert.match(await p.locator('#drawerTitle').innerText(),/1199/);await p.locator('#drawerClose').click();
       await p.locator('input[name=section][value=lu]').locator('..').click();await p.locator('#showLandReady').click();await count(p,400);
+      assert.equal(await p.locator('#list').evaluate(el=>el.classList.contains('large-report')),true);
       await p.emulateMedia({media:'print'});assert.equal(await p.locator('.rec:not(.hidden)').first().evaluate(el=>getComputedStyle(el).contentVisibility),'visible');await p.emulateMedia({media:'screen'});
     });
 
@@ -1312,9 +1341,11 @@ async function main() {
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('#sourceBanner').isVisible(), false);
       assert.equal(await p.locator('.src-badge[data-report=landuse]').count(), 0);
-      assert.equal(await p.locator('input[name=section][value=lu]').locator('..').evaluate(el => el.classList.contains('src-warn')), true);
+      // Not asked for until its section opens (5.71), so nothing to warn about yet.
+      assert.equal(await p.locator('input[name=section][value=lu]').locator('..').evaluate(el => el.classList.contains('src-warn')), false);
       await p.locator('input[name=section][value=lu]').locator('..').click();
       await count(p, 0);
+      await p.waitForFunction(() => /could not be loaded/.test(document.getElementById('sourceBanner').innerText));
       assert.match(await p.locator('#sourceBanner').innerText(), /Site Plan report could not be loaded \(HTTP 404\)/);
       assert.match(await p.locator('#emptyStateText').innerText(), /no records until the Site Plan report loads|no permits until the Site Plan report loads/);
       await p.locator('#fileInput').setInputFiles({name:'land use.xml',mimeType:'application/xml',buffer:Buffer.from(landUseXml)});
@@ -1502,6 +1533,11 @@ async function main() {
       let reopened=false;
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:report(reopened)}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Site Plan's report is fetched when its section (or My work) opens (5.71);
+      // from then on its ready count shows from Building Code Review too.
+      assert.equal(await p.locator('.land-ready-count').isVisible(),false);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
+      await p.locator('input[name=section][value=bcr]').locator('..').click();await count(p,4);
       assert.match(await p.locator('.land-ready-count').innerText(),/^1 ready$/);
       assert.equal(await p.locator('#landAdvanceAlert').isVisible(),false);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,2);
