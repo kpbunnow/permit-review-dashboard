@@ -5,7 +5,7 @@ repeat the proof, and what is still unknown. Companion to
 [FOUNDATION_PLAN.md](FOUNDATION_PLAN.md) (the plan) and
 [ROADMAP.md](ROADMAP.md) (R1–R10 corrections).
 
-Updated 2026-12-08 against v5.80 and corrective releases v5.81–5.83.
+Updated 2026-12-08 against v5.87 and corrective foundation work v5.88–5.90.
 Current item status is authoritative only in [ROADMAP](ROADMAP.md#authoritative-status-register).
 **No deferred view is implemented or
 enabled**: no-review issuance, issued permits needing inspection, inspection
@@ -26,7 +26,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Live task list (current assignment, Other reviews trial) | yes (R2/R3/R7/R8/R10) | yes | A6 pending | trial | yes (trial) |
 | Issuance (trial): ready = stage + $0 + all fees invoiced + no holds | yes (R1, F4 rule `issuance`) | yes | A6 pending | trial, to confirm | yes (trial) |
 | Review history metrics (D1) | yes (R5/R6) | yes | A6 pending | definitions proposed | yes (trial) |
-| Record without a review (identity, membership, lifecycle facts) | helper proof; production joins use aliases, provenance and identity conflicts (5.84) | unknown | unknown | n/a | no |
+| Record without a review (identity, membership, lifecycle facts) | production aliases, whole-key provenance/conflict guards and owned evidence (v5.88); future key-first/cross-agency path conditional | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
 | No-review issuance eligibility | rule id answers "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
@@ -86,8 +86,9 @@ not a claim that registering a selector alone completes the current pipeline.
    and one `DATABASE_VIEWS` line with `required`, `grain` and `scope`
    (`tests/test_database_views.py`). Never a query from the page or a file.
 3. **Adapter.** A parser and a merge function in a new `src/js/5x-*.js`:
-   create or find records through the F1 identity/alias policy (currently still
-   to be integrated; `makePermit` alone is not an identity guard), add what rows report with
+   use the F1 alias merge path and offer internal keys atomically through
+   `offerRecordIdentity` (never assemble individual ID parts with `takeFirst`).
+   Use a verified contract before adding key-first/cross-agency joins. Add reported facts with
    `recordFact` (lifecycle) and `attachSubject` (one-to-many: give each
    subject a `subjectId` from its keys, a parent where it has one, the full
    timestamp in `at`, and actors kept apart). Do not create review tasks.
@@ -102,7 +103,10 @@ not a claim that registering a selector alone completes the current pipeline.
    entry, a `REVIEW_TYPES` entry naming that `selector`, its `report` and its
    section, and a `DETAIL_SECTIONS` entry if Full details needs one. Loading
    (by section), search, status cards, counts ("N records"), the drawer,
-   keyboard focus and saved filters then work without other code changes.
+   keyboard focus and saved filters then work through the shared path. Each
+   view's selector constrains its membership independently, even with a shared
+   track. Selectors run once over the full rendered snapshot; cached membership
+   is reused by rows, section counts and metrics.
 7. **Tests.** Synthetic fixture under `tests/fixtures/`, contract tests like
    `foundation.test.js`, a browser scenario, and a benchmark run if the
    source can list many records.
@@ -111,61 +115,50 @@ not a claim that registering a selector alone completes the current pipeline.
 
 ## Remaining integration proof
 
-- **F1/F5 (5.84):** `combineReports` now joins every adapter's rows through
-  number aliases (`recordNumberKey`: case and spacing only), attributes each
-  field to the source that supplied it (`p.provenance`; authority is the fixed
-  `REPORT_SOURCES` order, not arrival order) and records a later source's
-  different Accela key as an identity conflict (`identityConflict`): the record
-  is then unverified, gets no deep link from the disputed key and Full details
-  says so, while its rows stay listed. Notes keep their key (the first source's
-  printed number). Still open: Accela-key-first joins between sources (today's
-  sources share one agency and all print the number), and cross-agency data.
-- **F2/F5:** #92 gives retained facts/subjects owned copies and recursive stable
-  ties. Production source adapters still use their established task structures;
-  use the subject contract as those adapters evolve, without inventing future
-  inspection schemas. Tie selection is deterministic, not a claim of authority.
-- **F3 (5.85):** every source's contract now has a schema version (sent by
-  the server as `X-Dashboard-Schema`; a newer format than the page knows is
-  refused with what to do, coverage "unsupported"), nullable fields,
-  dependencies/enrichment, and bounds (window, limit, paging; the Site Plan
-  30-day window is declared). Source-as-of is a separate field read from
-  `X-Dashboard-Source-As-Of`; no release sends it because no watermark is
-  confirmed, and a fetch time is never reported as one. Still open: paging or
-  limits for any source (none is bounded today besides the Site Plan window).
-- **F4 (5.85):** `eligibility(rule, p, ctx)` and the issuance verdict read only
-  an explicit `sourceContext(now, reports)`; the result names its as-of time
-  and each source's coverage. Screen code passes nothing and gets the page's
-  current state. Inherited names are not rules. Unsupported future rules
-  remain unsupported.
-- **F6 (5.86):** views declare a `selector` and tracks may be `kind:
-  "record"`; `renderAll` lists the union of the views' selections
-  (`viewRecords`). The test-only lifecycle profile is injected into a copy of
-  the page by `tools/browser_smoke.cjs` ("F6: a test-only record view ...") and
-  proven through the ordinary path: its source loads only when its section
-  opens, a zero-review record is listed and counted ("1 record"), search and
-  the empty state work, Full details shows its registered section, Escape
-  returns focus, Building Code Review keeps its five permits, and a saved
-  view reopens after reload. `tests/js/view-profile.test.js` checks the same
-  dispatch headlessly and that the product registers no such profile. Not
-  done: a product view (deferred) and record-kind items in My work/metrics
-  beyond what list tracks already get.
-- **F7:** lazy loading and R9 measurement work. Since 5.87 the history
-  query has a hard bound: at most 15,000 task instances (most recently active
-  first, deterministic tie-break) and 100 statuses per instance, so at most
-  1.5 million rows. A cut is never silent. `Bounded` makes the panel narrow
-  its period to the days held completely and say so. `Truncated` instances
-  are left out of the figures and counted. The synthetic stress fixture at
-  the cap (90,000 rows, 15.5 MB of XML) parses in about 0.4 s and measures
-  both tracks in about 1.8 s in the development container (see
-  `docs/PERFORMANCE.md`). Not done: the
-  caps are not confirmed against real volumes (DBA, A6); the SQL is checked
-  as text only, never run against a database here; the server streams no
-  pages and aggregates nothing; open-task counts in a narrowed period cover
-  only tasks with a status since its start. At 10k synthetic records DOM/render
-  costs remain material.
-- **F8/A6:** documentation and tests prove only their stated software scope.
-  Every city-PC/DBA acceptance check remains pending. `STATE.records` contains
-  only loaded snapshots; there is no agency-wide store or future source access.
+- **F1/F5:** production adapters and the shared fact merge now retain whole
+  source-reported internal keys and per-component provenance. Compatible
+  complete evidence supersedes partial evidence as a tuple; unrelated partial
+  pieces never manufacture a verified link. Conflicts block issuance and LM
+  readiness. Aliases preserve distinct main, Site Plan, issuance and task-only
+  work; the first printed personal-note key remains. Snapshots own their
+  retained evidence. Conflicting rows still share a qualified by-number
+  display container; verified-key partitioning and ambiguous personal-key
+  migration are not proved by this guard. Confirm mapping semantics in SA07.
+  Future key-first/cross-agency joins remain conditional on
+  a verified source contract; do not silently migrate ambiguous personal keys.
+- **F2/F5:** typed subjects have owned nested evidence and deterministic ties.
+  Existing task adapters retain their task-specific models. Observation format
+  migrations and provenance for decision facts beyond common record fields are
+  still required before those persisted contracts change.
+- **F3/F4:** v5.85 supplies explicit evaluation context, source versions,
+  nullable/dependency/bounds declarations and separate source-as-of. v5.89 also
+  rejects unsupported history formats while retaining/retrying the last copy.
+  **Declared dependencies are not yet enforced by the loader.** Next, prove
+  transitive required dependency loading and failed-dependency coverage with
+  test-only sources, keeping optional enrichment optional. No verified source
+  watermark is available; a fetch time must not substitute for one.
+- **F6:** v5.86 proves a record profile through normal loading, filtering,
+  counts, details, focus and saved state. v5.90 closes the shared-track gap:
+  each view enforces its own selector, evaluated once over the complete record
+  universe and cached per snapshot. Unit/browser tests register two distinct
+  test-only views; the product still registers no lifecycle track/view/source.
+  Unsupported required dependencies remain F3, not a solved F6 guarantee.
+- **F7:** history caps at 15k task instances × 100 statuses (up to 1.5m rows).
+  v5.89 ranks only nonempty statuses, matching the returned population; open
+  counts obey a narrowed period. All-truncated, same-day-cut or future-dated
+  bounded answers cannot certify a complete period and show no misleading
+  figures. The stress fixture has 15k tasks but only six statuses each (90k
+  rows); it does **not** establish worst-case row/byte/memory performance.
+  Define and prove a total payload budget before promoting this trial or
+  increasing scope. Ordinary lists/search/counts/print remain full scope.
+- **F8/A6:** documentation/tests establish only stated software scope. All
+  ordinary city-PC and DBA acceptance remains pending. Future source schema,
+  access, watermarks and policy remain unknown; no agency-wide store is added.
+
+Corrections/development: [#99](https://github.com/kpbunnow/permit-review-dashboard/pull/99),
+[#100](https://github.com/kpbunnow/permit-review-dashboard/pull/100), [#101](https://github.com/kpbunnow/permit-review-dashboard/pull/101).
+See the [follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md) for reproductions,
+exact heads and validation. ROADMAP owns each item's current status.
 
 ## Questions for the DBA and staff (not asked or queried yet)
 
