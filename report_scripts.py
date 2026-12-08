@@ -8,6 +8,8 @@ against the report server or the database takes a new release.
   LAND_USE_SQL       the Land Use report's query (database fallback)
   ACTIVE_WORKFLOW_SQL the active workflow report's query (ACTIVE_WORKFLOW_SOURCE)
   HISTORIC_SQL       the Historic view's live query (HISTORIC_SOURCE)
+  TASKS_SQL          the live workflow-task list (/db/tasks.xml)
+  ISSUANCE_SQL       the live permit-issuance queue (/db/issuance.xml)
   PS_FETCH_SCRIPT    PowerShell that fetches a report as the signed-in user
   PS_SQL_SCRIPT      PowerShell that runs a report's query and writes report XML
   DB_PROBES          read-only checks for --diagnose --database (one number each)
@@ -455,6 +457,149 @@ DROP TABLE #tk;
 EXEC (@q) AT ERDBPROD;
 """
 
+
+# The permit-issuance queue (roadmap C1, 5.72): permits whose ACTIVE workflow
+# task is Permit Issuance, read live through ERDBPROD like TASKS_SQL, with the
+# evidence a "ready to issue" claim needs. Fee and condition lines are
+# aggregated per permit BEFORE anything is joined, so a permit with many fee
+# lines is still one row and no amount is counted twice.
+#   - Balance, TotalFee, TotalPaid: BPERMIT_DETAIL (NULL = not reported).
+#   - FeeItems / FeeNew / FeeNewAmount: F4FEEITEM lines; GF_ITEM_STATUS_FLAG
+#     'NEW' is understood to mean assessed but not yet invoiced, so a $0
+#     balance can still hide fees nobody has been billed for. That meaning is
+#     unconfirmed: --diagnose --database counts them (db_issuance_fees_new),
+#     and the page never calls a permit ready while any are reported.
+#   - Holds: applied conditions of Lock or Hold severity (B6CONDIT).
+#   - OtherOpen / OtherOpenCount: other active tasks on the permit (reviews
+#     still open), inspection and closing stages left out as in TASKS_SQL.
+# Read-only: the temporary #iss, #fee and #hold tables are the only things it
+# creates, and they are dropped. Column names are CONFIG.ISSUANCE in the page.
+ISSUANCE_SQL = r"""
+DECLARE @q nvarchar(max) = N'
+SET NOCOUNT ON;
+
+SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
+       B.RELATION_SEQ_ID, B.SD_STP_NUM,
+       B.SD_PRO_DES AS TASK, B.SD_APP_DES AS STATUS, B.G6_STAT_DD AS STATUS_DT,
+       LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.ASGN_MNAME,'''') IS NOT NULL
+             THEN B.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(B.ASGN_LNAME,''''))) AS ASGN_NAME,
+       B.G6_ASGN_DD AS ASGN_DT,
+       LTRIM(RTRIM(ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL
+             THEN B.GA_MNAME + '' '' ELSE '''' END + ISNULL(B.GA_LNAME,''''))) AS BY_NAME,
+       B.ASGN_AGENCY_CODE, B.ASGN_BUREAU_CODE, B.ASGN_DIVISION_CODE, B.ASGN_SECTION_CODE,
+       B.ASGN_GROUP_CODE, B.ASGN_OFFICE_CODE
+INTO #iss
+FROM dbo.B1PERMIT AS A
+JOIN dbo.GPROCESS AS B
+  ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
+ AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
+WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
+  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
+  AND B.SD_CHK_LV1 = ''Y''
+  AND B.SD_PRO_DES = ''Permit Issuance'';
+
+CREATE CLUSTERED INDEX ix_iss ON #iss (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+SELECT f.SERV_PROV_CODE, f.B1_PER_ID1, f.B1_PER_ID2, f.B1_PER_ID3,
+       COUNT(*) AS FEE_ITEMS,
+       SUM(CASE WHEN f.GF_ITEM_STATUS_FLAG = ''NEW'' THEN 1 ELSE 0 END) AS FEE_NEW,
+       SUM(CASE WHEN f.GF_ITEM_STATUS_FLAG = ''NEW'' THEN ISNULL(f.GF_FEE,0) ELSE 0 END) AS FEE_NEW_AMT
+INTO #fee
+FROM dbo.F4FEEITEM AS f
+WHERE f.REC_STATUS = ''A''
+  AND EXISTS (SELECT 1 FROM #iss AS i WHERE i.SERV_PROV_CODE = f.SERV_PROV_CODE
+              AND i.B1_PER_ID1 = f.B1_PER_ID1 AND i.B1_PER_ID2 = f.B1_PER_ID2 AND i.B1_PER_ID3 = f.B1_PER_ID3)
+GROUP BY f.SERV_PROV_CODE, f.B1_PER_ID1, f.B1_PER_ID2, f.B1_PER_ID3;
+
+SELECT c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3, COUNT(*) AS HOLDS
+INTO #hold
+FROM dbo.B6CONDIT AS c
+WHERE c.REC_STATUS = ''A'' AND c.B1_CON_STATUS = ''Applied''
+  AND c.B1_CON_IMPACT_CODE IN (''Lock'',''Hold'')
+  AND EXISTS (SELECT 1 FROM #iss AS i WHERE i.SERV_PROV_CODE = c.SERV_PROV_CODE
+              AND i.B1_PER_ID1 = c.B1_PER_ID1 AND i.B1_PER_ID2 = c.B1_PER_ID2 AND i.B1_PER_ID3 = c.B1_PER_ID3)
+GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3;
+
+SELECT A.B1_ALT_ID AS RecordID,
+       CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
+       t.TASK AS Task, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
+       NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
+       NULLIF(t.BY_NAME,'''') AS ActionBy,
+       ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
+       CONVERT(varchar(30), PD.BALANCE) AS Balance, CONVERT(varchar(30), PD.TOTAL_FEE) AS TotalFee,
+       CONVERT(varchar(30), PD.TOTAL_PAY) AS TotalPaid,
+       CONVERT(varchar(20), ISNULL(fe.FEE_ITEMS,0)) AS FeeItems,
+       CONVERT(varchar(20), ISNULL(fe.FEE_NEW,0)) AS FeeNew,
+       CONVERT(varchar(30), ISNULL(fe.FEE_NEW_AMT,0)) AS FeeNewAmount,
+       CONVERT(varchar(20), ISNULL(h.HOLDS,0)) AS Holds,
+       CONVERT(varchar(20), ISNULL(oo.N,0)) AS OtherOpenCount, op.NAMES AS OtherOpen,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
+FROM #iss AS t
+JOIN dbo.B1PERMIT AS A
+  ON A.SERV_PROV_CODE = t.SERV_PROV_CODE AND A.B1_PER_ID1 = t.B1_PER_ID1
+ AND A.B1_PER_ID2 = t.B1_PER_ID2 AND A.B1_PER_ID3 = t.B1_PER_ID3
+LEFT JOIN dbo.BPERMIT_DETAIL AS PD
+  ON PD.SERV_PROV_CODE = A.SERV_PROV_CODE AND PD.B1_PER_ID1 = A.B1_PER_ID1
+ AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN #fee AS fe
+  ON fe.SERV_PROV_CODE = t.SERV_PROV_CODE AND fe.B1_PER_ID1 = t.B1_PER_ID1
+ AND fe.B1_PER_ID2 = t.B1_PER_ID2 AND fe.B1_PER_ID3 = t.B1_PER_ID3
+LEFT JOIN #hold AS h
+  ON h.SERV_PROV_CODE = t.SERV_PROV_CODE AND h.B1_PER_ID1 = t.B1_PER_ID1
+ AND h.B1_PER_ID2 = t.B1_PER_ID2 AND h.B1_PER_ID3 = t.B1_PER_ID3
+LEFT JOIN dbo.BWORKDES AS BW
+  ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
+ AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN dbo.G3DPTTYP AS D1
+  ON D1.SERV_PROV_CODE = t.SERV_PROV_CODE AND D1.R3_AGENCY_CODE = t.ASGN_AGENCY_CODE
+ AND D1.R3_BUREAU_CODE = t.ASGN_BUREAU_CODE AND D1.R3_DIVISION_CODE = t.ASGN_DIVISION_CODE
+ AND D1.R3_SECTION_CODE = t.ASGN_SECTION_CODE AND D1.R3_GROUP_CODE = t.ASGN_GROUP_CODE
+ AND D1.R3_OFFICE_CODE = t.ASGN_OFFICE_CODE
+OUTER APPLY (   -- other open tasks: how many
+    SELECT COUNT(*) AS N
+    FROM dbo.GPROCESS AS g
+    WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
+      AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
+      AND g.SD_CHK_LV1 = ''Y'' AND g.SD_PRO_DES <> ''Permit Issuance''
+      AND g.SD_PRO_DES NOT LIKE ''%Inspect%'' AND g.SD_PRO_DES NOT LIKE ''%Clos%''
+) AS oo
+OUTER APPLY (   -- and which (names, comma separated)
+    SELECT STUFF((
+        SELECT '', '' + g.SD_PRO_DES
+        FROM dbo.GPROCESS AS g
+        WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
+          AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
+          AND g.SD_CHK_LV1 = ''Y'' AND g.SD_PRO_DES <> ''Permit Issuance''
+          AND g.SD_PRO_DES NOT LIKE ''%Inspect%'' AND g.SD_PRO_DES NOT LIKE ''%Clos%''
+        ORDER BY g.SD_PRO_DES
+        FOR XML PATH(''''), TYPE).value(''.'', ''nvarchar(max)''), 1, 2, '''') AS NAMES
+) AS op
+OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
+    SELECT TOP 1 UPPER(LTRIM(
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+           )) AS AddrLine
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+) AS ad
+ORDER BY A.B1_ALT_ID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
+
+DROP TABLE #hold;
+DROP TABLE #fee;
+DROP TABLE #iss;
+';
+EXEC (@q) AT ERDBPROD;
+"""
+
 # PowerShell does the actual HTTP request. It authenticates as the account this
 # process runs under, then writes either "OK:<base64-bytes>" or
 # "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
@@ -675,6 +820,26 @@ DB_PROBES = (
      "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') "
      "AND B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES NOT LIKE ''%Inspect%'' "
      "AND B.SD_PRO_DES NOT LIKE ''%Clos%''') AT ERDBPROD"),
+    # Roadmap C1 (5.72): the issuance queue, counted as ISSUANCE_SQL lists it,
+    # and how many fee items on those permits carry GF_ITEM_STATUS_FLAG 'NEW'
+    # (taken to mean assessed but not invoiced). Compare both with Accela
+    # before relying on "Ready to issue".
+    ("db_issuance_live",
+     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.B1PERMIT AS A JOIN dbo.GPROCESS AS B ON "
+     "A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1 AND A.B1_PER_ID2 = "
+     "B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3 WHERE A.SERV_PROV_CODE = ''MADISON'' AND "
+     "A.REC_STATUS = ''A'' AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN "
+     "(''Building'',''Zoning'') AND B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES = ''Permit "
+     "Issuance''') AT ERDBPROD"),
+    ("db_issuance_fees_new",
+     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.F4FEEITEM AS F WHERE F.REC_STATUS = ''A'' AND "
+     "F.GF_ITEM_STATUS_FLAG = ''NEW'' AND EXISTS (SELECT 1 FROM dbo.B1PERMIT AS A JOIN "
+     "dbo.GPROCESS AS B ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1 "
+     "AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3 WHERE A.SERV_PROV_CODE = "
+     "F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 AND A.B1_PER_ID2 = F.B1_PER_ID2 AND "
+     "A.B1_PER_ID3 = F.B1_PER_ID3 AND A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
+     "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') AND "
+     "B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES = ''Permit Issuance'')') AT ERDBPROD"),
 )
 
 

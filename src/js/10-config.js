@@ -43,6 +43,9 @@ var CONFIG = {
   // The server allows the query 60 s plus 30 s for PowerShell, and its wait
   // 5 s more; the page waits a little longer than that.
   TASKS_REPORT_TIMEOUT_MS: 110000,
+  // The live issuance queue (DATABASE_VIEWS "issuance", 5.72; roadmap C1).
+  ISSUANCE_PROXY_URL: "/db/issuance.xml",
+  ISSUANCE_REPORT_TIMEOUT_MS: 110000,
 
   // The Land Use report (Land Use Active Workflow Tasks): one row per active
   // workflow task on a land use record. It feeds the Land Use Review section.
@@ -65,6 +68,10 @@ var CONFIG = {
   //   TRACK_TASKS: the Accela task names behind each fixed review task (by
   //   REVIEW_TRACKS task id), compared without case or spaces. Check them
   //   against Accela if "Last action by" shows where "Assigned to" should.
+  // The issuance queue (59-issuance.js; report_scripts.ISSUANCE_SQL).
+  ISSUANCE: {
+    NAMESPACE: "DashboardPermitIssuance"
+  },
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",
     TRACK_TASKS: {

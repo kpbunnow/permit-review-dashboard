@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.71"
+VERSION = "5.72"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -196,6 +196,12 @@ HISTORIC_SQL = report_scripts.HISTORIC_SQL
 TASKS_SQL_TIMEOUT = 60
 TASKS_SQL = report_scripts.TASKS_SQL
 
+# The permit-issuance queue (report_scripts.ISSUANCE_SQL, roadmap C1): permits
+# at Permit Issuance with their balance, un-invoiced fees, holds and other
+# open tasks, live through ERDBPROD. A database view like the task list.
+ISSUANCE_SQL_TIMEOUT = 60
+ISSUANCE_SQL = report_scripts.ISSUANCE_SQL
+
 # Each source setting: its module variable, settings.ini key and environment
 # variable. launch_app.py applies the settings.ini keys.
 SOURCE_SETTINGS = {
@@ -309,6 +315,8 @@ REPORT_PROVENANCE = {
 DATABASE_VIEWS = {
     "tasks": {"report": "tasks", "freshness": "live", "need_rows": False,
               "required": ("RecordID", "ProcessId", "StepId", "Task")},
+    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False,
+                 "required": ("RecordID", "Task", "FeeNew", "Holds", "OtherOpenCount")},
 }
 DATABASE_VIEW_PREFIX = "/db/"
 DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}
@@ -603,6 +611,18 @@ _SQL_REPORTS = {
                 "use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "issuance": {
+        "sql": "ISSUANCE_SQL", "timeout": "ISSUANCE_SQL_TIMEOUT",
+        "ns": "DashboardPermitIssuance", "name": "DashboardPermitIssuance", "tablix": "Issuance",
+        "prefix": "", "omit_null": True,
+        "label": "permit issuance", "query_name": "ISSUANCE_SQL",
+        "where": "live Accela data for the issuance queue",
+        "why": ("The issuance queue (permits at Permit Issuance, with their balance, fees not "
+                "yet invoiced and holds) is read only from live Accela data, through the "
+                "reporting database's link to it, which your own account must be allowed to "
+                "use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -759,6 +779,8 @@ _DB_PROBE_LABELS = {
     "db_site_plan_repeats": "the Site Plan task keys",
     "db_historic_live": "live Accela data for Historic",
     "db_tasks_live": "live Accela data for the workflow task list",
+    "db_issuance_live": "live Accela data for the issuance queue",
+    "db_issuance_fees_new": "the issuance queue's fee status",
 }
 
 
@@ -773,7 +795,7 @@ def _db_probe_failure(name, code):
     if code == "!403":
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
-        if name in ("db_historic_live", "db_tasks_live"):
+        if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -806,7 +828,9 @@ def _db_probe_success(name, value):
                         "record; each is kept as its own task)." % value)
     counted = {"db_active_workflow": "%d rows", "db_site_plan": "%d active tasks",
                "db_historic_live": "%d active review tasks",
-               "db_tasks_live": "%d active tasks"}[name] % value
+               "db_tasks_live": "%d active tasks",
+               "db_issuance_live": "%d permits at Permit Issuance",
+               "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
 

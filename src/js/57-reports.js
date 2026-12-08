@@ -13,6 +13,11 @@ var REPORT_SOURCES = {
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59-issuance.js): the Issuance view's own report. Before
+  // the task list, so that list can attach to the permits it adds.
+  issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
+    parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // usedBy: it is no view's own report; it tells the views who has each task.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
