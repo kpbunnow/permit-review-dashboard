@@ -137,6 +137,8 @@ issuance trial correctly says Needs verification.
 
 ### R2 — Render Other reviews independently (high)
 
+**Status:** implemented in 5.78: sources contribute records unless `records: false`; the first paint needs a permit or the open view's own loaded report, so a task-only Other reviews list renders and filters while failed views keep their badges and file recovery; browser scenario with every other source failed.
+
 **Objective:** working task data stays usable when main/Historic/issuance fail.
 
 **Instructions:** separate source record contribution from its `section`
@@ -150,6 +152,8 @@ still has recovery; cached/source outage scenarios preserve focus and coverage.
 
 ### R3 — Apply explicit task lifecycle rules in Other reviews
 
+**Status:** implemented in 5.78: `othTaskOpen` / track `taskOpen` / `trackTaskOpen` used by filters and `workOpen`; approved-unfinished is ours ("Approved, not yet advanced"); unknown completion is listed as "Completion not reported" and agreed open by every consumer; tests for approved-unfinished, unknown, completed and inactive.
+
 **Objective:** lists, filters, work queues and counts agree about what is open.
 
 **Instructions:** fix `58-tasks.js` / shared task/work selectors so Approved
@@ -162,6 +166,8 @@ agree across status cards, same-task staff/type/department filters, My work,
 team workload and details. Existing genuine completed context remains separate.
 
 ### R4 — Keep inactive Historic companions out of current work
+
+**Status:** implemented in 5.78 in `histTasksFromFlags`: with none active, an explicitly unfinished inactive task beside a finished one is context; with nothing finished, both still show. Original blank-active/both-active and SSRS tests pass. Actual Historic parity remains A6.
 
 **Objective:** approved-awaiting-issuance context does not revive inactive work.
 

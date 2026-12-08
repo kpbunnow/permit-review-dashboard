@@ -49,7 +49,7 @@ test('a permit only in the task list is added, with its address', () => {
 
 test('categories come from shared status words; an unknown status is never guessed', () => {
   const D = domain();
-  const cat = extra => Array.from(D.otherReviewCategory(Object.assign({status: '', reviewer: ''}, extra)));
+  const cat = extra => Array.from(D.otherReviewCategory(Object.assign({status: '', reviewer: '', completionKnown: true}, extra)));
   assert.equal(cat({})[0], 'In Line For Initial Review');
   assert.equal(cat({reviewer: 'Someone'})[0], 'Needs Review');
   assert.equal(cat({status: 'Additional Info Required'})[0], 'Revisions Needed');
@@ -67,4 +67,40 @@ test('a permit only in the task list with nothing for Other reviews is not added
   const permits = new Map();
   D.mergeTaskRows(permits, D.parseTasksXml(xml([row('Plan Review', {RecordID: 'BLD-2026-0999'})])));
   assert.equal(permits.has('BLD-2026-0999'), false);
+});
+
+// Roadmap R3 (5.78): one lifecycle rule for the list, cards, filters, My work
+// and workload.
+test('R3: approved but explicitly unfinished is still work: needs advancing, ours, open everywhere', () => {
+  const D = domain();
+  const p = permitFrom(D, [row('Fire Review', {Status: 'Approved', AssignedTo: 'Finn Fire'})]);
+  D.STATE.permits = [p];
+  const t = Array.from(D.reviewTasks(p, 'oth'))[0];
+  assert.equal(t.cat, 'Needs Review');
+  assert.equal(t.sub, 'Approved, not yet advanced');
+  assert.equal(D.trackTaskOpen('oth', t), true);
+  const w = Array.from(D.workTasks(p)).filter(x => x.track === 'oth')[0];
+  assert.equal(D.workOpen(w), true);
+  assert.equal(D.workOwner(w), 'ours');
+});
+
+test('R3: completion not reported is listed for verification, and every consumer agrees it is open', () => {
+  const D = domain();
+  const r = row('Plumbing Review', {AssignedTo: 'Pip Plumber'});
+  delete r.Complete;
+  const p = permitFrom(D, [r]);
+  D.STATE.permits = [p];
+  const t = Array.from(D.reviewTasks(p, 'oth'))[0];
+  assert.equal(t.sub, 'Completion not reported');
+  assert.equal(t.completionKnown, false);
+  assert.equal(D.trackTaskOpen('oth', t), true);           // the staff/type filter keeps it
+  const w = Array.from(D.workTasks(p)).filter(x => x.track === 'oth')[0];
+  assert.equal(D.workOpen(w), true);                        // My work and workload count it
+});
+
+test('R3: completed or inactive tasks are not listed; Site Plan keeps its stricter rule', () => {
+  const D = domain();
+  const p = permitFrom(D, [row('Fire Review', {Complete: 'Y'}), row('Traffic Review', {Active: 'N'}), row('Utility Review')]);
+  assert.deepEqual(Array.from(p.oth_tasks, t => t.task), ['Utility Review']);
+  assert.equal(D.trackTaskOpen('lu', {active: true, complete: null, completionKnown: false}), false);
 });

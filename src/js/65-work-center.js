@@ -221,7 +221,9 @@ function workOwner(t){
 // Open = still work for someone. Land Use relies on the explicit task flags
 // (active and not complete), never on approved-looking status text.
 function workOpen(t){
-  if (t.track === "lu") return landUseTaskOpen(t);
+  // A task-list track decides from its workflow flags (Site Plan, Other
+  // reviews; roadmap R3), the same rule its view's filters use.
+  if ((REVIEW_TRACKS[t.track] || {}).taskOpen) return trackTaskOpen(t.track, t);
   return workOwner(t) !== "done" && t.cat !== CAT_READY;
 }
 // Evidence-based handoffs only: LM readiness (every reported subtask

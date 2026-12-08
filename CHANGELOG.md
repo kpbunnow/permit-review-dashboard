@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.78
+
+- Roadmap R2: the Other reviews view works on its own. When the active workflow, Historic, Site Plan and issuance reports all fail but the live task list loads, Other reviews lists its tasks and its filters work; Building Code (and each other failed view) keeps its own "unavailable" badge with Retry and file recovery. If nothing loaded has a permit to show and the open view's own report failed, the recovery screen appears as before.
+- Roadmap R3: one rule for what an Other reviews task is. A task explicitly unfinished (Complete=N) is current work everywhere (list, status cards, staff/type/department filters, My work and team workload), even when its status says Approved: it shows as "Needs Review: Approved, not yet advanced", since it still has to be moved on in Accela. A task whose completion Accela does not report is listed as "Needs Review: Completion not reported" so someone verifies it; it is no longer counted by My work but dropped by the staff filter. Completed and inactive tasks are not listed.
+- Roadmap R4: Historic: when neither Historic task is active, an inactive task that is explicitly unfinished beside an approved one is context (Full details), not current Needs Review work or anyone's workload. With no finished task to show, both are still shown, so no permit disappears.
+
 ## 5.77
 
 - Roadmap R10: when a review has two active instances, the current assignee is the most recent assignment by full date AND time (it used to compare days only, so a 9:00 assignment could win over a 14:00 one the same day). True ties are decided the same way every time (status time, then the higher workflow instance). The other active instance is no longer dropped: Full details lists it under "Also active".

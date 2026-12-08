@@ -60,6 +60,7 @@ var REVIEW_TRACKS = {
         reviewerLabel: "Assigned to", emptyStatus: "Not started",
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
+        taskOpen: function(t){ return landUseTaskOpen(t); },
         ageThresholds: [{ cat: CAT_REV_DONE, warn: null, alert: null }],
         ageDefault: { warn: null, alert: null } },
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
@@ -78,8 +79,16 @@ var REVIEW_TRACKS = {
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.oth_tasks || []; },
          categorize: function(t){ return otherReviewCategory(t); },
+         taskOpen: function(t){ return othTaskOpen(t); },
          ageDefault: { warn: null, alert: null } }
 };
+
+// Is a task on a task-list track current work? The track's own lifecycle
+// rule (taskOpen) where it declares one, else the Site Plan rule.
+function trackTaskOpen(track, t){
+  var def = REVIEW_TRACKS[track] || {};
+  return def.taskOpen ? def.taskOpen(t) : landUseTaskOpen(t);
+}
 
 // The sections, in the order of the switch in the header. Each view below
 // belongs to one; the dashboard opens on the first.

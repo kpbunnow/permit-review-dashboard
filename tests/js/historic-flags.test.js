@@ -94,3 +94,26 @@ test('the positional report keeps its own data-based rule', () => {
   assert.equal(p.has_hld, true);
   assert.equal(p.has_land, false);
 });
+
+test('R4: an inactive unfinished Landmark beside an inactive approved Local Historic stays context', () => {
+  const D = domain();
+  const p = permitFrom(D, 'Tasks="Permit Issuance" LandmarkStatus="Assigned for Review" LandmarkReviewer="Lee Landmark" ' +
+    'LandmarkActive="N" LandmarkComplete="N" HistoricStatus="Approved" HistoricReviewer="Example Reviewer" ' +
+    'HistoricStatusDate="2026-11-20T00:00:00" HistoricActive="N" HistoricComplete="Y"');
+  assert.equal(p.has_land, false);
+  assert.equal(p.has_hld, true);
+  assert.deepEqual(labels(D, p), ['Local Historic Review']);
+  assert.equal(p.hist_context.length, 1);
+  assert.equal(p.hist_context[0].label, 'Landmark Review');
+  // No current work or reviewer load for the inactive companion.
+  assert.equal(Array.from(D.histReviewersFor(p)).includes('Lee Landmark'), false);
+  assert.equal(Array.from(D.workTasks(p)).some(t => t.rev === 'Lee Landmark'), false);
+  assert.equal(Array.from(D.workTasks(p)).some(t => D.workOpen(t) && D.workOwner(t) === 'ours'), false);
+});
+
+test('R4: with neither task finished nor active, both are still shown (nothing disappears)', () => {
+  const D = domain();
+  const p = permitFrom(D, 'Tasks="Permit Issuance" LandmarkStatus="Assigned for Review" LandmarkActive="N" LandmarkComplete="N" ' +
+    'HistoricStatus="Assigned for Review" HistoricActive="N" HistoricComplete="N"');
+  assert.deepEqual(labels(D, p), ['Landmark Review', 'Local Historic Review']);
+});

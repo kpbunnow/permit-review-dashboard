@@ -194,6 +194,24 @@ async function main() {
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-0002');
     });
 
+    await scenario("R2: with every other source down, the task list alone shows Other reviews; Building Code keeps recovery", async p=>{
+      await p.route('**/ssrs.xml',r=>r.fulfill({status:502,contentType:'text/plain',body:'report server unavailable'}));
+      const body='<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>'+
+        '<Details RecordID="OTH-2026-0100" ProcessId="7" StepId="1" Task="Fire Review" Active="Y" Complete="N" AssignedTo="Finn Fire" AssignedDept="Fire Prevention" Address="100 EXAMPLE ST" />'+
+        '</Details_Collection></Tasks></Report>';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Building Code has no data of its own: its badge says so, with recovery.
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'),'unavailable');
+      assert.equal(await p.locator('#statusOverlay').isVisible(),false);
+      await p.locator('input[name=rt][value=other]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('.rec[data-record-id="OTH-2026-0100"]').innerText(),/Assigned to:\s*Finn Fire/);
+      await openFilters(p);
+      await p.locator('.f-rev[value="Finn Fire"]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
+    });
+
     await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
       // Reassigned in Accela: the report still names the last actor.
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('AssignedTo="Pat Reviewer"','AssignedTo="Casey Owner"')}));

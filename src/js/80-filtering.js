@@ -129,7 +129,7 @@ function syncFilterControls(f, opts){
 function filteredTasks(f, permit, allTasks){
   var ready = f.preset === "ready" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
   return allTasks.filter(function(t){
-    if (f.openTasksOnly && !landUseTaskOpen(t)) return false;
+    if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && t.taskType !== f.landTaskType) return false;
     if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
     return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(t.rev) >= 0) &&
