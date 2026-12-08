@@ -196,7 +196,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Email (mailto / Outlook web) | `A0-event-wiring.js` — `buildComposeUrl`, `sendSelectedEmails`; templates `EMAIL_TEMPLATES` and `CONFIG.EMAIL_*` in `10-config.js` |
 | Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderTrackBlock` |
 | Contact bubble / panel | `72-contacts.js` — `renderContactBubble`, `hydrateContactPanel`, `renderContactPanel`, `splitEmails`, `mailtoHref` |
-| Permit detail drawer | `75-drawer.js` — `drawerHtml` (pure), `openDrawer`, `closeDrawer`; its actions reuse `recordClick` (`A0-event-wiring.js`) |
+| Permit detail drawer | `75-drawer.js` — `inlineDetailsHtml` (pure; the in-card "All reviews" table that "Full details" opens, 5.97), `drawerHtml` (pure; the window its "Open in window" button opens), `openDrawer`, `closeDrawer`; its actions reuse `recordClick` (`A0-event-wiring.js`) |
 | Filters | `80-filtering.js` — `apply` (composes `readFilters`, `filterRecords`, `applyViewChange`) |
 | Saved filters | `71-saved-filters.js` — `currentFilterSnapshot`, `applySavedFilters`, `switchReviewType` |
 | My work & team panel | `62`–`68`: `64-work-storage.js` (saving), `65-work-center.js` (tasks, queues, change tracking), `66-work-tools.js` (navigation, backups), `67-work-quality.js` (data checks), `68-work-render.js` (drawing and wiring) |

@@ -318,27 +318,34 @@ function _measurer(){
   }
 }
 
-// Width of one cell's text. The label ("Reviewer:") is rendered at weight
-// 500 and the value at 400, so they're measured separately - assuming one
-// weight for the whole string is off by enough to show as a ragged edge.
+// Width of one cell's text (5.97 layout: task name, status pill, person).
+// Each is drawn at its own weight and size, so each is measured that way;
+// assuming one weight for the whole string is off by enough to show as a
+// ragged edge.
 function _cellWidth(ctx, el, family, size){
   size = size || "13px";
-  var label = el.querySelector("b");
   var w = 0;
-  if (label) {
-    ctx.font = "500 " + size + " " + family;
-    w += ctx.measureText(label.textContent).width;
-    ctx.font = "400 " + size + " " + family;
-    w += ctx.measureText(el.textContent.slice(label.textContent.length)).width;
-  } else {
-    // The review-type cell is bold throughout. A "Most urgent" tag inside it
-    // is smaller text but has its own margin, padding and border.
-    ctx.font = "700 " + size + " " + family;
-    w += ctx.measureText(el.textContent).width;
-    if (el.querySelector(".lead-tag")) w += 24;
+  if (el.classList.contains("trk-st")) {
+    // The pill: bold, a little smaller, with padding and a border.
+    ctx.font = "700 " + (parseFloat(size) * 0.88).toFixed(1) + "px " + family;
+    return ctx.measureText(el.textContent).width + 22;
   }
+  if (el.classList.contains("trk-who")) {
+    var hidden = el.querySelector(".visually-hidden");
+    ctx.font = "400 " + size + " " + family;
+    return ctx.measureText(el.textContent.slice(hidden ? hidden.textContent.length : 0)).width;
+  }
+  // The task-name cell is bold throughout. A "Most urgent" tag inside it
+  // is smaller text but has its own margin, padding and border.
+  ctx.font = "700 " + size + " " + family;
+  w += ctx.measureText(el.textContent).width;
+  if (el.querySelector(".lead-tag")) w += 24;
   return w;
 }
+
+// The measured cells, by column (--trk-c1..3). A row without a task name
+// simply has no first cell.
+var TRACK_COLUMNS = [".trk-h", ".trk-st", ".trk-who"];
 
 function fitTrackColumns(){
   var list = document.getElementById("list");
@@ -374,9 +381,10 @@ function fitTrackColumns(){
     max = [0, 0, 0];            // the last column takes what's left
 
     for (var i = 0; i < rows.length; i++) {
-      var cells = rows[i].children;
-      for (var c = 0; c < 3 && c < cells.length; c++) {
-        var w = _cellWidth(ctx, cells[c], family, size);
+      for (var c = 0; c < TRACK_COLUMNS.length; c++) {
+        var cell = rows[i].querySelector(":scope > " + TRACK_COLUMNS[c]);
+        if (!cell) continue;
+        var w = _cellWidth(ctx, cell, family, size);
         if (w > max[c]) max[c] = w;
       }
     }

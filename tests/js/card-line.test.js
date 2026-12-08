@@ -1,0 +1,84 @@
+"use strict";
+// 5.97 card layout (staff choice "E"): a card shows only the selected view's
+// task, as one line (status pill, person, department) with no "Assigned to:"
+// / "Status:" words and no status date; every review on the permit is in the
+// inline Full details table. Synthetic data only.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {load} = require('./harness');
+
+function domain() {
+  const D = load({document:{readyState:'loading',addEventListener(){},querySelector(){return {value:'plan'};}}});
+  D.STATE.today = new Date(2026, 11, 8);
+  return D;
+}
+function permit(D, extra) {
+  return Object.assign(D.makePermit('BLD-2026-0101'), {has_plan: true, plan_status: 'Under Review',
+    plan_reviewer: 'Pat Reviewer', plan_status_date: new Date(2026, 11, 3),
+    has_zon: true, zon_status: 'Additional Info Required', zon_reviewer: 'Alex Zoner',
+    zon_status_date: new Date(2026, 11, 1), zon_comments: 'Waiting on revised <site> plan.'}, extra || {});
+}
+const trackHtml = (row, trk) => row.slice(row.indexOf('data-trk="' + trk + '"'), row.indexOf('</div></div>', row.indexOf('data-trk="' + trk + '"')));
+
+test('the card line has no labels and no status date; the status is a pill', () => {
+  const D = domain();
+  const row = D.renderOneRecord(permit(D));
+  const plan = trackHtml(row, 'plan');
+  assert.match(plan, /<span class="st-pill st-city">Under Review<\/span>/);
+  assert.match(plan, /<span class="trk-name">Pat Reviewer<\/span>/);
+  assert.doesNotMatch(plan, /trk-h/);                     // the view button names the task
+  assert.doesNotMatch(row, /<b>(Assigned to|Status|Reviewer|Status date):<\/b>/);
+  assert.doesNotMatch(row.slice(row.indexOf('rec-body')), /trk-date|12\/03\/2026/);   // no status date on the card
+  // Whose move it is sets the tone: the applicant's is amber.
+  assert.match(trackHtml(row, 'zon'), /st-pill st-warn">Revisions Needed/);
+});
+
+test('an unassigned task says Not Yet Assigned, and both wordings still search', () => {
+  const D = domain();
+  const p = permit(D, {plan_reviewer: '', has_zon: false});
+  // Assignment is "known" only from the live task list: an active task with nobody on it.
+  D.mergeTaskRows(new Map([[p.record_id, p]]), D.parseTasksXml(
+    '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+    '<Details RecordID="BLD-2026-0101" ProcessId="7" StepId="8" Task="Plan Review" Active="Y" AssignedTo="" />' +
+    '</Details_Collection></Tasks></Report>'));
+  D.STATE.permits = [p];
+  const row = D.renderOneRecord(p);
+  assert.match(trackHtml(row, 'plan'), /<span class="kv-none">Not Yet Assigned<\/span>/);
+  assert.doesNotMatch(row, /Waiting To Be Assigned<\/span>/);
+  const blob = D.buildSearchBlob(p, [], []);
+  assert.match(blob, /not yet assigned/);
+  assert.match(blob, /waiting to be assigned/);
+});
+
+test('task names stay only where a view holds several tasks', () => {
+  const D = domain();
+  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.plan), false);
+  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.zon), false);
+  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.iss), false);   // one Permit Issuance task per permit
+  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.hist, false), false);  // one Historic task: the view names it
+  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.hist, true), true);    // Landmark and Local Historic together
+  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.lu), true);
+  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.oth), true);
+});
+
+test('inline Full details lists every review, this view first and marked, with an Open in window button', () => {
+  const D = domain();
+  const html = D.inlineDetailsHtml(permit(D), 'zon');
+  assert.match(html, /<h3 class="rd-title">All reviews on this permit<\/h3>/);
+  assert.match(html, /class="drawer-btn"[^>]*aria-haspopup="dialog"[^>]*>Open in window<\/button>/);
+  const zon = html.indexOf('>Zoning Review'), plan = html.indexOf('>Building Code Review');
+  assert.ok(zon > 0 && plan > zon, 'the selected view’s review comes first');
+  assert.match(html, /<tr class="rd-this"><th scope="row">Zoning Review <span class="rd-tag">this view<\/span>/);
+  assert.doesNotMatch(html.slice(plan - 40, plan), /rd-this/);
+  assert.match(html, /<td>12\/01\/2026<\/td>/);           // dates live here now
+  assert.match(html, /Waiting on revised &lt;site&gt; plan\./);   // comments escaped, in full
+  // Without the live task list the report only knows who acted last, and says so.
+  assert.match(html, /Not reported<\/span> <span class="kv-dept">\(last action by Pat Reviewer\)/);
+});
+
+test('inline Full details on a permit with no open reviews says so', () => {
+  const D = domain();
+  const p = D.makePermit('BLD-2026-0102');
+  assert.match(D.inlineDetailsHtml(p, 'plan'), /No open review tasks\./);
+  assert.doesNotMatch(D.inlineDetailsHtml(p, 'plan'), /<table/);
+});

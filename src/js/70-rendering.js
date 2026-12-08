@@ -514,6 +514,11 @@ function renderOneRecord(p){
 
   var searchBlob = buildSearchBlob(p, contacts, designers);
 
+  // Full details opens in the card (inline, 5.97); a refresh redraws the
+  // list, so a permit whose details were open comes back open.
+  var detailsId = "det-" + encodeURIComponent(p.record_id);
+  var detailsOpen = !!_inlineDetails[p.record_id];
+
   var addrHtml = p.address ? esc(p.address) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
@@ -528,8 +533,8 @@ function renderOneRecord(p){
         '</div>' +
         '<div class="rec-right">' +
           groupBadges + signBadge + taskBadge + landUseReadyHtml(p, false) + balPill + renderContactBubble(p, contacts, designers) +
-          '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
-            ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
+          '<button class="details-btn" type="button" aria-expanded="' + (detailsOpen ? 'true' : 'false') + '"' +
+            ' aria-controls="' + esc(detailsId) + '" aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -537,6 +542,8 @@ function renderOneRecord(p){
       '<div class="rec-body">' +
         taskSummary + '<div class="tracks"' + (multiple ? ' id="' + esc(taskListId) + '"' : '') + '>' + trackBlocks + '</div>' +
       '</div>' +
+      '<div class="rec-details' + (detailsOpen ? '' : ' hidden') + '" id="' + esc(detailsId) + '">' +
+        (detailsOpen ? inlineDetailsHtml(p, reviewType()) : '') + '</div>' +
     '</div>'
   );
 }
@@ -569,30 +576,46 @@ function trackOpenTag(p, b, def){
     (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>';
 }
 
-// Everything sits on ONE row: review type, reviewer, status, status date.
-// The intake date is deliberately left out - the record header already
-// carries it, and repeating it here cost a line on every permit.
+// One quiet line per task (5.97, staff choice "E"): the status as a coloured
+// pill, then the person and their department. No "Assigned to:" / "Status:"
+// words and no task name where the view button already names the task:
+// staff found the repeated labels noisy. The status date is left off too:
+// the age on the right counts from it, and Full details lists it. The task
+// name stays where a track can hold several tasks (namesTasks), since there
+// it is what tells the lines apart.
 function trackRowHtml(b, def){
-  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Waiting To Be Assigned";
+  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status);
-  return '<div class="trk-r">' +
-    '<span class="trk-h">' + esc(b.label) +
+  var named = trackNamesTasks(def, b.several);
+  var lastAction = reviewer && b.reviewerLabel === "Last action by";
+  // What the missing words said, kept for a hover and for screen readers.
+  var whoTitle = b.reviewerTitle || (lastAction ? "Last action by" : (b.reviewerLabel || def.reviewerLabel || "Reviewer"));
+  return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
+    (named ? '<span class="trk-h">' + esc(b.label) +
       (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
-        '\u2019s status, age and queue">Most urgent</span>' : '') +
-      '</span>' +
-    '<span class="kv"' + (b.reviewerTitle ? ' title="' + esc(b.reviewerTitle) + '"' : '') + '><b>' +
-      esc(b.reviewerLabel || def.reviewerLabel || "Reviewer") + ':</b> ' +
-      (reviewer ? esc(revTxt) : '<span class="kv-none">' + esc(revTxt) + '</span>') +
-      (b.dept ? ' <span class="kv-dept">(' + esc(b.dept) + ')</span>' : '') +
-      '</span>' +
-    '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>' +
-    // The status date is hidden on the review being viewed - the record
-    // header already shows it on the right - and visible on the other
-    // review, where nothing else reports it.
-    '<span class="kv trk-date"><b>Status date:</b> ' +
-      (b.dateText ? esc(b.dateText) : '<span class="kv-none">\u2014</span>') +
+        '’s status, age and queue">Most urgent</span>' : '') +
+      '</span>' : '') +
+    '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
+    '<span class="trk-who" title="' + esc(whoTitle) + '">' +
+      (lastAction ? '<span class="kv-none">Last action by </span>' : '<span class="visually-hidden">' + esc(whoTitle) + ': </span>') +
+      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>' : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+      (b.dept ? ' <span class="kv-dept">· ' + esc(b.dept) + '</span>' : '') +
       '</span>' +
   '</div>';
+}
+
+function trackNamesTasks(def, several){
+  if (def.namesTasks === "several") return !!several;
+  if (def.namesTasks !== undefined) return !!def.namesTasks;
+  return !!def.taskList || (def.tasks || []).length > 1;
+}
+
+// A status as a coloured pill, toned by whose move it is (stageOwner): with
+// the applicant amber, done or ready green, with the City the accent colour.
+function statusPillHtml(text, cat, sub, track){
+  var owner = stageOwner(cat, sub || "", track);
+  var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
+  return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
 }
 
 // Comments get a second row; long ones fold behind a disclosure.
@@ -625,7 +648,7 @@ function buildSearchBlob(p, contacts, designers){
       if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
-      if(!task.rev) parts.push("Waiting To Be Assigned");
+      if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
       if (task.assignment === "known" && task.rev) parts.push(task.rev);
       if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);

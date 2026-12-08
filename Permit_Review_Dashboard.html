@@ -147,8 +147,6 @@
     .section-opt span { width:100%; justify-content:center; text-align:center; white-space:normal;
       font-size:13px; padding:6px 8px; line-height:1.2; }
   }
-  /* Site Plan (Land Use) tasks: each row says its own status date and department. */
-  .track.t-lu .trk-date { display:inline; }
   .kv-dept { color:var(--muted); }
   /* Compact / Comfortable switch in the header. */
   .density {
@@ -693,9 +691,9 @@
   }
   .track:hover { border-color:var(--accent); }
 
-  /* One row per review: type, reviewer, status, status date. The review
-     type reads as the row's heading but sits inline, so a permit takes a
-     single line instead of two. */
+  /* One quiet line per task (5.97): status pill, then person and
+     department; the task name leads only where a view holds several tasks
+     (.has-h). */
   .trk-h {
     font-weight:700; font-size:var(--fs-track); color:var(--ink);
     flex:0 0 auto; margin-right:2px;
@@ -708,15 +706,30 @@
   .trk-r {
     display:grid;
     grid-template-columns:
+      var(--trk-c2, max-content)
+      var(--trk-c3, max-content)
+      auto;
+    align-items:center; column-gap:18px; row-gap:4px;
+    font-size:var(--fs-track); color:var(--body);
+  }
+  .trk-r.has-h {
+    grid-template-columns:
       var(--trk-c1, max-content)
       var(--trk-c2, max-content)
       var(--trk-c3, max-content)
-      auto
-      max-content;   /* comment marker, secondary tracks only */
-    align-items:baseline; column-gap:18px; row-gap:4px;
-    font-size:var(--fs-track); color:var(--body);
+      auto;
   }
   .trk-r > * { min-width:0; overflow-wrap:break-word; }
+  .trk-name { color:var(--ink); }
+  /* A status as a pill, toned by whose move it is (statusPillHtml). */
+  .st-pill {
+    display:inline-block; font-size:.88em; font-weight:700; line-height:1.35;
+    padding:2px 10px; border-radius:100px; border:1px solid transparent; white-space:nowrap;
+  }
+  .st-pill.st-city { background:var(--accent-bg); color:var(--accent-text); }
+  .st-pill.st-warn { background:var(--warn-chip-bg); color:var(--warn-chip-ink); }
+  .st-pill.st-ok   { background:var(--success-bg); color:var(--success); }
+  @media (forced-colors:active) { .st-pill { border-color:CanvasText; } }
   .kv-none { color:var(--muted); font-style:italic; }
   .kv { display:inline; }
   .kv b { color:var(--muted); font-weight:500; }
@@ -830,9 +843,6 @@
   .track.bday-dog .trk-h::after  { content:" \1F43E"; }
 
 
-  /* On the review being viewed the status date is redundant - the record
-     header carries it. (Full details shows every review's status date.) */
-  .track .trk-date { display:none; }
 
   /* Contact bubble */
   .cbubble { position:relative; }
@@ -1096,9 +1106,30 @@
   .dr-comments p { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .dr-comments { margin-top:8px; }
   .cpanel.dr-contacts { position:static; min-width:0; max-width:none; box-shadow:none; padding:12px; }
-  .drawer-btn { font:inherit; font-size:12px; font-weight:600; color:var(--accent); background:var(--panel);
+  .drawer-btn, .details-btn { font:inherit; font-size:12px; font-weight:600; color:var(--accent); background:var(--panel);
     border:1px solid var(--line); border-radius:100px; padding:4px 12px; cursor:pointer; white-space:nowrap; }
-  .drawer-btn:hover, .drawer-btn[aria-expanded="true"] { border-color:var(--accent); }
+  .drawer-btn:hover, .drawer-btn[aria-expanded="true"], .details-btn:hover { border-color:var(--accent); }
+  .details-btn[aria-expanded="true"] { background:var(--accent); border-color:var(--accent); color:var(--panel); }
+  /* Full details, inline under the card (5.97): every review on the permit. */
+  .rec-details { border-top:1px solid var(--line); padding:12px var(--row-pad-x) 14px; background:var(--track-bg);
+    border-radius:0 0 var(--radius-sm) var(--radius-sm); }
+  .rd-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+  .rd-title { margin:0; font-size:14px; color:var(--ink); }
+  .rd-note { margin:4px 0 10px; font-size:12.5px; color:var(--muted); }
+  .rd-wrap { overflow-x:auto; }
+  .rd-table { width:100%; border-collapse:collapse; font-size:var(--fs-track); color:var(--body); }
+  .rd-table th, .rd-table td { text-align:left; vertical-align:top; padding:7px 10px; border-bottom:1px solid var(--line); }
+  .rd-table thead th { font-size:12px; font-weight:600; color:var(--muted); padding-top:2px; }
+  .rd-table tbody th { font-weight:700; color:var(--ink); }
+  .rd-table tr.rd-this > * { background:var(--accent-bg); }
+  .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
+  .rd-tag { font-size:11px; font-weight:700; color:var(--accent-text); white-space:nowrap; }
+  .rd-cmt { white-space:pre-wrap; overflow-wrap:anywhere; max-width:48ch; }
+  @container permit-list (max-width:760px) {
+    .rd-table thead { display:none; }
+    .rd-table tr { display:block; padding:6px 0; border-bottom:1px solid var(--line); }
+    .rd-table th, .rd-table td { display:block; border:0; padding:2px 10px; }
+  }
   .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
   .age, .card-n, .rec-date, .src-t { font-variant-numeric:tabular-nums; }
   .hdr-icon { display:block; width:16px; height:16px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
@@ -1170,12 +1201,12 @@
     .filterbar { position:static; max-height:none; overflow:visible; }
   }
   @media (pointer:coarse), (max-width:640px) {
-    .hdr-btn, .theme-toggle, .density span, .cbtn, .drawer-btn, .age, .balance,
+    .hdr-btn, .theme-toggle, .density span, .cbtn, .drawer-btn, .details-btn, .age, .balance,
     .fchip, .fb-link, .fb-btn, .fb-clear, .src-act, .tmpl-toggle, button.cp, .pid-copy, .dr-btn, .seg-opt span,
     .empty-state button, #supportDetails button, #loadFailure button {
       min-height:36px;
     }
-    .cbtn, .drawer-btn, .age, .balance, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
+    .cbtn, .drawer-btn, .details-btn, .age, .balance, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
     .seg-opt span { justify-content:center; }
     .pid, .addr { padding-block:6px; }
     .rec-left { row-gap:0; }
@@ -1203,7 +1234,7 @@
   @media print {
     header { background:#fff !important; color:#000 !important; border-bottom:2px solid #000; }
     .card,.rec { break-inside:avoid; box-shadow:none; }
-    .skip-link, .hdr-actions, .filterbar, .searchrow, .drawer, .drawer-backdrop, .drawer-btn { display:none; }
+    .skip-link, .hdr-actions, .filterbar, .searchrow, .drawer, .drawer-backdrop, .drawer-btn, .details-btn { display:none; }
     body { background:#fff !important; color:#000 !important; }
     /* Keep printed copies plain — a printout may go in a file or to an
        applicant, so the easter egg stays on screen only. */
@@ -2277,6 +2308,14 @@ function templateOfferedFor(t, p){
 //              CONFIG.AGE_DEFAULT); {warn: null, alert: null} = never flag.
 //   reviewerLabel / emptyStatus  how a task row names its person, and what it
 //              says when the task has no status yet.
+//   namesTasks whether a card's task line starts with the task's name. The
+//              view button already names the task, so a track with one task
+//              per permit leaves it off (5.97, staff request); "several"
+//              names them only on a permit showing more than one (Historic:
+//              Landmark and Local Historic, which staff also found repeated
+//              the view button on a one-task card). Site Plan and Other
+//              reviews keep the name: there it IS the task, not the view.
+//              Default: true for a task list or several fixed tasks.
 //   pickup     false: nothing is ever "ready to issue" here, so the metrics
 //              panel leaves that tile and column out.
 //   kind       "record": the track lists items that are not reviews (a
@@ -2289,7 +2328,7 @@ var REVIEW_TRACKS = {
   zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
     tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }] },
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
-          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks",
+          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks", namesTasks: "several",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
                   { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] },
   // Land use workflow tasks (56-land-use.js). No time limits yet (staff
@@ -2305,7 +2344,7 @@ var REVIEW_TRACKS = {
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
-  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss",
+  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
@@ -3753,24 +3792,25 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat,
-          variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept });
+          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
+          variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
     }
     // With several open tasks on one track (Historic), mark the one that
     // decides the permit's status, age and queue, so the two read differently.
     var openTasks = (def.tasks || []).length > 1 ? tasksFor(p, track) : [];
     var leadId = openTasks.length > 1 ? (primaryReviewTask(openTasks, track) || {}).id : null;
+    var shown = (def.tasks || []).filter(function(spec){ return !!p[spec.present]; }).length;
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
         reviewer: asg.name, status: raw, dateText: date ? fmtDate(date) : "",
-        comments: clean(p[prefix + "_comments"]), cat: tr[0], dept: asg.dept,
-        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Waiting To Be Assigned" : "Not reported",
+        comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
+        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",
-        variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id });
+        variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id, several: shown > 1 });
     }).join("");
   }).join("");
 }
@@ -8742,6 +8782,11 @@ function renderOneRecord(p){
 
   var searchBlob = buildSearchBlob(p, contacts, designers);
 
+  // Full details opens in the card (inline, 5.97); a refresh redraws the
+  // list, so a permit whose details were open comes back open.
+  var detailsId = "det-" + encodeURIComponent(p.record_id);
+  var detailsOpen = !!_inlineDetails[p.record_id];
+
   var addrHtml = p.address ? esc(p.address) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
@@ -8756,8 +8801,8 @@ function renderOneRecord(p){
         '</div>' +
         '<div class="rec-right">' +
           groupBadges + signBadge + taskBadge + landUseReadyHtml(p, false) + balPill + renderContactBubble(p, contacts, designers) +
-          '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
-            ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
+          '<button class="details-btn" type="button" aria-expanded="' + (detailsOpen ? 'true' : 'false') + '"' +
+            ' aria-controls="' + esc(detailsId) + '" aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -8765,6 +8810,8 @@ function renderOneRecord(p){
       '<div class="rec-body">' +
         taskSummary + '<div class="tracks"' + (multiple ? ' id="' + esc(taskListId) + '"' : '') + '>' + trackBlocks + '</div>' +
       '</div>' +
+      '<div class="rec-details' + (detailsOpen ? '' : ' hidden') + '" id="' + esc(detailsId) + '">' +
+        (detailsOpen ? inlineDetailsHtml(p, reviewType()) : '') + '</div>' +
     '</div>'
   );
 }
@@ -8797,30 +8844,46 @@ function trackOpenTag(p, b, def){
     (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>';
 }
 
-// Everything sits on ONE row: review type, reviewer, status, status date.
-// The intake date is deliberately left out - the record header already
-// carries it, and repeating it here cost a line on every permit.
+// One quiet line per task (5.97, staff choice "E"): the status as a coloured
+// pill, then the person and their department. No "Assigned to:" / "Status:"
+// words and no task name where the view button already names the task:
+// staff found the repeated labels noisy. The status date is left off too:
+// the age on the right counts from it, and Full details lists it. The task
+// name stays where a track can hold several tasks (namesTasks), since there
+// it is what tells the lines apart.
 function trackRowHtml(b, def){
-  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Waiting To Be Assigned";
+  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status);
-  return '<div class="trk-r">' +
-    '<span class="trk-h">' + esc(b.label) +
+  var named = trackNamesTasks(def, b.several);
+  var lastAction = reviewer && b.reviewerLabel === "Last action by";
+  // What the missing words said, kept for a hover and for screen readers.
+  var whoTitle = b.reviewerTitle || (lastAction ? "Last action by" : (b.reviewerLabel || def.reviewerLabel || "Reviewer"));
+  return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
+    (named ? '<span class="trk-h">' + esc(b.label) +
       (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
-        '\u2019s status, age and queue">Most urgent</span>' : '') +
-      '</span>' +
-    '<span class="kv"' + (b.reviewerTitle ? ' title="' + esc(b.reviewerTitle) + '"' : '') + '><b>' +
-      esc(b.reviewerLabel || def.reviewerLabel || "Reviewer") + ':</b> ' +
-      (reviewer ? esc(revTxt) : '<span class="kv-none">' + esc(revTxt) + '</span>') +
-      (b.dept ? ' <span class="kv-dept">(' + esc(b.dept) + ')</span>' : '') +
-      '</span>' +
-    '<span class="kv"><b>Status:</b> ' + esc(stTxt) + '</span>' +
-    // The status date is hidden on the review being viewed - the record
-    // header already shows it on the right - and visible on the other
-    // review, where nothing else reports it.
-    '<span class="kv trk-date"><b>Status date:</b> ' +
-      (b.dateText ? esc(b.dateText) : '<span class="kv-none">\u2014</span>') +
+        '’s status, age and queue">Most urgent</span>' : '') +
+      '</span>' : '') +
+    '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
+    '<span class="trk-who" title="' + esc(whoTitle) + '">' +
+      (lastAction ? '<span class="kv-none">Last action by </span>' : '<span class="visually-hidden">' + esc(whoTitle) + ': </span>') +
+      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>' : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+      (b.dept ? ' <span class="kv-dept">· ' + esc(b.dept) + '</span>' : '') +
       '</span>' +
   '</div>';
+}
+
+function trackNamesTasks(def, several){
+  if (def.namesTasks === "several") return !!several;
+  if (def.namesTasks !== undefined) return !!def.namesTasks;
+  return !!def.taskList || (def.tasks || []).length > 1;
+}
+
+// A status as a coloured pill, toned by whose move it is (stageOwner): with
+// the applicant amber, done or ready green, with the City the accent colour.
+function statusPillHtml(text, cat, sub, track){
+  var owner = stageOwner(cat, sub || "", track);
+  var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
+  return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
 }
 
 // Comments get a second row; long ones fold behind a disclosure.
@@ -8853,7 +8916,7 @@ function buildSearchBlob(p, contacts, designers){
       if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
-      if(!task.rev) parts.push("Waiting To Be Assigned");
+      if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
       if (task.assignment === "known" && task.rev) parts.push(task.rev);
       if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
@@ -9232,6 +9295,72 @@ function renderPhoneButton(phone){
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null};
 
+// ----------------------------------------------------------------------------
+// Full details in the card (5.97). Staff chose to see only the selected
+// view's task on each card, with every other review one click away inside the
+// card: "Full details" now opens an "All reviews on this permit" table under
+// the card, and its "Open in window" button opens the full window above
+// (contacts, facts, templates), which staff asked to keep. Built only when
+// opened; remembered by permit number so a refresh brings it back open.
+var _inlineDetails = {};
+
+// Every review task on permit p, this view's first, one row each. Pure:
+// reads only p, STATE.today (through tasksFor) and config.
+function inlineDetailsHtml(p, rt){
+  var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
+  var tasks = [];
+  Object.keys(REVIEW_TRACKS).forEach(function(track){
+    var def = REVIEW_TRACKS[track];
+    if (def.suppress && def.suppress(p)) return;
+    tasksFor(p, track).forEach(function(t){ tasks.push(t); });
+  });
+  var ours = tasks.filter(function(t){ return t.track === view.track; });
+  tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
+  var rows = tasks.map(function(t){
+    var mine = t.track === view.track;
+    var person = t.assignment === "unknown"
+      ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
+      : (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>');
+    return '<tr' + (mine ? ' class="rd-this"' : '') + '>' +
+      '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
+      '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) + '</td>' +
+      '<td>' + person + '</td>' +
+      '<td>' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td>' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
+    '</tr>';
+  }).join("");
+  return '<div class="rd-head"><h3 class="rd-title">All reviews on this permit</h3>' +
+      '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
+        ' aria-label="Open full details window for ' + esc(p.record_id) + '">Open in window</button></div>' +
+    (rows
+      ? '<p class="rd-note">This view’s review is marked. The window adds contacts, permit facts and email templates.</p>' +
+        '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
+        '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
+        '<th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<p class="rd-note">No open review tasks.</p>');
+}
+
+function toggleInlineDetails(rec, btn){
+  var id = rec.getAttribute("data-record-id");
+  var panel = rec.querySelector(".rec-details");
+  var open = btn.getAttribute("aria-expanded") !== "true";
+  var p = STATE.byId && STATE.byId.get(id);
+  if (open && !p) return;
+  if (open) { _inlineDetails[id] = true; panel.innerHTML = inlineDetailsHtml(p, reviewType()); }
+  else { delete _inlineDetails[id]; panel.innerHTML = ""; }
+  panel.classList.toggle("hidden", !open);
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
+// Switching views changes which review is "this view": redraw open panels.
+function refreshInlineDetails(rt){
+  document.querySelectorAll(".rec .rec-details:not(.hidden)").forEach(function(panel){
+    var p = STATE.byId && STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
+    if (p) panel.innerHTML = inlineDetailsHtml(p, rt);
+  });
+}
+
 // One task, as a card of plain facts. Text is escaped here, once.
 function drawerTaskHtml(task){
   var th = thresholdsFor(task.cat, task.sub, task.track);
@@ -9267,7 +9396,7 @@ function drawerPersonHtml(task){
       '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
   }
   var label = task.assignment === "known" ? "Assigned to" : "Reviewer";
-  return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+  return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Not Yet Assigned</span>') +
     (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
     (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
     drawerOthersHtml(task) + drawerLastActionHtml(task);
@@ -9278,7 +9407,7 @@ function drawerPersonHtml(task){
 function drawerOthersHtml(task){
   if (!task.others || !task.others.length) return "";
   return '<dt>Also active</dt><dd>' + task.others.map(function(o){
-    return (o.name ? esc(o.name) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+    return (o.name ? esc(o.name) : '<span class="dr-muted">Not Yet Assigned</span>') +
       (o.date ? ' <span class="dr-muted">since ' + esc(fmtDate(o.date)) + '</span>' : '');
   }).join('; ') + '</dd>';
 }
@@ -9427,6 +9556,7 @@ function closeDrawer(){
   var target = _drawer.returnTo;
   if ((!target || !target.isConnected) && _drawer.workReturn) target = document.querySelector('#workBody [data-work-record="' + cssEscape(id) + '"] [data-work-act="details"]');
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .drawer-btn');
+  if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
   if (!target || target.getClientRects().length === 0) target = document.getElementById("q");
   _drawer.returnTo = null;
   target.focus({preventScroll:!!_drawer.workReturn});
@@ -9479,6 +9609,8 @@ function wireDrawer(){
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
   document.getElementById("list").addEventListener("click", function(ev){
+    var det = ev.target.closest(".details-btn");
+    if (det) { toggleInlineDetails(det.closest(".rec"), det); return; }
     var btn = ev.target.closest(".drawer-btn");
     if (!btn) return;
     var id = btn.closest(".rec").getAttribute("data-record-id");
@@ -9712,6 +9844,7 @@ function applyViewChange(f){
   if (drawerIsOpen()) fillDrawer();   // the new view's review leads the drawer, with its templates
 
   layoutTracks(rt);
+  refreshInlineDetails(rt);
   syncTemplateChoices(rt);
   updateHeaderDates(rt);
   sortByAge();
@@ -10343,27 +10476,34 @@ function _measurer(){
   }
 }
 
-// Width of one cell's text. The label ("Reviewer:") is rendered at weight
-// 500 and the value at 400, so they're measured separately - assuming one
-// weight for the whole string is off by enough to show as a ragged edge.
+// Width of one cell's text (5.97 layout: task name, status pill, person).
+// Each is drawn at its own weight and size, so each is measured that way;
+// assuming one weight for the whole string is off by enough to show as a
+// ragged edge.
 function _cellWidth(ctx, el, family, size){
   size = size || "13px";
-  var label = el.querySelector("b");
   var w = 0;
-  if (label) {
-    ctx.font = "500 " + size + " " + family;
-    w += ctx.measureText(label.textContent).width;
-    ctx.font = "400 " + size + " " + family;
-    w += ctx.measureText(el.textContent.slice(label.textContent.length)).width;
-  } else {
-    // The review-type cell is bold throughout. A "Most urgent" tag inside it
-    // is smaller text but has its own margin, padding and border.
-    ctx.font = "700 " + size + " " + family;
-    w += ctx.measureText(el.textContent).width;
-    if (el.querySelector(".lead-tag")) w += 24;
+  if (el.classList.contains("trk-st")) {
+    // The pill: bold, a little smaller, with padding and a border.
+    ctx.font = "700 " + (parseFloat(size) * 0.88).toFixed(1) + "px " + family;
+    return ctx.measureText(el.textContent).width + 22;
   }
+  if (el.classList.contains("trk-who")) {
+    var hidden = el.querySelector(".visually-hidden");
+    ctx.font = "400 " + size + " " + family;
+    return ctx.measureText(el.textContent.slice(hidden ? hidden.textContent.length : 0)).width;
+  }
+  // The task-name cell is bold throughout. A "Most urgent" tag inside it
+  // is smaller text but has its own margin, padding and border.
+  ctx.font = "700 " + size + " " + family;
+  w += ctx.measureText(el.textContent).width;
+  if (el.querySelector(".lead-tag")) w += 24;
   return w;
 }
+
+// The measured cells, by column (--trk-c1..3). A row without a task name
+// simply has no first cell.
+var TRACK_COLUMNS = [".trk-h", ".trk-st", ".trk-who"];
 
 function fitTrackColumns(){
   var list = document.getElementById("list");
@@ -10399,9 +10539,10 @@ function fitTrackColumns(){
     max = [0, 0, 0];            // the last column takes what's left
 
     for (var i = 0; i < rows.length; i++) {
-      var cells = rows[i].children;
-      for (var c = 0; c < 3 && c < cells.length; c++) {
-        var w = _cellWidth(ctx, cells[c], family, size);
+      for (var c = 0; c < TRACK_COLUMNS.length; c++) {
+        var cell = rows[i].querySelector(":scope > " + TRACK_COLUMNS[c]);
+        if (!cell) continue;
+        var w = _cellWidth(ctx, cell, family, size);
         if (w > max[c]) max[c] = w;
       }
     }

@@ -41,6 +41,14 @@
 //              CONFIG.AGE_DEFAULT); {warn: null, alert: null} = never flag.
 //   reviewerLabel / emptyStatus  how a task row names its person, and what it
 //              says when the task has no status yet.
+//   namesTasks whether a card's task line starts with the task's name. The
+//              view button already names the task, so a track with one task
+//              per permit leaves it off (5.97, staff request); "several"
+//              names them only on a permit showing more than one (Historic:
+//              Landmark and Local Historic, which staff also found repeated
+//              the view button on a one-task card). Site Plan and Other
+//              reviews keep the name: there it IS the task, not the view.
+//              Default: true for a task list or several fixed tasks.
 //   pickup     false: nothing is ever "ready to issue" here, so the metrics
 //              panel leaves that tile and column out.
 //   kind       "record": the track lists items that are not reviews (a
@@ -53,7 +61,7 @@ var REVIEW_TRACKS = {
   zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
     tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }] },
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
-          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks",
+          reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks", namesTasks: "several",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
                   { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] },
   // Land use workflow tasks (56-land-use.js). No time limits yet (staff
@@ -69,7 +77,7 @@ var REVIEW_TRACKS = {
   // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
   // categorized from the reported balance, invoicing, holds and other open
   // tasks. No time limits have been agreed, so ages are never flagged.
-  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss",
+  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss", namesTasks: false,
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
