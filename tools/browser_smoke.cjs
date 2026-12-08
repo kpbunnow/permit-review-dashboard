@@ -893,6 +893,24 @@ async function main() {
       assert.match(await p.locator('#metricsScope').innerText(), /filters do not change/);
     });
 
+    await scenario("large reports: an open contact panel is not clipped by its card and sits above the next card", async p => {
+      await p.goto(origin); await count(p, 4);
+      // The large-report rendering (content-visibility) clipped the panel at
+      // the card's bottom edge (5.96, staff screenshot). Force it on the small fixture.
+      await p.evaluate(() => document.getElementById('list').classList.add('large-report'));
+      const rec = p.locator('.rec[data-record-id="TEST-2026-0001"]');
+      await rec.locator('.cbtn').click();
+      const panel = rec.locator('.cpanel');
+      await panel.waitFor();
+      const box = await panel.boundingBox(), card = await rec.boundingBox();
+      assert.ok(box.y + box.height > card.y + card.height, 'the panel extends past its card');
+      // The panel's own bottom edge is what is painted there: not clipped, not covered.
+      const hit = await p.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!(el && el.closest('.cpanel')); },
+        [box.x + box.width / 2, box.y + box.height - 4]);
+      assert.equal(hit, true);
+      await p.keyboard.press('Escape');
+    });
+
     await scenario("contact and metrics panels support keyboard exit and restore focus", async p => {
       await p.goto(origin); await count(p, 4);
       const trigger = p.locator('.rec[data-record-id="TEST-2026-0001"] .cbtn');
