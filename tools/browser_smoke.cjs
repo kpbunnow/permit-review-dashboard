@@ -109,6 +109,26 @@ async function main() {
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
     });
 
+    await scenario("Other reviews (trial): task type, department and staff match the same open task", async p=>{
+      const extra=(id,step,task,who,dept,more)=>'<Details RecordID="'+id+'" ProcessId="7" StepId="'+step+'" Task="'+task+'" Active="Y" Complete="N" AssignedTo="'+who+'" AssignedDept="'+dept+'" Address="'+step+' EXAMPLE ST" '+(more||'')+' />';
+      const body=tasksXml.replace('</Details_Collection>',
+        extra('TEST-2026-0002',11,'Fire Review','Finn Fire','Fire Prevention')+
+        extra('TEST-2026-0002',12,'Plumbing Review','Pia Plumber','Plumbing')+
+        extra('OTH-2026-0003',13,'Fire Review','Other Firefighter','Fire Prevention')+
+        extra('OTH-2026-0004',14,'Electrical Review','','Electrical','Complete="Y"').replace('Complete="N" ','')+'</Details_Collection>');
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=other]').locator('..').click();await count(p,2);   // the completed task lists nothing
+      assert.match(await p.locator('.rec[data-record-id="OTH-2026-0003"]').innerText(),/Assigned to:\s*Other Firefighter/);
+      await p.locator('#landTaskType').selectOption('Fire Review');await count(p,2);
+      await openFilters(p);assert.equal(await p.locator('#reviewerListLabel').innerText(),'Assigned staff (open tasks)');
+      // Pia has a Plumbing task on the permit, not a Fire one: no match.
+      await p.locator('.f-rev[value="Pia Plumber"]').locator('..').click();await count(p,0);
+      await p.locator('.f-rev[value="Pia Plumber"]').locator('..').click();
+      await p.locator('#landTaskType').selectOption('');await p.locator('#histGroupList .f-hgrp[value="Plumbing"]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-0002');
+    });
+
     await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
       // Reassigned in Accela: the report still names the last actor.
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('AssignedTo="Pat Reviewer"','AssignedTo="Casey Owner"')}));
@@ -683,7 +703,7 @@ async function main() {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance (trial)"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance (trial)", "Other reviews (trial)"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);

@@ -82,7 +82,7 @@ function readFilters(){
   f.myReviewer = document.getElementById("myReviewer").value;
   f.view = reviewTypeDef(f.rt);
   f.track = f.view.track;
-  f.landTaskType = f.rt === "lu" ? document.getElementById("landTaskType").value : "";
+  f.landTaskType = f.view.taskTypeFilter ? document.getElementById("landTaskType").value : "";
   // Group filter, per view: Historic's district / landmark groups (a permit
   // matches if it is in ANY selected group; groupFilter, which also shows the
   // header bubbles), or a value per TASK (Land Use: the department a task is
@@ -93,9 +93,10 @@ function readFilters(){
     '#histGroupList label[data-view="' + f.rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
   f.recordGroups = f.view.groupFilter ? f.groups : [];
   f.taskGroups = f.view.taskGroup ? f.groups : [];
-  // Land Use filters on staff or task type must match an explicitly open
-  // task: a finished task's assignee is history, not current work.
-  f.openTasksOnly = f.rt === "lu" && !!(f.landTaskType || f.revs.length ||
+  // Task-list views (Site Plan, Other reviews): filters on staff or task type
+  // must match an explicitly open task: a finished task's assignee is
+  // history, not current work.
+  f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length ||
     f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
   // Any filter that narrows tasks (not just records) shows the matching tasks.
   f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || f.preset !== "all");
@@ -107,8 +108,8 @@ function readFilters(){
 function syncFilterControls(f, opts){
   _activeFilterView = f.rt;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", f.preset !== "mine");
-  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", f.rt !== "lu");
-  document.getElementById("landTaskHint").classList.toggle("hidden", f.rt !== "lu");
+  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", !f.view.taskTypeFilter);
+  document.getElementById("landTaskHint").classList.toggle("hidden", !f.view.taskTypeFilter);
   document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -193,7 +194,7 @@ function emptyStateText(f){
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.rt === "lu" && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
-  if (f.rt === "lu" && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
+  if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
   if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
   return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
 }
@@ -397,7 +398,7 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
-  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewType() === "lu" ? "Assigned staff: " : "Reviewer: ") + r }); });
+  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
   if (taskType) out.push({kind: "tasktype", value: taskType, label: "Open task: " + taskType});

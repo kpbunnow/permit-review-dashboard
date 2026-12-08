@@ -64,18 +64,23 @@ function workflowTaskFromRow(row){
   };
 }
 
-// Attach the rows to the permits the other reports already made. A permit
-// only in this list is not added here (the views that list such permits
-// add them). Join duplicates of one instance collapse; returns the counts
-// the source badge reports.
+// Attach the rows to the permits the other reports made. A permit only in
+// this list is added only when it has an open task for the Other reviews view
+// (5.73; say Fire or Plumbing): one whose only tasks belong to other views
+// would be a permit with nothing to show. Join duplicates of one instance
+// collapse; returns the counts the source badge reports.
 function mergeTaskRows(permits, rows){
-  var skipped = 0;
+  var skipped = 0, touched = [], extra = new Map();
   rows.forEach(function(row){
-    var p = permits.get(clean(row.RecordID));
-    if (!p) { skipped++; return; }
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid) || extra.get(rid);
+    if (!p) { p = makePermit(rid); extra.set(rid, p); }
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
-    if (!p.wf_tasks) p.wf_tasks = [];
+    if (!p.wf_tasks) { p.wf_tasks = []; touched.push(p); }
     var t = workflowTaskFromRow(row);
     if (p.wf_tasks.some(function(x){ return x.id === t.id; })) return;
     p.wf_tasks.push(t);
@@ -83,7 +88,41 @@ function mergeTaskRows(permits, rows){
     takeFirst(p, "accela_id2", clean(row.AccelaID2));
     takeFirst(p, "accela_id3", clean(row.AccelaID3));
   });
+  touched.forEach(function(p){ p.oth_tasks = otherReviewTasks(p); p.has_oth = p.oth_tasks.length > 0; });
+  extra.forEach(function(p, rid){ if (p.has_oth) permits.set(rid, p); });
   return { rows: rows.length, skipped: skipped };
+}
+
+// The task names other views already show (CONFIG.TASKS.TRACK_TASKS) and
+// CONFIG.TASKS.NOT_OTHER: what Other reviews leaves out.
+function otherReviewExcluded(name){
+  var key = taskNameKey(name), names = (CONFIG.TASKS.NOT_OTHER || []).slice();
+  Object.keys(CONFIG.TASKS.TRACK_TASKS).forEach(function(id){ names = names.concat(CONFIG.TASKS.TRACK_TASKS[id]); });
+  return names.some(function(n){ return taskNameKey(n) === key; });
+}
+
+// A permit's open tasks for the Other reviews view, in the shape task-list
+// tracks use (as Site Plan's). Only explicitly active, unfinished tasks:
+// the list holds no completed work, and an unknown flag is not "open".
+function otherReviewTasks(p){
+  return (p.wf_tasks || []).filter(function(t){
+    return t.active === true && t.complete !== true && !otherReviewExcluded(t.task);
+  }).map(function(t){
+    var label = t.parent && taskNameKey(t.parent) !== taskNameKey(t.task) ? t.parent + " \u203a " + t.task : t.task;
+    return { id: "wf:" + t.id, key: "wf:" + t.id, task: t.task, parent: t.parent, label: label,
+      status: t.status, date: t.date, rawDate: t.statusRaw,
+      active: true, activityKnown: true, complete: false, completionKnown: t.complete === false,
+      reviewer: t.assignedTo, dept: t.assignedDept, actionBy: t.actionBy, actionDept: t.actionDept,
+      assignedDate: t.assignedDate, comments: t.comments };
+  });
+}
+
+// Shared status words decide the card; no status yet is "In line" unless
+// someone already has it. A status nobody mapped stays "Other", never guessed.
+function otherReviewCategory(t){
+  var status = collapse(t.status);
+  if (!status) return t.reviewer ? [CAT_NEEDS_REV, SUB_UNDER] : [CAT_IN_LINE, null];
+  return categorizeStatus(t.status);
 }
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }

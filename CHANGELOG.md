@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.73
+
+- Roadmap C2/C3, trial: a new **Other reviews (trial)** view in Building Code Review lists every other open review task on Building and Zoning permits (trade reviews such as Plumbing, Electrical and HVAC, agency reviews such as Fire, Engineering, Traffic and Utilities, and any task with a name nobody listed), from the live task list. Tasks the other views already show (Plan, Zoning, Landmark, Local Historic Review and Permit Issuance) are left out, and so is anything not explicitly active and unfinished.
+- Each task shows who it is assigned to now and their department. Filter by task type (the choice Site Plan has), by department (Filters) and by assigned staff; all three must match the same open task, so a plumbing reviewer does not match a permit's Fire review. A permit whose only open review is, say, Fire is listed here even if no other view has it. The tasks appear in My work and team workload too.
+- Statuses use the same words as the other views; a status nobody has mapped yet stays "Other" rather than being guessed. No time limits are set, so ages are shown but never flagged.
+
 ## 5.72
 
 - Roadmap C1, trial: a new **Issuance (trial)** view in Building Code Review lists every permit whose active Accela task is Permit Issuance, read live (`/db/issuance.xml`, `ISSUANCE_SQL`). "Ready to issue" now needs all of: a reported balance of exactly $0, no fee still assessed but not invoiced (so a $0 balance with un-invoiced fees is not ready), no applied hold or lock, no other open review task, and current data. Otherwise the permit is under "Balance due" (only money owed) or "Needs verification", and the row says why ("2 fees assessed but not invoiced ($1,500.00)", "Balance not reported", "Still open: Fire Review", ...). Nothing unreported is read as zero, and a downloaded or out-of-date copy never says ready. Issue in Accela as always.

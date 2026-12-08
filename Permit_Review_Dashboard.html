@@ -1606,6 +1606,9 @@ var CONFIG = {
   },
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",
+    // Active tasks the Other reviews view leaves out besides TRACK_TASKS:
+    // Permit Issuance has its own view.
+    NOT_OTHER: ["Permit Issuance"],
     TRACK_TASKS: {
       plan: ["Plan Review"],
       zon:  ["Zoning Review"],
@@ -2240,6 +2243,15 @@ var REVIEW_TRACKS = {
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t){ return issuanceCategory(t); },
+         ageDefault: { warn: null, alert: null } },
+  // Every other active review task on Building / Zoning permits, from the
+  // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review
+  // not covered above, grouped by task type and assigned department. No time
+  // limits agreed, so ages are never flagged.
+  oth: { name: "Other review", otherName: "", others: [], present: "has_oth",
+         reviewerLabel: "Assigned to", emptyStatus: "Not started",
+         taskList: function(p){ return p.oth_tasks || []; },
+         categorize: function(t){ return otherReviewCategory(t); },
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -2270,6 +2282,9 @@ var SECTIONS = [
 //   hideCategories  status cards that never apply to this view
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
+//   taskTypeFilter  shows the task-type choice (a task-list track: Site
+//              Plan, Other reviews); staff and type filters then match the
+//              same open task
 //   categoryNames  per-view card names for shared categories (Issuance
 //              calls Needs Review "Needs verification")
 var REVIEW_TYPES = [
@@ -2309,8 +2324,14 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() },
+  // Trial (roadmap C2/C3) until staff check the task names and owners. Never
+  // rename the id "other": saved filters store it.
+  { id: "other", label: "Other reviews (trial)", track: "oth", report: "tasks", section: "bcr",
+    requires: ["hasoth"], excludes: [], taskTypeFilter: true,
+    approvedLabel: "Review done", hideCategories: [CAT_READY, CAT_REV_DONE],
+    groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
-    requires: ["haslu"], excludes: [],
+    requires: ["haslu"], excludes: [], taskTypeFilter: true,
     approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
@@ -4145,14 +4166,19 @@ function renderLandUseAdvanceAlert(){
     (current ? "Review the current workflow before advancing." : "Data may be out of date; refresh or verify the current workflow before advancing.");
 }
 
-function buildLandTaskOptions(){
+// The task-type choices of a task-list view (taskTypeFilter: Site Plan,
+// Other reviews), from its own track, with how many records have one open.
+function buildLandTaskOptions(rt){
   var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
+  var view = reviewTypeDef(rt || reviewType());
+  if (!view.taskTypeFilter) return;
+  var track = view.track;
   STATE.permits.forEach(function(p){
     var seen = Object.create(null);
-    tasksFor(p, "lu").forEach(function(t){
+    tasksFor(p, track).forEach(function(t){
       if (!t.taskType) return;
       if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
-      if (landUseRecordOpen(p) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
+      if ((track !== "lu" || landUseRecordOpen(p)) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
     });
   });
   select.innerHTML = '<option value="">Any task type</option>' + Object.keys(counts).sort().map(function(name){
@@ -4647,18 +4673,23 @@ function workflowTaskFromRow(row){
   };
 }
 
-// Attach the rows to the permits the other reports already made. A permit
-// only in this list is not added here (the views that list such permits
-// add them). Join duplicates of one instance collapse; returns the counts
-// the source badge reports.
+// Attach the rows to the permits the other reports made. A permit only in
+// this list is added only when it has an open task for the Other reviews view
+// (5.73; say Fire or Plumbing): one whose only tasks belong to other views
+// would be a permit with nothing to show. Join duplicates of one instance
+// collapse; returns the counts the source badge reports.
 function mergeTaskRows(permits, rows){
-  var skipped = 0;
+  var skipped = 0, touched = [], extra = new Map();
   rows.forEach(function(row){
-    var p = permits.get(clean(row.RecordID));
-    if (!p) { skipped++; return; }
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid) || extra.get(rid);
+    if (!p) { p = makePermit(rid); extra.set(rid, p); }
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
-    if (!p.wf_tasks) p.wf_tasks = [];
+    if (!p.wf_tasks) { p.wf_tasks = []; touched.push(p); }
     var t = workflowTaskFromRow(row);
     if (p.wf_tasks.some(function(x){ return x.id === t.id; })) return;
     p.wf_tasks.push(t);
@@ -4666,7 +4697,41 @@ function mergeTaskRows(permits, rows){
     takeFirst(p, "accela_id2", clean(row.AccelaID2));
     takeFirst(p, "accela_id3", clean(row.AccelaID3));
   });
+  touched.forEach(function(p){ p.oth_tasks = otherReviewTasks(p); p.has_oth = p.oth_tasks.length > 0; });
+  extra.forEach(function(p, rid){ if (p.has_oth) permits.set(rid, p); });
   return { rows: rows.length, skipped: skipped };
+}
+
+// The task names other views already show (CONFIG.TASKS.TRACK_TASKS) and
+// CONFIG.TASKS.NOT_OTHER: what Other reviews leaves out.
+function otherReviewExcluded(name){
+  var key = taskNameKey(name), names = (CONFIG.TASKS.NOT_OTHER || []).slice();
+  Object.keys(CONFIG.TASKS.TRACK_TASKS).forEach(function(id){ names = names.concat(CONFIG.TASKS.TRACK_TASKS[id]); });
+  return names.some(function(n){ return taskNameKey(n) === key; });
+}
+
+// A permit's open tasks for the Other reviews view, in the shape task-list
+// tracks use (as Site Plan's). Only explicitly active, unfinished tasks:
+// the list holds no completed work, and an unknown flag is not "open".
+function otherReviewTasks(p){
+  return (p.wf_tasks || []).filter(function(t){
+    return t.active === true && t.complete !== true && !otherReviewExcluded(t.task);
+  }).map(function(t){
+    var label = t.parent && taskNameKey(t.parent) !== taskNameKey(t.task) ? t.parent + " \u203a " + t.task : t.task;
+    return { id: "wf:" + t.id, key: "wf:" + t.id, task: t.task, parent: t.parent, label: label,
+      status: t.status, date: t.date, rawDate: t.statusRaw,
+      active: true, activityKnown: true, complete: false, completionKnown: t.complete === false,
+      reviewer: t.assignedTo, dept: t.assignedDept, actionBy: t.actionBy, actionDept: t.actionDept,
+      assignedDate: t.assignedDate, comments: t.comments };
+  });
+}
+
+// Shared status words decide the card; no status yet is "In line" unless
+// someone already has it. A status nobody mapped stays "Other", never guessed.
+function otherReviewCategory(t){
+  var status = collapse(t.status);
+  if (!status) return t.reviewer ? [CAT_NEEDS_REV, SUB_UNDER] : [CAT_IN_LINE, null];
+  return categorizeStatus(t.status);
 }
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
@@ -7226,7 +7291,7 @@ function buildReviewerOptions(){
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
   buildGroupOptions();
-  buildLandTaskOptions();
+  buildLandTaskOptions(reviewType());
   if (_appliedView) syncSectionPills(_appliedView);
 }
 
@@ -7260,7 +7325,7 @@ function buildGroupOptions(){
 // Show the pills and names that belong to the selected view's section.
 function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  document.getElementById("reviewerListLabel").textContent = rt === "lu" ? "Assigned staff (open tasks)" : "Reviewer";
+  document.getElementById("reviewerListLabel").textContent = reviewTypeDef(rt).taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
   var inSection = function(el){
     var s = el.getAttribute("data-sections") || "";
     return !s || s.split(" ").indexOf(section) >= 0;
@@ -7719,7 +7784,7 @@ function normalizeSavedFilters(snap){
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
-    taskType: snap.rt === "lu" && typeof snap.taskType === "string" ? snap.taskType : "",
+    taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
     preset: ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
@@ -7781,6 +7846,7 @@ function applySavedFilters(snap){
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
   document.getElementById("queuePreset").value = snap.preset;
+  buildLandTaskOptions(snap.rt);       // that view's task types, then its choice
   restoreLandTaskType(snap.taskType);
   if (snap.cats) {
     document.querySelectorAll(".f-cat").forEach(function(e){
@@ -8352,7 +8418,7 @@ function readFilters(){
   f.myReviewer = document.getElementById("myReviewer").value;
   f.view = reviewTypeDef(f.rt);
   f.track = f.view.track;
-  f.landTaskType = f.rt === "lu" ? document.getElementById("landTaskType").value : "";
+  f.landTaskType = f.view.taskTypeFilter ? document.getElementById("landTaskType").value : "";
   // Group filter, per view: Historic's district / landmark groups (a permit
   // matches if it is in ANY selected group; groupFilter, which also shows the
   // header bubbles), or a value per TASK (Land Use: the department a task is
@@ -8363,9 +8429,10 @@ function readFilters(){
     '#histGroupList label[data-view="' + f.rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
   f.recordGroups = f.view.groupFilter ? f.groups : [];
   f.taskGroups = f.view.taskGroup ? f.groups : [];
-  // Land Use filters on staff or task type must match an explicitly open
-  // task: a finished task's assignee is history, not current work.
-  f.openTasksOnly = f.rt === "lu" && !!(f.landTaskType || f.revs.length ||
+  // Task-list views (Site Plan, Other reviews): filters on staff or task type
+  // must match an explicitly open task: a finished task's assignee is
+  // history, not current work.
+  f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length ||
     f.preset === "mine" || f.preset === "unassigned" || f.preset === "ready");
   // Any filter that narrows tasks (not just records) shows the matching tasks.
   f.narrowsTasks = !!(f.revs.length || f.landTaskType || f.cats.length || f.taskGroups.length || f.preset !== "all");
@@ -8377,8 +8444,8 @@ function readFilters(){
 function syncFilterControls(f, opts){
   _activeFilterView = f.rt;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", f.preset !== "mine");
-  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", f.rt !== "lu");
-  document.getElementById("landTaskHint").classList.toggle("hidden", f.rt !== "lu");
+  document.getElementById("landTaskTypeLabel").classList.toggle("hidden", !f.view.taskTypeFilter);
+  document.getElementById("landTaskHint").classList.toggle("hidden", !f.view.taskTypeFilter);
   document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -8463,7 +8530,7 @@ function emptyStateText(f){
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
   if (f.rt === "lu" && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
-  if (f.rt === "lu" && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
+  if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
   if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
   return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
 }
@@ -8667,7 +8734,7 @@ function activeFilterList(term, preset, myReviewer, cats, needSubs, revs, groups
   }
   cats.forEach(function(c){ out.push({ kind: "cat", value: c, label: "Status: " + categoryLabel(c, reviewType()) }); });
   needSubs.forEach(function(s){ out.push({ kind: "needsub", value: s, label: "Needs Review: " + s }); });
-  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewType() === "lu" ? "Assigned staff: " : "Reviewer: ") + r }); });
+  revs.forEach(function(r){ out.push({ kind: "rev", value: r, label: (reviewTypeDef(reviewType()).taskTypeFilter ? "Assigned staff: " : "Reviewer: ") + r }); });
   var groupName = (reviewTypeDef(reviewType()).groupLabel || "Group").replace(/ or landmark$/, "");
   groups.forEach(function(g){ out.push({ kind: "hgrp", value: g, label: groupName + ": " + g }); });
   if (taskType) out.push({kind: "tasktype", value: taskType, label: "Open task: " + taskType});

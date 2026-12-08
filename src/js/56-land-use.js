@@ -277,14 +277,19 @@ function renderLandUseAdvanceAlert(){
     (current ? "Review the current workflow before advancing." : "Data may be out of date; refresh or verify the current workflow before advancing.");
 }
 
-function buildLandTaskOptions(){
+// The task-type choices of a task-list view (taskTypeFilter: Site Plan,
+// Other reviews), from its own track, with how many records have one open.
+function buildLandTaskOptions(rt){
   var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
+  var view = reviewTypeDef(rt || reviewType());
+  if (!view.taskTypeFilter) return;
+  var track = view.track;
   STATE.permits.forEach(function(p){
     var seen = Object.create(null);
-    tasksFor(p, "lu").forEach(function(t){
+    tasksFor(p, track).forEach(function(t){
       if (!t.taskType) return;
       if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
-      if (landUseRecordOpen(p) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
+      if ((track !== "lu" || landUseRecordOpen(p)) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
     });
   });
   select.innerHTML = '<option value="">Any task type</option>' + Object.keys(counts).sort().map(function(name){

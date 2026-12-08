@@ -42,7 +42,7 @@ function normalizeSavedFilters(snap){
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
-    taskType: snap.rt === "lu" && typeof snap.taskType === "string" ? snap.taskType : "",
+    taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
     preset: ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
@@ -104,6 +104,7 @@ function applySavedFilters(snap){
   var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
   document.getElementById("queuePreset").value = snap.preset;
+  buildLandTaskOptions(snap.rt);       // that view's task types, then its choice
   restoreLandTaskType(snap.taskType);
   if (snap.cats) {
     document.querySelectorAll(".f-cat").forEach(function(e){
