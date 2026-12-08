@@ -98,14 +98,20 @@ function mergeHistoricRow(p, row){
 //   is kept as context (p.hist_context, shown in Full details) and does not
 //   enter queues, status cards, reviewer filters or workload counts;
 // - when none is active (the permit is waiting on Permit Issuance with an
-//   approved review), every task on the permit is shown, as before.
+//   approved review), the finished tasks are shown. An inactive task that is
+//   explicitly NOT finished beside a finished one is context, not current
+//   work (roadmap R4, 5.78): before, it was shown and counted as Needs Review
+//   only because it had data. With no finished task to show (or completion
+//   not reported), every task is shown, as before, so no permit disappears.
 function histTasksFromFlags(p, land, hld){
   var anyActive = land.active === "Y" || hld.active === "Y";
+  var anyDone = land.complete === "Y" || hld.complete === "Y";
   var out = { land: false, hld: false };
   [["land", land, CONFIG.HISTORIC.TASK_LANDMARK], ["hld", hld, CONFIG.HISTORIC.TASK_HISTORIC]].forEach(function(t){
     var task = t[1];
     if (!task.active) return;                      // not on the permit
-    if (!anyActive || task.active === "Y") { out[t[0]] = true; return; }
+    if (task.active === "Y") { out[t[0]] = true; return; }
+    if (!anyActive && !(anyDone && task.complete === "N")) { out[t[0]] = true; return; }
     if (!p.hist_context) p.hist_context = [];
     if (p.hist_context.some(function(c){ return c.label === t[2]; })) return;
     p.hist_context.push({ label: t[2], status: task.status, reviewer: task.rev,

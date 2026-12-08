@@ -45,10 +45,12 @@ var REPORT_SOURCES = {
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
-  // usedBy: it is no view's own report; it tells the views who has each task.
+  // It tells the fixed-review views who has each task, and it is the Other
+  // reviews view's own report (it adds the permits that view lists), so it
+  // contributes records and is shown even when every other source failed.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
     matches: tasksRootMatches, section: "bcr",
-    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
+    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views, and the Other reviews list",
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
 
@@ -143,22 +145,36 @@ function updateReportMetadata(){
   updateDataHealth(_lastGoodData); apply(); updateSupportSummary();
 }
 function paintAvailableReports(source, filename){
-  // A supplementary source (the task list) only adds to records another
-  // report lists, so on its own it is not data to show: with every list
-  // report failed, staff still get the file fallback.
-  if (Object.keys(REPORT_SOURCES).some(function(id){ return !REPORT_SOURCES[id].section && REPORT_SOURCES[id].snapshot !== null; })) {
-    var ids = Object.keys(REPORT_SOURCES);
+  // Roadmap R2 (5.78): any source that contributes records is shown on its
+  // own. The task list creates the Other reviews permits (5.73), so with
+  // every other report failed its view still works; each failed view keeps
+  // its own banner with Retry and file recovery (renderReportStatus). A
+  // source marked `records: false` would only enrich others.
+  // On the FIRST paint, loaded sources that produced no permit at all (say a
+  // task list with only Plan and Zoning tasks while the main report failed)
+  // are not data to show, unless the open view's own report is among them
+  // (an empty Other reviews queue is a real answer): the failure, with file
+  // recovery, is shown instead.
+  var ids = Object.keys(REPORT_SOURCES);
+  var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });
+  var data = null;
+  if (have && !_lastGoodData) {
+    var own = REPORT_SOURCES[(reviewTypeDef(reviewType()) || {}).report || "main"];
+    data = combineReports();
+    if (!data.permits.size && !(own && own.snapshot !== null)) have = false;
+  }
+  if (have) {
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     if (changed || !_lastGoodData) {
-      presentLoadedData(combineReports(), source || "server", filename);
+      presentLoadedData(data || combineReports(), source || "server", filename);
       _paintedSnapshots = {};
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else updateReportMetadata();
     // Main recovery remains available without putting every working view
     // under a global warning for an unavailable supplemental report.
     if (REPORT_SOURCES.main.error) showStatusError(REPORT_SOURCES.main.error);
-  } else if (!Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].loading; })) {
-    var failed = Object.keys(REPORT_SOURCES).filter(function(id){ return REPORT_SOURCES[id].error; })[0];
+  } else if (!ids.some(function(id){ return REPORT_SOURCES[id].loading; })) {
+    var failed = ids.filter(function(id){ return REPORT_SOURCES[id].error; })[0];
     throw (failed && REPORT_SOURCES[failed].error) || new Error("No report data is available.");
   } else if (REPORT_SOURCES.main.error) {
     // Offer file recovery immediately even if another report is still slow.
