@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.79"
+VERSION = "5.80"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -327,14 +327,23 @@ REPORT_PROVENANCE = {
 # _SQL_REPORTS namespace with its Name (an unrelated or empty XML document
 # used to pass because zero rows are allowed).
 # There is no report-server fallback: these have no report.
+# Foundation F3: each view also declares its row grain and what its answer
+# covers (scope), matching the page's REPORT_SOURCES contract, so a reader
+# knows what an empty answer can and cannot mean. Fixed text, never a query.
 DATABASE_VIEWS = {
     "tasks": {"report": "tasks", "freshness": "live", "need_rows": False,
-              "required": ("RecordID", "ProcessId", "StepId", "Task")},
+              "required": ("RecordID", "ProcessId", "StepId", "Task"),
+              "grain": "one row per active workflow task",
+              "scope": "active, unfinished workflow tasks; cannot show that a review was never required"},
     "issuance": {"report": "issuance", "freshness": "live", "need_rows": False,
                  "required": ("RecordID", "Task"),
-                 "columns": ("FeeNew", "Holds", "OtherOpenCount")},
+                 "columns": ("FeeNew", "Holds", "OtherOpenCount"),
+                 "grain": "one row per active Permit Issuance task",
+                 "scope": "permits whose active task is Permit Issuance (trial); says nothing about permits without that task"},
     "history": {"report": "history", "freshness": "live", "need_rows": False,
-                "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq")},
+                "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq"),
+                "grain": "one row per workflow status change",
+                "scope": "Plan and Zoning review task instances with a status in the last 180 days"},
 }
 DATABASE_VIEW_PREFIX = "/db/"
 DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}

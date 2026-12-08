@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.80
+
+- Foundation readiness F1–F8 (docs/FOUNDATION_PLAN.md): the structure future lifecycle views will need, with no visible change for staff and no new view, query or rule. A record now has an identity that prefers Accela's internal key over the printed number, knows which loaded sources listed it (being absent from a source proves nothing), and can carry lifecycle facts and one-to-many subjects (for example attempts and their results) in a fixed order whatever order the rows arrive in. Each report declares what a row is and what its answer covers, and the server's database views say the same. Decisions such as "ready to issue" go through named rules that give their reasons; any rule not agreed with staff answers "unsupported". Lists and Full details read registered selectors and sections. All of it is proven with synthetic, test-only data (`tests/js/foundation.test.js`); `docs/FOUNDATION_READINESS.md` records the capability matrix, the evidence, how to repeat the proof, a contributor recipe and the open questions for the DBA and staff.
+- Roadmap R9 (development tool): the performance benchmark now waits for each of its 20 filter passes and fails unless exactly 20 completed; synchronous filter time, search latency, the Site Plan lazy load and UTF-8 payload sizes are reported separately. The baseline in `docs/PERFORMANCE.md` was re-recorded with the machine and Chromium version.
+
 ## 5.79
 
 - Roadmap R1: "Ready to issue" is evidence, not a stage. A permit whose active workflow is Permit Issuance is now shown in Building Code, Zoning and Sign as "At Permit Issuance" with the same verdict the Issuance (trial) view gives it: Ready to issue, Needs verification (for example a fee assessed but not invoiced), Balance due, or "Readiness not verified" when the issuance queue has no current row for it. Full details says the same sentence. No view says Ready to issue while the Issuance view says otherwise.

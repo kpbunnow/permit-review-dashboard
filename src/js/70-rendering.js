@@ -26,7 +26,11 @@ function restoreFilterState(state){
 
 function renderAll(data){
   var recordUi=captureRecordUi();
-  STATE.permits = Array.from(data.permits.values());
+  // Every merged record is kept (STATE.records, by identity: F1); the lists
+  // show the review selector's records, so a record kept only for its
+  // lifecycle facts is never added to a review list (F6).
+  STATE.records = Array.from(data.permits.values());
+  STATE.permits = selectRecords("review", STATE.records);
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
@@ -82,7 +86,7 @@ function renderAll(data){
 function permitInSection(p, section){
   var tracks = viewsInSection(section).map(function(t){ return t.track; });
   var any = Object.keys(REVIEW_TRACKS).filter(function(t){ var def=REVIEW_TRACKS[t];return trackPresent(p,t) && !(def.taskList && def.suppress && def.suppress(p)); });
-  if (!any.length) return !p.has_lu && section === SECTIONS[0].id;
+  if (!any.length) return !p.has_lu && recordHome(p) === section;
   return any.some(function(t){ return tracks.indexOf(t) >= 0; });
 }
 

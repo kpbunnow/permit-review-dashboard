@@ -103,12 +103,37 @@ and later browser painting; scripted search elapsed includes debounce,
 automation and user-visible work. The existing 1,000-record budget is not a
 5,000/10,000-record guarantee. Rendering still grows materially at scale.
 
-**R9 remains open:** correct the committed driver, report the completed sample
-count and regenerate its standard baseline. Also retain these D2/A6 gaps:
+**R9 closed** (driver corrected after 5.79; standard baseline below). These
+D2/A6 gaps remain:
 - server timing combines SQL/report work, process startup and serialization;
   it is not an isolated SQL execution measurement;
-- browser payload KB currently uses JavaScript string length, not UTF-8 bytes;
-- full initial-section load and later all-section readiness are separate
-  measurements under lazy loading;
 - busy-time source timings and acceptable performance on an agreed city PC
   remain unrecorded. These synthetic results establish no production timings.
+
+## Standard baseline (R9 driver, after 5.79)
+
+`tools/performance_audit.cjs` now clears the page's filter sample, waits for
+each debounced pass to complete and paint, and fails unless exactly 20
+intended passes completed (`filterSamples` and `filterPasses` both 20). It
+reports separately: the first section's load to ready, the Site Plan section's
+lazy load (`sitePlanLoadMs`), the last full render, the synchronous filter p95
+(`PERF.filters`, filter function only) and the end-to-end search latency p95
+(fill to the next painted frame: debounce + filter + paint + automation).
+Payload sizes are UTF-8 bytes of the synthetic bodies.
+
+Machine: 4 logical CPUs, Intel Xeon 2.3 GHz, 17 GB, Linux, Node 22.23.5,
+headless Chromium 158.0.8127.88, viewport 1536 x 864. Synthetic data, no page
+errors, full record and readiness coverage checked at every size. Not a city
+PC: a relative baseline only.
+
+| Records | Filter passes | Load to ready (ms) | Site Plan lazy load (ms) | Render (ms) | Sync filter p95 (ms) | Search latency p95 (ms) | Payload main / Site Plan (KB) | DOM nodes |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 20 | 631 | 506 | 204 | 16 | 199 | 145 / 203 | 42,992 |
+| 5,000 | 20 | 780 | 1,364 | 912 | 50 | 300 | 728 / 1,020 | 213,145 |
+| 10,000 | 20 | 1,892 | 3,539 | 2,336 | 100 | 561 | 1,457 / 2,042 | 425,492 |
+
+1,000 records: render **within** (204 of 2,000 ms), sync filter p95
+**within** (16 of 200 ms). Search latency includes the 120 ms debounce, so
+about 80 ms of the 1,000-record figure is filtering and painting. Rendering
+still grows with size; the scoped limitation above stands. City-PC source
+timings remain A6.

@@ -338,3 +338,23 @@ class PageContractTests(unittest.TestCase):
     def test_the_page_waits_longer_than_the_server(self):
         ms = int(re.search(r"TASKS_REPORT_TIMEOUT_MS:\s*(\d+)", self.read("10-config.js")).group(1))
         self.assertGreater(ms, sd._database_view_caches["tasks"].wait_timeout * 1000)
+
+
+class FoundationContractTests(unittest.TestCase):
+    """Foundation F3: every database view says what a row is and what its
+    answer covers, and the page's source contract says the same."""
+
+    def test_every_view_declares_grain_and_scope(self):
+        for view_id, view in sd.DATABASE_VIEWS.items():
+            self.assertTrue(view.get("grain"), view_id)
+            self.assertTrue(view.get("scope"), view_id)
+
+    def test_page_contracts_match_server_scope(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "src", "js", "57-reports.js"), encoding="utf-8") as f:
+            page = f.read()
+        for view_id, view in sd.DATABASE_VIEWS.items():
+            if view_id == "history":
+                continue    # read by 91-history.js, not a REPORT_SOURCES entry
+            self.assertIn('grain: "%s"' % view["grain"], page, view_id)
+            self.assertIn('scope: "%s"' % view["scope"], page, view_id)

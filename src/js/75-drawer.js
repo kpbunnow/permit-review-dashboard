@@ -145,6 +145,7 @@ function drawerHtml(p, rt){
           '<button class="emailsel" type="button">Generate Template</button></div>' +
       '</section>' +
     '</div>' +
+    detailSectionsHtml(p) +
   '</div>';
 }
 

@@ -31,18 +31,28 @@ var REPORT_SOURCES = {
   main: { label: "Active workflow", url: CONFIG.PROXY_URL, timeoutMs: CONFIG.ACTIVE_REPORT_TIMEOUT_MS, parse: parseReportXml, merge: mergeMainSnapshot,
     matches: function(root){ return root && root.localName === "Report" &&
       (root.namespaceURI === SSRS_NS || root.getAttribute("Name") === SSRS_NS || (!root.namespaceURI && !root.getAttribute("Name"))); },
+    // F3 contract: what a row is, its key, which section lists its records
+    // without a review task (recordHome), and what the answer covers.
+    contract: {grain: "one row per permit with an active workflow", keys: ["RECORD_ID"], home: "bcr",
+      scope: "active Plan/Zoning workflow, all permit types the report selects", complete: true},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   historic: { label: "Historic", url: CONFIG.HISTORIC_PROXY_URL, timeoutMs: CONFIG.HISTORIC_REPORT_TIMEOUT_MS, parse: parseHistoricXml, merge: mergeHistoricRows,
     matches: function(root){ return root && (CONFIG.HISTORIC.NAMESPACES.indexOf(root.namespaceURI) >= 0 ||
       CONFIG.HISTORIC.REPORT_NAMES.indexOf(root.getAttribute("Name")) >= 0); },
+    contract: {grain: "one row per permit with an active Historic or Landmark review", keys: ["RECORD_ID"], home: "bcr",
+      scope: "active Local Historic and Landmark reviews", complete: true},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
+    contract: {grain: "one row per active workflow task on a land use record", keys: ["RecordId", "TID4", "TID5"], home: "lu",
+      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR active tasks; closed tasks for the approved 30-day window", complete: true},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59-issuance.js): the Issuance view's own report. Before
   // the task list, so that list can attach to the permits it adds.
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
+    contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
+      scope: "permits whose active task is Permit Issuance (trial); says nothing about permits without that task", complete: true},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task, and it is the Other
@@ -51,6 +61,8 @@ var REPORT_SOURCES = {
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
     matches: tasksRootMatches, section: "bcr",
     usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views, and the Other reviews list",
+    contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
+      scope: "active, unfinished workflow tasks; cannot show that a review was never required", complete: true},
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
 
@@ -71,7 +83,7 @@ function reportsInSection(section){
 
 function mergeMainSnapshot(permits, snapshot){
   snapshot.permits.forEach(function(p, id){
-    permits.set(id, Object.assign({}, p, {contacts: Object.assign({}, p.contacts), designers: Object.assign({}, p.designers)}));
+    permits.set(id, Object.assign({}, p, {contacts: Object.assign({}, p.contacts), designers: Object.assign({}, p.designers), sources: {}}));
   });
   return {rows: snapshot.total, skipped: snapshot.skipped};
 }
@@ -121,7 +133,10 @@ function combineReports(){
     var provider = REPORT_SOURCES[id];
     var meta = data.reports[id] = reportMeta(provider);
     if (provider.snapshot !== null) {
-      var merged = provider.merge(data.permits, provider.snapshot);
+      // Membership (F1/F5): the records this source's rows named.
+      var touched = {};
+      var merged = provider.merge(membershipView(data.permits, touched), provider.snapshot);
+      Object.keys(touched).forEach(function(rid){ var p = data.permits.get(rid); if (p) markSource(p, id); });
       // Totals count the rows of the lists; the task list's own row count is
       // on its line in the support details.
       if (!provider.section) { data.total += merged.rows; data.skipped += merged.skipped; }
@@ -305,6 +320,21 @@ function freshnessState(meta, now){
   var limit = (CONFIG.REPORT_OLD_AFTER_MINUTES || 240) * 60000;
   if (meta.at && now && now.getTime() - meta.at.getTime() >= limit) return "old";
   return "current";
+}
+
+// What a source's answer can be relied on for (F3): one of "not requested",
+// "loading", "unavailable", "stale" (failed refresh, earlier copy kept),
+// "empty", "partial" (the source says its answer is bounded), "file",
+// "old" or "current", with the source's declared scope. Separate from the
+// freshness class (live / daily copy / unknown) and from fetch time.
+function sourceCoverage(id, meta, now){
+  var d = REPORT_SOURCES[id] || {}, c = d.contract || {};
+  var state = freshnessState(meta, now);
+  if (state === "idle") state = "not requested";
+  else if (state === "refreshing") state = "loading";
+  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) state = "empty";
+  else if (state === "current" && (c.complete === false || (meta && meta.partial))) state = "partial";
+  return {state: state, scope: c.scope || "", grain: c.grain || "", freshness: (meta && meta.freshness) || "unknown"};
 }
 
 // What the server says about the data underneath (REPORT_PROVENANCE in
