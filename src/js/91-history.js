@@ -118,14 +118,15 @@ function historyInstances(rows, track){
 //     itself may belong to instances that were cut.
 // A truncated instance's real latest status is not in the rows, so it does
 // not set completeFrom (it was kept, so its real latest is no older).
-function historyScope(rows){
+function historyScope(rows, today){
   var scope = {bounded: false, truncated: new Set(), completeFrom: null};
-  var latest = new Map();
+  var latest = new Map(), future = false;
   (rows || []).forEach(function(r){
     var key = clean(r.RecordID) + "|" + clean(r.ProcessId) + "|" + clean(r.StepId);
     if (r.Bounded === "Y") scope.bounded = true;
     if (r.Truncated === "Y") scope.truncated.add(key);
     var d = parseDate(r.StatusDate);
+    if (today && d && d > today) future = true;
     if (d && (!latest.has(key) || d > latest.get(key))) latest.set(key, d);
   });
   if (scope.bounded) {
@@ -134,7 +135,7 @@ function historyScope(rows){
       if (scope.truncated.has(key)) return;
       if (!oldest || d < oldest) oldest = d;
     });
-    if (oldest) {
+    if (oldest && !future) {
       scope.completeFrom = new Date(oldest.getFullYear(), oldest.getMonth(), oldest.getDate() + 1);
     }
   }
@@ -178,11 +179,12 @@ function historyMetrics(rows, track, today){
   var end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   // A bounded payload (F7) is complete only from scope.completeFrom: the
   // period narrows to that, and says so, rather than under-count silently.
-  var scope = historyScope(rows);
+  var scope = historyScope(rows, end);
+  var scopeUnavailable = scope.bounded && (!scope.completeFrom || scope.completeFrom > end);
   var narrowed = false;
-  if (scope.completeFrom && scope.completeFrom > start) { start = scope.completeFrom; narrowed = true; }
+  if (!scopeUnavailable && scope.completeFrom && scope.completeFrom > start) { start = scope.completeFrom; narrowed = true; }
   var m = {track: track, windowStart: start, windowEnd: end, instances: 0,
-    bounded: scope.bounded, narrowed: narrowed, truncated: 0,
+    bounded: scope.bounded, narrowed: narrowed, truncated: 0, scopeUnavailable: scopeUnavailable,
     decisions: 0, approve: 0, info: 0, deny: 0,
     firstDecision: [], firstExcluded: 0, firstOpen: 0, endedUndecided: 0,
     waits: [], waitsOpen: 0, waitsUnmeasured: 0, cycles: 0,
@@ -195,7 +197,7 @@ function historyMetrics(rows, track, today){
       if (e.date > end) { m.futureIgnored++; return false; }
       return true;
     });
-    if (!ev.length) return;
+    if (!ev.length || scopeUnavailable) return;
     var touched = false, firstSeen = false, ended = false, infoAt = null, resubAt = null;
     var finalNorm = null, reopenedHere = false;
     var touch = function(d){ if (inWindow(d)) touched = true; };
@@ -255,9 +257,12 @@ function historyMetrics(rows, track, today){
     }
     // Still open today: counted however long ago it started, since it is
     // still running at the end of the window.
-    if (!firstSeen && !ended) { m.firstOpen++; touched = true; }
-    if (infoAt) { m.waitsOpen++; touched = true; }
-    if (resubAt) { m.reReviewOpen++; touched = true; }
+    // A narrowed answer cannot count older open work that may also exist
+    // among omitted instances. Match the period promised by the notice.
+    var openInScope = !narrowed || ev.some(function(e){ return inWindow(e.date); });
+    if (openInScope && !firstSeen && !ended) { m.firstOpen++; touched = true; }
+    if (openInScope && infoAt) { m.waitsOpen++; touched = true; }
+    if (openInScope && resubAt) { m.reReviewOpen++; touched = true; }
     if (touched) m.instances++;
   });
   m.medianFirst = historyMedian(m.firstDecision);
@@ -288,7 +293,7 @@ function historyHtml(m){
   if (m.bounded) {
     bits.push('<p class="m-sub m-hist-bound">More review history exists than the dashboard loads at once (' +
       CONFIG.HISTORY.MAX_TASKS + ' tasks, the most recently active). ' +
-      (m.narrowed
+      (m.scopeUnavailable ? "A complete period cannot be established from this limited answer." : m.narrowed
         ? 'The figures start on ' + esc(fmtDate(m.windowStart)) + ', the earliest day loaded completely; tasks still open are counted only if they had a status since then.'
         : 'The figures cover the whole period.') + '</p>');
   }
@@ -296,6 +301,10 @@ function historyHtml(m){
     bits.push('<p class="m-sub m-hist-bound">' + m.truncated + (m.truncated === 1 ? ' task has' : ' tasks have') +
       ' more than ' + CONFIG.HISTORY.MAX_STATUSES + ' statuses and ' + (m.truncated === 1 ? 'is' : 'are') +
       ' left out of these figures; check ' + (m.truncated === 1 ? 'it' : 'them') + ' in Accela.</p>');
+  }
+  if (m.scopeUnavailable) {
+    bits.push('<p class="m-empty">No complete review-history period is available from this limited answer. Check Accela or ask the maintainer to review the history load limit.</p>');
+    return bits.join("");
   }
   if (!m.instances) {
     bits.push('<p class="m-empty">No ' + esc(taskName) + ' history in this period.</p>');
@@ -412,6 +421,7 @@ function historyEnsure(track, force){
   HISTORY.loading = fetchReportText({url: CONFIG.HISTORY_PROXY_URL, label: "The review history",
       timeoutMs: CONFIG.HISTORY_REPORT_TIMEOUT_MS})
     .then(function(got){
+      schemaProblem({label: "The review history", contract: {schema: CONFIG.HISTORY.SCHEMA}}, got.schema);
       var rows = parseHistoryXml(got.text);
       HISTORY.rows = rows;
       HISTORY.at = new Date();

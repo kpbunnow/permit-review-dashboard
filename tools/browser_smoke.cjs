@@ -250,6 +250,27 @@ async function main() {
       assert.match(text,/Sam Checker/);assert.doesNotMatch(text,/Pat Reviewer/);
     });
 
+    await scenario("F7: a cap reached today explains that no complete history period is available", async p=>{
+      const d=new Date();const date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      const body='<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><Details_Collection><Details RecordID="BND-TODAY" ProcessId="1" StepId="3" Task="Plan Review" Status="Assigned for Review" StatusDate="'+date+'T00:00:00" Seq="1" Bounded="Y" /></Details_Collection></Report>';
+      await p.route('**/db/history.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.locator('#metricsBtn').click();
+      await p.waitForFunction(()=>/No complete review-history period/.test(document.getElementById('mHistory').innerText));
+      assert.doesNotMatch(await p.locator('#mHistory').innerText(),/figures cover the whole period|No Plan Review history|not decided yet/);
+    });
+
+    await scenario("F3: an unsupported history format preserves the earlier copy and retries", async p=>{
+      let schema='1';
+      const body='<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><Details_Collection/></Report>';
+      await p.route('**/db/history.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':schema},body}));
+      await p.goto(origin);await count(p,4);await p.locator('#metricsBtn').click();
+      await p.waitForSelector('#historyRefresh');
+      schema='2';await p.locator('#historyRefresh').click();await p.waitForSelector('#historyRetry');
+      assert.match(await p.locator('#mHistory').innerText(),/newer format.*Close and reopen.*Showing the copy loaded earlier/s);
+      schema='1';await p.locator('#historyRetry').click();await p.waitForSelector('#historyRefresh');
+      assert.doesNotMatch(await p.locator('#mHistory').innerText(),/latest refresh failed/);
+    });
+
     await scenario("Review history failure is shown in the panel with a retry, and the rest of Metrics works", async p=>{
       let fail=true;
       await p.route('**/db/history.xml',r=>fail?r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}):

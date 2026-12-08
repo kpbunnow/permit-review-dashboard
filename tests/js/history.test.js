@@ -341,3 +341,36 @@ test('F7 stress: the full bound (15000 tasks) parses and measures within budget'
       Math.round(parseMs) + ' ms, both tracks measured ' + Math.round(measureMs) + ' ms');
   }
 });
+
+test('bounded history excludes older open intervals outside the stated complete period', () => {
+  const D = domain();
+  const rows = flagged(seq('OLD-OPEN', [['Assigned for Review', '2026-03-02'], ['Additional Info Required', '2026-03-10', 'Pat']])
+    .concat(seq('NEW-DONE', [['Assigned for Review', '2026-03-11'], ['Approved', '2026-03-12', 'Sam']])), {Bounded: 'Y'});
+  const m = D.historyMetrics(rows, 'plan', TODAY);
+  assert.equal(ymd(m.windowStart), '2026-3-11');
+  assert.equal(m.waitsOpen, 0);
+  assert.equal(m.instances, 1);
+});
+
+test('a cap reached today reports no complete days without an inverted date range', () => {
+  const D = domain();
+  const rows = flagged(seq('TODAY-CUT', [['Assigned for Review', '2026-03-31']]), {Bounded: 'Y'});
+  const m = D.historyMetrics(rows, 'plan', TODAY);
+  assert.ok(m.windowStart <= m.windowEnd);
+  assert.equal(m.firstOpen, 0);
+  assert.match(D.historyHtml(m), /No complete review-history period/i);
+  assert.doesNotMatch(D.historyHtml(m), /earliest day loaded completely|figures cover the whole period|No Plan Review history/);
+});
+
+test('bounded all-truncated or future-dated payloads do not certify complete coverage', () => {
+  const D = domain();
+  for (const rows of [
+    flagged(seq('ALL-CUT', [['Assigned for Review', '2026-03-10']]), {Bounded: 'Y', Truncated: 'Y'}),
+    flagged(seq('FUTURE-CUT', [['Assigned for Review', '2026-04-15']]), {Bounded: 'Y'})
+  ]) {
+    const m = D.historyMetrics(rows, 'plan', TODAY);
+    assert.equal(m.instances, 0);
+    assert.match(D.historyHtml(m), /No complete review-history period/i);
+    assert.doesNotMatch(D.historyHtml(m), /figures cover the whole period/);
+  }
+});

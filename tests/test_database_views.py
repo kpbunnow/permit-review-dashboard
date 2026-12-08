@@ -274,6 +274,14 @@ class IssuanceQueryTests(unittest.TestCase):
 
 
 class HistoryQueryTests(unittest.TestCase):
+    def test_cap_ranking_and_payload_use_the_same_nonempty_status_population(self):
+        # A recent blank status must not rank an old instance ahead of
+        # measurable work while disappearing from the returned boundary.
+        ranking, payload = report_scripts.HISTORY_SQL.split("CREATE CLUSTERED INDEX", 1)
+        predicate = "NULLIF(H.SD_APP_DES,'''') IS NOT NULL"
+        self.assertIn(predicate, ranking)
+        self.assertIn(predicate, payload)
+
     """Roadmap D1: review history for the Metrics panel (report_scripts.HISTORY_SQL)."""
     SQL = report_scripts.HISTORY_SQL
 
@@ -381,6 +389,12 @@ class PageContractTests(unittest.TestCase):
 
 
 class FoundationContractTests(unittest.TestCase):
+    def test_history_schema_agrees_with_the_on_demand_page_loader(self):
+        with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            config = fh.read()
+        schema = int(re.search(r'HISTORY: \{\s*NAMESPACE: "[^"]+",\s*SCHEMA: (\d+)', config).group(1))
+        self.assertEqual(schema, sd.DATABASE_VIEWS["history"]["schema"])
+
     """Foundation F3: every database view says what a row is and what its
     answer covers, and the page's source contract says the same."""
 
