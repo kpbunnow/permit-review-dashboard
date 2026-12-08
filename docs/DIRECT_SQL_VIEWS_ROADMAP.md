@@ -1,30 +1,37 @@
 # Direct SQL views: implementation and acceptance guide
 
-Updated 2026-12-07 for v5.64. [ROADMAP](ROADMAP.md) owns priorities, task IDs,
-dependencies and completion status. This file owns the technical contract for
-A4–B2 and future C–E views. All changes described as planned remain unimplemented
-until their PR/release evidence is recorded in the roadmap.
+Updated 2026-12-07 (America/Chicago; 2026-12-08 UTC) after reviewing v5.75.
+[ROADMAP](ROADMAP.md) owns priorities, task IDs, dependencies and status.
+[The v5.75 review](CODE_REVIEW_V5_75.md) records R1–R10. This guide defines the
+required contracts; it does not assert that every field/guarantee below is
+already implemented. The registry, assignment source, section loading and trial
+queues/history exist, but the documented follow-up defects and external
+acceptance must be completed.
 
 ## Start here
 
-1. Resolve the current-work defects and source semantics in Phase A.
-2. Implement the smallest B1 registry that supports the existing sources and
-   the first issuance trial. Keep the single-file/stdlib deployment.
-3. Build one C view at a time using the checklist at the end of this guide.
-4. Record evidence before general rollout; keep unrelated offline work moving
-   while DBA or staff acceptance is pending.
+1. Work through open R1–R10 in roadmap order; preserve the verified A1 and
+   blank-active A2 regressions. Do not reimplement already shipped foundations.
+2. Extend the existing B1 registry only as needed to complete its contract;
+   keep the single-file/stdlib deployment.
+3. Correct and validate the current C/D trials using the checklist below
+   before adding another audience or source.
+4. Record real acceptance separately from synthetic checks; continue useful
+   independent work while staff/DBA evidence is pending.
 
 New database-only views need no SSRS publication. Existing SSRS exports remain
 supported fallback/file inputs with their own compatibility adapters.
 
 ## Current behavior versus target behavior
 
-| Source | v5.64 behavior | Planned target |
+| Source | Verified v5.75 implementation | Remaining work |
 |---|---|---|
-| Active workflow: Building/Zoning/Sign | SQL first on auto; SSRS fallback on SQL failure; incomplete empty-result detection | A1 actual-row validation, A3 assignment evidence, A4 freshness; same legacy endpoint |
-| Historic | SQL through the linked server first on auto; SSRS fallback; named SQL columns and positional SSRS support | A2 explicit task flags, A3 assignment, A4 freshness, A6 verified remote access |
-| Site Plan | SSRS first on auto; SQL only when report is unpublished; source constant in server code | A5 explicit settings and database-first auto; retain 30-day test scope |
-| New database-only source | Not implemented | B1 descriptor-driven endpoint with clear failure and last-good-copy behavior; no fabricated SSRS fallback |
+| Active workflow: Building/Zoning/Sign | SQL-first auto with actual-row detection and SSRS fallback | Preserve A1; R8 schema identity/per-row checks; A6 |
+| Historic | SQL-first auto; named columns/flags; blank active task retained | R4 inactive context; R8; A6 |
+| Site Plan | SQL-first auto with per-computer settings; 30-day window retained | R7 stable observed identity; R8; A6 key semantics |
+| Tasks/Other reviews | Registry endpoint, live assignments, task-created records and same-task filters | R2 independent rendering; R3 lifecycle; R8/R10; actual coverage |
+| Issuance trial | Separate SQL source with fee/hold aggregation and evidence reasons | R1 freshness/cache; staff prerequisite/fee/hold policy |
+| History trial | Separate on-demand Metrics source and synthetic duration tests | R5 recovery; R6 transitions/scope/definitions; A6 |
 
 The existing endpoints are `/ssrs.xml`, `/historic.xml` and `/landuse.xml`.
 Keep them compatible; new database-only endpoints may use `/db/<approved-id>.xml`.
@@ -32,9 +39,11 @@ A shared registry must not silently change a source's established behavior.
 
 ## B1: server and browser registry contract
 
-Keep fixed queries in `report_scripts.py`. Add a `DATABASE_VIEWS` descriptor
-table in `serve_dashboard.py`, building on `_SQL_REPORTS`, `REPORT_ENDPOINTS`
-and the existing single-flight caches. This is registration of trusted code,
+Keep fixed queries in `report_scripts.py`. Extend the existing `DATABASE_VIEWS`
+table in `serve_dashboard.py`, `_SQL_REPORTS`, `REPORT_ENDPOINTS`
+and single-flight caches. New database endpoints/caches/provenance are already
+generated; DB probes and browser descriptors still need explicit registration
+and drift checks. This is registration of trusted code,
 not a mechanism for user-supplied SQL or arbitrary query files.
 
 Each server descriptor must define:
@@ -63,9 +72,10 @@ parser, merge adapter, timeout and load policy. Retain independent snapshots,
 generation checks, stale-data handling, saved filters, focus and error boundaries.
 Do not mutate a different source's cached snapshot during merge.
 
-**Proof of completion:** existing sources still pass their tests, an unknown
-source cannot choose a query, and the first new trial source is added without
-copying endpoint/cache request plumbing.
+**Proof of completion:** preserve the implemented registry and allowlist,
+complete R8 root/row validation and registry/probe/browser invariants, and
+verify source-independent rendering in R2. A descriptor's section is not proof
+that its source cannot contribute records.
 
 ## A2–A3 / B2: task and record contract
 
@@ -224,6 +234,35 @@ Use Phase D2's recorded pilot budgets and 1k/5k/10k fixtures to choose rendering
 changes. Pagination/incremental rendering must retain complete search, accurate
 counts, print output and keyboard/focus continuity. Test Full HD at
 100/125/150% scaling, 200% equivalent zoom, both themes and long task/comments.
+
+## v5.75 follow-up requirements
+
+These extend the checklist rather than starting a new architecture:
+
+- **R1:** readiness derives from both evidence and its state/time. Its cache
+  must invalidate on expiry and metadata-only changes; unknown provenance
+  cannot acquire an unconditional live-data readiness claim.
+- **R2–R4:** source independence and explicit lifecycle flags must hold for
+  every consumer, including Other reviews, inactive Historic context and staff
+  filter drill-downs. A status word is not a completion flag.
+- **R5–R6:** history must use a recoverable fetch/parse lifecycle with visible
+  stale data, explicit terminal states, bounded/task-scoped queries and agreed
+  event/interval definitions. Preserve uncertainty when a transition is missing.
+- **R7:** instance identity must survive one/two/one same-name cardinality
+  changes, not only row-order changes. Migrate observed-history keys explicitly.
+- **R8:** validate source root/namespace and each required key on every row;
+  a union of attribute names across rows is insufficient.
+- **R9:** benchmark completed debounced actions, assert the actual sample count
+  and distinguish function time from end-to-end user-visible latency.
+- **R10:** preserve full timestamps and deterministic ties when selecting
+  assignments; day-only dates belong in display/age calculation, not ordering.
+
+Current trial readiness remains conditional on staff rules: absence of other
+active tasks does not itself prove every required review was completed or
+exempted. Verify missing fee statuses, NEW status meaning, hold severities,
+inactive prerequisites and whether an unreported next owner needs verification.
+Current assignment still lacks stable staff IDs; verify name collisions and
+multiple active fixed-review instances before claiming complete coverage.
 
 ## New-view definition of done
 

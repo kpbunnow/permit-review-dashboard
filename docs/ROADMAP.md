@@ -1,6 +1,8 @@
 # Development roadmap
 
-Updated 2026-12-07 after the independent review of v5.64 (`a42c755`).
+Updated 2026-12-07 (America/Chicago; 2026-12-08 UTC) after reviewing
+v5.75 (`646dc90`), including developments #73–#83 against the previous roadmap.
+See [the v5.75 review](CODE_REVIEW_V5_75.md) for reproductions and limits.
 
 **Success:** staff can quickly identify their next action, see the actual owner
 and status of parallel work, understand the age and limits of the evidence,
@@ -15,11 +17,12 @@ a shipped feature or green CI does not mark the open items below complete.
 
 ## Current baseline and scope
 
-- Building, Zoning and Sign share the active-workflow source. Historic has
-  its own source. In v5.64 both source settings default to database-first
-  `auto`, with SSRS fallback.
-- Site Plan still uses report-first `auto`, falling back to SQL only when
-  its report is unpublished. Normalizing this policy is planned in A5.
+- Building, Zoning and Sign share the active-workflow source. Historic and
+  Site Plan have their own sources. All three default to database-first
+  `auto` with SSRS fallback; Site Plan was normalized in v5.68.
+- `/db/tasks.xml` supplies current assignments and Other reviews; issuance
+  and review history have their own database-only sources. Issuance/Other
+  reviews/history are trials, not accepted production workflow guarantees.
 - Direct SQL is fixed release-controlled text in `report_scripts.py`,
   executed through the staff member's Windows sign-in. The browser continues
   to consume report-shaped XML. Historic SQL emits named columns already;
@@ -34,16 +37,189 @@ a shipped feature or green CI does not mark the open items below complete.
 - Preserve single-file HTML delivery, standard-library runtime, loopback-only
   serving, existing view IDs and saved preferences. No framework rewrite is planned.
 
+## Assessment against the implemented roadmap
+
+The review verified v5.75 against all 131 remote files. Local checks passed:
+275 Python tests (13 Windows-only skips), 222 JavaScript tests, 78 Chromium
+scenarios, build consistency, syntax and lint. Main's Windows/Ubuntu CI and
+staff-ZIP build also passed. Additional edge-case reproductions found R1–R10;
+passing existing checks therefore does not make the whole plan complete.
+
+| Item | Current assessment | Next evidence/action |
+|---|---|---|
+| A1 | Original defect fixed and regression-verified | Preserve exact serializer-shape test; A6 ordinary source load |
+| A2 | Blank-active fix verified; lifecycle partial | R4; actual Historic parity |
+| A3 | Assignment separation implemented; selection/coverage partial | R10; A6 task names/identity/concurrent-instance checks |
+| A4 | Labels/diagnostic wording implemented; consumers partial | R1; verified source guarantees/watermark |
+| A5 | Source policy implemented; schema validation partial | R8; per-source rollback |
+| A6 | External results not recorded | Staff and DBA/IT acceptance record |
+| B1 | Working registry; contract/invariants partial | R8 and registry/probe/browser drift checks |
+| B2 | Lazy loading implemented; independence/identity partial | R2/R7; verify workflow keys |
+| C1 | Issuance trial implemented; correctness/definitions pending | R1 and required-review/fee/hold validation |
+| C2/C3 | Combined Other reviews trial implemented | R2/R3; validate real department/task coverage |
+| D1 | History trial implemented; correctness pending | R5/R6; staff definitions and actual records |
+| D2 | Measurements implemented; sample correction pending | R9; accepted machine and busy-time source timings |
+| E1/E2 | Deferred discovery | No expansion until intended users/access are agreed |
+
+## Next: v5.75 correctness follow-up
+
+All R items are **Open**. They are ordered before additional feature scope.
+Each should be a focused PR with its ID, reproduction, relevant regression and
+completion evidence. Detailed evidence is in [the review](CODE_REVIEW_V5_75.md).
+
+### R1 — Recompute issuance readiness when evidence changes (high)
+
+**Objective:** old, failed, downloaded or unverified-source evidence cannot retain
+an unconditional Ready to issue classification.
+
+**Instructions:** fix time/metadata-dependent caching in `59-issuance.js`,
+`35-review-tasks.js` and the report/render pipeline. Invalidate or recompute on
+expiry, refresh start/failure/success and source changes. Separate legacy
+`p.ready` (issuance stage present) from verified readiness, so older Building/
+Zoning/detail labels do not contradict the issuance evidence. Update list, cards,
+filters, details and workload consistently. Require the agreed source-quality
+policy as well as a recent fetch.
+
+**Done when:** a same-day clock advance past the freshness limit, a metadata-only
+failed refresh and an unknown-source response all produce a qualified needs-
+verification state, then recover correctly after valid fresh evidence. Test the
+rendered UI, not only a direct call to `issuanceCategory`. A record with
+un-invoiced fees must not say Ready to issue in older views/details while the
+issuance trial correctly says Needs verification.
+
+### R2 — Render Other reviews independently (high)
+
+**Objective:** working task data stays usable when main/Historic/issuance fail.
+
+**Instructions:** separate source record contribution from its `section`
+metadata in `57-reports.js`. The task source now creates Other reviews records;
+do not treat it as assignment-only. Keep error/recovery UI scoped to the
+affected view.
+
+**Done when:** a task-only valid Fire Review renders and filters with all other
+sources failed; a valid empty queue is explained accurately; failed main data
+still has recovery; cached/source outage scenarios preserve focus and coverage.
+
+### R3 — Apply explicit task lifecycle rules in Other reviews
+
+**Objective:** lists, filters, work queues and counts agree about what is open.
+
+**Instructions:** fix `58-tasks.js` / shared task/work selectors so Approved
+with Active=Y/Complete=N remains actionable if advancement is outstanding.
+Treat missing completion as unknown evidence rather than manufacturing false.
+Add an explicit verification/data-check path where evidence is insufficient.
+
+**Done when:** approved unfinished, completed, inactive and unknown-flag cases
+agree across status cards, same-task staff/type/department filters, My work,
+team workload and details. Existing genuine completed context remains separate.
+
+### R4 — Keep inactive Historic companions out of current work
+
+**Objective:** approved-awaiting-issuance context does not revive inactive work.
+
+**Instructions:** retain task flags through Historic normalization and shared
+selectors; when neither Historic task is active, do not mark an inactive
+unfinished companion as current Needs Review merely because it has data.
+
+**Done when:** an inactive unfinished Landmark companion beside an inactive
+approved Historic review stays context, with no current work/count attribution.
+Keep the original blank-active/both-active and positional-SSRS tests passing.
+
+### R5 — Make history errors recoverable and visible
+
+**Objective:** parse or refresh failures cannot wedge Metrics or hide stale history.
+
+**Instructions:** catch fetch and parser failures in `91-history.js`; always
+clear loading; retain old rows with an explicit stale/error notice and working
+retry. Use the established report error/last-good-copy semantics.
+
+**Done when:** HTTP-200 malformed/wrong XML produces a recoverable error and no
+uncaught rejection; a failed refresh with old rows shows its failure; subsequent
+retry succeeds without reloading the application.
+
+### R6 — Correct history transitions, window and scope
+
+**Objective:** completed/withdrawn tasks are not counted as still waiting, and
+the printed definitions match the computed metrics.
+
+**Instructions:** define terminal, decision, applicant-wait and re-review
+transitions; handle approval without a resubmission event without inventing
+dates; count reopenings that transition directly to another decision status.
+Enforce an as-of upper bound. Scope SQL by qualifying task instance rather than
+pulling unrelated historical tasks from qualifying records; agree stable event
+tie-breakers and bound/aggregate the payload. Confirm intake-versus-task-start
+origin and status definitions with staff.
+
+**Done when:** the three reproduced terminal/reopening cases, future dates,
+old companion tasks, tied events, missing events and reopen cycles have explicit
+expected results. Synthetic fixtures and ten varied real-record comparisons
+agree with published definitions before the trial is promoted.
+
+### R7 — Keep Site Plan task keys stable as tasks appear/disappear
+
+**Objective:** an unchanged task never becomes a false departure/new task.
+
+**Instructions:** use verified instance keys independent of label cardinality,
+with an explicit migration for legacy observed-history keys. Do not claim
+guaranteed identity where source keys are missing; verify TID4/TID5 in A6.
+
+**Done when:** one task → two same-name instances → one task keeps the original
+instance's key/observation association; row reordering and duplicate join rows
+also pass. Record-scoped personal notes remain intact.
+
+### R8 — Validate source identity and each row before caching
+
+**Objective:** a successful server response satisfies its declared source contract.
+
+**Instructions:** extend descriptors/checks in `serve_dashboard.py` to validate
+root/report/namespace, per-row required nonempty keys and optional nullable
+fields. A union of columns across unrelated rows is insufficient. Keep business
+category rules in the browser and report fallback bounded.
+
+**Done when:** unrelated empty XML, split-key rows and wrong namespaces are
+rejected before caching; correct empty queues and valid optional NULLs pass.
+Auto sources fall back once when invalid; database-only sources fail clearly.
+Add registry/probe/browser schema invariants.
+
+### R9 — Measure completed filter passes in the benchmark
+
+**Objective:** p95 corresponds to the stated repeatable workload.
+
+**Instructions:** clear the sample, wait for each debounced filter completion,
+assert sample count, then record p95. Separate synchronous filter, debounce/
+paint/search latency, full-source load and render measurements. Keep payload
+and server-stage labels accurate.
+
+**Done when:** the committed driver records exactly 20 intended completed passes
+at 1k/5k/10k with full coverage and no page errors, and the standard baseline is
+re-recorded with machine/browser details. City-PC SQL/source timings remain A6.
+
+### R10 — Preserve full timestamps when selecting the current assignee
+
+**Objective:** the documented most-recent assignment rule is deterministic.
+
+**Instructions:** preserve the validated full AssignedDate timestamp in
+`58-tasks.js` instead of sorting day-only display dates. Use a stable tie-breaker
+for true timestamp ties and retain a clear policy for multiple active fixed-
+review instances; do not silently drop concurrent ownership from the model.
+
+**Done when:** two same-name active reviews assigned at 09:00 and 14:00 on the
+same date select the intended latest instance regardless of SQL row order.
+True ties, missing dates and concurrent-instance coverage have explicit tests;
+staff identity/instance mapping remains part of A6/SA04.
+
 ## Delivery order and ownership
 
-Every item below starts **Planned / not implemented by this roadmap update**.
+Status below distinguishes **implemented code**, **open corrections** and
+**external acceptance pending**. This documentation update fixes no runtime
+behavior. Original A1 is verified fixed; follow R1–R10 before expanding the trials.
 A developer owns code, fixtures and tests; the maintainer owns prioritization
 and release evidence; staff reviewers validate real workflows; the DBA/IT
 owns database access, encryption and source guarantees.
 
 | Order | Phase | Intended result | Dependency |
 |---|---|---|---|
-| 1 | A: trustworthy current work | No hidden tasks, false ownership or misleading freshness | Start now |
+| 1 | A: trustworthy current work | Preserve verified fixes; finish reopened lifecycle/freshness/schema work | R1–R10 and A6 below |
 | 2 | B: reusable view foundation | New views follow one tested contract and load economically | Use A's corrected semantics |
 | 3 | C: operational queues | Issuance, trade and agency work with clear next actions | B and source-specific acceptance |
 | 4 | D: history and metrics | Explain turnaround with agreed, reproducible definitions | Stable task identity and history definitions |
@@ -57,7 +233,7 @@ Ship focused PRs; do not combine a defect fix, broad refactor and new queue.
 
 ### A1 — Fix empty SQL fallback (highest priority)
 
-**Status:** code done in 5.65 ([#73](https://github.com/kpbunnow/permit-review-dashboard/pull/73)); real-PC check of the normal database load pending (A6).
+**Status:** Implemented and regression-verified in v5.65 ([#73](https://github.com/kpbunnow/permit-review-dashboard/pull/73)); the exact empty collection now falls back. No new A1 defect found. Ordinary city-PC source acceptance remains part of A6.
 
 **Objective:** an unexpectedly empty active-workflow query must not silently
 erase Building, Zoning and Sign work.
@@ -73,7 +249,7 @@ remains valid. Existing last-good-data/error behavior still passes.
 
 ### A2 — Preserve every active Historic task (highest priority)
 
-**Status:** code done in 5.66; real-PC comparison of Historic task lists pending (A6).
+**Status:** Original blank-active case implemented and verified in v5.66 ([#74](https://github.com/kpbunnow/permit-review-dashboard/pull/74)). **Partially complete:** R4 reopens inactive-companion/workload handling; real task-list parity remains A6.
 
 **Objective:** an active blank Landmark or Local Historic task remains visible
 when its companion review has populated fields.
@@ -89,7 +265,7 @@ status cards, reviewer filters, detail blocks and team workload counts.
 
 ### A3 — Separate current assignment from action-by
 
-**Status:** code done in 5.70: page reads `/db/tasks.xml` (`58-tasks.js`, `REPORT_SOURCES.tasks`, `taskAssignment`); Plan/Zoning/Historic show the live assignee, keep action-by as "Last action by", and say "Current assignment not reported" when the task list is unavailable or blank. Confirm the task names (`CONFIG.TASKS.TRACK_TASKS`) against real data on a city PC (A6).
+**Status:** Current-assignee/action-by separation implemented in v5.70 ([#78](https://github.com/kpbunnow/permit-review-dashboard/pull/78)); assignment fallback is explicit. Coverage remains conditional on live task-name matching and A6. R10 corrects same-day assignment selection. Stable staff IDs and concurrent fixed-review coverage remain development gaps.
 
 **Objective:** My work and team workload describe current responsibility.
 
@@ -105,7 +281,7 @@ Site Plan's existing same-open-task staff/type filtering still passes.
 
 ### A4 — Show source freshness honestly
 
-**Status:** code done in 5.67: server sends `X-Dashboard-Fetched-At` / `X-Dashboard-Freshness` (`REPORT_PROVENANCE`); badges say "Updated … · live data / source age unknown"; diagnostic wording corrected. `sourceAsOf` stays null everywhere until the DBA supplies a load watermark (A6).
+**Status:** Source-class/fetch-time labels and diagnostic wording implemented in v5.67 ([#75](https://github.com/kpbunnow/permit-review-dashboard/pull/75)). No verified source-as-of watermark is available. R1 must make issuance consume freshness consistently; A6 must verify source guarantees.
 
 **Objective:** staff can distinguish a successful refresh from fresh underlying data.
 
@@ -121,7 +297,7 @@ fallbacks keep accurate wording. Time-zone and stale-source tests pass.
 
 ### A5 — Normalize source policy and recovery
 
-**Status:** code done in 5.68 (`land_use_source`, database-first `auto`, one combined two-source error, source-aware recovery help). Real-PC rehearsal of the per-source rollback pending (A6).
+**Status:** Database-first Site Plan, settings precedence, combined errors and recovery help implemented in v5.68 ([#76](https://github.com/kpbunnow/permit-review-dashboard/pull/76)). **Partially complete:** R8 strengthens the incomplete schema contract; real-PC rollback remains A6.
 
 **Objective:** source choice and fallback are predictable across sections.
 
@@ -139,7 +315,7 @@ chosen fallback budget; duplicate requests do not launch duplicate queries.
 
 ### A6 — Complete migration and access acceptance
 
-**Status:** external. The checklist for 5.65-5.74 is in [release acceptance](RELEASE_ACCEPTANCE.md#live-sources-and-new-views-565-574-roadmap-a6); results pending from staff, the maintainer and the DBA/IT.
+**Status:** **External acceptance pending, confirmed by the maintainer.** Use the itemized [staff acceptance checklist](STAFF_ACCEPTANCE_V5_75.md) (SA01–SA16) for roles, steps, expected results and a copyable result entry. [Release acceptance](RELEASE_ACCEPTANCE.md) includes the v5.75 regression gates. Record dated, sanitized staff/DBA results before changing this status.
 
 **Objective:** demonstrate correctness and access on ordinary city workstations.
 
@@ -159,7 +335,8 @@ are recorded in [release acceptance](RELEASE_ACCEPTANCE.md), using
 per-source report rollback is rehearsed. A diagnostic count alone is insufficient.
 Do not commit real exports, contacts or staff identifiers.
 
-**Phase A exit:** A1–A5 checks pass and A6 is recorded for the affected sources.
+**Phase A exit:** original A1 coverage stays green; R1/R3/R4/R8 and A1–A5
+checks pass, and A6 is recorded for the affected sources.
 A3 may expose “assignment not reported” where data access is still pending;
 that is an honest limited state, not completed assignment coverage.
 
@@ -167,7 +344,7 @@ that is an honest limited state, not completed assignment coverage.
 
 ### B1 — Introduce the database-view registry
 
-**Status:** server registry in 5.69 (`DATABASE_VIEWS`, `/db/<id>.xml`, first view `tasks` = live `TASKS_SQL`, `db_tasks_live` probe). Page descriptor and first consumer follow with A3.
+**Status:** Registry, endpoints and caches implemented in v5.69 ([#77](https://github.com/kpbunnow/permit-review-dashboard/pull/77)), with tasks, issuance and history consumers now present. **Partially complete:** R8 covers root/per-row schema validation; DB probes/browser descriptors still need drift invariants.
 
 **Objective:** adding a database-only source requires a fixed query, one server
 descriptor, one browser descriptor/adapter, and its fixtures/tests.
@@ -182,7 +359,7 @@ existing source tests pass, and unknown source/query names are rejected.
 
 ### B2 — Add stable task identity and economical loading
 
-**Status:** code done in 5.71: per-section loading (`sourcesNeeded`, `ensureSources`; My work loads all; shared in-flight requests; "not loaded yet" state), Site Plan task keys (`landUseTaskKeys`, TID4/TID5 only separate tasks), `db_site_plan_repeats` probe. Still to confirm on a city PC: what TID4/TID5 hold (A6). Metrics stays section-scoped and needs no extra source until D1.
+**Status:** Section-scoped loading and instance-aware Site Plan separation implemented in v5.71 ([#79](https://github.com/kpbunnow/permit-review-dashboard/pull/79)). **Partially complete:** R2 fixes independent Other reviews rendering and R7 fixes cardinality-dependent history keys. TID4/TID5 semantics remain unverified; history loads on demand.
 
 **Objective:** repeated tasks do not collapse, and more views do not multiply
 every startup's work.
@@ -202,9 +379,9 @@ are labeled by coverage.
 
 | Item | Objective and instructions | Completion evidence |
 |---|---|---|
-| C1: Issuance review (**trial in 5.72**: `Issuance (trial)` view, live `ISSUANCE_SQL`, ready = $0 + no NEW fee items + no holds + no other open tasks + current data; probes `db_issuance_live` / `db_issuance_fees_new`; staff acceptance pending) | Distinguish **At Permit Issuance** from **Ready to issue**. Show required reviews, incomplete/unknown evidence, balance, holds, current owner and source time. Aggregate fee/payment lines before joining tasks. | Unfinished/unknown requirements, holds or stale/unverified evidence cannot produce an unconditional ready claim. Issuance membership, totals and next-owner details match staff checks. |
-| C2: Trade reviews (**trial in 5.73**, combined with C3 as `Other reviews (trial)`: every other active task from the live task list, task-type / department / staff filters on the same task; staff acceptance of task names pending) | One Plumbing/Electrical/HVAC view with a trade filter. Verify exact task names, completion flags and current assignment. Reuse shared task/status/filter components. | Counts drill into the exact open tasks; combined task-type/staff filters match the same task; completed context is separate. |
-| C3: Agency reviews (**trial in 5.73**, see C2: grouped by assigned department; parallel owners appear as separate tasks) | Fire/Engineering/Traffic/Utilities queues grouped by actual assigned department and task. Extend existing daily-work/team surfaces. | Staff can identify their action and parallel owners without opening each record. Unknown owners and missing sources remain explicit. |
+| C1: Issuance review (**trial v5.72, #80**; R1 correction and required-review/fee/hold/ownership policy acceptance pending) | Distinguish **At Permit Issuance** from **Ready to issue**. Show required reviews, incomplete/unknown evidence, balance, holds, current owner and source time. Aggregate fee/payment lines before joining tasks. | Unfinished/unknown requirements, holds or stale/unverified evidence cannot produce an unconditional ready claim. Issuance membership, totals and next-owner details match staff checks. |
+| C2: Trade reviews (**trial v5.73, #81**, combined as Other reviews; R2/R3 and staff coverage acceptance pending) | One Plumbing/Electrical/HVAC view with a trade filter. Verify exact task names, completion flags and current assignment. Reuse shared task/status/filter components. | Counts drill into the exact open tasks; combined task-type/staff filters match the same task; completed context is separate. |
+| C3: Agency reviews (**trial v5.73, #81**, see C2; R2/R3 and department/task acceptance pending) | Fire/Engineering/Traffic/Utilities queues grouped by actual assigned department and task. Extend existing daily-work/team surfaces. | Staff can identify their action and parallel owners without opening each record. Unknown owners and missing sources remain explicit. |
 
 For each C item: use the [new-view checklist](DIRECT_SQL_VIEWS_ROADMAP.md#new-view-definition-of-done),
 ship as a trial until source-specific acceptance is recorded, and retain
@@ -215,7 +392,7 @@ or messaging system as part of these queues.
 
 ### D1 — Agree history definitions, then implement metrics
 
-**Status:** implemented as a trial in 5.75 on the definitions proposed in December 2026 (decision = change to Approved, Approved with Conditions, Additional Info Required or Denied; resubmission cycle = Additional Info Required then the next new submission; applicant wait = business days between them; attribution = who made the decision). `HISTORY_SQL` / `/db/history.xml`, `91-history.js`, ten hand-checked records in `tests/js/history.test.js`; definitions printed in the panel. Still to confirm: the definitions with staff, and on a city PC the history column names and resubmission status names (A6).
+**Status:** Trial implemented in v5.75 ([#83](https://github.com/kpbunnow/permit-review-dashboard/pull/83)); **corrections required before relying on its figures** (R5/R6). Ten synthetic hand-counted examples pass, but terminal states, error recovery, window/scope and bounded-history behavior are incomplete. Staff definitions and real-record comparisons remain A6.
 
 Define actual decision statuses, resubmission cycles, reopened reviews,
 applicant waiting time and reviewer attribution before writing aggregates.
@@ -229,7 +406,7 @@ match a hand-checked calculation; definitions and exclusions are visible.
 
 ### D2 — Measure performance and refine the display
 
-**Status:** instrumentation and benchmark in 5.74 (`X-Dashboard-Fetch-Ms`, page `PERF`, support-details timing lines, `tools/performance_audit.cjs` at 1k/5k/10k); first results in [PERFORMANCE](PERFORMANCE.md): 1,000 records within both budgets, render is the bottleneck at scale (scoped limitation recorded). Source SQL timings need a city PC (A6).
+**Status:** Instrumentation and initial benchmark implemented in v5.74 ([#82](https://github.com/kpbunnow/permit-review-dashboard/pull/82)); **partially complete**. R9 invalidates the claimed 20-pass filter sample in the committed driver. An audit-only corrected sample is recorded in [PERFORMANCE](PERFORMANCE.md); committed driver correction, stage-label precision and busy-time city-PC timings remain open.
 
 Capture SQL duration, row count, payload size, serialization, parsing, rendering
 and filtering separately, without report contents or staff identifiers.
@@ -262,7 +439,7 @@ These are discovery/deferred items, not dependencies for completing A–D.
 
 1. Read `AGENTS.md`; take the next unblocked item and reproduce the behavior
    with synthetic input before fixing a defect. Confirm current code: this
-   roadmap describes v5.64 and may outlive later fixes.
+   roadmap assesses v5.75 and may outlive later fixes.
 2. Keep one focused change per PR, cite its item ID, list intentional behavior
    changes and explain what staff will see.
 3. Run required Python/JavaScript/build/lint checks; add a browser scenario for
@@ -273,6 +450,15 @@ These are discovery/deferred items, not dependencies for completing A–D.
 5. Before marking an item Done, link its merged PR, release and acceptance
    evidence here. If an external dependency is pending, state it and continue
    independent work; do not label it complete or silently change the requirement.
+
+## Staff acceptance instructions
+
+The maintainer confirmed that real-workstation checks have **not** been
+completed. [STAFF_ACCEPTANCE_V5_75](STAFF_ACCEPTANCE_V5_75.md) itemizes
+SA01–SA16, including account/source coverage, assignments, Historic/Site Plan,
+issuance, history, recovery, display, performance, DBA/IT and multi-day closeout.
+Run relevant cases after their R corrections; a known v5.75 failure is not a
+passed acceptance check. Record Pass/Fail/Blocked with evidence and an owner.
 
 ## Remaining external inputs
 
@@ -328,5 +514,5 @@ old “nothing scheduled” conclusion. Full version history is in [CHANGELOG](.
 - v5.51: daily visibility, personal tracking, observed changes and team workload;
   see [DAILY_WORK](DAILY_WORK.md).
 - v5.64: database-first defaults for active workflow and Historic, installer
-  settings correction and environment precedence. A1 remains open: the
-  empty-result fix in that release did not cover the serializer's collection wrapper.
+  settings correction and environment precedence. Its empty-result attempt
+  was incomplete; v5.65 fixed the collection-wrapper case (A1, verified).
