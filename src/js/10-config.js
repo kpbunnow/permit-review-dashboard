@@ -92,6 +92,7 @@ var CONFIG = {
   //   asks the server again.
   HISTORY: {
     NAMESPACE: "DashboardReviewHistory",
+    SCHEMA: 1,
     WINDOW_DAYS: 180,
     CACHE_MINUTES: 10,
     // The query's hard bounds (5.87, roadmap F7; report_scripts.HISTORY_SQL,

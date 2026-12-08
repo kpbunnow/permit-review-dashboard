@@ -85,3 +85,21 @@ test('F4: inherited names are not rules', () => {
     assert.equal(D.eligibility(id, D.makePermit('X')).state, 'unsupported', id);
   }
 });
+
+
+test('history rejects a newer schema, preserves its last good copy and retries', async () => {
+  let schema = '2';
+  const body = '<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><Details_Collection/></Report>';
+  const D = load({AbortController, fetch: async () => ({ok: true, status: 200,
+    text: async () => body, headers: {get: name => name === 'X-Dashboard-Schema' ? schema : null}})});
+  D.historyEnsure('plan', true); await D.HISTORY.loading;
+  assert.equal(D.HISTORY.rows, null);
+  assert.equal(D.HISTORY.error.unsupported, true);
+  assert.equal(D.HISTORY.loading, null);
+  schema = '1'; D.historyEnsure('plan', true); await D.HISTORY.loading;
+  assert.equal(D.HISTORY.error, null);
+  const last = D.HISTORY.rows;
+  schema = '2'; D.historyEnsure('plan', true); await D.HISTORY.loading;
+  assert.equal(D.HISTORY.rows, last);
+  assert.equal(D.HISTORY.error.unsupported, true);
+});
