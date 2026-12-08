@@ -3642,9 +3642,8 @@ var DETAIL_SECTIONS = [
   // and where that came from, so nobody takes a blank review as a skipped one.
   { id: "noreview", title: "Reviews",
     applies: function(p){ return !!(p && p.has_iss && p.iss_no_review); },
-    html: function(){
-      return '<p class="dr-note">No plan review needed: every Plan Review and Zoning Review task on this permit is ' +
-        'Not Required (live Accela data, issuance queue). Confirm in Accela before issuing.</p>';
+    html: function(p){
+      return '<p class="dr-note">' + esc(issuanceReviewExplanation(p)) + '</p>';
     } }
 ];
 function detailSectionsHtml(p){
@@ -5887,6 +5886,17 @@ function asSourceContext(x){
 function issuanceDataCurrent(ctx){
   ctx = asSourceContext(ctx);
   return issuanceEvidence(ctx.reports.issuance, ctx.now, ctx.reports).current;
+}
+
+// The no-review fact is reported by the issuance source, not a guarantee of
+// live access. Downloaded and retained copies must say where it came from.
+function issuanceReviewExplanation(p){
+  var meta = (STATE.reports || {}).issuance;
+  var origin = meta && meta.source === "file" ? "Loaded issuance XML copy; verify current workflow in Accela."
+    : issuanceDataCurrent() ? "Current live issuance query."
+    : "Issuance evidence is not current; refresh or verify current workflow in Accela.";
+  return "No plan review needed: every Plan Review and Zoning Review task on this permit is Not Required. " +
+    origin + " Confirm in Accela before issuing.";
 }
 
 // What a readiness claim on screen depends on besides the rows: whether the
@@ -9321,6 +9331,9 @@ function inlineDetailsHtml(p, rt){
     var person = t.assignment === "unknown"
       ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
       : (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>');
+    if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
+      return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+    }).join('; ') + '</span>';
     return '<tr' + (mine ? ' class="rd-this"' : '') + '>' +
       '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
       '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) + '</td>' +

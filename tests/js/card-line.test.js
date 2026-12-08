@@ -82,3 +82,15 @@ test('inline Full details on a permit with no open reviews says so', () => {
   assert.match(D.inlineDetailsHtml(p, 'plan'), /No open review tasks\./);
   assert.doesNotMatch(D.inlineDetailsHtml(p, 'plan'), /<table/);
 });
+
+test('inline Full details retains concurrent current owners, dates and escaping', () => {
+  const D = domain(), p = permit(D), permits = new Map([[p.record_id,p]]);
+  D.mergeTaskRows(permits,[
+    {RecordID:p.record_id,ProcessId:'1',StepId:'2',Task:'Plan Review',Active:'Y',Complete:'N',AssignedTo:'Earlier <Reviewer>',AssignedDate:'2026-12-01T09:00:00'},
+    {RecordID:p.record_id,ProcessId:'3',StepId:'2',Task:'Plan Review',Active:'Y',Complete:'N',AssignedTo:'Later Reviewer',AssignedDate:'2026-12-01T14:00:00'}
+  ]);
+  const html=D.inlineDetailsHtml(p,'plan');
+  assert.match(html,/Later Reviewer/);
+  assert.match(html,/Also active:[\s\S]*Earlier &lt;Reviewer&gt;/);
+  assert.match(html,/since 12\/01\/2026/);
+});

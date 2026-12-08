@@ -157,6 +157,17 @@ function issuanceDataCurrent(ctx){
   return issuanceEvidence(ctx.reports.issuance, ctx.now, ctx.reports).current;
 }
 
+// The no-review fact is reported by the issuance source, not a guarantee of
+// live access. Downloaded and retained copies must say where it came from.
+function issuanceReviewExplanation(p){
+  var meta = (STATE.reports || {}).issuance;
+  var origin = meta && meta.source === "file" ? "Loaded issuance XML copy; verify current workflow in Accela."
+    : issuanceDataCurrent() ? "Current live issuance query."
+    : "Issuance evidence is not current; refresh or verify current workflow in Accela.";
+  return "No plan review needed: every Plan Review and Zoning Review task on this permit is Not Required. " +
+    origin + " Confirm in Accela before issuing.";
+}
+
 // What a readiness claim on screen depends on besides the rows: whether the
 // issuance evidence qualifies, and which load it came from. When this changes
 // (a clock advance past the age limit, a refresh that failed or succeeded, a

@@ -461,9 +461,8 @@ var DETAIL_SECTIONS = [
   // and where that came from, so nobody takes a blank review as a skipped one.
   { id: "noreview", title: "Reviews",
     applies: function(p){ return !!(p && p.has_iss && p.iss_no_review); },
-    html: function(){
-      return '<p class="dr-note">No plan review needed: every Plan Review and Zoning Review task on this permit is ' +
-        'Not Required (live Accela data, issuance queue). Confirm in Accela before issuing.</p>';
+    html: function(p){
+      return '<p class="dr-note">' + esc(issuanceReviewExplanation(p)) + '</p>';
     } }
 ];
 function detailSectionsHtml(p){

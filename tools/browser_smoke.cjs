@@ -156,6 +156,28 @@ async function scenario(name, run) {
       await count(p,1);
     });
 
+    await scenario("no-review detail provenance follows live, failed-refresh and downloaded evidence", async p=>{
+      const id='NRI-TEST-PROVENANCE';let fail=false;
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>';
+      await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic unavailable'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,1);
+      const rec=p.locator('.rec[data-record-id="'+id+'"]');
+      await (await openDetails(rec)).click();
+      assert.match(await p.locator('#drawer [data-section=noreview]').innerText(),/Current live issuance query/);
+      await p.locator('#drawerClose').click();fail=true;await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await (await openDetails(rec)).click();
+      assert.match(await p.locator('#drawer [data-section=noreview]').innerText(),/not current/);
+      assert.doesNotMatch(await p.locator('#drawer [data-section=noreview]').innerText(),/Current live|live Accela data/);
+      await p.locator('#drawerClose').click();
+      await p.locator('#fileInput').setInputFiles({name:'synthetic-issuance.xml',mimeType:'application/xml',buffer:Buffer.from(body)});
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await (await openDetails(rec)).click();
+      assert.match(await p.locator('#drawer [data-section=noreview]').innerText(),/Loaded issuance XML copy/);
+      assert.doesNotMatch(await p.locator('#drawer [data-section=noreview]').innerText(),/Current live|live Accela data/);
+    });
+
     await scenario("F1/F5: disputed record keys cannot show issuance ready in rows, filters or details", async p=>{
       const id='BLDRES-2026-0910';
       const main='<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" T_ID1="26CAP" T_ID2="00000" T_ID3="00011" />';
@@ -943,6 +965,17 @@ async function scenario(name, run) {
       await p.locator('#list .rec[data-record-id="' + id + '"] .details-btn').click();
       assert.equal(await p.locator('#list .rec[data-record-id="' + id + '"] .rec-details').isVisible(), false);
       assert.equal(await p.locator('#list .rec[data-record-id="' + id + '"] .rec-details').innerHTML(), '');
+    });
+
+    await scenario("inline details retain both concurrent review owners", async p=>{
+      const body='<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks"><Details_Collection>'+
+        '<Details RecordID="TEST-2026-0001" ProcessId="1" StepId="2" Task="Plan Review" Active="Y" Complete="N" AssignedTo="Earlier Reviewer" AssignedDate="2026-12-01T09:00:00" />'+
+        '<Details RecordID="TEST-2026-0001" ProcessId="3" StepId="2" Task="Plan Review" Active="Y" Complete="N" AssignedTo="Later Reviewer" AssignedDate="2026-12-01T14:00:00" /></Details_Collection></Report>';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const rec=p.locator('.rec[data-record-id="TEST-2026-0001"]');await rec.locator('.details-btn').click();
+      const text=await rec.locator('.rec-details').innerText();
+      assert.match(text,/Later Reviewer/);assert.match(text,/Also active: Earlier Reviewer since 12\/01\/2026/);
     });
 
     await scenario("large reports: an open contact panel is not clipped by its card and sits above the next card", async p => {
