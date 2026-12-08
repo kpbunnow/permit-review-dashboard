@@ -1,7 +1,7 @@
 # Foundation readiness plan
 
 Priority adopted 2026-12-07, America/Chicago (2026-12-08 UTC).
-Reviewed 2026-12-08 against v5.80 and the December 8 corrections.
+Reviewed 2026-12-08 against v5.87 and corrective foundation work through v5.90.
 [ROADMAP's status register](ROADMAP.md#authoritative-status-register) owns the
 current status for F1–F8. [FOUNDATION_READINESS](FOUNDATION_READINESS.md) records
 tested contracts and remaining integration. The target below remains binding;
@@ -56,7 +56,7 @@ non-review subjects must not need invented review tasks to fit that metadata.
 
 ## Implementation work
 
-The v5.80 helper contracts provide the starting point. Complete the remaining
+The v5.80–5.90 contracts and integration provide the starting point. Complete remaining
 integration in small reviewable changes, preserving existing behavior and
 personal tracking. Work on current defects can satisfy part of an F criterion;
 link its evidence once in the roadmap register rather than claiming a second
@@ -294,9 +294,12 @@ enable the deferred views.
 The current capability matrix and integration gaps are maintained in
 [FOUNDATION_READINESS](FOUNDATION_READINESS.md). The authoritative item status
 and dependencies are in [ROADMAP](ROADMAP.md#authoritative-status-register).
-Use those records instead of the superseded v5.75 planning snapshot. F1/F5
-production integration, F3 versioning/coverage, F4 explicit source context, F6
-normal-path dispatch and F7 payload bounds still need their stated proof.
+Use those records instead of superseded planning snapshots. Current adapters
+retain whole-key provenance, eligibility accepts explicit context, view profiles
+have per-view membership and history has explicit bounds. Remaining software
+proof centers on F3 required dependency loading/coverage, F5 observation contract
+migrations and F7 maximum payload budgets. F1 key-first/cross-agency work requires
+a verified source contract; tested profiles do not enable future product views.
 Staff/DBA acceptance remains A6/SA01–SA16; future sources remain unknown.
 
 Do not introduce an ORM, generic plugin platform or a new database merely to

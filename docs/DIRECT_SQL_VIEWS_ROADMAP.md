@@ -4,14 +4,14 @@
 prepares record-centered extension before additional lifecycle views. Those
 views are deferred; contracts and synthetic proof do not enable them.
 
-Updated 2026-12-08 (America/Chicago), reviewed through v5.83 corrective work.
+Updated 2026-12-08 (America/Chicago), reviewed through v5.90 corrective foundation work.
 [ROADMAP](ROADMAP.md) owns priorities, task IDs, dependencies and status.
 [The v5.75 review](CODE_REVIEW_V5_75.md) records R1–R10. This guide defines the
 required contracts; it does not assert that every field/guarantee below is
 already implemented. The registry, assignment source, lazy loading and trials exist. R1–R10
 software evidence and remaining development are recorded in ROADMAP; this
 required-contract guide does not assign independent statuses. See the
-[December 8 review](CODE_REVIEW_2026-12-08.md) and
+[December 8 follow-up](CODE_REVIEW_2026-12-08_FOLLOWUP.md) and
 [remaining foundation proof](FOUNDATION_READINESS.md#remaining-integration-proof).
 External acceptance remains pending.
 
@@ -33,6 +33,8 @@ supported fallback/file inputs with their own compatibility adapters.
 ## Record-centered extension contract
 
 The permit record is the root entity even when it has no active review task.
+Each view must enforce its own selector; the union only chooses rows to build.
+A shared track is not proof a record belongs to every view using that track.
 Adapters supply record facts, typed subjects/events and provenance; selectors
 decide view membership. Existing review views keep their own eligibility.
 Do not force future inspection results, issued records or expiration evidence
@@ -60,7 +62,7 @@ through explicit identity/schema migrations and keep current deployment.
 | Site Plan | 30-day scope, stable keyed-task observations and same-task filters | SA06/SA07 verify key semantics |
 | Tasks/Other reviews | Independent rendering, explicit lifecycle, assignment timestamps/ties | SA04/SA08 verify identities and coverage |
 | Issuance trial | Unified current-evidence verdict and explicit evaluation time | SA09 staff fee/hold/prerequisite policy |
-| History trial | Recoverable load, terminal/resubmission corrections, qualifying task scope | SA10 definitions; F7 hard payload bounds |
+| History trial | Recoverable/versioned load, transitions, bounded complete-period counts | SA10 definitions; F7 worst-case total payload budget |
 
 The existing endpoints are `/ssrs.xml`, `/historic.xml` and `/landuse.xml`.
 Keep them compatible; new database-only endpoints may use `/db/<approved-id>.xml`.
@@ -99,7 +101,10 @@ report URL/settings/fallback branches.
 On the browser side, add a `REPORT_SOURCES` descriptor with URL, schema-aware
 parser, merge adapter, timeout and load policy. Retain independent snapshots,
 generation checks, stale-data handling, saved filters, focus and error boundaries.
-Do not mutate a different source's cached snapshot during merge.
+Do not mutate a different source's cached snapshot during merge. Internal key
+components must be offered as one source-reported tuple via `offerRecordIdentity`;
+never assemble a verified key from unrelated partial rows. Alias grouping must
+retain every distinct task instance and preserve existing personal keys.
 
 **Proof of completion:** preserve the implemented registry and allowlist,
 preserve R8 root/row validation and registry/probe/browser invariants, and

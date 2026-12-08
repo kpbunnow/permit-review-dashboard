@@ -1,7 +1,7 @@
 # Staff acceptance checklist: v5.75 developments
 
 Prepared 2026-12-07; follow-up instructions updated 2026-12-08, America/Chicago.
-Stable checklist filename/SA IDs retained; record the actual tested version (v5.83 or later).
+Stable checklist filename/SA IDs retained; record the actual tested version (v5.90 or later).
 **Status: all real-workstation acceptance remains pending, confirmed by the maintainer.**
 
 Use this checklist after the related [roadmap corrections](ROADMAP.md) are
@@ -209,6 +209,9 @@ For each case:
    agree hold severities and whether an unknown next owner needs verification.
 6. Include an issuance-only record absent from the main active-workflow list:
    its issuance row and Full details must give the same verdict/reason.
+   Coordinator supplies synthetic conflicting/partial-key cases: disputed
+   identity cannot say ready, and unrelated partial key fields cannot create
+   an internal-key deep link. Do not manufacture conflicts on live records.
 7. Coordinator records R1 explicit-as-of/expiry/failure/file/unknown-provenance regressions.
    Staff can observe expiry during an ordinary long session; do not change
    the Windows clock to manufacture it.
@@ -237,7 +240,11 @@ are accepted, the trial is not an issuance authority.
    future events and unrelated old task histories are not counted.
 5. Coordinator supplies deterministic tied-event/window/scope tests and
    parse-error/failed-refresh/retry evidence. Old history must show a stale
-   notice when refresh fails.
+   notice when refresh fails. Include capped history with no complete day:
+   explain the limitation without reversed dates or an empty-history claim.
+   Older open work must not appear outside the stated narrowed period.
+   Coordinator supplies unsupported-schema and blank-status ranking evidence;
+   staff do not change production schemas or cap values to force these cases.
 
 **Pass:** the agreed calculations match ten real examples, uncertainty/exclusions
 are visible and retry works. The ten existing synthetic unit-test examples

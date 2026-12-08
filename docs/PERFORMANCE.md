@@ -154,8 +154,8 @@ city-PC timing and isolated SQL/process/serialization measurement remain open.
 
 The history query (`report_scripts.HISTORY_SQL`) now returns at most 15,000
 task instances and 100 statuses per instance. The synthetic stress fixture in
-`tests/js/history.test.js` ("F7 stress") is the worst realistic case at the
-instance cap: 15,000 instances, 6 statuses each, so 90,000 rows. Measured in
+`tests/js/history.test.js` ("F7 stress") exercises the
+instance cap (not the theoretical row/byte maximum): 15,000 instances, 6 statuses each, so 90,000 rows. Measured in
 the development container (Node, `F7_REPORT=1 node --test tests/js/history.test.js`):
 
 | Step | Result |
@@ -169,3 +169,17 @@ deliberately generous (20 s each) so a shared CI runner does not fail
 spuriously; they catch an order-of-magnitude regression, not small drift.
 Server fetch and transfer time at this size are not measured here (no
 database); they belong to the city-PC timings (D2/A6).
+
+
+## December 8 follow-up verification (v5.90)
+
+[Follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md#performance-and-bounded-history-limits)
+records the current 1k/5k/10k synthetic run: exactly 20 completed passes each,
+correct coverage and no page errors. At 1k, last render was 327 ms and sync
+filter p95 11 ms; at 10k, render 2,395 ms and filter p95 112 ms, with 425,492
+DOM nodes. Per-view selector membership is cached once per full snapshot.
+
+The history stress fixture reaches 15k task instances but exercises 90k rows
+(six statuses each), not the 1.5m-row theoretical cap. Maximum total bytes,
+process/browser memory and responsiveness still need F7 budget/proof. Existing
+container results cannot certify those limits or city-PC/SQL performance.
