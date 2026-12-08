@@ -1,5 +1,27 @@
 # Architecture
 
+## Highest long-term priority: lifecycle-capable foundation
+
+[FOUNDATION_PLAN](FOUNDATION_PLAN.md), F1–F8, is the adopted structural direction.
+It is **planned**, not a claim that the foundation changes have shipped.
+Existing R1–R10 fixes remain immediate work. New no-plan-review issuance,
+issued-permit inspection, inspection-history and expiration views are deferred.
+
+The target makes a permit record independent of active review tasks, attaches
+typed subjects/events and source evidence, then lets pure selectors feed
+existing views and shared record details. A future record-oriented selector
+must not need a fabricated review task. Stable IDs/full timestamps, declared
+source coverage/authority, bounded loading and persistence migrations are
+part of the contract. Synthetic lifecycle examples prove the extension point;
+they add no future screen, business rule or production query.
+
+Current v5.75 runtime already has fixed SQL in `report_scripts.py`, a
+`DATABASE_VIEWS` registry, independent browser sources and review-centered
+selectors/details. It uses Windows-integrated SqlClient for direct reads and
+SSRS for configured report/fallback paths. The partial implementation and
+known gaps are recorded in [ROADMAP](ROADMAP.md); future database fields,
+permissions and staff rules are not implied by current access.
+
 ## History in one paragraph
 
 v2 was a Python static generator: a batch file downloaded a CSV from SSRS,
@@ -13,6 +35,10 @@ ported from Python to JavaScript; comments in the script still reference
 the old module names. The v2 manual is in `docs/archive/`.
 
 ## Components
+
+The diagram below shows the SSRS report/fallback branch. Direct SQL uses the
+same local-server boundary with PowerShell SqlClient and fixed queries; it does
+not require a newly published SSRS report.
 
 ```
 ┌──────────────────── staff member's PC (Windows) ─────────────────────┐
@@ -32,8 +58,10 @@ the old module names. The v2 manual is in `docs/archive/`.
 
 ### serve_dashboard.py
 
-Serves exactly five paths: `/` (and `/Permit_Review_Dashboard.html`),
-`/ssrs.xml`, `/health`, `/version`. Everything else is 404 — it
+Serves the dashboard at `/` (and `/Permit_Review_Dashboard.html`), the three
+configured report paths `/ssrs.xml`, `/historic.xml`, `/landuse.xml`, the
+registered database-only `/db/<id>.xml` paths (currently tasks, issuance and
+history), plus `/health`, `/version` and `/ping`. Unregistered paths are 404; it
 deliberately does not inherit directory serving, so source and logs are
 never exposed.
 
@@ -73,10 +101,11 @@ src/styles.css      all CSS
 src/js/             00-prologue  10-config  15-review-types  20-helpers
                     30-permit-model  35-review-tasks  40-accela
                     50-xml-ingest  55-historic  56-land-use  57-reports
+                    58-tasks  59-issuance
                     60-state  62-record-ui  64-work-storage  65-work-center
                     66-work-tools  67-work-quality  68-work-render
                     70-rendering  71-saved-filters  72-contacts  75-drawer
-                    80-filtering  90-metrics  A0-event-wiring  B0-theme
+                    80-filtering  90-metrics  91-history  A0-event-wiring  B0-theme
                     C0-status-overlay  D0-init  ZZ-epilogue
 ```
 

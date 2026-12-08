@@ -244,6 +244,17 @@ connection string.
 
 ## Adding a view
 
+**Highest long-term priority:** follow `docs/FOUNDATION_PLAN.md` (F1–F8)
+and the priority/status in `docs/ROADMAP.md`. Current R1–R10 defects remain
+immediate corrections. The maintainer has deferred new no-plan-review issuance,
+issued-permit/inspection, inspection-history and expiration views; foundation
+work proves extensibility with synthetic data, without implementing those views.
+Use record identity/lifecycle independent of review presence, typed subject
+adapters, explicit source coverage/provenance and shared selectors/details.
+Do not invent review tasks to represent non-review records. Preserve existing
+view IDs and migrate local tracking/observation identities explicitly.
+A later user request can establish a new view's implementation scope.
+
 More views are planned. Every view is an entry in `REVIEW_TYPES`
 (`src/js/15-review-types.js`); the buttons, filters, record layout, age,
 metrics, email-template scope and saved filters all read that table, so do
