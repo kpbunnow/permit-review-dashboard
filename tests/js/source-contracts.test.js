@@ -91,8 +91,7 @@ test('F4: inherited names are not rules', () => {
 test('history rejects a newer schema, preserves its last good copy and retries', async () => {
   let schema = '2';
   const body = '<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><Details_Collection/></Report>';
-  const D = load({AbortController, fetch: async () => ({ok: true, status: 200,
-    text: async () => body, headers: {get: name => name === 'X-Dashboard-Schema' ? schema : null}})});
+  const D = load({AbortController, fetch: async () => new Response(body, {headers: {'X-Dashboard-Schema': schema}})});
   D.historyEnsure('plan', true); await D.HISTORY.loading;
   assert.equal(D.HISTORY.rows, null);
   assert.equal(D.HISTORY.error.unsupported, true);

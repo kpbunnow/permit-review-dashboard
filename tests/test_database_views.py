@@ -301,7 +301,7 @@ class HistoryQueryTests(unittest.TestCase):
     def test_it_returns_every_column_the_page_reads(self):
         # The outer SELECT (5.87) is what reaches the page: passed-through
         # s.<column>s and its own aliases.
-        final = self.SQL.split("SELECT s.RecordID")[1].split("FROM (")[0]
+        final = re.split(r"SELECT(?: TOP \(\d+\))? s.RecordID", self.SQL)[1].split("FROM (")[0]
         aliases = set(re.findall(r"(?:\bs\.|\bAS )(\w+)\s*(?:,|$)", final, re.M)) | {"RecordID"}
         for column in sd.DATABASE_VIEWS["history"]["required"]:
             self.assertIn(column, aliases)
@@ -338,7 +338,7 @@ class HistoryQueryTests(unittest.TestCase):
         self.assertEqual(sd.DATABASE_VIEWS["history"]["bounds"],
                          {"tasks": tasks, "statuses_per_task": statuses})
         # Flags are NULL normally, so ordinary rows carry no extra attributes.
-        self.assertNotIn("ELSE", self.SQL.split("SELECT s.RecordID")[1].split("FROM (")[0])
+        self.assertNotIn("ELSE", re.split(r"SELECT(?: TOP \(\d+\))? s.RecordID", self.SQL)[1].split("FROM (")[0])
 
     def test_task_names_and_window_match_the_page(self):
         config = self.config()

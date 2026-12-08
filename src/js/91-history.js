@@ -48,10 +48,14 @@ function parseHistoryXml(text, sourceLabel){
       throw new Error(where + " is not the dashboard's review history.");
     }
     var details = doc.getElementsByTagNameNS(CONFIG.HISTORY.NAMESPACE, "Details");
+    if (details.length > CONFIG.HISTORY.MAX_ROWS) throw reportLimitError();
     var rows = [];
     for (var i = 0; i < details.length; i++) {
       var row = {}, attrs = details[i].attributes;
-      for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+      for (var a = 0; a < attrs.length; a++) {
+        if (attrs[a].value.length > CONFIG.HISTORY.MAX_VALUE_CHARS) throw reportLimitError();
+        row[attrs[a].name] = attrs[a].value;
+      }
       if (!row.RecordID || !row.Task || !row.Status) {
         throw new Error(where + " has an unexpected layout: a row has no RecordID, Task or Status.");
       }
@@ -419,7 +423,7 @@ function historyEnsure(track, force){
   }
   HISTORY.triedAt = new Date();
   HISTORY.loading = fetchReportText({url: CONFIG.HISTORY_PROXY_URL, label: "The review history",
-      timeoutMs: CONFIG.HISTORY_REPORT_TIMEOUT_MS})
+      timeoutMs: CONFIG.HISTORY_REPORT_TIMEOUT_MS, maxBytes: CONFIG.HISTORY.MAX_BYTES})
     .then(function(got){
       schemaProblem({label: "The review history", contract: {schema: CONFIG.HISTORY.SCHEMA}}, got.schema);
       var rows = parseHistoryXml(got.text);

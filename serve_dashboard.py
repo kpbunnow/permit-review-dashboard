@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.92"
+VERSION = "5.93"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -346,6 +346,13 @@ REPORT_SCHEMA = {
 # Foundation F3: each view also declares its row grain and what its answer
 # covers (scope), matching the page's REPORT_SOURCES contract, so a reader
 # knows what an empty answer can and cannot mean. Fixed text, never a query.
+# Per-answer history budgets. The SQL returns one extra row to detect an
+# overflow; no over-budget or partial answer may enter a cache or browser.
+HISTORY_PAYLOAD_BUDGET = {"max_rows": 100000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 8192}
+HISTORY_LIMIT_HINT = ("Review history exceeds the dashboard's safe load limit; this answer was not used. "
+                      "An earlier copy, if available, remains visible with its age. Use Accela for additional "
+                      "history and ask the dashboard maintainer to review the history scope with the DBA.")
+
 DATABASE_VIEWS = {
     "tasks": {"report": "tasks", "freshness": "live", "need_rows": False, "schema": 1,
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
@@ -362,7 +369,8 @@ DATABASE_VIEWS = {
                 "scope": "Plan and Zoning review task instances with a status in the last 180 days",
                 # 5.87 (roadmap F7): hard bounds, never a silent cut; rows
                 # carry Bounded / Truncated when one is reached.
-                "bounds": {"tasks": 15000, "statuses_per_task": 100}},
+                "bounds": {"tasks": 15000, "statuses_per_task": 100},
+                "payload": HISTORY_PAYLOAD_BUDGET},
 }
 DATABASE_VIEW_PREFIX = "/db/"
 DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}
@@ -693,6 +701,12 @@ _SQL_REPORTS = {
 }
 
 
+def _payload_budget(report):
+    """Release-controlled budgets only; other current lists stay full scope."""
+    return next((view.get("payload", {}) for view in DATABASE_VIEWS.values()
+                 if view["report"] == report), {})
+
+
 def _run_sql_report(report, selftest=False):
     """Run one report's query (_SQL_REPORTS) with the user's Windows sign-in
     and return the rows as that report's XML (bytes), or raise SSRSError with
@@ -709,6 +723,11 @@ def _run_sql_report(report, selftest=False):
     env["REPORT_XML_TABLIX"] = spec["tablix"]
     env["REPORT_XML_PREFIX"] = spec["prefix"]
     env["REPORT_XML_OMIT_NULL"] = "1" if spec["omit_null"] else "0"
+    budget = _payload_budget(report)
+    env["REPORT_MAX_ROWS"] = str(budget.get("max_rows", 0))
+    env["REPORT_MAX_BYTES"] = str(budget.get("max_bytes", 0))
+    env["REPORT_MAX_VALUE_CHARS"] = str(budget.get("max_value_chars", 0))
+    env.pop("REPORT_SQL_SELFTEST", None)
     if selftest:
         env["REPORT_SQL_SELFTEST"] = "1"
     label = spec["label"]
@@ -728,12 +747,19 @@ def _run_sql_report(report, selftest=False):
     except subprocess.TimeoutExpired:
         raise SSRSError(504, "Database: the %s query did not finish within %d seconds. "
                              "Try Refresh data again later." % (label, timeout + 30))
-    stdout = result.stdout.decode("utf-8", errors="replace").strip()
-    if stdout.startswith("OK:"):
+    raw = result.stdout.strip()
+    if raw.startswith(b"OK:"):
+        limit = budget.get("max_bytes", 0)
+        if limit and len(raw) - 3 > 4 * ((limit + 2) // 3):
+            raise SSRSError(413, HISTORY_LIMIT_HINT)
         try:
-            return base64.b64decode(stdout[3:])
-        except Exception as exc:  # pylint: disable=broad-except
+            data = base64.b64decode(raw[3:], validate=True)
+        except (ValueError, TypeError) as exc:
             raise SSRSError(500, "Could not decode the database response (%s)." % exc)
+        if limit and len(data) > limit:
+            raise SSRSError(413, HISTORY_LIMIT_HINT)
+        return data
+    stdout = raw.decode("utf-8", errors="replace")
     if stdout.startswith("ERR:"):
         parts = stdout[4:].split(":", 1)
         try:
@@ -741,6 +767,8 @@ def _run_sql_report(report, selftest=False):
         except (ValueError, IndexError):
             code = 0
         detail = parts[1] if len(parts) > 1 else "(no message)"
+        if code == 413:
+            raise SSRSError(413, HISTORY_LIMIT_HINT)
         if code == 403:
             raise SSRSError(403, "Database: your Windows account cannot read %s.\n\n%s\n\nDetail: %s"
                             % (where, spec["why"], detail))
@@ -928,7 +956,7 @@ def fetch_land_use_upstream():
                         required=("Det_RecordId",), report="land_use")
 
 
-def _report_rows(data, required=()):
+def _report_rows(data, required=(), budget=None):
     """What report-shaped XML holds: (rows, names, root, bad_rows, foreign_rows). rows counts
     <Details> elements by name in any namespace; names is every attribute name
     seen on them; root is (namespace, local name, Name attribute) of the
@@ -939,6 +967,9 @@ def _report_rows(data, required=()):
     A substring test is not enough: the database serializer always writes a
     <Details_Collection> wrapper, even around zero rows, and "<Details" matches
     it (independent review 2026-12-07, finding 1; roadmap A1)."""
+    budget = budget or {}
+    if budget.get("max_bytes") and len(data) > budget["max_bytes"]:
+        raise SSRSError(413, HISTORY_LIMIT_HINT)
     rows = bad = foreign = 0
     names = set()
     root = None
@@ -952,6 +983,10 @@ def _report_rows(data, required=()):
                 continue
             if el.tag.rsplit("}", 1)[-1] == "Details":
                 rows += 1
+                if budget.get("max_rows") and rows > budget["max_rows"]:
+                    raise SSRSError(413, HISTORY_LIMIT_HINT)
+                if budget.get("max_value_chars") and any(len(v) > budget["max_value_chars"] or (not v.isascii() and len(v.encode("utf-16-le")) > 2 * budget["max_value_chars"]) for v in el.attrib.values()):
+                    raise SSRSError(413, HISTORY_LIMIT_HINT)
                 ns = el.tag[1:].split("}", 1)[0] if el.tag.startswith("{") else ""
                 if ns != root[0]:
                     foreign += 1
@@ -964,7 +999,7 @@ def _report_rows(data, required=()):
     return rows, names, root, bad, foreign
 
 
-def _database_answer_problem(data, need_rows, required, report=None, columns=()):
+def _database_answer_problem(data, need_rows, required, report=None, columns=(), budget=None):
     """Why a database answer must not be used, or "" when it is fine.
     A small schema contract only (roadmap R8): is it XML, is it this view's
     own document (report: the _SQL_REPORTS id whose namespace and Name the
@@ -972,7 +1007,7 @@ def _database_answer_problem(data, need_rows, required, report=None, columns=())
     empty, does EVERY row carry its key (`required`, non-empty), and is each
     optional column present on at least one row. Business rules stay in the
     page; NULL optional values are legitimate."""
-    seen = _report_rows(data, required)
+    seen = _report_rows(data, required, budget)
     if seen is None:
         return "was not readable XML"
     rows, names, root, bad, foreign = seen
@@ -1194,7 +1229,7 @@ def _fetch_database_view(view_id):
     spec = DATABASE_VIEWS[view_id]
     data = _run_sql_report(spec["report"])
     problem = _database_answer_problem(data, spec["need_rows"], spec["required"],
-                                       spec["report"], spec.get("columns", ()))
+                                       spec["report"], spec.get("columns", ()), spec.get("payload"))
     if problem:
         raise SSRSError(502, "Database: the %s answer %s, so it was not used. Ask the "
                              "dashboard maintainer to check %s in report_scripts.py."
