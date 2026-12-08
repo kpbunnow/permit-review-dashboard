@@ -1,5 +1,9 @@
 # Direct SQL views: implementation and acceptance guide
 
+**Top long-term priority:** [FOUNDATION_PLAN](FOUNDATION_PLAN.md), F1–F8,
+prepares record-centered extension before additional lifecycle views. Those
+views are deferred; contracts and synthetic proof do not enable them.
+
 Updated 2026-12-07 (America/Chicago; 2026-12-08 UTC) after reviewing v5.75.
 [ROADMAP](ROADMAP.md) owns priorities, task IDs, dependencies and status.
 [The v5.75 review](CODE_REVIEW_V5_75.md) records R1–R10. This guide defines the
@@ -10,8 +14,9 @@ acceptance must be completed.
 
 ## Start here
 
-1. Work through open R1–R10 in roadmap order; preserve the verified A1 and
-   blank-active A2 regressions. Do not reimplement already shipped foundations.
+1. Read FOUNDATION_PLAN F1–F8, the top long-term track. Work through immediate
+   R1–R10 corrections in ways that advance those contracts; preserve verified
+   A1 and blank-active A2 regressions and reuse shipped foundations.
 2. Extend the existing B1 registry only as needed to complete its contract;
    keep the single-file/stdlib deployment.
 3. Correct and validate the current C/D trials using the checklist below
@@ -21,6 +26,27 @@ acceptance must be completed.
 
 New database-only views need no SSRS publication. Existing SSRS exports remain
 supported fallback/file inputs with their own compatibility adapters.
+
+## Record-centered extension contract
+
+The permit record is the root entity even when it has no active review task.
+Adapters supply record facts, typed subjects/events and provenance; selectors
+decide view membership. Existing review views keep their own eligibility.
+Do not force future inspection results, issued records or expiration evidence
+into fabricated review tasks to satisfy the current track metadata.
+
+Source descriptors must distinguish record contribution from enrichment,
+subject grain/keys, required versus optional dependencies, population/window
+and complete versus bounded results. An empty active-review source establishes
+nothing about the existence of an issued permit or a required inspection.
+Define field authority and source conflict behavior; arrival order alone
+must not decide which lifecycle evidence wins.
+
+F1–F8 requires a test-only zero-review record plus inspection-/date-shaped
+subjects to traverse normalization, merging and a selector/details extension.
+No live inspection/expiration query, new screen, business rule or disabled
+menu placeholder is part of that foundation proof. Preserve local tracking
+through explicit identity/schema migrations and keep current deployment.
 
 ## Current behavior versus target behavior
 

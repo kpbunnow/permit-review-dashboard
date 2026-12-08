@@ -1,19 +1,66 @@
 # Development roadmap
 
+**Highest long-term priority: prepare a record-centered foundation before
+adding new lifecycle views.** [Foundation readiness plan](FOUNDATION_PLAN.md)
+(F1–F8). The maintainer has deferred those views; this priority defines
+structural readiness, not their implementation.
+
 Updated 2026-12-07 (America/Chicago; 2026-12-08 UTC) after reviewing
 v5.75 (`646dc90`), including developments #73–#83 against the previous roadmap.
 See [the v5.75 review](CODE_REVIEW_V5_75.md) for reproductions and limits.
 
 **Success:** staff can quickly identify their next action, see the actual owner
 and status of parallel work, understand the age and limits of the evidence,
-and open the correct record in Accela. New departments should reuse those
-behaviors without duplicating data-loading or filtering logic.
+and open the correct record in Accela. Long-term success also means that an
+issued permit with no review tasks can be represented, enriched and selected
+without duplicating data-loading, filtering, eligibility or detail logic.
+New departments and future lifecycle views should reuse that foundation.
 
 This is the authoritative priority list. [The implementation guide](DIRECT_SQL_VIEWS_ROADMAP.md)
 defines the database/view contracts and acceptance checklist.
 [The independent review](INDEPENDENT_REVIEW_2026-12-07.md) records the reproduced
 defects and supporting evidence. Earlier reviews remain historical evidence;
 a shipped feature or green CI does not mark the open items below complete.
+
+## Top long-term priority: foundation readiness (F1–F8)
+
+**Decision:** prepare the structure for future record/lifecycle views now in the
+development plan; keep the views themselves deferred. The current architecture
+is a useful base, but its full lifecycle extensibility has not been proved.
+All F implementation items are **Planned**, not completed by this documentation.
+
+[FOUNDATION_PLAN](FOUNDATION_PLAN.md) gives instructions, dependencies,
+compatibility requirements and measurable completion gates:
+
+| Item | Foundation objective | Required proof |
+|---|---|---|
+| F1 | Record identity/lifetime independent of review tasks | A zero-review issued record survives normalization and source changes |
+| F2 | Stable typed subjects, relationships and full timestamps | Repeated tasks/attempts remain distinct through reorder/cardinality changes |
+| F3 | Versioned source contracts, coverage and independent loading | Validated snapshots declare contribution, scope, freshness and unknowns |
+| F4 | Separate lifecycle facts, eligibility and display | Stage presence or missing data never becomes an unsupported ready/expired claim |
+| F5 | Deterministic merge, provenance and persistence migrations | Replay/arrival order/partial failure preserve the documented record and notes |
+| F6 | Shared selectors and composable record details | Test-only non-review selector/section plugs in without generic-engine changes |
+| F7 | Bounded queries/history/rendering with real measurements | Unused sources stay unloaded; complete samples and scope-aware counts are recorded |
+| F8 | Capability matrix and contributor recipe | Readiness evidence and future schema/access/rule unknowns are explicit |
+
+**Immediate work:** keep R1–R10 corrections as the current safety/correctness
+tasks. Implement them in a way that advances F contracts; link shared PR/test
+evidence instead of commissioning a second rewrite. F is the top long-term
+track governing structural work, ahead of additional feature scope.
+
+**Deferred examples:** a separate no-plan-review issuance queue, issued permits
+needing inspections, previous inspection results and expiration/renewal
+monitoring. Do not add their production queries, screens, policy calculations
+or empty tabs while doing F work. Existing issuance/Other reviews/history
+trials may be corrected and stabilized.
+
+**Foundation acceptance:** prove with synthetic inputs that a record with no
+reviews can carry distinct inspection-shaped subjects and authoritative date
+evidence, feed a test-only selector/details extension and preserve identity,
+coverage and uncertainty through failures. Keep all current view behavior,
+local tracking and deployment checks passing. This does not prove future
+database access, invent future business rules or enable a new view.
+Current real-workstation acceptance remains pending in A6/SA01–SA16.
 
 ## Current baseline and scope
 
@@ -59,7 +106,8 @@ passing existing checks therefore does not make the whole plan complete.
 | C2/C3 | Combined Other reviews trial implemented | R2/R3; validate real department/task coverage |
 | D1 | History trial implemented; correctness pending | R5/R6; staff definitions and actual records |
 | D2 | Measurements implemented; sample correction pending | R9; accepted machine and busy-time source timings |
-| E1/E2 | Deferred discovery | No expansion until intended users/access are agreed |
+| F1–F8 | Highest long-term priority; planned structural readiness work | FOUNDATION_PLAN contracts and synthetic proof; no new views |
+| E1/E2 | Deferred discovery | Later request plus intended users/access/rules; F foundation first |
 
 ## Next: v5.75 correctness follow-up
 
@@ -219,6 +267,7 @@ owns database access, encryption and source guarantees.
 
 | Order | Phase | Intended result | Dependency |
 |---|---|---|---|
+| Top long-term | F1–F8: lifecycle-capable foundation | Record-centered extension without duplicated engines | FOUNDATION_PLAN; related R fixes first |
 | 1 | A: trustworthy current work | Preserve verified fixes; finish reopened lifecycle/freshness/schema work | R1–R10 and A6 below |
 | 2 | B: reusable view foundation | New views follow one tested contract and load economically | Use A's corrected semantics |
 | 3 | C: operational queues | Issuance, trade and agency work with clear next actions | B and source-specific acceptance |
@@ -375,7 +424,11 @@ task identity, notes and change observations. Unused sources are not fetched;
 in-flight requests share work; partial source failures are visible and counts
 are labeled by coverage.
 
-## Phase C: build useful operational queues
+## Phase C: stabilize existing operational trials
+
+These C items describe already shipped trial work. Stabilize it under the
+current corrections/acceptance plan; do not expand into the deferred lifecycle
+views until the foundation gate and a later view request establish scope.
 
 | Item | Objective and instructions | Completion evidence |
 |---|---|---|
@@ -424,7 +477,7 @@ Preserve full-dataset search/counts, printing and keyboard focus.
 meet recorded budgets or have a documented scoped limitation. Keep the 24-inch
 Full HD layout comfortable at 100/125/150% scaling and 200% equivalent zoom.
 
-## Phase E: later audiences
+## Phase E: later audiences and lifecycle views (deferred)
 
 - **E1, inspections:** first agree daily needs with inspection staff. Pilot
   today/this-week scheduling, results and reinspections using the same contracts.
@@ -433,11 +486,17 @@ Full HD layout comfortable at 100/125/150% scaling and 200% equivalent zoom.
   fields. Enforce access at the database/query boundary; a separate section or
   hidden button is not authorization. Pilot only after those checks.
 
-These are discovery/deferred items, not dependencies for completing A–D.
+These remain discovery/deferred items. No new inspection, inspection-history,
+no-plan-review issuance or expiration view is requested now. F1–F8 prepares
+shared contracts with synthetic examples; a later view request starts actual
+source/policy discovery and implementation. Source-specific staff acceptance
+is required before operational rollout. Deferred features are not dependencies
+for correcting current A–D behavior.
 
 ## Common delivery and completion rules
 
-1. Read `AGENTS.md`; take the next unblocked item and reproduce the behavior
+1. Read `AGENTS.md` and `FOUNDATION_PLAN.md`; preserve the F priority and deferred
+   feature scope. Take the next unblocked correction/foundation item and reproduce the behavior
    with synthetic input before fixing a defect. Confirm current code: this
    roadmap assesses v5.75 and may outlive later fixes.
 2. Keep one focused change per PR, cite its item ID, list intentional behavior
