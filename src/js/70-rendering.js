@@ -27,10 +27,10 @@ function restoreFilterState(state){
 function renderAll(data){
   var recordUi=captureRecordUi();
   // Every merged record is kept (STATE.records, by identity: F1); the lists
-  // show the review selector's records, so a record kept only for its
-  // lifecycle facts is never added to a review list (F6).
+  // show what the views' selectors pick (viewRecords), so a record kept only
+  // for its lifecycle facts is never added to a review list (F6).
   STATE.records = Array.from(data.permits.values());
-  STATE.permits = selectRecords("review", STATE.records);
+  STATE.permits = viewRecords(STATE.records);
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};

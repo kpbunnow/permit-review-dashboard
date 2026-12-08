@@ -43,6 +43,9 @@
 //              says when the task has no status yet.
 //   pickup     false: nothing is ever "ready to issue" here, so the metrics
 //              panel leaves that tile and column out.
+//   kind       "record": the track lists items that are not reviews (a
+//              record-oriented view's, F6); it never makes a record part of a
+//              review list (recordListed). Default: a review track.
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
@@ -129,6 +132,9 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 //              same open task
 //   categoryNames  per-view card names for shared categories (Issuance
 //              calls Needs Review "Needs verification")
+//   selector   the RECORD_SELECTORS entry choosing the records it can list
+//              (default "review": records with a review track or a home
+//              section). A record-oriented view names its own (32-records.js).
 var REVIEW_TYPES = [
   { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],

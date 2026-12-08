@@ -195,9 +195,14 @@ function recordHome(p){
   }
   return null;
 }
+// Only REVIEW tracks count here: a track declared kind: "record" (an item
+// list that is not a review, F6) never puts a record on a review list.
 function recordListed(p){
   var tracks = Object.keys(REVIEW_TRACKS);
-  for (var i = 0; i < tracks.length; i++) if (trackPresent(p, tracks[i])) return true;
+  for (var i = 0; i < tracks.length; i++) {
+    if (REVIEW_TRACKS[tracks[i]].kind === "record") continue;
+    if (trackPresent(p, tracks[i])) return true;
+  }
   return recordHome(p) !== null;
 }
 
@@ -354,9 +359,26 @@ var RECORD_SELECTORS = {
   review: function(records){ return records.filter(recordListed); }
 };
 function selectRecords(selectorId, records, now){
-  var fn = RECORD_SELECTORS[selectorId];
+  var fn = Object.prototype.hasOwnProperty.call(RECORD_SELECTORS, selectorId) ? RECORD_SELECTORS[selectorId] : null;
   if (!fn) throw new Error("Unknown record selector: " + selectorId);
   return fn(records, now || new Date());
+}
+
+// The records the page lists: every view declares its selector (REVIEW_TYPES
+// `selector`, default "review"), and the list holds the union, in merge
+// order. Each view's own rows are then picked by its track and flags, as
+// before, so a view whose records have no review track needs no branch in
+// rendering, filtering, counting or details (F6).
+function viewRecords(records, now){
+  var ids = [];
+  REVIEW_TYPES.forEach(function(v){
+    var id = v.selector || "review";
+    if (ids.indexOf(id) < 0) ids.push(id);
+  });
+  if (ids.length === 1) return selectRecords(ids[0], records, now);
+  var chosen = new Set();
+  ids.forEach(function(id){ selectRecords(id, records, now).forEach(function(p){ chosen.add(p); }); });
+  return records.filter(function(p){ return chosen.has(p); });
 }
 
 // Extra Full details sections: {id, title, applies(p), html(p)}. Each is

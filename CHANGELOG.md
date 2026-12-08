@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.86
+
+- Foundation F6: each view now says which records it can list, and a track can hold items that are not reviews. The lists show what the views pick, so a later record-oriented view (for example issued permits) would need only its own entries, not changes to loading, filters, counts or Full details. This is proven with a test-only view injected into a copy of the page in the browser tests; staff see no change and no new view.
+
 ## 5.85
 
 - Foundation F3: every report now declares the version of its answer format, and the server sends it with each answer. If the dashboard page is older than the answer (it would misread it), the report is refused with "close and reopen the dashboard" instead of showing wrong data. Each report also declares which fields may be empty, what it adds to other reports, and its limits (for example the Site Plan 30-day window). A report's own load time is kept separate from when it was fetched; none is reported yet, because no source's load time has been confirmed.
