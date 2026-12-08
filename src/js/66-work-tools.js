@@ -75,7 +75,7 @@ function workCompactRow(g){
 // Counts only cover what is loaded; say so when any report is not current.
 function workCoverage(){
   var incomplete = Object.keys(REPORT_SOURCES).some(function(id){
-    return freshnessState((STATE.reports || {})[id], new Date()) !== "current";
+    return !sourceCoverage(id, (STATE.reports || {})[id], new Date(), STATE.reports || {}).current;
   });
   return incomplete
     ? "Combined workload is incomplete or may be out of date. Counts cover only loaded report copies."

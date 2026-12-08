@@ -167,6 +167,29 @@ async function main() {
       assert.doesNotMatch(await p.locator('#drawer').innerText(),/Ready to issue/);
     });
 
+    await scenario("F3/R2: required dependencies load once, optional sources stay idle, and recovery keeps rows", async p=>{
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8"),end=html.lastIndexOf("})();");
+      const extension=lifecycleProfile+'\nREPORT_SOURCES.requiredProof=Object.assign({},REPORT_SOURCES.lifecycle,{label:"Required proof",url:"test-required.xml",records:false,merge:function(){return {rows:0,skipped:0};},contract:Object.assign({},REPORT_SOURCES.lifecycle.contract,{depends:[],enriches:[]})});'+
+        'REPORT_SOURCES.optionalProof=Object.assign({},REPORT_SOURCES.requiredProof,{url:"test-optional.xml",label:"Optional proof"});'+
+        'REPORT_SOURCES.lifecycle.contract.depends=["requiredProof"];REPORT_SOURCES.lifecycle.contract.enriches=["optionalProof"];';
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html.slice(0,end)+extension+'\n'+html.slice(end)}));
+      let required=0,optional=0,fail=true;
+      const empty='<Report xmlns="TestLifecycleRecords" Name="TestLifecycleRecords"><Details_Collection/></Report>';
+      await p.route('**/test-required.xml',r=>{required++;return fail?r.fulfill({status:503,body:'Synthetic required source unavailable'}):r.fulfill({contentType:'application/xml',body:empty});});
+      await p.route('**/test-optional.xml',r=>{optional++;return r.fulfill({contentType:'application/xml',body:empty});});
+      const body=empty.replace('<Details_Collection/>','<Details_Collection><Details RecordID="TEST-REQ-1" Address="1 Example St" Issued="2026-03-02T00:00:00" AttemptId="1" Result="Fail" Inspector="Ivy Inspector" /></Details_Collection>');
+      await p.route('**/test-lifecycle.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);assert.equal(required,0);assert.equal(optional,0);
+      await p.locator('input[name=section][value=lct]').locator('..').click();await count(p,1);
+      await p.waitForFunction(()=>/incomplete required-report coverage/.test(document.getElementById('sourceBanner').innerText));
+      assert.equal(required,1);assert.equal(optional,0);
+      assert.match(await p.locator('.src-badge[data-report=lifecycle]').innerText(),/Required report unavailable/);
+      fail=false;await p.locator('#sourceBanner [data-act=retry]').click();
+      await p.waitForFunction(()=>!document.getElementById('sourceBanner').innerText.includes('required-report coverage'));
+      await count(p,1);assert.equal(required,2);assert.equal(optional,0);
+      await p.locator('input[name=section][value=bcr]').locator('..').click();await count(p,4);
+    });
+
     await scenario("F6: a test-only record view works through normal loading, filters, counts, details and saved state", async p=>{
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8"),end=html.lastIndexOf("})();");
       const page=html.slice(0,end)+"\n"+lifecycleProfile+"\n"+html.slice(end);

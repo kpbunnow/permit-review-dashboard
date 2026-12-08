@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.91
+
+- Required report dependencies resolve transitively with unknown-ID/cycle validation, isolated errors and shared in-flight requests. Optional enrichment remains optional and current section query counts are unchanged. Source coverage, workload notices and eligibility qualify failed or unsupported dependencies; loaded rows remain available.
+- Issuance readiness requires a valid fetch timestamp and current required-source coverage, including metadata-only expiry/failure transitions. R1/R2 independence and recovery regressions remain covered.
+
 ## 5.90
 
 - Source coverage metadata accurately states that the approved Site Plan 30-day record-open-date test window applies to the returned record population. Query coverage is unchanged.

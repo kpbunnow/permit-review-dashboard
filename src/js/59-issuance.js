@@ -124,11 +124,14 @@ function mergeIssuanceRows(permits, rows){
 // CONFIG.ISSUANCE.READY_FRESHNESS (live). A refresh in progress keeps the
 // copy on screen current until it lands or fails; a recent fetch from a
 // source whose freshness is unknown does not qualify.
-function issuanceEvidence(meta, now){
+function issuanceEvidence(meta, now, reports){
+  if (!meta || !(meta.at instanceof Date) || isNaN(meta.at.getTime()) || meta.at > now) return {current: false, state: "unverified"};
   var state = meta ? freshnessState(meta, now) : "loading";
   if (state === "refreshing" && meta.ok && meta.at) state = freshnessState(Object.assign({}, meta, {loading: false}), now);
   if (state !== "current") return {current: false, state: state};
   if ((CONFIG.ISSUANCE.READY_FRESHNESS || []).indexOf(meta.freshness) < 0) return {current: false, state: "unverified"};
+  var coverage = sourceCoverage("issuance", meta, now, reports || STATE.reports || {});
+  if (!coverage.current) return {current: false, state: coverage.state};
   return {current: true, state: state};
 }
 
@@ -147,7 +150,7 @@ function asSourceContext(x){
 
 function issuanceDataCurrent(ctx){
   ctx = asSourceContext(ctx);
-  return issuanceEvidence(ctx.reports.issuance, ctx.now).current;
+  return issuanceEvidence(ctx.reports.issuance, ctx.now, ctx.reports).current;
 }
 
 // What a readiness claim on screen depends on besides the rows: whether the
@@ -160,7 +163,7 @@ function issuanceEvidenceKey(){
   // Only whether the evidence qualifies, and which load qualified it: a
   // change between two unqualified states (unavailable -> loading) cannot
   // change any verdict, so it must not cost a full redraw.
-  if (!issuanceEvidence(meta, new Date()).current) return "none";
+  if (!issuanceEvidence(meta, new Date(), STATE.reports || {}).current) return "none";
   return "live|" + meta.at.getTime() + "|" + meta.freshness;
 }
 
