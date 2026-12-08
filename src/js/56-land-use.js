@@ -193,23 +193,38 @@ function mergeLandUseRow(p, row){
   p.lu_tasks.push(t);
 }
 
-// The key personal notes and change observations remember a task by. It is
-// the task's label, as before 5.71, so saved observations still match; only
-// tasks that share a label on one record add their workflow keys (or, with
-// none, their place among the same-named tasks), so they stay apart and keep
-// their own history when the report lists its rows in another order.
+// The key change observations remember a task by (personal notes are kept
+// per record, not per task).
+//
+// Roadmap R7 (5.77): a task the source identifies (TID4/TID5) is ALWAYS
+// "label #instance", whether or not another task shares its name. Before,
+// a lone task was keyed by its label and switched to "label #instance" as
+// soon as a same-named instance appeared (and back when it went), so the
+// change list reported a departure and a new task for a task that had not
+// changed. `legacyKey` is the label it was saved under by 5.71-5.76;
+// observeWork moves an old observation to the new key once, and only when
+// that is unambiguous.
+//
+// A task WITHOUT source keys keeps its label, and same-named ones add their
+// place among themselves: that keeps them apart in one load but is not a
+// guaranteed identity across loads (keyVerified: false), which is all a
+// report without workflow keys can support.
 function landUseTaskKeys(tasks){
   var byLabel = {};
   tasks.forEach(function(t){ (byLabel[t.label] = byLabel[t.label] || []).push(t); });
   Object.keys(byLabel).forEach(function(label){
     var same = byLabel[label];
-    if (same.length === 1) { same[0].key = label; return; }
-    // Same label, so they differ in keys or parent: sort on those, never on
-    // row order.
-    var order = function(t){ return t.instance + "|" + t.parent; };
-    same.slice().sort(function(a, b){
-      return order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0;
-    }).forEach(function(t, i){ t.key = label + " #" + (t.instance || String(i + 1)); });
+    var keyed = same.filter(function(t){ return !!t.instance; });
+    var plain = same.filter(function(t){ return !t.instance; });
+    keyed.forEach(function(t){ t.key = label + " #" + t.instance; t.legacyKey = label; t.keyVerified = true; });
+    if (plain.length === 1 && !keyed.length) {
+      plain[0].key = label; plain[0].legacyKey = ""; plain[0].keyVerified = false;
+      return;
+    }
+    // Same label, no keys: sort on parent, never on row order.
+    plain.slice().sort(function(a, b){
+      return a.parent < b.parent ? -1 : a.parent > b.parent ? 1 : 0;
+    }).forEach(function(t, i){ t.key = label + " #" + String(i + 1); t.legacyKey = ""; t.keyVerified = false; });
   });
 }
 

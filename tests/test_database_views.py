@@ -46,7 +46,8 @@ class RegistryTests(unittest.TestCase):
         # An empty task list is a real answer (no review work open).
         with mock.patch.object(sd, "_run_sql_report", return_value=EMPTY):
             self.assertEqual(sd._fetch_database_view("tasks"), EMPTY)
-        for bad, why in ((b'<Report><Details RecordID="x" Task="y" /></Report>', "missing ProcessId, StepId"),
+        root = b'<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks">'
+        for bad, why in ((root + b'<Details RecordID="x" Task="y" /></Report>', "missing ProcessId, StepId"),
                          (b"<Report><Details", "not readable XML")):
             with mock.patch.object(sd, "_run_sql_report", return_value=bad):
                 with self.assertRaises(sd.SSRSError) as cm:
@@ -54,6 +55,74 @@ class RegistryTests(unittest.TestCase):
             self.assertEqual(cm.exception.http_code, 502)
             self.assertIn(why, cm.exception.message)
             self.assertIn("TASKS_SQL", cm.exception.message)
+
+    def test_r8_the_answer_must_be_the_views_own_document_with_a_key_on_every_row(self):
+        # Roadmap R8 (5.77): checked before caching, so nothing unusable is
+        # ever served as a successful answer.
+        root = b'<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks"><Tasks><Details_Collection>'
+        tail = b'</Details_Collection></Tasks></Report>'
+        bad = (
+            (b"<Wrong/>", "wrong root or namespace"),                              # unrelated, empty
+            (b'<Report xmlns="Other" Name="Other"><Details_Collection/></Report>', "wrong root or namespace"),
+            # The key split across two rows: no row is usable (a union passed).
+            (root + b'<Details RecordID="a"/><Details ProcessId="1" StepId="2" Task="Fire Review"/>' + tail,
+             "2 rows without RecordID, ProcessId, StepId, Task"),
+            (root + b'<Details RecordID="a" ProcessId="1" StepId="2" Task=" "/>' + tail, "1 row without"),
+        )
+        for data, why in bad:
+            with mock.patch.object(sd, "_run_sql_report", return_value=data):
+                with self.assertRaises(sd.SSRSError) as cm:
+                    sd._fetch_database_view("tasks")
+            self.assertIn(why, cm.exception.message)
+        # The Name alone identifies the document too (as the page accepts).
+        named = b'<Report Name="DashboardWorkflowTasks"><Details_Collection/></Report>'
+        with mock.patch.object(sd, "_run_sql_report", return_value=named):
+            self.assertEqual(sd._fetch_database_view("tasks"), named)
+
+    def test_r8_optional_columns_may_be_null_but_must_exist(self):
+        root = b'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'
+        tail = b'</Details_Collection></Issuance></Report>'
+        # FeeNew NULL on one row (the serializer leaves it out): fine.
+        ok = (root + b'<Details RecordID="a" Task="Permit Issuance" FeeNew="0" Holds="0" OtherOpenCount="0"/>'
+              b'<Details RecordID="b" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail)
+        with mock.patch.object(sd, "_run_sql_report", return_value=ok):
+            self.assertEqual(sd._fetch_database_view("issuance"), ok)
+        # A column on no row at all (renamed): refused.
+        gone = root + b'<Details RecordID="a" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail
+        with mock.patch.object(sd, "_run_sql_report", return_value=gone):
+            with self.assertRaises(sd.SSRSError) as cm:
+                sd._fetch_database_view("issuance")
+        self.assertIn("missing FeeNew", cm.exception.message)
+
+    def test_r8_auto_sources_fall_back_once_on_a_wrong_document(self):
+        with mock.patch.object(sd, "ACTIVE_WORKFLOW_SOURCE", "auto"), \
+             mock.patch.object(sd, "_run_powershell_active_sql", return_value=b"<Wrong/>") as db, \
+             mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<Report r/>") as report, \
+             self.assertLogs("permit_dashboard", "WARNING") as logs:
+            self.assertEqual(sd.fetch_active_workflow_upstream(), b"<Report r/>")
+        db.assert_called_once_with()
+        report.assert_called_once_with()
+        self.assertIn("wrong root or namespace", logs.output[0])
+
+    def test_r8_registry_probes_and_page_agree(self):
+        # Invariants that stop the registry, the diagnostics and the page
+        # drifting apart: every database view has a live probe, a page URL,
+        # the same namespace, and its key is what the page's parser requires.
+        probes = [p[0] if isinstance(p, tuple) else p for p in sd.DB_PROBES]
+        with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            config = fh.read()
+        pages = {"tasks": "58-tasks.js", "issuance": "59-issuance.js", "history": "91-history.js"}
+        self.assertEqual(set(pages), set(sd.DATABASE_VIEWS))
+        for view_id, spec in sd.DATABASE_VIEWS.items():
+            self.assertIn("db_%s_live" % view_id, probes)
+            self.assertIn('"/db/%s.xml"' % view_id, config)
+            self.assertIn('NAMESPACE: "%s"' % sd._SQL_REPORTS[spec["report"]]["ns"], config)
+            with open(os.path.join(ROOT, "src", "js", pages[view_id]), encoding="utf-8") as fh:
+                page = fh.read()
+            # The fields the page's parser refuses a row without are part of the key.
+            needed = set(re.findall(r"!row\.(\w+)", page))
+            self.assertTrue(needed, view_id)
+            self.assertLessEqual(needed, set(spec["required"]), view_id)
 
     def test_the_cache_is_single_flight_and_remembers_errors(self):
         cache = sd._SSRSCache(60, 60, 5, func=mock.Mock(side_effect=[ROWS]))

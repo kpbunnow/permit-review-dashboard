@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.76"
+VERSION = "5.77"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -314,15 +314,25 @@ REPORT_PROVENANCE = {
 # nothing reads a query from anywhere but the release.
 #   report    - the _SQL_REPORTS entry to run
 #   freshness - live / daily copy / unknown (REPORT_PROVENANCE)
-#   required  - attributes every answer's rows must carry, checked before the
-#               answer is cached, so an unusable answer is an error, not data
+#   required  - the row KEY: attributes EVERY row must carry, non-empty,
+#               checked row by row before the answer is cached (roadmap R8,
+#               5.78: a union of names across rows let one row hold the
+#               record id and another the task, with no usable row at all)
+#   columns   - optional, nullable columns the page reads: the serializer
+#               leaves out NULLs, so they may be missing from any one row,
+#               but at least one row must carry each (a renamed column is an
+#               error, a NULL is not)
 #   need_rows - an empty answer is an error (False: an empty queue is real)
+# Every answer must also be the view's own document: a <Report> root in the
+# _SQL_REPORTS namespace with its Name (an unrelated or empty XML document
+# used to pass because zero rows are allowed).
 # There is no report-server fallback: these have no report.
 DATABASE_VIEWS = {
     "tasks": {"report": "tasks", "freshness": "live", "need_rows": False,
               "required": ("RecordID", "ProcessId", "StepId", "Task")},
     "issuance": {"report": "issuance", "freshness": "live", "need_rows": False,
-                 "required": ("RecordID", "Task", "FeeNew", "Holds", "OtherOpenCount")},
+                 "required": ("RecordID", "Task"),
+                 "columns": ("FeeNew", "Holds", "OtherOpenCount")},
     "history": {"report": "history", "freshness": "live", "need_rows": False,
                 "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq")},
 }
@@ -887,48 +897,70 @@ def fetch_land_use_upstream():
     SSRSError on failure."""
     return _from_source(LAND_USE_SOURCE, lambda: _run_powershell_sql(),
                         lambda: _run_powershell_fetch(LAND_USE_URL), "Site Plan",
-                        required=("Det_RecordId",))
+                        required=("Det_RecordId",), report="land_use")
 
 
-def _report_rows(data):
-    """(rows, rows_with_key) for report-shaped XML: how many <Details> rows it
-    holds, counted by element name in any namespace, and the attribute names
-    seen on them. None when it is not XML at all.
+def _report_rows(data, required=()):
+    """What report-shaped XML holds: (rows, names, root, bad_rows). rows counts
+    <Details> elements by name in any namespace; names is every attribute name
+    seen on them; root is (namespace, local name, Name attribute) of the
+    document element; bad_rows counts rows missing any `required` attribute or
+    carrying it empty. None when it is not XML at all.
 
     A substring test is not enough: the database serializer always writes a
     <Details_Collection> wrapper, even around zero rows, and "<Details" matches
     it (independent review 2026-12-07, finding 1; roadmap A1)."""
-    rows = 0
+    rows = bad = 0
     names = set()
+    root = None
     try:
-        for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
+        for event, el in ET.iterparse(io.BytesIO(data), events=("start", "end")):
+            if event == "start":
+                if root is None:
+                    tag = el.tag
+                    ns = tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
+                    root = (ns, tag.rsplit("}", 1)[-1], el.get("Name", ""))
+                continue
             if el.tag.rsplit("}", 1)[-1] == "Details":
                 rows += 1
                 names.update(el.attrib)
-            el.clear()
+                if any(not (el.get(k) or "").strip() for k in required):
+                    bad += 1
+                el.clear()
     except ET.ParseError:
         return None
-    return rows, names
+    return rows, names, root, bad
 
 
-def _database_answer_problem(data, need_rows, required):
-    """Why an "auto" database answer must not be used, or "" when it is fine.
-    A small schema contract only: is it XML, does it hold rows when the source
-    is never legitimately empty, and do its rows carry the key column the page
-    needs. Business rules stay in the page."""
-    seen = _report_rows(data)
+def _database_answer_problem(data, need_rows, required, report=None, columns=()):
+    """Why a database answer must not be used, or "" when it is fine.
+    A small schema contract only (roadmap R8): is it XML, is it this view's
+    own document (report: the _SQL_REPORTS id whose namespace and Name the
+    root must carry), does it hold rows when the source is never legitimately
+    empty, does EVERY row carry its key (`required`, non-empty), and is each
+    optional column present on at least one row. Business rules stay in the
+    page; NULL optional values are legitimate."""
+    seen = _report_rows(data, required)
     if seen is None:
         return "was not readable XML"
-    rows, names = seen
+    rows, names, root, bad = seen
+    if report is not None:
+        spec = _SQL_REPORTS[report]
+        if root is None or root[1] != "Report" or (root[0] != spec["ns"] and root[2] != spec["name"]):
+            return "was not the %s document (wrong root or namespace)" % spec["label"]
     if need_rows and not rows:
         return "had no rows"
     if rows and required and not set(required) <= names:
         return "was missing %s" % ", ".join(sorted(set(required) - names))
+    if bad:
+        return "had %d row%s without %s" % (bad, "" if bad == 1 else "s", ", ".join(required))
+    if rows and columns and not set(columns) <= names:
+        return "was missing %s" % ", ".join(sorted(set(columns) - names))
     return ""
 
 
 def _from_source(source, from_database, from_report, label, need_rows=False,
-                 required=()):
+                 required=(), report=None):
     """The shared rule behind every source setting: "database" only, "auto"
     the database then the report server, otherwise the report server.
 
@@ -936,7 +968,8 @@ def _from_source(source, from_database, from_report, label, need_rows=False,
     failure too, and the report server is tried once:
     need_rows: no rows at all (the active workflow is never empty; an empty
         answer means the view or the query is wrong). Historic can be empty.
-    required: attribute names the rows must carry (the page's key column).
+    required: attribute names EVERY row must carry (the page's key column).
+    report: the _SQL_REPORTS id whose root the database answer must have.
     "database" returns whatever the database said; the page reports it.
     """
     if source == "database":
@@ -945,7 +978,7 @@ def _from_source(source, from_database, from_report, label, need_rows=False,
         return from_report()
     try:
         data = from_database()
-        problem = _database_answer_problem(data, need_rows, required)
+        problem = _database_answer_problem(data, need_rows, required, report)
         if not problem:
             return data
         log.warning("%s from the database %s; using the report server", label, problem)
@@ -977,7 +1010,7 @@ def fetch_active_workflow_upstream():
     # Looked up by name at call time, so tests can replace either function.
     return _from_source(ACTIVE_WORKFLOW_SOURCE, lambda: _run_powershell_active_sql(),
                         lambda: _run_powershell_fetch(), "Active workflow",
-                        need_rows=True, required=("RECORD_ID",))
+                        need_rows=True, required=("RECORD_ID",), report="active_workflow")
 
 
 def fetch_historic_upstream():
@@ -985,7 +1018,7 @@ def fetch_historic_upstream():
     (HISTORIC_SOURCE). Raise SSRSError on failure."""
     return _from_source(HISTORIC_SOURCE, lambda: _run_powershell_historic_sql(),
                         lambda: _run_powershell_fetch(HISTORIC_URL), "Historic",
-                        required=("RecordID",))
+                        required=("RecordID",), report="historic")
 
 
 # Reading the reason out of a report-server error page lives in
@@ -1126,7 +1159,8 @@ def _fetch_database_view(view_id):
     Raise SSRSError on failure."""
     spec = DATABASE_VIEWS[view_id]
     data = _run_sql_report(spec["report"])
-    problem = _database_answer_problem(data, spec["need_rows"], spec["required"])
+    problem = _database_answer_problem(data, spec["need_rows"], spec["required"],
+                                       spec["report"], spec.get("columns", ()))
     if problem:
         raise SSRSError(502, "Database: the %s answer %s, so it was not used. Ask the "
                              "dashboard maintainer to check %s in report_scripts.py."

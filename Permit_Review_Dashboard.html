@@ -3091,7 +3091,7 @@ function reviewTasks(p, track){
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t);
       if (tr[0] === null) return null;
-      return { id: t.id, v: t.id, key: t.key || t.label, track: track, label: t.label, rev: t.reviewer || "",
+      return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
@@ -3116,7 +3116,7 @@ function reviewTasks(p, track){
       rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
       assignment: asg.known ? "known" : "unknown", actionBy: inactive ? "" : asg.actionBy,
-      assignedDate: asg.date, dept: asg.dept,
+      assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
   });
   return out;
@@ -4122,23 +4122,38 @@ function mergeLandUseRow(p, row){
   p.lu_tasks.push(t);
 }
 
-// The key personal notes and change observations remember a task by. It is
-// the task's label, as before 5.71, so saved observations still match; only
-// tasks that share a label on one record add their workflow keys (or, with
-// none, their place among the same-named tasks), so they stay apart and keep
-// their own history when the report lists its rows in another order.
+// The key change observations remember a task by (personal notes are kept
+// per record, not per task).
+//
+// Roadmap R7 (5.77): a task the source identifies (TID4/TID5) is ALWAYS
+// "label #instance", whether or not another task shares its name. Before,
+// a lone task was keyed by its label and switched to "label #instance" as
+// soon as a same-named instance appeared (and back when it went), so the
+// change list reported a departure and a new task for a task that had not
+// changed. `legacyKey` is the label it was saved under by 5.71-5.76;
+// observeWork moves an old observation to the new key once, and only when
+// that is unambiguous.
+//
+// A task WITHOUT source keys keeps its label, and same-named ones add their
+// place among themselves: that keeps them apart in one load but is not a
+// guaranteed identity across loads (keyVerified: false), which is all a
+// report without workflow keys can support.
 function landUseTaskKeys(tasks){
   var byLabel = {};
   tasks.forEach(function(t){ (byLabel[t.label] = byLabel[t.label] || []).push(t); });
   Object.keys(byLabel).forEach(function(label){
     var same = byLabel[label];
-    if (same.length === 1) { same[0].key = label; return; }
-    // Same label, so they differ in keys or parent: sort on those, never on
-    // row order.
-    var order = function(t){ return t.instance + "|" + t.parent; };
-    same.slice().sort(function(a, b){
-      return order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0;
-    }).forEach(function(t, i){ t.key = label + " #" + (t.instance || String(i + 1)); });
+    var keyed = same.filter(function(t){ return !!t.instance; });
+    var plain = same.filter(function(t){ return !t.instance; });
+    keyed.forEach(function(t){ t.key = label + " #" + t.instance; t.legacyKey = label; t.keyVerified = true; });
+    if (plain.length === 1 && !keyed.length) {
+      plain[0].key = label; plain[0].legacyKey = ""; plain[0].keyVerified = false;
+      return;
+    }
+    // Same label, no keys: sort on parent, never on row order.
+    plain.slice().sort(function(a, b){
+      return a.parent < b.parent ? -1 : a.parent > b.parent ? 1 : 0;
+    }).forEach(function(t, i){ t.key = label + " #" + String(i + 1); t.legacyKey = ""; t.keyVerified = false; });
   });
 }
 
@@ -4739,6 +4754,10 @@ function workflowTaskFromRow(row){
     status: clean(row.Status), statusRaw: clean(row.StatusDate), date: parseDate(clean(row.StatusDate)),
     due: parseDate(clean(row.DueDate)),
     active: flag(row.Active), complete: flag(row.Complete),
+    // Full validated times for ORDERING (roadmap R10, 5.77): the day-only
+    // dates above and below are for display and ages. Two assignments on one
+    // day used to tie at midnight and the earlier assignee could win.
+    statusAt: workflowTime(row.StatusDate), assignedAt: workflowTime(row.AssignedDate),
     assignedTo: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)),
     assignedDept: clean(row.AssignedDept),
     actionBy: clean(row.ActionBy), actionDept: clean(row.ActionDept),
@@ -4812,17 +4831,47 @@ function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, "")
 // The live task behind one fixed review task (REVIEW_TRACKS task id: plan,
 // zon, land, hld), or null when the task list does not report one: not
 // loaded, or that review is not active in Accela. With two active
-// instances, the most recently assigned.
+// instances, the most recently assigned (liveTasksFor gives all of them).
 function liveTaskFor(p, taskId){
+  return liveTasksFor(p, taskId)[0] || null;
+}
+
+// Every active instance of a fixed review task, the current one first
+// (roadmap R10): latest full assignment time, then latest status time, then
+// the higher workflow instance (process, then step) so a true tie is decided
+// the same way whatever order the rows arrived in. A missing time sorts after
+// any known one. Concurrent instances are kept, not dropped: the details
+// window lists the others (taskAssignment().others).
+function liveTasksFor(p, taskId){
   var names = (CONFIG.TASKS.TRACK_TASKS[taskId] || []).map(taskNameKey);
-  if (!p || !p.wf_tasks || !names.length) return null;
+  if (!p || !p.wf_tasks || !names.length) return [];
   var found = p.wf_tasks.filter(function(t){
     return t.active === true && names.indexOf(taskNameKey(t.task)) >= 0;
   });
-  found.sort(function(a, b){
-    return (b.assignedDate ? b.assignedDate.getTime() : 0) - (a.assignedDate ? a.assignedDate.getTime() : 0);
-  });
-  return found[0] || null;
+  return found.sort(compareLiveTasks);
+}
+
+function compareLiveTasks(a, b){
+  var byTime = function(x, y){
+    if (x === y) return 0;
+    if (x === null || x === undefined) return 1;
+    if (y === null || y === undefined) return -1;
+    return y - x;
+  };
+  return byTime(a.assignedAt, b.assignedAt) || byTime(a.statusAt, b.statusAt) ||
+    compareInstanceIds(b.id, a.id);
+}
+
+// Compare "process/step" ids numerically where they are numbers.
+function compareInstanceIds(a, b){
+  var pa = String(a).split("/"), pb = String(b).split("/");
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+    var x = pa[i] || "", y = pb[i] || "";
+    var nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+    var c = nx && ny ? (+x) - (+y) : (x < y ? -1 : x > y ? 1 : 0);
+    if (c) return c;
+  }
+  return 0;
 }
 
 // Who a fixed review task is with, as the page shows it:
@@ -4833,10 +4882,11 @@ function liveTaskFor(p, taskId){
 // actionBy is always the last actor, kept for completed-work history.
 function taskAssignment(p, taskId, prefix){
   var lastActor = clean(p[prefix + "_reviewer"]);
-  var live = liveTaskFor(p, taskId);
-  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "" };
+  var all = liveTasksFor(p, taskId), live = all[0];
+  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "", others: [] };
   return { known: true, name: live.assignedTo, actionBy: live.actionBy || lastActor,
-           date: live.assignedDate, dept: live.assignedDept };
+           date: live.assignedDate, dept: live.assignedDept,
+           others: all.slice(1).map(function(t){ return {name: t.assignedTo, date: t.assignedDate, id: t.id}; }) };
 }
 // ============================================================================
 // ISSUANCE — permits at Permit Issuance (database-only source, 5.72; roadmap C1)
@@ -5553,6 +5603,7 @@ function calculateWorkTasks(p){
           lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
+          legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
           source:
             (
               REVIEW_TYPES.filter(function(v){
@@ -5721,13 +5772,14 @@ function observeWork(){
     // One item per task of this report, and one per evidence-based handoff.
     // The signature holds only what a person acts on; a change in it is a
     // "Reported change" in the Changes tab.
-    var items = Object.create(null);
+    var items = Object.create(null), legacy = Object.create(null);
     STATE.permits.forEach(function(p){
       workTasks(p)
         .filter(function(t){
           return t.source === source;
         })
         .forEach(function(t){
+          if (t.legacyKey) legacy[t.key] = t.legacyKey;
           items[t.key] = {
             record: p.record_id,
             label: t.label,
@@ -5765,6 +5817,7 @@ function observeWork(){
       WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated.";
       return;
     }
+    previous = migrateWorkKeys(previous, items, legacy);
     // When each item was first seen survives across loads, so "ready since"
     // (workFirstSeen) means the first load that showed it, not the latest.
     Object.keys(items).forEach(function(key){
@@ -5784,6 +5837,27 @@ function observeWork(){
     changed = true;
   });
   if (changed) workPersist();
+}
+// Roadmap R7 (5.77): observations saved under a task's old key (`legacy`:
+// new key -> old key) move to its new key, once. Only when it is unambiguous:
+// the old key is not itself a current key, nothing is saved under the new key
+// yet, and exactly one current task claims that old key. Anything else stays
+// where it was (it then reads as a change, which is honest, rather than being
+// attached to the wrong task). Returns a new object; the saved one is not
+// edited in place.
+function migrateWorkKeys(previous, items, legacy){
+  if (!previous || !previous.items) return previous;
+  var claims = Object.create(null);
+  Object.keys(legacy).forEach(function(k){ var old = legacy[k]; claims[old] = (claims[old] || 0) + 1; });
+  var moved = null;
+  Object.keys(legacy).forEach(function(k){
+    var old = legacy[k];
+    if (claims[old] !== 1 || items[old] || previous.items[k] || !previous.items[old]) return;
+    if (!moved) moved = Object.assign(Object.create(null), previous.items);
+    moved[k] = moved[old];
+    delete moved[old];
+  });
+  return moved ? { at: previous.at, items: moved } : previous;
 }
 // One entry per loaded record: all its tasks, the chosen person's tasks
 // (mine), the ones that person must act on (owned) and any handoffs.
@@ -8205,7 +8279,17 @@ function drawerPersonHtml(task){
   return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
     (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
     (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
-    drawerLastActionHtml(task);
+    drawerOthersHtml(task) + drawerLastActionHtml(task);
+}
+
+// Other active instances of the same review (roadmap R10): the row shows the
+// most recently assigned one; the rest are listed here, never dropped.
+function drawerOthersHtml(task){
+  if (!task.others || !task.others.length) return "";
+  return '<dt>Also active</dt><dd>' + task.others.map(function(o){
+    return (o.name ? esc(o.name) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+      (o.date ? ' <span class="dr-muted">since ' + esc(fmtDate(o.date)) + '</span>' : '');
+  }).join('; ') + '</dd>';
 }
 
 // The last person to act, when that is not the assignee (a previous actor is

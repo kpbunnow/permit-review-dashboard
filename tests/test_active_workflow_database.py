@@ -73,7 +73,8 @@ class SourceTests(unittest.TestCase):
 
     def test_auto_uses_the_database_and_falls_back_to_the_report(self):
         self.use("auto")
-        rows = b'<Report><Tablix1><Details_Collection><Details RECORD_ID="TEST-2026-0001"/></Details_Collection></Tablix1></Report>'
+        rows = (b'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'
+                b'<Details RECORD_ID="TEST-2026-0001"/></Details_Collection></Tablix1></Report>')
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
              mock.patch.object(sd, "_run_powershell_active_sql", return_value=rows):
             self.assertEqual(sd.fetch_active_workflow_upstream(), rows)
@@ -97,7 +98,7 @@ class SourceTests(unittest.TestCase):
 
     def test_the_empty_serializer_shape_is_counted_as_no_rows(self):
         self.assertIn(b"<Details", self.EMPTY)  # why the old substring test passed it
-        self.assertEqual(sd._report_rows(self.EMPTY), (0, set()))
+        self.assertEqual(sd._report_rows(self.EMPTY)[:2], (0, set()))
         self.assertEqual(sd._report_rows(self.ONE_ROW)[0], 1)
         self.assertIsNone(sd._report_rows(b"<Report><Details"))
         # The serializer's own text still writes the wrapper this test models.

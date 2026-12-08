@@ -209,6 +209,8 @@ agree with published definitions before the trial is promoted.
 
 ### R7 — Keep Site Plan task keys stable as tasks appear/disappear
 
+**Status:** implemented in 5.77: keyed tasks are always `label #instance` (independent of cardinality), unkeyed ones are marked `keyVerified: false`, and `migrateWorkKeys` moves legacy label-keyed observations once, only when unambiguous; one/two/one, reorder and duplicate-row tests. TID4/TID5 meaning still to verify (A6).
+
 **Objective:** an unchanged task never becomes a false departure/new task.
 
 **Instructions:** use verified instance keys independent of label cardinality,
@@ -220,6 +222,8 @@ instance's key/observation association; row reordering and duplicate join rows
 also pass. Record-scoped personal notes remain intact.
 
 ### R8 — Validate source identity and each row before caching
+
+**Status:** implemented in 5.77: `_database_answer_problem` checks root/namespace (or Name), per-row non-empty keys and optional-column presence before caching, for database views and the database leg of every auto source (falls back once); registry/probe/page invariants in `tests/test_database_views.py`.
 
 **Objective:** a successful server response satisfies its declared source contract.
 
@@ -247,6 +251,8 @@ at 1k/5k/10k with full coverage and no page errors, and the standard baseline is
 re-recorded with machine/browser details. City-PC SQL/source timings remain A6.
 
 ### R10 — Preserve full timestamps when selecting the current assignee
+
+**Status:** implemented in 5.77: `assignedAt`/`statusAt` full times, `liveTasksFor`/`compareLiveTasks` with a deterministic instance tie-break, concurrent instances kept and shown ("Also active"); 09:00/14:00, true-tie and missing-date tests in both row orders. Staff identity/instance mapping remains A6/SA04.
 
 **Objective:** the documented most-recent assignment rule is deterministic.
 

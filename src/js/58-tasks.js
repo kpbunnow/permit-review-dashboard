@@ -57,6 +57,10 @@ function workflowTaskFromRow(row){
     status: clean(row.Status), statusRaw: clean(row.StatusDate), date: parseDate(clean(row.StatusDate)),
     due: parseDate(clean(row.DueDate)),
     active: flag(row.Active), complete: flag(row.Complete),
+    // Full validated times for ORDERING (roadmap R10, 5.77): the day-only
+    // dates above and below are for display and ages. Two assignments on one
+    // day used to tie at midnight and the earlier assignee could win.
+    statusAt: workflowTime(row.StatusDate), assignedAt: workflowTime(row.AssignedDate),
     assignedTo: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)),
     assignedDept: clean(row.AssignedDept),
     actionBy: clean(row.ActionBy), actionDept: clean(row.ActionDept),
@@ -130,17 +134,47 @@ function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, "")
 // The live task behind one fixed review task (REVIEW_TRACKS task id: plan,
 // zon, land, hld), or null when the task list does not report one: not
 // loaded, or that review is not active in Accela. With two active
-// instances, the most recently assigned.
+// instances, the most recently assigned (liveTasksFor gives all of them).
 function liveTaskFor(p, taskId){
+  return liveTasksFor(p, taskId)[0] || null;
+}
+
+// Every active instance of a fixed review task, the current one first
+// (roadmap R10): latest full assignment time, then latest status time, then
+// the higher workflow instance (process, then step) so a true tie is decided
+// the same way whatever order the rows arrived in. A missing time sorts after
+// any known one. Concurrent instances are kept, not dropped: the details
+// window lists the others (taskAssignment().others).
+function liveTasksFor(p, taskId){
   var names = (CONFIG.TASKS.TRACK_TASKS[taskId] || []).map(taskNameKey);
-  if (!p || !p.wf_tasks || !names.length) return null;
+  if (!p || !p.wf_tasks || !names.length) return [];
   var found = p.wf_tasks.filter(function(t){
     return t.active === true && names.indexOf(taskNameKey(t.task)) >= 0;
   });
-  found.sort(function(a, b){
-    return (b.assignedDate ? b.assignedDate.getTime() : 0) - (a.assignedDate ? a.assignedDate.getTime() : 0);
-  });
-  return found[0] || null;
+  return found.sort(compareLiveTasks);
+}
+
+function compareLiveTasks(a, b){
+  var byTime = function(x, y){
+    if (x === y) return 0;
+    if (x === null || x === undefined) return 1;
+    if (y === null || y === undefined) return -1;
+    return y - x;
+  };
+  return byTime(a.assignedAt, b.assignedAt) || byTime(a.statusAt, b.statusAt) ||
+    compareInstanceIds(b.id, a.id);
+}
+
+// Compare "process/step" ids numerically where they are numbers.
+function compareInstanceIds(a, b){
+  var pa = String(a).split("/"), pb = String(b).split("/");
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+    var x = pa[i] || "", y = pb[i] || "";
+    var nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+    var c = nx && ny ? (+x) - (+y) : (x < y ? -1 : x > y ? 1 : 0);
+    if (c) return c;
+  }
+  return 0;
 }
 
 // Who a fixed review task is with, as the page shows it:
@@ -151,8 +185,9 @@ function liveTaskFor(p, taskId){
 // actionBy is always the last actor, kept for completed-work history.
 function taskAssignment(p, taskId, prefix){
   var lastActor = clean(p[prefix + "_reviewer"]);
-  var live = liveTaskFor(p, taskId);
-  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "" };
+  var all = liveTasksFor(p, taskId), live = all[0];
+  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "", others: [] };
   return { known: true, name: live.assignedTo, actionBy: live.actionBy || lastActor,
-           date: live.assignedDate, dept: live.assignedDept };
+           date: live.assignedDate, dept: live.assignedDept,
+           others: all.slice(1).map(function(t){ return {name: t.assignedTo, date: t.assignedDate, id: t.id}; }) };
 }
