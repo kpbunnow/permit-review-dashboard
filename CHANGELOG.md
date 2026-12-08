@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.96
+
+- Fixed: with a large list (1,000 permits or more), the Contact panel was cut off at the bottom of its permit's card, hiding the lower contacts and the email templates. It now shows in full, above the cards below it.
+
 ## 5.95
 
 - New view **No-review issuance (trial)** under Building Code Review: permits at Permit Issuance whose Plan Review and Zoning Review tasks are all "Not Required". It uses the same Ready to issue rule, reasons and evidence as Issuance, and these permits stay in Issuance too, so nothing disappears from anyone's list. Full details says "No plan review needed" for them.

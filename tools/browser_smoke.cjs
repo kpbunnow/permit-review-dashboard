@@ -893,6 +893,29 @@ async function main() {
       assert.match(await p.locator('#metricsScope').innerText(), /filters do not change/);
     });
 
+    await scenario("large reports: an open contact panel is not clipped by its card and sits above the next card", async p => {
+      await p.goto(origin); await count(p, 4);
+      // The large-report rendering (content-visibility) clipped the panel at
+      // the card's bottom edge (5.96, staff screenshot). Force it on the small fixture.
+      await p.evaluate(() => document.getElementById('list').classList.add('large-report'));
+      const rec = p.locator('.rec[data-record-id="TEST-2026-0001"]');
+      await rec.locator('.cbtn').click();
+      const panel = rec.locator('.cpanel');
+      await panel.waitFor();
+      const box = await panel.boundingBox(), card = await rec.boundingBox();
+      assert.ok(box.y + box.height > card.y + card.height, 'the panel extends past its card');
+      // The panel's own bottom edge is what is painted there: not clipped, not covered.
+      // Scroll it into view first: elementFromPoint returns null off-screen
+      // (CI's window is shorter than a desktop one).
+      const hit = await panel.evaluate(el => {
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+        return !!(at && at.closest('.cpanel'));
+      });
+      assert.equal(hit, true);
+      await p.keyboard.press('Escape');
+    });
+
     await scenario("contact and metrics panels support keyboard exit and restore focus", async p => {
       await p.goto(origin); await count(p, 4);
       const trigger = p.locator('.rec[data-record-id="TEST-2026-0001"] .cbtn');

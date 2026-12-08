@@ -1314,6 +1314,15 @@
 /* Keep all records searchable/countable while allowing the browser to defer
    layout/paint of distant rows in large reports. Print expands every row. */
 @media screen { #list.large-report > .rec { content-visibility:auto; contain-intrinsic-size:auto 150px; } }
+/* content-visibility:auto also clips painting to the row's box, which cut the
+   contact panel off at the bottom of its card in large reports (5.96, staff
+   screenshot). A row someone is using (hovered, focused, or with its contact
+   panel open) renders normally and sits above the rows after it. */
+@media screen {
+  #list.large-report > .rec:hover, #list.large-report > .rec:focus-within,
+  #list.large-report > .rec:has(.cbtn[aria-expanded="true"]) { content-visibility:visible; }
+  #list > .rec:has(.cbtn[aria-expanded="true"]) { position:relative; z-index:6; }
+}
 </style>
 </head>
 <body>
