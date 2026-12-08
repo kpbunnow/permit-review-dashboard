@@ -1015,6 +1015,14 @@
   }
 
   .m-empty { font-size:13px; color:var(--muted); margin:0; }
+  /* Review history (91-history.js): loaded only when Metrics opens. */
+  .m-history { margin-top:6px; }
+  .m-sub { font-size:12px; color:var(--muted); margin:0 0 8px; }
+  .m-note { display:block; font-size:11px; color:var(--faint); margin-top:2px; }
+  .m-defs { font-size:12px; color:var(--body); margin-top:10px; }
+  .m-defs summary { cursor:pointer; color:var(--accent); font-weight:600; }
+  .m-defs ul { margin:6px 0 0; padding-left:18px; }
+  .m-defs li { margin:2px 0; }
   /* Permit details window (75-drawer.js): a large window over the dimmed,
      inert dashboard, using nearly the whole screen. Reviews sit side by side
      with contacts on the right; under 900px everything stacks and the

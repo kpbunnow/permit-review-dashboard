@@ -58,6 +58,8 @@ async function main() {
       await page.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:tasksXml}));
       // The issuance queue (5.72) is unavailable unless a scenario provides it.
       await page.route("**/db/issuance.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
+      // Review history (5.75) too; it is only asked for when Metrics opens.
+      await page.route("**/db/history.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       try {
         await run(page);
         assert.deepEqual(errors, []);
@@ -107,6 +109,44 @@ async function main() {
       assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
+    });
+
+    await scenario("Review history loads only when Metrics opens, once, with definitions and attribution", async p=>{
+      let hits=0;
+      const day=n=>{const d=new Date(Date.now()-n*86400000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T00:00:00';};
+      const row=(id,seq,status,n,by)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="3" Task="Plan Review" Status="'+status+'" StatusDate="'+day(n)+'" Seq="'+seq+'" ActionBy="'+(by||'')+'" />';
+      const body='<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory" DashboardSource="database"><History><Details_Collection>'+
+        row('HIS-1',1,'Assigned for Review',30)+row('HIS-1',2,'Additional Info Required',28,'Pat Reviewer')+
+        row('HIS-1',3,'Revision Received',20)+row('HIS-1',4,'Approved',15,'Sam Checker')+
+        row('HIS-2',1,'Assigned for Review',10)+'</Details_Collection></History></Report>';
+      await p.route('**/db/history.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',body});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits,0);
+      await p.locator('#metricsBtn').click();
+      await p.waitForSelector('#mHistory .m-defs');
+      const text=await p.locator('#mHistory').innerText();
+      assert.match(text,/review history/i);assert.match(text,/live data/);assert.match(text,/Plan Review tasks/);
+      assert.match(text,/median applicant wait/i);assert.match(text,/1 not decided yet/);
+      assert.match(text,/Sam Checker/);assert.match(text,/Pat Reviewer/);
+      await p.locator('#metricsBtn').click();await p.locator('#metricsBtn').click();
+      await p.waitForSelector('#mHistory .m-defs');
+      assert.equal(hits,1);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      await p.waitForFunction(()=>/Building Code and Zoning reviews only/.test(document.getElementById('mHistory').innerText));
+      assert.equal(hits,1);
+    });
+
+    await scenario("Review history failure is shown in the panel with a retry, and the rest of Metrics works", async p=>{
+      let fail=true;
+      await p.route('**/db/history.xml',r=>fail?r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}):
+        r.fulfill({contentType:'application/xml',body:'<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><History><Details_Collection></Details_Collection></History></Report>'}));
+      await p.goto(origin);await count(p,4);
+      await p.locator('#metricsBtn').click();
+      await p.waitForSelector('#historyRetry');
+      assert.match(await p.locator('#mHistory').innerText(),/could not be loaded: HTTP 502/);
+      assert.match(await p.locator('#metricsPanel').innerText(),/needs review/i);
+      fail=false;await p.locator('#historyRetry').click();
+      await p.waitForFunction(()=>/No .* history in this period/.test(document.getElementById('mHistory').innerText));
     });
 
     await scenario("Other reviews (trial): task type, department and staff match the same open task", async p=>{
@@ -538,7 +578,7 @@ async function main() {
 
     await scenario("render failure restores the previous successful view", async p => {
       let delay=false,release;const gate=new Promise(resolve=>{release=resolve;});
-      for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml','db/issuance.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
+      for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml','db/issuance.xml','db/history.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled && localStorage.getItem('permit-dash-history-v1'));
       delay=true;

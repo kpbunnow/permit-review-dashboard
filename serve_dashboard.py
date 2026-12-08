@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.74"
+VERSION = "5.75"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -202,6 +202,12 @@ TASKS_SQL = report_scripts.TASKS_SQL
 ISSUANCE_SQL_TIMEOUT = 60
 ISSUANCE_SQL = report_scripts.ISSUANCE_SQL
 
+# Review history for the Metrics panel (report_scripts.HISTORY_SQL, roadmap
+# D1): fetched only when someone opens Metrics. Up to 180 days of statuses,
+# so it may take longer than the queues.
+HISTORY_SQL_TIMEOUT = 90
+HISTORY_SQL = report_scripts.HISTORY_SQL
+
 # Each source setting: its module variable, settings.ini key and environment
 # variable. launch_app.py applies the settings.ini keys.
 SOURCE_SETTINGS = {
@@ -317,6 +323,8 @@ DATABASE_VIEWS = {
               "required": ("RecordID", "ProcessId", "StepId", "Task")},
     "issuance": {"report": "issuance", "freshness": "live", "need_rows": False,
                  "required": ("RecordID", "Task", "FeeNew", "Holds", "OtherOpenCount")},
+    "history": {"report": "history", "freshness": "live", "need_rows": False,
+                "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq")},
 }
 DATABASE_VIEW_PREFIX = "/db/"
 DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}
@@ -611,6 +619,17 @@ _SQL_REPORTS = {
                 "use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "history": {
+        "sql": "HISTORY_SQL", "timeout": "HISTORY_SQL_TIMEOUT",
+        "ns": "DashboardReviewHistory", "name": "DashboardReviewHistory", "tablix": "History",
+        "prefix": "", "omit_null": True,
+        "label": "review history", "query_name": "HISTORY_SQL",
+        "where": "live Accela data for the review history",
+        "why": ("The review history behind the Metrics panel's turnaround figures is read only "
+                "from live Accela data, through the reporting database's link to it, which your "
+                "own account must be allowed to use. Ask the database administrator for that "
+                "access. The rest of the dashboard keeps working without it."),
+    },
     "issuance": {
         "sql": "ISSUANCE_SQL", "timeout": "ISSUANCE_SQL_TIMEOUT",
         "ns": "DashboardPermitIssuance", "name": "DashboardPermitIssuance", "tablix": "Issuance",
@@ -781,6 +800,7 @@ _DB_PROBE_LABELS = {
     "db_tasks_live": "live Accela data for the workflow task list",
     "db_issuance_live": "live Accela data for the issuance queue",
     "db_issuance_fees_new": "the issuance queue's fee status",
+    "db_history_live": "live Accela data for the review history",
 }
 
 
@@ -795,7 +815,8 @@ def _db_probe_failure(name, code):
     if code == "!403":
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
-        if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new"):
+        if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
+                    "db_history_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -830,7 +851,8 @@ def _db_probe_success(name, value):
                "db_historic_live": "%d active review tasks",
                "db_tasks_live": "%d active tasks",
                "db_issuance_live": "%d permits at Permit Issuance",
-               "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them"}[name] % value
+               "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
+               "db_history_live": "%d review statuses in the last 180 days"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
 

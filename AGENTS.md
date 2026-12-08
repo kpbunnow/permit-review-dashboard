@@ -188,6 +188,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
+| Review history in Metrics (trial) | `91-history.js` — `parseHistoryXml`, `historyMetrics` (pure), `historyHtml` (pure), `historyEnsure`; `HISTORY_SQL`, `CONFIG.HISTORY` |
 | Issuance view (trial) and its live queue | `59-issuance.js` — `parseIssuanceXml`, `mergeIssuanceRows`, `issuanceReasons`, `issuanceCategory`; `ISSUANCE_SQL` |
 | Live workflow-task list (current assignment) | `58-tasks.js` — `parseTasksXml`, `mergeTaskRows`, `taskAssignment`; `TASKS_SQL` |
 | Site Plan Review and its (Land Use) report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |

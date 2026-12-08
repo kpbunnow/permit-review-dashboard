@@ -46,6 +46,11 @@ var CONFIG = {
   // The live issuance queue (DATABASE_VIEWS "issuance", 5.72; roadmap C1).
   ISSUANCE_PROXY_URL: "/db/issuance.xml",
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
+  // Review history for the Metrics panel (DATABASE_VIEWS "history", 5.75;
+  // roadmap D1). Read only when Metrics opens. The server allows the query
+  // 90 s plus 30 s for PowerShell, and its wait 5 s more.
+  HISTORY_PROXY_URL: "/db/history.xml",
+  HISTORY_REPORT_TIMEOUT_MS: 140000,
 
   // The Land Use report (Land Use Active Workflow Tasks): one row per active
   // workflow task on a land use record. It feeds the Land Use Review section.
@@ -71,6 +76,29 @@ var CONFIG = {
   // The issuance queue (59-issuance.js; report_scripts.ISSUANCE_SQL).
   ISSUANCE: {
     NAMESPACE: "DashboardPermitIssuance"
+  },
+  // Review history (91-history.js; report_scripts.HISTORY_SQL). The
+  // definitions were proposed in December 2026 and are a trial until staff
+  // confirm them against Accela:
+  //   DECISIONS: a status change to one of these is a decision, attributed
+  //   to the person who made it. "info" opens an applicant wait.
+  //   RESUBMISSIONS: the statuses that end an applicant wait (the next new
+  //   submission after Additional Info Required).
+  //   WINDOW_DAYS must equal the query's 180 days (a test checks).
+  //   CACHE_MINUTES: how long a fetched history is reused before Metrics
+  //   asks the server again.
+  HISTORY: {
+    NAMESPACE: "DashboardReviewHistory",
+    WINDOW_DAYS: 180,
+    CACHE_MINUTES: 10,
+    DECISIONS: {
+      "approved": "approve",
+      "approved with conditions": "approve",
+      "denied": "deny",
+      "additional info required": "info",
+      "additional info requested": "info"
+    },
+    RESUBMISSIONS: ["revision received", "revisions received", "resubmittal received"]
   },
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",

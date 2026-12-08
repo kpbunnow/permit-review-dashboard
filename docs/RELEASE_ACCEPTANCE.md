@@ -194,11 +194,11 @@ numbers, owners and statuses, not only counts.
    [DESKTOP_APP](DESKTOP_APP.md)). Expect a number for every probe:
    `db_active_workflow`, `db_copy_age_hours`, `db_site_plan`,
    `db_site_plan_repeats` (information), `db_historic_live`, `db_tasks_live`,
-   `db_issuance_live`, `db_issuance_fees_new`. A `!403` means the account
+   `db_issuance_live`, `db_issuance_fees_new`, `db_history_live`. A `!403` means the account
    needs access; note which. **(2nd account)**
 2. **Every query, not only probes.** With the dashboard running, open each
    in the browser and confirm rows come back: `/ssrs.xml`, `/historic.xml`,
-   `/landuse.xml`, `/db/tasks.xml`, `/db/issuance.xml`. **(2nd account)**
+   `/landuse.xml`, `/db/tasks.xml`, `/db/issuance.xml`, `/db/history.xml`. **(2nd account)**
 3. **Current assignment (A3).** Pick three Building and two Zoning permits,
    one recently reassigned. The row's "Assigned to" must match Accela's
    current assignee; Full details' "Last action by" the last person who
@@ -224,7 +224,13 @@ numbers, owners and statuses, not only counts.
    for live sources. Copy the support details' "Timing" lines at a quiet and
    a busy time; the server figure for each source is the one the 5 s SQL
    budget applies to. Record them in [PERFORMANCE](PERFORMANCE.md).
-10. **Several working days.** Repeat 3, 6 and 7 on two more days, including a
+10. **Review history (D1, trial).** For three Building permits with a known
+    history (one with two Additional Info Required cycles, one reopened after
+    approval), compare Accela's workflow history with the panel's numbers by
+    hand. If a resubmission is missing, add its status name to
+    `CONFIG.HISTORY.RESUBMISSIONS`. Confirm the definitions with staff before
+    the numbers are used.
+11. **Several working days.** Repeat 3, 6 and 7 on two more days, including a
     busy period, and record any discrepancy and its explanation.
 
 The DBA/IT items in roadmap A6 (least-privilege access, linked-server identity

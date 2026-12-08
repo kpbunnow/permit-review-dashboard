@@ -10,8 +10,9 @@
 // the category chips, reviewer filters and search, so a supervisor who has
 // filtered the list still sees the whole picture.
 //
-// Deliberately NOT shown: mean/median age. Without history there is nothing
-// to compare against, so it can't say whether things are improving.
+// Deliberately NOT shown: mean/median age of the current list. Durations
+// come from the review history instead (91-history.js, roadmap D1), which
+// loads only when this panel opens.
 
 // Which bucket a category belongs to: "ours", "applicant", "pickup",
 // "done", or "other".
@@ -174,7 +175,9 @@ function renderMetrics(activeTrack){
   var panel = document.getElementById("metricsPanel");
   if (!panel || panel.classList.contains("hidden")) return;
 
-  panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack);
+  panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack) +
+    '<section id="mHistory" class="m-history" aria-live="polite"></section>';
+  historyEnsure(activeTrack);
 }
 
 // Show the permits behind one number in the reviewer table. Clicking the

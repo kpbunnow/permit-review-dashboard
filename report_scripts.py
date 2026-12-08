@@ -10,6 +10,7 @@ against the report server or the database takes a new release.
   HISTORIC_SQL       the Historic view's live query (HISTORIC_SOURCE)
   TASKS_SQL          the live workflow-task list (/db/tasks.xml)
   ISSUANCE_SQL       the live permit-issuance queue (/db/issuance.xml)
+  HISTORY_SQL        review history for the Metrics panel (/db/history.xml)
   PS_FETCH_SCRIPT    PowerShell that fetches a report as the signed-in user
   PS_SQL_SCRIPT      PowerShell that runs a report's query and writes report XML
   DB_PROBES          read-only checks for --diagnose --database (one number each)
@@ -600,6 +601,58 @@ DROP TABLE #iss;
 EXEC (@q) AT ERDBPROD;
 """
 
+
+# Review history for the Metrics panel (roadmap D1, 5.75): every recorded
+# status of the Plan Review and Zoning Review tasks on Building and Zoning
+# permits that had any such status in the last 180 days (the page's
+# CONFIG.HISTORY.WINDOW_DAYS; a test keeps them equal), read live from
+# Accela's workflow history through ERDBPROD. Earlier statuses of those same
+# tasks are included, so a cycle that began before the window still has its
+# start. One row per recorded status: dates, the status and who recorded it.
+# No comments or contacts. Seq orders a task's statuses (same-day statuses
+# by the time Accela recorded them). The page turns these into the agreed
+# measures (decisions, time to first decision, applicant waiting, re-review,
+# reopened reviews) with the city business-day calendar.
+# Read-only: the temporary #hp table is the only thing it creates.
+HISTORY_SQL = r"""
+DECLARE @q nvarchar(max) = N'
+SET NOCOUNT ON;
+
+SELECT DISTINCT H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3
+INTO #hp
+FROM dbo.GPROCESS_HISTORY AS H
+JOIN dbo.B1PERMIT AS A
+  ON A.SERV_PROV_CODE = H.SERV_PROV_CODE AND A.B1_PER_ID1 = H.B1_PER_ID1
+ AND A.B1_PER_ID2 = H.B1_PER_ID2 AND A.B1_PER_ID3 = H.B1_PER_ID3
+WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
+  AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
+  AND H.G6_STAT_DD >= DATEADD(day, -180, CAST(GETDATE() AS date));
+
+CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+SELECT A.B1_ALT_ID AS RecordID,
+       CONVERT(varchar(20), H.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), H.SD_STP_NUM) AS StepId,
+       H.SD_PRO_DES AS Task, H.SD_APP_DES AS Status, H.G6_STAT_DD AS StatusDate,
+       CONVERT(varchar(20), ROW_NUMBER() OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
+           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.G6_STAT_DD, H.REC_DATE)) AS Seq,
+       NULLIF(LTRIM(RTRIM(ISNULL(H.GA_FNAME,'''') + '' '' + ISNULL(H.GA_LNAME,''''))),'''') AS ActionBy
+FROM #hp AS p
+JOIN dbo.GPROCESS_HISTORY AS H
+  ON H.SERV_PROV_CODE = p.SERV_PROV_CODE AND H.B1_PER_ID1 = p.B1_PER_ID1
+ AND H.B1_PER_ID2 = p.B1_PER_ID2 AND H.B1_PER_ID3 = p.B1_PER_ID3
+JOIN dbo.B1PERMIT AS A
+  ON A.SERV_PROV_CODE = p.SERV_PROV_CODE AND A.B1_PER_ID1 = p.B1_PER_ID1
+ AND A.B1_PER_ID2 = p.B1_PER_ID2 AND A.B1_PER_ID3 = p.B1_PER_ID3
+WHERE H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
+  AND H.G6_STAT_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
+ORDER BY A.B1_ALT_ID, H.RELATION_SEQ_ID, H.SD_STP_NUM, H.G6_STAT_DD, H.REC_DATE;
+
+DROP TABLE #hp;
+';
+EXEC (@q) AT ERDBPROD;
+"""
+
 # PowerShell does the actual HTTP request. It authenticates as the account this
 # process runs under, then writes either "OK:<base64-bytes>" or
 # "ERR:<code>:<message>" to stdout. Base64 avoids binary-vs-text corruption.
@@ -840,6 +893,16 @@ DB_PROBES = (
      "A.B1_PER_ID3 = F.B1_PER_ID3 AND A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
      "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') AND "
      "B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES = ''Permit Issuance'')') AT ERDBPROD"),
+    # Roadmap D1 (5.75): the review-history statuses HISTORY_SQL starts from
+    # (Plan / Zoning Review statuses recorded in the last 180 days).
+    ("db_history_live",
+     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.GPROCESS_HISTORY AS H JOIN dbo.B1PERMIT AS A "
+     "ON A.SERV_PROV_CODE = H.SERV_PROV_CODE AND A.B1_PER_ID1 = H.B1_PER_ID1 "
+     "AND A.B1_PER_ID2 = H.B1_PER_ID2 AND A.B1_PER_ID3 = H.B1_PER_ID3 "
+     "WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
+     "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') "
+     "AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'') "
+     "AND H.G6_STAT_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))') AT ERDBPROD"),
 )
 
 

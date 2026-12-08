@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.75
+
+- Roadmap D1, trial: the Metrics panel for Building Code and Zoning now has a **Review history** section, read live from Accela's workflow history (`/db/history.xml`, `HISTORY_SQL`) only when Metrics is opened, and reused for 10 minutes. For the last 180 days it shows, in city business days: the median time from a review task's first status to its first decision, the median applicant wait (Additional Info Required to the next resubmission) with how many are still waiting, the median re-review time (resubmission to the next decision), the number of resubmission cycles, reviews reopened after Approved or Denied, and each person's decisions (by who made them, not who holds the task today).
+- The definitions are the ones proposed in December 2026 and are printed in the panel ("How these are counted"); they stay a trial until staff confirm them. A decision is a change to Approved, Approved with Conditions, Additional Info Required or Denied (the same status saved twice in a row counts once); a task whose first status is already a decision is left out of time to first decision; anything still open is counted as open, never as a duration.
+- If the history cannot be read, the panel says so with a Try again button; the rest of Metrics is unaffected. Other views say history covers Building Code and Zoning reviews only. `--diagnose --database` adds `db_history_live` (review statuses in the last 180 days).
+
 ## 5.74
 
 - Roadmap D2: the dashboard measures where a load spends its time, without recording any report contents. The server times each real fetch (query or report, PowerShell and serialization) and sends it as `X-Dashboard-Fetch-Ms` (and logs "Fetched N bytes in M ms"); the page records, per report, the wait, parse time, size and row count, plus the last render time and the 95th-percentile filter time. All of it appears as "Timing" lines in the support details, safe to copy into a support request.
