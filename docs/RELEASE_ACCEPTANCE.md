@@ -235,3 +235,34 @@ numbers, owners and statuses, not only counts.
 
 The DBA/IT items in roadmap A6 (least-privilege access, linked-server identity
 mapping, source schedules, SQL transport encryption) are separate sign-offs.
+
+## v5.75 follow-up acceptance (R1–R10)
+
+Added after the review dated 2026-12-07 America/Chicago (2026-12-08 UTC).
+These are **pending checks**, not completed results. See
+[CODE_REVIEW_V5_75](CODE_REVIEW_V5_75.md) and [ROADMAP](ROADMAP.md).
+Run regressions with synthetic data first; perform real workflow comparisons
+on city PCs only after the related code corrections are available.
+
+| Check | Expected result / evidence |
+|---|---|
+| R1: issuance data expires or refresh fails | List/cards/details/workload all qualify readiness; an old/failed/unknown-source copy never retains an unconditional Ready to issue claim. Valid refresh restores the correct category. |
+| R2: only task data succeeds | Other reviews renders its own records; failed views retain scoped recovery; counts disclose missing sources. |
+| R3: approved unfinished and unknown flags | Actual open/unknown/completed classifications agree in list, staff/type/department filters, My work and team counts. |
+| R4: no active Historic task, inactive unfinished companion | Approved issuance context remains visible; inactive unfinished context is excluded from current workload. |
+| R5: history parse error and failed refresh with old data | No stuck loading or uncaught rejection; stale notice and retry remain available; recovery succeeds without restarting. |
+| R6: history transitions/scope | Approval without a resubmission event and withdrawal do not remain open waits; reopenings, future events, old companion tasks and tied events follow agreed definitions. |
+| R7: one/two/one same-name Site Plan tasks | The unchanged instance keeps its observation association without false departure/new-task events. |
+| R8: invalid root and incomplete row keys | Rejected before success caching; correct empty and optional-NULL responses remain usable. |
+| R9: benchmark | Exactly 20 intended completed filter samples at each size; runtime/filter/search scopes and machine details reported. |
+| R10: same-day assignments | Full timestamp ordering selects the intended instance regardless of source row order; concurrent ownership policy is explicit. |
+
+Before promoting trials, record staff decisions about required reviews and
+exemptions, NEW/missing fee statuses, hold severities, next-owner requirements,
+the history start point and resubmission/terminal statuses. Confirm stable
+staff/workflow/event identifiers and source watermark meanings with the DBA.
+Use the acceptance-record template; retain sanitized evidence and the relevant
+PR/release reference. The maintainer confirmed that real-workstation acceptance
+still needs to be completed. Use the itemized
+[staff acceptance checklist](STAFF_ACCEPTANCE_V5_75.md), SA01–SA16, for roles,
+numbered steps, expected results and a copyable Pass/Fail/Blocked record.

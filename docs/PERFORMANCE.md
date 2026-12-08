@@ -69,3 +69,46 @@ that applies to 1,000. Incremental rendering or pagination is **not** added
 until a real queue approaches that size, because both must keep full-dataset
 search and counts, printing and keyboard focus (roadmap D2). Re-run the
 benchmark when a view is added that could list far more records.
+
+## v5.75 review correction: filter sampling
+
+Reviewed 2026-12-07 America/Chicago (2026-12-08 UTC), commit `646dc90`.
+[Review R9](CODE_REVIEW_V5_75.md#r9--benchmark-p95-sampling-is-not-synchronized-to-filtering)
+found that the committed benchmark fills the search field 20 times without
+waiting for the 120 ms debounce. A Chromium reproduction produced **one**
+completed filter pass, so its last-20 array can include earlier startup/view
+passes. The original table above is retained as historical output; its filter
+p95 column does **not** validate the claimed 20-search workload. The rendering
+measurements were not invalidated by this debounce finding.
+
+An audit-only driver cleared the sample and waited for each pass to complete,
+then asserted 20 completed samples. Application code and the committed
+benchmark were unchanged. All requests were synthetic/intercepted, full
+record/readiness coverage was checked, and there were no page errors.
+
+Reference machine: 3 logical CPUs, AMD EPYC 9V74, 10 GB reported memory,
+Linux, Node 24.22.1, installed headless Chromium, viewport 1536 x 864.
+This differs from the first measurement machine; do not infer a version-to-
+version speedup from these numbers.
+
+| Records | Completed filter samples | Last full render (ms) | Synchronous filter p95 (ms) | Scripted search elapsed (ms) | DOM nodes |
+|---:|---:|---:|---:|---:|---:|
+| 1,000 | 20 | 326 | 11 | 223 | 43,155 |
+| 5,000 | 20 | 1,172 | 51 | 497 | 213,809 |
+| 10,000 | 20 | 2,712 | 116 | 887 | 427,155 |
+
+The 1,000-record synchronous render/filter values are within the proposed
+2,000/200 ms budgets on this machine. Filter function time excludes debounce
+and later browser painting; scripted search elapsed includes debounce,
+automation and user-visible work. The existing 1,000-record budget is not a
+5,000/10,000-record guarantee. Rendering still grows materially at scale.
+
+**R9 remains open:** correct the committed driver, report the completed sample
+count and regenerate its standard baseline. Also retain these D2/A6 gaps:
+- server timing combines SQL/report work, process startup and serialization;
+  it is not an isolated SQL execution measurement;
+- browser payload KB currently uses JavaScript string length, not UTF-8 bytes;
+- full initial-section load and later all-section readiness are separate
+  measurements under lazy loading;
+- busy-time source timings and acceptable performance on an agreed city PC
+  remain unrecorded. These synthetic results establish no production timings.
