@@ -69,6 +69,15 @@ var REVIEW_TRACKS = {
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t){ return issuanceCategory(t); },
+         ageDefault: { warn: null, alert: null } },
+  // Every other active review task on Building / Zoning permits, from the
+  // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review
+  // not covered above, grouped by task type and assigned department. No time
+  // limits agreed, so ages are never flagged.
+  oth: { name: "Other review", otherName: "", others: [], present: "has_oth",
+         reviewerLabel: "Assigned to", emptyStatus: "Not started",
+         taskList: function(p){ return p.oth_tasks || []; },
+         categorize: function(t){ return otherReviewCategory(t); },
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -99,6 +108,9 @@ var SECTIONS = [
 //   hideCategories  status cards that never apply to this view
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
+//   taskTypeFilter  shows the task-type choice (a task-list track: Site
+//              Plan, Other reviews); staff and type filters then match the
+//              same open task
 //   categoryNames  per-view card names for shared categories (Issuance
 //              calls Needs Review "Needs verification")
 var REVIEW_TYPES = [
@@ -138,8 +150,14 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() },
+  // Trial (roadmap C2/C3) until staff check the task names and owners. Never
+  // rename the id "other": saved filters store it.
+  { id: "other", label: "Other reviews (trial)", track: "oth", report: "tasks", section: "bcr",
+    requires: ["hasoth"], excludes: [], taskTypeFilter: true,
+    approvedLabel: "Review done", hideCategories: [CAT_READY, CAT_REV_DONE],
+    groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
-    requires: ["haslu"], excludes: [],
+    requires: ["haslu"], excludes: [], taskTypeFilter: true,
     approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",

@@ -193,7 +193,7 @@ function buildReviewerOptions(){
   document.getElementById("reviewerList").innerHTML = parts.join("");
   // Reviewer change handling is delegated (wired once in init()).
   buildGroupOptions();
-  buildLandTaskOptions();
+  buildLandTaskOptions(reviewType());
   if (_appliedView) syncSectionPills(_appliedView);
 }
 
@@ -227,7 +227,7 @@ function buildGroupOptions(){
 // Show the pills and names that belong to the selected view's section.
 function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  document.getElementById("reviewerListLabel").textContent = rt === "lu" ? "Assigned staff (open tasks)" : "Reviewer";
+  document.getElementById("reviewerListLabel").textContent = reviewTypeDef(rt).taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
   var inSection = function(el){
     var s = el.getAttribute("data-sections") || "";
     return !s || s.split(" ").indexOf(section) >= 0;
