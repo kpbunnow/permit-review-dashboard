@@ -905,8 +905,13 @@ async function main() {
       const box = await panel.boundingBox(), card = await rec.boundingBox();
       assert.ok(box.y + box.height > card.y + card.height, 'the panel extends past its card');
       // The panel's own bottom edge is what is painted there: not clipped, not covered.
-      const hit = await p.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return !!(el && el.closest('.cpanel')); },
-        [box.x + box.width / 2, box.y + box.height - 4]);
+      // Scroll it into view first: elementFromPoint returns null off-screen
+      // (CI's window is shorter than a desktop one).
+      const hit = await panel.evaluate(el => {
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+        return !!(at && at.closest('.cpanel'));
+      });
       assert.equal(hit, true);
       await p.keyboard.press('Escape');
     });
