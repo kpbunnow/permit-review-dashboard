@@ -61,7 +61,15 @@ var REVIEW_TRACKS = {
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
         ageThresholds: [{ cat: CAT_REV_DONE, warn: null, alert: null }],
-        ageDefault: { warn: null, alert: null } }
+        ageDefault: { warn: null, alert: null } },
+  // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
+  // categorized from the reported balance, invoicing, holds and other open
+  // tasks. No time limits have been agreed, so ages are never flagged.
+  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss",
+         reviewerLabel: "Assigned to", emptyStatus: "Not started",
+         taskList: function(p){ return p.iss_tasks || []; },
+         categorize: function(t){ return issuanceCategory(t); },
+         ageDefault: { warn: null, alert: null } }
 };
 
 // The sections, in the order of the switch in the header. Each view below
@@ -91,6 +99,8 @@ var SECTIONS = [
 //   hideCategories  status cards that never apply to this view
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
+//   categoryNames  per-view card names for shared categories (Issuance
+//              calls Needs Review "Needs verification")
 var REVIEW_TYPES = [
   { id: "plan", label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
@@ -109,6 +119,25 @@ var REVIEW_TYPES = [
     approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
     report: "historic", section: "bcr" },
+  // A trial until staff check it against Accela (roadmap C1): the label
+  // says so. Never rename the id "issue": saved filters store it.
+  { id: "issue", label: "Issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+    requires: ["hasiss"], excludes: [],
+    approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "Needs verification";
+      n[CAT_ON_APPL] = "Balance due";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "At Permit Issuance, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
+      b[CAT_READY] = "Balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
+      b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [],
     approvedLabel: "Has completed tasks", templateScope: "lu",

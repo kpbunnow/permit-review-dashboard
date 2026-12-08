@@ -1575,6 +1575,9 @@ var CONFIG = {
   // The server allows the query 60 s plus 30 s for PowerShell, and its wait
   // 5 s more; the page waits a little longer than that.
   TASKS_REPORT_TIMEOUT_MS: 110000,
+  // The live issuance queue (DATABASE_VIEWS "issuance", 5.72; roadmap C1).
+  ISSUANCE_PROXY_URL: "/db/issuance.xml",
+  ISSUANCE_REPORT_TIMEOUT_MS: 110000,
 
   // The Land Use report (Land Use Active Workflow Tasks): one row per active
   // workflow task on a land use record. It feeds the Land Use Review section.
@@ -1597,6 +1600,10 @@ var CONFIG = {
   //   TRACK_TASKS: the Accela task names behind each fixed review task (by
   //   REVIEW_TRACKS task id), compared without case or spaces. Check them
   //   against Accela if "Last action by" shows where "Assigned to" should.
+  // The issuance queue (59-issuance.js; report_scripts.ISSUANCE_SQL).
+  ISSUANCE: {
+    NAMESPACE: "DashboardPermitIssuance"
+  },
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",
     TRACK_TASKS: {
@@ -2225,7 +2232,15 @@ var REVIEW_TRACKS = {
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
         ageThresholds: [{ cat: CAT_REV_DONE, warn: null, alert: null }],
-        ageDefault: { warn: null, alert: null } }
+        ageDefault: { warn: null, alert: null } },
+  // Permits at Permit Issuance (59-issuance.js, roadmap C1): one task each,
+  // categorized from the reported balance, invoicing, holds and other open
+  // tasks. No time limits have been agreed, so ages are never flagged.
+  iss: { name: "Issuance", otherName: "", others: [], present: "has_iss",
+         reviewerLabel: "Assigned to", emptyStatus: "Not started",
+         taskList: function(p){ return p.iss_tasks || []; },
+         categorize: function(t){ return issuanceCategory(t); },
+         ageDefault: { warn: null, alert: null } }
 };
 
 // The sections, in the order of the switch in the header. Each view below
@@ -2255,6 +2270,8 @@ var SECTIONS = [
 //   hideCategories  status cards that never apply to this view
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
+//   categoryNames  per-view card names for shared categories (Issuance
+//              calls Needs Review "Needs verification")
 var REVIEW_TYPES = [
   { id: "plan", label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
@@ -2273,6 +2290,25 @@ var REVIEW_TYPES = [
     approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
     report: "historic", section: "bcr" },
+  // A trial until staff check it against Accela (roadmap C1): the label
+  // says so. Never rename the id "issue": saved filters store it.
+  { id: "issue", label: "Issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+    requires: ["hasiss"], excludes: [],
+    approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "Needs verification";
+      n[CAT_ON_APPL] = "Balance due";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "At Permit Issuance, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
+      b[CAT_READY] = "Balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
+      b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [],
     approvedLabel: "Has completed tasks", templateScope: "lu",
@@ -4147,6 +4183,11 @@ var REPORT_SOURCES = {
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59-issuance.js): the Issuance view's own report. Before
+  // the task list, so that list can attach to the permits it adds.
+  issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
+    parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // usedBy: it is no view's own report; it tells the views who has each task.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
@@ -4658,6 +4699,146 @@ function taskAssignment(p, taskId, prefix){
   if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "" };
   return { known: true, name: live.assignedTo, actionBy: live.actionBy || lastActor,
            date: live.assignedDate, dept: live.assignedDept };
+}
+// ============================================================================
+// ISSUANCE — permits at Permit Issuance (database-only source, 5.72; roadmap C1)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "issuance" (report_scripts.ISSUANCE_SQL):
+// one row per permit whose ACTIVE workflow task is Permit Issuance, read live
+// from Accela, with the evidence a "ready to issue" claim needs.
+//
+// Staff rule (December 2026): a permit is ready to issue when the active task
+// is Permit Issuance and the fees are paid, but a $0 balance alone does not
+// prove that: fees assessed but not yet invoiced do not show in the balance.
+// So "Ready to issue" needs ALL of: a reported balance of exactly $0, no fee
+// item still marked NEW (assessed, not invoiced), no applied hold or lock, no
+// other open review task, and current data. Anything missing, unknown or
+// out of date makes it "Needs verification", with the reasons listed; a
+// positive balance and nothing else is "Balance due" (the applicant's move).
+// Accela stays the place to issue: the view never claims more than the
+// reported evidence shows.
+
+function parseIssuanceXml(text, sourceLabel){
+  try { return parseIssuanceXmlContent(text, sourceLabel || "The issuance queue"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseIssuanceXmlContent(text, where){
+  var doc = readXmlDocument(text, where);
+  var root = doc.documentElement;
+  if (!issuanceRootMatches(root)) {
+    throw new Error(where + " is not the dashboard's issuance queue.");
+  }
+  var details = doc.getElementsByTagNameNS(CONFIG.ISSUANCE.NAMESPACE, "Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = {}, attrs = details[i].attributes;
+    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    if (!row.RecordID || !row.Task) {
+      throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
+    }
+    rows.push(row);
+  }
+  rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+
+function issuanceRootMatches(root){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === CONFIG.ISSUANCE.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUANCE.NAMESPACE);
+}
+
+// A reported number, or null when the column is blank or not a number (not
+// reported is never read as zero).
+function issuanceNumber(v){
+  v = clean(v);
+  if (!v || !/^-?\d+(\.\d+)?$/.test(v)) return null;
+  return Number(v);
+}
+
+function issuanceMoney(n){
+  return "$" + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+// What the row proves, as reasons it is NOT ready (empty = ready on the
+// evidence). Each: {kind: "applicant" | "verify", text}.
+function issuanceReasons(e){
+  var out = [];
+  if (e.balance === null) out.push({kind: "verify", text: "Balance not reported"});
+  else if (e.balance > 0) out.push({kind: "applicant", text: "Balance due " + issuanceMoney(e.balance)});
+  else if (e.balance < 0) out.push({kind: "verify", text: "Credit balance " + issuanceMoney(e.balance) + "; check the fees"});
+  if (e.feeNew === null) out.push({kind: "verify", text: "Fee invoicing not reported"});
+  else if (e.feeNew > 0) out.push({kind: "verify", text: e.feeNew + (e.feeNew === 1 ? " fee" : " fees") +
+    " assessed but not invoiced" + (e.feeNewAmount ? " (" + issuanceMoney(e.feeNewAmount) + ")" : "")});
+  if (e.holds === null) out.push({kind: "verify", text: "Holds not reported"});
+  else if (e.holds > 0) out.push({kind: "verify", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
+  if (e.otherOpenCount === null) out.push({kind: "verify", text: "Other open tasks not reported"});
+  else if (e.otherOpenCount > 0) out.push({kind: "verify", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
+  return out;
+}
+
+function issuanceTaskFromRow(row){
+  var e = {
+    balance: issuanceNumber(row.Balance), totalFee: issuanceNumber(row.TotalFee), totalPaid: issuanceNumber(row.TotalPaid),
+    feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
+    holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen)
+  };
+  var rawDate = clean(row.StatusDate);
+  return {
+    id: "iss:" + clean(row.ProcessId) + "/" + clean(row.StepId), key: "Permit Issuance",
+    task: clean(row.Task), parent: "", label: clean(row.Task) || "Permit Issuance",
+    status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
+    active: true, activityKnown: true, complete: false, completionKnown: true,
+    reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
+    assignedDate: parseDate(clean(row.AssignedDate)),
+    actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",
+    evidence: e, reasons: issuanceReasons(e), comments: ""
+  };
+}
+
+// Rows -> permits. A permit only in this queue is added (it is listed by the
+// Issuance view alone). One Permit Issuance task per permit; a repeated row
+// of the same task instance collapses.
+function mergeIssuanceRows(permits, rows){
+  var skipped = 0, seen = {};
+  rows.forEach(function(row){
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid);
+    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    if (!seen[rid]) { seen[rid] = true; p.iss_tasks = []; }
+    p.has_iss = true;
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
+    takeFirst(p, "accela_id1", clean(row.AccelaID1));
+    takeFirst(p, "accela_id2", clean(row.AccelaID2));
+    takeFirst(p, "accela_id3", clean(row.AccelaID3));
+    var t = issuanceTaskFromRow(row);
+    if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
+    p.iss_tasks.push(t);
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
+// Out-of-date or downloaded evidence never supports an unconditional claim.
+function issuanceDataCurrent(){
+  var meta = (STATE.reports || {}).issuance;
+  return !!meta && freshnessState(meta, new Date()) === "current";
+}
+
+var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB_ISS_BALANCE = "Balance due";
+
+// One task -> [category, sub], and the sentence the row shows about it.
+function issuanceCategory(t){
+  var reasons = (t.reasons || []).slice();
+  if (!issuanceDataCurrent()) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
+  t.comments = reasons.length
+    ? reasons.map(function(r){ return r.text; }).join("; ") + "."
+    : "Balance $0.00, every fee invoiced, no holds and no other open tasks. Confirm in Accela before issuing.";
+  if (!reasons.length) return [CAT_READY, SUB_ISS_READY];
+  if (reasons.every(function(r){ return r.kind === "applicant"; })) return [CAT_ON_APPL, SUB_ISS_BALANCE];
+  return [CAT_NEEDS_REV, SUB_ISS_VERIFY];
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change
@@ -6949,6 +7130,8 @@ function updateLoadedMeta(rt){
 }
 
 function categoryLabel(cat, rt){
+  var names = reviewTypeDef(rt).categoryNames;
+  if (names && names[cat]) return names[cat];
   if (cat !== CAT_REV_DONE) return cat;
   // Each view names it (REVIEW_TYPES approvedLabel): Building's counterpart
   // is Zoning and vice versa; Sign lives on the zoning track; Historic is

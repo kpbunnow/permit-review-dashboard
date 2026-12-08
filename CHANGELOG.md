@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.72
+
+- Roadmap C1, trial: a new **Issuance (trial)** view in Building Code Review lists every permit whose active Accela task is Permit Issuance, read live (`/db/issuance.xml`, `ISSUANCE_SQL`). "Ready to issue" now needs all of: a reported balance of exactly $0, no fee still assessed but not invoiced (so a $0 balance with un-invoiced fees is not ready), no applied hold or lock, no other open review task, and current data. Otherwise the permit is under "Balance due" (only money owed) or "Needs verification", and the row says why ("2 fees assessed but not invoiced ($1,500.00)", "Balance not reported", "Still open: Fire Review", ...). Nothing unreported is read as zero, and a downloaded or out-of-date copy never says ready. Issue in Accela as always.
+- The fee rule relies on Accela marking un-invoiced fee items `NEW`; that is not yet confirmed. `--diagnose --database` adds `db_issuance_live` (permits at Permit Issuance) and `db_issuance_fees_new` (their fee items marked NEW) to compare with Accela.
+- Without access to the live data the view shows an "Issuance" badge saying it is unavailable; the other views are unaffected.
+
 ## 5.71
 
 - Roadmap B2: the dashboard fetches a report only when a section that uses it is open. Building Code Review no longer waits on, or queries, the Site Plan source at start-up, and Site Plan staff no longer load Building Code's three sources. Opening the other section, or My work (whose team and change counts combine every section), fetches what it needs; switching back and forth while a report is loading shares the one request; Refresh data refreshes every report already shown. The page opens with the saved view's reports. A report not asked for yet shows as "not loaded yet" in the support details, is not a failure, and My work says its counts are incomplete until everything has loaded. Consequence: the Site Plan "N ready" count on the section switch appears once Site Plan (or My work) has been opened in that window.

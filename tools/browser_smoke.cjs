@@ -56,6 +56,8 @@ async function main() {
       // too; the Land Use scenarios replace this route.
       await page.route("**/landuse.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not published"}));
       await page.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:tasksXml}));
+      // The issuance queue (5.72) is unavailable unless a scenario provides it.
+      await page.route("**/db/issuance.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       try {
         await run(page);
         assert.deepEqual(errors, []);
@@ -87,6 +89,24 @@ async function main() {
       await p.locator('#workCenterBtn').click();await fetched;assert.equal(landuse,1);
       // My work stays open across a reload, so the next start loads everything at once.
       await p.reload();await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(landuse,2);
+    });
+
+    await scenario("Issuance (trial): ready only on full evidence, reasons on every other row", async p=>{
+      const row=(id,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
+        row('ISS-2026-0001')+row('ISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
+        row('ISS-2026-0003','Balance="40.00"').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
+      assert.match(await p.locator('.src-badge[data-report=issuance]').innerText(),/Updated/);
+      const text=async id=>p.locator('.rec[data-record-id="'+id+'"]').innerText();
+      assert.match(await text('ISS-2026-0001'),/Confirm in Accela before issuing/);
+      assert.match(await text('ISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
+      assert.match(await text('ISS-2026-0003'),/Balance due \$40\.00/);
+      assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
     });
 
     await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
@@ -498,7 +518,7 @@ async function main() {
 
     await scenario("render failure restores the previous successful view", async p => {
       let delay=false,release;const gate=new Promise(resolve=>{release=resolve;});
-      for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
+      for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml','db/issuance.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled && localStorage.getItem('permit-dash-history-v1'));
       delay=true;
@@ -663,7 +683,7 @@ async function main() {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance (trial)"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);
@@ -1251,7 +1271,7 @@ async function main() {
       // Opens on Building Code Review, which shows only its own reports.
       assert.deepEqual(await p.locator('#sectionSwitch .section-opt span').allInnerTexts(), ["Building Code Review", "Site Plan Review"]);
       assert.equal(await p.locator('input[name=section][value=bcr]').isChecked(), true);
-      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["main", "historic", "tasks"]);
+      assert.deepEqual(await p.locator('.src-badge').evaluateAll(els => els.map(e => e.dataset.report)), ["main", "historic", "issuance", "tasks"]);
       assert.match(await p.locator('.src-badge[data-report=tasks]').innerText(), /Assignments/);
       await openFilters(p);
       assert.equal(await p.locator('#reviewerList .revpill:not(.hidden)', {hasText: 'Lee Planner'}).count(), 0);

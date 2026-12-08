@@ -145,6 +145,50 @@ class TasksQueryTests(unittest.TestCase):
         self.assertIn("B.SD_CHK_LV1 = ''Y''", self.SQL)
 
 
+class IssuanceQueryTests(unittest.TestCase):
+    """Roadmap C1: the live issuance queue (report_scripts.ISSUANCE_SQL)."""
+    SQL = report_scripts.ISSUANCE_SQL
+
+    def test_it_reads_live_data_and_only_creates_its_own_temporary_tables(self):
+        self.assertTrue(self.SQL.strip().endswith("EXEC (@q) AT ERDBPROD;"))
+        upper = self.SQL.upper()
+        for word in ("INSERT ", "UPDATE ", "DELETE ", "MERGE ", "ALTER ", "TRUNCATE ", "GRANT "):
+            self.assertNotIn(word, upper, word)
+        self.assertEqual(re.findall(r"\bINTO\s+(\S+)", self.SQL), ["#iss", "#fee", "#hold"])
+        self.assertEqual(sorted(re.findall(r"\bDROP TABLE\s+(#\w+)", self.SQL)), ["#fee", "#hold", "#iss"])
+        self.assertTrue(all(ord(c) < 128 for c in self.SQL))
+
+    def test_fee_and_condition_lines_are_aggregated_before_the_join(self):
+        final = self.SQL.split("SELECT A.B1_ALT_ID AS RecordID")[1]
+        # The final select joins the per-permit summaries, never the raw lines.
+        self.assertNotIn("F4FEEITEM", final)
+        self.assertNotIn("B6CONDIT", final)
+        fee = self.SQL.split("INTO #fee")[1].split("INTO #hold")[0]
+        self.assertIn("GROUP BY f.SERV_PROV_CODE, f.B1_PER_ID1, f.B1_PER_ID2, f.B1_PER_ID3", fee)
+        self.assertIn("GF_ITEM_STATUS_FLAG = ''NEW''", self.SQL)
+        self.assertIn("B.SD_PRO_DES = ''Permit Issuance''", self.SQL)
+
+    def test_it_returns_every_column_the_page_reads(self):
+        final = self.SQL.split("SELECT A.B1_ALT_ID AS RecordID")[1]
+        aliases = set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M)) | {"RecordID"}
+        for column in sd.DATABASE_VIEWS["issuance"]["required"]:
+            self.assertIn(column, aliases)
+        with open(os.path.join(ROOT, "src", "js", "59-issuance.js"), encoding="utf-8") as fh:
+            used = set(re.findall(r"\brow\.(\w+)", fh.read()))
+        self.assertTrue(used)
+        self.assertEqual(used - aliases, set())
+
+    def test_the_page_asks_for_a_registered_view_and_waits_longer(self):
+        with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            config = fh.read()
+        url = re.search(r'ISSUANCE_PROXY_URL:\s*"([^"]+)"', config).group(1)
+        self.assertEqual(sd.DATABASE_VIEW_PATHS.get(url), "issuance")
+        ns = re.search(r'ISSUANCE: \{\s*NAMESPACE:\s*"([^"]+)"', config).group(1)
+        self.assertEqual(ns, sd._SQL_REPORTS["issuance"]["ns"])
+        ms = int(re.search(r"ISSUANCE_REPORT_TIMEOUT_MS:\s*(\d+)", config).group(1))
+        self.assertGreater(ms, sd._database_view_caches["issuance"].wait_timeout * 1000)
+
+
 if __name__ == "__main__":
     unittest.main()
 

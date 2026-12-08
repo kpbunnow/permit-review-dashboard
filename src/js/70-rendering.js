@@ -97,6 +97,8 @@ function updateLoadedMeta(rt){
 }
 
 function categoryLabel(cat, rt){
+  var names = reviewTypeDef(rt).categoryNames;
+  if (names && names[cat]) return names[cat];
   if (cat !== CAT_REV_DONE) return cat;
   // Each view names it (REVIEW_TYPES approvedLabel): Building's counterpart
   // is Zoning and vice versa; Sign lives on the zoning track; Historic is
