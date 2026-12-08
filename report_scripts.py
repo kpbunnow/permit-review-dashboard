@@ -838,7 +838,14 @@ try {
                 # GetChars(null) reads length without materializing a huge
                 # SQL string. The normal history columns are much smaller.
                 if ($maxChars -gt 0 -and $reader.GetFieldType($i) -eq [string]) {
-                    $chars = $reader.GetChars($i, 0, $null, 0, 0)
+                    if ($env:REPORT_SQL_SELFTEST -eq "1") {
+                        # DataTableReader.GetChars expects char[], unlike
+                        # SqlDataReader's SQL string support. Self-test data
+                        # is already a small fixed in-memory table.
+                        $chars = $reader.GetString($i).Length
+                    } else {
+                        $chars = $reader.GetChars($i, 0, $null, 0, 0)
+                    }
                     if ($chars -gt $maxChars) { throw "DASHBOARD_PAYLOAD_LIMIT" }
                 }
                 $o = $reader.GetValue($i)
