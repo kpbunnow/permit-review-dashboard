@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.87
+
+- Foundation F7: the review history behind Metrics now has fixed limits, so a very busy period cannot make the query or the page grow without end: at most 15,000 review tasks (the most recently active) and 100 statuses per task. A limit is never applied silently. If more tasks exist, the panel says so and starts its figures on the first day it holds completely. A task with more than 100 statuses is left out of the figures and counted ("check it in Accela"). With today's volumes neither limit is expected to be reached; the numbers are to be confirmed with the DBA. The Metrics panel looks the same when no limit is reached.
+
 ## 5.86
 
 - Foundation F6: each view now says which records it can list, and a track can hold items that are not reviews. The lists show what the views pick, so a later record-oriented view (for example issued permits) would need only its own entries, not changes to loading, filters, counts or Full details. This is proven with a test-only view injected into a copy of the page in the browser tests; staff see no change and no new view.

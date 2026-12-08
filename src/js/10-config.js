@@ -94,6 +94,12 @@ var CONFIG = {
     NAMESPACE: "DashboardReviewHistory",
     WINDOW_DAYS: 180,
     CACHE_MINUTES: 10,
+    // The query's hard bounds (5.87, roadmap F7; report_scripts.HISTORY_SQL,
+    // a test keeps them equal): the most recently active task instances and
+    // the earliest statuses of each. Used for the panel's wording only; the
+    // rows themselves say when a bound was reached (Bounded / Truncated).
+    MAX_TASKS: 15000,
+    MAX_STATUSES: 100,
     DECISIONS: {
       "approved": "approve",
       "approved with conditions": "approve",

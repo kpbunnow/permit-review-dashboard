@@ -109,7 +109,7 @@ remaining development. External acceptance is tracked through A6/SA01–SA16.
 | F4 | P1 long-term / software verified for the current rule | v5.80 rules; #91 evaluation time; #92 explicit lifecycle/conflicts; v5.85 explicit `sourceContext` input with as-of and source coverage in each result | Staff agreement of the issuance rule (C1/SA09); future rules only on request |
 | F5 | P1 long-term / partial | R7 migration, owned deterministic subjects in #92; v5.84 field authority (source order) and provenance in every combine, order/replay/partial-refresh tests | Contract-version migrations with F3; provenance for decision facts beyond identity/address fields |
 | F6 | P1 long-term / software verified (test-only profile) | v5.80 registries; v5.86 view `selector`, record-kind tracks, `viewRecords`; test-only lifecycle profile through loading, filters, counts, drawer, focus and saved state (browser + `view-profile.test.js`) | Product record views only on a later request (E1/E2 gate) |
-| F7 | P1 long-term / partial | Lazy sources, on-demand history, corrected R9 sample | Define history payload bounds/completeness; preserve full-scope search/counts; D2 and A6 timings |
+| F7 | P1 long-term / partial | Lazy sources, on-demand history, corrected R9 sample; v5.87 history hard bounds (15,000 tasks, 100 statuses each), Bounded/Truncated completeness flags, narrowed complete period, stress fixture at the cap | Confirm caps against real volumes (DBA/A6); D2 and A6 timings; list/search remain full scope (not bounded) |
 | F8 | P1 long-term / evidence maintained | FOUNDATION_READINESS capability matrix and contributor recipe | Keep evidence aligned with F1–F7; readiness gate stays open until criteria are proved |
 | A1 | P0 preservation / software verified | #73 v5.65 serializer-wrapper/empty fallback regressions | Ordinary source loads/rollback: A6 |
 | A2 | P0 preservation / software verified | #74 blank-active Historic; #88 R4 inactive companion | Historic parity: SA05 |
@@ -122,7 +122,7 @@ remaining development. External acceptance is tracked through A6/SA01–SA16.
 | C1 | P1 / implemented trial | #80 issuance queue; #89/#91 consistent verdict | Required-review, NEW-fee, holds and owner policy: SA09; no operational promotion yet |
 | C2 | P1 / implemented trial | #81 Other reviews; #88 R2/R3 | Exact trade task/status/assignment coverage: SA08; shared with C3 |
 | C3 | P1 / implemented trial | #81 Other reviews; #88 R2/R3 | Agency department/task coverage and parallel owners: SA08; shared with C2 |
-| D1 | P1 / implemented trial | #83 metrics; #86 R5/R6; [#93](https://github.com/kpbunnow/permit-review-dashboard/pull/93) v5.83 | Agree definitions/start origin/event key; ten real histories: SA10; payload bounds: F7 |
+| D1 | P1 / implemented trial | #83 metrics; #86 R5/R6; [#93](https://github.com/kpbunnow/permit-review-dashboard/pull/93) v5.83 | Agree definitions/start origin/event key; ten real histories: SA10; payload bounds done in v5.87 (F7), caps to confirm |
 | D2 | P1 / partial | #82 timings; #90 R9 corrected benchmark | Busy-time city-PC timings, agreed machine and large-list cost plan: SA14/F7 |
 | E1 | Later / deferred | Inspection-shaped synthetic subjects only | Explicit future request, source/access/rules discovery and F gate |
 | E2 | Later / deferred | No enforcement feature enabled | Explicit future request, authorized audience/query boundary and F gate |
@@ -131,7 +131,7 @@ remaining development. External acceptance is tracked through A6/SA01–SA16.
 | R3 | P0 / software verified | #88 v5.78 open-task selectors and workload/filter tests | Staff completion/status mapping: SA08 |
 | R4 | P0 / software verified | #88 v5.78 inactive Historic context regressions | Real Historic comparison: SA05 |
 | R5 | P0 / software verified | #86 v5.76 parse failure, stale copy, refresh/retry browser tests | Real history access/recovery: SA02/SA10 |
-| R6 | P0 / partial | #86 transitions/window/task scope plus [#93](https://github.com/kpbunnow/permit-review-dashboard/pull/93) resubmission regressions | Server payload bound is F7; agreed definitions/event identity and real examples are D1/SA10 |
+| R6 | P0 / partial | #86 transitions/window/task scope plus [#93](https://github.com/kpbunnow/permit-review-dashboard/pull/93) resubmission regressions | Server payload bound done in v5.87 (F7); agreed definitions/event identity and real examples are D1/SA10 |
 | R7 | P0 / software verified | #87 v5.77 one/two/one identity and unambiguous migration tests | Real key semantics: SA07; missing keys stay unverified |
 | R8 | P0 / software verified | #87 v5.77; #92 v5.82 both root identity fields and child namespace checks | Preserve schema/NULL/empty/fallback invariants; versioned declarations: F3 |
 | R9 | P1 / software verified | #90 v5.80 exactly 20 completed passes; repeat run in December 8 review | Busy-time database performance remains D2/A6 |

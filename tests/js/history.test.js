@@ -242,3 +242,102 @@ test('R6: resubmission after approval measures re-review without inventing an in
   assert.equal(m.waits.length, 0);
   assert.equal(m.reReviewOpen, 0);
 });
+
+// ---------------------------------------------------------------------------
+// Roadmap F7 (5.87): the query's hard bounds and what the page does when one
+// is reached. Synthetic data only.
+const ymd = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+function flagged(rows, flags) { return rows.map(r => Object.assign({}, r, flags)); }
+
+test('F7: an unbounded payload keeps the full period and adds no notes', () => {
+  const D = domain();
+  const m = D.historyMetrics(ROWS, 'plan', TODAY);
+  assert.equal(m.bounded, false);
+  assert.equal(m.narrowed, false);
+  assert.equal(m.truncated, 0);
+  assert.doesNotMatch(D.historyHtml(m), /m-hist-bound/);
+});
+
+test('F7: a truncated instance is left out of every figure and counted', () => {
+  const D = domain();
+  const cut = flagged(seq('T-CUT', [['Assigned for Review', '2026-03-02'], ['Additional Info Required', '2026-03-03', 'Pat']]),
+    {Truncated: 'Y'});
+  const whole = seq('T-OK', [['Assigned for Review', '2026-03-02'], ['Approved', '2026-03-05', 'Pat']]);
+  const m = D.historyMetrics(cut.concat(whole), 'plan', TODAY);
+  assert.equal(m.truncated, 1);
+  assert.equal(m.instances, 1);
+  assert.equal(m.decisions, 1);              // the cut instance's decision is not counted
+  assert.equal(m.waitsOpen, 0);              // nor read as still waiting
+  assert.match(D.historyHtml(m), /1 task has more than 100 statuses and is left out/);
+});
+
+test('F7: a bounded payload narrows the period to the days it holds completely', () => {
+  const D = domain();
+  // The oldest kept instance last moved on 03-10: anything else the query
+  // cut moved on 03-10 or earlier, so 03-11 onward is complete.
+  const rows = flagged(seq('B-1', [['Assigned for Review', '2026-03-02'], ['Approved', '2026-03-10', 'Pat']])
+    .concat(seq('B-2', [['Assigned for Review', '2026-03-09'], ['Approved', '2026-03-12', 'Sam']]))
+    .concat(flagged(seq('B-3', [['Assigned for Review', '2026-01-02']]), {Truncated: 'Y'})), {Bounded: 'Y'});
+  const scope = D.historyScope(rows);
+  assert.equal(scope.bounded, true);
+  assert.equal(ymd(scope.completeFrom), '2026-3-11');   // the truncated B-3 does not set it
+  const m = D.historyMetrics(rows, 'plan', TODAY);
+  assert.equal(m.narrowed, true);
+  assert.equal(ymd(m.windowStart), '2026-3-11');
+  assert.equal(m.decisions, 1);              // only Sam's 03-12 decision is inside the complete days
+  assert.deepEqual(Object.keys(m.byPerson), ['Sam']);
+  const html = D.historyHtml(m);
+  assert.match(html, /More review history exists than the dashboard loads at once \(15000 tasks/);
+  assert.match(html, /The figures start on 03\/11\/2026/);
+});
+
+test('F7: a bound reached only before the window leaves the period whole', () => {
+  const D = domain();
+  const rows = flagged(seq('W-1', [['Assigned for Review', '2025-08-01'], ['Approved', '2025-09-01', 'Pat']])
+    .concat(seq('W-2', [['Assigned for Review', '2026-03-02'], ['Approved', '2026-03-04', 'Pat']])), {Bounded: 'Y'});
+  const m = D.historyMetrics(rows, 'plan', TODAY);
+  assert.equal(m.bounded, true);
+  assert.equal(m.narrowed, false);
+  assert.match(D.historyHtml(m), /The figures cover the whole period/);
+});
+
+test('F7 stress: the full bound (15000 tasks) parses and measures within budget', () => {
+  // Synthetic stress fixture at the query's cap: 15000 instances, 7500 per
+  // track, 6 statuses each (90000 rows), every 50th truncated, Bounded set.
+  const D = domain();
+  const statuses = ['Assigned for Review', 'Additional Info Required', 'Revision Received',
+    'Additional Info Required', 'Revision Received', 'Approved'];
+  const parts = ['<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHistory"><History><Details_Collection>'];
+  for (let i = 0; i < 15000; i++) {
+    const task = i % 2 ? 'Zoning Review' : 'Plan Review';
+    const base = new Date(2025, 9, 1 + (i % 170));
+    for (let k = 0; k < statuses.length; k++) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + k * 2);
+      const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      parts.push('<Details RecordID="BLD-' + i + '" ProcessId="1" StepId="3" Task="' + task + '" Status="' + statuses[k] +
+        '" StatusDate="' + iso + 'T00:00:00" Seq="' + (k + 1) + '" ActionBy="Reviewer ' + (i % 40) + '"' +
+        (i % 50 === 0 ? ' Truncated="Y"' : '') + ' Bounded="Y" />');
+    }
+  }
+  parts.push('</Details_Collection></History></Report>');
+  const xml = parts.join('');
+  const t0 = process.hrtime.bigint();
+  const rows = D.parseHistoryXml(xml);
+  const t1 = process.hrtime.bigint();
+  const plan = D.historyMetrics(rows, 'plan', TODAY);
+  const zon = D.historyMetrics(rows, 'zon', TODAY);
+  const t2 = process.hrtime.bigint();
+  D.historyHtml(plan); D.historyHtml(zon);
+  assert.equal(rows.length, 90000);
+  assert.equal(plan.truncated + zon.truncated, 300);
+  assert.ok(plan.narrowed && zon.narrowed);
+  const parseMs = Number(t1 - t0) / 1e6, measureMs = Number(t2 - t1) / 1e6;
+  // Generous budgets (a shared CI runner); docs/PERFORMANCE.md records the
+  // measured numbers. The payload size is recorded the same way.
+  assert.ok(parseMs < 20000, 'parse ' + parseMs + ' ms');
+  assert.ok(measureMs < 20000, 'measure ' + measureMs + ' ms');
+  if (process.env.F7_REPORT) {
+    console.log('F7 stress: ' + rows.length + ' rows, ' + (xml.length / 1048576).toFixed(1) + ' MB, parse ' +
+      Math.round(parseMs) + ' ms, both tracks measured ' + Math.round(measureMs) + ' ms');
+  }
+});

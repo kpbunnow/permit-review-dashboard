@@ -43,7 +43,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | F4 facts vs eligibility | `ELIGIBILITY_RULES`, `eligibility`; R1 `issuanceEvidence`/`issuanceVerdict`; R3/R4 lifecycle rules | F4 tests: unimplemented rules answer "unsupported"; stage without evidence is "unknown" with its reason; conflicting closure reports are a conflict; R1 tests and browser scenario |
 | F5 predictable merging and persistence | membership per combine (snapshots never marked); number aliases, field provenance and identity conflicts in `combineReports` (5.84); `attachSubject` order-independent; R7 `migrateWorkKeys` (only unambiguous moves); R8 validation before caching | F1/F2 tests above; `tests/js/identity.test.js` (alias join, note key kept, key conflict recorded with no deep link, provenance, arrival-order/replay/partial-refresh equivalence); R7/R8 tests; storage conflict tests |
 | F6 selectors and shared details | `RECORD_SELECTORS` (`review` drives the lists), `selectRecords`, `DETAIL_SECTIONS` + `detailSectionsHtml` in `drawerHtml`; `STATE.records` keeps every merged record | F6 test: a test-only selector and detail section consume a zero-review record; review lists and drawer unchanged (golden tests, 81 browser scenarios) |
-| F7 bounded costs | sources load by view/section (B2); history on demand (D1/R5); R9 benchmark | F7 test (a registered source is not fetched unless declared); `docs/PERFORMANCE.md` standard baseline with exactly 20 completed passes |
+| F7 bounded costs | sources load by view/section (B2); history on demand (D1/R5); R9 benchmark; history hard bounds and completeness (5.87: `HISTORY_SQL` caps, `Bounded`/`Truncated` flags, `historyScope`) | F7 test (a registered source is not fetched unless declared); `docs/PERFORMANCE.md` standard baseline with exactly 20 completed passes; `history.test.js` F7 tests (truncated instance left out and counted, bounded payload narrowed to its complete days, a bound before the window keeps the period) and the stress test at the cap (15,000 tasks, 90,000 rows); `HistoryQueryTests.test_the_payload_is_bounded_and_says_so`; browser scenario "F7: a bounded history payload ..." |
 | F8 this record | this file, contributor recipe below | — |
 
 Pull requests: [#86](https://github.com/kpbunnow/permit-review-dashboard/pull/86),
@@ -149,10 +149,20 @@ not a claim that registering a selector alone completes the current pipeline.
   dispatch headlessly and that the product registers no such profile. Not
   done: a product view (deferred) and record-kind items in My work/metrics
   beyond what list tracks already get.
-- **F7:** lazy loading and R9 measurement work. History selects qualifying
-  instances, then returns their history; this is not a demonstrated hard
-  row/byte bound or server aggregate. Define limit/completeness behavior before
-  scale grows. At 10k synthetic records DOM/render costs remain material.
+- **F7:** lazy loading and R9 measurement work. Since 5.87 the history
+  query has a hard bound: at most 15,000 task instances (most recently active
+  first, deterministic tie-break) and 100 statuses per instance, so at most
+  1.5 million rows. A cut is never silent. `Bounded` makes the panel narrow
+  its period to the days held completely and say so. `Truncated` instances
+  are left out of the figures and counted. The synthetic stress fixture at
+  the cap (90,000 rows, 15.5 MB of XML) parses in about 0.4 s and measures
+  both tracks in about 1.8 s in the development container (see
+  `docs/PERFORMANCE.md`). Not done: the
+  caps are not confirmed against real volumes (DBA, A6); the SQL is checked
+  as text only, never run against a database here; the server streams no
+  pages and aggregates nothing; open-task counts in a narrowed period cover
+  only tasks with a status since its start. At 10k synthetic records DOM/render
+  costs remain material.
 - **F8/A6:** documentation and tests prove only their stated software scope.
   Every city-PC/DBA acceptance check remains pending. `STATE.records` contains
   only loaded snapshots; there is no agency-wide store or future source access.

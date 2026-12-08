@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.86"
+VERSION = "5.87"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -359,7 +359,10 @@ DATABASE_VIEWS = {
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq"),
                 "grain": "one row per workflow status change",
-                "scope": "Plan and Zoning review task instances with a status in the last 180 days"},
+                "scope": "Plan and Zoning review task instances with a status in the last 180 days",
+                # 5.87 (roadmap F7): hard bounds, never a silent cut; rows
+                # carry Bounded / Truncated when one is reached.
+                "bounds": {"tasks": 15000, "statuses_per_task": 100}},
 }
 DATABASE_VIEW_PREFIX = "/db/"
 DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}
