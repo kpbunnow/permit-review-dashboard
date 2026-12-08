@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.85
+
+- Foundation F3: every report now declares the version of its answer format, and the server sends it with each answer. If the dashboard page is older than the answer (it would misread it), the report is refused with "close and reopen the dashboard" instead of showing wrong data. Each report also declares which fields may be empty, what it adds to other reports, and its limits (for example the Site Plan 30-day window). A report's own load time is kept separate from when it was fetched; none is reported yet, because no source's load time has been confirmed.
+- Foundation F4: readiness rules are worked out from an explicit time and set of report states, so the same permit, time and reports always give the same answer, and each answer says which reports it relied on and how current they were. Nothing changes on screen.
+
 ## 5.84
 
 - Foundation F1/F5: records from different reports are joined the same way every time. A record number printed in a different case or with extra spaces by one report now joins the same permit instead of making a second row; the permit keeps the number as the active workflow report prints it, so personal notes stay attached. Each field remembers which report supplied it, and the first report in the fixed order keeps it whatever order the reports arrived in.

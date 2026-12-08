@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.84"
+VERSION = "5.85"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -305,6 +305,21 @@ REPORT_PROVENANCE = {
     LAND_USE_PROXY_PATH: ("_land_use_cache", "unknown"),
 }
 
+# The answer format each report endpoint serves (foundation F3), sent as
+# X-Dashboard-Schema. Bump it, together with the page's REPORT_SOURCES
+# contract.schema, whenever a column the page reads is renamed, removed or
+# changes meaning: a page that only understands an older format then refuses
+# the answer with an "update the dashboard" message instead of misreading it.
+# Database-only views carry theirs in DATABASE_VIEWS ("schema").
+# There is deliberately no source-as-of (load watermark) header yet: no
+# source's watermark has been confirmed with the DBA, and the fetch time is
+# not one. The page reads X-Dashboard-Source-As-Of if a later release sends it.
+REPORT_SCHEMA = {
+    PROXY_PATH: 1,
+    HISTORIC_PROXY_PATH: 1,
+    LAND_USE_PROXY_PATH: 1,
+}
+
 # Views read ONLY from the database (roadmap B1): one entry per view, and the
 # endpoint, its cache, its provenance headers and its answer checks all come
 # from here, so a new view needs a fixed query in report_scripts.py, an
@@ -323,6 +338,7 @@ REPORT_PROVENANCE = {
 #               but at least one row must carry each (a renamed column is an
 #               error, a NULL is not)
 #   need_rows - an empty answer is an error (False: an empty queue is real)
+#   schema    - the answer format version (X-Dashboard-Schema; REPORT_SCHEMA)
 # Every answer must also be the view's own document: a <Report> root in the
 # _SQL_REPORTS namespace with its Name (an unrelated or empty XML document
 # used to pass because zero rows are allowed).
@@ -331,16 +347,16 @@ REPORT_PROVENANCE = {
 # covers (scope), matching the page's REPORT_SOURCES contract, so a reader
 # knows what an empty answer can and cannot mean. Fixed text, never a query.
 DATABASE_VIEWS = {
-    "tasks": {"report": "tasks", "freshness": "live", "need_rows": False,
+    "tasks": {"report": "tasks", "freshness": "live", "need_rows": False, "schema": 1,
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
               "grain": "one row per active workflow task",
               "scope": "active, unfinished workflow tasks; cannot show that a review was never required"},
-    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False,
+    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 1,
                  "required": ("RecordID", "Task"),
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
                  "scope": "permits whose active task is Permit Issuance (trial); says nothing about permits without that task"},
-    "history": {"report": "history", "freshness": "live", "need_rows": False,
+    "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq"),
                 "grain": "one row per workflow status change",
                 "scope": "Plan and Zoning review task instances with a status in the last 180 days"},
@@ -1358,10 +1374,14 @@ def _provenance_headers(path, body):
         view_id = DATABASE_VIEW_PATHS[path]
         freshness = DATABASE_VIEWS[view_id]["freshness"]
         cache = _database_view_caches[view_id]
+        schema = DATABASE_VIEWS[view_id].get("schema")
     else:
         cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
         cache = globals().get(cache_name) if cache_name else None
+        schema = REPORT_SCHEMA.get(path)
     headers = [("X-Dashboard-Freshness", freshness)]
+    if schema is not None:
+        headers.append(("X-Dashboard-Schema", str(schema)))
     at = cache.fetched_at_for(body) if cache is not None else None
     if at is not None:
         headers.append(("X-Dashboard-Fetched-At",

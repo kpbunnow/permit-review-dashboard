@@ -342,6 +342,9 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(headers["X-Dashboard-Freshness"], "live")
         self.assertEqual(headers["X-Dashboard-Fetched-At"], "2026-12-07T16:00:00Z")
+        # Foundation F3: the answer format version, and no invented watermark.
+        self.assertEqual(headers["X-Dashboard-Schema"], "1")
+        self.assertNotIn("X-Dashboard-Source-As-Of", headers)
         # Bytes the cache did not produce get no invented fetch time.
         with mock.patch.object(sd, "fetch_land_use_xml", return_value=b"<Report/>"):
             _, headers, _ = self._req(sd.LAND_USE_PROXY_PATH)

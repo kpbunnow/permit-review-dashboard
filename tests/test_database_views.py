@@ -183,6 +183,7 @@ class EndpointTests(unittest.TestCase):
             status, headers, body = self._req("/db/tasks.xml")
         self.assertEqual((status, body), (200, ROWS))
         self.assertEqual(headers["X-Dashboard-Freshness"], "live")
+        self.assertEqual(headers["X-Dashboard-Schema"], str(sd.DATABASE_VIEWS["tasks"]["schema"]))
         self.assertRegex(headers["X-Dashboard-Fetched-At"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual(self._req("/db/tasks.xml", "HEAD")[0], 200)
 
@@ -362,6 +363,12 @@ class FoundationContractTests(unittest.TestCase):
         for view_id, view in sd.DATABASE_VIEWS.items():
             self.assertTrue(view.get("grain"), view_id)
             self.assertTrue(view.get("scope"), view_id)
+            self.assertIsInstance(view.get("schema"), int, view_id)
+
+    def test_every_report_endpoint_has_a_schema_version(self):
+        self.assertEqual(set(sd.REPORT_SCHEMA), set(sd.REPORT_ENDPOINTS))
+        for path, version in sd.REPORT_SCHEMA.items():
+            self.assertIsInstance(version, int, path)
 
     def test_page_contracts_match_server_scope(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -372,3 +379,23 @@ class FoundationContractTests(unittest.TestCase):
                 continue    # read by 91-history.js, not a REPORT_SOURCES entry
             self.assertIn('grain: "%s"' % view["grain"], page, view_id)
             self.assertIn('scope: "%s"' % view["scope"], page, view_id)
+
+    def test_page_and_server_agree_on_each_answer_format(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "src", "js", "57-reports.js"), encoding="utf-8") as f:
+            page = f.read()
+        starts = [(m.group(1), m.start()) for m in re.finditer(r"\n  (\w+): \{ label:", page)]
+        blocks = {}
+        for i, (name, at) in enumerate(starts):
+            end = starts[i + 1][1] if i + 1 < len(starts) else page.index("\n};", at)
+            blocks[name] = page[at:end]
+        server = {"main": sd.REPORT_SCHEMA[sd.PROXY_PATH],
+                  "historic": sd.REPORT_SCHEMA[sd.HISTORIC_PROXY_PATH],
+                  "landuse": sd.REPORT_SCHEMA[sd.LAND_USE_PROXY_PATH],
+                  "issuance": sd.DATABASE_VIEWS["issuance"]["schema"],
+                  "tasks": sd.DATABASE_VIEWS["tasks"]["schema"]}
+        self.assertEqual(set(blocks), set(server))
+        for name, version in server.items():
+            m = re.search(r"schema: (\d+)", blocks[name])
+            self.assertIsNotNone(m, name)
+            self.assertEqual(int(m.group(1)), version, name)
