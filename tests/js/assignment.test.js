@@ -111,3 +111,42 @@ test('the reviewer filter and Historic reviewers follow the shown person', () =>
     Task: 'Landmark Review', Active: 'Y', AssignedTo: 'Historic Owner'}]);
   assert.deepEqual(Array.from(D.histReviewersFor(p)), ['Historic Owner']);
 });
+
+// Roadmap R10 (5.77): ordering uses the full assignment time, not the day.
+const inst = (proc, step, who, at, extra) => Object.assign({RecordID: 'BLD-2026-0001', ProcessId: proc, StepId: step,
+  Task: 'Plan Review', Active: 'Y', Complete: 'N', AssignedTo: who, AssignedDate: at}, extra || {});
+
+test('R10: two same-day assignments: the 14:00 one is current, whatever the row order', () => {
+  for (const order of [0, 1]) {
+    const D = domain();
+    const rows = [inst('7', '2', 'Morning Owner', '2026-12-07T09:00:00'), inst('8', '2', 'Afternoon Owner', '2026-12-07T14:00:00')];
+    const p = withTasks(D, permit(D), order ? rows.reverse() : rows);
+    assert.equal(plan(D, p).rev, 'Afternoon Owner');
+    // The other active instance is kept, not dropped.
+    assert.deepEqual(Array.from(plan(D, p).others, o => o.name), ['Morning Owner']);
+    assert.match(D.drawerHtml(p), /Also active<\/dt><dd>Morning Owner/);
+  }
+});
+
+test('R10: a true tie is decided by status time, then the higher instance, in any row order', () => {
+  for (const order of [0, 1]) {
+    const D = domain();
+    const rows = [inst('7', '2', 'Lower', '2026-12-07T09:00:00'), inst('9', '1', 'Higher', '2026-12-07T09:00:00')];
+    const p = withTasks(D, permit(D), order ? rows.reverse() : rows);
+    assert.equal(plan(D, p).rev, 'Higher');
+  }
+  for (const order of [0, 1]) {
+    const D = domain();
+    const rows = [inst('9', '1', 'Older status', '2026-12-07T09:00:00', {StatusDate: '2026-12-07T09:30:00'}),
+      inst('7', '2', 'Newer status', '2026-12-07T09:00:00', {StatusDate: '2026-12-07T10:00:00'})];
+    const p = withTasks(D, permit(D), order ? rows.reverse() : rows);
+    assert.equal(plan(D, p).rev, 'Newer status');
+  }
+});
+
+test('R10: a missing assignment time sorts after any known one', () => {
+  const D = domain();
+  const p = withTasks(D, permit(D), [inst('9', '9', 'No date', ''), inst('1', '1', 'Dated', '2026-11-01T08:00:00')]);
+  assert.equal(plan(D, p).rev, 'Dated');
+  assert.equal(D.compareInstanceIds === undefined, true);   // internal helper stays private
+});

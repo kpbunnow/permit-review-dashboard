@@ -60,7 +60,17 @@ function drawerPersonHtml(task){
   return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
     (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
     (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
-    drawerLastActionHtml(task);
+    drawerOthersHtml(task) + drawerLastActionHtml(task);
+}
+
+// Other active instances of the same review (roadmap R10): the row shows the
+// most recently assigned one; the rest are listed here, never dropped.
+function drawerOthersHtml(task){
+  if (!task.others || !task.others.length) return "";
+  return '<dt>Also active</dt><dd>' + task.others.map(function(o){
+    return (o.name ? esc(o.name) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+      (o.date ? ' <span class="dr-muted">since ' + esc(fmtDate(o.date)) + '</span>' : '');
+  }).join('; ') + '</dd>';
 }
 
 // The last person to act, when that is not the assignee (a previous actor is

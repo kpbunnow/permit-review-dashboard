@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.77
+
+- Roadmap R10: when a review has two active instances, the current assignee is the most recent assignment by full date AND time (it used to compare days only, so a 9:00 assignment could win over a 14:00 one the same day). True ties are decided the same way every time (status time, then the higher workflow instance). The other active instance is no longer dropped: Full details lists it under "Also active".
+- Roadmap R7: a Site Plan task with workflow keys (TID4/TID5) keeps the same identity whether or not another task with the same name is present, so My work no longer reports a task as gone and new when a same-named task appears or disappears. Change history saved by 5.71-5.76 under the task's name moves to the new key once, only when that is unambiguous. Tasks without workflow keys are told apart within one load but are not claimed to be the same task across loads.
+- Roadmap R8: an answer from the database must now be that source's own document (the right root and namespace) and EVERY row must carry its full key, before it is cached. An unrelated or empty document, or a key split across rows, is refused; on "auto" the report server is tried once, and database-only views say clearly that the answer was not used. Optional columns may be empty (NULL) but must exist. Tests now keep the registry, the `--diagnose` probes and the page's URLs, namespaces and keys in agreement.
+
 ## 5.76
 
 - Roadmap R5: Review history can no longer get stuck. An answer that is not the review history (for example an error page sent as XML) now shows "could not be loaded" with Try again, instead of leaving the panel loading for the rest of the session. A failed refresh keeps the copy loaded earlier but says "The latest refresh failed ... Showing the copy loaded earlier" with Try again; a new Refresh button beside the time fetches it again on demand. After a failure the panel tries again by itself only after the usual 10 minutes.

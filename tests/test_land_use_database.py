@@ -90,7 +90,8 @@ class FallbackTests(unittest.TestCase):
         self.assertIn("Database: timed out", cm.exception.message)
 
     def test_rows_without_the_record_column_fall_back(self):
-        bad = b'<Report xmlns="x"><Details Det_Task="Planning Review" /></Report>'
+        bad = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks">'
+               b'<Details Det_Task="Planning Review" /></Report>')
         with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<Report r/>") as fetch, \
              mock.patch.object(sd, "_run_powershell_sql", return_value=bad), \
              self.assertLogs("permit_dashboard", "WARNING") as logs:

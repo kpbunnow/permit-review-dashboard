@@ -725,9 +725,10 @@ function luKeys(rows) {
 }
 
 test("land use identity: a duplicate join row collapses, a repeated task with its own keys does not", () => {
-  // Same keys: one task (a join duplicate).
+  // Same keys: one task (a join duplicate). Since 5.77 (R7) a task with
+  // source keys is always keyed by them, alone or not.
   assert.deepEqual(luKeys([luRow("Planning Review", {TID4: "1", TID5: "3"}), luRow("Planning Review", {TID4: "1", TID5: "3"})]),
-    ["Planning Review"]);
+    ["Planning Review #1/3"]);
   // Other step: two tasks, each with its own stable key.
   assert.deepEqual(luKeys([luRow("Planning Review", {TID4: "1", TID5: "3"}), luRow("Planning Review", {TID4: "2", TID5: "3"})]),
     ["Planning Review #1/3", "Planning Review #2/3"]);
@@ -753,4 +754,35 @@ test("land use identity: keys do not depend on row order and a lone task keeps i
   };
   assert.deepEqual(parentByKey([x, y]), parentByKey([y, x]));
   assert.deepEqual(luKeys([luRow("Zoning Text Review"), luRow("Planning Review")]), ["Planning Review", "Zoning Text Review"]);
+});
+
+test("R7: a keyed task keeps its key when a same-named instance appears and goes (one/two/one)", () => {
+  const a = luRow("Fire Review", {TID4: "1", TID5: "2"}), b = luRow("Fire Review", {TID4: "1", TID5: "7"});
+  assert.deepEqual(luKeys([a]), ["Fire Review #1/2"]);
+  assert.deepEqual(luKeys([a, b]), ["Fire Review #1/2", "Fire Review #1/7"]);
+  assert.deepEqual(luKeys([b, a]), ["Fire Review #1/2", "Fire Review #1/7"]);
+  assert.deepEqual(luKeys([a]), ["Fire Review #1/2"]);
+  const permits = new Map();
+  D.mergeLandUseRows(permits, [a]);
+  const t = permits.get("LNDUSE-2026-1").lu_tasks[0];
+  assert.equal(t.legacyKey, "Fire Review");
+  assert.equal(t.keyVerified, true);
+  const plain = new Map();
+  D.mergeLandUseRows(plain, [luRow("Fire Review")]);
+  assert.equal(plain.get("LNDUSE-2026-1").lu_tasks[0].keyVerified, false);
+});
+
+test("R7: saved observations move from the old label key to the new key only when unambiguous", () => {
+  const prev = {at: "x", items: {old: {first: "2026-12-01", signature: "s"}}};
+  const moved = D.migrateWorkKeys(prev, {neu: {}}, {neu: "old"});
+  assert.deepEqual(Object.keys(moved.items), ["neu"]);
+  assert.equal(moved.items.neu.first, "2026-12-01");
+  assert.deepEqual(Object.keys(prev.items), ["old"]);                 // not edited in place
+  // Two current tasks claim the same old key: ambiguous, nothing moves.
+  assert.equal(D.migrateWorkKeys(prev, {n1: {}, n2: {}}, {n1: "old", n2: "old"}), prev);
+  // The old key is still a current key: nothing moves.
+  assert.equal(D.migrateWorkKeys(prev, {old: {}, neu: {}}, {neu: "old"}), prev);
+  // Already saved under the new key: nothing moves.
+  const both = {at: "x", items: {old: {}, neu: {}}};
+  assert.equal(D.migrateWorkKeys(both, {neu: {}}, {neu: "old"}), both);
 });

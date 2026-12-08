@@ -193,6 +193,7 @@ function calculateWorkTasks(p){
           lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, t.key || t.id]),
+          legacyKey: t.legacyKey ? JSON.stringify([p.record_id, track, t.legacyKey]) : "",
           source:
             (
               REVIEW_TYPES.filter(function(v){
@@ -361,13 +362,14 @@ function observeWork(){
     // One item per task of this report, and one per evidence-based handoff.
     // The signature holds only what a person acts on; a change in it is a
     // "Reported change" in the Changes tab.
-    var items = Object.create(null);
+    var items = Object.create(null), legacy = Object.create(null);
     STATE.permits.forEach(function(p){
       workTasks(p)
         .filter(function(t){
           return t.source === source;
         })
         .forEach(function(t){
+          if (t.legacyKey) legacy[t.key] = t.legacyKey;
           items[t.key] = {
             record: p.record_id,
             label: t.label,
@@ -405,6 +407,7 @@ function observeWork(){
       WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated.";
       return;
     }
+    previous = migrateWorkKeys(previous, items, legacy);
     // When each item was first seen survives across loads, so "ready since"
     // (workFirstSeen) means the first load that showed it, not the latest.
     Object.keys(items).forEach(function(key){
@@ -424,6 +427,27 @@ function observeWork(){
     changed = true;
   });
   if (changed) workPersist();
+}
+// Roadmap R7 (5.77): observations saved under a task's old key (`legacy`:
+// new key -> old key) move to its new key, once. Only when it is unambiguous:
+// the old key is not itself a current key, nothing is saved under the new key
+// yet, and exactly one current task claims that old key. Anything else stays
+// where it was (it then reads as a change, which is honest, rather than being
+// attached to the wrong task). Returns a new object; the saved one is not
+// edited in place.
+function migrateWorkKeys(previous, items, legacy){
+  if (!previous || !previous.items) return previous;
+  var claims = Object.create(null);
+  Object.keys(legacy).forEach(function(k){ var old = legacy[k]; claims[old] = (claims[old] || 0) + 1; });
+  var moved = null;
+  Object.keys(legacy).forEach(function(k){
+    var old = legacy[k];
+    if (claims[old] !== 1 || items[old] || previous.items[k] || !previous.items[old]) return;
+    if (!moved) moved = Object.assign(Object.create(null), previous.items);
+    moved[k] = moved[old];
+    delete moved[old];
+  });
+  return moved ? { at: previous.at, items: moved } : previous;
 }
 // One entry per loaded record: all its tasks, the chosen person's tasks
 // (mine), the ones that person must act on (owned) and any handoffs.
