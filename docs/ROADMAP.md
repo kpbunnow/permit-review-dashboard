@@ -27,7 +27,11 @@ a shipped feature or green CI does not mark the open items below complete.
 **Decision:** prepare the structure for future record/lifecycle views now in the
 development plan; keep the views themselves deferred. The current architecture
 is a useful base, but its full lifecycle extensibility has not been proved.
-All F implementation items are **Planned**, not completed by this documentation.
+**Status (5.80):** the F1–F8 software contracts are implemented and proven
+with synthetic, test-only data; see [FOUNDATION_READINESS](FOUNDATION_READINESS.md)
+for the capability matrix, evidence and contributor recipe. Source schemas,
+access, freshness and staff rules for the deferred views remain unknown, and
+no deferred view is implemented.
 
 [FOUNDATION_PLAN](FOUNDATION_PLAN.md) gives instructions, dependencies,
 compatibility requirements and measurable completion gates:
@@ -102,11 +106,11 @@ passing existing checks therefore does not make the whole plan complete.
 | A6 | External results not recorded | Staff and DBA/IT acceptance record |
 | B1 | Working registry; contract/invariants partial | R8 and registry/probe/browser drift checks |
 | B2 | Lazy loading implemented; independence/identity partial | R2/R7; verify workflow keys |
-| C1 | Issuance trial implemented; correctness/definitions pending | R1 and required-review/fee/hold validation |
-| C2/C3 | Combined Other reviews trial implemented | R2/R3; validate real department/task coverage |
-| D1 | History trial implemented; correctness pending | R5/R6; staff definitions and actual records |
-| D2 | Measurements implemented; sample correction pending | R9; accepted machine and busy-time source timings |
-| F1–F8 | Highest long-term priority; planned structural readiness work | FOUNDATION_PLAN contracts and synthetic proof; no new views |
+| C1 | Issuance trial implemented; R1 corrected in 5.79; definitions pending | required-review/fee/hold validation |
+| C2/C3 | Combined Other reviews trial implemented; R2/R3 corrected in 5.78 | validate real department/task coverage |
+| D1 | History trial implemented; R5/R6 corrected in 5.76 | staff definitions and actual records |
+| D2 | Measurements implemented; R9 sampling corrected (5.80) | accepted machine and busy-time source timings |
+| F1–F8 | Contracts implemented and proven with synthetic data (5.80) | FOUNDATION_READINESS; deferred-view sources/rules unknown; no new views |
 | E1/E2 | Deferred discovery | Later request plus intended users/access/rules; F foundation first |
 
 ## Next: v5.75 correctness follow-up
@@ -246,6 +250,8 @@ Auto sources fall back once when invalid; database-only sources fail clearly.
 Add registry/probe/browser schema invariants.
 
 ### R9 — Measure completed filter passes in the benchmark
+
+**Status:** implemented after 5.79 (development tool only): the driver clears the sample, waits for each debounced pass and its paint, fails unless exactly 20 passes completed, and reports sync filter p95, search latency p95, Site Plan lazy load and UTF-8 payloads separately; baseline re-recorded in `docs/PERFORMANCE.md` with machine and Chromium version.
 
 **Objective:** p95 corresponds to the stated repeatable workload.
 

@@ -1,0 +1,287 @@
+// ============================================================================
+// RECORDS, SUBJECTS AND EVIDENCE (foundation F1, F2, F4, F5, F6)
+// ============================================================================
+// The small contracts that let a permit exist, be found and carry facts
+// without a review task (docs/FOUNDATION_PLAN.md). Today's reports still merge
+// into the permit objects of 30-permit-model.js by public record number (one
+// agency, and the review tracks read those fields); what this section adds:
+//
+//  - identity: recordIdentity() prefers Accela's internal key over the
+//    printed number, and mergeRecordFacts() refuses to join two records whose
+//    verified keys differ even when their numbers match (F1);
+//  - membership: which loaded sources listed a record (markSource, set by
+//    combineReports). Being absent from a source is NOT evidence of anything:
+//    leaving the active-review query does not mean issued, closed or deleted;
+//  - lifecycle facts (recordFact / recordLifecycle): only explicit evidence
+//    sets a lifecycle state, with its source, never a missing row (F1, F4);
+//  - typed subjects (attachSubject / subjectsOf): source, kind, stable id,
+//    parent, full timestamp and separate actors, deterministic in any arrival
+//    order (F2, F5);
+//  - eligibility rules (ELIGIBILITY_RULES / eligibility): decisions are pure
+//    functions over facts and source state with reasons; a rule that is not
+//    implemented answers "unsupported", never a guess (F4);
+//  - selectors and detail sections (RECORD_SELECTORS / DETAIL_SECTIONS): a
+//    record-oriented list or a Full details section is registered, not
+//    branched into the generic code (F6). The product registers no detail
+//    section today; tests register synthetic ones.
+//
+// None of this adds a view, a query or a business rule for the deferred
+// lifecycle views (no-review issuance, inspections, expiration).
+
+// --- F1: identity -----------------------------------------------------------
+
+// {key, number, agency, verified}. A verified key comes from Accela's three
+// internal IDs; without them the key is the normalized public number and is
+// marked unverified, so callers can say a link is by number only.
+function recordIdentity(p){
+  var number = String((p && p.record_id) || "").trim().toUpperCase();
+  var agency = (p && p.agency) || CONFIG.ACCELA.AGENCY || "";
+  if (p && p.accela_id1 && p.accela_id2 && p.accela_id3) {
+    return {key: "accela:" + agency + ":" + p.accela_id1 + "-" + p.accela_id2 + "-" + p.accela_id3,
+            number: number, agency: agency, verified: true};
+  }
+  return {key: "number:" + agency + ":" + number, number: number, agency: agency, verified: false};
+}
+
+// Two records are the same record when their verified keys match, or, when
+// either has no verified key, when agency and number match. Different
+// verified keys (or agencies) are different records whatever the number says.
+function sameRecord(a, b){
+  var x = recordIdentity(a), y = recordIdentity(b);
+  if (x.agency !== y.agency) return false;
+  if (x.verified && y.verified) return x.key === y.key;
+  return x.number === y.number && !!x.number;
+}
+
+// Join one source's facts for a record into the shared record. Fills only
+// what is empty (the first source keeps a field, as takeFirst does) and
+// reports conflicting values instead of overwriting them. Returns
+// {merged: false, conflict: "identity"} when the two are not the same record.
+function mergeRecordFacts(target, facts, source){
+  if (!sameRecord(target, facts)) return {merged: false, conflict: "identity"};
+  var conflicts = [];
+  ["address", "description", "accela_id1", "accela_id2", "accela_id3", "agency"].forEach(function(field){
+    var v = facts[field];
+    if (v === undefined || v === null || v === "") return;
+    if (!target[field]) target[field] = v;
+    else if (String(target[field]) !== String(v)) conflicts.push(field);
+  });
+  if (source) markSource(target, source);
+  return {merged: true, conflicts: conflicts};
+}
+
+// An index of records by identity, with every number pointing at the keys
+// it is printed on. Looking up a number printed on two different records
+// says so (ambiguous) rather than picking one.
+function recordIndex(records){
+  var byKey = new Map(), byNumber = new Map();
+  records.forEach(function(p){
+    var id = recordIdentity(p);
+    byKey.set(id.key, p);
+    var keys = byNumber.get(id.number) || [];
+    if (keys.indexOf(id.key) < 0) keys.push(id.key);
+    byNumber.set(id.number, keys);
+  });
+  return {byKey: byKey, byNumber: byNumber};
+}
+function findRecord(index, ref){
+  if (index.byKey.has(ref)) return {record: index.byKey.get(ref)};
+  var keys = index.byNumber.get(String(ref || "").trim().toUpperCase()) || [];
+  if (keys.length === 1) return {record: index.byKey.get(keys[0])};
+  return keys.length ? {ambiguous: true, keys: keys.slice()} : {};
+}
+
+// --- F1/F5: source membership ----------------------------------------------
+
+// Which loaded sources listed this record in the combine that built it.
+// Membership is per combine (combineReports starts each record's list
+// afresh), so a source that failed, was not requested or bounded its query
+// simply has no say: absence is not a tombstone.
+function markSource(p, source){
+  if (!p.sources) p.sources = {};
+  p.sources[source] = true;
+}
+function recordSources(p){ return Object.keys((p && p.sources) || {}); }
+
+// Records a merge adapter looks up or stores are the ones its rows name.
+// combineReports hands each adapter this view of the shared map and marks
+// membership afterwards, so adapters need no membership code of their own.
+function membershipView(permits, touched){
+  return {
+    get: function(id){ touched[id] = true; return permits.get(id); },
+    set: function(id, p){ touched[id] = true; permits.set(id, p); return this; },
+    has: function(id){ return permits.has(id); },
+    forEach: function(fn){ permits.forEach(fn); },
+    get size(){ return permits.size; }
+  };
+}
+
+// Whether a record belongs on a review list at all. A record with any review
+// track does. One with none belongs to a list only when a source that lists
+// records for a section named it (REPORT_SOURCES[..].home): the active
+// workflow report's permits with no reported status still appear in Building
+// Code Review, as before; a record known only from a lifecycle-style source
+// (home: null) is kept and can be found by identity, but is never added to a
+// review list by being retained. Records built without membership (older
+// callers, files) keep the earlier behaviour.
+function recordHome(p){
+  var sources = recordSources(p);
+  if (!sources.length) return SECTIONS[0].id;
+  for (var i = 0; i < sources.length; i++) {
+    var d = REPORT_SOURCES[sources[i]];
+    if (d && d.contract && d.contract.home) return d.contract.home;
+  }
+  return null;
+}
+function recordListed(p){
+  var tracks = Object.keys(REVIEW_TRACKS);
+  for (var i = 0; i < tracks.length; i++) if (trackPresent(p, tracks[i])) return true;
+  return recordHome(p) !== null;
+}
+
+// --- F1/F4: lifecycle facts -------------------------------------------------
+
+// A fact is what a source reported, with where and when: {kind, value, at,
+// source}. Kinds used by tests today: "issued", "closed", "expires". None is
+// produced by a product source yet; the contract is what a later view needs.
+function recordFact(p, fact){
+  if (!fact || !fact.kind || !fact.source) throw new Error("A record fact needs a kind and a source.");
+  if (!p.facts) p.facts = [];
+  var at = fact.at instanceof Date ? fact.at.getTime() : null;
+  var dup = p.facts.some(function(f){
+    return f.kind === fact.kind && f.source === fact.source && String(f.value) === String(fact.value) &&
+      (f.at instanceof Date ? f.at.getTime() : null) === at;
+  });
+  if (!dup) p.facts.push(fact);
+  return p;
+}
+function factsOf(p, kind){
+  return ((p && p.facts) || []).filter(function(f){ return f.kind === kind; }).sort(compareSubjectsByTime);
+}
+
+// The lifecycle state the evidence supports: "issued" or "closed" only when a
+// source reported it; otherwise "unknown" (never inferred from a missing row,
+// a review leaving the active query, or elapsed days). Conflicting reports
+// are returned as such.
+function recordLifecycle(p){
+  var closed = factsOf(p, "closed"), issued = factsOf(p, "issued");
+  if (closed.length && closed.some(function(f){ return f.value === false; }) && closed.some(function(f){ return f.value !== false; })) {
+    return {state: "conflict", evidence: closed};
+  }
+  if (closed.some(function(f){ return f.value !== false; })) return {state: "closed", evidence: closed};
+  if (issued.some(function(f){ return f.value !== false; })) return {state: "issued", evidence: issued};
+  return {state: "unknown", evidence: []};
+}
+
+// --- F2/F5: typed subjects --------------------------------------------------
+
+// A stable subject id from its keys, or null when a key is missing: the
+// caller then marks the subject keyVerified: false (told apart within one
+// load, not claimed to be the same subject across loads).
+function subjectId(parts){
+  for (var i = 0; i < parts.length; i++) if (parts[i] === undefined || parts[i] === null || parts[i] === "") return null;
+  return parts.join("/");
+}
+
+function subjectTime(s){ return s && s.at instanceof Date && !isNaN(s.at.getTime()) ? s.at.getTime() : null; }
+// Full time first (09:00 before 14:00 on the same day), undated last, then id
+// so equal times order the same way in any arrival order.
+function compareSubjectsByTime(a, b){
+  var x = subjectTime(a), y = subjectTime(b);
+  if (x !== y) return x === null ? 1 : y === null ? -1 : x - y;
+  var i = String(a.id || a.kind || ""), j = String(b.id || b.kind || "");
+  return i < j ? -1 : i > j ? 1 : 0;
+}
+// A canonical form, so the choice between two copies of a subject never
+// depends on which arrived first.
+function subjectSignature(s){
+  var keys = Object.keys(s).sort();
+  return keys.map(function(k){
+    var v = s[k];
+    if (v instanceof Date) v = v.toISOString();
+    else if (v && typeof v === "object") v = JSON.stringify(v, Object.keys(v).sort());
+    return k + "=" + v;
+  }).join("|");
+}
+
+// Attach one subject to a record: {source, kind, id, parent, at, actors,
+// evidence}. The same source/kind/id from a repeated join row collapses to
+// one: the later `at` wins, and on a tie the canonical form decides, so
+// replay and arrival order give the same record. Distinct ids survive even
+// with the same name (two attempts, two instances of a task).
+function attachSubject(p, s){
+  if (!s || !s.kind || !s.source) throw new Error("A subject needs a kind and a source.");
+  if (!s.id) throw new Error("A subject needs an id (subjectId); mark it keyVerified: false when its keys are missing.");
+  if (!p.subjects) p.subjects = {};
+  var list = p.subjects[s.kind] || (p.subjects[s.kind] = []);
+  for (var i = 0; i < list.length; i++) {
+    var cur = list[i];
+    if (cur.source !== s.source || cur.id !== s.id) continue;
+    var a = subjectTime(cur), b = subjectTime(s);
+    var newer = a === null ? b !== null : b !== null && b > a;
+    if (newer || (a === b && subjectSignature(s) > subjectSignature(cur))) list[i] = s;
+    return p;
+  }
+  list.push(s);
+  return p;
+}
+function subjectsOf(p, kind){
+  return (((p && p.subjects) || {})[kind] || []).slice().sort(compareSubjectsByTime);
+}
+// The subjects whose parent is the given subject id (an inspection result
+// under its attempt, a child task under its parent task).
+function childSubjects(p, kind, parentId){
+  return subjectsOf(p, kind).filter(function(s){ return s.parent === parentId; });
+}
+
+// --- F4: eligibility ----------------------------------------------------------
+
+// Each rule: {version, owner, evaluate(p, now) -> {state, reasons, unknown}}.
+// state is "eligible", "not eligible" or "unknown"; reasons and unknown list
+// the evidence used and missing. Only rules agreed with staff are here; any
+// other id is "unsupported" (F4: an unimplemented policy is never a guess).
+var ELIGIBILITY_RULES = {
+  // The Issuance (trial) rule (59-issuance.js, C1/R1): a permit at Permit
+  // Issuance with current live evidence of $0, every fee invoiced, no holds
+  // and no other open tasks.
+  issuance: {version: "5.79", owner: "Building Inspection (trial, to confirm in the pilot)",
+    evaluate: function(p){
+      var v = issuanceVerdict(p);
+      if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
+      if (v.sub === SUB_ISS_READY) return {state: "eligible", reasons: [v.text], unknown: []};
+      if (v.sub === SUB_ISS_UNVERIFIED || v.sub === SUB_ISS_VERIFY) return {state: "unknown", reasons: [v.text], unknown: [v.sub]};
+      return {state: "not eligible", reasons: [v.text], unknown: []};
+    }}
+};
+function eligibility(ruleId, p, now){
+  var rule = ELIGIBILITY_RULES[ruleId];
+  if (!rule) return {state: "unsupported", rule: ruleId, reasons: ["No agreed rule for " + ruleId + "."], unknown: []};
+  var r = rule.evaluate(p, now || new Date());
+  return {state: r.state, rule: ruleId, version: rule.version, reasons: r.reasons || [], unknown: r.unknown || []};
+}
+
+// --- F6: selectors and detail sections ---------------------------------------
+
+// A selector names the records a list shows: function(records, now) ->
+// records. "review" is today's lists (every view's rows are then filtered by
+// REVIEW_TYPES). A later record-oriented view registers its own selector
+// instead of adding a branch to rendering or filtering.
+var RECORD_SELECTORS = {
+  review: function(records){ return records.filter(recordListed); }
+};
+function selectRecords(selectorId, records, now){
+  var fn = RECORD_SELECTORS[selectorId];
+  if (!fn) throw new Error("Unknown record selector: " + selectorId);
+  return fn(records, now || new Date());
+}
+
+// Extra Full details sections: {id, title, applies(p), html(p)}. Each is
+// drawn after Reviews when it applies. Empty in the product: a section is
+// added with its view, never as a placeholder (FOUNDATION_PLAN F6).
+var DETAIL_SECTIONS = [];
+function detailSectionsHtml(p){
+  return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){
+    return '<section class="dr-extra" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
+      '<h3 class="dr-sec">' + esc(s.title) + '</h3>' + s.html(p) + '</section>';
+  }).join("");
+}
