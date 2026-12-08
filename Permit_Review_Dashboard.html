@@ -3184,7 +3184,7 @@ function findRecord(index, ref){
 // afresh), so a source that failed, was not requested or bounded its query
 // simply has no say: absence is not a tombstone.
 function markSource(p, source){
-  if (!p.sources) p.sources = {};
+  if (!p.sources) p.sources = Object.create(null);
   p.sources[source] = true;
 }
 function recordSources(p){ return Object.keys((p && p.sources) || {}); }
@@ -3230,15 +3230,23 @@ function recordListed(p){
 // A fact is what a source reported, with where and when: {kind, value, at,
 // source}. Kinds used by tests today: "issued", "closed", "expires". None is
 // produced by a product source yet; the contract is what a later view needs.
+// Adapters own their input snapshots; retain an independent JSON-like copy,
+// including dates, so a later source refresh cannot mutate merged evidence.
+function copyEvidence(value){
+  if (value instanceof Date) return new Date(value.getTime());
+  if (Array.isArray(value)) return value.map(copyEvidence);
+  if (value && typeof value === "object") {
+    var out = Object.create(null);
+    Object.keys(value).forEach(function(k){ out[k] = copyEvidence(value[k]); });
+    return out;
+  }
+  return value;
+}
 function recordFact(p, fact){
   if (!fact || !fact.kind || !fact.source) throw new Error("A record fact needs a kind and a source.");
   if (!p.facts) p.facts = [];
-  var at = fact.at instanceof Date ? fact.at.getTime() : null;
-  var dup = p.facts.some(function(f){
-    return f.kind === fact.kind && f.source === fact.source && String(f.value) === String(fact.value) &&
-      (f.at instanceof Date ? f.at.getTime() : null) === at;
-  });
-  if (!dup) p.facts.push(fact);
+  var signature = subjectSignature(fact);
+  if (!p.facts.some(function(f){ return subjectSignature(f) === signature; })) p.facts.push(copyEvidence(fact));
   return p;
 }
 function factsOf(p, kind){
@@ -3250,12 +3258,14 @@ function factsOf(p, kind){
 // a review leaving the active query, or elapsed days). Conflicting reports
 // are returned as such.
 function recordLifecycle(p){
-  var closed = factsOf(p, "closed"), issued = factsOf(p, "issued");
-  if (closed.length && closed.some(function(f){ return f.value === false; }) && closed.some(function(f){ return f.value !== false; })) {
-    return {state: "conflict", evidence: closed};
+  var kinds = ["closed", "issued"];
+  for (var i = 0; i < kinds.length; i++) {
+    var facts = factsOf(p, kinds[i]);
+    var yes = facts.some(function(f){ return f.value === true; });
+    var no = facts.some(function(f){ return f.value === false; });
+    if (yes && no) return {state: "conflict", evidence: facts};
+    if (yes) return {state: kinds[i], evidence: facts};
   }
-  if (closed.some(function(f){ return f.value !== false; })) return {state: "closed", evidence: closed};
-  if (issued.some(function(f){ return f.value !== false; })) return {state: "issued", evidence: issued};
   return {state: "unknown", evidence: []};
 }
 
@@ -3266,7 +3276,7 @@ function recordLifecycle(p){
 // load, not claimed to be the same subject across loads).
 function subjectId(parts){
   for (var i = 0; i < parts.length; i++) if (parts[i] === undefined || parts[i] === null || parts[i] === "") return null;
-  return parts.join("/");
+  return parts.map(function(part){ return encodeURIComponent(String(part)); }).join("/");
 }
 
 function subjectTime(s){ return s && s.at instanceof Date && !isNaN(s.at.getTime()) ? s.at.getTime() : null; }
@@ -3280,14 +3290,15 @@ function compareSubjectsByTime(a, b){
 }
 // A canonical form, so the choice between two copies of a subject never
 // depends on which arrived first.
-function subjectSignature(s){
-  var keys = Object.keys(s).sort();
-  return keys.map(function(k){
-    var v = s[k];
-    if (v instanceof Date) v = v.toISOString();
-    else if (v && typeof v === "object") v = JSON.stringify(v, Object.keys(v).sort());
-    return k + "=" + v;
-  }).join("|");
+function subjectSignature(value){
+  if (value instanceof Date) return isNaN(value.getTime()) ? "null" : JSON.stringify(value.toISOString());
+  if (Array.isArray(value)) return "[" + value.map(subjectSignature).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(function(k){
+      return JSON.stringify(k) + ":" + subjectSignature(value[k]);
+    }).join(",") + "}";
+  }
+  return JSON.stringify(value) || "null";
 }
 
 // Attach one subject to a record: {source, kind, id, parent, at, actors,
@@ -3298,21 +3309,22 @@ function subjectSignature(s){
 function attachSubject(p, s){
   if (!s || !s.kind || !s.source) throw new Error("A subject needs a kind and a source.");
   if (!s.id) throw new Error("A subject needs an id (subjectId); mark it keyVerified: false when its keys are missing.");
-  if (!p.subjects) p.subjects = {};
-  var list = p.subjects[s.kind] || (p.subjects[s.kind] = []);
+  if (!p.subjects) p.subjects = Object.create(null);
+  var list = Object.prototype.hasOwnProperty.call(p.subjects, s.kind) ? p.subjects[s.kind] : (p.subjects[s.kind] = []);
   for (var i = 0; i < list.length; i++) {
     var cur = list[i];
     if (cur.source !== s.source || cur.id !== s.id) continue;
     var a = subjectTime(cur), b = subjectTime(s);
     var newer = a === null ? b !== null : b !== null && b > a;
-    if (newer || (a === b && subjectSignature(s) > subjectSignature(cur))) list[i] = s;
+    if (newer || (a === b && subjectSignature(s) > subjectSignature(cur))) list[i] = copyEvidence(s);
     return p;
   }
-  list.push(s);
+  list.push(copyEvidence(s));
   return p;
 }
 function subjectsOf(p, kind){
-  return (((p && p.subjects) || {})[kind] || []).slice().sort(compareSubjectsByTime);
+  var subjects = (p && p.subjects) || {};
+  return (Object.prototype.hasOwnProperty.call(subjects, kind) ? subjects[kind] : []).slice().sort(compareSubjectsByTime);
 }
 // The subjects whose parent is the given subject id (an inspection result
 // under its attempt, a child task under its parent task).

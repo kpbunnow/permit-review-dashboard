@@ -32,7 +32,7 @@ class FallbackTests(unittest.TestCase):
     # Roadmap A5 (5.68): auto is database-first, as for the other two sources.
     # These replace the 5.48-5.67 tests that locked "report first, database only
     # while unpublished".
-    ROWS = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" '
+    ROWS = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" Name="Land Use Active Workflow Tasks" '
             b'DashboardSource="database"><TaskTablix><Details_Collection>'
             b'<Details Det_RecordId="LNDUSE-2026-00001" Det_Task="Planning Review" />'
             b'</Details_Collection></TaskTablix></Report>')
@@ -50,7 +50,7 @@ class FallbackTests(unittest.TestCase):
 
     def test_an_empty_site_plan_answer_is_legitimate(self):
         # The 30-day window can genuinely be empty; only the active workflow is never empty.
-        empty = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" '
+        empty = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" Name="Land Use Active Workflow Tasks" '
                  b'DashboardSource="database"><TaskTablix><Details_Collection /></TaskTablix></Report>')
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
              mock.patch.object(sd, "_run_powershell_sql", return_value=empty):
@@ -90,7 +90,7 @@ class FallbackTests(unittest.TestCase):
         self.assertIn("Database: timed out", cm.exception.message)
 
     def test_rows_without_the_record_column_fall_back(self):
-        bad = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks">'
+        bad = (b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" Name="Land Use Active Workflow Tasks">'
                b'<Details Det_Task="Planning Review" /></Report>')
         with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<Report r/>") as fetch, \
              mock.patch.object(sd, "_run_powershell_sql", return_value=bad), \
@@ -204,7 +204,7 @@ class QueryTests(unittest.TestCase):
 
 class DiagnosticTests(unittest.TestCase):
     def test_an_unpublished_report_with_a_readable_database_passes(self):
-        xml = b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" DashboardSource="database"/>'
+        xml = b'<Report xmlns="Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks" Name="Land Use Active Workflow Tasks" DashboardSource="database"/>'
         with mock.patch.object(sd, "_run_powershell_fetch", side_effect=sd.SSRSError(404, "x")), \
              mock.patch.object(sd, "_run_powershell_sql", return_value=xml):
             self.assertEqual(sd._diagnostic_land_use()[0], "pass")

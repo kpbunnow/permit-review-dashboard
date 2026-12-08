@@ -26,6 +26,18 @@ EMPTY = (b'<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" 
 
 
 class RegistryTests(unittest.TestCase):
+    def test_namespace_and_report_name_must_both_match_the_database_source(self):
+        answers = [
+            ROWS.replace(b'xmlns="DashboardWorkflowTasks"', b'xmlns="Other"'),
+            ROWS.replace(b'Name="DashboardWorkflowTasks"', b'Name="Other"'),
+            ROWS.replace(b' xmlns="DashboardWorkflowTasks"', b''),
+            ROWS.replace(b'<Details RecordID=', b'<Details xmlns="Other" RecordID='),
+        ]
+        for data in answers:
+            with self.subTest(data=data), mock.patch.object(sd, '_run_sql_report', return_value=data):
+                with self.assertRaises(sd.SSRSError):
+                    sd._fetch_database_view('tasks')
+
     def test_every_view_is_complete_and_points_at_fixed_text(self):
         for view_id, spec in sd.DATABASE_VIEWS.items():
             self.assertRegex(view_id, r"^[a-z][a-z0-9_]*$")
@@ -74,10 +86,12 @@ class RegistryTests(unittest.TestCase):
                 with self.assertRaises(sd.SSRSError) as cm:
                     sd._fetch_database_view("tasks")
             self.assertIn(why, cm.exception.message)
-        # The Name alone identifies the document too (as the page accepts).
+        # The database serializer always supplies both identity fields; a name
+        # alone cannot establish that child rows use the browser namespace.
         named = b'<Report Name="DashboardWorkflowTasks"><Details_Collection/></Report>'
         with mock.patch.object(sd, "_run_sql_report", return_value=named):
-            self.assertEqual(sd._fetch_database_view("tasks"), named)
+            with self.assertRaises(sd.SSRSError):
+                sd._fetch_database_view("tasks")
 
     def test_r8_optional_columns_may_be_null_but_must_exist(self):
         root = b'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'
