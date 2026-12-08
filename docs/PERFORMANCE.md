@@ -248,3 +248,21 @@ Do not increase caps or silently discard data to clear an alert. Ask the DBA
 and maintainer to agree a smaller scope or a separately designed bounded-detail
 contract if legitimate production history exceeds this budget. SQL execution
 and serialization time were not measured against city services.
+
+
+## Ordinary-list compatibility run after observation integration (v5.93)
+
+The corrected `tools/performance_audit.cjs` completed exactly 20 filter passes
+per size on December 8 with no page errors and expected record/readiness totals.
+Linux/Chromium 156.0.8078.79, AMD EPYC 9V74 container, 10 GB reported memory;
+CPU allocation varies (Node reported three host CPUs). Viewport 1536 × 864.
+
+| Records | Last render (ms) | Sync filter p95 (ms) | Search latency p95 (ms) | DOM nodes |
+|---:|---:|---:|---:|---:|
+| 1,000 | 366 | 11 | 201 | 42,992 |
+| 5,000 | 1,708 | 51 | 347 | 213,145 |
+| 10,000 | 3,045 | 89 | 498 | 425,492 |
+
+The 1k render/filter budgets pass on this container. The 10k DOM/render cost
+remains material; city-PC volumes/timings determine whether incremental rendering
+is the next performance task. This run does not isolate SQL or certify Windows.

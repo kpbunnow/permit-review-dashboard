@@ -4,7 +4,7 @@
 prepares record-centered extension before additional lifecycle views. Those
 views are deferred; contracts and synthetic proof do not enable them.
 
-Updated 2026-12-08 (America/Chicago), reviewed through v5.90 corrective foundation work.
+Updated 2026-12-08 (America/Chicago), reviewed through v5.93 dependency, observation and payload integration.
 [ROADMAP](ROADMAP.md) owns priorities, task IDs, dependencies and status.
 [The v5.75 review](CODE_REVIEW_V5_75.md) records R1–R10. This guide defines the
 required contracts; it does not assert that every field/guarantee below is
@@ -45,7 +45,13 @@ subject grain/keys, required versus optional dependencies, population/window
 and complete versus bounded results. An empty active-review source establishes
 nothing about the existence of an issued permit or a required inspection.
 Define field authority and source conflict behavior; arrival order alone
-must not decide which lifecycle evidence wins.
+must not decide which lifecycle evidence wins. The loader now resolves required
+dependencies transitively, rejects invalid graphs and shares in-flight requests
+(#103); optional enrichment remains optional. Observations retain actual
+field-source revisions under explicit upgrade/rollback contracts (#104).
+Use [FOUNDATION_READINESS](FOUNDATION_READINESS.md#observation-storage-and-rollback)
+and the [current history budget](PERFORMANCE.md#current-review-history-load-budgets-v593-f7)
+when extending a source; do not infer those contracts from older phase notes.
 
 F1–F8 requires a test-only zero-review record plus inspection-/date-shaped
 subjects to traverse normalization, merging and a selector/details extension.
@@ -62,7 +68,7 @@ through explicit identity/schema migrations and keep current deployment.
 | Site Plan | 30-day scope, stable keyed-task observations and same-task filters | SA06/SA07 verify key semantics |
 | Tasks/Other reviews | Independent rendering, explicit lifecycle, assignment timestamps/ties | SA04/SA08 verify identities and coverage |
 | Issuance trial | Unified current-evidence verdict and explicit evaluation time | SA09 staff fee/hold/prerequisite policy |
-| History trial | Recoverable/versioned load, transitions, bounded complete-period counts | SA10 definitions; F7 worst-case total payload budget |
+| History trial | Recoverable/versioned load, bounded complete-period counts, total row/byte/value rejection and maximum native-browser/server audits (#105) | SA10 definitions/real scope; SA14/SA15 city-PC and Windows memory |
 
 The existing endpoints are `/ssrs.xml`, `/historic.xml` and `/landuse.xml`.
 Keep them compatible; new database-only endpoints may use `/db/<approved-id>.xml`.

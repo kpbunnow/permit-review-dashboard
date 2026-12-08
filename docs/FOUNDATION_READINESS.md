@@ -5,7 +5,7 @@ repeat the proof, and what is still unknown. Companion to
 [FOUNDATION_PLAN.md](FOUNDATION_PLAN.md) (the plan) and
 [ROADMAP.md](ROADMAP.md) (R1–R10 corrections).
 
-Updated 2026-12-08 against v5.87 and corrective foundation work v5.88–5.90.
+Updated 2026-12-08 through v5.93 and [the next-actions review](CODE_REVIEW_2026-12-08_ACTIONS.md).
 Current item status is authoritative only in [ROADMAP](ROADMAP.md#authoritative-status-register).
 **No deferred view is implemented or
 enabled**: no-review issuance, issued permits needing inspection, inspection
@@ -39,11 +39,11 @@ business rule; **enabled** = shipped to staff as a feature.
 |---|---|---|
 | F1 identity and lifetime | `32-records.js`: `recordIdentity`, `sameRecord`, `mergeRecordFacts`, `recordIndex`/`findRecord`, membership (`markSource`, set by `combineReports`), `recordHome`/`recordListed`, `recordFact`/`recordLifecycle` | `tests/js/foundation.test.js` F1 tests: zero-review issued record retained and found by key or number, joined with the active report into one record, absent sources and removed reviews invent nothing, same number with different verified keys kept apart |
 | F2 typed subjects and timestamps | `attachSubject`, `subjectsOf`, `childSubjects`, `subjectId`; R7 (stable Site Plan keys), R10 (full timestamps) | F2 tests: two attempts + a result + a date fact; 09:00 before 14:00; duplicates collapse; reversed order, replay and one/two/one keep identity |
-| F3 source contracts and coverage | `REPORT_SOURCES[..].contract` (grain, keys, home, scope, complete); `sourceCoverage`; `DATABASE_VIEWS` grain/scope; R8 root and per-row checks; R2 independent loading | F3 tests (page) and `FoundationContractTests` (server): every source declares its contract; not requested / unavailable / stale / empty / partial / current kept apart; page and server scopes agree |
+| F3 source contracts and coverage | `REPORT_SOURCES[..].contract` (grain, keys, home, scope, complete); `sourceCoverage`; `DATABASE_VIEWS` grain/scope; R8 root and per-row checks; R2 independent loading; #103 transitive required-dependency load/coverage with shared requests and graph validation | `dependencies.test.js` and browser failure/recovery; F3 tests (page) and `FoundationContractTests` (server): every source declares its contract; not requested / unavailable / stale / empty / partial / current kept apart; page and server scopes agree |
 | F4 facts vs eligibility | `ELIGIBILITY_RULES`, `eligibility`; R1 `issuanceEvidence`/`issuanceVerdict`; R3/R4 lifecycle rules | F4 tests: unimplemented rules answer "unsupported"; stage without evidence is "unknown" with its reason; conflicting closure reports are a conflict; R1 tests and browser scenario |
-| F5 predictable merging and persistence | membership per combine (snapshots never marked); number aliases, field provenance and identity conflicts in `combineReports` (5.84); `attachSubject` order-independent; R7 `migrateWorkKeys` (only unambiguous moves); R8 validation before caching | F1/F2 tests above; `tests/js/identity.test.js` (alias join, note key kept, key conflict recorded with no deep link, provenance, arrival-order/replay/partial-refresh equivalence); R7/R8 tests; storage conflict tests |
-| F6 selectors and shared details | `RECORD_SELECTORS` (`review` drives the lists), `selectRecords`, `DETAIL_SECTIONS` + `detailSectionsHtml` in `drawerHtml`; `STATE.records` keeps every merged record | F6 test: a test-only selector and detail section consume a zero-review record; review lists and drawer unchanged (golden tests, 81 browser scenarios) |
-| F7 bounded costs | sources load by view/section (B2); history on demand (D1/R5); R9 benchmark; history hard bounds and completeness (5.87: `HISTORY_SQL` caps, `Bounded`/`Truncated` flags, `historyScope`) | F7 test (a registered source is not fetched unless declared); `docs/PERFORMANCE.md` standard baseline with exactly 20 completed passes; `history.test.js` F7 tests (truncated instance left out and counted, bounded payload narrowed to its complete days, a bound before the window keeps the period) and the stress test at the cap (15,000 tasks, 90,000 rows); `HistoryQueryTests.test_the_payload_is_bounded_and_says_so`; browser scenario "F7: a bounded history payload ..." |
+| F5 predictable merging and persistence | membership per combine (snapshots never marked); number aliases, field provenance and identity conflicts in `combineReports` (5.84); `attachSubject` order-independent; R7 `migrateWorkKeys` (only unambiguous moves); R8 validation before caching; #104 versioned observations, actual field-source revisions, alias-safe notes and rollback preservation | `observation-contracts.test.js` and frozen legacy-writer fixture; F1/F2 tests above; `tests/js/identity.test.js` (alias join, note key kept, key conflict recorded with no deep link, provenance, arrival-order/replay/partial-refresh equivalence); R7/R8 tests; storage conflict tests |
+| F6 selectors and shared details | `RECORD_SELECTORS` (`review` drives the lists), `selectRecords`, `DETAIL_SECTIONS` + `detailSectionsHtml` in `drawerHtml`; `STATE.records` keeps every merged record | F6 test: a test-only selector and detail section consume a zero-review record; review lists and drawer unchanged (golden tests, current 91-scenario browser suite) |
+| F7 bounded costs | Lazy loading; history caps/complete-period semantics; #105 total 100k rows / 32 MiB XML / 8,192-unit values with SQL/serializer/server/browser rejection and last-good recovery | `history-payload.test.js`, `test_history_payload.py`, native Chromium `tools/history_payload_audit.cjs`, server `tools/history_payload_audit.py`, million-fragment `tools/history_stream_audit.cjs` and [measured budgets](PERFORMANCE.md#current-review-history-load-budgets-v593-f7); prior 90k fixture is a regression sample, not the maximum proof |
 | F8 this record | this file, contributor recipe below | — |
 
 Pull requests: [#86](https://github.com/kpbunnow/permit-review-dashboard/pull/86),
@@ -68,6 +68,8 @@ python -m unittest discover -s tests -p test_database_views.py -v
 node --test
 NODE_PATH=tools/browser/node_modules node tools/browser_smoke.cjs
 NODE_PATH=tools/browser/node_modules node tools/performance_audit.cjs
+NODE_PATH=tools/browser/node_modules node tools/history_payload_audit.cjs
+python tools/history_payload_audit.py  # Linux/macOS; Windows serializer self-test is in unittest
 ```
 
 The foundation tests must pass with the product's `DETAIL_SECTIONS` empty and
@@ -94,7 +96,10 @@ not a claim that registering a selector alone completes the current pipeline.
    timestamp in `at`, and actors kept apart). Do not create review tasks.
 4. **Descriptor.** A `REPORT_SOURCES` entry with `contract` (grain, keys,
    `home` — `null` unless its records belong on an existing review list —
-   scope, complete). Membership is marked for you by `combineReports`.
+   scope, complete, schema, nullable fields, `depends` and optional `enriches`).
+   Required dependencies resolve transitively and failed/unsupported coverage gates
+   decisions; optional enrichment does not load merely because it is declared.
+   Membership is marked for you by `combineReports`.
 5. **Rule.** An `ELIGIBILITY_RULES` entry returning state, reasons and unknown
    evidence, with version and owner. Missing rows stay unknown.
 6. **View.** Copy the shape of `tests/fixtures/lifecycle_profile.js` (the
@@ -110,8 +115,10 @@ not a claim that registering a selector alone completes the current pipeline.
 7. **Tests.** Synthetic fixture under `tests/fixtures/`, contract tests like
    `foundation.test.js`, a browser scenario, and a benchmark run if the
    source can list many records.
-8. **Migration.** If a local tracking key changes, migrate only unambiguous
-   matches (as `migrateWorkKeys` does) and keep view ids.
+8. **Migration.** Keep view IDs and record-scoped personal keys. Observation
+   identity/signature/schema changes require the versioned rules below and
+   upgrade/unsupported/rollback fixtures. Migrate only unambiguous matches;
+   partial or disputed keys cannot infer activity transitions.
 
 ## Remaining integration proof
 
@@ -126,31 +133,32 @@ not a claim that registering a selector alone completes the current pipeline.
   migration are not proved by this guard. Confirm mapping semantics in SA07.
   Future key-first/cross-agency joins remain conditional on
   a verified source contract; do not silently migrate ambiguous personal keys.
-- **F2/F5:** typed subjects have owned nested evidence and deterministic ties.
-  Existing task adapters retain their task-specific models. Observation format
-  migrations and provenance for decision facts beyond common record fields are
-  still required before those persisted contracts change.
-- **F3/F4:** v5.85 supplies explicit evaluation context, source versions,
-  nullable/dependency/bounds declarations and separate source-as-of. v5.89 also
-  rejects unsupported history formats while retaining/retrying the last copy.
-  **Declared dependencies are not yet enforced by the loader.** Next, prove
-  transitive required dependency loading and failed-dependency coverage with
-  test-only sources, keeping optional enrichment optional. No verified source
-  watermark is available; a fetch time must not substitute for one.
+- **F2/F5:** #104 versions observed-history envelopes and normalized identity/
+  signature contracts. Actual field-source revisions include fetch time,
+  source-as-of, schema and coverage; assignment-only changes are observed.
+  Known upgrades rebaseline without fake activity. Unsupported formats stay
+  intact and personal notes remain readable/editable. New source/key contracts
+  still need their own explicit upgrade/rollback tests.
+- **F3/F4:** #103 enforces required dependencies transitively, validates unknown
+  IDs/cycles, shares in-flight requests and qualifies dependent decisions after
+  failures. Optional enrichment stays optional; current query counts do not
+  increase. #104 uses qualified readiness in My work handoffs. Current source
+  descriptors have no required dependencies; synthetic graphs prove the loader,
+  not future source access. Watermarks remain unverified.
 - **F6:** v5.86 proves a record profile through normal loading, filtering,
   counts, details, focus and saved state. v5.90 closes the shared-track gap:
   each view enforces its own selector, evaluated once over the complete record
   universe and cached per snapshot. Unit/browser tests register two distinct
   test-only views; the product still registers no lifecycle track/view/source.
-  Unsupported required dependencies remain F3, not a solved F6 guarantee.
-- **F7:** history caps at 15k task instances × 100 statuses (up to 1.5m rows).
-  v5.89 ranks only nonempty statuses, matching the returned population; open
-  counts obey a narrowed period. All-truncated, same-day-cut or future-dated
-  bounded answers cannot certify a complete period and show no misleading
-  figures. The stress fixture has 15k tasks but only six statuses each (90k
-  rows); it does **not** establish worst-case row/byte/memory performance.
-  Define and prove a total payload budget before promoting this trial or
-  increasing scope. Ordinary lists/search/counts/print remain full scope.
+  Required-dependency behavior is now covered by #103 F3 tests; a future
+  profile must still register and test its own declared dependencies.
+- **F7:** #105 replaces the old 1.5m-row theoretical exposure with a total
+  100,000-row / 32 MiB / 8,192-unit budget. Exact maximum-shape native-browser
+  tests and Python memory audits run in CI; oversized answers are rejected
+  before cache replacement or interpretation. Existing bounded-period and
+  incomplete-instance exclusions remain. Actual scope/volumes, Windows process
+  working sets and city-PC performance remain SA10/SA14/SA15. Ordinary lists/
+  search/counts/print remain full scope.
 - **F8/A6:** documentation/tests establish only stated software scope. All
   ordinary city-PC and DBA acceptance remains pending. Future source schema,
   access, watermarks and policy remain unknown; no agency-wide store is added.
@@ -158,7 +166,33 @@ not a claim that registering a selector alone completes the current pipeline.
 Corrections/development: [#99](https://github.com/kpbunnow/permit-review-dashboard/pull/99),
 [#100](https://github.com/kpbunnow/permit-review-dashboard/pull/100), [#101](https://github.com/kpbunnow/permit-review-dashboard/pull/101).
 See the [follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md) for reproductions,
-exact heads and validation. ROADMAP owns each item's current status.
+exact heads and validation. Next-actions work: [#103](https://github.com/kpbunnow/permit-review-dashboard/pull/103),
+[#104](https://github.com/kpbunnow/permit-review-dashboard/pull/104),
+[#105](https://github.com/kpbunnow/permit-review-dashboard/pull/105), with
+[dated evidence](CODE_REVIEW_2026-12-08_ACTIONS.md). ROADMAP owns each item's current status.
+
+## Observation storage and rollback
+
+Personal notes, follow-ups, acknowledgments and backups remain version 1 with
+their original physical record keys. Unambiguous display aliases can read/edit
+the same note without moving it; ambiguous/disputed matches remain unresolved.
+Do not rename notes by hand to make a match.
+
+Observed-history storage is envelope version 2. Each source snapshot carries
+observation contract version 1, identity/signature versions (current 2), its
+source schema and actual field-source provenance/revision. Known legacy history
+upgrades rebaseline equivalent work without new/gone events and retain matching
+first-seen times and acknowledgments. Missing/partial/conflicting task keys do
+not establish inferred lifecycle transitions. A damaged or future unsupported
+history format is preserved and explained; editing personal notes still works.
+
+Before a controlled upgrade/rollback, export the personal backup and record the
+release version. That backup covers personal tracking, not a promise to restore
+inferred history. v5.90's history writer refuses the newer separate envelope
+instead of overwriting it (frozen compatibility fixture); v5.92+ can resume it.
+Older releases must be assessed separately. Do not delete storage to force an
+upgrade or claim rollback activity continuity without a compatible format.
+The test fixture simulates rollback; city-PC installation/rollback remains SA03.
 
 ## Questions for the DBA and staff (not asked or queried yet)
 

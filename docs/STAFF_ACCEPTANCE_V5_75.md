@@ -1,7 +1,7 @@
 # Staff acceptance checklist: v5.75 developments
 
 Prepared 2026-12-07; follow-up instructions updated 2026-12-08, America/Chicago.
-Stable checklist filename/SA IDs retained; record the actual tested version (v5.90 or later).
+Stable checklist filename/SA IDs retained; record the actual tested version (v5.93 or later for the new gates).
 **Status: all real-workstation acceptance remains pending, confirmed by the maintainer.**
 
 Use this checklist after the related [roadmap corrections](ROADMAP.md) are
@@ -163,7 +163,15 @@ No new formal Site Plan deadline is being accepted here.
    data does not multiply a single instance.
 3. Compare observations across normal refreshes and legitimate workflow changes.
 4. Coordinator records synthetic one-task → two-same-name-tasks → one-task
-   evidence plus row-reordering and legacy-key migration tests.
+   evidence plus row-reordering, partial/missing-key and legacy-key migration tests.
+5. Before an ordinary update, export the personal backup. After updating/reloading,
+   verify existing notes/follow-ups/acknowledgments still belong to the same record
+   and can be edited. Alias display changes must not create duplicate notes.
+6. Coordinator supplies legacy/current/unsupported-history and controlled rollback
+   fixtures from #104; a format upgrade must not label unchanged tasks new/gone.
+   Unsupported history must remain intact while personal notes stay usable.
+   Use the [storage/rollback guidance](FOUNDATION_READINESS.md#observation-storage-and-rollback);
+   staff must not edit localStorage or manufacture live task/key changes.
 
 **Pass:** the unchanged instance is not reported as having departed/reappeared.
 Record-scoped personal notes remain intact. DBA confirms TID4/TID5 semantics;
@@ -181,8 +189,10 @@ a positive repeat count alone does not establish what those fields mean.
    case where available. Compare list, cards, My work and Team workload.
 5. Identify administrative tasks that should be excluded and real review
    tasks that are missing; give the coordinator a sanitized task-name list.
-6. Coordinator supplies controlled task-only source/outage evidence for R2;
-   ordinary staff do not disable city services.
+6. Coordinator supplies controlled task-only source/outage evidence for R2,
+   including reopening a saved Other reviews view with a valid empty task queue
+   and unrelated reports unavailable. Include later recovery and a failed
+   refresh with a last-good task copy; ordinary staff do not disable city services.
 
 **Pass:** all consumers agree about current open versus unknown work, exact
 count drill-down works, and a working task source survives other source failures.
@@ -212,7 +222,10 @@ For each case:
    Coordinator supplies synthetic conflicting/partial-key cases: disputed
    identity cannot say ready, and unrelated partial key fields cannot create
    an internal-key deep link. Do not manufacture conflicts on live records.
-7. Coordinator records R1 explicit-as-of/expiry/failure/file/unknown-provenance regressions.
+7. Compare My work handoffs and next-action text as well as list/cards/details:
+   a stage-only or un-invoiced permit must not say ready, including issuance-only
+   records. Coordinator records R1 explicit-as-of/expiry/failure/file/unknown-
+   provenance and required-source metadata regressions.
    Staff can observe expiry during an ordinary long session; do not change
    the Windows clock to manufacture it.
 
@@ -245,6 +258,11 @@ are accepted, the trial is not an issuance authority.
    Older open work must not appear outside the stated narrowed period.
    Coordinator supplies unsupported-schema and blank-status ranking evidence;
    staff do not change production schemas or cap values to force these cases.
+6. Coordinator supplies #105 whole-answer row/byte/value rejection and last-good
+   recovery evidence. If an ordinary real load exceeds the limit, record the
+   visible warning and ask the maintainer/DBA to assess useful scope; never
+   clear the warning by increasing caps or interpreting a partial answer.
+   Confirm visible exclusions/complete-period wording is useful to staff.
 
 **Pass:** the agreed calculations match ten real examples, uncertainty/exclusions
 are visible and retry works. The ten existing synthetic unit-test examples
@@ -309,6 +327,10 @@ description of any problem.
    the coordinator must use an agreed completed sample before claiming p95.
 4. Do not label total server fetch as isolated SQL time; it includes startup
    and serialization. Do not intentionally load-test city services.
+5. Coordinator/IT records Windows Python, PowerShell and browser process working
+   sets during an ordinary history load, plus rows/bytes and UI responsiveness.
+   Compare [current history budgets](PERFORMANCE.md#current-review-history-load-budgets-v593-f7);
+   Linux synthetic RSS/heap results do not establish Windows acceptance.
 
 **Pass:** representative timings and limitations are recorded against the
 proposed budgets. Coordinator separately completes corrected 1k/5k/10k synthetic
@@ -328,6 +350,11 @@ benchmark sampling (R9). Synthetic speed does not certify production SQL speed.
 - [ ] Confirm workflow instance keys, staff identity fields and deterministic
       history event keys/ordering.
 - [ ] Check busy-time query plans/load through the normal support process.
+- [ ] Confirm the real history population fits the 100,000-row / 32 MiB answer
+      budget and that the existing 180-day/15k-instance/100-status scope is useful.
+      If it does not fit, agree a scope/detail-access design before a cap change;
+      the dashboard rejects oversize answers in full. No test-only row cap should
+      be silently treated as agency-wide completeness.
 
 **Pass:** dated sanitized findings identify verified guarantees and remaining
 limitations. No credentials, raw connection details or real report exports
