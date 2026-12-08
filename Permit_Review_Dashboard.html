@@ -4916,24 +4916,30 @@ function readReportBody(response, limit){
   }
   var reader = response.body.getReader(), decoder = new TextDecoder("utf-8"), parts = [], bytes = 0;
   var buffer = new Uint8Array(65536), used = 0;
-  function read(){
-    return reader.read().then(function(chunk){
-      if (chunk.done) {
-        parts.push(decoder.decode(buffer.subarray(0, used), {stream: true})); parts.push(decoder.decode());
-        return {text: parts.join(""), bytes: bytes};
-      }
-      bytes += chunk.value.byteLength;
-      if (bytes > limit) { reader.cancel().catch(function(){}); throw reportLimitError(); }
-      var offset = 0;
-      while (offset < chunk.value.byteLength) {
-        var count = Math.min(buffer.length - used, chunk.value.byteLength - offset);
-        buffer.set(chunk.value.subarray(offset, offset + count), used); used += count; offset += count;
-        if (used === buffer.length) { parts.push(decoder.decode(buffer, {stream: true})); used = 0; }
-      }
-      return read();
-    });
-  }
-  return read();
+  // A single pump promise avoids retaining one pending promise per tiny
+  // network fragment until EOF. Only the bounded decoded parts survive.
+  return new Promise(function(resolve, reject){
+    function read(){
+      reader.read().then(function(chunk){
+        try {
+          if (chunk.done) {
+            parts.push(decoder.decode(buffer.subarray(0, used), {stream: true})); parts.push(decoder.decode());
+            resolve({text: parts.join(""), bytes: bytes}); return;
+          }
+          bytes += chunk.value.byteLength;
+          if (bytes > limit) { reader.cancel().catch(function(){}); throw reportLimitError(); }
+          var offset = 0;
+          while (offset < chunk.value.byteLength) {
+            var count = Math.min(buffer.length - used, chunk.value.byteLength - offset);
+            buffer.set(chunk.value.subarray(offset, offset + count), used); used += count; offset += count;
+            if (used === buffer.length) { parts.push(decoder.decode(buffer, {stream: true})); used = 0; }
+          }
+          read();
+        } catch (err) { reject(err); }
+      }, reject);
+    }
+    read();
+  });
 }
 
 // Resolves {text, fetchedAt, freshness}: the server says when it fetched the

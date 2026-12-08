@@ -202,7 +202,10 @@ inspection/expiration query or view is introduced.
 The byte cap is the entire serialized XML, including markup and escaped values.
 Values use UTF-16 units consistently with SqlClient and browser strings; the
 Python guard accounts for supplementary characters. Fixed 64 KiB decode chunks
-bound per-chunk overhead even for many tiny network fragments. Row/byte caps are
+bound decoded-part overhead even for many tiny network fragments. A single
+pump avoids retaining a pending promise per fragment. The separate million-
+fragment audit measured 9 MiB retained heap for a 1 MB body (previous recursive
+reader: 101 MiB), against a 64 MiB threshold in a fresh Node process. Row/byte caps are
 hard controls; memory figures below are engineering acceptance budgets for the
 synthetic audits, not operating-system resource quotas.
 
@@ -211,6 +214,7 @@ Repeat with synthetic input only:
 ```bash
 NODE_PATH=tools/browser/node_modules node tools/history_payload_audit.cjs
 python tools/history_payload_audit.py  # Linux/macOS resource API
+node --expose-gc tools/history_stream_audit.cjs
 ```
 
 CI runs these audits in its Linux browser job. Windows CI separately exercises

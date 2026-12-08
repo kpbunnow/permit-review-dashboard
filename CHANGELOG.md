@@ -3,6 +3,7 @@
 ## 5.93
 
 - Review history has a total budget of 100,000 rows, 32 MiB of UTF-8 XML and 8,192 characters per value. The fixed SQL returns at most one extra row for overflow detection; streaming SQL serialization, server validation and browser stream/parser guards reject an oversized answer before it can be cached or interpreted as complete.
+- Fragmented history streams use bounded decode parts and a single pump; a million-fragment synthetic memory audit prevents promise-retention growth.
 - Oversized history preserves the last-good copy with clear recovery guidance. Regular list queries/search/counts/print remain full scope. UTF-8 transfer sizes are measured in bytes; no new data sources or runtime dependencies were added.
 
 ## 5.92

@@ -6,10 +6,10 @@ const xml = n => '<Report xmlns="DashboardReviewHistory" Name="DashboardReviewHi
   '<Details RecordID="TEST-1" Task="Plan Review" Status="Approved" />'.repeat(n) + '</Details_Collection></Report>';
 
 test('history body counts UTF-8 and decodes split multibyte characters', async () => {
-  const D = load(); const bytes = new TextEncoder().encode('A😀éZ'); let i=0;
+  const D = load(); const expected='x'.repeat(65535)+'A😀éZ'; const bytes = new TextEncoder().encode(expected); let i=0;
   const body = new ReadableStream({pull(c){if(i===bytes.length)c.close();else c.enqueue(bytes.slice(i,i+++1));}});
   const result = await D.readReportBody(new Response(body), bytes.length);
-  assert.equal(result.text, 'A😀éZ'); assert.equal(result.bytes, bytes.length);
+  assert.equal(result.text, expected); assert.equal(result.bytes, bytes.length);
   assert.equal(D.reportUtf8Bytes(result.text), bytes.length);
 });
 
