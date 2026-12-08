@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.94"
+VERSION = "5.95"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -362,7 +362,7 @@ DATABASE_VIEWS = {
                  "required": ("RecordID", "Task"),
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
-                 "scope": "permits whose active task is Permit Issuance; says nothing about permits without that task"},
+                 "scope": "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task"},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq"),
                 "grain": "one row per workflow status change",
@@ -866,6 +866,7 @@ _DB_PROBE_LABELS = {
     "db_tasks_live": "live Accela data for the workflow task list",
     "db_issuance_live": "live Accela data for the issuance queue",
     "db_issuance_fees_new": "the issuance queue's fee status",
+    "db_issuance_no_review": "the no-review permits at Permit Issuance",
     "db_history_live": "live Accela data for the review history",
 }
 
@@ -882,7 +883,7 @@ def _db_probe_failure(name, code):
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
         if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
-                    "db_history_live"):
+                    "db_issuance_no_review", "db_history_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -918,6 +919,7 @@ def _db_probe_success(name, value):
                "db_tasks_live": "%d active tasks",
                "db_issuance_live": "%d permits at Permit Issuance",
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
+               "db_issuance_no_review": "%d with every Plan and Zoning Review Not Required",
                "db_history_live": "%d review statuses in the last 180 days"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 

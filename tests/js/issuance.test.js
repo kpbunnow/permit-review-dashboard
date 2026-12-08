@@ -159,3 +159,37 @@ test('other views only say Ready to issue when the Issuance evidence does', () =
   D.STATE.reports.issuance.source = 'file';
   assert.equal(D.issuanceVerdict(q).sub, 'Needs verification');
 });
+
+// No-review issuance (5.95, trial): permits at Permit Issuance whose Plan and
+// Zoning Review tasks are all Not Required, as the query reports with
+// NoReview="Y". Same readiness rule as Issuance; only the selector differs.
+test('no-review issuance: only an explicit NoReview="Y" puts a permit in the view', () => {
+  const D = domain(), permits = new Map();
+  const NONE = Object.assign({}, READY, {RecordID: 'TRD-2026-0201', NoReview: 'Y'});
+  const BLANK = Object.assign({}, READY, {RecordID: 'BLD-2026-0202', NoReview: ''});
+  const MISSING = Object.assign({}, READY, {RecordID: 'BLD-2026-0203'});
+  D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([NONE, BLANK, MISSING])));
+  const all = Array.from(permits.values());
+  assert.deepEqual(Array.from(D.selectRecords('noreview', all), p => p.record_id), ['TRD-2026-0201']);
+  // Every one of them stays in Issuance (the review selector lists issuance-only permits).
+  assert.deepEqual(Array.from(D.selectRecords('review', all), p => p.record_id).sort(),
+    ['BLD-2026-0202', 'BLD-2026-0203', 'TRD-2026-0201']);
+  const p = permits.get('TRD-2026-0201');
+  // The readiness verdict is the Issuance one, unchanged.
+  assert.equal(D.issuanceVerdict(p).sub, 'Ready to issue');
+  assert.equal(D.eligibility('issuance', p).state, 'eligible');
+  // Full details says why there is no review; a reviewed permit does not.
+  assert.match(D.drawerHtml(p, 'noreview'), /data-section="noreview"[\s\S]*every Plan Review and Zoning Review task on this permit is Not Required/);
+  assert.doesNotMatch(D.drawerHtml(permits.get('BLD-2026-0202'), 'issue'), /data-section="noreview"/);
+});
+
+test('no-review issuance: a later refresh without the flag takes the permit out of the view', () => {
+  const D = domain(), permits = new Map();
+  const row = Object.assign({}, READY, {RecordID: 'TRD-2026-0204', NoReview: 'Y'});
+  D.mergeIssuanceRows(permits, D.parseIssuanceXml(xml([row])));
+  assert.equal(permits.get('TRD-2026-0204').iss_no_review, true);
+  const fresh = new Map([['TRD-2026-0204', permits.get('TRD-2026-0204')]]);
+  D.mergeIssuanceRows(fresh, D.parseIssuanceXml(xml([Object.assign({}, row, {NoReview: ''})])));
+  assert.equal(fresh.get('TRD-2026-0204').iss_no_review, false);
+  assert.equal(D.selectRecords('noreview', Array.from(fresh.values())).length, 0);
+});

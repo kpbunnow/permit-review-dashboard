@@ -190,7 +190,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
 | Review history in Metrics | `91-history.js` — `parseHistoryXml`, `historyMetrics` (pure), `historyHtml` (pure), `historyEnsure`; `HISTORY_SQL`, `CONFIG.HISTORY` |
-| Issuance view and its live queue | `59-issuance.js` — `parseIssuanceXml`, `mergeIssuanceRows`, `issuanceReasons`, `issuanceCategory`; `ISSUANCE_SQL` |
+| Issuance and No-review issuance views and their live queue (`NoReview` flag, `noreview` selector in `32-records.js`) | `59-issuance.js` — `parseIssuanceXml`, `mergeIssuanceRows`, `issuanceReasons`, `issuanceCategory`; `ISSUANCE_SQL` |
 | Live workflow-task list (current assignment) | `58-tasks.js` — `parseTasksXml`, `mergeTaskRows`, `taskAssignment`; `TASKS_SQL` |
 | Site Plan Review and its (Land Use) report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
 | Email (mailto / Outlook web) | `A0-event-wiring.js` — `buildComposeUrl`, `sendSelectedEmails`; templates `EMAIL_TEMPLATES` and `CONFIG.EMAIL_*` in `10-config.js` |
@@ -247,8 +247,10 @@ connection string.
 
 **Highest long-term priority:** follow `docs/FOUNDATION_PLAN.md` (F1–F8)
 and the priority/status in `docs/ROADMAP.md`. Current R1–R10 defects remain
-immediate corrections. The maintainer has deferred new no-plan-review issuance,
-issued-permit/inspection, inspection-history and expiration views; foundation
+immediate corrections. No-review issuance shipped as a trial in 5.95 (the `noreview` view and
+selector on the Issuance track: the worked example of a lifecycle view). The
+maintainer has deferred the issued-permit/inspection, inspection-history and
+expiration views; foundation
 work proves extensibility with synthetic data, without implementing those views.
 Use record identity/lifecycle independent of review presence, typed subject
 adapters, explicit source coverage/provenance and shared selectors/details.

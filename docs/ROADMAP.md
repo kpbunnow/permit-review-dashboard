@@ -1,6 +1,6 @@
 # Development roadmap
 
-Refreshed 2026-12-08 (America/Chicago) at v5.94. This is the authoritative
+Refreshed 2026-12-08 (America/Chicago) at v5.95. This is the authoritative
 list of **open** work. Finished items are not repeated here; their one-line
 record is under [Closed items](#closed-items-reference-only) and their history
 is in the [CHANGELOG](../CHANGELOG.md),
@@ -19,9 +19,11 @@ The planned development is complete and accepted:
   observations, per-view selectors and bounded history are all proven
   ([record](FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08)).
 
-What remains is small: one security item waiting on the DBA, one wording item
-waiting on the maintainer, and ongoing maintenance. New feature work starts
-only when the maintainer asks for it.
+Development has moved to the next level: the first deferred lifecycle view,
+**no-review issuance (N1)**, was requested by the maintainer and shipped as a
+trial in 5.95. It needs its own staff check (SA17). Also open: one security
+item waiting on the DBA, one wording item waiting on the maintainer, and
+ongoing maintenance. Other lifecycle views start only when requested.
 
 **Success** stays as before. Staff can quickly see their next action, the
 real owner and status of parallel work, how old and how complete the evidence
@@ -39,9 +41,9 @@ rather than copy loading, filtering, eligibility or detail logic.
    staff/DBA re-check of the affected SA items before release, recorded in
    RELEASE_ACCEPTANCE.
 3. **Deferred views stay deferred until requested.** No production queries,
-   screens, policy calculations or empty tabs for: a no-plan-review issuance
-   queue, issued permits needing inspections, inspection results/history, or
-   expiration/renewal monitoring.
+   screens, policy calculations or empty tabs for: issued permits needing
+   inspections, inspection results/history, or expiration/renewal monitoring.
+   (No-review issuance was requested and is N1.)
 4. **Scope limits stay.** Keep the 30-day Site Plan record-open-date window and
    no new formal Site Plan deadlines. Personal notes stay on each computer;
    shared messaging is on hold. The dashboard remains read-only.
@@ -55,6 +57,7 @@ Open items only.
 
 | ID | Item | Priority / status | Remaining work | Waiting on |
 |---|---|---|---|---|
+| N1 | No-review issuance view | P1 / trial (5.95) | Staff check SA17: confirm "Not Required" is the exact status, the record types involved, the `db_issuance_no_review` count against Accela, and five permits; then the maintainer promotes or adjusts it | Staff, DBA (SA17) |
 | X1 | SQL transport encryption | P1 / blocked | The DBA confirms the SQL server presents a trusted certificate. Then add `Encrypt=True` to the connection string, test it on a city PC (every source still loads, `--diagnose --database` passes), and record it | DBA/IT (SA15 did not confirm the certificate) |
 | X2 | Two disabled email templates | P2 / blocked | Enable them once their wording is approved; check the Outlook draft on a city PC | Maintainer wording |
 | M1 | Maintenance | Ongoing | Regressions and staff-reported problems (Standing rule 1); Python and Windows updates within the 3.14 minimum; keep FOUNDATION_READINESS current when a source or contract changes | — |
@@ -63,9 +66,24 @@ Open items only.
 
 ## Plan from here
 
+### Now — the no-review issuance trial (N1)
+
+- Distribute 5.95 and run [SA17](STAFF_ACCEPTANCE_V5_75.md#sa17--no-review-issuance-trial-595).
+- **How it works:** the issuance query marks a permit `NoReview="Y"` when it
+  has at least one Plan/Zoning Review task and every such task's status is
+  Not Required (explicit evidence; a missing task never counts). Such permits
+  are admitted whatever their record type; everything else keeps the
+  Building/Zoning rule. The view is a REVIEW_TYPES entry on the Issuance
+  track with its own record selector (`noreview`) and a Full details section;
+  it reuses Issuance's readiness rule, so no generic code branches on it (F6).
+- **If SA17 finds a different status name or extra conditions:** change only
+  the `NoReview` expression in `ISSUANCE_SQL` and the `db_issuance_no_review`
+  probe together (a test keeps them aligned), then re-run SA17 and SA09.
+- **Done when:** SA17 passes and the maintainer removes "(trial)".
+
 ### Now — keep the accepted release healthy
 
-- Distribute 5.94 (it only removes the trial labels from 5.93's tested behavior).
+- 5.94 (trial labels removed from 5.93's tested behavior) is the accepted baseline.
 - Handle staff reports as M1: reproduce with synthetic data, fix with a
   regression test, release, and re-check the affected SA item if the fix
   touches a query or rule (Standing rule 2).
@@ -78,8 +96,8 @@ Open items only.
 
 None of these is scheduled. Each starts with discovery, not code:
 
-- **Lifecycle views** (no-review issuance, issued permits needing inspections,
-  inspection history, expiration/renewal):
+- **Further lifecycle views** (issued permits needing inspections,
+  inspection history, expiration/renewal); N1 is the worked example:
   1. Agree the daily need, source tables, keys and rules with staff and the
      DBA, using the open questions in FOUNDATION_READINESS.
   2. Build the view as a `kind: "record"` track and selector, following the
@@ -103,7 +121,8 @@ None of these is scheduled. Each starts with discovery, not code:
 | Owner | Input needed | Unblocks |
 |---|---|---|
 | DBA / IT | Whether the SQL server certificate can be trusted for encrypted connections | X1 |
-| Maintainer | Wording for the two disabled email templates; any request for a deferred view or audience; update-share publishing permissions; branch protection and merged-branch cleanup | X2, Later items |
+| Staff / DBA | SA17 for the no-review issuance trial | N1 |
+| Maintainer | Promote N1 after SA17; wording for the two disabled email templates; any request for a deferred view or audience; update-share publishing permissions; branch protection and merged-branch cleanup | X2, Later items |
 | SSRS owners (optional) | Fallback report publication; stable named Historic columns (positional columns remain a fallback risk) | SSRS fallback only; database-only views need no SSRS report |
 
 ## How to deliver an item

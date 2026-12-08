@@ -262,6 +262,24 @@ class IssuanceQueryTests(unittest.TestCase):
         self.assertTrue(used)
         self.assertEqual(used - aliases, set())
 
+    def test_no_review_permits_need_explicit_not_required_evidence(self):
+        # No-review issuance (5.95): every Plan/Zoning Review task must say Not
+        # Required, at least one must exist, and only such permits are let in
+        # outside the Building/Zoning types. The flag is NULL otherwise.
+        iss = self.SQL.split("INTO #iss")[1].split("CREATE CLUSTERED INDEX ix_iss")[0]
+        self.assertIn("AND (A.B1_PER_TYPE IN (''Building'',''Zoning'') OR nr.NO_REVIEW = ''Y'')", iss)
+        self.assertEqual(iss.count("SD_PRO_DES IN (''Plan Review'',''Zoning Review'')"), 2)
+        self.assertIn("THEN ''Y'' END AS NO_REVIEW", iss)
+        self.assertIn("CASE WHEN EXISTS (", iss)
+        self.assertIn("AND NOT EXISTS (", iss)
+        self.assertIn("r.SD_APP_DES IS NULL OR UPPER(LTRIM(RTRIM(r.SD_APP_DES))) <> ''NOT REQUIRED''", iss)
+        self.assertNotIn("ELSE", iss.split("CROSS APPLY")[1])
+        self.assertIn("t.NO_REVIEW AS NoReview,", self.SQL)
+        # The diagnose probe counts the same population.
+        probe = dict(report_scripts.DB_PROBES)["db_issuance_no_review"]
+        self.assertIn("UPPER(LTRIM(RTRIM(R.SD_APP_DES))) = ''NOT REQUIRED''", probe)
+        self.assertIn("NOT EXISTS", probe)
+
     def test_the_page_asks_for_a_registered_view_and_waits_longer(self):
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
             config = fh.read()

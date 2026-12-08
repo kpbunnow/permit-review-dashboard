@@ -172,6 +172,29 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
     })() },
+  // No-review issuance (5.95, trial; maintainer request December 2026):
+  // permits at Permit Issuance whose Plan and Zoning Review tasks are all
+  // Not Required. Same track, readiness rule and evidence as Issuance (where
+  // they also stay listed); only the record selector differs, so nothing in
+  // loading, filters, counts or details branches on it (F6). Never rename
+  // the id "noreview": saved filters store it.
+  { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+    selector: "noreview", requires: ["hasiss"], excludes: [],
+    approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "Needs verification";
+      n[CAT_ON_APPL] = "Balance due";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "No review needed, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
+      b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
+      b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
   // Task names and owners checked by staff (roadmap C2/C3); promoted from
   // trial in 5.94. Never rename the id "other": saved filters store it.
   { id: "other", label: "Other reviews", track: "oth", report: "tasks", section: "bcr",

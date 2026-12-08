@@ -375,6 +375,30 @@ belong in repository acceptance evidence.
 
 Inspections/enforcement discovery is outside this acceptance release.
 
+## SA17 — No-review issuance trial (5.95)
+
+**Who:** issuance/fee staff, coordinator and DBA. **Related:** roadmap N1.
+
+1. DBA: run `--diagnose --database` and note the `db_issuance_no_review` count
+   (permits at Permit Issuance whose Plan and Zoning Review tasks all say Not
+   Required). Compare it with an Accela search for the same population.
+2. Staff: confirm that "Not Required" is the exact status Accela uses, and
+   name the record types these permits have. Permits of types other than
+   Building and Zoning now enter the issuance queue only through this rule.
+3. Pick at least five permits from the No-review issuance view, including a
+   ready one, one with a balance and one with a hold or un-invoiced fee. For
+   each, confirm in Accela that every Plan/Zoning Review task is Not Required
+   and that the category and reasons match the Issuance view's.
+4. Pick two permits whose review was actually done (Approved). They must
+   **not** appear in No-review issuance, and must still appear in Issuance.
+5. Open Full details on a no-review permit: the Reviews section says no plan
+   review was needed. Save the view as the opening view and reopen the
+   dashboard: it opens on No-review issuance.
+
+**Pass:** the view lists exactly the permits staff expect, nothing else
+disappears from Issuance, and the readiness verdicts match Issuance. The
+trial label stays until this passes and the maintainer promotes it.
+
 ## Copyable result entry
 
 ```markdown
