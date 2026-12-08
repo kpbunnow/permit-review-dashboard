@@ -206,6 +206,28 @@ async function main() {
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-9101');
     });
 
+    await scenario("F6: views sharing a track keep distinct selector membership and counts", async p=>{
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8"),end=html.lastIndexOf("})();");
+      const extension=lifecycleProfile+'\nRECORD_SELECTORS.unissued=function(records){return records.filter(function(p){return p.has_lct&&recordLifecycle(p).state==="unknown";});};'+
+        'SECTIONS.push({id:"lcu",label:"Unissued (test)"});'+
+        'REVIEW_TYPES.push(Object.assign({},REVIEW_TYPES.filter(function(v){return v.id==="lct";})[0],{id:"lcu",section:"lcu",label:"Unissued (test)",selector:"unissued"}));';
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html.slice(0,end)+extension+'\n'+html.slice(end)}));
+      const row=(id,issued)=>'<Details RecordID="'+id+'" Address="1 Example St" Issued="'+issued+'" AttemptId="1" AttemptAt="2026-03-04T09:00:00" Result="Fail" Inspector="Ivy Inspector" />';
+      await p.route('**/test-lifecycle.xml',r=>r.fulfill({contentType:'application/xml',body:'<Report xmlns="TestLifecycleRecords" Name="TestLifecycleRecords"><Details_Collection>'+row('TEST-2026-9201','2026-03-02T00:00:00')+row('TEST-2026-9202','')+'</Details_Collection></Report>'}));
+      await p.goto(origin);await count(p,4);
+      await p.locator('input[name=section][value=lct]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-9201');
+      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);
+      await p.locator('input[name=section][value=lcu]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-9202');
+      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);
+      await p.locator('.rec:not(.hidden) .drawer-btn').click();
+      assert.match(await p.locator('#drawer').innerText(),/TEST-2026-9202/);
+      await p.locator('#drawerClose').click();
+      await p.locator('#metricsBtn').click();
+      assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/2 records|2 permits/);
+    });
+
     await scenario("Review history loads only when Metrics opens, once, with definitions and attribution", async p=>{
       let hits=0;
       const day=n=>{const d=new Date(Date.now()-n*86400000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T00:00:00';};

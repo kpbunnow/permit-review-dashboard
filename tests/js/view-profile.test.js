@@ -66,3 +66,38 @@ test('without its source the profile lists nothing and review lists are unchange
   assert.equal(D.viewRecords(records).length, D.selectRecords('review', records).length);
   assert.equal(records.some(r => D.permitInReviewType(r, 'lct')), false);
 });
+
+test('two views sharing a track honor their own selectors rather than their union', () => {
+  const D = setup();
+  D.REPORT_SOURCES.lifecycle.snapshot.push({id: 'TEST-2026-9102', address: '2 Example St', issued: '', attempt: '1', result: 'Fail', inspector: 'Ivy Inspector'});
+  D.RECORD_SELECTORS.unissued = list => list.filter(p => p.has_lct && D.recordLifecycle(p).state === 'unknown');
+  D.SECTIONS.push({id: 'lcu', label: 'Unissued (test)'});
+  D.REVIEW_TYPES.push({...D.REVIEW_TYPES.find(v => v.id === 'lct'), id: 'lcu', section: 'lcu', label: 'Unissued (test)', selector: 'unissued'});
+  const records = Array.from(D.combineReports().permits.values());
+  const a = records.find(p => p.record_id === 'TEST-2026-9101');
+  const b = records.find(p => p.record_id === 'TEST-2026-9102');
+  assert.ok(D.viewRecords(records).includes(a) && D.viewRecords(records).includes(b));
+  assert.equal(D.permitInReviewType(a, 'lct'), true);
+  assert.equal(D.permitInReviewType(a, 'lcu'), false);
+  assert.equal(D.permitInReviewType(b, 'lct'), false);
+  assert.equal(D.permitInReviewType(b, 'lcu'), true);
+  assert.equal(D.permitInSection(a, 'lcu'), false);
+  assert.equal(D.permitInSection(b, 'lct'), false);
+});
+
+
+test('aggregate selectors use the full snapshot and are evaluated once per render selection', () => {
+  const D = setup();
+  const records = Array.from(D.combineReports().permits.values());
+  const target = records[records.length - 1];
+  let calls = 0;
+  D.RECORD_SELECTORS.lifecycle = list => { calls++; return list.slice(-1); };
+  const selected = D.selectViewRecords(records, new Date(2026, 2, 5));
+  assert.equal(calls, 1);
+  D.STATE.records = records;
+  D.STATE.viewSelections = selected.selections;
+  D.STATE.viewSelectionUniverse = new Set(records);
+  assert.equal(D.permitInReviewType(target, 'lct'), true);
+  assert.equal(D.permitInReviewType(records[0], 'lct'), false);
+  assert.equal(calls, 1); // cached membership, not an O(n) selector per row/filter
+});

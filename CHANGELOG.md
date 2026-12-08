@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.90
+
+- Foundation view selectors now constrain each view, its counts and metrics, rather than only choosing the union of rows to render. Two test-only views sharing one track stay separate. Selectors run once per rendered snapshot over the full record set; filtering reuses cached membership. Existing review views keep their membership rules and output.
+
 ## 5.89
 
 - History cap ranking excludes blank statuses, matching the returned event population; hidden blank events can no longer establish a misleading completeness boundary.

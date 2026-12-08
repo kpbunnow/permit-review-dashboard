@@ -231,6 +231,10 @@ function inReviewType(r, rt){
   for (var j = 0; j < def.excludes.length; j++) {
     if (flag(def.excludes[j])) return false;
   }
+  if (def.selector && def.selector !== "review") {
+    var members = " " + (r.getAttribute("data-view-membership") || "") + " ";
+    if (members.indexOf(" " + def.id + " ") < 0) return false;
+  }
   return true;
 }
 

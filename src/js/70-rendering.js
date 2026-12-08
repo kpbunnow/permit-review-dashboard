@@ -30,7 +30,10 @@ function renderAll(data){
   // show what the views' selectors pick (viewRecords), so a record kept only
   // for its lifecycle facts is never added to a review list (F6).
   STATE.records = Array.from(data.permits.values());
-  STATE.permits = viewRecords(STATE.records);
+  var selected = selectViewRecords(STATE.records, new Date());
+  STATE.permits = selected.records;
+  STATE.viewSelections = selected.selections;
+  STATE.viewSelectionUniverse = new Set(STATE.records);
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
@@ -84,10 +87,10 @@ function renderAll(data){
 // Which permits belong to a section: those with a review its views read. A
 // permit with no review at all is the main report's, so Building Code Review's.
 function permitInSection(p, section){
-  var tracks = viewsInSection(section).map(function(t){ return t.track; });
+  var views = viewsInSection(section);
   var any = Object.keys(REVIEW_TRACKS).filter(function(t){ var def=REVIEW_TRACKS[t];return trackPresent(p,t) && !(def.taskList && def.suppress && def.suppress(p)); });
   if (!any.length) return !p.has_lu && recordHome(p) === section;
-  return any.some(function(t){ return tracks.indexOf(t) >= 0; });
+  return any.some(function(t){ return views.some(function(v){ return v.track === t && selectorAllowsRecord(p, v); }); });
 }
 
 // "Loaded <time> CT · N permits": N counts the section on screen.
@@ -482,7 +485,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-hist-days="' + (a.histDays != null ? a.histDays : "") + '"' +
     ' data-hist-stxt="' + esc(a.histSTxt) + '"' +
     ' data-hist-waiting="' + (a.histWait ? "1" : "0") + '"' +
-    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p);
+    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p) + recordViewAttrs(p);
 }
 
 function renderOneRecord(p){

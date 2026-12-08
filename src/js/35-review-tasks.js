@@ -90,8 +90,9 @@ function taskColour(task){
   return "green";
 }
 
-function permitInReviewType(p, rt){
+function permitInReviewType(p, rt, records, now){
   return inReviewType({getAttribute: function(name){
+    if (name === "data-view-membership") return recordViewMembership(p, records, now);
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
     var match = name.match(/^data-has(.+)$/);
     return match && tasksFor(p, match[1]).length ? "1" : "0";
