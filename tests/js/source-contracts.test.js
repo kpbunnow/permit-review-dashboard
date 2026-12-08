@@ -20,7 +20,8 @@ test('F3: every source declares a versioned, complete contract', () => {
     for (const dep of c.depends.concat(c.enriches)) assert.ok(dep in D.REPORT_SOURCES, id + ' -> ' + dep);
   }
   // The Site Plan window is declared, not implied.
-  assert.match(D.REPORT_SOURCES.landuse.contract.bounds.window, /30 days/);
+  assert.match(D.REPORT_SOURCES.landuse.contract.bounds.window, /records opened in the last 30 days/);
+  assert.match(D.REPORT_SOURCES.landuse.contract.scope, /records opened in the approved 30-day test window/);
 });
 
 test('F3: a newer answer format is refused with what to do; older or unversioned is accepted', () => {

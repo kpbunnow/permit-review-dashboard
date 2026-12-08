@@ -2455,6 +2455,10 @@ function inReviewType(r, rt){
   for (var j = 0; j < def.excludes.length; j++) {
     if (flag(def.excludes[j])) return false;
   }
+  if (def.selector && def.selector !== "review") {
+    var members = " " + (r.getAttribute("data-view-membership") || "") + " ";
+    if (members.indexOf(" " + def.id + " ") < 0) return false;
+  }
   return true;
 }
 
@@ -3508,16 +3512,38 @@ function selectRecords(selectorId, records, now){
 // order. Each view's own rows are then picked by its track and flags, as
 // before, so a view whose records have no review track needs no branch in
 // rendering, filtering, counting or details (F6).
-function viewRecords(records, now){
-  var ids = [];
+function selectViewRecords(records, now){
+  var selections = new Map(), chosen = new Set();
   REVIEW_TYPES.forEach(function(v){
     var id = v.selector || "review";
-    if (ids.indexOf(id) < 0) ids.push(id);
+    if (!selections.has(id)) selections.set(id, new Set(selectRecords(id, records, now)));
   });
-  if (ids.length === 1) return selectRecords(ids[0], records, now);
-  var chosen = new Set();
-  ids.forEach(function(id){ selectRecords(id, records, now).forEach(function(p){ chosen.add(p); }); });
-  return records.filter(function(p){ return chosen.has(p); });
+  selections.forEach(function(set){ set.forEach(function(p){ chosen.add(p); }); });
+  return {records: records.filter(function(p){ return chosen.has(p); }), selections: selections};
+}
+function viewRecords(records, now){ return selectViewRecords(records, now).records; }
+
+// The union only decides which rows to build. Each view must still enforce
+// its own selector, including when it shares a track with another view.
+// A rendered snapshot caches each selector once over the complete universe;
+// headless callers can supply that universe explicitly (not just one record).
+function selectorAllowsRecord(p, view, records, now){
+  var id = view.selector || "review";
+  if (id === "review") return true; // existing review membership uses flags
+  if (!records && STATE.viewSelectionUniverse && STATE.viewSelectionUniverse.has(p) && STATE.viewSelections) {
+    var selected = STATE.viewSelections.get(id);
+    if (selected) return selected.has(p);
+  }
+  return selectRecords(id, records || [p], now || new Date()).indexOf(p) >= 0;
+}
+function recordViewMembership(p, records, now){
+  return REVIEW_TYPES.filter(function(v){
+    return v.selector && v.selector !== "review" && selectorAllowsRecord(p, v, records, now);
+  }).map(function(v){ return v.id; }).join(" ");
+}
+function recordViewAttrs(p){
+  if (!REVIEW_TYPES.some(function(v){ return v.selector && v.selector !== "review"; })) return "";
+  return ' data-view-membership="' + esc(recordViewMembership(p)) + '"';
 }
 
 // Extra Full details sections: {id, title, applies(p), html(p)}. Each is
@@ -3622,8 +3648,9 @@ function taskColour(task){
   return "green";
 }
 
-function permitInReviewType(p, rt){
+function permitInReviewType(p, rt, records, now){
   return inReviewType({getAttribute: function(name){
+    if (name === "data-view-membership") return recordViewMembership(p, records, now);
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
     var match = name.match(/^data-has(.+)$/);
     return match && tasksFor(p, match[1]).length ? "1" : "0";
@@ -4776,9 +4803,9 @@ var REPORT_SOURCES = {
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
     contract: {grain: "one row per active workflow task on a land use record", keys: ["RecordId", "TID4", "TID5"], home: "lu",
-      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR active tasks; closed tasks for the approved 30-day window", complete: true,
+      scope: "LNDUSE/LNDMAP/LNDMAC/LNDSPR tasks on records opened in the approved 30-day test window", complete: true,
       schema: 1, nullable: ["TID4", "TID5", "AssignedTo", "TaskStatus", "ParentTask", "contacts"],
-      depends: [], enriches: [], bounds: {window: "records opened in the last 30 days (closed tasks)", limit: null, paging: false}},
+      depends: [], enriches: [], bounds: {window: "records opened in the last 30 days", limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59-issuance.js): the Issuance view's own report. Before
   // the task list, so that list can attach to the permits it adds.
@@ -7942,7 +7969,10 @@ function renderAll(data){
   // show what the views' selectors pick (viewRecords), so a record kept only
   // for its lifecycle facts is never added to a review list (F6).
   STATE.records = Array.from(data.permits.values());
-  STATE.permits = viewRecords(STATE.records);
+  var selected = selectViewRecords(STATE.records, new Date());
+  STATE.permits = selected.records;
+  STATE.viewSelections = selected.selections;
+  STATE.viewSelectionUniverse = new Set(STATE.records);
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
@@ -7996,10 +8026,10 @@ function renderAll(data){
 // Which permits belong to a section: those with a review its views read. A
 // permit with no review at all is the main report's, so Building Code Review's.
 function permitInSection(p, section){
-  var tracks = viewsInSection(section).map(function(t){ return t.track; });
+  var views = viewsInSection(section);
   var any = Object.keys(REVIEW_TRACKS).filter(function(t){ var def=REVIEW_TRACKS[t];return trackPresent(p,t) && !(def.taskList && def.suppress && def.suppress(p)); });
   if (!any.length) return !p.has_lu && recordHome(p) === section;
-  return any.some(function(t){ return tracks.indexOf(t) >= 0; });
+  return any.some(function(t){ return views.some(function(v){ return v.track === t && selectorAllowsRecord(p, v); }); });
 }
 
 // "Loaded <time> CT · N permits": N counts the section on screen.
@@ -8394,7 +8424,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     ' data-hist-days="' + (a.histDays != null ? a.histDays : "") + '"' +
     ' data-hist-stxt="' + esc(a.histSTxt) + '"' +
     ' data-hist-waiting="' + (a.histWait ? "1" : "0") + '"' +
-    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p);
+    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p) + recordViewAttrs(p);
 }
 
 function renderOneRecord(p){

@@ -405,16 +405,38 @@ function selectRecords(selectorId, records, now){
 // order. Each view's own rows are then picked by its track and flags, as
 // before, so a view whose records have no review track needs no branch in
 // rendering, filtering, counting or details (F6).
-function viewRecords(records, now){
-  var ids = [];
+function selectViewRecords(records, now){
+  var selections = new Map(), chosen = new Set();
   REVIEW_TYPES.forEach(function(v){
     var id = v.selector || "review";
-    if (ids.indexOf(id) < 0) ids.push(id);
+    if (!selections.has(id)) selections.set(id, new Set(selectRecords(id, records, now)));
   });
-  if (ids.length === 1) return selectRecords(ids[0], records, now);
-  var chosen = new Set();
-  ids.forEach(function(id){ selectRecords(id, records, now).forEach(function(p){ chosen.add(p); }); });
-  return records.filter(function(p){ return chosen.has(p); });
+  selections.forEach(function(set){ set.forEach(function(p){ chosen.add(p); }); });
+  return {records: records.filter(function(p){ return chosen.has(p); }), selections: selections};
+}
+function viewRecords(records, now){ return selectViewRecords(records, now).records; }
+
+// The union only decides which rows to build. Each view must still enforce
+// its own selector, including when it shares a track with another view.
+// A rendered snapshot caches each selector once over the complete universe;
+// headless callers can supply that universe explicitly (not just one record).
+function selectorAllowsRecord(p, view, records, now){
+  var id = view.selector || "review";
+  if (id === "review") return true; // existing review membership uses flags
+  if (!records && STATE.viewSelectionUniverse && STATE.viewSelectionUniverse.has(p) && STATE.viewSelections) {
+    var selected = STATE.viewSelections.get(id);
+    if (selected) return selected.has(p);
+  }
+  return selectRecords(id, records || [p], now || new Date()).indexOf(p) >= 0;
+}
+function recordViewMembership(p, records, now){
+  return REVIEW_TYPES.filter(function(v){
+    return v.selector && v.selector !== "review" && selectorAllowsRecord(p, v, records, now);
+  }).map(function(v){ return v.id; }).join(" ");
+}
+function recordViewAttrs(p){
+  if (!REVIEW_TYPES.some(function(v){ return v.selector && v.selector !== "review"; })) return "";
+  return ' data-view-membership="' + esc(recordViewMembership(p)) + '"';
 }
 
 // Extra Full details sections: {id, title, applies(p), html(p)}. Each is
