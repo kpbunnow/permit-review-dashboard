@@ -119,24 +119,22 @@ function parseLandUseXmlContent(text, where){
 // already there, address, description and ids are only filled where empty.
 // The rows themselves are never changed (the snapshot is reused on refresh).
 function mergeLandUseRows(permits, rows){
-  var skipped = 0, seen = {};
+  var skipped = 0, seen = new Set();
   rows.forEach(function(row){
     var rid = luVal(row, "RecordId");
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen[rid]) { seen[rid] = true; p.lu_tasks = []; }
+    if (!seen.has(p)) { seen.add(p); p.lu_tasks = []; }
     mergeLandUseRow(p, row);
   });
-  Object.keys(seen).forEach(function(rid){ landUseTaskKeys(permits.get(rid).lu_tasks); });
+  seen.forEach(function(p){ landUseTaskKeys(p.lu_tasks); });
   return { rows: rows.length, skipped: skipped };
 }
 
 function mergeLandUseRow(p, row){
   p.has_lu = true;
-  takeFirst(p, "accela_id1", luVal(row, "TID1"));
-  takeFirst(p, "accela_id2", luVal(row, "TID2"));
-  takeFirst(p, "accela_id3", luVal(row, "TID3"));
+  offerRecordIdentity(p, [luVal(row, "TID1"), luVal(row, "TID2"), luVal(row, "TID3")], "landuse");
   takeFirst(p, "address", luStreet(luVal(row, "SiteAddress")));
   takeFirst(p, "description", luVal(row, "DetailedDescription"));
   takeFirst(p, "lu_type", luVal(row, "RecordType"));
@@ -244,7 +242,7 @@ function landUseReadiness(p){
   var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
   var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
   var completed = children.filter(function(t){ return t.completionKnown === true && t.complete === true; }).length;
-  return {ready: landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
+  return {ready: !identityConflict(p) && landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
     parentId: parent ? parent.id : "", total: children.length, completed: completed};
 }
 
@@ -258,6 +256,7 @@ function landUseReadyHtml(p, detail){
     }).map(function(t){ return t.task; });
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
       result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
+      (identityConflict(p) ? ' Sources disagree on the record identity; verify it in Accela.' : '') +
       (inactive.length ? ' Inactive unfinished subtasks: ' + esc(inactive.join(", ")) + '.' : '') + '</p></div>';
   }
   var text = "LM Agency Verification ready to advance";

@@ -72,7 +72,7 @@ var REVIEW_TRACKS = {
   iss: { name: "Issuance", otherName: "", others: [], present: "has_iss",
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
-         categorize: function(t){ return issuanceCategory(t); },
+         categorize: function(t, p){ return issuanceCategory(t, null, p); },
          ageDefault: { warn: null, alert: null } },
   // Every other active review task on Building / Zoning permits, from the
   // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review

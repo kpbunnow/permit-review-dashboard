@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.88
+
+- Record identity evidence is retained as whole source-reported keys with provenance; partial components from different rows can no longer manufacture a verified Accela link. Compatible complete evidence supersedes a partial key, and contradictory keys prevent Ready to issue across lists, shared eligibility and details.
+- Number aliases within a source retain the first printed record/note key and all distinct review/task instances. Case variations no longer reset Site Plan/issuance collections or drop parallel Other reviews tasks.
+
 ## 5.87
 
 - Foundation F7: the review history behind Metrics now has fixed limits, so a very busy period cannot make the query or the page grow without end: at most 15,000 review tasks (the most recently active) and 100 statuses per task. A limit is never applied silently. If more tasks exist, the panel says so and starts its figures on the first day it holds completely. A task with more than 100 statuses is left out of the figures and counted ("check it in Accela"). With today's volumes neither limit is expected to be reached; the numbers are to be confirmed with the DBA. The Metrics panel looks the same when no limit is reached.

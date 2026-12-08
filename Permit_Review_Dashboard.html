@@ -2295,7 +2295,7 @@ var REVIEW_TRACKS = {
   iss: { name: "Issuance", otherName: "", others: [], present: "has_iss",
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
-         categorize: function(t){ return issuanceCategory(t); },
+         categorize: function(t, p){ return issuanceCategory(t, null, p); },
          ageDefault: { warn: null, alert: null } },
   // Every other active review task on Building / Zoning permits, from the
   // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review
@@ -3017,9 +3017,8 @@ function addContact(bucket, name, phone, email){
 function mergeRow(p, row){
   // Accela internal ID parts, if this report supplies them under any of
   // the accepted column names. Harmless no-op when absent.
-  takeFirst(p, "accela_id1", firstCell(row, CONFIG.ACCELA.ID1_FIELDS));
-  takeFirst(p, "accela_id2", firstCell(row, CONFIG.ACCELA.ID2_FIELDS));
-  takeFirst(p, "accela_id3", firstCell(row, CONFIG.ACCELA.ID3_FIELDS));
+  offerRecordIdentity(p, [firstCell(row, CONFIG.ACCELA.ID1_FIELDS),
+    firstCell(row, CONFIG.ACCELA.ID2_FIELDS), firstCell(row, CONFIG.ACCELA.ID3_FIELDS)], "main");
 
   takeFirst(p, "address", fmtAddress(cellVal(row, "ADDR_LINE")));
 
@@ -3163,12 +3162,17 @@ function sameRecord(a, b){
 function mergeRecordFacts(target, facts, source){
   if (!sameRecord(target, facts)) return {merged: false, conflict: "identity"};
   var conflicts = [];
-  ["address", "description", "accela_id1", "accela_id2", "accela_id3", "agency"].forEach(function(field){
+  ["address", "description", "agency"].forEach(function(field){
     var v = facts[field];
     if (v === undefined || v === null || v === "") return;
     if (!target[field]) target[field] = v;
     else if (String(target[field]) !== String(v)) conflicts.push(field);
   });
+  var parts = IDENTITY_FIELDS.map(function(field){
+    if (target[field] && facts[field] && String(target[field]) !== String(facts[field])) conflicts.push(field);
+    return facts[field] || "";
+  });
+  offerRecordIdentity(target, parts, source);
   if (source) markSource(target, source);
   return {merged: true, conflicts: conflicts};
 }
@@ -3249,6 +3253,37 @@ function membershipView(permits, touched, aliases){
 // is recorded instead of being dropped silently.
 var _mergingSource = null;
 var IDENTITY_FIELDS = ["accela_id1", "accela_id2", "accela_id3"];
+
+// Keep a record key as one reported tuple. Components from unrelated rows
+// must never manufacture an internal key that no source actually supplied.
+// Complete evidence wins over partial evidence in the fixed source order;
+// every contradictory nonempty component is retained as a conflict.
+function offerRecordIdentity(p, parts, source){
+  source = _mergingSource || source || "unknown";
+  parts = parts.map(function(v){ return clean(v); });
+  if (!parts.some(function(v){ return !!v; })) return;
+  if (!p.identity_evidence) {
+    p.identity_evidence = [];
+    var old = IDENTITY_FIELDS.map(function(f){ return p[f] || ""; });
+    if (old.some(function(v){ return !!v; })) p.identity_evidence.push({source: (p.provenance || {}).accela_id1 || "unknown", parts: old});
+  }
+  var evidence = p.identity_evidence;
+  if (!evidence.some(function(e){ return e.source === source && e.parts.every(function(v, i){ return v === parts[i]; }); })) {
+    evidence.push({source: source, parts: parts.slice()});
+  }
+  var chosen = evidence.filter(function(e){ return e.parts.every(function(v){ return !!v; }); })[0] || evidence[0];
+  if (!p.provenance) p.provenance = Object.create(null);
+  p.identity_conflicts = [];
+  IDENTITY_FIELDS.forEach(function(field, i){
+    p[field] = chosen.parts[i];
+    if (p[field]) p.provenance[field] = chosen.source;
+    else delete p.provenance[field];
+    evidence.forEach(function(e){
+      if (p[field] && e.parts[i] && p[field] !== e.parts[i]) p.identity_conflicts.push({
+        field: field, kept: p[field], keptFrom: chosen.source, offered: e.parts[i], source: e.source});
+    });
+  });
+}
 
 // Called by takeFirst for every field a source offers.
 function noteFieldOffer(p, attr, value, kept){
@@ -3429,7 +3464,7 @@ var ELIGIBILITY_RULES = {
   // The Issuance (trial) rule (59-issuance.js, C1/R1): a permit at Permit
   // Issuance with current live evidence of $0, every fee invoiced, no holds
   // and no other open tasks.
-  issuance: {version: "5.81", owner: "Building Inspection (trial, to confirm in the pilot)", sources: ["issuance"],
+  issuance: {version: "5.88", owner: "Building Inspection (trial, to confirm in the pilot)", sources: ["issuance"],
     evaluate: function(p, ctx){
       var v = issuanceVerdict(p, ctx);
       if (!v) return {state: "not eligible", reasons: ["Not at Permit Issuance"], unknown: []};
@@ -3518,7 +3553,7 @@ function reviewTasks(p, track){
   // carries its own fields; the track decides its category.
   if (def.taskList) {
     return def.taskList(p).map(function(t){
-      var tr = def.categorize(t);
+      var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
       return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
@@ -3965,7 +4000,7 @@ function readFileAndParse(file){
 function ingestDetailsElements(detailsList){
   // Use a Map to preserve insertion order while allowing fast lookup.
   // Multiple Details elements can share a RECORD_ID; they merge into one permit.
-  var permits = new Map();
+  var permits = new Map(), aliases = new Map();
   var skipped = 0;
 
   for (var i = 0; i < detailsList.length; i++) {
@@ -3978,10 +4013,12 @@ function ingestDetailsElements(detailsList){
     }
     var rid = cellVal(row, "RECORD_ID");
     if (!rid) { skipped++; continue; }
-    var p = permits.get(rid);
+    var alias = recordNumberKey(rid);
+    var p = permits.get(aliases.get(alias) || rid);
     if (!p) {
       p = makePermit(rid);
       permits.set(rid, p);
+      aliases.set(alias, rid);
     }
     mergeRow(p, row);
   }
@@ -4033,9 +4070,7 @@ function histDistrictName(raw){
 // the main report stays authoritative for everything it supplies.
 function mergeHistoricRow(p, row){
   var C = CONFIG.HISTORIC.COLUMNS;
-  takeFirst(p, "accela_id1", cellVal(row, C.ACCELA_ID1));
-  takeFirst(p, "accela_id2", cellVal(row, C.ACCELA_ID2));
-  takeFirst(p, "accela_id3", cellVal(row, C.ACCELA_ID3));
+  offerRecordIdentity(p, [cellVal(row, C.ACCELA_ID1), cellVal(row, C.ACCELA_ID2), cellVal(row, C.ACCELA_ID3)], "historic");
   takeFirst(p, "address", fmtAddress(cellVal(row, C.ADDRESS)));
 
   takeFirst(p, "description", cellVal(row, C.DESCRIPTION));
@@ -4489,24 +4524,22 @@ function parseLandUseXmlContent(text, where){
 // already there, address, description and ids are only filled where empty.
 // The rows themselves are never changed (the snapshot is reused on refresh).
 function mergeLandUseRows(permits, rows){
-  var skipped = 0, seen = {};
+  var skipped = 0, seen = new Set();
   rows.forEach(function(row){
     var rid = luVal(row, "RecordId");
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen[rid]) { seen[rid] = true; p.lu_tasks = []; }
+    if (!seen.has(p)) { seen.add(p); p.lu_tasks = []; }
     mergeLandUseRow(p, row);
   });
-  Object.keys(seen).forEach(function(rid){ landUseTaskKeys(permits.get(rid).lu_tasks); });
+  seen.forEach(function(p){ landUseTaskKeys(p.lu_tasks); });
   return { rows: rows.length, skipped: skipped };
 }
 
 function mergeLandUseRow(p, row){
   p.has_lu = true;
-  takeFirst(p, "accela_id1", luVal(row, "TID1"));
-  takeFirst(p, "accela_id2", luVal(row, "TID2"));
-  takeFirst(p, "accela_id3", luVal(row, "TID3"));
+  offerRecordIdentity(p, [luVal(row, "TID1"), luVal(row, "TID2"), luVal(row, "TID3")], "landuse");
   takeFirst(p, "address", luStreet(luVal(row, "SiteAddress")));
   takeFirst(p, "description", luVal(row, "DetailedDescription"));
   takeFirst(p, "lu_type", luVal(row, "RecordType"));
@@ -4614,7 +4647,7 @@ function landUseReadiness(p){
   var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
   var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
   var completed = children.filter(function(t){ return t.completionKnown === true && t.complete === true; }).length;
-  return {ready: landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
+  return {ready: !identityConflict(p) && landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
     parentId: parent ? parent.id : "", total: children.length, completed: completed};
 }
 
@@ -4628,6 +4661,7 @@ function landUseReadyHtml(p, detail){
     }).map(function(t){ return t.task; });
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
       result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
+      (identityConflict(p) ? ' Sources disagree on the record identity; verify it in Accela.' : '') +
       (inactive.length ? ' Inactive unfinished subtasks: ' + esc(inactive.join(", ")) + '.' : '') + '</p></div>';
   }
   var text = "LM Agency Verification ready to advance";
@@ -4790,7 +4824,9 @@ function mergeMainSnapshot(permits, snapshot){
     var provenance = Object.create(null);
     ["address", "description", "accela_id1", "accela_id2", "accela_id3"].forEach(function(f){ if (p[f]) provenance[f] = "main"; });
     permits.set(id, Object.assign({}, p, {contacts: Object.assign({}, p.contacts), designers: Object.assign({}, p.designers),
-      sources: {}, provenance: provenance, identity_conflicts: []}));
+      sources: {}, provenance: provenance, identity_evidence: copyEvidence(p.identity_evidence ||
+        (IDENTITY_FIELDS.some(function(f){ return !!p[f]; }) ? [{source: "main", parts: IDENTITY_FIELDS.map(function(f){ return p[f] || ""; })}] : [])),
+      identity_conflicts: copyEvidence(p.identity_conflicts || [])}));
   });
   return {rows: snapshot.total, skipped: snapshot.skipped};
 }
@@ -5312,22 +5348,21 @@ function mergeTaskRows(permits, rows){
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
-    var p = permits.get(rid) || extra.get(rid);
-    if (!p) { p = makePermit(rid); extra.set(rid, p); }
+    var alias = recordNumberKey(rid);
+    var p = permits.get(rid) || extra.get(alias);
+    if (!p) { p = makePermit(rid); extra.set(alias, p); }
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
     if (!p.wf_tasks) { p.wf_tasks = []; touched.push(p); }
     var t = workflowTaskFromRow(row);
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "tasks");
     if (p.wf_tasks.some(function(x){ return x.id === t.id; })) return;
     p.wf_tasks.push(t);
-    takeFirst(p, "accela_id1", clean(row.AccelaID1));
-    takeFirst(p, "accela_id2", clean(row.AccelaID2));
-    takeFirst(p, "accela_id3", clean(row.AccelaID3));
   });
   touched.forEach(function(p){ p.oth_tasks = otherReviewTasks(p); p.has_oth = p.oth_tasks.length > 0; });
-  extra.forEach(function(p, rid){ if (p.has_oth) permits.set(rid, p); });
+  extra.forEach(function(p){ if (p.has_oth) permits.set(p.record_id, p); });
   return { rows: rows.length, skipped: skipped };
 }
 
@@ -5545,19 +5580,17 @@ function issuanceTaskFromRow(row){
 // Issuance view alone). One Permit Issuance task per permit; a repeated row
 // of the same task instance collapses.
 function mergeIssuanceRows(permits, rows){
-  var skipped = 0, seen = {};
+  var skipped = 0, seen = new Set();
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen[rid]) { seen[rid] = true; p.iss_tasks = []; }
+    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; }
     p.has_iss = true;
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
-    takeFirst(p, "accela_id1", clean(row.AccelaID1));
-    takeFirst(p, "accela_id2", clean(row.AccelaID2));
-    takeFirst(p, "accela_id3", clean(row.AccelaID3));
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");
     var t = issuanceTaskFromRow(row);
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
@@ -5637,7 +5670,7 @@ function issuanceVerdict(p, ctx){
   if (!p || (!p.ready && !t)) return null;
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
   var copy = Object.assign({}, t);
-  var c = issuanceCategory(copy, ctx);
+  var c = issuanceCategory(copy, ctx, p);
   if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue (trial check): " + copy.comments};
   return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
 }
@@ -5646,8 +5679,9 @@ var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB
     SUB_ISS_UNVERIFIED = "Readiness not verified";
 
 // One task -> [category, sub], and the sentence the row shows about it.
-function issuanceCategory(t, ctx){
+function issuanceCategory(t, ctx, p){
   var reasons = (t.reasons || []).slice();
+  if (identityConflict(p)) reasons.push({kind: "verify", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
   if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
   t.comments = reasons.length
     ? reasons.map(function(r){ return r.text; }).join("; ") + "."

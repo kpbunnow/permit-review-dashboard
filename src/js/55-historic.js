@@ -43,9 +43,7 @@ function histDistrictName(raw){
 // the main report stays authoritative for everything it supplies.
 function mergeHistoricRow(p, row){
   var C = CONFIG.HISTORIC.COLUMNS;
-  takeFirst(p, "accela_id1", cellVal(row, C.ACCELA_ID1));
-  takeFirst(p, "accela_id2", cellVal(row, C.ACCELA_ID2));
-  takeFirst(p, "accela_id3", cellVal(row, C.ACCELA_ID3));
+  offerRecordIdentity(p, [cellVal(row, C.ACCELA_ID1), cellVal(row, C.ACCELA_ID2), cellVal(row, C.ACCELA_ID3)], "historic");
   takeFirst(p, "address", fmtAddress(cellVal(row, C.ADDRESS)));
 
   takeFirst(p, "description", cellVal(row, C.DESCRIPTION));

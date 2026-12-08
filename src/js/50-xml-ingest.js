@@ -114,7 +114,7 @@ function readFileAndParse(file){
 function ingestDetailsElements(detailsList){
   // Use a Map to preserve insertion order while allowing fast lookup.
   // Multiple Details elements can share a RECORD_ID; they merge into one permit.
-  var permits = new Map();
+  var permits = new Map(), aliases = new Map();
   var skipped = 0;
 
   for (var i = 0; i < detailsList.length; i++) {
@@ -127,10 +127,12 @@ function ingestDetailsElements(detailsList){
     }
     var rid = cellVal(row, "RECORD_ID");
     if (!rid) { skipped++; continue; }
-    var p = permits.get(rid);
+    var alias = recordNumberKey(rid);
+    var p = permits.get(aliases.get(alias) || rid);
     if (!p) {
       p = makePermit(rid);
       permits.set(rid, p);
+      aliases.set(alias, rid);
     }
     mergeRow(p, row);
   }

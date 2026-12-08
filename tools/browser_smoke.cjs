@@ -125,6 +125,24 @@ async function main() {
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
     });
 
+    await scenario("F1/F5: disputed record keys cannot show issuance ready in rows, filters or details", async p=>{
+      const id='BLDRES-2026-0910';
+      const main='<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" T_ID1="26CAP" T_ID2="00000" T_ID3="00011" />';
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main+'</Details_Collection>')}));
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" AccelaID1="26CAP" AccelaID2="00000" AccelaID3="00099" /></Details_Collection></Report>';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const rec=p.locator('.rec[data-record-id="'+id+'"]');
+      assert.equal(await rec.getAttribute('data-plan-sub'),'Needs verification');
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
+      assert.match(await rec.innerText(),/Sources disagree/);
+      await rec.locator('.drawer-btn').click();
+      assert.match(await p.locator('#drawer').innerText(),/Sources disagree/);
+      assert.doesNotMatch(await p.locator('#drawer .dr-record').innerText(),/Ready to issue/);
+      await p.locator('#drawerClose').click();
+      await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
+    });
+
     await scenario("R1: other views say Ready to issue only with the Issuance evidence, and lose it with the clock", async p=>{
       await p.clock.install({time:new Date('2026-12-08T14:00:00Z')});
       const main=(id)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved" />';
