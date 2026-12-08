@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.76
+
+- Roadmap R5: Review history can no longer get stuck. An answer that is not the review history (for example an error page sent as XML) now shows "could not be loaded" with Try again, instead of leaving the panel loading for the rest of the session. A failed refresh keeps the copy loaded earlier but says "The latest refresh failed ... Showing the copy loaded earlier" with Try again; a new Refresh button beside the time fetches it again on demand. After a failure the panel tries again by itself only after the usual 10 minutes.
+- Roadmap R6: corrected history transitions. A wait for the applicant closed by a decision or a withdrawal with no resubmission recorded is counted as "closed without a resubmission" (no end date is made up), not as still waiting; a re-review ended by Withdrawn/Void is not still open; Approved followed by Additional Info Required (or any different status) counts as reopened, as the printed definition says; a task withdrawn before any decision "ended without a decision" rather than "not decided yet". Terminal statuses are listed in `CONFIG.HISTORY.TERMINAL`. Statuses dated after today are ignored and counted in the definitions.
+- `HISTORY_SQL` now returns only the task instances that had a status in the window (not every Plan/Zoning task on those permits), with a fixed tie-break (status date, recorded time, status text). Still to confirm with staff: the definitions, and whether time to first decision should start at intake rather than the task's first status.
+
 ## 5.75
 
 - Roadmap D1, trial: the Metrics panel for Building Code and Zoning now has a **Review history** section, read live from Accela's workflow history (`/db/history.xml`, `HISTORY_SQL`) only when Metrics is opened, and reused for 10 minutes. For the last 180 days it shows, in city business days: the median time from a review task's first status to its first decision, the median applicant wait (Additional Info Required to the next resubmission) with how many are still waiting, the median re-review time (resubmission to the next decision), the number of resubmission cycles, reviews reopened after Approved or Denied, and each person's decisions (by who made them, not who holds the task today).

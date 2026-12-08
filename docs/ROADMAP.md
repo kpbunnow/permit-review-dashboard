@@ -175,6 +175,8 @@ Keep the original blank-active/both-active and positional-SSRS tests passing.
 
 ### R5 — Make history errors recoverable and visible
 
+**Status:** implemented in 5.76: whole fetch/parse chain caught, loading always cleared, last good copy kept with a visible refresh-failed notice and Try again, on-demand Refresh; browser scenario with HTTP-200 wrong XML and a failed refresh over old rows.
+
 **Objective:** parse or refresh failures cannot wedge Metrics or hide stale history.
 
 **Instructions:** catch fetch and parser failures in `91-history.js`; always
@@ -186,6 +188,8 @@ uncaught rejection; a failed refresh with old rows shows its failure; subsequent
 retry succeeds without reloading the application.
 
 ### R6 — Correct history transitions, window and scope
+
+**Status:** code implemented in 5.76: explicit terminal/decision/resubmission transitions (`CONFIG.HISTORY.TERMINAL`), unmeasured closures without invented dates, reopen-to-decision, an as-of upper bound (future-dated statuses ignored and counted), SQL scoped to qualifying task instances with a deterministic tie-break; the three reproduced cases plus withdrawal, future, tie and out-of-window cases have tests. **Still open:** staff confirmation of definitions and intake-versus-task-start origin, the DBA-confirmed event key, and ten real-record comparisons (A6) before the trial is promoted. The payload is bounded by qualifying instances rather than server-side aggregates.
 
 **Objective:** completed/withdrawn tasks are not counted as still waiting, and
 the printed definitions match the computed metrics.
