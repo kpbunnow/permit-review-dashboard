@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.83
+
+- A reported resubmission now starts re-review even when no prior information request is recorded, including after approval or withdrawal. Reactivated work is counted as open; applicant waits and resubmission cycles still require their own evidence.
+
 ## 5.82
 
 - Foundation evidence now requires explicit boolean lifecycle flags and reports conflicting issued flags. Facts and subjects own independent copies of nested evidence and dates; nested tie resolution is deterministic in either arrival order. Composite subject keys escape separators, unusual kind names are safe, and invalid dates remain undated.
