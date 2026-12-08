@@ -712,3 +712,45 @@ test("Historic read straight from live data says so (5.63)", () => {
   const detail = D.reportFreshness("historic", {ok: true, at: new Date(2026, 11, 7, 9, 58), source: "server", via: "database"}, now).detail;
   assert.match(detail, /read straight from the database\./);
 });
+
+// Roadmap B2: Site Plan task identity (5.71). Synthetic rows only.
+function luRow(task, extra) {
+  return Object.assign({RecordId: "LNDUSE-2026-1", Task: task, ParentTask: "", TaskStatus: "In Review",
+    IsActive: "Y", IsComplete: "N", TID4: "", TID5: "", DateStatus: "2026-11-04T00:00:00"}, extra || {});
+}
+function luKeys(rows) {
+  const permits = new Map();
+  D.mergeLandUseRows(permits, rows);
+  return Array.from(permits.get("LNDUSE-2026-1").lu_tasks, t => t.key).sort();
+}
+
+test("land use identity: a duplicate join row collapses, a repeated task with its own keys does not", () => {
+  // Same keys: one task (a join duplicate).
+  assert.deepEqual(luKeys([luRow("Planning Review", {TID4: "1", TID5: "3"}), luRow("Planning Review", {TID4: "1", TID5: "3"})]),
+    ["Planning Review"]);
+  // Other step: two tasks, each with its own stable key.
+  assert.deepEqual(luKeys([luRow("Planning Review", {TID4: "1", TID5: "3"}), luRow("Planning Review", {TID4: "2", TID5: "3"})]),
+    ["Planning Review #1/3", "Planning Review #2/3"]);
+  // No keys: the name rule as before.
+  assert.deepEqual(luKeys([luRow("Planning Review"), luRow("Planning Review")]), ["Planning Review"]);
+});
+
+test("land use identity: keys do not depend on row order and a lone task keeps its label", () => {
+  const a = luRow("Planning Review", {TID4: "1", TID5: "3", TaskStatus: "First"});
+  const b = luRow("Planning Review", {TID4: "2", TID5: "3", TaskStatus: "Second"});
+  const statusByKey = rows => {
+    const permits = new Map();
+    D.mergeLandUseRows(permits, rows);
+    return Object.fromEntries(Array.from(permits.get("LNDUSE-2026-1").lu_tasks, t => [t.key, t.status]));
+  };
+  assert.deepEqual(statusByKey([a, b]), statusByKey([b, a]));
+  // Same name under different parents without keys: ordered by parent, not rows.
+  const x = luRow("Review", {ParentTask: "Alpha"}), y = luRow("Review", {ParentTask: "Beta"});
+  const parentByKey = rows => {
+    const permits = new Map();
+    D.mergeLandUseRows(permits, rows);
+    return Object.fromEntries(Array.from(permits.get("LNDUSE-2026-1").lu_tasks, t => [t.key, t.parent]));
+  };
+  assert.deepEqual(parentByKey([x, y]), parentByKey([y, x]));
+  assert.deepEqual(luKeys([luRow("Zoning Text Review"), luRow("Planning Review")]), ["Planning Review", "Zoning Text Review"]);
+});

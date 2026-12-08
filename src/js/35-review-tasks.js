@@ -24,7 +24,7 @@ function reviewTasks(p, track){
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t);
       if (tr[0] === null) return null;
-      return { id: t.id, v: t.id, track: track, label: t.label, rev: t.reviewer || "",
+      return { id: t.id, v: t.id, key: t.key || t.label, track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,

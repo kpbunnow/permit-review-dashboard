@@ -119,7 +119,9 @@ function applySavedFilters(snap){
   // yet. Retain the choice until that report arrives; a partial first render
   // must not silently widen a saved task/staff queue.
   var report = reviewTypeDef(snap.rt).report || "main";
-  if ((STATE.reports || {})[report] && STATE.reports[report].loading) {
+  var meta = (STATE.reports || {})[report];
+  // Loading, or not asked for yet (another section's report, 5.71).
+  if (meta && (meta.loading || meta.requested === false)) {
     (snap.revs || []).forEach(function(name){
       if (Array.prototype.some.call(document.querySelectorAll(".f-rev"), function(cb){ return cb.value === name; })) return;
       var label = document.createElement("label"); label.className = "revpill";

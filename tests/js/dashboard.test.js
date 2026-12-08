@@ -413,3 +413,14 @@ test("Land Use task and ready filters normalize without changing other views",()
   assert.equal(D.normalizeSavedFilters({rt:'plan',taskType:'Planning Review',preset:'ready'}).taskType,'');
   assert.equal(D.normalizeSavedFilters({rt:'plan',preset:'ready'}).preset,'all');
 });
+
+test("a report not asked for yet is idle, not a failure (roadmap B2)", () => {
+  const D = load();
+  const meta = {ok: false, loading: false, requested: false, stale: false, at: null};
+  assert.equal(D.freshnessState(meta, new Date()), "idle");
+  const f = D.reportFreshness("landuse", meta, new Date());
+  assert.equal(f.error, false);
+  assert.equal(f.banner, "");
+  // Once asked for, a failure is a failure again.
+  assert.equal(D.freshnessState(Object.assign({}, meta, {requested: true}), new Date()), "unavailable");
+});

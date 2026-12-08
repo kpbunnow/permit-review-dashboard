@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.70"
+VERSION = "5.71"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -756,6 +756,7 @@ _DB_PROBE_LABELS = {
     "db_active_workflow": "the active workflow view",
     "db_copy_age_hours": "the daily copy of Accela",
     "db_site_plan": "the Site Plan tables",  # counted as LAND_USE_SQL lists them
+    "db_site_plan_repeats": "the Site Plan task keys",
     "db_historic_live": "live Accela data for Historic",
     "db_tasks_live": "live Accela data for the workflow task list",
 }
@@ -798,6 +799,11 @@ def _db_probe_success(name, value):
     if name == "db_active_workflow" and value <= 0:
         return "fail", ("The active workflow view returned no rows. Ask the dashboard maintainer "
                         "to compare it with the report.")
+    if name == "db_site_plan_repeats":
+        # Information for the maintainer (roadmap B2), never a failure: it
+        # says whether repeated Site Plan task names occur today.
+        return "pass", ("The Site Plan task keys can be read (%d repeated task names on one "
+                        "record; each is kept as its own task)." % value)
     counted = {"db_active_workflow": "%d rows", "db_site_plan": "%d active tasks",
                "db_historic_live": "%d active review tasks",
                "db_tasks_live": "%d active tasks"}[name] % value

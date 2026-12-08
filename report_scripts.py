@@ -648,6 +648,18 @@ DB_PROBES = (
      "AND (RECORD_ID LIKE 'LNDUSE%' OR RECORD_ID LIKE 'LNDMAP%' OR RECORD_ID LIKE 'LNDMAC%' "
      "OR RECORD_ID LIKE 'LNDSPR%') AND ISNULL(RECORD_STATUS, '') <> 'Closed' "
      "AND RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date))"),
+    # Roadmap B2: active Site Plan tasks whose name repeats on the same record
+    # with different workflow keys (T_ID4/T_ID5). Above 0 means real repeated
+    # tasks exist, which the page keeps apart by those keys (5.71); 0 means
+    # one row per name, so the keys' meaning has not mattered yet.
+    ("db_site_plan_repeats",
+     "SELECT COUNT_BIG(*) FROM (SELECT RECORD_ID FROM dbo.PL_LAND_WORKFLOW "
+     "WHERE TASK_IS_ACTIVE = 'Y' "
+     "AND (RECORD_ID LIKE 'LNDUSE%' OR RECORD_ID LIKE 'LNDMAP%' OR RECORD_ID LIKE 'LNDMAC%' "
+     "OR RECORD_ID LIKE 'LNDSPR%') AND ISNULL(RECORD_STATUS, '') <> 'Closed' "
+     "AND RECORD_OPEN_DATE >= DATEADD(day, -30, CAST(GETDATE() AS date)) "
+     "GROUP BY RECORD_ID, [PARENT_TASK#], TASK "
+     "HAVING COUNT(DISTINCT CONCAT(T_ID4, '/', T_ID5)) > 1) AS repeated"),
     ("db_historic_live",
      "EXEC ('SELECT COUNT_BIG(*) FROM dbo.GPROCESS WHERE SERV_PROV_CODE = ''MADISON'' "
      "AND SD_PRO_DES IN (''Landmark Review'', ''Local Historic Review'') "
