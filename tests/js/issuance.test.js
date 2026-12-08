@@ -193,3 +193,16 @@ test('no-review issuance: a later refresh without the flag takes the permit out 
   assert.equal(fresh.get('TRD-2026-0204').iss_no_review, false);
   assert.equal(D.selectRecords('noreview', Array.from(fresh.values())).length, 0);
 });
+
+test('no-review detail provenance qualifies downloaded and failed-refresh copies', () => {
+  const D=domain(), permits=new Map();
+  D.mergeIssuanceRows(permits,[Object.assign({},READY,{NoReview:'Y'})]);
+  const p=permits.get(READY.RecordID);
+  assert.match(D.detailSectionsHtml(p),/Current live issuance query/);
+  D.STATE.reports.issuance.source='file';
+  assert.match(D.detailSectionsHtml(p),/Loaded issuance XML copy/);
+  assert.doesNotMatch(D.detailSectionsHtml(p),/Current live|live Accela data/);
+  D.STATE.reports.issuance.source='server';D.STATE.reports.issuance.ok=false;
+  assert.match(D.detailSectionsHtml(p),/not current/);
+  assert.doesNotMatch(D.detailSectionsHtml(p),/Current live|live Accela data/);
+});

@@ -47,7 +47,7 @@ async function main(){
   async function time(run){const s=performance.now();await run();return Math.round(performance.now()-s);}
   const coverage=await p.evaluate(()=>({taskCalls:window.__audit.taskCalls,records:window.__audit.STATE.byId.size,ready:Array.from(window.__audit.STATE.landReadiness.values()).filter(r=>r.ready).length}));if(coverage.records!==n||coverage.ready!==Math.floor(n/3))throw Error('Synthetic coverage mismatch');
   const searchMs=await time(async()=>{await p.locator('#q').fill('Example St');await p.waitForTimeout(180);await p.locator('#countbar').innerText();});
-  const detailMs=await time(async()=>{await p.locator('.rec:not(.hidden) .drawer-btn').first().click();await p.locator('#drawerClose').click();});
+  const detailMs=await time(async()=>{const rec=p.locator('.rec:not(.hidden)').first();await rec.locator('.details-btn').click();await rec.locator('.drawer-btn').click();await p.locator('#drawerClose').click();});
   const workMs=await time(async()=>{await p.locator('#workCenterBtn').click();await p.locator('#workTabTeam').click();});
   // Exactly 20 completed filter passes with alternating terms: clear the
   // page's sample, then after each fill wait for that pass (debounced) to

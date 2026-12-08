@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.98
+
+- Inline Full details retains all reported concurrent review owners and assignment dates rather than hiding the secondary owners added by the live task list.
+- No-review issuance details qualify downloaded, unavailable and stale source evidence instead of always claiming live Accela data.
+- The synthetic performance audit follows the new inline Full details → Open in window flow, restoring completed 1k/5k/10k measurements.
+
 ## 5.97
 
 - Simpler permit cards (staff choice "E"). Each card shows one line for the selected view's task: its status as a coloured pill (amber when it is with the applicant, green when done or ready, purple when it is with the City), then the person and their department. The repeated "Assigned to:" and "Status:" words, the task name (the view button already says it) and the status date (the age on the right counts from it) are gone. Historic names its two tasks only on a permit showing both; Site Plan and Other reviews keep their task names, which are the tasks themselves. A task the report cannot confirm an owner for still says "Last action by".

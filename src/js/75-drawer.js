@@ -48,6 +48,9 @@ function inlineDetailsHtml(p, rt){
     var person = t.assignment === "unknown"
       ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
       : (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>');
+    if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
+      return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+    }).join('; ') + '</span>';
     return '<tr' + (mine ? ' class="rd-this"' : '') + '>' +
       '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
       '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) + '</td>' +
