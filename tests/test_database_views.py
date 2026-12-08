@@ -147,3 +147,28 @@ class TasksQueryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PageContractTests(unittest.TestCase):
+    """The page's side of the task list (src/js/58-tasks.js, 10-config.js)."""
+
+    def read(self, name):
+        with open(os.path.join(ROOT, "src", "js", name), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_the_page_asks_for_a_registered_view(self):
+        url = re.search(r'TASKS_PROXY_URL:\s*"([^"]+)"', self.read("10-config.js")).group(1)
+        self.assertEqual(sd.DATABASE_VIEW_PATHS.get(url), "tasks")
+        ns = re.search(r'TASKS: \{\s*NAMESPACE:\s*"([^"]+)"', self.read("10-config.js")).group(1)
+        self.assertEqual(ns, sd._SQL_REPORTS["tasks"]["ns"])
+
+    def test_every_column_the_page_reads_is_returned(self):
+        final = report_scripts.TASKS_SQL.split("CREATE CLUSTERED INDEX")[1]
+        aliases = set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M))
+        used = set(re.findall(r"\brow\.(\w+)", self.read("58-tasks.js")))
+        self.assertTrue(used)
+        self.assertEqual(used - aliases, set())
+
+    def test_the_page_waits_longer_than_the_server(self):
+        ms = int(re.search(r"TASKS_REPORT_TIMEOUT_MS:\s*(\d+)", self.read("10-config.js")).group(1))
+        self.assertGreater(ms, sd._database_view_caches["tasks"].wait_timeout * 1000)

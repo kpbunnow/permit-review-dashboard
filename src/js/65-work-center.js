@@ -186,6 +186,11 @@ function calculateWorkTasks(p){
     tasksFor(p, track).forEach(function(t){
       out.push(
         Object.assign({}, t, {
+          // Ownership is the CURRENT assignee only (roadmap A3). A last actor
+          // from the report ("assignment unknown") is not an owner: such a
+          // task counts as "Unassigned / not reported", never as theirs.
+          rev: t.assignment === "unknown" ? "" : t.rev,
+          lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, track === "lu" ? t.label : t.id]),
           source:
@@ -199,6 +204,14 @@ function calculateWorkTasks(p){
     });
   });
   return out;
+}
+// The person part of a task's line in the work panel: the current assignee,
+// or - when the assignment is not reported (A3) - the last actor, said as
+// such, or `none`.
+function workPersonText(t, none){
+  if (t.rev) return t.rev;
+  if (t.assignment === "unknown" && t.lastActor) return "assignment not reported (last action by " + t.lastActor + ")";
+  return none || "Unassigned / not reported";
 }
 // Whose move it is: "ours", "applicant", "pickup", "done" or "other".
 function workOwner(t){
@@ -268,6 +281,17 @@ function workNext(p, tasks, person){
         .join(", ") +
       "."
     );
+  // A task whose current assignment is not reported is never called "yours"
+  // (A3); the last actor is told what is known instead.
+  var actedLast = tasks.filter(function(t){
+    return person && t.assignment === "unknown" && t.lastActor === person && workOpen(t) && workOwner(t) === "ours";
+  });
+  if (actedLast.length)
+    return (
+      "You acted last on " +
+      actedLast.map(function(t){ return t.label; }).join(", ") +
+      "; its current assignment is not reported. Check Accela before treating it as yours."
+    );
   var handoffs = workHandoffs(p, tasks);
   if (handoffs.length)
     return (
@@ -287,10 +311,16 @@ function workNext(p, tasks, person){
     return "Follow up on reported applicant revisions when appropriate.";
   if (
     tasks.some(function(t){
-      return workOpen(t) && !t.rev;
+      return workOpen(t) && !t.rev && t.assignment !== "unknown";
     })
   )
     return "Review assignment needed for an open task.";
+  if (
+    tasks.some(function(t){
+      return workOpen(t) && t.assignment === "unknown";
+    })
+  )
+    return "Current assignment is not reported for an open task; check Accela.";
   return "Review the reported open tasks and coordinate with the assigned staff.";
 }
 // Called only for a successful server snapshot. Baselines are per source so
@@ -341,9 +371,11 @@ function observeWork(){
           items[t.key] = {
             record: p.record_id,
             label: t.label,
-            summary: (t.rev || "Unassigned") + "; " + (t.status || "Status not reported"),
+            summary: workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported"),
+            // `t.rev || t.lastActor`: the same value as before 5.70 when the
+            // assignment is not reported, so upgrading invents no changes.
             signature: JSON.stringify([
-              t.rev,
+              t.rev || t.lastActor || "",
               t.status,
               t.date ? t.date.toISOString() : "",
               t.active,

@@ -345,8 +345,10 @@ function recordFilterState(p){
     planCatFilter: planFilter.cat, zonCatFilter: zonFilter.cat,
     planSubFilter: planFilter.sub, zonSubFilter: zonFilter.sub,
     histCatFilter: histCat || "", histSubFilter: histSub || "",
-    planReviewer: planActive ? clean(p.plan_reviewer) : "",
-    zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : "",
+    // The person each row shows (A3): the current assignee when the live
+    // task list reports one, otherwise the last person who acted.
+    planReviewer: planActive ? taskAssignment(p, "plan", "plan").name : "",
+    zonReviewer:  zonActive  ? taskAssignment(p, "zon", "zon").name  : "",
     hasLandActive: hasLandActive, hasHldActive: hasHldActive,
     // The primary task's reviewer drives the metrics; every active task's
     // reviewer counts for the reviewer filter.
@@ -561,14 +563,15 @@ function trackOpenTag(p, b, def){
 // The intake date is deliberately left out - the record header already
 // carries it, and repeating it here cost a line on every permit.
 function trackRowHtml(b, def){
-  var reviewer = clean(b.reviewer), revTxt = reviewer || "Waiting To Be Assigned";
+  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Waiting To Be Assigned";
   var stTxt = taskStatusText(b.track, b.status);
   return '<div class="trk-r">' +
     '<span class="trk-h">' + esc(b.label) +
       (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
         '\u2019s status, age and queue">Most urgent</span>' : '') +
       '</span>' +
-    '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
+    '<span class="kv"' + (b.reviewerTitle ? ' title="' + esc(b.reviewerTitle) + '"' : '') + '><b>' +
+      esc(b.reviewerLabel || def.reviewerLabel || "Reviewer") + ':</b> ' +
       (reviewer ? esc(revTxt) : '<span class="kv-none">' + esc(revTxt) + '</span>') +
       (b.dept ? ' <span class="kv-dept">(' + esc(b.dept) + ')</span>' : '') +
       '</span>' +
@@ -613,9 +616,14 @@ function buildSearchBlob(p, contacts, designers){
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Waiting To Be Assigned");
+      if (task.assignment === "known" && task.rev) parts.push(task.rev);
       if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
+  });
+  // Live task list (A3, C): assignees and task names find a permit too.
+  (p.wf_tasks || []).forEach(function(t){
+    [t.task, t.assignedTo, t.assignedDept].forEach(function(v){ if (v) parts.push(v); });
   });
   var bucket = function(list){
     for (var i = 0; i < list.length; i++) {

@@ -37,8 +37,7 @@ function drawerTaskHtml(task){
     '<dl class="dr-kv">' +
       '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
       '<dt>Status</dt><dd>' + esc(taskStatusText(task.track, task.status)) + '</dd>' +
-      '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
-      drawerLastActionHtml(task) + drawerFlagsHtml(task) +
+      drawerPersonHtml(task) + drawerFlagsHtml(task) +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
@@ -49,8 +48,23 @@ function drawerTaskHtml(task){
 // case and the stage says so.
 var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the applicant", done: "This review is done" };
 
-// Land Use: the last person to act, when that is not the assignee (a previous
-// actor is history, not the current assignment).
+// Who has the task. Land Use and the live task list (assignment "known") say
+// "Assigned to"; otherwise the report only knows the last person who acted,
+// and the window says so instead of calling them the owner (roadmap A3).
+function drawerPersonHtml(task){
+  if (task.assignment === "unknown") {
+    return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
+      '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
+  }
+  var label = task.assignment === "known" ? "Assigned to" : "Reviewer";
+  return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+    (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
+    (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
+    drawerLastActionHtml(task);
+}
+
+// The last person to act, when that is not the assignee (a previous actor is
+// history, not the current assignment).
 function drawerLastActionHtml(task){
   if (!task.actionBy || task.actionBy === task.rev) return "";
   return '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>';

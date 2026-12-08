@@ -36,6 +36,13 @@ var CONFIG = {
   // must match HISTORIC_URL near the top of serve_dashboard.py. If this
   // report cannot be loaded, the other views still work.
   HISTORIC_PROXY_URL: "/historic.xml",
+  // The live workflow-task list (serve_dashboard.DATABASE_VIEWS "tasks",
+  // 5.70): who each review is assigned to NOW (roadmap A3). It must equal the
+  // server's "/db/" + id + ".xml" (a test checks).
+  TASKS_PROXY_URL: "/db/tasks.xml",
+  // The server allows the query 60 s plus 30 s for PowerShell, and its wait
+  // 5 s more; the page waits a little longer than that.
+  TASKS_REPORT_TIMEOUT_MS: 110000,
 
   // The Land Use report (Land Use Active Workflow Tasks): one row per active
   // workflow task on a land use record. It feeds the Land Use Review section.
@@ -54,6 +61,20 @@ var CONFIG = {
   // rather than showing the wrong thing; update this table to match.
   // Meanings were worked out from a real export and confirmed by looking at
   // the values; the empty ones in that export (cell11, cell12) are unused.
+  // The live workflow-task list (58-tasks.js; report_scripts.TASKS_SQL).
+  //   TRACK_TASKS: the Accela task names behind each fixed review task (by
+  //   REVIEW_TRACKS task id), compared without case or spaces. Check them
+  //   against Accela if "Last action by" shows where "Assigned to" should.
+  TASKS: {
+    NAMESPACE: "DashboardWorkflowTasks",
+    TRACK_TASKS: {
+      plan: ["Plan Review"],
+      zon:  ["Zoning Review"],
+      land: ["Landmark Review"],
+      hld:  ["Local Historic Review"]
+    }
+  },
+
   HISTORIC: {
     // The groups a Historic permit is shown under (a bubble in its header,
     // and a filter). A permit can belong to more than one: a district AND a

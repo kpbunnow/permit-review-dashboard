@@ -1568,6 +1568,13 @@ var CONFIG = {
   // must match HISTORIC_URL near the top of serve_dashboard.py. If this
   // report cannot be loaded, the other views still work.
   HISTORIC_PROXY_URL: "/historic.xml",
+  // The live workflow-task list (serve_dashboard.DATABASE_VIEWS "tasks",
+  // 5.70): who each review is assigned to NOW (roadmap A3). It must equal the
+  // server's "/db/" + id + ".xml" (a test checks).
+  TASKS_PROXY_URL: "/db/tasks.xml",
+  // The server allows the query 60 s plus 30 s for PowerShell, and its wait
+  // 5 s more; the page waits a little longer than that.
+  TASKS_REPORT_TIMEOUT_MS: 110000,
 
   // The Land Use report (Land Use Active Workflow Tasks): one row per active
   // workflow task on a land use record. It feeds the Land Use Review section.
@@ -1586,6 +1593,20 @@ var CONFIG = {
   // rather than showing the wrong thing; update this table to match.
   // Meanings were worked out from a real export and confirmed by looking at
   // the values; the empty ones in that export (cell11, cell12) are unused.
+  // The live workflow-task list (58-tasks.js; report_scripts.TASKS_SQL).
+  //   TRACK_TASKS: the Accela task names behind each fixed review task (by
+  //   REVIEW_TRACKS task id), compared without case or spaces. Check them
+  //   against Accela if "Last action by" shows where "Assigned to" should.
+  TASKS: {
+    NAMESPACE: "DashboardWorkflowTasks",
+    TRACK_TASKS: {
+      plan: ["Plan Review"],
+      zon:  ["Zoning Review"],
+      land: ["Landmark Review"],
+      hld:  ["Local Historic Review"]
+    }
+  },
+
   HISTORIC: {
     // The groups a Historic permit is shown under (a bubble in its header,
     // and a filter). A permit can belong to more than one: a district AND a
@@ -2989,9 +3010,16 @@ function reviewTasks(p, track){
     if (p.ready && def.readyOverride) tr = [CAT_READY, null];
     if (tr[0] === null) return;
     var date = p[prefix + "_status_date"] || null;
+    // Roadmap A3: `rev` is the current assignee when the live task list
+    // reports one (assignment "known"), else the last person who acted,
+    // marked "unknown" so the work panel never treats them as the owner.
+    var asg = taskAssignment(p, spec.id, prefix);
+    var inactive = taskCategory(status, track)[0] === null;
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
-      rev: taskCategory(status, track)[0] === null ? "" : clean(p[prefix + "_reviewer"]), status: status, date: date,
+      rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
+      assignment: asg.known ? "known" : "unknown", actionBy: inactive ? "" : asg.actionBy,
+      assignedDate: asg.date, dept: asg.dept,
       days: taskAge(status, date, p.intake_date) });
   });
   return out;
@@ -3058,6 +3086,13 @@ function trackPresent(p, track){
   return (def.tasks || []).some(function(t){ return p[t.present]; });
 }
 
+// The word before the person on a fixed review row (A3): "Assigned to" only
+// when the live task list says so; otherwise the report's last actor is
+// called exactly that. Nobody at all: "Assigned to: Not reported".
+function assignmentLabel(asg){
+  return asg.known || !asg.name ? "Assigned to" : "Last action by";
+}
+
 function renderReviewBlocks(p){
   return Object.keys(REVIEW_TRACKS).map(function(track){
     var def = REVIEW_TRACKS[track];
@@ -3080,9 +3115,12 @@ function renderReviewBlocks(p){
     return (def.tasks || []).map(function(spec){
       var prefix = spec.prefix, raw = clean(p[prefix + "_status"]);
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
+      var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
-        reviewer: clean(p[prefix + "_reviewer"]), status: raw, dateText: date ? fmtDate(date) : "",
-        comments: clean(p[prefix + "_comments"]), cat: tr[0],
+        reviewer: asg.name, status: raw, dateText: date ? fmtDate(date) : "",
+        comments: clean(p[prefix + "_comments"]), cat: tr[0], dept: asg.dept,
+        reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Waiting To Be Assigned" : "Not reported",
+        reviewerTitle: asg.known ? "" : "Current assignment not reported",
         variant: def.tasks.length > 1 ? spec.id : "", lead: leadId !== null && leadId === spec.id });
     }).join("");
   }).join("");
@@ -3611,8 +3649,8 @@ function histTrack(p){
 // The primary task's own fields (what the age and the reviewer filter use).
 function histPrimaryFields(p){
   var which = histPrimary(p);
-  if (which === "land") return { status: p.land_status, date: p.land_status_date, reviewer: p.land_reviewer };
-  if (which === "hld")  return { status: p.hist_status, date: p.hist_status_date, reviewer: p.hist_reviewer };
+  if (which === "land") return { status: p.land_status, date: p.land_status_date, reviewer: taskAssignment(p, "land", "land").name };
+  if (which === "hld")  return { status: p.hist_status, date: p.hist_status_date, reviewer: taskAssignment(p, "hld", "hist").name };
   return { status: "", date: null, reviewer: "" };
 }
 
@@ -3630,18 +3668,17 @@ function histTaskList(p, intakeDays){
     out.push({ v: variant, rev: clean(reviewer), cat: tr[0], sub: tr[1] || "",
                days: (days === null || days === undefined) ? null : days });
   };
-  if (p.has_land) add("land", landTrack(p), p.land_reviewer, p.land_status, p.land_status_date);
-  if (p.has_hld)  add("hld",  hldTrack(p),  p.hist_reviewer, p.hist_status, p.hist_status_date);
+  if (p.has_land) add("land", landTrack(p), taskAssignment(p, "land", "land").name, p.land_status, p.land_status_date);
+  if (p.has_hld)  add("hld",  hldTrack(p),  taskAssignment(p, "hld", "hist").name, p.hist_status, p.hist_status_date);
   return out;
 }
 
 // Every reviewer on an ACTIVE Historic task (either task), for the filter.
 function histReviewersFor(p){
   var out = [];
-  if (landTrack(p)[0] !== null && clean(p.land_reviewer)) out.push(clean(p.land_reviewer));
-  if (hldTrack(p)[0] !== null && clean(p.hist_reviewer) && out.indexOf(clean(p.hist_reviewer)) < 0) {
-    out.push(clean(p.hist_reviewer));
-  }
+  var land = taskAssignment(p, "land", "land").name, hld = taskAssignment(p, "hld", "hist").name;
+  if (landTrack(p)[0] !== null && land) out.push(land);
+  if (hldTrack(p)[0] !== null && hld && out.indexOf(hld) < 0) out.push(hld);
   return out;
 }
 
@@ -4081,6 +4118,12 @@ var REPORT_SOURCES = {
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   landuse: { label: "Site Plan", url: CONFIG.LAND_USE_PROXY_URL, timeoutMs: CONFIG.LAND_USE_REPORT_TIMEOUT_MS, parse: parseLandUseXml, merge: mergeLandUseRows,
     matches: landUseRootMatches,
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (58-tasks.js). Last, so the permits it attaches to exist.
+  // usedBy: it is no view's own report; it tells the views who has each task.
+  tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
+    matches: tasksRootMatches, section: "bcr",
+    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
 
@@ -4091,6 +4134,10 @@ function reportsInSection(section){
   viewsInSection(section).forEach(function(t){
     var id = t.report || "main";
     if (ids.indexOf(id) < 0) ids.push(id);
+  });
+  // Sources that serve a whole section rather than one view (the task list).
+  Object.keys(REPORT_SOURCES).forEach(function(id){
+    if (REPORT_SOURCES[id].section === section && ids.indexOf(id) < 0) ids.push(id);
   });
   return ids;
 }
@@ -4146,7 +4193,9 @@ function combineReports(){
     var meta = data.reports[id] = reportMeta(provider);
     if (provider.snapshot !== null) {
       var merged = provider.merge(data.permits, provider.snapshot);
-      data.total += merged.rows; data.skipped += merged.skipped;
+      // Totals count the rows of the lists; the task list's own row count is
+      // on its line in the support details.
+      if (!provider.section) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
     }
   });
@@ -4167,7 +4216,10 @@ function updateReportMetadata(){
   updateDataHealth(_lastGoodData); apply(); updateSupportSummary();
 }
 function paintAvailableReports(source, filename){
-  if (Object.keys(REPORT_SOURCES).some(function(id){ return REPORT_SOURCES[id].snapshot !== null; })) {
+  // A supplementary source (the task list) only adds to records another
+  // report lists, so on its own it is not data to show: with every list
+  // report failed, staff still get the file fallback.
+  if (Object.keys(REPORT_SOURCES).some(function(id){ return !REPORT_SOURCES[id].section && REPORT_SOURCES[id].snapshot !== null; })) {
     var ids = Object.keys(REPORT_SOURCES);
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     if (changed || !_lastGoodData) {
@@ -4353,12 +4405,14 @@ var FRESHNESS_BANNER = {
 // The badge's tooltip / accessible name: state, time, source and the views
 // that use the report.
 function freshnessDetail(c){
+  var usedBy = (REPORT_SOURCES[c.id] || {}).usedBy;
   var views = reportViewNames(c.id);
   return c.label + ": " + c.word + (c.time ? ", loaded " + c.time : "") + (c.state === "file" ? c.file : "") +
     (c.via === "database" && c.state !== "file" ? ", read straight from the database" : "") +
     (c.reason && (c.state === "stale" || c.state === "unavailable") ? ". " + c.reason : "") +
     (c.state === "file" ? ". A downloaded copy does not say when the report was run" : ". " + c.cls[1].replace(/\.$/, "")) +
-    ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".";
+    (usedBy ? ". Used for " + usedBy + "."
+            : ". Used by the " + views + " view" + (views.indexOf(" and ") >= 0 ? "s" : "") + ".");
 }
 
 // Draw the badges (every report) and the banner (the selected view's report).
@@ -4392,7 +4446,11 @@ function renderReportStatus(viewReport){
   // The section switch says the same for a section you are not in.
   document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
     var input = label.querySelector("input");
-    var bad = (input ? reportsInSection(input.value) : []).map(function(id){
+    // A supplementary source (the task list) has its own badge but does not
+    // mark the whole section: the section's lists still work without it.
+    var bad = (input ? reportsInSection(input.value) : []).filter(function(id){
+      return !REPORT_SOURCES[id].section;
+    }).map(function(id){
       return reportFreshness(id, reports[id], now);
     }).filter(function(fr){ return fr.state === "stale" || fr.state === "unavailable"; });
     label.classList.toggle("src-warn", bad.length > 0);
@@ -4417,6 +4475,125 @@ function renderReportStatus(viewReport){
   banner.className = "src-banner src-" + f.state + (html ? "" : " hidden");
   banner.setAttribute("data-report", id);
   if (hadFocus) (html ? banner : document.getElementById("q")).focus();
+}
+// ============================================================================
+// WORKFLOW TASKS — the live task list (database-only source, 5.70)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "tasks" (report_scripts.TASKS_SQL): every
+// active workflow task on a Building or Zoning permit, one row per task
+// instance, read live from Accela. It is the only source that says who a
+// review is assigned to NOW. The active-workflow report only names the last
+// person who acted ("action by"), and a reassigned task used to be shown,
+// and put in My work, under its previous actor (independent review
+// 2026-12-07, finding 3; roadmap A3).
+//
+// Rows attach to permits already read from the other reports as p.wf_tasks
+// (new arrays and objects each time; the snapshot itself is never touched).
+// When this source is missing (no access to the link, still loading, a
+// downloaded file), every fixed review says "Last action by", never
+// "Assigned to", and My work does not guess an owner.
+
+// Turn the task list's XML into rows, refusing anything else.
+function parseTasksXml(text, sourceLabel){
+  try { return parseTasksXmlContent(text, sourceLabel || "The workflow task list"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseTasksXmlContent(text, where){
+  var doc = readXmlDocument(text, where);
+  var root = doc.documentElement;
+  if (!tasksRootMatches(root)) {
+    throw new Error(where + " is not the dashboard's workflow task list.");
+  }
+  var details = doc.getElementsByTagNameNS(CONFIG.TASKS.NAMESPACE, "Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = {}, attrs = details[i].attributes;
+    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    if (!row.RecordID || !row.Task) {
+      throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
+    }
+    rows.push(row);
+  }
+  rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+
+function tasksRootMatches(root){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === CONFIG.TASKS.NAMESPACE || root.getAttribute("Name") === CONFIG.TASKS.NAMESPACE);
+}
+
+// One row as a task object. `id` is the workflow instance (process + step),
+// so two tasks with the same name, or a repeated cycle, stay apart (B2).
+function workflowTaskFromRow(row){
+  var flag = function(v){ v = clean(v).toUpperCase(); return v === "Y" ? true : v === "N" ? false : null; };
+  return {
+    id: clean(row.ProcessId) + "/" + clean(row.StepId),
+    task: clean(row.Task), parent: clean(row.ParentTask),
+    status: clean(row.Status), statusRaw: clean(row.StatusDate), date: parseDate(clean(row.StatusDate)),
+    due: parseDate(clean(row.DueDate)),
+    active: flag(row.Active), complete: flag(row.Complete),
+    assignedTo: clean(row.AssignedTo), assignedDate: parseDate(clean(row.AssignedDate)),
+    assignedDept: clean(row.AssignedDept),
+    actionBy: clean(row.ActionBy), actionDept: clean(row.ActionDept),
+    comments: clean(row.Comments)
+  };
+}
+
+// Attach the rows to the permits the other reports already made. A permit
+// only in this list is not added here (the views that list such permits
+// add them). Join duplicates of one instance collapse; returns the counts
+// the source badge reports.
+function mergeTaskRows(permits, rows){
+  var skipped = 0;
+  rows.forEach(function(row){
+    var p = permits.get(clean(row.RecordID));
+    if (!p) { skipped++; return; }
+    // Permits here are this combine's own copies (mergeMainSnapshot), so a
+    // new list never reaches a cached snapshot.
+    if (!p.wf_tasks) p.wf_tasks = [];
+    var t = workflowTaskFromRow(row);
+    if (p.wf_tasks.some(function(x){ return x.id === t.id; })) return;
+    p.wf_tasks.push(t);
+    takeFirst(p, "accela_id1", clean(row.AccelaID1));
+    takeFirst(p, "accela_id2", clean(row.AccelaID2));
+    takeFirst(p, "accela_id3", clean(row.AccelaID3));
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
+function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
+
+// The live task behind one fixed review task (REVIEW_TRACKS task id: plan,
+// zon, land, hld), or null when the task list does not report one: not
+// loaded, or that review is not active in Accela. With two active
+// instances, the most recently assigned.
+function liveTaskFor(p, taskId){
+  var names = (CONFIG.TASKS.TRACK_TASKS[taskId] || []).map(taskNameKey);
+  if (!p || !p.wf_tasks || !names.length) return null;
+  var found = p.wf_tasks.filter(function(t){
+    return t.active === true && names.indexOf(taskNameKey(t.task)) >= 0;
+  });
+  found.sort(function(a, b){
+    return (b.assignedDate ? b.assignedDate.getTime() : 0) - (a.assignedDate ? a.assignedDate.getTime() : 0);
+  });
+  return found[0] || null;
+}
+
+// Who a fixed review task is with, as the page shows it:
+//   known: true  - the live list reports the task: `name` is its CURRENT
+//                  assignee ("" = nobody yet), with date and department.
+//   known: false - not reported: `name` is the last person who acted (from
+//                  the report), shown as "Last action by", never as owner.
+// actionBy is always the last actor, kept for completed-work history.
+function taskAssignment(p, taskId, prefix){
+  var lastActor = clean(p[prefix + "_reviewer"]);
+  var live = liveTaskFor(p, taskId);
+  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "" };
+  return { known: true, name: live.assignedTo, actionBy: live.actionBy || lastActor,
+           date: live.assignedDate, dept: live.assignedDept };
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change
@@ -4986,6 +5163,11 @@ function calculateWorkTasks(p){
     tasksFor(p, track).forEach(function(t){
       out.push(
         Object.assign({}, t, {
+          // Ownership is the CURRENT assignee only (roadmap A3). A last actor
+          // from the report ("assignment unknown") is not an owner: such a
+          // task counts as "Unassigned / not reported", never as theirs.
+          rev: t.assignment === "unknown" ? "" : t.rev,
+          lastActor: t.assignment === "unknown" ? t.rev : (t.actionBy || ""),
           record: p.record_id,
           key: JSON.stringify([p.record_id, track, track === "lu" ? t.label : t.id]),
           source:
@@ -4999,6 +5181,14 @@ function calculateWorkTasks(p){
     });
   });
   return out;
+}
+// The person part of a task's line in the work panel: the current assignee,
+// or - when the assignment is not reported (A3) - the last actor, said as
+// such, or `none`.
+function workPersonText(t, none){
+  if (t.rev) return t.rev;
+  if (t.assignment === "unknown" && t.lastActor) return "assignment not reported (last action by " + t.lastActor + ")";
+  return none || "Unassigned / not reported";
 }
 // Whose move it is: "ours", "applicant", "pickup", "done" or "other".
 function workOwner(t){
@@ -5068,6 +5258,17 @@ function workNext(p, tasks, person){
         .join(", ") +
       "."
     );
+  // A task whose current assignment is not reported is never called "yours"
+  // (A3); the last actor is told what is known instead.
+  var actedLast = tasks.filter(function(t){
+    return person && t.assignment === "unknown" && t.lastActor === person && workOpen(t) && workOwner(t) === "ours";
+  });
+  if (actedLast.length)
+    return (
+      "You acted last on " +
+      actedLast.map(function(t){ return t.label; }).join(", ") +
+      "; its current assignment is not reported. Check Accela before treating it as yours."
+    );
   var handoffs = workHandoffs(p, tasks);
   if (handoffs.length)
     return (
@@ -5087,10 +5288,16 @@ function workNext(p, tasks, person){
     return "Follow up on reported applicant revisions when appropriate.";
   if (
     tasks.some(function(t){
-      return workOpen(t) && !t.rev;
+      return workOpen(t) && !t.rev && t.assignment !== "unknown";
     })
   )
     return "Review assignment needed for an open task.";
+  if (
+    tasks.some(function(t){
+      return workOpen(t) && t.assignment === "unknown";
+    })
+  )
+    return "Current assignment is not reported for an open task; check Accela.";
   return "Review the reported open tasks and coordinate with the assigned staff.";
 }
 // Called only for a successful server snapshot. Baselines are per source so
@@ -5141,9 +5348,11 @@ function observeWork(){
           items[t.key] = {
             record: p.record_id,
             label: t.label,
-            summary: (t.rev || "Unassigned") + "; " + (t.status || "Status not reported"),
+            summary: workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported"),
+            // `t.rev || t.lastActor`: the same value as before 5.70 when the
+            // assignment is not reported, so upgrading invents no changes.
             signature: JSON.stringify([
-              t.rev,
+              t.rev || t.lastActor || "",
               t.status,
               t.date ? t.date.toISOString() : "",
               t.active,
@@ -5315,7 +5524,7 @@ function workCompactRow(g){
       tasks
         .map(function(t){
           return (
-            t.label + ": " + (t.rev || "Unassigned / not reported") + " — " + (t.status || "Not reported")
+            t.label + ": " + workPersonText(t) + " — " + (t.status || "Not reported")
           );
         })
         .join("; ")
@@ -5394,7 +5603,7 @@ function workCoordinationSummary(p){
         return (
           t.label +
           " | Staff / reported reviewer: " +
-          (t.rev || "Not reported") +
+          workPersonText(t, "Not reported") +
           " | " +
           (t.status || "Status not reported") +
           " | " +
@@ -5948,7 +6157,7 @@ function workTeamHtml(tasks){
           '><th scope="row">' +
           esc(t.label) +
           "</th><td>" +
-          esc(t.rev || "Not assigned / not reported") +
+          esc(workPersonText(t, "Not assigned / not reported")) +
           (WORK.person && t.rev === WORK.person ? " (you)" : "") +
           "</td><td>" +
           esc(t.status || "Not reported") +
@@ -6196,6 +6405,9 @@ function renderWorkPersonPicker(){
   (STATE.permits || []).forEach(function(p){
     workTasks(p).forEach(function(t){
       if (t.rev) names.add(t.rev);
+      // When Accela does not report a current assignee, the last person to
+      // act on the task can still pick their own name.
+      else if (t.lastActor) names.add(t.lastActor);
     });
   });
   if (selected) names.add(selected);
@@ -6920,8 +7132,10 @@ function recordFilterState(p){
     planCatFilter: planFilter.cat, zonCatFilter: zonFilter.cat,
     planSubFilter: planFilter.sub, zonSubFilter: zonFilter.sub,
     histCatFilter: histCat || "", histSubFilter: histSub || "",
-    planReviewer: planActive ? clean(p.plan_reviewer) : "",
-    zonReviewer:  zonActive  ? clean(p.zon_reviewer)  : "",
+    // The person each row shows (A3): the current assignee when the live
+    // task list reports one, otherwise the last person who acted.
+    planReviewer: planActive ? taskAssignment(p, "plan", "plan").name : "",
+    zonReviewer:  zonActive  ? taskAssignment(p, "zon", "zon").name  : "",
     hasLandActive: hasLandActive, hasHldActive: hasHldActive,
     // The primary task's reviewer drives the metrics; every active task's
     // reviewer counts for the reviewer filter.
@@ -7136,14 +7350,15 @@ function trackOpenTag(p, b, def){
 // The intake date is deliberately left out - the record header already
 // carries it, and repeating it here cost a line on every permit.
 function trackRowHtml(b, def){
-  var reviewer = clean(b.reviewer), revTxt = reviewer || "Waiting To Be Assigned";
+  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Waiting To Be Assigned";
   var stTxt = taskStatusText(b.track, b.status);
   return '<div class="trk-r">' +
     '<span class="trk-h">' + esc(b.label) +
       (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
         '\u2019s status, age and queue">Most urgent</span>' : '') +
       '</span>' +
-    '<span class="kv"><b>' + esc(def.reviewerLabel || "Reviewer") + ':</b> ' +
+    '<span class="kv"' + (b.reviewerTitle ? ' title="' + esc(b.reviewerTitle) + '"' : '') + '><b>' +
+      esc(b.reviewerLabel || def.reviewerLabel || "Reviewer") + ':</b> ' +
       (reviewer ? esc(revTxt) : '<span class="kv-none">' + esc(revTxt) + '</span>') +
       (b.dept ? ' <span class="kv-dept">(' + esc(b.dept) + ')</span>' : '') +
       '</span>' +
@@ -7188,9 +7403,14 @@ function buildSearchBlob(p, contacts, designers){
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Waiting To Be Assigned");
+      if (task.assignment === "known" && task.rev) parts.push(task.rev);
       if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
+  });
+  // Live task list (A3, C): assignees and task names find a permit too.
+  (p.wf_tasks || []).forEach(function(t){
+    [t.task, t.assignedTo, t.assignedDept].forEach(function(v){ if (v) parts.push(v); });
   });
   var bucket = function(list){
     for (var i = 0; i < list.length; i++) {
@@ -7573,8 +7793,7 @@ function drawerTaskHtml(task){
     '<dl class="dr-kv">' +
       '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
       '<dt>Status</dt><dd>' + esc(taskStatusText(task.track, task.status)) + '</dd>' +
-      '<dt>Reviewer</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') + '</dd>' +
-      drawerLastActionHtml(task) + drawerFlagsHtml(task) +
+      drawerPersonHtml(task) + drawerFlagsHtml(task) +
       '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
     '</dl>' +
     (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
@@ -7585,8 +7804,23 @@ function drawerTaskHtml(task){
 // case and the stage says so.
 var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the applicant", done: "This review is done" };
 
-// Land Use: the last person to act, when that is not the assignee (a previous
-// actor is history, not the current assignment).
+// Who has the task. Land Use and the live task list (assignment "known") say
+// "Assigned to"; otherwise the report only knows the last person who acted,
+// and the window says so instead of calling them the owner (roadmap A3).
+function drawerPersonHtml(task){
+  if (task.assignment === "unknown") {
+    return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
+      '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
+  }
+  var label = task.assignment === "known" ? "Assigned to" : "Reviewer";
+  return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Waiting To Be Assigned</span>') +
+    (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
+    (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
+    drawerLastActionHtml(task);
+}
+
+// The last person to act, when that is not the assignee (a previous actor is
+// history, not the current assignment).
 function drawerLastActionHtml(task){
   if (!task.actionBy || task.actionBy === task.rev) return "";
   return '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>';

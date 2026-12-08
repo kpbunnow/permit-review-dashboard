@@ -89,6 +89,8 @@ status cards, reviewer filters, detail blocks and team workload counts.
 
 ### A3 — Separate current assignment from action-by
 
+**Status:** code done in 5.70: page reads `/db/tasks.xml` (`58-tasks.js`, `REPORT_SOURCES.tasks`, `taskAssignment`); Plan/Zoning/Historic show the live assignee, keep action-by as "Last action by", and say "Current assignment not reported" when the task list is unavailable or blank. Confirm the task names (`CONFIG.TASKS.TRACK_TASKS`) against real data on a city PC (A6).
+
 **Objective:** My work and team workload describe current responsibility.
 
 **Instructions:** add verified assigned-user IDs/names/departments and assignment
