@@ -26,7 +26,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Live task list (current assignment, Other reviews trial) | yes (R2/R3/R7/R8/R10) | yes | A6 pending | trial | yes (trial) |
 | Issuance (trial): ready = stage + $0 + all fees invoiced + no holds | yes (R1, F4 rule `issuance`) | yes | A6 pending | trial, to confirm | yes (trial) |
 | Review history metrics (D1) | yes (R5/R6) | yes | A6 pending | definitions proposed | yes (trial) |
-| Record without a review (identity, membership, lifecycle facts) | helper proof; production identity/merge integration partial (F1/F5) | unknown | unknown | n/a | no |
+| Record without a review (identity, membership, lifecycle facts) | helper proof; production joins use aliases, provenance and identity conflicts (5.84) | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
 | No-review issuance eligibility | rule id answers "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
@@ -41,7 +41,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | F2 typed subjects and timestamps | `attachSubject`, `subjectsOf`, `childSubjects`, `subjectId`; R7 (stable Site Plan keys), R10 (full timestamps) | F2 tests: two attempts + a result + a date fact; 09:00 before 14:00; duplicates collapse; reversed order, replay and one/two/one keep identity |
 | F3 source contracts and coverage | `REPORT_SOURCES[..].contract` (grain, keys, home, scope, complete); `sourceCoverage`; `DATABASE_VIEWS` grain/scope; R8 root and per-row checks; R2 independent loading | F3 tests (page) and `FoundationContractTests` (server): every source declares its contract; not requested / unavailable / stale / empty / partial / current kept apart; page and server scopes agree |
 | F4 facts vs eligibility | `ELIGIBILITY_RULES`, `eligibility`; R1 `issuanceEvidence`/`issuanceVerdict`; R3/R4 lifecycle rules | F4 tests: unimplemented rules answer "unsupported"; stage without evidence is "unknown" with its reason; conflicting closure reports are a conflict; R1 tests and browser scenario |
-| F5 predictable merging and persistence | membership per combine (snapshots never marked); `attachSubject` order-independent; R7 `migrateWorkKeys` (only unambiguous moves); R8 validation before caching | F1/F2 tests above; R7/R8 tests; existing storage conflict tests |
+| F5 predictable merging and persistence | membership per combine (snapshots never marked); number aliases, field provenance and identity conflicts in `combineReports` (5.84); `attachSubject` order-independent; R7 `migrateWorkKeys` (only unambiguous moves); R8 validation before caching | F1/F2 tests above; `tests/js/identity.test.js` (alias join, note key kept, key conflict recorded with no deep link, provenance, arrival-order/replay/partial-refresh equivalence); R7/R8 tests; storage conflict tests |
 | F6 selectors and shared details | `RECORD_SELECTORS` (`review` drives the lists), `selectRecords`, `DETAIL_SECTIONS` + `detailSectionsHtml` in `drawerHtml`; `STATE.records` keeps every merged record | F6 test: a test-only selector and detail section consume a zero-review record; review lists and drawer unchanged (golden tests, 81 browser scenarios) |
 | F7 bounded costs | sources load by view/section (B2); history on demand (D1/R5); R9 benchmark | F7 test (a registered source is not fetched unless declared); `docs/PERFORMANCE.md` standard baseline with exactly 20 completed passes |
 | F8 this record | this file, contributor recipe below | — |
@@ -109,11 +109,15 @@ not a claim that registering a selector alone completes the current pipeline.
 
 ## Remaining integration proof
 
-- **F1/F5:** current adapters still join by public number within one agency.
-  `sameRecord`, `mergeRecordFacts` and `recordIndex` are separate helpers, not
-  the production join/lookup path. Integrate verified agency/internal identity,
-  explicit aliases/conflict handling and personal-key migration before claiming
-  cross-source identity readiness. Never reassign notes on an ambiguous alias.
+- **F1/F5 (5.84):** `combineReports` now joins every adapter's rows through
+  number aliases (`recordNumberKey`: case and spacing only), attributes each
+  field to the source that supplied it (`p.provenance`; authority is the fixed
+  `REPORT_SOURCES` order, not arrival order) and records a later source's
+  different Accela key as an identity conflict (`identityConflict`): the record
+  is then unverified, gets no deep link from the disputed key and Full details
+  says so, while its rows stay listed. Notes keep their key (the first source's
+  printed number). Still open: Accela-key-first joins between sources (today's
+  sources share one agency and all print the number), and cross-agency data.
 - **F2/F5:** #92 gives retained facts/subjects owned copies and recursive stable
   ties. Production source adapters still use their established task structures;
   use the subject contract as those adapters evolve, without inventing future

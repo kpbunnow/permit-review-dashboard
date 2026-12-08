@@ -83,8 +83,13 @@ function reviewerName(raw){
   return alias || n;
 }
 
+// The first source to supply a field keeps it (field authority is the fixed
+// REPORT_SOURCES order; 32-records.js). A later different value is recorded
+// for identity fields instead of vanishing (noteFieldOffer).
 function takeFirst(p, attr, value){
-  if (!p[attr] && value) p[attr] = value;
+  if (!value) return;
+  if (!p[attr]) { p[attr] = value; noteFieldOffer(p, attr, value, true); }
+  else noteFieldOffer(p, attr, value, false);
 }
 
 // Score one row's snapshot of one review track, for choosing between rows.
