@@ -10149,8 +10149,12 @@ function historyMetrics(rows, track, today){
           if (inWindow(e.date)) { m.waits.push(daysBetween(infoAt, e.date)); m.cycles++; }
           touch(e.date);
           infoAt = null;
-          resubAt = e.date;
         }
+        // A reported resubmission starts re-review even without a prior
+        // info request, including work reactivated after withdrawal.
+        ended = false;
+        resubAt = e.date;
+        touch(e.date);
       } else if (e.kind === "terminal") {
         if (!firstSeen && !ended && inWindow(e.date)) m.endedUndecided++;
         if (infoAt && inWindow(e.date)) m.waitsUnmeasured++;

@@ -80,7 +80,7 @@ test('applicant waits and resubmission cycles; an open wait is not a duration', 
 
 test('re-review runs from a resubmission to the next decision', () => {
   const m = domain().historyMetrics(ROWS, 'plan', TODAY);
-  assert.deepEqual(sorted(m.reReview), [2, 2]);
+  assert.deepEqual(sorted(m.reReview), [1, 2, 2]);
   assert.equal(m.reReviewOpen, 1);
 });
 
@@ -221,4 +221,24 @@ test('R6: an instance with no rows in the window and nothing open is not counted
   const m = domain().historyMetrics(seq('T-7', [['Assigned for Review', '2025-01-02'], ['Approved', '2025-01-06', 'Pat']]), 'plan', TODAY);
   assert.equal(m.instances, 0);
   assert.equal(m.decisions, 0);
+});
+
+
+test('R6: resubmission after withdrawal reactivates undecided work and re-review', () => {
+  const m = domain().historyMetrics(seq('RESUME', [['Assigned for Review', '2026-03-02'],
+    ['Withdrawn', '2026-03-05'], ['Revision Received', '2026-03-09']]), 'plan', TODAY);
+  assert.equal(m.firstOpen, 1);
+  assert.equal(m.reReviewOpen, 1);
+  assert.equal(m.waitsOpen, 0);
+  assert.equal(m.cycles, 0); // no applicant wait is invented
+});
+
+test('R6: resubmission after approval measures re-review without inventing an info request', () => {
+  const m = domain().historyMetrics(seq('REOPEN', [['Assigned for Review', '2026-03-02'],
+    ['Approved', '2026-03-05'], ['Revision Received', '2026-03-09'], ['Approved', '2026-03-11']]), 'plan', TODAY);
+  assert.deepEqual(Array.from(m.reReview), [2]);
+  assert.equal(m.reopened, 1);
+  assert.equal(m.cycles, 0);
+  assert.equal(m.waits.length, 0);
+  assert.equal(m.reReviewOpen, 0);
 });
