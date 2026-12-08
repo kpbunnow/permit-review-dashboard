@@ -57,8 +57,8 @@ function workFirstSeen(record, type){
 function workCardHtml(g){
   // An unsaved draft (kept across redraws by workCaptureDrafts) is shown in
   // preference to the saved value, so a refresh never discards typing.
-  var id = g.p.record_id,
-    personal = WORK.drafts[g.p.record_id] || g.personal,
+  var id = g.p.record_id, personalKey = workPersonalKey(id),
+    personal = WORK.drafts[personalKey] || g.personal,
     today = workDay(new Date());
   return (
     '<article class="work-record" data-work-record="' +
@@ -106,8 +106,8 @@ function workCardHtml(g){
     workTeamHtml(g.tasks) +
     // data-work-base is the SAVED value (not the draft): the merge base for
     // this form's save (WORK_EDIT_BASE in 64-work-storage.js).
-    '<form class="work-personal" data-work-base="' +
-    esc(JSON.stringify(WORK.personal[id] || null)) +
+    '<form class="work-personal" data-personal-key="' + esc(personalKey) + '" data-work-base="' +
+    esc(JSON.stringify(WORK.personal[personalKey] || null)) +
     '"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
     '<label><input name="watch" type="checkbox"' +
     (personal.watch ? " checked" : "") +
@@ -193,7 +193,7 @@ function workWorkloadHtml(groups){
 // Keep unsaved personal edits in memory before the panel is redrawn.
 function workCaptureDrafts(){
   document.querySelectorAll("#workBody .work-personal").forEach(function(form){
-    var id = form.closest("[data-work-record]").getAttribute("data-work-record");
+    var id = form.getAttribute("data-personal-key") || form.closest("[data-work-record]").getAttribute("data-work-record");
     var value = {
       watch: form.elements.watch.checked,
       doing: form.elements.doing.checked,
@@ -203,8 +203,8 @@ function workCaptureDrafts(){
     // Only a form that differs from what is saved is a draft; one that
     // matches again (the user undid their edit) stops being one.
     if (
-      JSON.stringify(value) !==
-      JSON.stringify(WORK.personal[id] || { watch: false, doing: false, followup: "", note: "" })
+      subjectSignature(value) !==
+      subjectSignature(WORK.personal[id] || { watch: false, doing: false, followup: "", note: "" })
     )
       WORK.drafts[id] = value;
     else delete WORK.drafts[id];
@@ -298,7 +298,7 @@ function renderWorkHeader(groups){
     ? action + " actionable tasks across " + records + " records for " + selected
     : "Choose your name for personal queues. Team workload and all reported work remain available.";
   renderWorkNavigation();
-  document.getElementById("workStorage").textContent = WORK.storageError;
+  document.getElementById("workStorage").textContent = workStorageMessage();
   // Coverage is stated every time: a missing or stale report is not evidence
   // that its work is finished.
   document.getElementById("workFreshness").textContent =
@@ -391,7 +391,9 @@ function workUntrackedIds(search){
   var today = workDay(new Date());
   return Object.keys(WORK.personal).filter(function(id){
     var mine = WORK.personal[id];
-    if (STATE.byId && STATE.byId.has(id)) return false; // shown with its report row
+    if (STATE.byId && STATE.byId.has(id)) return false;
+    var index = _personalAliasIndex || workBuildPersonalIndex(), loaded = index.loaded.get(recordNumberKey(id)) || [];
+    if (loaded.some(function(p){ return workPersonalKey(p.record_id) === id; })) return false; // shown with its report row
     if (search && collapse(id).indexOf(search) < 0) return false;
     if (WORK.bucket === "watch") return mine.watch;
     if (WORK.bucket === "followup") return !!mine.followup;
@@ -601,6 +603,7 @@ function clearWorkPersonal(btn, card){
   if (!card) return;
   var cleared = card.getAttribute("data-work-record");
   var f = card.querySelector(".work-personal");
+  if (f && f.getAttribute("data-personal-key")) cleared = f.getAttribute("data-personal-key");
   WORK_EDIT_BASE[cleared] = f
     ? JSON.parse(f.getAttribute("data-work-base") || "null")
     : WORK_BASE.personal[cleared] || null;
@@ -622,7 +625,7 @@ function saveWorkPersonal(ev){
   if (!ev.target.classList.contains("work-personal")) return;
   ev.preventDefault();
   var form = ev.target,
-    id = form.closest("[data-work-record]").getAttribute("data-work-record");
+    id = form.getAttribute("data-personal-key") || form.closest("[data-work-record]").getAttribute("data-work-record");
   if (
     !Object.prototype.hasOwnProperty.call(WORK.personal, id) &&
     Object.keys(WORK.personal).length >= CONFIG.WORK.MAX_PERSONAL
@@ -648,5 +651,5 @@ function saveWorkPersonal(ev){
       : "Personal tracking could not be saved. Review the storage warning.";
   });
   // Keep the form and its focus in place after saving.
-  document.getElementById("workStorage").textContent = WORK.storageError;
+  document.getElementById("workStorage").textContent = workStorageMessage();
 }

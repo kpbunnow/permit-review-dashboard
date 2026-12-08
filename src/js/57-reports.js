@@ -242,7 +242,9 @@ function paintAvailableReports(source, filename){
   var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });
   var data = null;
   if (have && !_lastGoodData) {
-    var own = REPORT_SOURCES[(reviewTypeDef(reviewType()) || {}).report || "main"];
+    var saved = readSavedFilters();
+    var openingView = _activeFilterView || (saved && saved.rt) || reviewType();
+    var own = REPORT_SOURCES[(reviewTypeDef(openingView) || {}).report || "main"];
     data = combineReports();
     if (!data.permits.size && !(own && own.snapshot !== null)) have = false;
   }

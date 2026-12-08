@@ -167,6 +167,36 @@ async function main() {
       assert.doesNotMatch(await p.locator('#drawer').innerText(),/Ready to issue/);
     });
 
+    await scenario("F5: note aliases stay editable after reload under the original personal key", async p=>{
+      const old='TEST-2026-0002',alias=old.toLowerCase();
+      await p.addInitScript(({old})=>localStorage.setItem('permit-dash-work-v1',JSON.stringify({version:1,personal:{[old]:{watch:true,doing:false,followup:'',note:'Retained synthetic note'}}})),{old});
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replaceAll('RECORD_ID="'+old+'"','RECORD_ID="'+alias+'"')}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=watch]').click();
+      const card=p.locator('[data-work-record="'+alias+'"]');await card.locator('details').evaluate(el=>el.open=true);
+      assert.equal(await card.locator('textarea[name=note]').inputValue(),'Retained synthetic note');
+      await card.locator('textarea[name=note]').fill('Updated synthetic note');
+      await card.locator('form').evaluate(el=>el.requestSubmit());
+      await p.waitForFunction(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).personal['TEST-2026-0002'].note==='Updated synthetic note');
+      const stored=await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')));
+      assert.equal(stored.version,1);assert.equal(stored.personal[alias],undefined);
+      assert.doesNotMatch(await p.locator('#workStorage').innerText(),/Another window/);
+    });
+
+    await scenario("R1: My work handoffs require current financial evidence and clear after a failed refresh", async p=>{
+      const id='BLDRES-2026-0991';let ready=false,fail=false;
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>','<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" /></Details_Collection>')}));
+      await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=all]').click();
+      const card=p.locator('[data-work-record="'+id+'"]');
+      assert.match(await card.innerText(),/not invoiced/);assert.equal(await card.locator('.work-handoff').count(),0);
+      ready=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await card.locator('.work-handoff').waitFor();assert.match(await card.innerText(),/Ready for Permit issuance/);
+      fail=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await card.locator('.work-handoff').count(),0);assert.doesNotMatch(await card.innerText(),/Ready for Permit issuance/);
+    });
+
     await scenario("F3/R2: required dependencies load once, optional sources stay idle, and recovery keeps rows", async p=>{
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8"),end=html.lastIndexOf("})();");
       const extension=lifecycleProfile+'\nREPORT_SOURCES.requiredProof=Object.assign({},REPORT_SOURCES.lifecycle,{label:"Required proof",url:"test-required.xml",records:false,merge:function(){return {rows:0,skipped:0};},contract:Object.assign({},REPORT_SOURCES.lifecycle.contract,{depends:[],enriches:[]})});'+
@@ -389,6 +419,21 @@ async function main() {
       assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
     });
 
+    await scenario("R2: a saved empty task-only queue opens with unrelated failures and retains recovery", async p=>{
+      await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'other'})));
+      for(const path of ['ssrs.xml','historic.xml','landuse.xml','db/issuance.xml']) await p.route('**/'+path,r=>r.fulfill({status:503,body:'Synthetic unrelated outage'}));
+      const body='<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks"><Details_Collection/></Report>';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#statusOverlay').isVisible(),false);
+      assert.equal(await p.locator('input[name=rt][value=other]').isChecked(),true);
+      await count(p,0);assert.equal(await p.locator('#emptyState').isVisible(),true);
+      assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      assert.match(await p.locator('#sourceBanner').innerText(),/could not be loaded/);
+      assert.equal(await p.locator('#sourceBanner [data-act=file]').count(),1);
+    });
+
     await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
       // Reassigned in Accela: the report still names the last actor.
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('AssignedTo="Pat Reviewer"','AssignedTo="Casey Owner"')}));
@@ -573,7 +618,7 @@ async function main() {
     });
     await scenario("work changes ignore failed refreshes and qualify records that leave a report", async p => {
       let stage=0;
-      const report=()=>'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+(stage===2?'':'<Details RecordId="LNDUSE-2026-88777" Task="Agency Task" IsActive="Y" IsComplete="N" AssignedTo="'+(stage===1?'Sam Planner':'Alex Planner')+'" TaskStatus="In Review"/>')+'</Report>';
+      const report=()=>'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+(stage===2?'':'<Details RecordId="LNDUSE-2026-88777" TID4="1" TID5="1" Task="Agency Task" IsActive="Y" IsComplete="N" AssignedTo="'+(stage===1?'Sam Planner':'Alex Planner')+'" TaskStatus="In Review"/>')+'</Report>';
       await p.route('**/landuse.xml',r=>stage===3?r.fulfill({status:503,body:'offline'}):r.fulfill({contentType:'application/xml',body:report()}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=changes]').click();assert.match(await p.locator('#workBody').innerText(),/No observed changes/);

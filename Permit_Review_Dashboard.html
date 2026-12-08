@@ -3589,7 +3589,7 @@ function reviewTasks(p, track){
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
-      return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", track: track, label: t.label, rev: t.reviewer || "",
+      return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
@@ -4602,7 +4602,7 @@ function mergeLandUseRow(p, row){
   // they only ever SEPARATE tasks; blank keys keep the name rule.
   var instance = [luVal(row, "TID4"), luVal(row, "TID5")].join("/");
   if (instance === "/") instance = "";
-  var t = { id: "", key: "", instance: instance, parent: parent, task: task, label: label,
+  var t = { id: "", key: "", instance: instance, instanceVerified: !!luVal(row, "TID4") && !!luVal(row, "TID5"), parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
     complete: luVal(row, "IsComplete").toUpperCase() === "Y",
     completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
@@ -4654,7 +4654,7 @@ function landUseTaskKeys(tasks){
     var same = byLabel[label];
     var keyed = same.filter(function(t){ return !!t.instance; });
     var plain = same.filter(function(t){ return !t.instance; });
-    keyed.forEach(function(t){ t.key = label + " #" + t.instance; t.legacyKey = label; t.keyVerified = true; });
+    keyed.forEach(function(t){ t.key = label + " #" + t.instance; t.legacyKey = label; t.keyVerified = t.instanceVerified !== false; });
     if (plain.length === 1 && !keyed.length) {
       plain[0].key = label; plain[0].legacyKey = ""; plain[0].keyVerified = false;
       return;
@@ -5003,7 +5003,9 @@ function paintAvailableReports(source, filename){
   var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });
   var data = null;
   if (have && !_lastGoodData) {
-    var own = REPORT_SOURCES[(reviewTypeDef(reviewType()) || {}).report || "main"];
+    var saved = readSavedFilters();
+    var openingView = _activeFilterView || (saved && saved.rt) || reviewType();
+    var own = REPORT_SOURCES[(reviewTypeDef(openingView) || {}).report || "main"];
     data = combineReports();
     if (!data.permits.size && !(own && own.snapshot !== null)) have = false;
   }
@@ -5983,9 +5985,9 @@ function workMergePersonal(base, local, latest){
     var own = function(map){
       return Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined;
     };
-    var a = JSON.stringify(own(base)),
-      b = JSON.stringify(own(local)),
-      c = JSON.stringify(own(latest));
+    var a = subjectSignature(own(base)),
+      b = subjectSignature(own(local)),
+      c = subjectSignature(own(latest));
     // Both windows changed this record, differently: no safe choice exists.
     if (b !== a && c !== a && b !== c)
       throw new Error(
@@ -6011,7 +6013,11 @@ function workMergeHistory(local, latest){
   [latest.sources || {}, local.sources || {}].forEach(function(map){
     Object.keys(REPORT_SOURCES).forEach(function(id){
       var s = map[id];
-      if (s && (!sources[id] || s.at > sources[id].at)) sources[id] = s;
+      var old = sources[id], c = s && s.contract, prior = old && old.contract;
+      var rank = c ? [c.version, c.identity, c.signature].join("/") : "0";
+      var oldRank = prior ? [prior.version, prior.identity, prior.signature].join("/") : "0";
+      if (s && (!old || s.at > old.at || (s.at === old.at && (rank > oldRank ||
+          (rank === oldRank && subjectSignature(s) > subjectSignature(old)))))) sources[id] = s;
     });
   });
   // An acknowledgement made in either window sticks.
@@ -6021,7 +6027,7 @@ function workMergeHistory(local, latest){
     events[e.id] = Object.assign({}, e, { seen: !!e.seen || !!(old && old.seen) });
   });
   return {
-    version: 1,
+    version: WORK_HISTORY_VERSION,
     sources: sources,
     events: Object.keys(events)
       .map(function(k){
@@ -6078,6 +6084,12 @@ function workCommit(){
     var merge = workMergedHistory(latest),
       history = merge.history,
       historyError = merge.error;
+    // Unknown inline legacy history is preserved too, even while notes are
+    // saved. Removing those fields before a successful migration loses it.
+    if (!history && historyError) {
+      if (latest.sources !== undefined) result.sources = workClone(latest.sources);
+      if (latest.events !== undefined) result.events = workClone(latest.events);
+    }
     var encoded = JSON.stringify(result);
     workWriteNotes(encoded);
     // Saved: what was written becomes the new merge base.
@@ -6112,7 +6124,7 @@ function workMergedHistory(latest){
   try {
     var raw = localStorage.getItem(WORK_HISTORY_KEY);
     var prior = raw ? JSON.parse(raw) : latest;
-    if (raw && prior.version !== 1) throw new Error("Unsupported history");
+    workValidateHistory(prior);
     return { history: workMergeHistory(WORK, prior), error: "" };
   } catch (ignored) {
     return { history: null, error: "Personal tracking saved; existing change history could not be read and was preserved." };
@@ -6132,7 +6144,7 @@ function workWriteNotes(encoded){
     if (
       !optional ||
       !(err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014) ||
-      JSON.parse(optional).version !== 1
+      !workValidateHistory(JSON.parse(optional))
     )
       throw err;
     localStorage.removeItem(WORK_HISTORY_KEY);
@@ -6160,7 +6172,7 @@ function workPersist(){
   });
   WORK_WRITE_QUEUE = pending.then(function(){
     var el = document.getElementById("workStorage");
-    if (el) el.textContent = WORK.storageError;
+    if (el) el.textContent = workStorageMessage();
   });
   return pending;
 }
@@ -6169,7 +6181,7 @@ function workPersist(){
 function workReloadSaved(){
   workCaptureDrafts();
   Object.keys(WORK.personal).forEach(function(id){
-    if (JSON.stringify(WORK.personal[id]) !== JSON.stringify(WORK_BASE.personal[id]))
+    if (subjectSignature(WORK.personal[id]) !== subjectSignature(WORK_BASE.personal[id]))
       WORK.drafts[id] = workClone(WORK.personal[id]);
   });
   WORK_EDIT_BASE = Object.create(null);
@@ -6200,8 +6212,33 @@ var WORK = {
   expanded: new Set(),
   sources: Object.create(null),
   events: [],
+  observationNotice: "",
   storageError: ""
 };
+// Personal notes/backups stay version 1. Only replaceable observations use
+// envelope 2, so older releases refuse to overwrite their newer history.
+var WORK_HISTORY_VERSION = 2;
+var WORK_OBSERVATION_VERSION = 1;
+function workStorageMessage(){ return WORK.storageError || WORK.observationNotice || ""; }
+function workObservationContract(source, meta){
+  return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 2, schema: (meta && meta.schema) || null};
+}
+function workValidateHistory(history){
+  if (!history || (history.version !== 1 && history.version !== WORK_HISTORY_VERSION)) throw new Error("Unsupported observation history");
+  if (history.version === WORK_HISTORY_VERSION && (!history.sources || typeof history.sources !== "object" || Array.isArray(history.sources) || !Array.isArray(history.events))) throw new Error("Damaged observation history");
+  Object.keys(history.sources || {}).forEach(function(id){
+    if (history.version === WORK_HISTORY_VERSION && !Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id)) throw new Error("Unsupported observation source");
+    var c = history.sources[id] && history.sources[id].contract;
+    if (!c) return; // recognized unversioned legacy baseline
+    var provider = REPORT_SOURCES[id], max = provider && (provider.contract || {}).schema;
+    if (!provider || c.version !== WORK_OBSERVATION_VERSION || !(Number.isInteger(c.identity) && c.identity >= 1 && c.identity <= 2) ||
+        !(Number.isInteger(c.signature) && c.signature >= 1 && c.signature <= 2) || (c.schema !== null && (!Number.isInteger(c.schema) || c.schema < 1 || c.schema > max))) {
+      throw new Error("Unsupported observation contract");
+    }
+  });
+  return history;
+}
+
 var WORK_BUCKETS = {
   quality: "Data checks",
   due: "Follow-ups due",
@@ -6242,17 +6279,18 @@ function workLoad(){
     var saved = JSON.parse(localStorage.getItem(WORK_KEY) || "null");
     if (!saved || saved.version !== 1) return;
     workLoadSettings(saved);
+    workValidateHistory(saved);
     var history = localStorage.getItem(WORK_HISTORY_KEY);
     if (history) {
       var parsed = JSON.parse(history);
-      if (parsed.version !== 1) throw new Error("Unknown history version");
+      workValidateHistory(parsed);
       saved.sources = parsed.sources;
       saved.events = parsed.events;
     }
     workLoadSources(saved.sources);
     workLoadEvents(saved.events);
   } catch (ignored) {
-    WORK.storageError = "Personal tracking could not be read. Browser storage may be unavailable or damaged.";
+    WORK.storageError = "Personal tracking was loaded where readable; unsupported or damaged observation history was preserved. Update the dashboard or recover a backup before replacing it.";
   }
 }
 
@@ -6319,10 +6357,12 @@ function workLoadSources(sources){
             label: t.label,
             signature: t.signature,
             summary: t.summary,
-            first: typeof t.first === "string" ? t.first : s.at
+            first: typeof t.first === "string" ? t.first : s.at,
+            evidence: t.evidence && typeof t.evidence === "object" ? workClone(t.evidence) : null
           };
       });
-      WORK.sources[id] = { at: s.at, items: items };
+      WORK.sources[id] = { at: s.at, items: items, contract: s.contract ? workClone(s.contract) : null,
+        revision: typeof s.revision === "string" ? s.revision : "", provenance: s.provenance ? workClone(s.provenance) : null };
     });
 }
 
@@ -6432,14 +6472,10 @@ function workHandoffs(p, tasks){
             ).rev
           : "") || "Next owner not reported"
     });
-  if (p.ready)
-    out.push({
-      type: "Permit issuance",
-      // The stage only, never readiness (roadmap R1); kept fixed because it is
-      // also the change-tracking signature.
-      reason: "Permit issuance is the reported active workflow stage.",
-      owner: "Next owner not reported"
-    });
+  var verdict = issuanceVerdict(p);
+  if (verdict && verdict.sub === SUB_ISS_READY)
+    out.push({type: "Permit issuance", reason: verdict.text,
+      owner: ((p.iss_tasks || [])[0] || {}).reviewer || "Next owner not reported"});
   return out;
 }
 // The "Next action and team" block in Full details, once a name is chosen.
@@ -6492,6 +6528,8 @@ function workNext(p, tasks, person){
         .join(", ") +
       "; verify current workflow in Accela."
     );
+  var issuance = issuanceVerdict(p);
+  if (issuance) return issuance.text;
   if (
     tasks.some(function(t){
       return workOpen(t) && workOwner(t) === "applicant";
@@ -6514,10 +6552,12 @@ function workNext(p, tasks, person){
 }
 // Called only for a successful server snapshot. Baselines are per source so
 // progressive loads, partial failures and downloaded files cannot remove work.
-function workDiff(previous, items){
+function workDiff(previous, items, ignored){
+  ignored = ignored || new Set();
   var changes = [];
   if (!previous) return changes;
   Object.keys(items).forEach(function(key){
+    if (ignored.has(key)) return;
     var a = previous[key],
       b = items[key];
     // The wording reports what the REPORT shows, never what happened in
@@ -6527,7 +6567,7 @@ function workDiff(previous, items){
       changes.push({ record: b.record, text: "Reported change: " + b.label + " — " + b.summary });
   });
   Object.keys(previous).forEach(function(key){
-    if (!Object.prototype.hasOwnProperty.call(items, key))
+    if (!ignored.has(key) && !Object.prototype.hasOwnProperty.call(items, key))
       changes.push({
         record: previous[key].record,
         text: "No longer reported: " + previous[key].label + ". This does not confirm completion."
@@ -6538,80 +6578,116 @@ function workDiff(previous, items){
 // Snapshot each successful SERVER report and record what changed since the
 // last snapshot of that same report. Files, failures and partial loads are
 // skipped so a missing report can never read as completed work.
+function observationEvidence(p, fields, keyVerified){
+  var identity = recordIdentity(p);
+  return {recordKey: identity.key, verified: identity.verified, conflict: identityConflict(p),
+    keyVerified: keyVerified !== false, fields: fields};
+}
+// Safe aliases apply only to observations. Personal notes and backup keys
+// are never moved. Ambiguous or disputed identities suppress invented events.
+function migrateObservationAliases(previous, items){
+  if (!previous || !previous.items) {
+    var unverified = new Set();
+    Object.keys(items).forEach(function(key){ var e = items[key].evidence || {}; if (e.conflict || e.keyVerified === false) unverified.add(key); });
+    return {previous: previous, ignored: unverified};
+  }
+  var old = Object.assign(Object.create(null), previous.items), ignored = new Set();
+  function groups(map){
+    var out = Object.create(null);
+    Object.keys(map).forEach(function(key){
+      try {
+        var parts = JSON.parse(key);
+        if (!Array.isArray(parts) || parts.length !== 3) return;
+        var alias = JSON.stringify([recordNumberKey(parts[0]), parts[1], parts[2]]);
+        (out[alias] || (out[alias] = [])).push(key);
+      } catch (err) { /* legacy non-JSON keys remain exact-key only */ }
+    });
+    return out;
+  }
+  var a = groups(old), b = groups(items);
+  Object.keys(b).forEach(function(alias){
+    if (!a[alias]) return;
+    var before = a[alias], after = b[alias];
+    if (before.length !== 1 || after.length !== 1) {
+      before.concat(after).forEach(function(key){ ignored.add(key); }); return;
+    }
+    var x = before[0], y = after[0], e = old[x].evidence || {}, f = items[y].evidence || {};
+    if (e.conflict || f.conflict || e.keyVerified === false || f.keyVerified === false ||
+        (e.verified && f.verified && e.recordKey !== f.recordKey)) {
+      ignored.add(x); ignored.add(y); return;
+    }
+    if (x !== y && !old[y]) { old[y] = Object.assign({}, old[x], {record: items[y].record}); delete old[x]; }
+  });
+  Object.keys(old).concat(Object.keys(items)).forEach(function(key){
+    var e = (items[key] || old[key]).evidence || {};
+    if (e.conflict || e.keyVerified === false) ignored.add(key);
+  });
+  return {previous: Object.assign({}, previous, {items: old}), ignored: ignored};
+}
+function observationProvenance(source, items){
+  var ids = new Set([source]), sources = Object.create(null), usable = true;
+  Object.keys(items).forEach(function(key){
+    var fields = (items[key].evidence || {}).fields || {};
+    Object.keys(fields).forEach(function(field){ if (fields[field]) ids.add(fields[field]); });
+  });
+  Array.from(ids).forEach(function(id){
+    var plan = sourceLoadPlan([id]);
+    plan.ids.forEach(function(dep){ ids.add(dep); });
+    if (Object.keys(plan.errors).length) usable = false;
+  });
+  Array.from(ids).sort().forEach(function(id){
+    var meta = (STATE.reports || {})[id], coverage = sourceCoverage(id, meta, new Date(), STATE.reports || {});
+    if (!meta || !meta.ok || meta.stale || meta.unsupported || meta.source !== "server" || !meta.at ||
+        meta.partial || (REPORT_SOURCES[id] && REPORT_SOURCES[id].contract.complete === false) || coverage.blocked) usable = false;
+    sources[id] = {at: meta && meta.at ? meta.at.toISOString() : null, sourceAsOf: meta && meta.sourceAsOf ? meta.sourceAsOf.toISOString() : null,
+      schema: (meta && meta.schema) || null, freshness: (meta && meta.freshness) || "unknown", coverage: coverage.state};
+  });
+  return {sources: sources, usable: usable};
+}
 function observeWork(){
   var changed = false;
   Object.keys(REPORT_SOURCES).forEach(function(source){
     var meta = STATE.reports[source];
     if (!meta || !meta.ok || meta.loading || meta.stale || meta.source !== "server" || !meta.at) return;
-    var at = meta.at.toISOString(),
-      previous = WORK.sources[source];
-    // The same load seen again (a re-render, a day change) is not a change.
-    if (previous && previous.at === at) return;
-    // One item per task of this report, and one per evidence-based handoff.
-    // The signature holds only what a person acts on; a change in it is a
-    // "Reported change" in the Changes tab.
+    var previous = WORK.sources[source], contract = workObservationContract(source, meta);
     var items = Object.create(null), legacy = Object.create(null);
     STATE.permits.forEach(function(p){
-      workTasks(p)
-        .filter(function(t){
-          return t.source === source;
-        })
-        .forEach(function(t){
-          if (t.legacyKey) legacy[t.key] = t.legacyKey;
-          items[t.key] = {
-            record: p.record_id,
-            label: t.label,
-            summary: workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported"),
-            // `t.rev || t.lastActor`: the same value as before 5.70 when the
-            // assignment is not reported, so upgrading invents no changes.
-            signature: JSON.stringify([
-              t.rev || t.lastActor || "",
-              t.status,
-              t.date ? t.date.toISOString() : "",
-              t.active,
-              t.complete,
-              t.completionKnown
-            ])
-          };
-        });
-      var ready = workHandoffs(p, workTasks(p)).filter(function(h){
-        return (
-          (source === "landuse" && h.type === "LM verification") ||
-          (source === "main" && h.type === "Permit issuance")
-        );
+      workTasks(p).filter(function(t){ return t.source === source; }).forEach(function(t){
+        if (t.legacyKey) legacy[t.key] = t.legacyKey;
+        var fields = {status: source, assigned: t.assignment === "known" ? "tasks" : source, flags: source};
+        items[t.key] = {record: p.record_id, label: t.label,
+          summary: workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported"),
+          signature: JSON.stringify([t.rev || t.lastActor || "", t.status, t.date ? t.date.toISOString() : "", t.active, t.complete, t.completionKnown]),
+          evidence: observationEvidence(p, fields, t.keyVerified)};
       });
-      ready.forEach(function(h){
-        items[JSON.stringify([p.record_id, "handoff", h.type])] = {
-          record: p.record_id,
-          label: h.type + " ready for handoff",
-          summary: h.reason,
-          signature: h.reason
-        };
+      workHandoffs(p, workTasks(p)).filter(function(h){
+        return (source === "landuse" && h.type === "LM verification") || (source === "issuance" && h.type === "Permit issuance");
+      }).forEach(function(h){
+        items[JSON.stringify([p.record_id, "handoff", h.type])] = {record: p.record_id, label: h.type + " ready for handoff",
+          summary: h.reason, signature: h.reason,
+          evidence: Object.assign(observationEvidence(p, {rule: source}, true), {ruleVersion: h.type === "Permit issuance" ? ELIGIBILITY_RULES.issuance.version : "strict-completion-1"})};
       });
     });
-    // A snapshot too large for browser storage is not kept at all: a partial
-    // one would make the next load report thousands of false changes.
     if (Object.keys(items).length > CONFIG.WORK.MAX_SNAPSHOT_TASKS) {
-      WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated.";
-      return;
+      WORK.storageError = "Report exceeds personal history capacity; change tracking was not updated."; return;
     }
-    previous = migrateWorkKeys(previous, items, legacy);
-    // When each item was first seen survives across loads, so "ready since"
-    // (workFirstSeen) means the first load that showed it, not the latest.
+    var provenance = observationProvenance(source, items);
+    if (!provenance.usable) return;
+    var revision = subjectSignature(provenance), compatible = previous && subjectSignature(previous.contract) === subjectSignature(contract);
+    if (previous && previous.revision === revision && compatible) return;
+    var alias = migrateObservationAliases(migrateWorkKeys(previous, items, legacy), items);
+    previous = alias.previous;
+    var at = Object.keys(provenance.sources).map(function(id){ return provenance.sources[id].at || ""; }).sort().pop() || meta.at.toISOString();
     Object.keys(items).forEach(function(key){
-      items[key].first = (previous && previous.items[key] && previous.items[key].first) || at;
+      items[key].first = (!alias.ignored.has(key) && previous && previous.items[key] && previous.items[key].first) || at;
     });
-    workDiff(previous && previous.items, items).forEach(function(e, i){
-      WORK.events.push({
-        id: source + ":" + at + ":" + i,
-        record: e.record,
-        text: e.text,
-        at: at,
-        seen: false
-      });
-    });
+    // Known format changes establish a baseline, not thousands of changes.
+    var differences = compatible ? workDiff(previous && previous.items, items, alias.ignored) : [];
+    if (previous && !compatible) WORK.observationNotice = "Observation format updated; a new baseline was established without change alerts. Personal tracking and prior acknowledgments were retained.";
+    if (alias.ignored.size) WORK.observationNotice = "Some task identities are missing or ambiguous; change alerts for those tasks were not inferred. Personal notes were not moved.";
+    differences.forEach(function(e, i){ WORK.events.push({id: source + ":" + at + ":" + revision + ":" + i, record: e.record, text: e.text, at: at, seen: false}); });
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
-    WORK.sources[source] = { at: at, items: items };
+    WORK.sources[source] = {at: at, items: items, contract: contract, revision: revision, provenance: provenance};
     changed = true;
   });
   if (changed) workPersist();
@@ -6635,14 +6711,36 @@ function migrateWorkKeys(previous, items, legacy){
     moved[k] = moved[old];
     delete moved[old];
   });
-  return moved ? { at: previous.at, items: moved } : previous;
+  return moved ? Object.assign({}, previous, {items: moved}) : previous;
+}
+// Read aliases without moving stored note keys. A form captures the chosen
+// physical key, so concurrent edits still use the original merge baseline.
+var _personalAliasIndex = null;
+function workBuildPersonalIndex(){
+  var names = new Map(), loaded = new Map();
+  new Set(Object.keys(WORK.personal).concat(Object.keys(WORK.drafts))).forEach(function(key){
+    var id = recordNumberKey(key), list = names.get(id) || []; list.push(key); names.set(id, list);
+  });
+  (STATE.permits || []).forEach(function(p){
+    var id = recordNumberKey(p.record_id), list = loaded.get(id) || []; list.push(p); loaded.set(id, list);
+  });
+  _personalAliasIndex = {names: names, loaded: loaded, personal: WORK.personal, drafts: WORK.drafts, records: STATE.permits};
+  return _personalAliasIndex;
+}
+function workPersonalKey(id){
+  if (Object.prototype.hasOwnProperty.call(WORK.personal, id) || Object.prototype.hasOwnProperty.call(WORK.drafts, id)) return id;
+  var index = _personalAliasIndex;
+  if (!index || index.personal !== WORK.personal || index.drafts !== WORK.drafts || index.records !== STATE.permits) index = workBuildPersonalIndex();
+  var key = recordNumberKey(id), names = index.names.get(key) || [], loaded = index.loaded.get(key) || [];
+  return names.length === 1 && loaded.length === 1 && !identityConflict(loaded[0]) ? names[0] : id;
 }
 // One entry per loaded record: all its tasks, the chosen person's tasks
 // (mine), the ones that person must act on (owned) and any handoffs.
 function workGroups(){
+  workBuildPersonalIndex();
   return STATE.permits.map(function(p){
     var tasks = workTasks(p),
-      personal = WORK.personal[p.record_id] || {};
+      personal = WORK.personal[workPersonalKey(p.record_id)] || {};
     var mine = tasks.filter(function(t){
       return WORK.person && t.rev === WORK.person;
     });
@@ -7428,8 +7526,8 @@ function workFirstSeen(record, type){
 function workCardHtml(g){
   // An unsaved draft (kept across redraws by workCaptureDrafts) is shown in
   // preference to the saved value, so a refresh never discards typing.
-  var id = g.p.record_id,
-    personal = WORK.drafts[g.p.record_id] || g.personal,
+  var id = g.p.record_id, personalKey = workPersonalKey(id),
+    personal = WORK.drafts[personalKey] || g.personal,
     today = workDay(new Date());
   return (
     '<article class="work-record" data-work-record="' +
@@ -7477,8 +7575,8 @@ function workCardHtml(g){
     workTeamHtml(g.tasks) +
     // data-work-base is the SAVED value (not the draft): the merge base for
     // this form's save (WORK_EDIT_BASE in 64-work-storage.js).
-    '<form class="work-personal" data-work-base="' +
-    esc(JSON.stringify(WORK.personal[id] || null)) +
+    '<form class="work-personal" data-personal-key="' + esc(personalKey) + '" data-work-base="' +
+    esc(JSON.stringify(WORK.personal[personalKey] || null)) +
     '"><p>Personal to this browser on this computer. Coworkers cannot see these notes or markers.</p>' +
     '<label><input name="watch" type="checkbox"' +
     (personal.watch ? " checked" : "") +
@@ -7564,7 +7662,7 @@ function workWorkloadHtml(groups){
 // Keep unsaved personal edits in memory before the panel is redrawn.
 function workCaptureDrafts(){
   document.querySelectorAll("#workBody .work-personal").forEach(function(form){
-    var id = form.closest("[data-work-record]").getAttribute("data-work-record");
+    var id = form.getAttribute("data-personal-key") || form.closest("[data-work-record]").getAttribute("data-work-record");
     var value = {
       watch: form.elements.watch.checked,
       doing: form.elements.doing.checked,
@@ -7574,8 +7672,8 @@ function workCaptureDrafts(){
     // Only a form that differs from what is saved is a draft; one that
     // matches again (the user undid their edit) stops being one.
     if (
-      JSON.stringify(value) !==
-      JSON.stringify(WORK.personal[id] || { watch: false, doing: false, followup: "", note: "" })
+      subjectSignature(value) !==
+      subjectSignature(WORK.personal[id] || { watch: false, doing: false, followup: "", note: "" })
     )
       WORK.drafts[id] = value;
     else delete WORK.drafts[id];
@@ -7669,7 +7767,7 @@ function renderWorkHeader(groups){
     ? action + " actionable tasks across " + records + " records for " + selected
     : "Choose your name for personal queues. Team workload and all reported work remain available.";
   renderWorkNavigation();
-  document.getElementById("workStorage").textContent = WORK.storageError;
+  document.getElementById("workStorage").textContent = workStorageMessage();
   // Coverage is stated every time: a missing or stale report is not evidence
   // that its work is finished.
   document.getElementById("workFreshness").textContent =
@@ -7762,7 +7860,9 @@ function workUntrackedIds(search){
   var today = workDay(new Date());
   return Object.keys(WORK.personal).filter(function(id){
     var mine = WORK.personal[id];
-    if (STATE.byId && STATE.byId.has(id)) return false; // shown with its report row
+    if (STATE.byId && STATE.byId.has(id)) return false;
+    var index = _personalAliasIndex || workBuildPersonalIndex(), loaded = index.loaded.get(recordNumberKey(id)) || [];
+    if (loaded.some(function(p){ return workPersonalKey(p.record_id) === id; })) return false; // shown with its report row
     if (search && collapse(id).indexOf(search) < 0) return false;
     if (WORK.bucket === "watch") return mine.watch;
     if (WORK.bucket === "followup") return !!mine.followup;
@@ -7972,6 +8072,7 @@ function clearWorkPersonal(btn, card){
   if (!card) return;
   var cleared = card.getAttribute("data-work-record");
   var f = card.querySelector(".work-personal");
+  if (f && f.getAttribute("data-personal-key")) cleared = f.getAttribute("data-personal-key");
   WORK_EDIT_BASE[cleared] = f
     ? JSON.parse(f.getAttribute("data-work-base") || "null")
     : WORK_BASE.personal[cleared] || null;
@@ -7993,7 +8094,7 @@ function saveWorkPersonal(ev){
   if (!ev.target.classList.contains("work-personal")) return;
   ev.preventDefault();
   var form = ev.target,
-    id = form.closest("[data-work-record]").getAttribute("data-work-record");
+    id = form.getAttribute("data-personal-key") || form.closest("[data-work-record]").getAttribute("data-work-record");
   if (
     !Object.prototype.hasOwnProperty.call(WORK.personal, id) &&
     Object.keys(WORK.personal).length >= CONFIG.WORK.MAX_PERSONAL
@@ -8019,7 +8120,7 @@ function saveWorkPersonal(ev){
       : "Personal tracking could not be saved. Review the storage warning.";
   });
   // Keep the form and its focus in place after saving.
-  document.getElementById("workStorage").textContent = WORK.storageError;
+  document.getElementById("workStorage").textContent = workStorageMessage();
 }
 // ============================================================================
 // RENDERING

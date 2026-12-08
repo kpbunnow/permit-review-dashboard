@@ -162,7 +162,7 @@ function mergeLandUseRow(p, row){
   // they only ever SEPARATE tasks; blank keys keep the name rule.
   var instance = [luVal(row, "TID4"), luVal(row, "TID5")].join("/");
   if (instance === "/") instance = "";
-  var t = { id: "", key: "", instance: instance, parent: parent, task: task, label: label,
+  var t = { id: "", key: "", instance: instance, instanceVerified: !!luVal(row, "TID4") && !!luVal(row, "TID5"), parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
     complete: luVal(row, "IsComplete").toUpperCase() === "Y",
     completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
@@ -214,7 +214,7 @@ function landUseTaskKeys(tasks){
     var same = byLabel[label];
     var keyed = same.filter(function(t){ return !!t.instance; });
     var plain = same.filter(function(t){ return !t.instance; });
-    keyed.forEach(function(t){ t.key = label + " #" + t.instance; t.legacyKey = label; t.keyVerified = true; });
+    keyed.forEach(function(t){ t.key = label + " #" + t.instance; t.legacyKey = label; t.keyVerified = t.instanceVerified !== false; });
     if (plain.length === 1 && !keyed.length) {
       plain[0].key = label; plain[0].legacyKey = ""; plain[0].keyVerified = false;
       return;

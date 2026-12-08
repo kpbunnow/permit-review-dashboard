@@ -37,9 +37,9 @@ function workMergePersonal(base, local, latest){
     var own = function(map){
       return Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined;
     };
-    var a = JSON.stringify(own(base)),
-      b = JSON.stringify(own(local)),
-      c = JSON.stringify(own(latest));
+    var a = subjectSignature(own(base)),
+      b = subjectSignature(own(local)),
+      c = subjectSignature(own(latest));
     // Both windows changed this record, differently: no safe choice exists.
     if (b !== a && c !== a && b !== c)
       throw new Error(
@@ -65,7 +65,11 @@ function workMergeHistory(local, latest){
   [latest.sources || {}, local.sources || {}].forEach(function(map){
     Object.keys(REPORT_SOURCES).forEach(function(id){
       var s = map[id];
-      if (s && (!sources[id] || s.at > sources[id].at)) sources[id] = s;
+      var old = sources[id], c = s && s.contract, prior = old && old.contract;
+      var rank = c ? [c.version, c.identity, c.signature].join("/") : "0";
+      var oldRank = prior ? [prior.version, prior.identity, prior.signature].join("/") : "0";
+      if (s && (!old || s.at > old.at || (s.at === old.at && (rank > oldRank ||
+          (rank === oldRank && subjectSignature(s) > subjectSignature(old)))))) sources[id] = s;
     });
   });
   // An acknowledgement made in either window sticks.
@@ -75,7 +79,7 @@ function workMergeHistory(local, latest){
     events[e.id] = Object.assign({}, e, { seen: !!e.seen || !!(old && old.seen) });
   });
   return {
-    version: 1,
+    version: WORK_HISTORY_VERSION,
     sources: sources,
     events: Object.keys(events)
       .map(function(k){
@@ -132,6 +136,12 @@ function workCommit(){
     var merge = workMergedHistory(latest),
       history = merge.history,
       historyError = merge.error;
+    // Unknown inline legacy history is preserved too, even while notes are
+    // saved. Removing those fields before a successful migration loses it.
+    if (!history && historyError) {
+      if (latest.sources !== undefined) result.sources = workClone(latest.sources);
+      if (latest.events !== undefined) result.events = workClone(latest.events);
+    }
     var encoded = JSON.stringify(result);
     workWriteNotes(encoded);
     // Saved: what was written becomes the new merge base.
@@ -166,7 +176,7 @@ function workMergedHistory(latest){
   try {
     var raw = localStorage.getItem(WORK_HISTORY_KEY);
     var prior = raw ? JSON.parse(raw) : latest;
-    if (raw && prior.version !== 1) throw new Error("Unsupported history");
+    workValidateHistory(prior);
     return { history: workMergeHistory(WORK, prior), error: "" };
   } catch (ignored) {
     return { history: null, error: "Personal tracking saved; existing change history could not be read and was preserved." };
@@ -186,7 +196,7 @@ function workWriteNotes(encoded){
     if (
       !optional ||
       !(err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014) ||
-      JSON.parse(optional).version !== 1
+      !workValidateHistory(JSON.parse(optional))
     )
       throw err;
     localStorage.removeItem(WORK_HISTORY_KEY);
@@ -214,7 +224,7 @@ function workPersist(){
   });
   WORK_WRITE_QUEUE = pending.then(function(){
     var el = document.getElementById("workStorage");
-    if (el) el.textContent = WORK.storageError;
+    if (el) el.textContent = workStorageMessage();
   });
   return pending;
 }
@@ -223,7 +233,7 @@ function workPersist(){
 function workReloadSaved(){
   workCaptureDrafts();
   Object.keys(WORK.personal).forEach(function(id){
-    if (JSON.stringify(WORK.personal[id]) !== JSON.stringify(WORK_BASE.personal[id]))
+    if (subjectSignature(WORK.personal[id]) !== subjectSignature(WORK_BASE.personal[id]))
       WORK.drafts[id] = workClone(WORK.personal[id]);
   });
   WORK_EDIT_BASE = Object.create(null);

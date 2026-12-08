@@ -90,3 +90,13 @@ test('a registered decision cannot bypass unsupported required-source coverage',
   D.ELIGIBILITY_RULES.synthetic = {version: 'test', sources: ['parent'], evaluate: () => ({state: 'eligible'})};
   assert.equal(D.eligibility('synthetic', D.makePermit('TEST'), D.sourceContext(new Date(), {})).state, 'unknown');
 });
+
+
+test('R2 a saved Other reviews view accepts a valid empty task-only snapshot', () => {
+  const D = load({}, 'readSavedFilters=function(){return {rt:"other"};}; reviewType=function(){return "plan";}; presentLoadedData=function(data){STATE.reports=data.reports;}; showStatusError=function(){};');
+  D.REPORT_SOURCES.main.error = new Error('Synthetic main unavailable');
+  D.REPORT_SOURCES.tasks.snapshot = [];
+  assert.doesNotThrow(() => D.paintAvailableReports());
+  assert.equal(D.STATE.reports.tasks.ok, true);
+  assert.equal(D.STATE.reports.main.ok, false);
+});

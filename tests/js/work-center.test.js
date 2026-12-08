@@ -29,7 +29,7 @@ test('team summary escapes text and next actions do not invent dependency blocke
  const h=d.workTeamHtml(ts);assert.match(h,/&lt;svg&gt;/);assert.doesNotMatch(h,/<svg>/);
  assert.match(d.workNext({},[task()],'Alex'),/Your next action/);
  assert.doesNotMatch(d.workNext({},[task({rev:'Sam'})],'Alex'),/blocked/i);
- assert.equal(d.workHandoffs({},[]).length,0);assert.equal(d.workHandoffs({ready:true},[])[0].type,'Permit issuance');
+ assert.equal(d.workHandoffs({},[]).length,0);assert.equal(d.workHandoffs({ready:true},[]).length,0);assert.match(d.workNext({ready:true},[],''),/readiness not verified/);
 });
 test('storage failure is visible and never claims successful save',()=>{
  const d=load({localStorage:{getItem(){return null;},setItem(){throw Error('quota');}}});
@@ -48,12 +48,15 @@ test('observation baselines advance only for successful server loads',()=>{
  d.STATE.reports.main={ok:true,source:'server',at:new Date('2026-11-26T12:00:00Z')};d.observeWork();assert.equal(d.WORK.events.length,1);assert.match(d.WORK.events[0].text,/Sam/);
  d.observeWork();assert.equal(d.WORK.events.length,1);
 });
-test('LM handoff first observation remains stable until readiness disappears',()=>{
- const d=load();d.STATE.permits=[{record_id:'TEST',ready:true}];
- const set=at=>{d.STATE.reports={main:{ok:true,source:'server',at:new Date(at)}};d.observeWork();};
- set('2026-11-26T10:00:00Z');const first=d.workFirstSeen('TEST','Permit issuance');
- set('2026-11-26T11:00:00Z');assert.equal(d.workFirstSeen('TEST','Permit issuance'),first);
- d.STATE.permits[0].ready=false;set('2026-11-26T12:00:00Z');d.STATE.permits[0].ready=true;set('2026-11-26T13:00:00Z');assert.notEqual(d.workFirstSeen('TEST','Permit issuance'),first);
+test('verified issuance handoff first observation remains stable until readiness disappears',()=>{
+ const d=load(),permits=new Map();
+ d.mergeIssuanceRows(permits,[{RecordID:'TEST',ProcessId:'1',StepId:'2',Task:'Permit Issuance',Balance:'0',FeeNew:'0',Holds:'0',OtherOpenCount:'0'}]);
+ const p=permits.get('TEST'), tasks=p.iss_tasks.slice();d.STATE.permits=[p];
+ const base=Date.now()-5*60000;
+ const set=n=>{d.STATE.reports={issuance:{ok:true,source:'server',freshness:'live',at:new Date(base+n*60000)}};d.observeWork();};
+ set(0);const first=d.workFirstSeen('TEST','Permit issuance');assert.doesNotMatch(first,/Not observed/);
+ set(1);assert.equal(d.workFirstSeen('TEST','Permit issuance'),first);
+ p.iss_tasks=[];set(2);p.iss_tasks=tasks;set(3);assert.notEqual(d.workFirstSeen('TEST','Permit issuance'),first);
 });
 test('Land Use observation keys survive task ordering changes',()=>{
  const d=load();const p={record_id:'LNDUSE-TEST',lu_tasks:[{id:'lu0',task:'Planning',label:'Planning',active:true,activityKnown:true,complete:false,completionKnown:true,status:'In Review'}]};

@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.92
+
+- A saved Other reviews view can open a valid empty task-only queue while all unrelated reports fail; first-paint recovery uses the saved opening view (R2).
+
+- Notes remain editable after reload regardless of JSON property order; unambiguous display aliases save under the original personal key without moving ambiguous or disputed notes.
+
+- Observed work changes use a versioned, source-aware contract separate from personal notes/backups. Known upgrades rebaseline without false new/gone alerts; unsupported formats are preserved. Snapshot provenance includes actual field-source fetch time, source-as-of, schema and coverage. Assignment-only refreshes can now update observations.
+- Unambiguous observation aliases and stable Site Plan workflow keys preserve first-seen dates; ambiguous, disputed or missing-key tasks never imply lifecycle changes. Notes and backups retain their original record keys; rollback safeguards preserve newer history.
+- My work handoffs and next-action text now use verified issuance evidence, including issuance-only permits; stage presence alone cannot claim readiness (R1).
+
 ## 5.91
 
 - Required report dependencies resolve transitively with unknown-ID/cycle validation, isolated errors and shared in-flight requests. Optional enrichment remains optional and current section query counts are unchanged. Source coverage, workload notices and eligibility qualify failed or unsupported dependencies; loaded rows remain available.
