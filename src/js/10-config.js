@@ -100,6 +100,9 @@ var CONFIG = {
     // the earliest statuses of each. Used for the panel's wording only; the
     // rows themselves say when a bound was reached (Bounded / Truncated).
     MAX_TASKS: 15000,
+    MAX_ROWS: 100000,
+    MAX_BYTES: 33554432,
+    MAX_VALUE_CHARS: 8192,
     MAX_STATUSES: 100,
     DECISIONS: {
       "approved": "approve",

@@ -660,7 +660,7 @@ CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_
 
 DECLARE @bounded varchar(1) = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE Rk > 15000) THEN ''Y'' END;
 
-SELECT s.RecordID, s.ProcessId, s.StepId, s.Task, s.Status, s.StatusDate,
+SELECT TOP (100001) s.RecordID, s.ProcessId, s.StepId, s.Task, s.Status, s.StatusDate,
        CONVERT(varchar(20), s.SeqN) AS Seq, s.ActionBy,
        CASE WHEN s.SeqTotal > 100 THEN ''Y'' END AS Truncated,
        @bounded AS Bounded
@@ -785,6 +785,11 @@ try {
 PS_SQL_SCRIPT = r"""
 $ErrorActionPreference = "Stop"
 $conn = $null
+$cmd = $null
+$reader = $null
+$w = $null
+$ms = $null
+$limited = $false
 try {
     $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:REPORT_SQL_B64))
     if ($env:REPORT_SQL_SELFTEST -eq "1") {
@@ -817,13 +822,32 @@ try {
     $w.WriteStartElement("Details_Collection", $ns)
     $bad = New-Object System.Text.RegularExpressions.Regex "[\x00-\x08\x0B\x0C\x0E-\x1F]"
     $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    $maxRows = [int]$env:REPORT_MAX_ROWS
+    $maxBytes = [long]$env:REPORT_MAX_BYTES
+    $maxChars = [int]$env:REPORT_MAX_VALUE_CHARS
+    $rows = 0
     while ($reader.Read()) {
+        $rows++
+        if ($maxRows -gt 0 -and $rows -gt $maxRows) { throw "DASHBOARD_PAYLOAD_LIMIT" }
         $w.WriteStartElement("Details", $ns)
         for ($i = 0; $i -lt $reader.FieldCount; $i++) {
             $v = ""
             if ($reader.IsDBNull($i)) {
                 if ($omitNull) { continue }
             } else {
+                # GetChars(null) reads length without materializing a huge
+                # SQL string. The normal history columns are much smaller.
+                if ($maxChars -gt 0 -and $reader.GetFieldType($i) -eq [string]) {
+                    if ($env:REPORT_SQL_SELFTEST -eq "1") {
+                        # DataTableReader.GetChars expects char[], unlike
+                        # SqlDataReader's SQL string support. Self-test data
+                        # is already a small fixed in-memory table.
+                        $chars = $reader.GetString($i).Length
+                    } else {
+                        $chars = $reader.GetChars($i, 0, $null, 0, 0)
+                    }
+                    if ($chars -gt $maxChars) { throw "DASHBOARD_PAYLOAD_LIMIT" }
+                }
                 $o = $reader.GetValue($i)
                 if ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
                 else { $v = $bad.Replace([System.Convert]::ToString($o, $inv), " ") }
@@ -831,13 +855,20 @@ try {
             $w.WriteAttributeString($prefix + $reader.GetName($i), $v)
         }
         $w.WriteEndElement()
+        if ($maxBytes -gt 0) {
+            $w.Flush()
+            if ($ms.Length -gt $maxBytes) { throw "DASHBOARD_PAYLOAD_LIMIT" }
+        }
     }
     $reader.Close()
     $w.WriteEndElement()
     $w.WriteEndElement()
     $w.WriteEndElement()
     $w.Flush()
-    [Console]::Out.Write("OK:" + [System.Convert]::ToBase64String($ms.ToArray()))
+    if ($maxBytes -gt 0 -and $ms.Length -gt $maxBytes) { throw "DASHBOARD_PAYLOAD_LIMIT" }
+    # Separate writes avoid another full UTF-16 base64 concatenation copy.
+    [Console]::Out.Write("OK:")
+    [Console]::Out.Write([System.Convert]::ToBase64String($ms.ToArray()))
 } catch {
     $e = $_.Exception
     while ($e -and -not ($e -is [System.Data.SqlClient.SqlException]) -and $e.InnerException) { $e = $e.InnerException }
@@ -850,8 +881,17 @@ try {
         else { $code = 500 }
     }
     $msg = ($e.Message -replace "[\r\n]+", " ")
+    if ($msg -like "*DASHBOARD_PAYLOAD_LIMIT*") {
+        $limited = $true
+        $code = 413
+        $msg = "Report exceeded the configured safe row, byte or value limit; no partial answer was returned."
+    }
     [Console]::Out.Write("ERR:" + $code + ":" + $msg)
 } finally {
+    if ($limited -and $cmd) { try { $cmd.Cancel() } catch {} }
+    if ($reader) { try { $reader.Close() } catch {} }
+    if ($w) { try { $w.Dispose() } catch {} }
+    if ($ms) { try { $ms.Dispose() } catch {} }
     if ($conn) { $conn.Close() }
 }
 """

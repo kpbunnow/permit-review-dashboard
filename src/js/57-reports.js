@@ -133,6 +133,51 @@ function parseReportFile(text, filename){
   return {report: id, filename: filename, snapshot: REPORT_SOURCES[id].parse(text, "That file")};
 }
 
+function reportLimitError(){
+  var err = new Error("Review history exceeds the dashboard's safe load limit; this answer was not used. An earlier copy remains available if loaded. Check Accela or ask the maintainer to review the history scope.");
+  err.budget = true; return err;
+}
+// All sizes are UTF-8 bytes, not UTF-16 character counts.
+function reportUtf8Bytes(text){ return new TextEncoder().encode(text).length; }
+function readReportBody(response, limit){
+  if (!limit) return response.text().then(function(text){ return {text: text, bytes: reportUtf8Bytes(text)}; });
+  var length = Number(response.headers.get("Content-Length"));
+  if (length > limit) {
+    if (response.body && response.body.cancel) response.body.cancel().catch(function(){});
+    return Promise.reject(reportLimitError());
+  }
+  if (!response.body || !response.body.getReader) {
+    if (length === 0 && response.headers.get("Content-Length") === "0") return Promise.resolve({text: "", bytes: 0});
+    return Promise.reject(new Error("This browser cannot load bounded review history. Update Microsoft Edge or Chrome and reopen the dashboard."));
+  }
+  var reader = response.body.getReader(), decoder = new TextDecoder("utf-8"), parts = [], bytes = 0;
+  var buffer = new Uint8Array(65536), used = 0;
+  // A single pump promise avoids retaining one pending promise per tiny
+  // network fragment until EOF. Only the bounded decoded parts survive.
+  return new Promise(function(resolve, reject){
+    function read(){
+      reader.read().then(function(chunk){
+        try {
+          if (chunk.done) {
+            parts.push(decoder.decode(buffer.subarray(0, used), {stream: true})); parts.push(decoder.decode());
+            resolve({text: parts.join(""), bytes: bytes}); return;
+          }
+          bytes += chunk.value.byteLength;
+          if (bytes > limit) { reader.cancel().catch(function(){}); throw reportLimitError(); }
+          var offset = 0;
+          while (offset < chunk.value.byteLength) {
+            var count = Math.min(buffer.length - used, chunk.value.byteLength - offset);
+            buffer.set(chunk.value.subarray(offset, offset + count), used); used += count; offset += count;
+            if (used === buffer.length) { parts.push(decoder.decode(buffer, {stream: true})); used = 0; }
+          }
+          read();
+        } catch (err) { reject(err); }
+      }, reject);
+    }
+    read();
+  });
+}
+
 // Resolves {text, fetchedAt, freshness}: the server says when it fetched the
 // data and how fresh its source is (X-Dashboard-Fetched-At / -Freshness,
 // serve_dashboard.REPORT_PROVENANCE; roadmap A4). An older server sends
@@ -142,8 +187,12 @@ function fetchReportText(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
   return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal})
-    .then(function(response){ return response.text().then(function(text){
-      if (!response.ok) throw new Error("HTTP " + response.status + "\n\n" + text);
+    .then(function(response){ return readReportBody(response, provider.maxBytes || 0).then(function(body){
+      var text = body.text;
+      if (!response.ok) {
+        if (response.status === 413 && provider.maxBytes) throw reportLimitError();
+        throw new Error("HTTP " + response.status + "\n\n" + text);
+      }
       var stamp = response.headers.get("X-Dashboard-Fetched-At");
       var at = stamp ? new Date(stamp) : null;
       var serverMs = parseInt(response.headers.get("X-Dashboard-Fetch-Ms") || "", 10);
@@ -153,7 +202,7 @@ function fetchReportText(provider){
       var schema = parseInt(response.headers.get("X-Dashboard-Schema") || "", 10);
       var asOfText = response.headers.get("X-Dashboard-Source-As-Of");
       var asOf = asOfText ? new Date(asOfText) : null;
-      return {text: text, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
+      return {text: text, bytes: body.bytes, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
               freshness: response.headers.get("X-Dashboard-Freshness") || "",
               serverMs: isNaN(serverMs) ? null : serverMs,
               schema: isNaN(schema) ? null : schema,
@@ -337,7 +386,7 @@ function loadReports(seq, only){
       .then(function(snapshot){
         if (!current()) return;
         perfSource(id, {serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
-          bytes: got.text.length, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
+          bytes: got.bytes, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
         provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
         provider.freshness = got.freshness;

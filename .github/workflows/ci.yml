@@ -77,6 +77,14 @@ jobs:
         run: node tools/browser_smoke.cjs
         env:
           NODE_PATH: tools/browser/node_modules
+      - name: Maximum synthetic history payload and recovery
+        run: node tools/history_payload_audit.cjs
+        env:
+          NODE_PATH: tools/browser/node_modules
+      - name: Maximum synthetic server history memory
+        run: python tools/history_payload_audit.py
+      - name: Fragmented history stream memory
+        run: node --expose-gc tools/history_stream_audit.cjs
 
   release-zip:
     timeout-minutes: 10

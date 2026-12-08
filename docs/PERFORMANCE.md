@@ -152,7 +152,8 @@ city-PC timing and isolated SQL/process/serialization measurement remain open.
 
 ## Review-history bounds (v5.87, roadmap F7)
 
-The history query (`report_scripts.HISTORY_SQL`) now returns at most 15,000
+Historical v5.87 baseline (superseded by the v5.93 total budget below):
+the history query (`report_scripts.HISTORY_SQL`) returned at most 15,000
 task instances and 100 statuses per instance. The synthetic stress fixture in
 `tests/js/history.test.js` ("F7 stress") exercises the
 instance cap (not the theoretical row/byte maximum): 15,000 instances, 6 statuses each, so 90,000 rows. Measured in
@@ -179,7 +180,71 @@ correct coverage and no page errors. At 1k, last render was 327 ms and sync
 filter p95 11 ms; at 10k, render 2,395 ms and filter p95 112 ms, with 425,492
 DOM nodes. Per-view selector membership is cached once per full snapshot.
 
-The history stress fixture reaches 15k task instances but exercises 90k rows
-(six statuses each), not the 1.5m-row theoretical cap. Maximum total bytes,
-process/browser memory and responsiveness still need F7 budget/proof. Existing
-container results cannot certify those limits or city-PC/SQL performance.
+That review identified the missing total payload proof: its 90k-row fixture
+did not establish the old 1.5m-row theoretical maximum. The v5.93 controls and
+measurements below replace that software gap; city-PC/SQL acceptance remains open.
+
+
+## Current review-history load budgets (v5.93, F7)
+
+Only on-demand review history is bounded by these controls. Ordinary review
+lists, search, counts and print keep their full loaded scope. No production
+inspection/expiration query or view is introduced.
+
+| Layer | Limit / behavior |
+|---|---|
+| Query | Existing 15,000 task instances and 100 statuses/instance; final `TOP (100001)` detects overflow beyond 100,000 total rows |
+| PowerShell SQL reader | Reject row 100,001; preflight string length before materializing it; reject values over 8,192 UTF-16 units and XML over 33,554,432 UTF-8 bytes; cancel query and return HTTP 413 guidance |
+| Python | Check encoded size before base64 allocation; decoded byte, row and value validation before cache replacement |
+| Browser | Cancel an oversized response stream before DOM parsing (also checks Content-Length); parser rejects row/value overflow |
+| Completeness | Oversized answers are rejected in full, never truncated into apparently complete metrics. Earlier successful history stays visible with error/age/retry guidance. Existing Bounded/Truncated flags still narrow the complete period and exclude incomplete instances |
+
+The byte cap is the entire serialized XML, including markup and escaped values.
+Values use UTF-16 units consistently with SqlClient and browser strings; the
+Python guard accounts for supplementary characters. Fixed 64 KiB decode chunks
+bound decoded-part overhead even for many tiny network fragments. A single
+pump avoids retaining a pending promise per fragment. The separate million-
+fragment audit measured 9 MiB retained heap for a 1 MB body (previous recursive
+reader: 101 MiB), against a 64 MiB threshold in a fresh Node process. Row/byte caps are
+hard controls; memory figures below are engineering acceptance budgets for the
+synthetic audits, not operating-system resource quotas.
+
+Repeat with synthetic input only:
+
+```bash
+NODE_PATH=tools/browser/node_modules node tools/history_payload_audit.cjs
+python tools/history_payload_audit.py  # Linux/macOS resource API
+node --expose-gc tools/history_stream_audit.cjs
+```
+
+CI runs these audits in its Linux browser job. Windows CI separately exercises
+row/byte/value overflow through the PowerShell 5.1 serializer's built-in
+DataTable self-test; no SQL connection is opened. Both body-stream failures and
+successful retries retain/recover the last-good history copy in native Chromium.
+
+### Maximum-payload results, December 8, 2026
+
+Development Linux container, Chromium 156.0.8078.79, Node 24.22.1, 2 available
+CPUs, 9,968 MiB host memory, viewport 1536 × 864. These are single-run
+measurements, not p95 or city-PC acceptance.
+
+| Shape | Rows | XML bytes | Native XML parse | Both track calculations | Sampled JS heap | Browser process high-water sum |
+|---|---:|---:|---:|---:|---:|---:|
+| 15,000 instances, 6–7 statuses | 100,000 | 33,553,408 | 1,782 ms | 604 ms | 105 MiB | 1,246 MiB |
+| 1,000 instances, 100 statuses | 100,000 | 33,553,408 | 1,650 ms | 491 ms | 42 MiB | 1,229 MiB |
+
+Both shapes validate actual instance totals. Audit thresholds are 256 MiB
+sampled JS heap and 1,536 MiB summed browser process high-water RSS. The latter
+is conservative: shared pages can count more than once; it is not isolated
+renderer memory. A separate server audit validates exactly 100,000 rows and
+33,554,432 bytes, including base64 decode, at 172 MiB peak Python RSS against
+a 256 MiB audit budget. The 100,001-row answer is refused. A generated stream
+representing the former 1.5m-row theoretical result is cancelled after about
+525,000 generated short rows, before a full string or XML document is built.
+
+**Remaining acceptance:** SA10/SA14/SA15 must confirm real volumes, useful history
+scope, city-PC responsiveness and Windows PowerShell/process working sets.
+Do not increase caps or silently discard data to clear an alert. Ask the DBA
+and maintainer to agree a smaller scope or a separately designed bounded-detail
+contract if legitimate production history exceeds this budget. SQL execution
+and serialization time were not measured against city services.
