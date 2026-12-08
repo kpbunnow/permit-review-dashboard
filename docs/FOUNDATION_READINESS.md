@@ -31,7 +31,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
 | No-review issuance eligibility | rule id answers "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
 | Inspection-required / expiring eligibility | rule ids answer "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
-| Record-oriented list and extra Full details section | selector/drawer helper proof; normal view pipeline partial (F6) | n/a | n/a | n/a | no |
+| Record-oriented list and extra Full details section | proven through the normal page path with a test-only profile (F6, 5.86) | n/a | n/a | n/a | no |
 
 ## Implemented evidence and remaining integration
 
@@ -96,11 +96,13 @@ not a claim that registering a selector alone completes the current pipeline.
    scope, complete). Membership is marked for you by `combineReports`.
 5. **Rule.** An `ELIGIBILITY_RULES` entry returning state, reasons and unknown
    evidence, with version and owner. Missing rows stay unknown.
-6. **View.** Declare a selector, dependencies, filters and count semantics in
-   the F6 profile path; add a `DETAIL_SECTIONS` entry when needed. Today
-   `renderAll` hardcodes `selectRecords("review", STATE.records)` and filtering
-   still uses review metadata. Prove that dispatch generically with a test-only
-   profile before this recipe can support a new record-oriented product view.
+6. **View.** Copy the shape of `tests/fixtures/lifecycle_profile.js` (the
+   test-only F6 proof): a `REVIEW_TRACKS` entry with `kind: "record"` whose
+   `taskList` turns the record's subjects into items, a `RECORD_SELECTORS`
+   entry, a `REVIEW_TYPES` entry naming that `selector`, its `report` and its
+   section, and a `DETAIL_SECTIONS` entry if Full details needs one. Loading
+   (by section), search, status cards, counts ("N records"), the drawer,
+   keyboard focus and saved filters then work without other code changes.
 7. **Tests.** Synthetic fixture under `tests/fixtures/`, contract tests like
    `foundation.test.js`, a browser scenario, and a benchmark run if the
    source can list many records.
@@ -135,10 +137,18 @@ not a claim that registering a selector alone completes the current pipeline.
   and each source's coverage. Screen code passes nothing and gets the page's
   current state. Inherited names are not rules. Unsupported future rules
   remain unsupported.
-- **F6:** tests call an alternate selector and `drawerHtml` directly. They do
-  not prove alternate selector dispatch through normal `renderAll`, filtering,
-  counts, source dependencies, focus and saved state. That end-to-end test-only
-  profile is the next gate; no product tab/query is needed to prove it.
+- **F6 (5.86):** views declare a `selector` and tracks may be `kind:
+  "record"`; `renderAll` lists the union of the views' selections
+  (`viewRecords`). The test-only lifecycle profile is injected into a copy of
+  the page by `tools/browser_smoke.cjs` ("F6: a test-only record view ...") and
+  proven through the ordinary path: its source loads only when its section
+  opens, a zero-review record is listed and counted ("1 record"), search and
+  the empty state work, Full details shows its registered section, Escape
+  returns focus, Building Code Review keeps its five permits, and a saved
+  view reopens after reload. `tests/js/view-profile.test.js` checks the same
+  dispatch headlessly and that the product registers no such profile. Not
+  done: a product view (deferred) and record-kind items in My work/metrics
+  beyond what list tracks already get.
 - **F7:** lazy loading and R9 measurement work. History selects qualifying
   instances, then returns their history; this is not a demonstrated hard
   row/byte bound or server aggregate. Define limit/completeness behavior before

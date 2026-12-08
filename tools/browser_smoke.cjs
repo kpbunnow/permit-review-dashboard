@@ -13,6 +13,9 @@ const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xm
 const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
 const historicXml = fs.readFileSync(path.join(root, "tests/fixtures/historic_report.xml"), "utf8");
 const landUseXml = fs.readFileSync(path.join(root, "tests/fixtures/land_use_report.xml"), "utf8");
+// Foundation F6 (5.86): a TEST-ONLY record-oriented profile, injected into a
+// copy of the page by one scenario; never part of the shipped file.
+const lifecycleProfile = fs.readFileSync(path.join(root, "tests/fixtures/lifecycle_profile.js"), "utf8");
 // Synthetic live task list (/db/tasks.xml, 5.70): the main fixture's
 // reviewers are also the current assignees, so the work and filter
 // scenarios see the same people as before assignment came from Accela.
@@ -144,6 +147,45 @@ async function main() {
       await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0901"]').getAttribute('data-plan-sub')==='Needs verification');
       await p.locator('.rec[data-record-id="BLDRES-2026-0901"] .drawer-btn').click();
       assert.doesNotMatch(await p.locator('#drawer').innerText(),/Ready to issue/);
+    });
+
+    await scenario("F6: a test-only record view works through normal loading, filters, counts, details and saved state", async p=>{
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8"),end=html.lastIndexOf("})();");
+      const page=html.slice(0,end)+"\n"+lifecycleProfile+"\n"+html.slice(end);
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:page}));
+      let lifecycleHits=0;
+      const row=(attempt,at,result)=>'<Details RecordID="TEST-2026-9101" Address="1 Issued Way" Issued="2026-03-02T00:00:00" AttemptId="'+attempt+'" AttemptAt="'+at+'" Result="'+result+'" Inspector="Ivy Inspector" />';
+      await p.route('**/test-lifecycle.xml',r=>{lifecycleHits++;r.fulfill({contentType:'application/xml',
+        body:'<Report xmlns="TestLifecycleRecords" Name="TestLifecycleRecords"><Details_Collection>'+row(2,'2026-03-04T14:00:00','Fail')+row(1,'2026-03-04T09:00:00','Pass')+'</Details_Collection></Report>'});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Building Code Review is unchanged, and the profile's source is not loaded until its section opens.
+      assert.equal(lifecycleHits,0);
+      assert.match(await p.locator('#genTimeMeta').innerText(),/5 permits/);
+      await p.locator('input[name=section][value=lct]').locator('..').click();
+      await count(p,1);
+      const rec=p.locator('.rec:not(.hidden)');
+      assert.equal(await rec.getAttribute('data-record-id'),'TEST-2026-9101');
+      assert.equal(lifecycleHits,1);
+      assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);
+      const text=await rec.innerText();
+      assert.match(text,/1 Issued Way/);assert.match(text,/Ivy Inspector/);
+      // Search and status cards are the shared ones.
+      await p.locator('#q').fill('ivy');await count(p,1);
+      await p.locator('#q').fill('nobody here');await count(p,0);
+      assert.equal(await p.locator('#emptyState').isVisible(),true);
+      await p.locator('#q').fill('');await count(p,1);
+      // Full details: the registered section, keyboard close returns focus.
+      const btn=rec.locator('.drawer-btn');await btn.focus();await p.keyboard.press('Enter');
+      await p.waitForSelector('#drawer [data-section="lifecycle"]');
+      assert.match(await p.locator('#drawer').innerText(),/2 attempt\(s\)/);
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(()=>document.activeElement&&document.activeElement.classList.contains('drawer-btn'));
+      // Back to review work: same four permits; then a reload reopens the saved record view.
+      await p.locator('input[name=section][value=bcr]').locator('..').click();await count(p,4);
+      await p.locator('input[name=section][value=lct]').locator('..').click();await count(p,1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.reload();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-9101');
     });
 
     await scenario("Review history loads only when Metrics opens, once, with definitions and attribution", async p=>{
