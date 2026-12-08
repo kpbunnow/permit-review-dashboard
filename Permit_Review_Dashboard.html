@@ -2448,13 +2448,13 @@ var REVIEW_TYPES = [
       return b;
     })() },
   // No-review issuance (5.95, trial; maintainer request December 2026):
-  // permits at Permit Issuance whose Plan and Zoning Review tasks are all
-  // Not Required. Same track, readiness rule and evidence as Issuance (where
+  // permits at Permit Issuance with no Plan/Zoning Review tasks or all such
+  // tasks Not Required. Same track, readiness rule and evidence as Issuance (where
   // they also stay listed); only the record selector differs, so nothing in
   // loading, filters, counts or details branches on it (F6). Never rename
   // the id "noreview": saved filters store it.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    selector: "noreview", requires: ["hasiss"], excludes: [],
+    selector: "noreview", reportSchema: 2, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -3583,8 +3583,8 @@ function eligibility(ruleId, p, ctx){
 var RECORD_SELECTORS = {
   review: function(records){ return records.filter(recordListed); },
   // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
-  // and Zoning Review tasks the issuance queue reports as all Not Required
-  // (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
+  // and Zoning Review tasks are absent from the complete workflow query or
+  // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
   noreview: function(records){
     return records.filter(function(p){ return !!(p.has_iss && p.iss_no_review); });
   }
@@ -4910,7 +4910,7 @@ var REPORT_SOURCES = {
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task", complete: true,
-      schema: 1, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      schema: 2, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
@@ -5462,6 +5462,11 @@ function freshnessDetail(c){
 // when their text changes: rewriting the banner under a focused Retry button
 // would drop keyboard focus.
 var _freshHtml = {badges: null, banner: null};
+function viewSourceNotice(view, meta){
+  if (!view || !view.reportSchema || !meta || !meta.ok || (meta.schema || 0) >= view.reportSchema) return "";
+  return "This older or unversioned copy cannot confirm full coverage for " + view.label +
+    ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
+}
 function renderReportStatus(viewReport){
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
@@ -5481,9 +5486,10 @@ function renderReportStatus(viewReport){
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
     var input = label.querySelector("input"), def = input ? reviewTypeDef(input.value) : null;
     var f = def ? reportFreshness(def.report || "main", reports[def.report || "main"], now) : null;
-    var warn = !!f && (f.state === "stale" || f.state === "unavailable");
+    var notice = def ? viewSourceNotice(def, reports[def.report || "main"]) : "";
+    var warn = !!notice || (!!f && (f.state === "stale" || f.state === "unavailable"));
     label.classList.toggle("src-warn", warn);
-    label.title = warn ? f.detail : "";
+    label.title = notice || (warn ? f.detail : "");
   });
   // The section switch says the same for a section you are not in.
   document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
@@ -5501,6 +5507,8 @@ function renderReportStatus(viewReport){
 
   var id = viewReport || "main";
   var f = reportFreshness(id, reports[id], now);
+  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id]);
+  if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +
     '<span class="src-actions">' +
@@ -5836,12 +5844,16 @@ function mergeIssuanceRows(permits, rows){
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = false; }
+    var reason = clean(row.NoReviewReason).toLowerCase();
+    // Legacy schema 1's Y only meant explicit Not Required. Schema 2 adds
+    // no_tasks with its own reason; unknown reasons never imply exemption.
+    var basis = clean(row.NoReview).toUpperCase() === "Y" &&
+      (!reason || reason === "not_required" || reason === "no_tasks") ? (reason || "not_required") : "";
+    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
+    else if (!basis || basis !== p.iss_no_review_basis) { p.iss_no_review = false; p.iss_no_review_basis = ""; }
     p.has_iss = true;
-    // No-review issuance (5.95): the query's explicit evidence that every Plan
-    // and Zoning Review task on the permit is Not Required. Only "Y" counts;
-    // a blank or missing column never means "no review needed".
-    if (clean(row.NoReview).toUpperCase() === "Y") p.iss_no_review = true;
+    // Every row must agree, including duplicate task joins. A contradictory
+    // or missing flag cannot turn into a no-review claim by row arrival order.
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");
@@ -5895,8 +5907,10 @@ function issuanceReviewExplanation(p){
   var origin = meta && meta.source === "file" ? "Loaded issuance XML copy; verify current workflow in Accela."
     : issuanceDataCurrent() ? "Current live issuance query."
     : "Issuance evidence is not current; refresh or verify current workflow in Accela.";
-  return "No plan review needed: every Plan Review and Zoning Review task on this permit is Not Required. " +
-    origin + " Confirm in Accela before issuing.";
+  var basis = p && p.iss_no_review_basis === "no_tasks"
+    ? "No Plan Review or Zoning Review tasks are reported in this workflow. Active Permit Issuance is reported."
+    : "No plan review needed: every Plan Review and Zoning Review task on this permit is Not Required.";
+  return basis + " " + origin + " Confirm in Accela before issuing.";
 }
 
 // What a readiness claim on screen depends on besides the rows: whether the
@@ -9351,7 +9365,7 @@ function inlineDetailsHtml(p, rt){
         '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
         '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
         '<th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      : '<p class="rd-note">No open review tasks.</p>');
+      : '<p class="rd-note">No open review tasks.</p>') + detailSectionsHtml(p);
 }
 
 function toggleInlineDetails(rec, btn){

@@ -206,3 +206,36 @@ test('no-review detail provenance qualifies downloaded and failed-refresh copies
   assert.match(D.detailSectionsHtml(p),/not current/);
   assert.doesNotMatch(D.detailSectionsHtml(p),/Current live|live Accela data/);
 });
+
+test('no-review inclusion reasons stay distinct without bypassing readiness checks', () => {
+  const D=domain(), permits=new Map();
+  const row=Object.assign({},READY,{NoReview:'Y',NoReviewReason:'no_tasks'});
+  D.mergeIssuanceRows(permits,[row]);const p=permits.get(READY.RecordID);
+  assert.equal(D.selectRecords('noreview',[p]).length,1);
+  assert.match(D.inlineDetailsHtml(p,'noreview'),/No Plan Review or Zoning Review tasks are reported/);
+  assert.doesNotMatch(D.detailSectionsHtml(p),/every Plan Review.*Not Required/);
+  assert.equal(D.issuanceVerdict(p).sub,'Ready to issue');
+  for(const changed of [{FeeNew:'1'},{Holds:'1'},{OtherOpenCount:'1'},{Balance:''}]){
+    const next=new Map();D.mergeIssuanceRows(next,[Object.assign({},row,changed)]);
+    assert.notEqual(D.issuanceVerdict(next.get(READY.RecordID)).sub,'Ready to issue');
+  }
+});
+
+test('conflicting no-review evidence cannot qualify by duplicate row or arrival order', () => {
+  const D=domain(), yes=Object.assign({},READY,{NoReview:'Y',NoReviewReason:'no_tasks'});
+  for(const other of [{NoReview:''},{NoReview:'N'},{NoReview:'Y',NoReviewReason:'not_required'},
+                      {NoReview:'Y',NoReviewReason:'unknown-policy'}]){
+    for(const rows of [[yes,Object.assign({},yes,other)],[Object.assign({},yes,other),yes]]){
+      const permits=new Map();D.mergeIssuanceRows(permits,rows);
+      assert.equal(D.selectRecords('noreview',Array.from(permits.values())).length,0);
+    }
+  }
+});
+
+test('no-review coverage warning applies only below the view minimum schema', () => {
+  const D=domain(), view=D.REVIEW_TYPES.find(v=>v.id==='noreview');
+  for(const schema of [null,1])assert.match(D.viewSourceNotice(view,{ok:true,schema}),/cannot confirm full coverage/);
+  assert.equal(D.viewSourceNotice(view,{ok:true,schema:2}),'');
+  assert.equal(D.viewSourceNotice(D.REVIEW_TYPES.find(v=>v.id==='issue'),{ok:true,schema:1}),'');
+  assert.throws(()=>D.schemaProblem({label:'Legacy issuance page',contract:{schema:1}},2),e=>e.unsupported===true);
+});

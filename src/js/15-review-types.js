@@ -181,13 +181,13 @@ var REVIEW_TYPES = [
       return b;
     })() },
   // No-review issuance (5.95, trial; maintainer request December 2026):
-  // permits at Permit Issuance whose Plan and Zoning Review tasks are all
-  // Not Required. Same track, readiness rule and evidence as Issuance (where
+  // permits at Permit Issuance with no Plan/Zoning Review tasks or all such
+  // tasks Not Required. Same track, readiness rule and evidence as Issuance (where
   // they also stay listed); only the record selector differs, so nothing in
   // loading, filters, counts or details branches on it (F6). Never rename
   // the id "noreview": saved filters store it.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    selector: "noreview", requires: ["hasiss"], excludes: [],
+    selector: "noreview", reportSchema: 2, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};

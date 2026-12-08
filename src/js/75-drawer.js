@@ -68,7 +68,7 @@ function inlineDetailsHtml(p, rt){
         '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
         '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
         '<th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      : '<p class="rd-note">No open review tasks.</p>');
+      : '<p class="rd-note">No open review tasks.</p>') + detailSectionsHtml(p);
 }
 
 function toggleInlineDetails(rec, btn){

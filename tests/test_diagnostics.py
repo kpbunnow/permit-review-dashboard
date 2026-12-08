@@ -319,7 +319,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
         self.assertIn("about 20 hours ago", by_name["db_copy_age_hours"]["message"])
         self.assertIn("2 repeated task names", by_name["db_site_plan_repeats"]["message"])
         self.assertIn("3 fee items marked NEW", by_name["db_issuance_fees_new"]["message"])
-        self.assertIn("6 with every Plan and Zoning Review Not Required",
+        self.assertIn("6 with no Plan/Zoning Review tasks or every reported review Not Required",
                       by_name["db_issuance_no_review"]["message"])
         text = json.dumps(report)
         for leak in (sd.LAND_USE_SQL_SERVER, sd.LAND_USE_SQL_DATABASE, "ERDBPROD", "GPROCESS",

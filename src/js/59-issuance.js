@@ -105,12 +105,16 @@ function mergeIssuanceRows(permits, rows){
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
     if (!p) { p = makePermit(rid); permits.set(rid, p); }
-    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = false; }
+    var reason = clean(row.NoReviewReason).toLowerCase();
+    // Legacy schema 1's Y only meant explicit Not Required. Schema 2 adds
+    // no_tasks with its own reason; unknown reasons never imply exemption.
+    var basis = clean(row.NoReview).toUpperCase() === "Y" &&
+      (!reason || reason === "not_required" || reason === "no_tasks") ? (reason || "not_required") : "";
+    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
+    else if (!basis || basis !== p.iss_no_review_basis) { p.iss_no_review = false; p.iss_no_review_basis = ""; }
     p.has_iss = true;
-    // No-review issuance (5.95): the query's explicit evidence that every Plan
-    // and Zoning Review task on the permit is Not Required. Only "Y" counts;
-    // a blank or missing column never means "no review needed".
-    if (clean(row.NoReview).toUpperCase() === "Y") p.iss_no_review = true;
+    // Every row must agree, including duplicate task joins. A contradictory
+    // or missing flag cannot turn into a no-review claim by row arrival order.
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");
@@ -164,8 +168,10 @@ function issuanceReviewExplanation(p){
   var origin = meta && meta.source === "file" ? "Loaded issuance XML copy; verify current workflow in Accela."
     : issuanceDataCurrent() ? "Current live issuance query."
     : "Issuance evidence is not current; refresh or verify current workflow in Accela.";
-  return "No plan review needed: every Plan Review and Zoning Review task on this permit is Not Required. " +
-    origin + " Confirm in Accela before issuing.";
+  var basis = p && p.iss_no_review_basis === "no_tasks"
+    ? "No Plan Review or Zoning Review tasks are reported in this workflow. Active Permit Issuance is reported."
+    : "No plan review needed: every Plan Review and Zoning Review task on this permit is Not Required.";
+  return basis + " " + origin + " Confirm in Accela before issuing.";
 }
 
 // What a readiness claim on screen depends on besides the rows: whether the

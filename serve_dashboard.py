@@ -61,7 +61,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.98"
+VERSION = "5.99"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -358,7 +358,7 @@ DATABASE_VIEWS = {
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
               "grain": "one row per active workflow task",
               "scope": "active, unfinished workflow tasks; cannot show that a review was never required"},
-    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 1,
+    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 2,
                  "required": ("RecordID", "Task"),
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
@@ -919,7 +919,7 @@ def _db_probe_success(name, value):
                "db_tasks_live": "%d active tasks",
                "db_issuance_live": "%d permits at Permit Issuance",
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
-               "db_issuance_no_review": "%d with every Plan and Zoning Review Not Required",
+               "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
                "db_history_live": "%d review statuses in the last 180 days"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 

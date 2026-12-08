@@ -1,6 +1,6 @@
 # Development roadmap
 
-Refreshed 2026-12-08 (America/Chicago) at v5.95. This is the authoritative
+Refreshed 2026-12-08 (America/Chicago) at v5.99. This is the authoritative
 list of **open** work. Finished items are not repeated here; their one-line
 record is under [Closed items](#closed-items-reference-only) and their history
 is in the [CHANGELOG](../CHANGELOG.md),
@@ -57,7 +57,7 @@ Open items only.
 
 | ID | Item | Priority / status | Remaining work | Waiting on |
 |---|---|---|---|---|
-| N1 | No-review issuance view | P1 / trial (5.95) | Staff check SA17: confirm "Not Required" is the exact status, the record types involved, the `db_issuance_no_review` count against Accela, and five permits; then the maintainer promotes or adjusts it | Staff, DBA (SA17) |
+| N1 | No-review issuance view | P1 / trial (5.99 expanded scope) | Active Permit Issuance with no Plan/Zoning tasks OR every reported review Not Required; source reason/schema 2, shared SQL/diagnostic population and regression evidence in [recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md). Run SA17 and targeted SA09 for the added types; original SA01–SA16 acceptance stands | Staff, DBA (SA17) |
 | X1 | SQL transport encryption | P1 / blocked | The DBA confirms the SQL server presents a trusted certificate. Then add `Encrypt=True` to the connection string, test it on a city PC (every source still loads, `--diagnose --database` passes), and record it | DBA/IT (SA15 did not confirm the certificate) |
 | X2 | Two disabled email templates | P2 / blocked | Enable them once their wording is approved; check the Outlook draft on a city PC | Maintainer wording |
 | M1 | Maintenance | Ongoing | Regressions and staff-reported problems (Standing rule 1); Python and Windows updates within the 3.14 minimum; keep FOUNDATION_READINESS current when a source or contract changes | — |
@@ -68,22 +68,41 @@ Open items only.
 
 ### Now — the no-review issuance trial (N1)
 
-- Distribute 5.95 and run [SA17](STAFF_ACCEPTANCE_V5_75.md#sa17--no-review-issuance-trial-595).
-- **How it works:** the issuance query marks a permit `NoReview="Y"` when it
-  has at least one Plan/Zoning Review task and every such task's status is
-  Not Required (explicit evidence; a missing task never counts). Such permits
-  are admitted whatever their record type; everything else keeps the
-  Building/Zoning rule. The view is a REVIEW_TYPES entry on the Issuance
-  track with its own record selector (`noreview`) and a Full details section;
-  it reuses Issuance's readiness rule, so no generic code branches on it (F6).
-- **If SA17 finds a different status name or extra conditions:** change only
-  the `NoReview` expression in `ISSUANCE_SQL` and the `db_issuance_no_review`
-  probe together (a test keeps them aligned), then re-run SA17 and SA09.
-- **Done when:** SA17 passes and the maintainer removes "(trial)".
+- Distribute the checked 5.99 build and run [SA17](STAFF_ACCEPTANCE_V5_75.md#sa17--no-review-issuance-trial-595)
+  plus targeted SA09 fee/hold/prerequisite comparisons for the added population.
+- **Objective:** find no-plan-review permits that have reached issuance without
+  manufacturing review tasks or bypassing the accepted readiness checks.
+- **Confirmed scope:** the maintainer requested both explicit Not Required
+  reviews and workflows with no Plan/Zoning Review tasks, and confirmed both
+  use an active Permit Issuance task. Both groups are queried directly from
+  SQL across Permitting record types. Unknown, blank or required review
+  statuses do not establish the no-review classification.
+- **Implementation:** the existing issuance source/track and `noreview` selector
+  are reused. `NoReviewReason` distinguishes `no_tasks` and `not_required`.
+  Schema 2 prevents older pages from misreading the expanded flag; older or
+  unversioned copies show incomplete-coverage guidance. SQL and all three
+  issuance diagnostics share `ISSUANCE_CANDIDATE_FROM_SQL`, so record types,
+  agency/record keys and void exclusions agree. Diagnostic permit counts
+  deduplicate concurrent issuance tasks; fee items are counted once.
+- **Staff use:** open No-review issuance and select the **Ready to issue** card
+  for the fully cleared queue. Balance due and Needs verification remain
+  separate, with the same balance/invoicing/hold/open-task/freshness checks as
+  Issuance. Inline and window details show why the permit was included and
+  whether the evidence is live, downloaded or not current.
+- **If SA17 finds different task/status/type semantics:** adjust only the fixed
+  `ISSUANCE_REVIEW_BASIS_SQL` / shared population with regression fixtures;
+  recheck SA17/SA09. Do not treat absence from the active-review report as proof
+  of exemption or invent readiness for a workflow without Permit Issuance.
+- **Done when:** real source/type/count comparisons and at least five varied
+  permit examples pass SA17, the added rules pass targeted SA09, and the
+  maintainer promotes the view. Synthetic tests do not close this gate.
 
 ### Now — keep the accepted release healthy
 
 - 5.94 (trial labels removed from 5.93's tested behavior) is the accepted baseline.
+- Recent PR fixes: [#112](https://github.com/kpbunnow/permit-review-dashboard/pull/112)
+  restores parallel owners, qualifies no-review source wording and repairs the
+  inline-details benchmark. See the [recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md).
 - Handle staff reports as M1: reproduce with synthetic data, fix with a
   regression test, release, and re-check the affected SA item if the fix
   touches a query or rule (Standing rule 2).
@@ -137,6 +156,8 @@ None of these is scheduled. Each starts with discovery, not code:
    Windows", and arrange the re-check Standing rule 2 requires.
 5. Move an item to Closed only with its merged PR, release and, where needed,
    acceptance evidence.
+
+<a name="a1--fix-empty-sql-fallback-highest-priority"></a>
 
 ## Closed items (reference only)
 

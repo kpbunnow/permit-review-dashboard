@@ -159,7 +159,9 @@ survive lazy loading, bounded results and failures.
 - Use domain-specific rules rather than reusing review-category enums for
   every future subject. Keep rules/version and their source/owner documented.
 - Define extension points for later policies, not the deferred policies
-  themselves. No-review exemption cannot be inferred from a missing row;
+  themselves. Absence from an active-review report cannot establish no-review
+  exemption. The approved 5.99 no-task case instead uses an explicit complete-
+  workflow SQL check plus active Permit Issuance;
   absent inspection results cannot prove a required inspection is outstanding;
   expiration cannot be invented from elapsed days after issuance.
 

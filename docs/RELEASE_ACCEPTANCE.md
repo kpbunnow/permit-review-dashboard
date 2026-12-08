@@ -287,3 +287,25 @@ Decisions taken on that result:
 A later release that changes a source query, a readiness rule or the history
 definitions needs its own acceptance record before it is distributed.
 
+
+
+## v5.98–v5.99 recent PR corrections and no-review scope
+
+Reviewed December 8, 2026. The recorded SA01–SA16 acceptance of v5.93 remains
+valid for that baseline. v5.98 fixes inline concurrent-owner visibility,
+source-provenance wording and the synthetic benchmark (#112).
+
+For v5.99 the maintainer explicitly confirmed that the no-review population
+includes both no Plan/Zoning Review tasks and every reported task Not Required,
+and that these permits use active Permit Issuance. The expanded fixed SQL
+returns the reason separately and shares its population with diagnostics.
+No financial/readiness rule or live database data was changed during automated
+checks; no city service was contacted.
+
+**New-scope acceptance remains pending:** SA17 and targeted SA09 comparisons for
+the expanded types/population must pass on the checked release before promotion.
+Verify query execution/access and plans on SQL Server, counts and examples in
+Accela, and both inclusion reasons. SQLite synthetic predicate tests establish
+semantics/parity, not T-SQL execution or real source completeness. The existing
+X1 trusted-certificate/encryption question remains open; this release does not
+change the connection policy. See [the recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md).

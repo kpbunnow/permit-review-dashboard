@@ -379,25 +379,46 @@ Inspections/enforcement discovery is outside this acceptance release.
 
 **Who:** issuance/fee staff, coordinator and DBA. **Related:** roadmap N1.
 
-1. DBA: run `--diagnose --database` and note the `db_issuance_no_review` count
-   (permits at Permit Issuance whose Plan and Zoning Review tasks all say Not
-   Required). Compare it with an Accela search for the same population.
-2. Staff: confirm that "Not Required" is the exact status Accela uses, and
-   name the record types these permits have. Permits of types other than
-   Building and Zoning now enter the issuance queue only through this rule.
-3. Pick at least five permits from the No-review issuance view, including a
-   ready one, one with a balance and one with a hold or un-invoiced fee. For
-   each, confirm in Accela that every Plan/Zoning Review task is Not Required
-   and that the category and reasons match the Issuance view's.
-4. Pick two permits whose review was actually done (Approved). They must
-   **not** appear in No-review issuance, and must still appear in Issuance.
-5. Open Full details on a no-review permit: the Reviews section says no plan
-   review was needed. Save the view as the opening view and reopen the
-   dashboard: it opens on No-review issuance.
+Test the expanded population on **5.99 or later**. The maintainer confirmed
+both inclusion classes and the active Permit Issuance gate on December 8.
+SA01–SA16 acceptance of 5.93 remains recorded; this is the changed-scope check.
 
-**Pass:** the view lists exactly the permits staff expect, nothing else
-disappears from Issuance, and the readiness verdicts match Issuance. The
-trial label stays until this passes and the maintainer promotes it.
+1. DBA/coordinator: on a city PC, run `--diagnose --database`; compare
+   `db_issuance_live`, `db_issuance_no_review` and `db_issuance_fees_new` with the
+   corresponding full `/db/issuance.xml` query and Accela. The first two count
+   distinct permits; concurrent issuance tasks must not inflate those counts.
+   Fee items count once. Use each intended account through normal operation.
+2. Staff/DBA: confirm record types and the exact Not Required spelling. Include
+   both workflows with **no** Plan/Zoning Review tasks and workflows whose
+   reported reviews are **all Not Required**. Blank/unknown/required or Approved
+   reviews must not qualify as no-review. Compare full workflow data rather
+   than inferring exemption from an empty active-review report.
+3. Choose at least five real permits across both classes and newly included
+   record types: a cleared permit, positive balance, NEW/un-invoiced fee,
+   hold/lock, and another outstanding task or missing evidence. Check the
+   active Permit Issuance task and the same category/reasons as Issuance.
+   Select Ready to issue: only fully cleared/current records should remain.
+4. Include reviewed Building/Zoning permits, voided records, a different module
+   and inactive/no-issuance tasks as exclusions. A reviewed Building/Zoning
+   permit stays in ordinary Issuance when it still has active issuance work;
+   expanding no-review must not drop its existing membership.
+5. Inline Full details and Open in window must distinguish no tasks from
+   explicit Not Required evidence. A retained failed-refresh or downloaded
+   copy must not claim live/current data. Test normal recovery without editing
+   SQL or disabling city services; the coordinator supplies controlled cases.
+6. Confirm new copies use issuance schema 2. A legacy/unversioned copy must
+   show the full-coverage notice, even for an empty queue. Save the no-review
+   view, reopen and refresh; a permit that no longer qualifies must leave it.
+7. Confirm the current workflow is sufficient for the operational queue. If
+   staff needs proof a permit was never reviewed historically, record the
+   additional history definition; current GPROCESS absence alone does not
+   establish a lifetime history claim.
+
+**Pass:** expected population, exclusions, counts and ready filters match
+Accela across both classes and intended accounts, with useful evidence labels.
+Record a dated sanitized result in RELEASE_ACCEPTANCE. The trial stays a trial
+until this passes and the maintainer promotes it. No permit is issued or task
+advanced as part of testing.
 
 ## Copyable result entry
 
