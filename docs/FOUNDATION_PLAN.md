@@ -1,10 +1,12 @@
 # Foundation readiness plan
 
 Priority adopted 2026-12-07, America/Chicago (2026-12-08 UTC).
-Baseline: v5.75; main `c750712` when this plan was prepared.
-Status: **Contracts implemented (5.80)**, proven with synthetic, test-only data;
-see [FOUNDATION_READINESS.md](FOUNDATION_READINESS.md). No new database access
-is certified and no deferred view is implemented.
+Reviewed 2026-12-08 against v5.80 and the December 8 corrections.
+[ROADMAP's status register](ROADMAP.md#authoritative-status-register) owns the
+current status for F1–F8. [FOUNDATION_READINESS](FOUNDATION_READINESS.md) records
+tested contracts and remaining integration. The target below remains binding;
+helper tests alone do not complete every item. No deferred feature or new
+source access is certified.
 
 ## Objective and scope
 
@@ -54,13 +56,13 @@ non-review subjects must not need invented review tasks to fit that metadata.
 
 ## Implementation work
 
-All F items are implemented as contracts in 5.80 (status under each). Each was delivered as a small, reviewable change
-with preserved behavior and a migration path. Work on current defects can
-satisfy part of an F item if its acceptance criteria are met.
+The v5.80 helper contracts provide the starting point. Complete the remaining
+integration in small reviewable changes, preserving existing behavior and
+personal tracking. Work on current defects can satisfy part of an F criterion;
+link its evidence once in the roadmap register rather than claiming a second
+implementation. See the readiness matrix for demonstrated versus target scope.
 
 ### F1 — Establish a record identity and lifetime independent of review tasks
-
-**Status:** implemented in 5.80: `32-records.js` identity, membership and lifecycle facts; `STATE.records`; `foundation.test.js` F1 tests.
 
 **Objective:** keep one consistent permit record across sources and lifecycle stages.
 
@@ -86,8 +88,6 @@ without loss.
 
 ### F2 — Standardize typed subjects, relationships and timestamps
 
-**Status:** implemented in 5.80: `attachSubject`/`subjectsOf`/`childSubjects`/`subjectId`, plus R7/R10; F2 tests with inspection-shaped attempts.
-
 **Objective:** repeated tasks and future one-to-many data stay distinct.
 
 **Instructions:**
@@ -112,8 +112,6 @@ existing review selector.
 prove the minimal extensibility contract with synthetic inputs.
 
 ### F3 — Complete source contracts, coverage and independent loading
-
-**Status:** implemented in 5.80: `REPORT_SOURCES[..].contract`, `sourceCoverage`, `DATABASE_VIEWS` grain/scope, R2/R8; F3 tests on both sides.
 
 **Objective:** every source declares what it supplies and what it cannot establish.
 
@@ -144,8 +142,6 @@ survive lazy loading, bounded results and failures.
 
 ### F4 — Separate lifecycle facts from eligibility and presentation
 
-**Status:** implemented in 5.80: `ELIGIBILITY_RULES`/`eligibility` (issuance only; others unsupported), R1/R3/R4.
-
 **Objective:** a status word or missing task cannot become an unsupported business claim.
 
 **Instructions:**
@@ -170,8 +166,6 @@ prove record facts can exist without computing a future eligibility rule.
 **Related:** R1/R3/R4/R6. Future rules and dates need staff/DBA confirmation when requested.
 
 ### F5 — Make merging, source authority and persistence predictable
-
-**Status:** implemented in 5.80: per-combine membership, order-independent subjects, R7 key migration, R8 validation before caching.
 
 **Objective:** combining data never creates a contradictory or unstable record.
 
@@ -199,8 +193,6 @@ unresolvable identity remains qualified rather than silently reassigned.
 
 ### F6 — Decouple view selection and shared record details from reviews
 
-**Status:** implemented in 5.80: `RECORD_SELECTORS` (lists use `review`), `DETAIL_SECTIONS` in `drawerHtml` (empty in the product); F6 test.
-
 **Objective:** adding a future record-oriented view does not copy the program.
 
 **Instructions:**
@@ -222,8 +214,6 @@ unsupported sections are not shipped as misleading product placeholders.
 **Related:** B1/B2 and current 24-inch display acceptance.
 
 ### F7 — Bound query, history and rendering costs
-
-**Status:** implemented in 5.80: lazy sources (B2), on-demand history, R9 benchmark with exactly 20 completed passes.
 
 **Objective:** more future sources do not make every startup or refresh expensive.
 
@@ -248,8 +238,6 @@ startup queries. Production timings remain a separate acceptance exercise.
 **Related:** R6/R9, D2; no database stress testing or automatic frequent polling.
 
 ### F8 — Publish capability evidence and extension instructions
-
-**Status:** implemented in 5.80: [FOUNDATION_READINESS.md](FOUNDATION_READINESS.md).
 
 **Objective:** “foundation ready” has a reproducible meaning without claiming
 future data access or features have been delivered.
@@ -303,16 +291,13 @@ enable the deferred views.
 
 ## Ready versus not yet demonstrated
 
-| Capability | Current evidence at planning time | Foundation work |
-|---|---|---|
-| Direct fixed SQL and independent source registry | Implemented for current queries; R8 contract gaps | F3 |
-| Record without an active review | Partial model/source support; generic lifecycle proof absent | F1/F6 |
-| Repeated subject identities and ordering | Partial; R7/R10 defects | F2/F5 |
-| Consistent evidence-based eligibility | Partial; R1/R3/R4/R6 defects | F4 |
-| Lazy loading, coverage and bounded histories | Partial; R2/R6/R9 gaps | F3/F7 |
-| Shared extensible record details | Review-focused implementation; future contract proof absent | F6 |
-| Future inspection/expiration/no-review source mappings and permissions | Not verified; views deferred | F8 inventory, later feature discovery |
-| Staff/DBA acceptance | Pending, confirmed by maintainer | Existing A6 and SA01–SA16 |
+The current capability matrix and integration gaps are maintained in
+[FOUNDATION_READINESS](FOUNDATION_READINESS.md). The authoritative item status
+and dependencies are in [ROADMAP](ROADMAP.md#authoritative-status-register).
+Use those records instead of the superseded v5.75 planning snapshot. F1/F5
+production integration, F3 versioning/coverage, F4 explicit source context, F6
+normal-path dispatch and F7 payload bounds still need their stated proof.
+Staff/DBA acceptance remains A6/SA01–SA16; future sources remain unknown.
 
 Do not introduce an ORM, generic plugin platform or a new database merely to
 satisfy this plan. Evolve the working source/selector design in small steps,

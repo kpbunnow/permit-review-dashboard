@@ -137,3 +137,15 @@ PC: a relative baseline only.
 about 80 ms of the 1,000-record figure is filtering and painting. Rendering
 still grows with size; the scoped limitation above stands. City-PC source
 timings remain A6.
+
+
+## December 8 corrective-release verification (v5.83)
+
+The committed R9 driver was rerun after the issuance, evidence-contract and
+history fixes. See [the dated review](CODE_REVIEW_2026-12-08.md#validation-and-performance)
+for results: 20 completed samples at each of 1k/5k/10k, correct record/readiness
+coverage and no page errors. Machine: 3 logical CPUs, AMD EPYC 9V74, 10 GB,
+Linux, Node 24.22.1, Chromium 156.0.8078.79, viewport 1536 × 864. At 1k,
+last full render was 283 ms and synchronous filter p95 12 ms; at 10k, render
+was 2,488 ms with 425,492 DOM nodes. Treat this as container evidence only;
+city-PC timing and isolated SQL/process/serialization measurement remain open.

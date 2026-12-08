@@ -1,6 +1,7 @@
 # Staff acceptance checklist: v5.75 developments
 
-Prepared 2026-12-07, America/Chicago (2026-12-08 UTC).
+Prepared 2026-12-07; follow-up instructions updated 2026-12-08, America/Chicago.
+Stable checklist filename/SA IDs retained; record the actual tested version (v5.83 or later).
 **Status: all real-workstation acceptance remains pending, confirmed by the maintainer.**
 
 Use this checklist after the related [roadmap corrections](ROADMAP.md) are
@@ -206,7 +207,9 @@ For each case:
    to issue claim in another view.
 5. Have fee staff explicitly confirm what NEW and missing fee statuses mean;
    agree hold severities and whether an unknown next owner needs verification.
-6. Coordinator records R1 expiry/failure/file/unknown-provenance regressions.
+6. Include an issuance-only record absent from the main active-workflow list:
+   its issuance row and Full details must give the same verdict/reason.
+7. Coordinator records R1 explicit-as-of/expiry/failure/file/unknown-provenance regressions.
    Staff can observe expiry during an ordinary long session; do not change
    the Windows clock to manufacture it.
 
@@ -224,7 +227,10 @@ are accepted, the trial is not an issuance authority.
    exclusions; actor attribution; period and business-day calendar.
 2. Select ten varied real task histories, including two resubmissions, a
    reopening, a withdrawal, approval without a recorded resubmission and an
-   interval starting before the period.
+   interval starting before the period. Include an existing resubmission after
+   withdrawal and after approval if available: reported resubmission starts
+   re-review, while a missing info request must not invent an applicant wait
+   or completed wait/resubmission cycle.
 3. Count decisions and interval business days by hand under those definitions;
    compare Building and Zoning separately in Metrics.
 4. Confirm approved/withdrawn work is not still labeled as an open wait;

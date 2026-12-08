@@ -4,13 +4,16 @@
 prepares record-centered extension before additional lifecycle views. Those
 views are deferred; contracts and synthetic proof do not enable them.
 
-Updated 2026-12-07 (America/Chicago; 2026-12-08 UTC) after reviewing v5.75.
+Updated 2026-12-08 (America/Chicago), reviewed through v5.83 corrective work.
 [ROADMAP](ROADMAP.md) owns priorities, task IDs, dependencies and status.
 [The v5.75 review](CODE_REVIEW_V5_75.md) records R1–R10. This guide defines the
 required contracts; it does not assert that every field/guarantee below is
-already implemented. The registry, assignment source, section loading and trial
-queues/history exist, but the documented follow-up defects and external
-acceptance must be completed.
+already implemented. The registry, assignment source, lazy loading and trials exist. R1–R10
+software evidence and remaining development are recorded in ROADMAP; this
+required-contract guide does not assign independent statuses. See the
+[December 8 review](CODE_REVIEW_2026-12-08.md) and
+[remaining foundation proof](FOUNDATION_READINESS.md#remaining-integration-proof).
+External acceptance remains pending.
 
 ## Start here
 
@@ -50,14 +53,14 @@ through explicit identity/schema migrations and keep current deployment.
 
 ## Current behavior versus target behavior
 
-| Source | Verified v5.75 implementation | Remaining work |
+| Source | Implemented software evidence | Acceptance / next contract |
 |---|---|---|
-| Active workflow: Building/Zoning/Sign | SQL-first auto with actual-row detection and SSRS fallback | Preserve A1; R8 schema identity/per-row checks; A6 |
-| Historic | SQL-first auto; named columns/flags; blank active task retained | R4 inactive context; R8; A6 |
-| Site Plan | SQL-first auto with per-computer settings; 30-day window retained | R7 stable observed identity; R8; A6 key semantics |
-| Tasks/Other reviews | Registry endpoint, live assignments, task-created records and same-task filters | R2 independent rendering; R3 lifecycle; R8/R10; actual coverage |
-| Issuance trial | Separate SQL source with fee/hold aggregation and evidence reasons | R1 freshness/cache; staff prerequisite/fee/hold policy |
-| History trial | Separate on-demand Metrics source and synthetic duration tests | R5 recovery; R6 transitions/scope/definitions; A6 |
+| Active workflow | SQL-first auto, actual-row fallback and R8 validation | SA02/SA03/SA15; F3 versioning |
+| Historic | Named flags, blank-active and inactive-context corrections | SA05 plus ordinary SQL access |
+| Site Plan | 30-day scope, stable keyed-task observations and same-task filters | SA06/SA07 verify key semantics |
+| Tasks/Other reviews | Independent rendering, explicit lifecycle, assignment timestamps/ties | SA04/SA08 verify identities and coverage |
+| Issuance trial | Unified current-evidence verdict and explicit evaluation time | SA09 staff fee/hold/prerequisite policy |
+| History trial | Recoverable load, terminal/resubmission corrections, qualifying task scope | SA10 definitions; F7 hard payload bounds |
 
 The existing endpoints are `/ssrs.xml`, `/historic.xml` and `/landuse.xml`.
 Keep them compatible; new database-only endpoints may use `/db/<approved-id>.xml`.
@@ -68,8 +71,8 @@ A shared registry must not silently change a source's established behavior.
 Keep fixed queries in `report_scripts.py`. Extend the existing `DATABASE_VIEWS`
 table in `serve_dashboard.py`, `_SQL_REPORTS`, `REPORT_ENDPOINTS`
 and single-flight caches. New database endpoints/caches/provenance are already
-generated; DB probes and browser descriptors still need explicit registration
-and drift checks. This is registration of trusted code,
+generated; DB probes and browser descriptors use explicit registration,
+with drift invariants in `tests/test_database_views.py`. This is registration of trusted code,
 not a mechanism for user-supplied SQL or arbitrary query files.
 
 Each server descriptor must define:
@@ -99,8 +102,8 @@ generation checks, stale-data handling, saved filters, focus and error boundarie
 Do not mutate a different source's cached snapshot during merge.
 
 **Proof of completion:** preserve the implemented registry and allowlist,
-complete R8 root/row validation and registry/probe/browser invariants, and
-verify source-independent rendering in R2. A descriptor's section is not proof
+preserve R8 root/row validation and registry/probe/browser invariants, and
+R2 source-independent rendering. Complete F3 versioned declarations. A descriptor's section is not proof
 that its source cannot contribute records.
 
 ## A2–A3 / B2: task and record contract
@@ -262,6 +265,10 @@ counts, print output and keyboard/focus continuity. Test Full HD at
 100/125/150% scaling, 200% equivalent zoom, both themes and long task/comments.
 
 ## v5.75 follow-up requirements
+
+These are continuing regression requirements. Current implementation evidence
+and remaining objectives are in ROADMAP; do not reopen an item solely because
+this historical requirement uses imperative language.
 
 These extend the checklist rather than starting a new architecture:
 
