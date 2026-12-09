@@ -4,7 +4,7 @@
 //
 // serve_dashboard.DATABASE_VIEWS "tasks" (report_scripts.TASKS_SQL): every
 // active workflow task on a Building or Zoning permit, one row per task
-// instance, read live from Accela. It is the only source that says who a
+// instance, read live from Accela. It is the source that reports who a
 // review is assigned to NOW. The active-workflow report only names the last
 // person who acted ("action by"), and a reassigned task used to be shown,
 // and put in My work, under its previous actor (independent review
@@ -13,8 +13,9 @@
 // Rows attach to permits already read from the other reports as p.wf_tasks
 // (new arrays and objects each time; the snapshot itself is never touched).
 // When this source is missing (no access to the link, still loading, a
-// downloaded file), every fixed review says "Last action by", never
-// "Assigned to", and My work does not guess an owner.
+// downloaded file), fixed reviews normally say "Last action by" and do not guess an owner.
+// Staff explicitly authorized an exception for approval actors (6.07);
+// approvalAssignee below labels that fallback and never overrides assignment.
 
 // Turn the task list's XML into rows, refusing anything else.
 function parseTasksXml(text, sourceLabel){
@@ -201,11 +202,22 @@ function compareInstanceIds(a, b){
 //   known: false - not reported: `name` is the last person who acted (from
 //                  the report), shown as "Last action by", never as owner.
 // actionBy is always the last actor, kept for completed-work history.
+// This inference is deliberately narrow and always labelled in the UI.
+// Never replace a reported assignee, or borrow an actor from another instance.
+function approvalAssignee(status, assignedTo, actionBy){
+  if (clean(assignedTo)) return "";
+  return CONFIG.APPROVAL_ASSIGNMENT_STATUSES.indexOf(collapse(status)) >= 0 ? clean(actionBy) : "";
+}
 function taskAssignment(p, taskId, prefix){
   var lastActor = clean(p[prefix + "_reviewer"]);
   var all = liveTasksFor(p, taskId), live = all[0];
-  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "", others: [] };
-  return { known: true, name: live.assignedTo, actionBy: live.actionBy || lastActor,
+  if (!live) {
+    var inferred = approvalAssignee(p[prefix + "_status"], "", lastActor);
+    return {known: !!inferred, basis: inferred ? "approval" : "unknown", name: lastActor,
+      actionBy: lastActor, date: null, dept: "", others: []};
+  }
+  var owner = approvalAssignee(p[prefix + "_status"], live.assignedTo, approvalAssignee(live.status, "", live.actionBy));
+  return { known: true, basis: owner ? "approval" : "known", name: live.assignedTo || owner, actionBy: live.actionBy || lastActor,
            date: live.assignedDate, dept: live.assignedDept,
            others: all.slice(1).map(function(t){ return {name: t.assignedTo, date: t.assignedDate, id: t.id}; }) };
 }

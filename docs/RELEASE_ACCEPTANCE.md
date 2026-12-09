@@ -347,3 +347,16 @@ Other reviews and timing on the city PC. If it still times out, have the DBA
 capture its plan/waits and determine the next change; do not call the timeout
 resolved from a Linux/CI pass or raise the limit without evidence. My work &
 team staff testing remains deferred by the maintainer.
+
+## v6.07 approval ownership: targeted staff retest pending
+
+Staff authorized using the status-updating person as owner of approved tasks
+when no assignee is reported. This supersedes the older blanket prohibition
+on actor inference only for configured approval statuses. Explicit assignees
+win. Cards and details disclose “from approval”; reopened tasks never inherit
+this owner. Approval actors are not assignment dates and do not establish
+completion, activity, fees, holds or readiness. Retest Site Plan approved
+subtasks and Building/Zoning approvals in issuance Full details against Accela.
+The personal observation signature advances to 3 and rebaselines old history
+without fabricated changes; personal note keys and history envelope stay stable.
+Personal work/team staff acceptance is still deferred.

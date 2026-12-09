@@ -1584,6 +1584,9 @@
 // ============================================================================
 
 var CONFIG = {
+  // Staff-approved fallback (2026-12-08): only an approval actor may stand
+  // in for a missing assignee. Reopened and other statuses never qualify.
+  APPROVAL_ASSIGNMENT_STATUSES: ["approved", "approved with conditions"],
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
@@ -3692,7 +3695,8 @@ function reviewTasks(p, track){
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
-      return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || "",
+      var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
@@ -3713,12 +3717,13 @@ function reviewTasks(p, track){
     // Roadmap A3: `rev` is the current assignee when the live task list
     // reports one (assignment "known"), else the last person who acted,
     // marked "unknown" so the work panel never treats them as the owner.
+    // The staff-approved approval-actor exception has basis "approval".
     var asg = taskAssignment(p, spec.id, prefix);
     var inactive = taskCategory(status, track)[0] === null;
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
-      assignment: asg.known ? "known" : "unknown", actionBy: inactive ? "" : asg.actionBy,
+      assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
   });
@@ -3791,7 +3796,7 @@ function trackPresent(p, track){
 // when the live task list says so; otherwise the report's last actor is
 // called exactly that. Nobody at all: "Assigned to: Not reported".
 function assignmentLabel(asg){
-  return asg.known || !asg.name ? "Assigned to" : "Last action by";
+  return asg.basis === "approval" ? "Assigned from approval" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
 }
 
 function renderReviewBlocks(p){
@@ -3805,6 +3810,7 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
+          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : "Assigned to",
           status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
@@ -5553,7 +5559,7 @@ function renderReportStatus(viewReport){
 //
 // serve_dashboard.DATABASE_VIEWS "tasks" (report_scripts.TASKS_SQL): every
 // active workflow task on a Building or Zoning permit, one row per task
-// instance, read live from Accela. It is the only source that says who a
+// instance, read live from Accela. It is the source that reports who a
 // review is assigned to NOW. The active-workflow report only names the last
 // person who acted ("action by"), and a reassigned task used to be shown,
 // and put in My work, under its previous actor (independent review
@@ -5562,8 +5568,9 @@ function renderReportStatus(viewReport){
 // Rows attach to permits already read from the other reports as p.wf_tasks
 // (new arrays and objects each time; the snapshot itself is never touched).
 // When this source is missing (no access to the link, still loading, a
-// downloaded file), every fixed review says "Last action by", never
-// "Assigned to", and My work does not guess an owner.
+// downloaded file), fixed reviews normally say "Last action by" and do not guess an owner.
+// Staff explicitly authorized an exception for approval actors (6.07);
+// approvalAssignee below labels that fallback and never overrides assignment.
 
 // Turn the task list's XML into rows, refusing anything else.
 function parseTasksXml(text, sourceLabel){
@@ -5750,11 +5757,22 @@ function compareInstanceIds(a, b){
 //   known: false - not reported: `name` is the last person who acted (from
 //                  the report), shown as "Last action by", never as owner.
 // actionBy is always the last actor, kept for completed-work history.
+// This inference is deliberately narrow and always labelled in the UI.
+// Never replace a reported assignee, or borrow an actor from another instance.
+function approvalAssignee(status, assignedTo, actionBy){
+  if (clean(assignedTo)) return "";
+  return CONFIG.APPROVAL_ASSIGNMENT_STATUSES.indexOf(collapse(status)) >= 0 ? clean(actionBy) : "";
+}
 function taskAssignment(p, taskId, prefix){
   var lastActor = clean(p[prefix + "_reviewer"]);
   var all = liveTasksFor(p, taskId), live = all[0];
-  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "", others: [] };
-  return { known: true, name: live.assignedTo, actionBy: live.actionBy || lastActor,
+  if (!live) {
+    var inferred = approvalAssignee(p[prefix + "_status"], "", lastActor);
+    return {known: !!inferred, basis: inferred ? "approval" : "unknown", name: lastActor,
+      actionBy: lastActor, date: null, dept: "", others: []};
+  }
+  var owner = approvalAssignee(p[prefix + "_status"], live.assignedTo, approvalAssignee(live.status, "", live.actionBy));
+  return { known: true, basis: owner ? "approval" : "known", name: live.assignedTo || owner, actionBy: live.actionBy || lastActor,
            date: live.assignedDate, dept: live.assignedDept,
            others: all.slice(1).map(function(t){ return {name: t.assignedTo, date: t.assignedDate, id: t.id}; }) };
 }
@@ -6421,7 +6439,7 @@ var WORK_HISTORY_VERSION = 2;
 var WORK_OBSERVATION_VERSION = 1;
 function workStorageMessage(){ return WORK.storageError || WORK.observationNotice || ""; }
 function workObservationContract(source, meta){
-  return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 2, schema: (meta && meta.schema) || null};
+  return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 3, schema: (meta && meta.schema) || null};
 }
 function workValidateHistory(history){
   if (!history || (history.version !== 1 && history.version !== WORK_HISTORY_VERSION)) throw new Error("Unsupported observation history");
@@ -6432,7 +6450,7 @@ function workValidateHistory(history){
     if (!c) return; // recognized unversioned legacy baseline
     var provider = REPORT_SOURCES[id], max = provider && (provider.contract || {}).schema;
     if (!provider || c.version !== WORK_OBSERVATION_VERSION || !(Number.isInteger(c.identity) && c.identity >= 1 && c.identity <= 2) ||
-        !(Number.isInteger(c.signature) && c.signature >= 1 && c.signature <= 2) || (c.schema !== null && (!Number.isInteger(c.schema) || c.schema < 1 || c.schema > max))) {
+        !(Number.isInteger(c.signature) && c.signature >= 1 && c.signature <= 3) || (c.schema !== null && (!Number.isInteger(c.schema) || c.schema < 1 || c.schema > max))) {
       throw new Error("Unsupported observation contract");
     }
   });
@@ -6634,7 +6652,7 @@ function calculateWorkTasks(p){
 // or - when the assignment is not reported (A3) - the last actor, said as
 // such, or `none`.
 function workPersonText(t, none){
-  if (t.rev) return t.rev;
+  if (t.rev) return t.rev + (t.assignment === "approval" ? " (from approval)" : "");
   if (t.assignment === "unknown" && t.lastActor) return "assignment not reported (last action by " + t.lastActor + ")";
   return none || "Unassigned / not reported";
 }
@@ -6854,7 +6872,7 @@ function observeWork(){
     STATE.permits.forEach(function(p){
       workTasks(p).filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
-        var fields = {status: source, assigned: t.assignment === "known" ? "tasks" : source, flags: source};
+        var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};
         items[t.key] = {record: p.record_id, label: t.label,
           summary: workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported"),
           signature: JSON.stringify([t.rev || t.lastActor || "", t.status, t.date ? t.date.toISOString() : "", t.active, t.complete, t.completionKnown]),
@@ -8923,6 +8941,7 @@ function trackRowHtml(b, def){
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
       (lastAction ? '<span class="kv-none">Last action by </span>' : '<span class="visually-hidden">' + esc(whoTitle) + ': </span>') +
       (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>' : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+      (b.reviewerLabel === "Assigned from approval" ? ' <span class="kv-dept">(from approval)</span>' : '') +
       (b.dept ? ' <span class="kv-dept">· ' + esc(b.dept) + '</span>' : '') +
       '</span>' +
   '</div>';
@@ -8973,7 +8992,7 @@ function buildSearchBlob(p, contacts, designers){
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
-      if (task.assignment === "known" && task.rev) parts.push(task.rev);
+      if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
       if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
@@ -9376,7 +9395,7 @@ function inlineDetailsHtml(p, rt){
     var mine = t.track === view.track;
     var person = t.assignment === "unknown"
       ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
-      : (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>');
+      : (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>');
     if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
       return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
     }).join('; ') + '</span>';
@@ -9454,7 +9473,7 @@ function drawerPersonHtml(task){
     return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
       '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
   }
-  var label = task.assignment === "known" ? "Assigned to" : "Reviewer";
+  var label = task.assignment === "approval" ? "Assigned from approval" : (task.assignment === "known" ? "Assigned to" : "Reviewer");
   return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Not Yet Assigned</span>') +
     (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
     (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
