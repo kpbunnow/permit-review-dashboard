@@ -266,6 +266,7 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
       else if (!commentMatch && comments._searchOpened) { comments.open = false; comments._searchOpened = false; }
     }
   });
+  markLineTask(rec);
   if (!summary || all.length < 2) return;
   var done = all.filter(function(t){ return stageOwner(t.cat, t.sub, track) === "done"; }).length;
   var visible = expanded ? all.length : relevant.length;
@@ -299,7 +300,23 @@ function layoutTracks(rt){
     var primaries = Array.prototype.slice.call(r.querySelectorAll(".t-" + view.track));
     r.querySelectorAll(".track").forEach(function(t){ t.classList.add("hidden"); });
     primaries.forEach(function(t){ t.classList.remove("hidden"); });
+    markLineTask(r);
   });
+}
+
+// Which task sits on the record's own line (6.15): the shown task that
+// decides the record's status (.is-lead), else the first shown one. The rest
+// draw as short lines underneath. A record with no shown task (a permit at
+// Permit Issuance whose review never started) puts its stage in the status
+// column instead (.no-line).
+function markLineTask(rec){
+  var shown = Array.prototype.filter.call(rec.querySelectorAll(".track"), function(t){
+    return !t.classList.contains("hidden") && !t.classList.contains("task-folded");
+  });
+  var line = shown.filter(function(t){ return t.classList.contains("is-lead"); })[0] || shown[0] || null;
+  rec.querySelectorAll(".track.on-line").forEach(function(t){ if (t !== line) t.classList.remove("on-line"); });
+  if (line) line.classList.add("on-line");
+  rec.classList.toggle("no-line", !line);
 }
 
 // Which age thresholds apply to a permit, based on the stage its active
@@ -368,12 +385,11 @@ function updateHeaderDates(rt){
     var urgency = ageUrgency(hasDays ? days : null, th);
     var ageCls = urgency.cls;
     var ageTxt = urgency.text;
-    // Colour is never the only signal: the chip says "Overdue" / "Due
-    // soon" / "Review done" / "No start date" in words, with an icon, and its
-    // label explains which date started the clock and which limit applies.
-    ageBadge.innerHTML = (urgency.icon
-      ? '<span class="age-ic" aria-hidden="true">' + urgency.icon + '</span>' : '') +
-      '<span class="age-t">' + esc(ageTxt) + '</span>';
+    // The line shows the count only (6.15, staff-approved: no icon, no
+    // "Review done" / "Overdue" words), coloured by state. The words stay in
+    // the hover text and the label read aloud, so colour is never the only
+    // signal for anyone who needs another.
+    ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days + shortDayUnit(days) : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
       (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
@@ -381,15 +397,16 @@ function updateHeaderDates(rt){
     ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
     ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
 
-    var top = r.querySelector(".rec-top");
-    top.classList.remove("age-warn", "age-alert");
-    if (ageCls === "age-warn" || ageCls === "age-alert") top.classList.add(ageCls);
+    r.classList.remove("age-warn", "age-alert");
+    if (ageCls === "age-warn" || ageCls === "age-alert") r.classList.add(ageCls);
 
     var dateSpan = r.querySelector(".rec-date");
-    // Only show a date label when there is a real date behind it. Echoing
-    // an unparseable value ("Intake: not-a-date") or a bare "Intake:" with
-    // nothing after it looks like a rendering fault to staff.
-    dateSpan.textContent = /\d/.test(dateLabel) ? dateLabel : "";
+    // The date only (6.15); which date it is ("Since status", "Since
+    // intake") is in its hover text. Only a real date is shown: echoing an
+    // unparseable value looks like a rendering fault to staff.
+    var shownDate = /\d/.test(dateLabel) ? dateLabel.replace(/^Since \S+\s/, "") : "";
+    dateSpan.textContent = shownDate;
+    if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
   });
 }
 

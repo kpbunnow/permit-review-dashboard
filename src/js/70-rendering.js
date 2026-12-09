@@ -508,9 +508,14 @@ function renderOneRecord(p){
   }).join("");
 
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
-  var signBadge = f.sign  ? '<span class="badge sign">SIGN</span>'           : "";
+  var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
 
   var balPill = renderBalancePill(p.balance_due);
+  // The record's own stage and balance: in the status column when the view
+  // has no task line for this record, under the task's status otherwise.
+  var issHtml = (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
+  // Small tags that belong with the description (district, Sign, LM ready).
+  var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
 
   var searchBlob = buildSearchBlob(p, contacts, designers);
 
@@ -522,6 +527,13 @@ function renderOneRecord(p){
   var addrHtml = p.address ? esc(p.address) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
+  // One line per record (6.15, staff-approved mockup): record, address,
+  // description, then the view's task (person, status) placed beside the
+  // Contact and Full details buttons, then date and days. The pieces stay in
+  // their own containers (filters, search and tests read them there); the
+  // stylesheet lays them on one grid shared by every row, so the columns
+  // line up down the list. layoutTracks marks which task block is on the
+  // line (.on-line); further tasks are short lines underneath.
   return (
     '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
       '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
@@ -529,10 +541,11 @@ function renderOneRecord(p){
           renderPermitIdLink(p) +
           '<button class="addr copyable" type="button" title="Click to copy address"' +
             ' data-copy="' + esc(p.address || "") + '">' + addrHtml + '</button>' +
-          '<span class="rec-desc">' + descHtml + '</span>' +
+          '<div class="rec-dcell"><span class="rec-desc">' + descHtml + '</span>' +
+            (tags ? '<span class="rec-tags">' + tags + '</span>' : '') + '</div>' +
         '</div>' +
         '<div class="rec-right">' +
-          groupBadges + signBadge + taskBadge + landUseReadyHtml(p, false) + balPill + renderContactBubble(p, contacts, designers) +
+          issHtml + renderContactBubble(p, contacts, designers) +
           '<button class="details-btn" type="button" aria-expanded="' + (detailsOpen ? 'true' : 'false') + '"' +
             ' aria-controls="' + esc(detailsId) + '" aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
@@ -576,20 +589,23 @@ function trackOpenTag(p, b, def){
     (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>';
 }
 
-// One quiet line per task (5.97, staff choice "E"): the status as a coloured
-// pill, then the person and their department. No "Assigned to:" / "Status:"
-// words and no task name where the view button already names the task:
-// staff found the repeated labels noisy. The status date is left off too:
-// the age on the right counts from it, and Full details lists it. The task
-// name stays where a track can hold several tasks (namesTasks), since there
-// it is what tells the lines apart.
+// One task (6.15, staff-approved): the person's name only, then the status,
+// with no "Last action by" / "(from approval)" / department words on the
+// line; what they said stays in the hover text, for screen readers and in
+// Full details. Nobody reported shows a dash. The task name leads only where
+// a track can hold several tasks (namesTasks), since there it is what tells
+// the lines apart. The task's own date and days are drawn only on a further
+// task's short line; the task on the record's line uses the record's date
+// and age columns (updateHeaderDates).
 function trackRowHtml(b, def){
   var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status);
   var named = trackNamesTasks(def, b.several);
   var lastAction = reviewer && b.reviewerLabel === "Last action by";
-  // What the missing words said, kept for a hover and for screen readers.
-  var whoTitle = b.reviewerTitle || (lastAction ? "Last action by" : (b.reviewerLabel || def.reviewerLabel || "Reviewer"));
+  var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
+  var whoTitle = whoLabel + ": " + revTxt + (b.dept ? " (" + b.dept + ")" : "") +
+    (lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
+  var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) +
       (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
@@ -597,13 +613,19 @@ function trackRowHtml(b, def){
       '</span>' : '') +
     '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
-      (lastAction ? '<span class="kv-none">Last action by </span>' : '<span class="visually-hidden">' + esc(whoTitle) + ': </span>') +
-      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>' : '<span class="kv-none">' + esc(revTxt) + '</span>') +
-      (b.reviewerLabel === "Assigned from approval" ? ' <span class="kv-dept">(from approval)</span>' : '') +
-      (b.dept ? ' <span class="kv-dept">· ' + esc(b.dept) + '</span>' : '') +
+      '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
+      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>'
+                : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(revTxt) + '</span>') +
       '</span>' +
+    (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
+    (days !== null && !isNaN(days) ? '<span class="trk-days' +
+      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '">' + days + shortDayUnit(days) + '</span>' : '') +
   '</div>';
 }
+
+// "1 day" / "11 days": the row's day column is narrow, so the business-day
+// rule is said in its hover text, not in every count.
+function shortDayUnit(days){ return days === 1 ? " day" : " days"; }
 
 function trackNamesTasks(def, several){
   if (def.namesTasks === "several") return !!several;
@@ -619,11 +641,13 @@ function statusPillHtml(text, cat, sub, track){
   return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
 }
 
-// Comments get a second row; long ones fold behind a disclosure.
+// Comments go on a quiet line under the task, with no label (6.15): just
+// what the reviewer wrote. Long ones show their start and open in place.
 function trackCommentsHtml(comments){
   if (!comments) return "";
   return comments.length > 160
-    ? '<details class="task-comments"><summary>Comments</summary><div class="trk-c">' + esc(comments) + '</div></details>'
+    ? '<details class="task-comments"><summary><span class="trk-c-short">' + esc(comments.slice(0, 150).replace(/\s+\S*$/, "").replace(/[\s.,;:]+$/, "")) +
+        '\u2026</span><span class="trk-c-more">more</span></summary><div class="trk-c">' + esc(comments) + '</div></details>'
     : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 

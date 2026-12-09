@@ -1201,6 +1201,7 @@
     .cbtn, .drawer-btn, .details-btn, .age, .balance, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
     .seg-opt span { justify-content:center; }
     .pid, .addr { padding-block:6px; }
+    .addr { min-height:36px; }
     .rec-left { row-gap:0; }
     summary { padding:9px 0; }
     .card { min-height:40px; }
@@ -1346,3 +1347,156 @@
   #list.large-report > .rec:has(.cbtn[aria-expanded="true"]) { content-visibility:visible; }
   #list > .rec:has(.cbtn[aria-expanded="true"]) { position:relative; z-index:6; }
 }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     ONE LINE PER RECORD (6.15, staff-approved mockup)
+     Record, address, description, staff, Contact, Full details, status,
+     date, days, on one grid shared by every row (and the column header),
+     so the columns line up down the list. The row's containers stay in
+     the page (filters, search and tests read them) but step aside
+     (display:contents) so their pieces sit on the record's grid. The task
+     on the line is the one layoutTracks marks .on-line; further tasks are
+     short lines underneath, on the same columns (subgrid). Comments sit
+     on a quiet line below, starting under the description. One text size
+     across the line; bold only for the record number and address.
+     ═══════════════════════════════════════════════════════════════════ */
+  .list-wrap { container-type:inline-size; }
+  .list-wrap { --row-cols: 11.4em 12.2em minmax(9em,1fr) 9.2em 7.6em 6.8em 12.4em 6.4em 5.6em; }
+  .list-head, .rec {
+    display:grid; grid-template-columns:var(--row-cols); column-gap:14px;
+    font-size:var(--fs-row);
+  }
+  .list-head {
+    padding:0 calc(var(--row-pad-x) + 1px) 6px; color:var(--muted); font-weight:600;
+  }
+  .list-head > span { font-size:.8em; }
+  .list-head .lh-r { text-align:right; }
+  .rec { row-gap:6px; align-items:center; padding:var(--row-pad-y) var(--row-pad-x); }
+  .rec > .rec-top, .rec-top > .rec-left, .rec-top > .rec-right,
+  .rec > .rec-body, .rec-body > .tracks,
+  .track.on-line, .track > .trk-r { display:contents; }
+
+  .rec .pid-wrap { grid-area:1 / 1; min-width:0; }
+  .rec .pid { font-size:inherit; font-weight:600; }
+  .rec .addr { grid-area:1 / 2; font-size:inherit; font-weight:600; justify-self:start; }
+  .rec-dcell { grid-area:1 / 3; min-width:0; }
+  .rec .rec-desc {
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    color:var(--body); font-size:inherit; min-width:0;
+  }
+  .rec .rec-desc:empty { display:none; }
+  .rec-tags { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:3px; }
+  .track.on-line .trk-who { grid-area:1 / 4; }
+  .rec .cbubble { grid-area:1 / 5; justify-self:start; }
+  .rec .details-btn { grid-area:1 / 6; justify-self:start; }
+  .track.on-line .trk-st { grid-area:1 / 7; justify-self:start; min-width:0; }
+  .rec.no-line .rec-iss { grid-area:1 / 7; }
+  .rec:not(.no-line) .rec-iss { grid-area:2 / 7; }
+  .rec .rec-date { grid-area:1 / 8; }
+  .rec .age { grid-area:1 / 9; justify-self:end; }
+  .track.on-line .trk-h { grid-area:2 / 3; font-weight:500; color:var(--muted); font-size:.93em; }
+  .track.on-line .trk-date, .track.on-line .trk-days { display:none; }
+  .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:3 / -1; margin:0; }
+  .rec > .rec-details {
+    grid-column:1 / -1;
+    margin:4px calc(-1 * var(--row-pad-x)) calc(-1 * var(--row-pad-y));
+  }
+
+  /* Further tasks: a short line on the same columns. */
+  .rec .track:not(.on-line) {
+    grid-column:1 / -1; display:grid; grid-template-columns:subgrid; align-items:center; row-gap:4px;
+    border:0; border-top:1px dashed var(--line); border-radius:0; background:none;
+    padding:6px 0 0; margin:0;
+  }
+  .rec .track:not(.on-line) .trk-h { grid-column:3; font-weight:400; color:var(--muted); font-size:inherit; }
+  .rec .track:not(.on-line) .trk-who { grid-column:4; }
+  .rec .track:not(.on-line) .trk-st { grid-column:7; justify-self:start; }
+  .rec .track:not(.on-line) .trk-date { grid-column:8; }
+  .rec .track:not(.on-line) .trk-days { grid-column:9; justify-self:end; }
+  .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { grid-column:3 / -1; }
+  .rec .track.is-filter-match { background:var(--accent-bg); }
+
+  /* Calmer pieces: one size, quiet buttons, one soft status tag. */
+  .rec .trk-who { color:var(--body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; font-size:inherit; }
+  .rec .trk-name { color:var(--body); }
+  .rec .cbtn, .rec .details-btn {
+    font:inherit; font-size:.86em; font-weight:500; color:var(--body); background:transparent;
+    border:1px solid var(--line); border-radius:6px; padding:3px 9px; white-space:nowrap;
+  }
+  .rec .cbtn:hover, .rec .details-btn:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
+  .rec .cbtn[aria-expanded="true"], .rec .details-btn[aria-expanded="true"] {
+    border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text);
+  }
+  /* (No display here: the district tags show only on the Historic view.) */
+  .rec .st-pill, .rec-iss .badge, .rec-iss .balance, .rec-tags .badge, .rec-tags .land-ready-badge {
+    font-size:.86em; font-weight:600; letter-spacing:0; text-transform:none;
+    padding:3px 10px; border-radius:6px; line-height:1.35; white-space:nowrap;
+  }
+  .rec-iss .badge, .rec-iss .balance { display:inline-block; }
+  .rec-iss { display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap; }
+  .rec .rec-date, .rec .trk-date { font-size:inherit; font-weight:400; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .rec .age, .rec .trk-days {
+    font:inherit; font-weight:500; color:var(--body); background:none; border:0; border-radius:0;
+    padding:0; white-space:nowrap; font-variant-numeric:tabular-nums; cursor:pointer;
+  }
+  .rec .trk-days { cursor:default; color:var(--muted); }
+  .rec .age.age-done, .rec .trk-days.is-done { color:var(--success); background:none; }
+  .rec .age.age-warn  { color:var(--warn-chip-ink); background:none; font-weight:700; }
+  .rec .age.age-alert { color:var(--alert-chip-ink); background:none; font-weight:700; }
+  .rec .age.age-nodate { color:var(--muted); background:none; border:0; }
+  .rec.age-warn  { box-shadow:inset 3px 0 var(--warn-bd), var(--shadow-sm); }
+  .rec.age-alert { box-shadow:inset 3px 0 var(--alert-bd), var(--shadow-sm); }
+  .rec .trk-c {
+    margin:0; max-width:none; border-left:0; padding:5px 10px; font-size:.93em;
+  }
+  .rec .task-comments summary {
+    list-style:none; cursor:pointer; padding:5px 10px; border-radius:var(--radius-xs);
+    background:var(--comment-bg); font-size:.93em; font-weight:400; color:var(--body);
+  }
+  .rec .task-comments summary::-webkit-details-marker { display:none; }
+  .trk-c-more { color:var(--accent); margin-left:6px; font-weight:600; }
+  .task-comments[open] .trk-c-short { display:none; }
+  .task-comments[open] .trk-c-more { font-size:0; margin:0; }
+  .task-comments[open] .trk-c-more::after { content:"Show less"; font-size:13px; }
+  .task-comments[open] summary { background:none; padding:0 10px 4px; }
+
+  /* Narrow lists: the staff, buttons, status, date and days take a second
+     line under the description instead of squeezing it. */
+  @container (max-width:1240px) {
+    .list-head { display:none; }
+    .rec { grid-template-columns:9.2em 7.6em 6.8em 12.4em minmax(0,1fr) auto; column-gap:12px; }
+    .rec .pid-wrap { grid-area:1 / 1 / 2 / 3; }
+    .rec .addr { grid-area:1 / 3 / 2 / -1; }
+    .rec-dcell { grid-area:2 / 1 / 3 / -1; }
+    .track.on-line .trk-who { grid-area:3 / 1; }
+    .rec .cbubble { grid-area:3 / 2; }
+    .rec .details-btn { grid-area:3 / 3; }
+    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:3 / 4; }
+    .rec:not(.no-line) .rec-iss { grid-area:4 / 4; }
+    .rec .rec-date { grid-area:3 / 5; }
+    .rec .age { grid-area:3 / 6; }
+    .track.on-line .trk-h { grid-area:4 / 1 / 5 / 4; }
+    .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:1 / -1; }
+    .rec .track:not(.on-line) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+    .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { flex-basis:100%; }
+    .rec .track:not(.on-line) .trk-days { margin-left:auto; }
+  }
+  /* Phones and very narrow windows: two columns, nothing wider than the screen. */
+  @container (max-width:640px) {
+    .rec { grid-template-columns:minmax(0,1fr) auto; column-gap:10px; }
+    .rec .pid-wrap { grid-area:1 / 1; }
+    .rec .age { grid-area:1 / 2; }
+    .rec .addr { grid-area:2 / 1 / 3 / -1; }
+    .rec-dcell { grid-area:3 / 1 / 4 / -1; }
+    .track.on-line .trk-who { grid-area:4 / 1; }
+    .rec .rec-date { grid-area:4 / 2; }
+    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:5 / 1; }
+    .rec:not(.no-line) .rec-iss { grid-area:5 / 2; }
+    .track.on-line .trk-h { grid-area:6 / 1 / 7 / -1; }
+    .rec .cbubble { grid-area:7 / 1; }
+    .rec .details-btn { grid-area:7 / 2; }
+    .rec .pid, .rec .addr, .rec .trk-st, .rec .st-pill { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+  }
+  @media print {
+    .list-head { display:none; }
+  }

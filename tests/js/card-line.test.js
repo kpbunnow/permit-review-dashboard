@@ -1,7 +1,7 @@
 "use strict";
-// 5.97 card layout (staff choice "E"): a card shows only the selected view's
-// task, as one line (status pill, person, department) with no "Assigned to:"
-// / "Status:" words and no status date; every review on the permit is in the
+// 5.97 card layout (staff choice "E"), made one line per record in 6.15: a
+// card shows the selected view's task (person, status pill) with no
+// "Assigned to:" / "Status:" words; every review on the permit is in the
 // inline Full details table. Synthetic data only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,9 @@ test('the card line has no labels and no status date; the status is a pill', () 
   assert.match(plan, /<span class="trk-name">Pat Reviewer<\/span>/);
   assert.doesNotMatch(plan, /trk-h/);                     // the view button names the task
   assert.doesNotMatch(row, /<b>(Assigned to|Status|Reviewer|Status date):<\/b>/);
-  assert.doesNotMatch(row.slice(row.indexOf('rec-body')), /trk-date|12\/03\/2026/);   // no status date on the card
+  // 6.15: each task carries its date and days, drawn only on a further task's
+  // short line (the task on the record's line uses the record's date column).
+  assert.match(plan, /<span class="trk-date">12\/03\/2026<\/span><span class="trk-days">3 days<\/span>/);
   // Whose move it is sets the tone: the applicant's is amber.
   assert.match(trackHtml(row, 'zon'), /st-pill st-warn">Revisions Needed/);
 });
@@ -43,7 +45,8 @@ test('an unassigned task says Not Yet Assigned, and both wordings still search',
     '</Details_Collection></Tasks></Report>'));
   D.STATE.permits = [p];
   const row = D.renderOneRecord(p);
-  assert.match(trackHtml(row, 'plan'), /<span class="kv-none">Not Yet Assigned<\/span>/);
+  // 6.15: a dash on the line; the words are read aloud and in the hover text.
+  assert.match(trackHtml(row, 'plan'), /title="Assigned to: Not Yet Assigned"[^>]*>.*<span class="kv-none" aria-hidden="true">\u2014<\/span><span class="visually-hidden">Not Yet Assigned<\/span>/);
   assert.doesNotMatch(row, /Waiting To Be Assigned<\/span>/);
   const blob = D.buildSearchBlob(p, [], []);
   assert.match(blob, /not yet assigned/);

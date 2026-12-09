@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.15
+
+- **One line per record**, in every view (the layout staff approved from the mockup): record, address, description, staff, Contact, Full details, status, date, days. Every row uses the same columns, with a small header above the list, so staff, statuses, dates and day counts line up down the page. The description takes the space left and wraps to a second line (cut off after two; the full text is in Full details).
+- **Staff shows the name only.** "Last action by", "(from approval)" and the department are no longer on the line; they are in the hover text and read aloud by screen readers. Nobody reported shows a dash.
+- **Date shows the date only** ("Since intake" / "Since status" is in its hover text). **Days shows the count only**, in green when the review is done and amber or red when it is getting late; the words ("Overdue", "Review done") stay in the hover text and spoken label.
+- **Calmer styling:** one text size; bold only for the record number and address; Contact and Full details are matching outlined buttons; the status is one soft tag in normal capitals (no dot). A permit with no review task shows its stage (Permit Issuance) and balance in the status column; otherwise they sit under the status.
+- **Comments** sit on a quiet line under the row with no label, just what was written; long ones show their start and open in place.
+- **Several tasks on one record** (Site Plan, Historic): the most urgent task is on the line, its name under the description; the others are short lines underneath in the same columns, with their own date and days.
+- Narrower windows put the staff, buttons, status, date and days on a line under the description; phones get two columns. Compact density and both themes keep the layout.
+
 ## 6.14
 
 - **Site Plan Review reads live Accela data**, like the other views. It first runs a new query (`LAND_USE_LIVE_SQL`) through the reporting database's link to live Accela (ERDBPROD), and shows "live data". If that link is refused or fails, it uses the daily copy as before (a day behind), then the report server. Every column was mapped to Accela's own tables and checked on the city PC against the daily copy: 0 mismatches over 479 task rows (December 9). Same population: LNDUSE / LNDMAP / LNDMAC / LNDSPR records opened in the last 30 days, not closed, active tasks plus the children of an active LM Agency Verification.

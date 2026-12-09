@@ -44,7 +44,8 @@ test('after reassignment from A to B, open work belongs to B; A stays the last a
   assert.match(D.workNext(p, tasks, 'Current Owner'), /^Your next action: review Building Code Review/);
   assert.doesNotMatch(D.workNext(p, tasks, 'Previous Actor'), /Your next action/);
   const row = D.renderOneRecord ? D.renderOneRecord(p) : '';
-  if (row) assert.match(row, /title="Assigned to"><span class="visually-hidden">Assigned to: <\/span><span class="trk-name">Current Owner<\/span>/);
+  // 6.15: the line shows the name only; the label and department are in the hover text.
+  if (row) assert.match(row, /title="Assigned to: Current Owner \(Example Section\)"><span class="visually-hidden">Assigned to: <\/span><span class="trk-name">Current Owner<\/span><\/span>/);
   const drawer = D.drawerHtml(p, 'plan');
   assert.match(drawer, /<dt>Assigned to<\/dt><dd>Current Owner/);
   assert.match(drawer, /Last action by<\/dt><dd>Previous Actor/);
