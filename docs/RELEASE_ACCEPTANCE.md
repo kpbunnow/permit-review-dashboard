@@ -403,3 +403,26 @@ acceptance and the new developer kit's city GitHub/SQL/preview test remain
 pending. [NEXT_SESSION](NEXT_SESSION.md) starts the no-Git kit offline; it does
 not require a staff deployment. All My work & team checks remain deferred;
 prior blocked examples and Accela navigation are not turned into passes.
+
+## 2026-12-09 DEV1 city run, S2 acceptance, and v6.19/v6.20
+
+Maintainer, city workstation, counts only (no rows, names or permit numbers
+recorded). Staff app updated to v6.18 from the production update folder.
+
+| Item | Result | Evidence |
+|---|---|---|
+| DEV1 kit offline check | **Pass** | v6.18 kit extracted outside the installed app; `check issued`: ok, `sql_executed: false`, query hash matches the developer build |
+| DEV1 prepare from GitHub | **Pass** | City network reached GitHub; `prepare --ref main` pinned commit 60aebf8 (4 files); offline check passes on it |
+| DEV1 live Issued check | **Pass** | `check issued --live`: 5,437 rows, 2.1 MB, 56 s, contract ok, no missing/unexpected columns (v6.13 acceptance: 5,421) |
+| S2 live Site Plan mapping | **Pass** | `compare-site-plan --live --against copy`: 479 = 479 rows, 30 = 30 records, 0 only-in-one, 0 duplicates, no column mismatches, 0 task-order changes; spacing-only differences are the copy's single-space blank names (417 action-by, 373 assigned); 234 contact values differ in capitals only (live keeps Accela's capitals, maintainer decision); 1,179 contact values added (live shows applicant/responsible party for every record, by design); both queries under 4 s |
+| S2 view on v6.18 | **Accepted** | Maintainer: Site Plan Review pulls the information correctly in the installed app |
+| DEV1 preview | **Pass after fix** | 6.18 kit passed `--port` to the server (fixed in #141; `prepare` does not update the kit's own tool, so a new kit was needed). Preview then served on 8876 from the pinned commit with live sources |
+| Full-load render | **Fail on 6.18, fixed in 6.19** | With every source loaded (Assignments 244,165 rows, 62.7 MB, 78 s server time, 4.4 s parse) the page showed "Could not display the report" / "Invalid string length": the list was built as one string past the browser's limit. 6.19 (#142) inserts it in 2,000-record chunks; reproduced and fixed with synthetic data. City retest pending |
+
+v6.20 (#143, staff request): Full details opens the details window directly;
+the window lists reviews in one table. City check pending.
+
+Still open: preview checks of the Issued view on 6.19+ (saved Issued startup,
+record counts, details, metrics); 6.19/6.20 city retest; S1 second-account and
+DBA date confirmation; `--diagnose --database` `db_site_plan_live` was not rerun
+in this session (the live comparison exercised the same query).
