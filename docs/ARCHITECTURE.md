@@ -2,25 +2,31 @@
 
 ## Highest long-term priority: lifecycle-capable foundation
 
-[FOUNDATION_PLAN](FOUNDATION_PLAN.md), F1–F8, is the adopted structural direction.
-It is **planned**, not a claim that the foundation changes have shipped.
-Existing R1–R10 fixes remain immediate work. New no-plan-review issuance,
-issued-permit inspection, inspection-history and expiration views are deferred.
+**Current highest planned development priority:**
+[Direct SQL data foundation](SQL_DATA_ACCESS_PLAN.md), Q1–Q6, with a
+[build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) and
+[source intake/data dictionary](SQL_SOURCE_INTAKE_TEMPLATE.md).
+[ROADMAP](ROADMAP.md) owns status and sequencing.
 
-The target makes a permit record independent of active review tasks, attaches
-typed subjects/events and source evidence, then lets pure selectors feed
-existing views and shared record details. A future record-oriented selector
-must not need a fabricated review task. Stable IDs/full timestamps, declared
-source coverage/authority, bounded loading and persistence migrations are
-part of the contract. Synthetic lifecycle examples prove the extension point;
-they add no future screen, business rule or production query.
+F1–F8 in [FOUNDATION_PLAN](FOUNDATION_PLAN.md) is the accepted earlier baseline,
+not an unimplemented rewrite. v5.99 already has fixed SQL, source registries,
+independent loading/coverage, records/typed subject contracts, selectors,
+composable details and no-review issuance. Further issued-permit/inspection/
+expiration product views remain deferred until their own source/rule scope.
 
-Current v5.75 runtime already has fixed SQL in `report_scripts.py`, a
-`DATABASE_VIEWS` registry, independent browser sources and review-centered
-selectors/details. It uses Windows-integrated SqlClient for direct reads and
-SSRS for configured report/fallback paths. The partial implementation and
-known gaps are recorded in [ROADMAP](ROADMAP.md); future database fields,
-permissions and staff rules are not implied by current access.
+Current data access uses a loopback Python server, PowerShell SqlClient and
+Windows sign-in. Existing `/ssrs.xml`, `/historic.xml` and `/landuse.xml`
+paths are database-first in auto mode with their supported SSRS fallback;
+`/db/tasks.xml`, `/db/issuance.xml` and `/db/history.xml` are database-only.
+XML is a transport format that SQL results can generate directly. A new
+dataset does not need an SSRS report or an invented review task.
+
+Q1–Q6 will extend that path with declared parameters bound through the actual
+execution hops, metadata discovery, per-request cache/snapshot identity and
+source-specific budgets/coverage. A source may feed several views, and a
+view may combine several sources. Dataset population and permit lifetime
+must remain independent of whether active Plan Review rows exist. New tables,
+keys, date authority, access and freshness require verified source intake.
 
 ## History in one paragraph
 

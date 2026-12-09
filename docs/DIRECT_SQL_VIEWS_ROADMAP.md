@@ -1,34 +1,28 @@
 # Direct SQL views: implementation and acceptance guide
 
-**Top long-term priority:** [FOUNDATION_PLAN](FOUNDATION_PLAN.md), F1–F8,
-prepares record-centered extension before additional lifecycle views. Those
-views are deferred; contracts and synthetic proof do not enable them.
+**Current highest planned development priority:**
+[SQL_DATA_ACCESS_PLAN](SQL_DATA_ACCESS_PLAN.md), Q1–Q6. Use the
+[copyable build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) and
+[source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md). ROADMAP owns priorities
+and status; this guide supplies retained source/view requirements and historical
+phase details, not another backlog or acceptance register.
 
-Updated 2026-12-08 (America/Chicago), reviewed through v5.93 dependency, observation and payload integration.
-[ROADMAP](ROADMAP.md) owns priorities, task IDs, dependencies and status.
-[The v5.75 review](CODE_REVIEW_V5_75.md) records R1–R10. This guide defines the
-required contracts; it does not assert that every field/guarantee below is
-already implemented. The registry, assignment source, lazy loading and trials exist. R1–R10
-software evidence and remaining development are recorded in ROADMAP; this
-required-contract guide does not assign independent statuses. See the
-[December 8 follow-up](CODE_REVIEW_2026-12-08_FOLLOWUP.md) and
-[remaining foundation proof](FOUNDATION_READINESS.md#remaining-integration-proof).
-External acceptance remains pending.
+The v5.99 baseline includes SQL-first sources, independent loading, schema
+checks, bounded history and no-review issuance. Original v5.93 SA01–SA16 is
+accepted. N1's expanded source scope needs SA17/targeted SA09, and the X1
+certificate question remains separate. Future inspection/issued/expiration
+tables, access and rules are still unverified.
 
 ## Start here
 
-1. Read FOUNDATION_PLAN F1–F8, the top long-term track. Work through immediate
-   R1–R10 corrections in ways that advance those contracts; preserve verified
-   A1 and blank-active A2 regressions and reuse shipped foundations.
-2. Extend the existing B1 registry only as needed to complete its contract;
-   keep the single-file/stdlib deployment.
-3. Correct and validate the current C/D trials using the checklist below
-   before adding another audience or source.
-4. Record real acceptance separately from synthetic checks; continue useful
-   independent work while staff/DBA evidence is pending.
-
-New database-only views need no SSRS publication. Existing SSRS exports remain
-supported fallback/file inputs with their own compatibility adapters.
+1. Implement Q1–Q6 as the next shared-infrastructure task, reusing accepted
+   [F1–F8](FOUNDATION_PLAN.md) behavior. Preserve immediate regression fixes.
+2. Separate dataset contracts and parameterized access from view selection.
+   A new source is not required to match an old report's population or fields.
+3. Keep existing endpoints/fallbacks compatible; SQL-only sources need no
+   SSRS report, publication or arbitrary runtime SQL interface.
+4. Prove software with synthetic executors first; use verified source intake
+   and targeted city-PC acceptance before a later product source is enabled.
 
 ## Record-centered extension contract
 
@@ -63,12 +57,12 @@ through explicit identity/schema migrations and keep current deployment.
 
 | Source | Implemented software evidence | Acceptance / next contract |
 |---|---|---|
-| Active workflow | SQL-first auto, actual-row fallback and R8 validation | SA02/SA03/SA15; F3 versioning |
-| Historic | Named flags, blank-active and inactive-context corrections | SA05 plus ordinary SQL access |
-| Site Plan | 30-day scope, stable keyed-task observations and same-task filters | SA06/SA07 verify key semantics |
-| Tasks/Other reviews | Independent rendering, explicit lifecycle, assignment timestamps/ties | SA04/SA08 verify identities and coverage |
-| Issuance trial | Unified current-evidence verdict and explicit evaluation time | SA09 staff fee/hold/prerequisite policy |
-| History trial | Recoverable/versioned load, bounded complete-period counts, total row/byte/value rejection and maximum native-browser/server audits (#105) | SA10 definitions/real scope; SA14/SA15 city-PC and Windows memory |
+| Active workflow | SQL-first auto, actual-row fallback and R8 validation | Accepted v5.93 scope; preserve compatibility under Q1/Q2 |
+| Historic | Named flags, blank-active and inactive-context corrections | Accepted v5.93 scope; new source/schema changes need targeted checks |
+| Site Plan | 30-day scope, stable keyed-task observations and same-task filters | Accepted current scope/keys; preserve window and warnings |
+| Tasks/Other reviews | Independent rendering, explicit lifecycle, assignment timestamps/ties | Accepted v5.93; preserve parallel owner coverage |
+| Issuance / no-review | Accepted readiness rule; expanded no-review source schema 2 in v5.99 | Original rule accepted; added population N1 needs SA17/targeted SA09 |
+| History | Accepted definitions, recoverable/versioned load, bounded-period counts and row/byte/value/memory guards | Accepted v5.93 scope; Q5 adds per-new-source request/budget contracts |
 
 The existing endpoints are `/ssrs.xml`, `/historic.xml` and `/landuse.xml`.
 Keep them compatible; new database-only endpoints may use `/db/<approved-id>.xml`.

@@ -1,14 +1,32 @@
 # Development roadmap
 
-Refreshed 2026-12-08 (America/Chicago) at v5.99. This is the authoritative
-list of **open** work. Finished items are not repeated here; their one-line
+Baseline v5.99; updated for the maintainer's direct-SQL foundation priority.
+This is the authoritative list of **open** work. Finished items are not repeated here; their one-line
 record is under [Closed items](#closed-items-reference-only) and their history
 is in the [CHANGELOG](../CHANGELOG.md),
 [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md) and the dated reviews in `docs/`.
 
+## Highest priority: reusable direct SQL data foundation
+
+**Q1–Q6 is the highest planned development priority**, ahead of additional
+product views and optional display work. Build a repeatable path from newly
+discovered SQL information to registered, parameterized, bounded datasets and
+shared views, without requiring an SSRS report.
+
+- [Analysis, implementation phases and completion criteria](SQL_DATA_ACCESS_PLAN.md)
+- [Copyable build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
+- [Source intake and data dictionary template](SQL_SOURCE_INTAKE_TEMPLATE.md)
+
+This is a new initiative extending the accepted F1–F8 baseline. It does not
+reopen original acceptance or claim future source access. The present change
+is documentation only; the foundation code is the next build task. Keep urgent
+verified correctness/security fixes immediate, and allow N1 acceptance/X1 DBA
+work to proceed in parallel. Production inspection/expiration views remain
+future work with their own source/rule scope.
+
 ## Where the project stands
 
-The planned development is complete and accepted:
+The earlier review/foundation release is complete and accepted for its scope:
 
 - **Staff acceptance passed.** User testing of 5.93 against SA01–SA16 was
   accepted on 2026-12-08 ([record](RELEASE_ACCEPTANCE.md#v593-staff-acceptance-a6-sa01sa16-accepted)).
@@ -19,11 +37,11 @@ The planned development is complete and accepted:
   observations, per-view selectors and bounded history are all proven
   ([record](FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08)).
 
-Development has moved to the next level: the first deferred lifecycle view,
-**no-review issuance (N1)**, was requested by the maintainer and shipped as a
-trial in 5.95. It needs its own staff check (SA17). Also open: one security
-item waiting on the DBA, one wording item waiting on the maintainer, and
-ongoing maintenance. Other lifecycle views start only when requested.
+The no-review issuance trial (N1), introduced in 5.95 and expanded in 5.99,
+needs its focused SA17 check. Q1–Q6 now prepares the reusable SQL authoring and
+data-access process for the next lifecycle datasets. X1, X2 and maintenance
+retain their existing owners; future product views start with a separate
+request and verified source intake.
 
 **Success** stays as before. Staff can quickly see their next action, the
 real owner and status of parallel work, how old and how complete the evidence
@@ -43,7 +61,8 @@ rather than copy loading, filtering, eligibility or detail logic.
 3. **Deferred views stay deferred until requested.** No production queries,
    screens, policy calculations or empty tabs for: issued permits needing
    inspections, inspection results/history, or expiration/renewal monitoring.
-   (No-review issuance was requested and is N1.)
+   (No-review issuance was requested and is N1; Q1–Q6 uses synthetic future
+   shapes and development tooling without enabling those product views.)
 4. **Scope limits stay.** Keep the 30-day Site Plan record-open-date window and
    no new formal Site Plan deadlines. Personal notes stay on each computer;
    shared messaging is on hold. The dashboard remains read-only.
@@ -53,10 +72,17 @@ rather than copy loading, filtering, eligibility or detail logic.
 
 ## Authoritative status register
 
-Open items only.
+Open items only. This register owns each stable ID's current status; the
+linked plans contain instructions and criteria, not separate status registers.
 
 | ID | Item | Priority / status | Remaining work | Waiting on |
 |---|---|---|---|---|
+| Q1 | Source/query contracts and registration | Highest / planned | Inventory and extend existing registries, schema/grain/identity/scope/parameter/limit contracts and drift invariants; [Q1 criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Developer; no new live data required |
+| Q2 | Typed, bound parameter execution | Highest / planned | Validate registered request values and bind explicit types through Python/PowerShell and the actual remote execution hop; [Q2 criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; request identity coordinated with Q5 |
+| Q3 | Developer discovery and query validation | Highest / planned | Fixed metadata-query tooling, dictionary/intake and bounded validation with fixtures; no staff SQL editor; [Q3 criteria](SQL_DATA_ACCESS_PLAN.md#q3--developer-discovery-and-query-validation) | Q1/Q2; real discovery remains a later authorized city-PC action |
+| Q4 | New records/subjects and shared-view adapters | Highest / planned | Prove zero-review issued records and distinct inspection-shaped subjects through normal shared selectors/details; [Q4 criteria](SQL_DATA_ACCESS_PLAN.md#q4--normalize-new-recordssubjects-for-shared-views) | Q1/Q2; synthetic contracts now, verified intake for real adapters later |
+| Q5 | Scoped requests, caching, coverage and budgets | Highest / planned | Isolate parameter scopes/records/pages, bound caches and responses, retain honest search/count/print and freshness; [Q5 criteria](SQL_DATA_ACCESS_PLAN.md#q5--scoped-caching-coverage-and-bounded-access) | Q1/Q2; Q4 for integrated browser proof |
+| Q6 | End-to-end proof and contributor handoff | Highest / planned | Synthetic HTTP-to-view proof, Windows binding tests, compatibility/budget evidence and repeatable developer recipe; [Q6 criteria](SQL_DATA_ACCESS_PLAN.md#q6--end-to-end-proof-and-contributor-handoff) | Q1–Q5 software; future source acceptance stays separate |
 | N1 | No-review issuance view | P1 / trial (5.99 expanded scope) | Active Permit Issuance with no Plan/Zoning tasks OR every reported review Not Required; source reason/schema 2, shared SQL/diagnostic population and regression evidence in [recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md). Run SA17 and targeted SA09 for the added types; original SA01–SA16 acceptance stands | Staff, DBA (SA17) |
 | X1 | SQL transport encryption | P1 / blocked | The DBA confirms the SQL server presents a trusted certificate. Then add `Encrypt=True` to the connection string, test it on a city PC (every source still loads, `--diagnose --database` passes), and record it | DBA/IT (SA15 did not confirm the certificate) |
 | X2 | Two disabled email templates | P2 / blocked | Enable them once their wording is approved; check the Outlook draft on a city PC | Maintainer wording |
@@ -66,7 +92,29 @@ Open items only.
 
 ## Plan from here
 
-### Now — the no-review issuance trial (N1)
+### First — implement Q1–Q6 before further product views
+
+1. **Q1:** inventory current registrations and define the complete source/query
+   contract plus intake. Preserve existing IDs and accepted source behavior.
+2. **Q2:** implement typed request validation and actual bound execution,
+   including linked-server semantics; define canonical logical request identity.
+3. **Q3:** provide developer-only metadata discovery/query validation with
+   fixtures and a clear authorized local procedure for real facts.
+4. **Q4/Q5:** integrate adapters/shared views with scoped request caches,
+   independent late/error/last-good behavior, coverage and bounded access.
+5. **Q6:** prove the normal backend-to-browser path with test-only issued and
+   inspection-shaped families; publish recipe, compatibility and test evidence.
+
+**Software gate:** all phase criteria and AGENTS checks pass; a developer can
+register the next dataset without duplicating generic loading/view code.
+Synthetic capability, real schema/access/freshness, staff rules and product
+enablement stay separate. No actual inspection table names are guessed.
+
+Use the [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). No further
+maintainer decision is needed for this plan or independent synthetic software
+work. Future real sources need [source intake](SQL_SOURCE_INTAKE_TEMPLATE.md).
+
+### Parallel — the no-review issuance trial (N1)
 
 - Distribute the checked 5.99 build and run [SA17](STAFF_ACCEPTANCE_V5_75.md#sa17--no-review-issuance-trial-595)
   plus targeted SA09 fee/hold/prerequisite comparisons for the added population.
@@ -97,7 +145,7 @@ Open items only.
   permit examples pass SA17, the added rules pass targeted SA09, and the
   maintainer promotes the view. Synthetic tests do not close this gate.
 
-### Now — keep the accepted release healthy
+### Always — keep the accepted release healthy
 
 - 5.94 (trial labels removed from 5.93's tested behavior) is the accepted baseline.
 - Recent PR fixes: [#112](https://github.com/kpbunnow/permit-review-dashboard/pull/112)
@@ -113,11 +161,13 @@ Open items only.
 
 ### Later — only on explicit request
 
-None of these is scheduled. Each starts with discovery, not code:
+Q1–Q6 prepares these extension paths; it does not schedule or enable the
+product views. Each later feature starts with verified source discovery:
 
 - **Further lifecycle views** (issued permits needing inspections,
   inspection history, expiration/renewal); N1 is the worked example:
-  1. Agree the daily need, source tables, keys and rules with staff and the
+  1. Complete Q1–Q6 software proof, then use the source intake to agree the
+     daily need, source tables, keys and rules with staff and the
      DBA, using the open questions in FOUNDATION_READINESS.
   2. Build the view as a `kind: "record"` track and selector, following the
      [readiness recipe](FOUNDATION_READINESS.md) and the
@@ -139,6 +189,8 @@ None of these is scheduled. Each starts with discovery, not code:
 
 | Owner | Input needed | Unblocks |
 |---|---|---|
+| Developer | Q1–Q6 implementation, synthetic fixtures, contributor recipe and evidence | Highest-priority software gate |
+| Maintainer / staff / DBA | Future source intake: tables/keys, date/status meaning, scope, update guarantees, volumes and access | Later real dataset/view; does not block independent Q software |
 | DBA / IT | Whether the SQL server certificate can be trusted for encrypted connections | X1 |
 | Staff / DBA | SA17 for the no-review issuance trial | N1 |
 | Maintainer | Promote N1 after SA17; wording for the two disabled email templates; any request for a deferred view or audience; update-share publishing permissions; branch protection and merged-branch cleanup | X2, Later items |

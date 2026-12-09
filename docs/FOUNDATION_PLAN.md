@@ -10,6 +10,16 @@ tested contracts and remaining integration. The target below remains binding;
 helper tests alone do not complete every item. No deferred feature or new
 source access is certified.
 
+## Current priority and scope of this baseline
+
+F1–F8 is the accepted earlier foundation baseline. The maintainer's new highest
+planned development priority is [Q1–Q6: the direct SQL data-access foundation](SQL_DATA_ACCESS_PLAN.md).
+Its [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) covers source
+authoring, typed binding, metadata discovery, request-scoped caching and normal-
+path synthetic proof for datasets independent of the former reports. These
+are new contracts, not a second claim that the accepted baseline is unfinished.
+ROADMAP owns current status; this document retains F1–F8 targets/compatibility.
+
 ## Objective and scope
 
 Make the dashboard easy to extend across a permit's lifecycle while preserving
@@ -18,20 +28,21 @@ must be representable independently of those tasks. Future queues should be
 projections of verified record data, not additional copies of query, merge,
 filter and detail logic.
 
-This is the **highest long-term development priority**, ahead of additional
-feature scope. Existing [R1–R10 corrections](ROADMAP.md) remain immediate work
+This remains the structural baseline for future lifecycle work. Q1–Q6 is the
+current highest planned development priority, ahead of additional feature
+scope. Newly verified [R1–R10 regressions](ROADMAP.md) remain immediate work
 and provide part of this foundation. Link shared implementation evidence to
 both items rather than doing the same refactor twice.
 
-The maintainer is **not requesting these future views now**:
-- permits not requiring plan review that may be ready for issuance;
+No-review issuance is now implemented in v5.99 with its separate SA17 gate.
+The maintainer is **not requesting these additional production views now**:
 - issued permits needing inspections or reinspection;
 - prior inspection results/history;
 - permits approaching expiration or needing extension/renewal attention.
 
-Use those examples as test shapes and design constraints only. Stabilize the
-already shipped issuance/Other reviews/history trials, but do not add new
-screens, production queries, disabled menu placeholders or business rules for
+Use those examples as test shapes and design constraints only. Preserve the
+accepted issuance/Other reviews/history features and current no-review trial,
+but do not add new screens, production queries, disabled menu placeholders or business rules for
 the deferred views. This plan also does not introduce shared tracking, messaging,
 Accela writes, a new backend service or a framework rewrite.
 
@@ -316,11 +327,13 @@ retain whole-key provenance, eligibility accepts explicit context, view profiles
 have per-view membership and history has explicit bounds. Implemented software
 proof now includes F3 required dependency loading/coverage, F5 observation
 contract migrations/provenance and F7 maximum row/byte/memory audits (#103–#105).
-Remaining work is acceptance and verified identity/source semantics: F1
-key-first/cross-agency work requires a verified source contract. A future
+The current-key baseline is accepted. New key-first/cross-agency work still
+requires a verified source contract; Q1–Q6 adds the reusable authoring and
+parameterized-access process without inventing those mappings. A future
 adapter must prove its own dependencies, migration and budget; tested profiles
 do not enable future product views.
-Staff/DBA acceptance remains A6/SA01–SA16; future sources remain unknown.
+SA01–SA16 acceptance of v5.93 remains recorded. N1/SA17 and X1 retain their
+separate gates; future sources require their own intake and acceptance.
 
 Do not introduce an ORM, generic plugin platform or a new database merely to
 satisfy this plan. Evolve the working source/selector design in small steps,

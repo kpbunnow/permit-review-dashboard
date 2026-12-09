@@ -245,9 +245,12 @@ connection string.
 
 ## Adding a view
 
-**Highest long-term priority:** follow `docs/FOUNDATION_PLAN.md` (F1–F8)
-and the priority/status in `docs/ROADMAP.md`. Current R1–R10 defects remain
-immediate corrections. No-review issuance shipped as a trial in 5.95 (the `noreview` view and
+**Highest planned development priority:** roadmap Q1–Q6 in
+`docs/SQL_DATA_ACCESS_PLAN.md`, with the handoff in
+`docs/prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md`. Extend the accepted F1–F8
+baseline in `docs/FOUNDATION_PLAN.md`; do not reopen it as an unbuilt rewrite.
+`docs/ROADMAP.md` owns current status. Urgent verified R regressions and
+security issues remain immediate corrections. No-review issuance shipped as a trial in 5.95 (the `noreview` view and
 selector on the Issuance track: the worked example of a lifecycle view).
 Since 5.99 its fixed SQL includes both no Plan/Zoning tasks and all such tasks
 Not Required, with distinct evidence and active Permit Issuance required. The
