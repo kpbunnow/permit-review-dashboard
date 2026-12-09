@@ -176,13 +176,38 @@ selector `issued`, Full details section `issued`). Cards: issued in the last
   batch, ending the string early. Removed in 6.13; a test now requires every
   quote inside a remote batch to be doubled.
 
-### Remaining source acceptance (city PC, one step at a time)
+### Item 6: accepted (2026-12-09, maintainer)
 
-1. Done on 6.11 (above).
-2. `python tools/sql_discovery.py validate issued --live`: ok, rows equal the
-   probe count (same day), bytes and time within the bound.
-3. The dashboard's Issued permits view loads; its count matches item 2.
-4. At least ten varied permits compared with Accela: recent, near the 90-day
-   edge, zoning, a permit with a balance, one with no review tasks; and
-   excluded cases (closed, void, older than 90 days, another record type).
-5. A second intended staff account repeats items 2–3.
+The maintainer recorded item 6 as accepted on 6.13. Evidence, city PC, the
+maintainer's own Windows account:
+
+| Step | Result |
+|---|---|
+| 1. `--diagnose --database` (6.11) | `db_issued_live` 5,419; `db_history_live` 35,488 |
+| 2. `validate issued --live` (6.13) | ok: 5,421 rows, 2,100,641 bytes, 10,034 ms, no missing or extra columns |
+| 3. Dashboard view (6.13) | 5,421 of 5,421 shown; cards 472 + 1,111 + 3,838 = 5,421; Full details shows issued date, status, type and balance |
+| 4. Accela comparison | Maintainer: ok (listed and excluded cases matched) |
+| 5. Second staff account | **Not run.** The maintainer accepted without it; intended-role access for other staff remains unconfirmed (SA15 still lists it). Run it before promoting the view beyond trial. |
+
+Also accepted along the way: `validate history --live` on 6.12, ok over the
+full 180 days (35,885 rows, 6,268,471 bytes, 38,220 ms).
+
+Source facts established: the issued date is the latest status date of the
+Permit Issuance task completed as "Issued" (`BPERMIT_DETAIL.FIRST_ISSUED_DATE`
+is not written since 2010; tell the DBA, whose answer named it). Still to
+confirm with the DBA: that this task date is the authoritative issued date.
+
+### Open after acceptance (not blocking)
+
+Seen on 6.13 in the Issued permits view; for one cleanup release:
+1. The count note says a permit can appear in multiple statuses; in this view
+   each permit appears once.
+2. The in-card "All reviews" table shows Assigned to "Not Yet Assigned" for an
+   issued permit; the column means nothing for a record view.
+3. Metrics treats the view as a review queue (0 needs review, 5,421 "review
+   done", "what is still holding these").
+4. Assignments (the 244,000-row task list) loads in this view and showed
+   Unavailable once, which also marks Other reviews with a warning (held
+   item: slow Assignments load; maintainer decides before changing it).
+5. `DATABASE_VIEWS["issued"]["acceptance"]` still says "source acceptance
+   pending"; update it with the next release.
