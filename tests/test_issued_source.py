@@ -59,6 +59,56 @@ class IssuedQueryTextTests(unittest.TestCase):
         self.assertIn("db_issued_live", dict(rs.DB_PROBES))
 
 
+def clause_order_problems(sql):
+    """JOIN / APPLY after WHERE (or GROUP BY / ORDER BY / HAVING) in the same
+    SELECT: the 6.10/6.11 issued query's syntax error, which the count probe
+    could not show. A remote batch (N'...') is unquoted first; strings and
+    comments are removed; each parenthesis level and each SELECT or ; starts
+    its own clause order."""
+    match = re.search(r"N'(.*)\n';", sql, flags=re.S)
+    text = match.group(1).replace("''", "'") if match else sql.replace("''", "'")
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"--[^\n]*", " ", text)
+    text = re.sub(r"'[^']*'", " ", text)
+    problems, closed = [], [False]
+    for token in re.findall(r"\(|\)|;|[A-Za-z_]+", text):
+        upper = token.upper()
+        if token == "(":
+            closed.append(False)
+        elif token == ")":
+            if len(closed) > 1:
+                closed.pop()
+        elif upper == "SELECT" or token == ";":
+            closed[-1] = False
+        elif upper in ("WHERE", "GROUP", "ORDER", "HAVING"):
+            closed[-1] = True
+        elif upper in ("JOIN", "APPLY") and closed[-1]:
+            problems.append(upper)
+    return problems
+
+
+class FixedQueryClauseOrderTests(unittest.TestCase):
+    def test_no_join_after_where_in_any_fixed_query(self):
+        names = [n for n in dir(rs) if n.endswith("_SQL") and isinstance(getattr(rs, n), str)]
+        self.assertIn("ISSUED_SQL", names)
+        for name in names:
+            self.assertEqual(clause_order_problems(getattr(rs, name)), [], name)
+        for name, sql in rs.DB_PROBES:
+            self.assertEqual(clause_order_problems(sql), [], name)
+
+    def test_the_checker_sees_the_6_10_mistake(self):
+        bad = "SELECT a FROM t AS A WHERE A.x = 1 LEFT JOIN u ON u.id = A.id ORDER BY a"
+        self.assertEqual(clause_order_problems(bad), ["JOIN"])
+        # The 6.11 shape itself: candidates pasted straight into the SELECT.
+        shipped = ("DECLARE @q nvarchar(max) = N'\nSELECT A.B1_ALT_ID AS RecordID\n"
+                   + rs.ISSUED_CANDIDATE_FROM_SQL + "\nLEFT JOIN dbo.BWORKDES AS BW ON BW.x = A.x\n"
+                   "OUTER APPLY (SELECT TOP 1 y FROM v WHERE v.id = A.id ORDER BY y) AS ad\n"
+                   "ORDER BY A.B1_ALT_ID;\n';\nEXEC (@q) AT ERDBPROD;")
+        self.assertEqual(clause_order_problems(shipped), ["JOIN", "APPLY"])
+        good = "SELECT a FROM (SELECT x FROM t WHERE x = 1) AS A LEFT JOIN u ON u.id = A.id OUTER APPLY (SELECT TOP 1 y FROM v WHERE v.id = A.id ORDER BY y) AS w ORDER BY a"
+        self.assertEqual(clause_order_problems(good), [])
+
+
 class IssuedPopulationTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")

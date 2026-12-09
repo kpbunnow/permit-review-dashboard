@@ -287,7 +287,7 @@ test('F7: a bounded payload narrows the period to the days it holds completely',
   assert.equal(m.decisions, 1);              // only Sam's 03-12 decision is inside the complete days
   assert.deepEqual(Object.keys(m.byPerson), ['Sam']);
   const html = D.historyHtml(m);
-  assert.match(html, /More review history exists than the dashboard loads at once \(15000 tasks/);
+  assert.match(html, /More review history exists than the dashboard loads at once \(40000 tasks/);
   assert.match(html, /The figures start on 03\/11\/2026/);
 });
 
@@ -301,7 +301,7 @@ test('F7: a bound reached only before the window leaves the period whole', () =>
   assert.match(D.historyHtml(m), /The figures cover the whole period/);
 });
 
-test('F7 stress: the full bound (15000 tasks) parses and measures within budget', () => {
+test('F7 stress: near the 100000-row budget (15000 tasks x 6 statuses) parses and measures within budget', () => {
   // Synthetic stress fixture at the query's cap: 15000 instances, 7500 per
   // track, 6 statuses each (90000 rows), every 50th truncated, Bounded set.
   const D = domain();

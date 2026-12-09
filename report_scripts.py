@@ -685,7 +685,7 @@ EXEC (@q) AT ERDBPROD;
 # with the DBA). The page turns these into the agreed measures (decisions,
 # time to first decision, applicant waiting, re-review, reopened reviews) with
 # the city business-day calendar.
-# Bounds (5.87, roadmap F7): at most 15000 task instances, the most recently
+# Bounds (5.87, roadmap F7; 40000 since 6.12): at most 40000 task instances, the most recently
 # active first (latest status date, then their keys, so the cut is the same
 # every time), and at most 100 statuses per instance, the earliest by Seq.
 # The query never cuts silently. One extra instance is selected only to learn
@@ -695,8 +695,10 @@ EXEC (@q) AT ERDBPROD;
 # the figures and counts them; when Bounded it narrows the period to the days
 # it holds completely (historyScope in 91-history.js). The page's
 # CONFIG.HISTORY.MAX_TASKS / MAX_STATUSES must equal these numbers (a test
-# checks). Worst case 1.5 million rows; a real 180 days is expected to be far
-# below either cap. The numbers are to be confirmed with the DBA (A6).
+# checks). The final TOP (100001) still bounds the answer at 100,000 rows.
+# A real 180 days on December 9 (item 6): 33,445 task instances, 35,490
+# statuses (about 1.06 each), so 15000 kept only the latest two to three
+# months; 40000 covers the period with headroom (maintainer decision).
 # 6.11: the status date is GPROCESS_HISTORY.SD_APP_DD (as INK in the active
 # workflow query reads it). Until 6.10 this read H.G6_STAT_DD, a GPROCESS
 # column the live history table does not have ("Invalid column name", found
@@ -709,7 +711,7 @@ HISTORY_SQL = r"""
 DECLARE @q nvarchar(max) = N'
 SET NOCOUNT ON;
 
-SELECT TOP (15001) H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+SELECT TOP (40001) H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
        H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES,
        ROW_NUMBER() OVER (ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
            H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES) AS Rk
@@ -730,7 +732,7 @@ ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
 
 CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, RELATION_SEQ_ID, SD_STP_NUM);
 
-DECLARE @bounded varchar(1) = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE Rk > 15000) THEN ''Y'' END;
+DECLARE @bounded varchar(1) = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE Rk > 40000) THEN ''Y'' END;
 
 SELECT TOP (100001) s.RecordID, s.ProcessId, s.StepId, s.Task, s.Status, s.StatusDate,
        CONVERT(varchar(20), s.SeqN) AS Seq, s.ActionBy,
@@ -757,7 +759,7 @@ JOIN dbo.B1PERMIT AS A
 WHERE H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
   AND H.SD_APP_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
 ) AS s
-WHERE s.Rk <= 15000 AND s.SeqN <= 100
+WHERE s.Rk <= 40000 AND s.SeqN <= 100
 ORDER BY s.RecordID, s.RelSeq, s.StepNum, s.SeqN;
 
 DROP TABLE #hp;
@@ -1064,15 +1066,23 @@ ISSUED_SQL = r"""
 DECLARE @q nvarchar(max) = N'
 SET NOCOUNT ON;
 
+-- 6.12: the candidates are a derived table (aliased A, so the joins below
+-- read as before). 6.10/6.11 pasted the candidate FROM ... WHERE directly
+-- here, which put LEFT JOIN / OUTER APPLY after WHERE: a syntax error on the
+-- city PC ("Incorrect syntax near the keyword 'LEFT'"), so the full query
+-- never ran although its count probe did.
 SELECT A.B1_ALT_ID AS RecordID,
-       iss.IssuedDate AS IssuedDate,
+       A.IssuedDate AS IssuedDate,
        A.B1_APPL_STATUS AS Status, A.B1_APPL_STATUS_DATE AS StatusDate,
        A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
        A.B1_PER_SUB_TYPE AS RecordSubType, A.B1_PER_CATEGORY AS RecordCategory,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
-       CONVERT(varchar(30), PD.BALANCE) AS Balance,
+       CONVERT(varchar(30), A.BALANCE) AS Balance,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
-/* ISSUED_CANDIDATES */
+FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
+             A.B1_APPL_STATUS, A.B1_APPL_STATUS_DATE, A.B1_PER_GROUP, A.B1_PER_TYPE,
+             A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY, PD.BALANCE, iss.IssuedDate
+/* ISSUED_CANDIDATES */) AS A
 LEFT JOIN dbo.BWORKDES AS BW
   ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
  AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
@@ -1092,7 +1102,7 @@ OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
       AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
     ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
 ) AS ad
-ORDER BY iss.IssuedDate DESC, A.B1_ALT_ID;
+ORDER BY A.IssuedDate DESC, A.B1_ALT_ID;
 ';
 EXEC (@q) AT ERDBPROD;
 """.replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL)

@@ -6,7 +6,7 @@
       "bound": [],
       "bounds": {
         "statuses_per_task": 100,
-        "tasks": 15000
+        "tasks": 40000
       },
       "columns": [],
       "deprecated": null,

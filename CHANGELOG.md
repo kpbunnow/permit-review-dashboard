@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.12
+
+- **Issued permits (trial) loads.** The full query had a syntax error (its joins came after the filter), so the view could not load on 6.10 or 6.11 even though `--diagnose` counted the right permits. Fixed. A new test checks every fixed query for this mistake.
+- **Review history covers the full 180 days.** It kept at most 15,000 review tasks, but the live data holds about 33,500 in 180 days, so Metrics only covered the latest two to three months (and said so). The limit is now 40,000; the 100,000-row and 32 MB safety limits are unchanged. Expect the history to take longer to load (about 21 seconds before; check the new time).
+
 ## 6.11
 
 - **Issued permits (trial) now lists permits.** 6.10 read Accela's first-issued date, which the city PC check showed has not been written since 2010, so the view was empty. The issued date is now the date the Permit Issuance task was completed as "Issued" (about 5,400 permits in the last 90 days on December 9). Same population otherwise: Building and Zoning, not void, not closed.
