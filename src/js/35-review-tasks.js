@@ -151,7 +151,7 @@ function renderReviewBlocks(p){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
           reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : (def.kind === "record" && def.reviewerLabel) || "Assigned to",
           emptyReviewer: def.emptyReviewer,
-          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
+          status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
     }
@@ -165,7 +165,7 @@ function renderReviewBlocks(p){
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
-        reviewer: asg.name, status: raw, dateText: date ? fmtDate(date) : "",
+        reviewer: asg.name, status: raw, date: date, dateText: date ? fmtDate(date) : "",
         comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
         reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",

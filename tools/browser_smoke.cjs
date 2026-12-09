@@ -714,7 +714,10 @@ async function scenario(name, run) {
       await p.route('**/db/tasks.xml',r=>r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}));
       await p.reload();await count(p,4);
       const row=p.locator('.rec[data-record-id="TEST-2026-0002"]');
-      assert.match(await row.innerText(),/Last action by\s*Pat Reviewer/);assert.doesNotMatch(await row.innerText(),/Assigned to:/);
+      // 6.15: the line shows the name only; "Last action by" is the hover text and the label read aloud.
+      assert.match(await row.innerText(),/Last action by:\s*Pat Reviewer/);assert.doesNotMatch(await row.innerText(),/Assigned to:/);
+      assert.match(await row.locator('.track.on-line .trk-who').getAttribute('title'),/^Last action by: Pat Reviewer/);
+      assert.equal(await row.locator('.track.on-line .trk-who .visually-hidden').evaluate(e=>e.getBoundingClientRect().width<=1),true);
       await row.getByText('Full details').click();
       assert.match(await row.locator('.rec-details').innerText(),/Not reported\s*\(last action by Pat Reviewer\)/);
       await row.getByText('Open in window').click();
@@ -1557,16 +1560,29 @@ async function scenario(name, run) {
 
     await scenario("rows: urgency in words, clock explained, density remembered", async p => {
       await p.goto(origin); await count(p, 4);
+      // 6.15: the line shows the count only, coloured; the words are in the
+      // label read aloud and the hover text.
       const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
-      assert.ok(chips.some(t => /Overdue \u00b7 \d+ business days/.test(t)), chips.join("|"));
-      assert.ok(chips.some(t => /No start date/.test(t)), chips.join("|"));      // TEST-2026-0004 has no date
+      assert.ok(chips.every(t => /^(\d+ days?|\u2014)$/.test(t)), chips.join("|"));
+      const labels = await p.locator('.rec:not(.hidden) .age').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
+      assert.ok(labels.some(t => /^Overdue \u00b7 \d+ business days/.test(t)), labels.join("|"));
+      assert.ok(labels.some(t => /^No start date/.test(t)), labels.join("|"));      // TEST-2026-0004 has no date
+      assert.ok(await p.locator('.rec:not(.hidden) .age.age-alert').count() > 0);
       const aria = await p.locator('.rec:not(.hidden) .age').first().getAttribute('aria-label');
       assert.match(aria, /Counted from (intake|the review's status date)/);
       assert.match(aria, /Limit for .*overdue at \d+/);
+      // The date only; which date it is, in its hover text (6.15).
       const dates = await p.locator('.rec:not(.hidden) .rec-date').allInnerTexts();
-      assert.ok(dates.every(d => d === "" || /^Since (intake|status) /.test(d)), dates.join("|"));
+      assert.ok(dates.every(d => d === "" || /^\d\d\/\d\d\/\d{4}$/.test(d)), dates.join("|"));
+      const dateTitles = await p.locator('.rec:not(.hidden) .rec-date').evaluateAll(els => els.filter(e => e.textContent).map(e => e.title));
+      assert.ok(dateTitles.every(d => /^Since (intake|status) \d/.test(d)), dateTitles.join("|"));
       // Permit number, address and description share the first line (5.47),
-      // the description after the address.
+      // the description after the address; with the staff, buttons, status,
+      // date and days on that same line where the list is wide enough (6.15).
+      await p.setViewportSize({width:1600,height:900});
+      const lineY = await p.locator('.rec:not(.hidden)').first().evaluate(r => ['.pid','.addr','.rec-desc','.cbtn','.details-btn','.age']
+        .map(s => { const b = r.querySelector(s).getBoundingClientRect(); return Math.round(b.top + b.height / 2); }));
+      assert.ok(Math.max(...lineY) - Math.min(...lineY) <= 6, "one line: " + lineY.join(","));
       const top = await p.locator('.rec:not(.hidden)').first().locator('.pid').boundingBox();
       const addr = await p.locator('.rec:not(.hidden)').first().locator('.addr').boundingBox();
       const desc = await p.locator('.rec:not(.hidden)').first().locator('.rec-desc').boundingBox();
@@ -1971,13 +1987,16 @@ async function scenario(name, run) {
       const cuText = await cu.innerText();
       assert.match(cuText, /101 EXAMPLE ST/);
       assert.match(cuText, /LM Agency Verification \u203a Fire Department/);
-      assert.match(cuText, /Lee Planner \u00b7 Planning/);   // 5.97: person and department, no label
+      // 6.15: the person's name only on the line; the department is in its hover text.
+      assert.match(cuText, /Lee Planner/); assert.doesNotMatch(cuText, /Lee Planner \u00b7 Planning/);
+      assert.match(await cu.locator('.track.on-line .trk-who').getAttribute('title'), /Lee Planner \(Planning\)/);
       assert.match(cuText, /Additional Info Required/);
       assert.equal(await cu.locator('.lead-tag').count(), 1);
-      assert.match(await cu.locator('.rec-date').innerText(), /Since status 11\/04\/2026/);
-      assert.match(await p.locator('.rec[data-record-id="LNDMAP-2026-90002"] .rec-date').innerText(), /Since opened 11\/16\/2026/);
+      assert.equal(await cu.locator('.rec-date').innerText(), '11/04/2026');
+      assert.equal(await cu.locator('.rec-date').getAttribute('title'), 'Since status 11/04/2026');
+      assert.equal(await p.locator('.rec[data-record-id="LNDMAP-2026-90002"] .rec-date').getAttribute('title'), 'Since opened 11/16/2026');
       // No time limits yet: ages are shown, never flagged.
-      assert.equal(await p.locator('.rec:not(.hidden) .rec-top.age-warn, .rec:not(.hidden) .rec-top.age-alert').count(), 0);
+      assert.equal(await p.locator('.rec.age-warn:not(.hidden), .rec.age-alert:not(.hidden)').count(), 0);
       const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
       assert.ok(chips.every(t => !/Overdue|Due soon/.test(t)), chips.join("|"));
       assert.match(await p.locator('.rec:not(.hidden) .age').first().getAttribute('title'), /No time limit is set for Site Plan tasks yet/);
@@ -2272,7 +2291,9 @@ async function scenario(name, run) {
       await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p,1);
       await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),0);
       await p.locator('.f-rev[value="Avery Example"]').locator('..').click(); await count(p,1);
-      assert.match(await p.locator('.track:visible').innerText(),/Avery Example.*from approval/s);
+      // 6.15: the name only on the line; "from approval" is its label read aloud and hover text.
+      assert.match(await p.locator('.track:visible').innerText(),/Assigned from approval:\s*Avery Example/);
+      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Assigned from approval: Avery Example/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
       assert.match(await p.locator('#drawerBody').innerText(),/Assigned from approval.*Avery Example/s);
     });

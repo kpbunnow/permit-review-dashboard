@@ -1209,6 +1209,7 @@
     .cbtn, .drawer-btn, .details-btn, .age, .balance, .fb-link, .seg-opt span { display:inline-flex; align-items:center; }
     .seg-opt span { justify-content:center; }
     .pid, .addr { padding-block:6px; }
+    .addr { min-height:36px; }
     .rec-left { row-gap:0; }
     summary { padding:9px 0; }
     .card { min-height:40px; }
@@ -1354,6 +1355,159 @@
   #list.large-report > .rec:has(.cbtn[aria-expanded="true"]) { content-visibility:visible; }
   #list > .rec:has(.cbtn[aria-expanded="true"]) { position:relative; z-index:6; }
 }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     ONE LINE PER RECORD (6.15, staff-approved mockup)
+     Record, address, description, staff, Contact, Full details, status,
+     date, days, on one grid shared by every row (and the column header),
+     so the columns line up down the list. The row's containers stay in
+     the page (filters, search and tests read them) but step aside
+     (display:contents) so their pieces sit on the record's grid. The task
+     on the line is the one layoutTracks marks .on-line; further tasks are
+     short lines underneath, on the same columns (subgrid). Comments sit
+     on a quiet line below, starting under the description. One text size
+     across the line; bold only for the record number and address.
+     ═══════════════════════════════════════════════════════════════════ */
+  .list-wrap { container-type:inline-size; }
+  .list-wrap { --row-cols: 11.4em 12.2em minmax(9em,1fr) 9.2em 7.6em 6.8em 12.4em 6.4em 5.6em; }
+  .list-head, .rec {
+    display:grid; grid-template-columns:var(--row-cols); column-gap:14px;
+    font-size:var(--fs-row);
+  }
+  .list-head {
+    padding:0 calc(var(--row-pad-x) + 1px) 6px; color:var(--muted); font-weight:600;
+  }
+  .list-head > span { font-size:.8em; }
+  .list-head .lh-r { text-align:right; }
+  .rec { row-gap:6px; align-items:center; padding:var(--row-pad-y) var(--row-pad-x); }
+  .rec > .rec-top, .rec-top > .rec-left, .rec-top > .rec-right,
+  .rec > .rec-body, .rec-body > .tracks,
+  .track.on-line, .track > .trk-r { display:contents; }
+
+  .rec .pid-wrap { grid-area:1 / 1; min-width:0; }
+  .rec .pid { font-size:inherit; font-weight:600; }
+  .rec .addr { grid-area:1 / 2; font-size:inherit; font-weight:600; justify-self:start; }
+  .rec-dcell { grid-area:1 / 3; min-width:0; }
+  .rec .rec-desc {
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    color:var(--body); font-size:inherit; min-width:0;
+  }
+  .rec .rec-desc:empty { display:none; }
+  .rec-tags { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:3px; }
+  .track.on-line .trk-who { grid-area:1 / 4; }
+  .rec .cbubble { grid-area:1 / 5; justify-self:start; }
+  .rec .details-btn { grid-area:1 / 6; justify-self:start; }
+  .track.on-line .trk-st { grid-area:1 / 7; justify-self:start; min-width:0; }
+  .rec.no-line .rec-iss { grid-area:1 / 7; }
+  .rec:not(.no-line) .rec-iss { grid-area:2 / 7; }
+  .rec .rec-date { grid-area:1 / 8; }
+  .rec .age { grid-area:1 / 9; justify-self:end; }
+  .track.on-line .trk-h { grid-area:2 / 3; font-weight:500; color:var(--muted); font-size:.93em; }
+  .track.on-line .trk-date, .track.on-line .trk-days { display:none; }
+  .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:3 / -1; margin:0; }
+  .rec > .rec-details {
+    grid-column:1 / -1;
+    margin:4px calc(-1 * var(--row-pad-x)) calc(-1 * var(--row-pad-y));
+  }
+
+  /* Further tasks: a short line on the same columns. */
+  .rec .track:not(.on-line) {
+    grid-column:1 / -1; display:grid; grid-template-columns:subgrid; align-items:center; row-gap:4px;
+    border:0; border-top:1px dashed var(--line); border-radius:0; background:none;
+    padding:6px 0 0; margin:0;
+  }
+  .rec .track:not(.on-line) .trk-h { grid-column:3; font-weight:400; color:var(--muted); font-size:inherit; }
+  .rec .track:not(.on-line) .trk-who { grid-column:4; }
+  .rec .track:not(.on-line) .trk-st { grid-column:7; justify-self:start; }
+  .rec .track:not(.on-line) .trk-date { grid-column:8; }
+  .rec .track:not(.on-line) .trk-days { grid-column:9; justify-self:end; }
+  .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { grid-column:3 / -1; }
+  .rec .track.is-filter-match { background:var(--accent-bg); }
+
+  /* Calmer pieces: one size, quiet buttons, one soft status tag. */
+  .rec .trk-who { color:var(--body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; font-size:inherit; }
+  .rec .trk-name { color:var(--body); }
+  .rec .cbtn, .rec .details-btn {
+    font:inherit; font-size:.86em; font-weight:500; color:var(--body); background:transparent;
+    border:1px solid var(--line); border-radius:6px; padding:3px 9px; white-space:nowrap;
+  }
+  .rec .cbtn:hover, .rec .details-btn:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
+  .rec .cbtn[aria-expanded="true"], .rec .details-btn[aria-expanded="true"] {
+    border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text);
+  }
+  /* (No display here: the district tags show only on the Historic view.) */
+  .rec .st-pill, .rec-iss .badge, .rec-iss .balance, .rec-tags .badge, .rec-tags .land-ready-badge {
+    font-size:.86em; font-weight:600; letter-spacing:0; text-transform:none;
+    padding:3px 10px; border-radius:6px; line-height:1.35; white-space:nowrap;
+  }
+  .rec-iss .badge, .rec-iss .balance { display:inline-block; }
+  .rec-iss { display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap; }
+  .rec .rec-date, .rec .trk-date { font-size:inherit; font-weight:400; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .rec .age, .rec .trk-days {
+    font:inherit; font-weight:500; color:var(--body); background:none; border:0; border-radius:0;
+    padding:0; white-space:nowrap; font-variant-numeric:tabular-nums; cursor:pointer;
+  }
+  .rec .trk-days { cursor:default; color:var(--muted); }
+  .rec .age.age-done, .rec .trk-days.is-done { color:var(--success); background:none; }
+  .rec .age.age-warn  { color:var(--warn-chip-ink); background:none; font-weight:700; }
+  .rec .age.age-alert { color:var(--alert-chip-ink); background:none; font-weight:700; }
+  .rec .age.age-nodate { color:var(--muted); background:none; border:0; }
+  .rec.age-warn  { box-shadow:inset 3px 0 var(--warn-bd), var(--shadow-sm); }
+  .rec.age-alert { box-shadow:inset 3px 0 var(--alert-bd), var(--shadow-sm); }
+  .rec .trk-c {
+    margin:0; max-width:none; border-left:0; padding:5px 10px; font-size:.93em;
+  }
+  .rec .task-comments summary {
+    list-style:none; cursor:pointer; padding:5px 10px; border-radius:var(--radius-xs);
+    background:var(--comment-bg); font-size:.93em; font-weight:400; color:var(--body);
+  }
+  .rec .task-comments summary::-webkit-details-marker { display:none; }
+  .trk-c-more { color:var(--accent); margin-left:6px; font-weight:600; }
+  .task-comments[open] .trk-c-short { display:none; }
+  .task-comments[open] .trk-c-more { font-size:0; margin:0; }
+  .task-comments[open] .trk-c-more::after { content:"Show less"; font-size:13px; }
+  .task-comments[open] summary { background:none; padding:0 10px 4px; }
+
+  /* Narrow lists: the staff, buttons, status, date and days take a second
+     line under the description instead of squeezing it. */
+  @container (max-width:1240px) {
+    .list-head { display:none; }
+    .rec { grid-template-columns:9.2em 7.6em 6.8em 12.4em minmax(0,1fr) auto; column-gap:12px; }
+    .rec .pid-wrap { grid-area:1 / 1 / 2 / 3; }
+    .rec .addr { grid-area:1 / 3 / 2 / -1; }
+    .rec-dcell { grid-area:2 / 1 / 3 / -1; }
+    .track.on-line .trk-who { grid-area:3 / 1; }
+    .rec .cbubble { grid-area:3 / 2; }
+    .rec .details-btn { grid-area:3 / 3; }
+    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:3 / 4; }
+    .rec:not(.no-line) .rec-iss { grid-area:4 / 4; }
+    .rec .rec-date { grid-area:3 / 5; }
+    .rec .age { grid-area:3 / 6; }
+    .track.on-line .trk-h { grid-area:4 / 1 / 5 / 4; }
+    .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:1 / -1; }
+    .rec .track:not(.on-line) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+    .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { flex-basis:100%; }
+    .rec .track:not(.on-line) .trk-days { margin-left:auto; }
+  }
+  /* Phones and very narrow windows: two columns, nothing wider than the screen. */
+  @container (max-width:640px) {
+    .rec { grid-template-columns:minmax(0,1fr) auto; column-gap:10px; }
+    .rec .pid-wrap { grid-area:1 / 1; }
+    .rec .age { grid-area:1 / 2; }
+    .rec .addr { grid-area:2 / 1 / 3 / -1; }
+    .rec-dcell { grid-area:3 / 1 / 4 / -1; }
+    .track.on-line .trk-who { grid-area:4 / 1; }
+    .rec .rec-date { grid-area:4 / 2; }
+    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:5 / 1; }
+    .rec:not(.no-line) .rec-iss { grid-area:5 / 2; }
+    .track.on-line .trk-h { grid-area:6 / 1 / 7 / -1; }
+    .rec .cbubble { grid-area:7 / 1; }
+    .rec .details-btn { grid-area:7 / 2; }
+    .rec .pid, .rec .addr, .rec .trk-st, .rec .st-pill { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+  }
+  @media print {
+    .list-head { display:none; }
+  }
 </style>
 </head>
 <body>
@@ -1554,7 +1708,10 @@
     <div id="workBody"></div>
     </div>
   </section>
-  <div id="list" aria-label="Permit list"></div>
+  <div class="list-wrap">
+    <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span>Date</span><span class="lh-r">Days</span></div>
+    <div id="list" aria-label="Permit list"></div>
+  </div>
   <details id="supportDetails">
     <summary>Support details</summary>
     <pre id="supportSummary"></pre>
@@ -3874,7 +4031,7 @@ function renderReviewBlocks(p){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
           reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : (def.kind === "record" && def.reviewerLabel) || "Assigned to",
           emptyReviewer: def.emptyReviewer,
-          status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
+          status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
     }
@@ -3888,7 +4045,7 @@ function renderReviewBlocks(p){
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
-        reviewer: asg.name, status: raw, dateText: date ? fmtDate(date) : "",
+        reviewer: asg.name, status: raw, date: date, dateText: date ? fmtDate(date) : "",
         comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
         reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",
@@ -9046,9 +9203,14 @@ function renderOneRecord(p){
   }).join("");
 
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
-  var signBadge = f.sign  ? '<span class="badge sign">SIGN</span>'           : "";
+  var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
 
   var balPill = renderBalancePill(p.balance_due);
+  // The record's own stage and balance: in the status column when the view
+  // has no task line for this record, under the task's status otherwise.
+  var issHtml = (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
+  // Small tags that belong with the description (district, Sign, LM ready).
+  var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
 
   var searchBlob = buildSearchBlob(p, contacts, designers);
 
@@ -9060,6 +9222,13 @@ function renderOneRecord(p){
   var addrHtml = p.address ? esc(p.address) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
+  // One line per record (6.15, staff-approved mockup): record, address,
+  // description, then the view's task (person, status) placed beside the
+  // Contact and Full details buttons, then date and days. The pieces stay in
+  // their own containers (filters, search and tests read them there); the
+  // stylesheet lays them on one grid shared by every row, so the columns
+  // line up down the list. layoutTracks marks which task block is on the
+  // line (.on-line); further tasks are short lines underneath.
   return (
     '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
       '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
@@ -9067,10 +9236,11 @@ function renderOneRecord(p){
           renderPermitIdLink(p) +
           '<button class="addr copyable" type="button" title="Click to copy address"' +
             ' data-copy="' + esc(p.address || "") + '">' + addrHtml + '</button>' +
-          '<span class="rec-desc">' + descHtml + '</span>' +
+          '<div class="rec-dcell"><span class="rec-desc">' + descHtml + '</span>' +
+            (tags ? '<span class="rec-tags">' + tags + '</span>' : '') + '</div>' +
         '</div>' +
         '<div class="rec-right">' +
-          groupBadges + signBadge + taskBadge + landUseReadyHtml(p, false) + balPill + renderContactBubble(p, contacts, designers) +
+          issHtml + renderContactBubble(p, contacts, designers) +
           '<button class="details-btn" type="button" aria-expanded="' + (detailsOpen ? 'true' : 'false') + '"' +
             ' aria-controls="' + esc(detailsId) + '" aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
@@ -9114,20 +9284,23 @@ function trackOpenTag(p, b, def){
     (variant ? ' data-task-id="' + esc(variant) + '"' : '') + '>';
 }
 
-// One quiet line per task (5.97, staff choice "E"): the status as a coloured
-// pill, then the person and their department. No "Assigned to:" / "Status:"
-// words and no task name where the view button already names the task:
-// staff found the repeated labels noisy. The status date is left off too:
-// the age on the right counts from it, and Full details lists it. The task
-// name stays where a track can hold several tasks (namesTasks), since there
-// it is what tells the lines apart.
+// One task (6.15, staff-approved): the person's name only, then the status,
+// with no "Last action by" / "(from approval)" / department words on the
+// line; what they said stays in the hover text, for screen readers and in
+// Full details. Nobody reported shows a dash. The task name leads only where
+// a track can hold several tasks (namesTasks), since there it is what tells
+// the lines apart. The task's own date and days are drawn only on a further
+// task's short line; the task on the record's line uses the record's date
+// and age columns (updateHeaderDates).
 function trackRowHtml(b, def){
   var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status);
   var named = trackNamesTasks(def, b.several);
   var lastAction = reviewer && b.reviewerLabel === "Last action by";
-  // What the missing words said, kept for a hover and for screen readers.
-  var whoTitle = b.reviewerTitle || (lastAction ? "Last action by" : (b.reviewerLabel || def.reviewerLabel || "Reviewer"));
+  var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
+  var whoTitle = whoLabel + ": " + revTxt + (b.dept ? " (" + b.dept + ")" : "") +
+    (lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
+  var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) +
       (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
@@ -9135,13 +9308,19 @@ function trackRowHtml(b, def){
       '</span>' : '') +
     '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
-      (lastAction ? '<span class="kv-none">Last action by </span>' : '<span class="visually-hidden">' + esc(whoTitle) + ': </span>') +
-      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>' : '<span class="kv-none">' + esc(revTxt) + '</span>') +
-      (b.reviewerLabel === "Assigned from approval" ? ' <span class="kv-dept">(from approval)</span>' : '') +
-      (b.dept ? ' <span class="kv-dept">· ' + esc(b.dept) + '</span>' : '') +
+      '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
+      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>'
+                : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(revTxt) + '</span>') +
       '</span>' +
+    (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
+    (days !== null && !isNaN(days) ? '<span class="trk-days' +
+      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '">' + days + shortDayUnit(days) + '</span>' : '') +
   '</div>';
 }
+
+// "1 day" / "11 days": the row's day column is narrow, so the business-day
+// rule is said in its hover text, not in every count.
+function shortDayUnit(days){ return days === 1 ? " day" : " days"; }
 
 function trackNamesTasks(def, several){
   if (def.namesTasks === "several") return !!several;
@@ -9157,11 +9336,13 @@ function statusPillHtml(text, cat, sub, track){
   return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
 }
 
-// Comments get a second row; long ones fold behind a disclosure.
+// Comments go on a quiet line under the task, with no label (6.15): just
+// what the reviewer wrote. Long ones show their start and open in place.
 function trackCommentsHtml(comments){
   if (!comments) return "";
   return comments.length > 160
-    ? '<details class="task-comments"><summary>Comments</summary><div class="trk-c">' + esc(comments) + '</div></details>'
+    ? '<details class="task-comments"><summary><span class="trk-c-short">' + esc(comments.slice(0, 150).replace(/\s+\S*$/, "").replace(/[\s.,;:]+$/, "")) +
+        '\u2026</span><span class="trk-c-more">more</span></summary><div class="trk-c">' + esc(comments) + '</div></details>'
     : '<div class="trk-c">' + esc(comments) + '</div>';
 }
 
@@ -10161,6 +10342,7 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
       else if (!commentMatch && comments._searchOpened) { comments.open = false; comments._searchOpened = false; }
     }
   });
+  markLineTask(rec);
   if (!summary || all.length < 2) return;
   var done = all.filter(function(t){ return stageOwner(t.cat, t.sub, track) === "done"; }).length;
   var visible = expanded ? all.length : relevant.length;
@@ -10194,7 +10376,23 @@ function layoutTracks(rt){
     var primaries = Array.prototype.slice.call(r.querySelectorAll(".t-" + view.track));
     r.querySelectorAll(".track").forEach(function(t){ t.classList.add("hidden"); });
     primaries.forEach(function(t){ t.classList.remove("hidden"); });
+    markLineTask(r);
   });
+}
+
+// Which task sits on the record's own line (6.15): the shown task that
+// decides the record's status (.is-lead), else the first shown one. The rest
+// draw as short lines underneath. A record with no shown task (a permit at
+// Permit Issuance whose review never started) puts its stage in the status
+// column instead (.no-line).
+function markLineTask(rec){
+  var shown = Array.prototype.filter.call(rec.querySelectorAll(".track"), function(t){
+    return !t.classList.contains("hidden") && !t.classList.contains("task-folded");
+  });
+  var line = shown.filter(function(t){ return t.classList.contains("is-lead"); })[0] || shown[0] || null;
+  rec.querySelectorAll(".track.on-line").forEach(function(t){ if (t !== line) t.classList.remove("on-line"); });
+  if (line) line.classList.add("on-line");
+  rec.classList.toggle("no-line", !line);
 }
 
 // Which age thresholds apply to a permit, based on the stage its active
@@ -10263,12 +10461,11 @@ function updateHeaderDates(rt){
     var urgency = ageUrgency(hasDays ? days : null, th);
     var ageCls = urgency.cls;
     var ageTxt = urgency.text;
-    // Colour is never the only signal: the chip says "Overdue" / "Due
-    // soon" / "Review done" / "No start date" in words, with an icon, and its
-    // label explains which date started the clock and which limit applies.
-    ageBadge.innerHTML = (urgency.icon
-      ? '<span class="age-ic" aria-hidden="true">' + urgency.icon + '</span>' : '') +
-      '<span class="age-t">' + esc(ageTxt) + '</span>';
+    // The line shows the count only (6.15, staff-approved: no icon, no
+    // "Review done" / "Overdue" words), coloured by state. The words stay in
+    // the hover text and the label read aloud, so colour is never the only
+    // signal for anyone who needs another.
+    ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days + shortDayUnit(days) : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
       (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
@@ -10276,15 +10473,16 @@ function updateHeaderDates(rt){
     ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
     ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
 
-    var top = r.querySelector(".rec-top");
-    top.classList.remove("age-warn", "age-alert");
-    if (ageCls === "age-warn" || ageCls === "age-alert") top.classList.add(ageCls);
+    r.classList.remove("age-warn", "age-alert");
+    if (ageCls === "age-warn" || ageCls === "age-alert") r.classList.add(ageCls);
 
     var dateSpan = r.querySelector(".rec-date");
-    // Only show a date label when there is a real date behind it. Echoing
-    // an unparseable value ("Intake: not-a-date") or a bare "Intake:" with
-    // nothing after it looks like a rendering fault to staff.
-    dateSpan.textContent = /\d/.test(dateLabel) ? dateLabel : "";
+    // The date only (6.15); which date it is ("Since status", "Since
+    // intake") is in its hover text. Only a real date is shown: echoing an
+    // unparseable value looks like a rendering fault to staff.
+    var shownDate = /\d/.test(dateLabel) ? dateLabel.replace(/^Since \S+\s/, "") : "";
+    dateSpan.textContent = shownDate;
+    if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
   });
 }
 
