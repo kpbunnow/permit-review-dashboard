@@ -1,7 +1,7 @@
 "use strict";
 // Roadmap A3 (independent review 2026-12-07, finding 3): current assignment
 // comes from the live task list; the report's action-by is the last actor,
-// never the owner. Synthetic data only.
+// only an owner through the labelled approval exception (6.07). Synthetic data only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {load} = require('./harness');
@@ -68,13 +68,15 @@ test('unknown assignment stays unknown: shown as last action, never owned', () =
   assert.match(drawer, /Last action by<\/dt><dd>Previous Actor/);
 });
 
-test('a task the live list does not report as active keeps its last actor (completed history)', () => {
+test('an approved task without a live assignee uses its approval actor', () => {
   const D = domain();
   const p = withTasks(D, permit(D, {plan_status: 'Approved', plan_reviewer: 'Decider'}),
     [{RecordID: 'BLD-2026-0001', ProcessId: '7', StepId: '9', Task: 'Zoning Review', Active: 'Y', AssignedTo: 'Zoner'}]);
   const t = plan(D, p);
-  assert.equal(t.assignment, 'unknown');
+  assert.equal(t.assignment, 'approval');
   assert.equal(t.rev, 'Decider');
+  assert.match(D.inlineDetailsHtml(p, 'plan'), /Decider[\s\S]*from approval/);
+  assert.match(D.drawerHtml(p, 'plan'), /Assigned from approval<\/dt><dd>Decider/);
 });
 
 test('a reported task with nobody assigned is unassigned, not unknown', () => {
@@ -149,4 +151,41 @@ test('R10: a missing assignment time sorts after any known one', () => {
   const p = withTasks(D, permit(D), [inst('9', '9', 'No date', ''), inst('1', '1', 'Dated', '2026-11-01T08:00:00')]);
   assert.equal(plan(D, p).rev, 'Dated');
   assert.equal(D.compareInstanceIds === undefined, true);   // internal helper stays private
+});
+
+
+test('approval fallback is narrow, keeps explicit assignees and never borrows actors between instances', () => {
+  const D = domain();
+  for (const status of ['Assigned for Review', 'Revision Received', 'Denied', 'Not Approved', 'Complete', '']) {
+    const p = permit(D, {plan_status: status});
+    const a = D.taskAssignment(p, 'plan', 'plan');
+    assert.equal(a.known, false, status);
+  }
+  for (const [status, actor, assigned, expected] of [
+    ['Approved', 'Approval Actor', '', 'Approval Actor'],
+    ['Approved with conditions', 'Approval Actor', '', 'Approval Actor'],
+    ['Approved', '', '', ''],
+    ['Approved', 'Approval Actor', 'Explicit Owner', 'Explicit Owner'],
+    ['Revision Received', 'Approval Actor', '', '']
+  ]) {
+    const p = withTasks(D, permit(D, {plan_status: status}), [{RecordID: 'BLD-2026-0001', Task: 'Plan Review',
+      ProcessId: '1', StepId: '2', Active: 'Y', Complete: 'N', Status: status, ActionBy: actor, AssignedTo: assigned}]);
+    const a = D.taskAssignment(p, 'plan', 'plan');
+    assert.equal(a.name, expected); assert.equal(a.basis, expected === actor && !!actor ? 'approval' : 'known');
+  }
+  const p = withTasks(D, permit(D, {plan_status: 'Approved', plan_reviewer: 'Unrelated Actor'}), [
+    {RecordID: 'BLD-2026-0001', Task: 'Plan Review', Active: 'Y', Complete: 'N', Status: 'Assigned for Review', AssignedTo: ''}]);
+  assert.equal(D.taskAssignment(p, 'plan', 'plan').name, '');
+});
+
+test('Site Plan approval actor is visible without changing explicit completion and readiness', () => {
+  const D = domain(), permits = new Map();
+  D.mergeLandUseRows(permits, [{RecordId: 'TEST-APPROVAL', Task: 'Fire Review', ParentTask: 'LM Agency Verification',
+    TaskStatus: 'Approved', IsActive: 'Y', IsComplete: 'N', AssignedTo: '', ActionBy: 'Avery <Example>'}]);
+  const p = permits.get('TEST-APPROVAL'), t = D.reviewTasks(p, 'lu')[0];
+  assert.equal(t.rev, 'Avery <Example>'); assert.equal(t.assignment, 'approval');
+  assert.equal(t.complete, false); assert.equal(D.landUseTaskOpen(t), true);
+  assert.match(D.renderOneRecord(p), /Avery &lt;Example&gt;[\s\S]*from approval/);
+  assert.match(D.inlineDetailsHtml(p, 'lu'), /Avery &lt;Example&gt;[\s\S]*from approval/);
+  assert.equal(Array.from(D.workTasks(p)).find(t => t.track === 'lu').rev, t.rev);
 });

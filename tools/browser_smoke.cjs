@@ -2210,6 +2210,21 @@ async function scenario(name, run) {
       assert.match(await p.locator('#drawerBody').innerText(),/Last action by[\s\S]*Previous Actor/);
     });
 
+    await scenario("approval actors fill missing Site Plan ownership with visible provenance", async p => {
+      const body='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks" DashboardSource="database">'+
+        '<Details RecordId="LNDUSE-2026-88019" Task="Fire Review" ParentTask="LM Agency Verification" TaskStatus="Approved" IsActive="Y" IsComplete="N" ActionBy="Avery Example"/>'+
+        '<Details RecordId="LNDUSE-2026-88019" Task="Planning Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" ActionBy="Previous Example"/>'+
+        '</Report>';
+      await p.route('**/landuse.xml', r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin); await count(p,4); await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p,1);
+      await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),0);
+      await p.locator('.f-rev[value="Avery Example"]').locator('..').click(); await count(p,1);
+      assert.match(await p.locator('.track:visible').innerText(),/Avery Example.*from approval/s);
+      await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
+      assert.match(await p.locator('#drawerBody').innerText(),/Assigned from approval.*Avery Example/s);
+    });
+
     await scenario("strict LM readiness is discoverable across sections and clears when a subtask reopens", async p => {
       function report(reopen=false){
         return '<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+

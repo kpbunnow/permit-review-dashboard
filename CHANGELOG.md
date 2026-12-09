@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.07
+
+- Approved tasks with no reported assignee use their approval actor, as requested by staff. Cards, Full details, filters and personal work use the same owner and show “from approval”. A reported assignee wins; reopened/unapproved tasks and missing actors remain unchanged. Readiness and lifecycle flags are independent.
+- Observation signature 3 rebaselines older observations without false change notifications; notes, acknowledgments and first-seen dates survive. Staff My work & team acceptance remains deferred.
+
 ## 6.06
 
 - The Assignments query stages distinct permit facts and process-parent data once, avoiding repeated address and parent lookups per task. Explicitly completed tasks are excluded from current work, while missing completion flags remain unknown. The count-only diagnostic shares the actual query predicate.

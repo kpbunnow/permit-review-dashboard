@@ -4,6 +4,9 @@
 // ============================================================================
 
 var CONFIG = {
+  // Staff-approved fallback (2026-12-08): only an approval actor may stand
+  // in for a missing assignee. Reopened and other statuses never qualify.
+  APPROVAL_ASSIGNMENT_STATUSES: ["approved", "approved with conditions"],
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
