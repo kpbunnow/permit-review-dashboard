@@ -15,13 +15,15 @@ evidence that a source exists, that staff may read it, or that a rule is agreed.
 
 ## New highest-priority data-access initiative
 
-The earlier readiness gate stays closed for its accepted scope. New
-[Q1–Q6](SQL_DATA_ACCESS_PLAN.md) formalizes source/query contracts, typed bound
-requests, developer metadata discovery, scoped caches/budgets and a full-path
-synthetic proof. Existing F1–F8 tests do not establish that this new work is
-already implemented or that inspection tables are accessible. Current status
-lives only in ROADMAP; use the [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
-and [intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) for the next task.
+The earlier readiness gate stays closed for its accepted scope. The
+[Q1–Q6 review](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) assesses the new
+source/query contracts, typed binding, discovery, scoped caches and full-path
+synthetic proof, corrected through v6.03. Use the reviewed software for S1,
+the maintainer-selected issued-permit summary, following the
+[first-dataset checklist](SQL_FIRST_DATASET_CHECKLIST.md) and
+[build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). Current item status
+lives only in ROADMAP. Software proof does not verify new table permissions,
+authoritative issued fields or production inspection relationships.
 
 ## Capability matrix
 
@@ -43,6 +45,8 @@ business rule; **enabled** = shipped to staff as a feature.
 | No-review issuance (5.99 expanded trial): active Permit Issuance + no Plan/Zoning tasks or all Not Required | yes; shared source/selector/rule, distinct basis, schema 2 and coverage warnings | `NoReview` / `NoReviewReason`; types/access still need SA17 | SA17 pending for expanded scope | Both classes and active stage confirmed; real semantics/examples pending SA17 | yes (trial) |
 | Inspection-required / expiring eligibility | rule ids answer "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
 | Record-oriented list and extra Full details section | proven through the normal page path with a test-only profile (F6, 5.86) | n/a | n/a | n/a | no |
+| Reusable SQL authoring/request path (Q1–Q6) | reviewed contracts, typed binding, bounded scoped answers/caches and loopback-to-browser issued-list/events proof | new source facts unknown | existing sources accepted; new linked queries/roles need verification | source-specific | infrastructure only; synthetic profile not shipped |
+| S1 issued-permit summary | test-only zero-review issued list/shared-view slice proven | authoritative issued/status/address mappings pending | new query/access/freshness pending | population/date range pending | no production summary view |
 
 ## Implemented evidence and remaining integration
 
@@ -53,7 +57,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | F3 source contracts and coverage | `REPORT_SOURCES[..].contract` (grain, keys, home, scope, complete); `sourceCoverage`; `DATABASE_VIEWS` grain/scope; R8 root and per-row checks; R2 independent loading; #103 transitive required-dependency load/coverage with shared requests and graph validation | `dependencies.test.js` and browser failure/recovery; F3 tests (page) and `FoundationContractTests` (server): every source declares its contract; not requested / unavailable / stale / empty / partial / current kept apart; page and server scopes agree |
 | F4 facts vs eligibility | `ELIGIBILITY_RULES`, `eligibility`; R1 `issuanceEvidence`/`issuanceVerdict`; R3/R4 lifecycle rules | F4 tests: unimplemented rules answer "unsupported"; stage without evidence is "unknown" with its reason; conflicting closure reports are a conflict; R1 tests and browser scenario |
 | F5 predictable merging and persistence | membership per combine (snapshots never marked); number aliases, field provenance and identity conflicts in `combineReports` (5.84); `attachSubject` order-independent; R7 `migrateWorkKeys` (only unambiguous moves); R8 validation before caching; #104 versioned observations, actual field-source revisions, alias-safe notes and rollback preservation | `observation-contracts.test.js` and frozen legacy-writer fixture; F1/F2 tests above; `tests/js/identity.test.js` (alias join, note key kept, key conflict recorded with no deep link, provenance, arrival-order/replay/partial-refresh equivalence); R7/R8 tests; storage conflict tests |
-| F6 selectors and shared details | `RECORD_SELECTORS` (`review` drives the lists), `selectRecords`, `DETAIL_SECTIONS` + `detailSectionsHtml` in `drawerHtml`; `STATE.records` keeps every merged record | F6 test: a test-only selector and detail section consume a zero-review record; review lists and drawer unchanged (golden tests, current 91-scenario browser suite) |
+| F6 selectors and shared details | `RECORD_SELECTORS` (`review` drives the lists), `selectRecords`, `DETAIL_SECTIONS` + `detailSectionsHtml` in `drawerHtml`; `STATE.records` keeps every merged record | F6 test: a test-only selector and detail section consume a zero-review record; review lists and drawer unchanged (golden tests and browser regressions) |
 | F7 bounded costs | Lazy loading; history caps/complete-period semantics; #105 total 100k rows / 32 MiB XML / 8,192-unit values with SQL/serializer/server/browser rejection and last-good recovery | `history-payload.test.js`, `test_history_payload.py`, native Chromium `tools/history_payload_audit.cjs`, server `tools/history_payload_audit.py`, million-fragment `tools/history_stream_audit.cjs` and [measured budgets](PERFORMANCE.md#current-review-history-load-budgets-v593-f7); prior 90k fixture is a regression sample, not the maximum proof |
 | F8 this record | this file, contributor recipe below | — |
 
@@ -160,9 +164,10 @@ not a claim that registering a selector alone completes the current pipeline.
   counts, details, focus and saved state. v5.90 closes the shared-track gap:
   each view enforces its own selector, evaluated once over the complete record
   universe and cached per snapshot. Unit/browser tests register two distinct
-  test-only views. No-review issuance now provides a production selector and
-  detail extension on the existing Issuance source/track; additional lifecycle
-  product views remain deferred.
+  test-only views. No-review issuance provides a production selector and detail extension
+  on the existing Issuance source/track. Q1–Q6 adds a scoped SQL proof; S1
+  begins with real issued-summary intake, while inspection/expiration views
+  remain deferred.
   Required-dependency behavior is now covered by #103 F3 tests; a future
   profile must still register and test its own declared dependencies.
 - **F7:** #105 replaces the old 1.5m-row theoretical exposure with a total

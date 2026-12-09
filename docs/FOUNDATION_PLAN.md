@@ -13,11 +13,12 @@ source access is certified.
 ## Current priority and scope of this baseline
 
 F1–F8 is the accepted earlier foundation baseline. The maintainer's new highest
-planned development priority is [Q1–Q6: the direct SQL data-access foundation](SQL_DATA_ACCESS_PLAN.md).
-Its [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) covers source
-authoring, typed binding, metadata discovery, request-scoped caching and normal-
-path synthetic proof for datasets independent of the former reports. These
-are new contracts, not a second claim that the accepted baseline is unfinished.
+data-access priority uses the reviewed [Q1–Q6 foundation](SQL_DATA_ACCESS_PLAN.md)
+for S1, the first real issued-permit summary ([checklist](SQL_FIRST_DATASET_CHECKLIST.md)).
+Its [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) reuses source
+authoring, typed binding, metadata discovery, scoped caches and synthetic proof
+for data independent of former reports. Do not rebuild the accepted foundation
+or treat its tests as verification of new real source fields/access.
 ROADMAP owns current status; this document retains F1–F8 targets/compatibility.
 
 ## Objective and scope
@@ -28,10 +29,10 @@ must be representable independently of those tasks. Future queues should be
 projections of verified record data, not additional copies of query, merge,
 filter and detail logic.
 
-This remains the structural baseline for future lifecycle work. Q1–Q6 is the
-current highest planned development priority, ahead of additional feature
-scope. Newly verified [R1–R10 regressions](ROADMAP.md) remain immediate work
-and provide part of this foundation. Link shared implementation evidence to
+This remains the structural baseline for future lifecycle work. Q1–Q6
+extends it; S1 now exercises the highest-priority reusable data-access path
+with a real source intake, before more complex feature scope. Newly verified
+[R1–R10 regressions](ROADMAP.md) remain immediate work and provide part of this foundation. Link shared implementation evidence to
 both items rather than doing the same refactor twice.
 
 No-review issuance is now implemented in v5.99 with its separate SA17 gate.

@@ -1,22 +1,25 @@
 # Direct SQL views: implementation and acceptance guide
 
-**Current highest planned development priority:**
-[SQL_DATA_ACCESS_PLAN](SQL_DATA_ACCESS_PLAN.md), Q1–Q6. Use the
+**Current data-access priority:** use the reviewed Q1–Q6 foundation for
+S1, the maintainer-selected issued-permit summary. Start with
+[SQL_FIRST_DATASET_CHECKLIST](SQL_FIRST_DATASET_CHECKLIST.md), the
+[design criteria](SQL_DATA_ACCESS_PLAN.md), the
 [copyable build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) and
 [source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md). ROADMAP owns priorities
 and status; this guide supplies retained source/view requirements and historical
 phase details, not another backlog or acceptance register.
 
-The v5.99 baseline includes SQL-first sources, independent loading, schema
+The accepted baseline includes SQL-first sources, independent loading, schema
 checks, bounded history and no-review issuance. Original v5.93 SA01–SA16 is
 accepted. N1's expanded source scope needs SA17/targeted SA09, and the X1
-certificate question remains separate. Future inspection/issued/expiration
-tables, access and rules are still unverified.
+certificate question remains separate. New issued-summary fields/access and
+future inspection/expiration mappings remain unverified; existing source access does not establish them.
 
 ## Start here
 
-1. Implement Q1–Q6 as the next shared-infrastructure task, reusing accepted
-   [F1–F8](FOUNDATION_PLAN.md) behavior. Preserve immediate regression fixes.
+1. Reuse the reviewed Q1–Q6 software and accepted
+   [F1–F8](FOUNDATION_PLAN.md) behavior. Complete S1 intake before its
+   production mapping; preserve immediate regression fixes.
 2. Separate dataset contracts and parameterized access from view selection.
    A new source is not required to match an old report's population or fields.
 3. Keep existing endpoints/fallbacks compatible; SQL-only sources need no
