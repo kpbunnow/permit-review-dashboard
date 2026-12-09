@@ -88,3 +88,26 @@ keep it separate from behavior changes and retain the coverage.
     harness's "append an export line" trick ever becomes limiting, a cleaner
     seam is to expose a frozen `window.__permitDashInternals` object only
     when a `?test` flag is present. Keep the single-file deployment.
+
+11. **Launcher keeps an older version alive after an update (next
+    development).** Found testing 6.03 over 5.93, 2026-12-09: staff saw "The
+    dashboard is already open, running version 5.93 ... Version 6.03 has been
+    installed" again and again after closing every window. Cause: when Edge
+    hands the window to an Edge that is already running, the launcher cannot
+    watch the window, so the old server waits for the page heartbeat to go
+    quiet for `HANDOFF_IDLE_SECONDS` (600 s) before stopping. And in
+    `run_app` (`launch_app.py`), a second shortcut click opens a window onto
+    the running server *before* showing the message, so that window pings
+    the old server and restarts its 10-minute clock: the update can never
+    take over while the user keeps retrying. Fix:
+    - When `running_version` differs from `sd.VERSION`, show the message
+      without opening a window onto the old copy, and say how long to wait.
+    - Shorten the hand-off idle limit (keep it long enough for a minimised
+      window whose timers the browser slows).
+    - Update `test_an_older_copy_still_running_is_explained_after_the_window_opens`
+      in `tests/test_desktop_app.py`, which locks in "window, then message".
+    - Can only be fully verified on a city Windows machine with Edge.
+    Workaround until then: close every window and wait 11 minutes without
+    clicking the shortcut, or end `pythonw.exe` in Task Manager. If it still
+    returns, check for a `Start_Dashboard.bat` console or a Task Scheduler job
+    running `Run_Service.bat`.
