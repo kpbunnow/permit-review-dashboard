@@ -302,12 +302,19 @@ function buildLandTaskOptions(rt){
     var seen = Object.create(null);
     tasksFor(p, track).forEach(function(t){
       if (!t.taskType) return;
-      if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
-      if ((track !== "lu" || landUseRecordOpen(p)) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
+      var names = [t.taskType];
+      (view.taskTypeParents || []).forEach(function(parent){
+        if (names.indexOf(parent) < 0 && taskTypeMatches(view, t, parent)) names.push(parent);
+      });
+      names.forEach(function(name){
+        if (!Object.prototype.hasOwnProperty.call(counts, name)) counts[name] = 0;
+        if ((track !== "lu" || landUseRecordOpen(p)) && landUseTaskOpen(t) && !seen[name]) { counts[name]++; seen[name] = true; }
+      });
     });
   });
   select.innerHTML = '<option value="">Any task type</option>' + Object.keys(counts).sort().map(function(name){
-    return '<option value="' + esc(name) + '">' + esc(name) + ' (' + counts[name] + ' open)</option>';
+    return '<option value="' + esc(name) + '">' + esc(name) + ' (' + counts[name] + ' open' +
+      ((view.taskTypeParents || []).indexOf(name) >= 0 ? '; includes subtasks' : '') + ')</option>';
   }).join("");
   restoreLandTaskType(selected);
 }

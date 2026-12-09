@@ -1,6 +1,7 @@
 # Development roadmap
 
-Reviewed baseline: **v6.03**, following the Q1–Q6 implementation in PRs
+Current runtime: **v6.04** (LM parent/subtask filter correction; workstation
+retest pending). Foundation review baseline: **v6.03**, following the Q1–Q6 implementation in PRs
 [#115](https://github.com/kpbunnow/permit-review-dashboard/pull/115),
 [#116](https://github.com/kpbunnow/permit-review-dashboard/pull/116) and
 [#117](https://github.com/kpbunnow/permit-review-dashboard/pull/117), with
@@ -93,7 +94,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | N1 | No-review issuance | P1 / trial; SA17 pending | Active Permit Issuance plus absent Plan/Zoning tasks or every reported review Not Required; retain schema 2, reason and fee/hold/open-task checks. Run SA17 and targeted SA09 for expanded types. [Review](CODE_REVIEW_2026-12-08_RECENT_PRS.md) | Staff/DBA; original SA01–SA16 acceptance stands |
 | X1 | SQL transport encryption | P1 / waiting on DBA | Confirm a trusted server certificate, then add `Encrypt=True`, check every source/diagnostics on a city PC and record the result. Do not bypass certificate validation. | DBA/IT; SA15 did not establish this |
 | X2 | Two disabled email templates | P2 / waiting on wording | Approve wording, enable templates and verify Outlook drafts on a city PC. | Maintainer |
-| M1 | Maintenance | Ongoing | Reproduce/fix regressions; maintain dependency/Windows/Python compatibility and source-specific readiness evidence. | Developer/staff reports |
+| M1 | Maintenance | Ongoing / workstation follow-up | v6.04 implements the confirmed LM parent/subtask filter rule; real retest pending. Investigate Assignments HTTP 504 after 90 seconds and stale Site Plan support metadata; [reported checks and retest](ACCEPTANCE_V6_03_2026-12-08.md). Preserve dependency/Windows/Python and source-specific readiness coverage. | Developer/staff reports |
 | E1 | Inspection audience | Later / deferred | Discover audience needs and authorization after a separate request. | Maintainer |
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
@@ -159,7 +160,9 @@ semantics differ, change the fixed shared population with regression tests,
 then re-check the affected items before promotion.
 
 **Maintenance:** preserve the accepted release and apply urgent fixes before
-new features. X2 resumes after wording approval. Record the X1 DBA decision;
+new features. Track the [v6.03 workstation findings](ACCEPTANCE_V6_03_2026-12-08.md)
+separately from S1: the LM filter correction has synthetic coverage and needs
+its v6.04 retest; Assignments timeout and stale support metadata remain open. X2 resumes after wording approval. Record the X1 DBA decision;
 if encryption cannot be enabled, only an explicit documented risk decision
 can resolve that item without a code change.
 

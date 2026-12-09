@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.04
+
+- Site Plan's LM Agency Verification task filter includes its active, unfinished subtasks. Staff, department and queue filters match the same parent or child task; unrelated, completed, inactive and completion-unknown subtasks do not qualify.
+- The task dropdown counts records in that parent group once, including records with only a reported open child. Filter help explains the group behavior; saved task selections remain compatible. Ready-to-advance completion rules are unchanged.
+
 ## 6.03
 
 - Scoped detail pages retain keys rather than hidden copies of evicted rows. Cache and pagination limits stop safely, expired sequences require a fresh load, and repeating cursors cannot duplicate pages indefinitely. A rejected cursor can retry from page one after a server restart.

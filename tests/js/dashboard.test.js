@@ -436,3 +436,60 @@ test("timing lines carry durations and counts only (roadmap D2)", () => {
   assert.equal(lines[0], "Timing Active workflow: server 1200 ms, waited 1500 ms, parse 80 ms, 2048 KB, 800 rows");
   assert.match(lines[lines.length - 1], /filter p95 19 ms over 20 passes/);
 });
+
+
+// Site Plan parent filtering: synthetic cases based on the acceptance rule,
+// not a real permit export. Parent metadata must survive normalization.
+function agencyFilterCase() {
+  const d = load();
+  const rows = [
+    '<Details RecordId="LNDUSE-2099-99001" Task="LM Agency Verification" IsActive="Y" IsComplete="N" AssignedTo="Pat Parent" AssignedDept="Planning"/>',
+    '<Details RecordId="LNDUSE-2099-99001" ParentTask="LM Agency Verification" Task="Fire Review" IsActive="Y" IsComplete="N" AssignedTo="Finn Example" AssignedDept="Fire"/>',
+    '<Details RecordId="LNDUSE-2099-99001" Task="Zoning Review" IsActive="Y" IsComplete="N" AssignedTo="Zoe Example" AssignedDept="Planning"/>',
+    '<Details RecordId="LNDUSE-2099-99001" ParentTask="LM Agency Verification" Task="Completed Review" IsActive="Y" IsComplete="Y" AssignedTo="Casey Complete"/>',
+    '<Details RecordId="LNDUSE-2099-99001" ParentTask="LM Agency Verification" Task="Inactive Review" IsActive="N" IsComplete="N" AssignedTo="Indy Inactive"/>',
+    '<Details RecordId="LNDUSE-2099-99001" ParentTask="LM Agency Verification" Task="Unknown Review" IsActive="Y" AssignedTo="Uma Unknown"/>'
+  ];
+  const permits = new Map();
+  d.mergeLandUseRows(permits,d.parseLandUseXml('<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+rows.join('')+'</Report>'));
+  const permit = permits.get('LNDUSE-2099-99001'), tasks = d.reviewTasks(permit,'lu');
+  const view = d.reviewTypeDef('lu');
+  const filters = {rt:'lu',view,openTasksOnly:true,landTaskType:'LM Agency Verification',preset:'all',revs:[],taskGroups:[]};
+  return {d,permit,tasks,filters};
+}
+
+test('Site Plan LM parent filter matches an open child assigned to the selected staff member', () => {
+  const {d,permit,tasks,filters}=agencyFilterCase();
+  filters.revs=['Finn Example'];
+  assert.deepEqual(Array.from(d.filteredTasks(filters,permit,tasks),t=>t.taskType),['Fire Review']);
+  filters.revs=['Pat Parent'];
+  assert.deepEqual(Array.from(d.filteredTasks(filters,permit,tasks),t=>t.taskType),['LM Agency Verification']);
+});
+
+test('Site Plan parent group excludes unrelated, completed, inactive and unknown-completion assignments', () => {
+  const {d,permit,tasks,filters}=agencyFilterCase();
+  for(const staff of ['Zoe Example','Casey Complete','Indy Inactive','Uma Unknown']) {
+    filters.revs=[staff];
+    assert.equal(d.filteredTasks(filters,permit,tasks).length,0,staff);
+  }
+  filters.revs=['Finn Example']; filters.taskGroups=['Planning'];
+  assert.equal(d.filteredTasks(filters,permit,tasks).length,0,'staff and department must match the same child');
+  filters.taskGroups=['Fire'];
+  assert.equal(d.filteredTasks(filters,permit,tasks).length,1);
+  filters.taskGroups=[]; filters.landTaskType='Zoning Review';
+  assert.equal(d.filteredTasks(filters,permit,tasks).length,0,'specific task types keep exact matching');
+});
+
+test('Site Plan parent relationships use explicit metadata, not a display label', () => {
+  const {d,permit,tasks,filters}=agencyFilterCase();
+  filters.revs=['Finn Example'];
+  const child=tasks.find(t=>t.taskType==='Fire Review');
+  child.label='Independent display wording';
+  child.parent='  lm  agency verification  ';
+  assert.equal(d.filteredTasks(filters,permit,tasks).length,1);
+  child.parent='Different Parent';
+  child.label='LM Agency Verification › Fire Review';
+  assert.equal(d.filteredTasks(filters,permit,tasks).length,0);
+  filters.rt='other'; filters.view=d.reviewTypeDef('other'); child.parent='LM Agency Verification';
+  assert.equal(d.filteredTasks(filters,permit,tasks).length,0,'other views do not inherit the Site Plan group rule');
+});
