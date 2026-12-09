@@ -6276,8 +6276,9 @@ function issuanceCategory(t, ctx, p){
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 90 days and not yet closed, read live from Accela. Facts verified with the
-// DBA/source owner (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md): the issued date is
+// 90 days and not yet closed, read live from Accela. The maintainer tested
+// and accepted this trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
+// DBA authority confirmation is pending. The issued date is
 // the date the Permit Issuance task was completed as "Issued" (US Central;
 // 6.11, since BPERMIT_DETAIL.FIRST_ISSUED_DATE stopped in 2010); a closed date means finaled,
 // expired or withdrawn. These are records, not reviews: the view lists them
@@ -6382,7 +6383,8 @@ function issuedDetailHtml(p){
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : '<span class="dr-muted">Not reported</span>') + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? '<span class="dr-muted">Not reported</span>' :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
-    '</dl><p class="dr-muted">Issued in the last ' + CONFIG.ISSUED.WINDOW_DAYS + ' days and not closed, from live Accela data (trial). Confirm in Accela before acting.</p>';
+    '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed (trial). Source: ' +
+      esc(reportFreshness("issued", (STATE.reports || {}).issued, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change

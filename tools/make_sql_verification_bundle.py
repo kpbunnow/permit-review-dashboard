@@ -14,29 +14,43 @@ import zipfile
 from make_release import ROOT, read_version
 
 FILES = (
-    "serve_dashboard.py", "report_scripts.py", "tools/sql_discovery.py",
+    "serve_dashboard.py", "report_scripts.py", "tools/sql_discovery.py", "tools/sql_dev.py",
+    "Permit_Review_Dashboard.html", "docs/SQL_DEVELOPMENT_LOOP.md",
+    "docs/NEXT_SESSION.md", "docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md",
     "docs/SQL_VERIFICATION_SESSION.md", "docs/SQL_FIRST_DATASET_CHECKLIST.md",
     "docs/SQL_SOURCE_INTAKE_TEMPLATE.md", "docs/SQL_SOURCE_RECIPE.md",
     "docs/ACCEPTANCE_RECORD_TEMPLATE.md", "docs/SOURCE_MANIFEST.json",
     "tests/fixtures/sql_metadata.json",
 )
-START = """# SQL verification kit (developer only)
+START = """# No-Git SQL developer kit
 
-This is not the staff dashboard installer. Extract into a separate local
-folder. It does not update or launch the dashboard and does nothing at startup.
-Python 3.14+ and Windows PowerShell 5.1 are needed for the manual live steps.
+Extract into a new writable folder outside the installed dashboard. This is
+not the staff installer and does nothing at startup. Python 3.14+ and Windows
+PowerShell 5.1 are used with the existing Windows sign-in; no Git or database
+credentials in files are needed.
 
-Read docs/SQL_VERIFICATION_SESSION.md. Start at its first item and report one
-result at a time. First check the offline fixture and existing-source retests;
-new issued-permit fields and query scopes are still unverified.
+Start with docs/NEXT_SESSION.md, item 1:
 
-Only an authorized person on a city workstation may choose --live. No database
-credentials are needed in files. The kit contains fixed read-only catalog/query
-commands, not an arbitrary SQL editor. Keep real results in approved local
-storage. Do not send permit rows, names, credentials or raw driver messages.
+    python tools/sql_dev.py check issued
 
-CONTENTS.json records the release version and SHA-256 of each included file.
-The kit itself is not proof of actual SQL access or completed staff acceptance.
+It must report sql_executed: false. Then follow docs/SQL_DEVELOPMENT_LOOP.md:
+prepare a pinned revision, preflight, explicitly run one source with --live,
+and return its small --output JSON report. Query-only iterations need no staff
+package or installation. A separate preview uses port 8876; stop it with Ctrl+C.
+
+S1 has dated maintainer source acceptance; second-account/DBA-date gates and S2
+acceptance remain separate. Do not repeat the original completed S1 intake by
+default. The selected worksheets are included; the full roadmap/review is at:
+https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ROADMAP.md
+Some reference links in older worksheets require that full repository.
+
+Preparation contacts public GitHub only and verifies four source files pinned
+to one commit. Live SQL/preview actions are explicit manual city-workstation
+steps. Keep real rows, staff names, credentials and raw errors local. Default
+reports contain counts, timing, source/schema facts and revision/query hashes.
+
+CONTENTS.json records this kit's runtime version and SHA-256 file hashes.
+Neither the kit nor its offline tests prove live permissions or staff acceptance.
 """
 
 

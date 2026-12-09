@@ -119,6 +119,15 @@ class SourceOrderTests(unittest.TestCase):
             self.assertEqual(sd.fetch_land_use_upstream(), copy)
         report.assert_not_called()
 
+    def test_equal_bytes_from_different_fetches_do_not_share_live_provenance(self):
+        cached_copy = answer("LNDUSE-2026-00009")
+        later_live = bytes(bytearray(cached_copy))
+        self.assertEqual(cached_copy, later_live)
+        self.assertIsNot(cached_copy, later_live)
+        sd._land_use_answer = (later_live, "live")
+        self.assertEqual(self.headers(cached_copy)["X-Dashboard-Freshness"], "unknown")
+        self.assertEqual(self.headers(later_live)["X-Dashboard-Freshness"], "live")
+
     def test_report_setting_runs_no_query(self):
         sd.LAND_USE_SOURCE = "report"
         with mock.patch.object(sd, "_run_powershell_land_use_live_sql") as live, \

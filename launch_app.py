@@ -582,19 +582,23 @@ def run_app(root, settings):
             # Already running (a second shortcut click): just open another
             # window onto it. The copy that owns the server keeps it alive
             # until every window has closed.
-            log.info("Dashboard already running; opening another window")
             running = running_version(sd.PORT)
-            open_app_window(url, root, settings)
             if running and running != sd.VERSION:
-                # The copy already open is not the one this shortcut just
-                # loaded (typically: an update was installed while a window
-                # was open). The new window shows the OLD version, which used
-                # to happen with no sign at all. Say how to finish switching.
+                # Reopening the old copy sends fresh page heartbeats and
+                # restarts its idle handoff timer. Repeated shortcut clicks
+                # could therefore keep an older release alive indefinitely.
+                # Preserve it, but do not open another old-version window.
                 log.info("Version %s is installed but %s is still running", sd.VERSION, running)
                 show_message("The dashboard is already open, running version %s.\n\n"
                              "Version %s has been installed. To switch to it, close "
-                             "every Permit Review Dashboard window, then open the "
-                             "shortcut again." % (running, sd.VERSION), error=False)
+                             "every Permit Review Dashboard window and wait up to "
+                             "%d minutes without reopening the shortcut, then try again. "
+                             "If the old version remains, ask support to check for a "
+                             "console or service launcher keeping it open."
+                             % (running, sd.VERSION, (HANDOFF_IDLE_SECONDS + 59) // 60 + 1), error=False)
+            else:
+                log.info("Dashboard already running; opening another window")
+                open_app_window(url, root, settings)
             return 0
         show_message("The dashboard could not start because port %d is in use by "
                      "another program (%s).\n\nClose that program, or ask your "

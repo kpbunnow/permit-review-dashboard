@@ -387,7 +387,7 @@ class AppRunTests(Base):
             first.shutdown()
             first.server_close()
 
-    def test_an_older_copy_still_running_is_explained_after_the_window_opens(self):
+    def test_an_older_copy_is_explained_without_reopening_and_extending_its_handoff(self):
         first = sd.create_server()
         threading.Thread(target=first.serve_forever, daemon=True).start()
         order = []
@@ -397,7 +397,8 @@ class AppRunTests(Base):
                 self.show.side_effect = lambda *a, **k: order.append("message")
                 code = la.run_app(self.root, self.settings)
             self.assertEqual(code, 0)
-            self.assertEqual(order, ["window", "message"])       # work is never blocked by the note
+            self.assertEqual(order, ["message"])  # no window heartbeat extends the old release
+            self.assertIn("without reopening the shortcut", self.show.call_args[0][0])
             text = self.show.call_args[0][0]
             self.assertIn("running version 5.0", text)
             self.assertIn("Version %s has been installed" % sd.VERSION, text)

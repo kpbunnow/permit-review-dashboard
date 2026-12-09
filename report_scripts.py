@@ -1160,7 +1160,8 @@ try {
 # Issued-permit summary (roadmap S1, 6.10; trial). One row per permit
 # issued in the last 90 calendar days and not yet closed, read live from
 # Accela through ERDBPROD (maintainer decision, 2026-12-09). Verified with the
-# DBA/source owner (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md):
+# Maintainer-tested trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
+# DBA confirmation of the replacement task date is still outstanding:
 #   - The issued date is the status date (G6_STAT_DD, US Central) of the
 #     Permit Issuance workflow task completed with status "Issued" (6.11).
 #     6.10 used BPERMIT_DETAIL.FIRST_ISSUED_DATE as the DBA described it, but

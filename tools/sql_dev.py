@@ -1,0 +1,339 @@
+"""No-Git SQL development kit: prepare a pinned candidate, check, or preview.
+
+Only prepare contacts GitHub. Check is offline unless --live is explicit.
+Candidates are isolated from the installed app; query text is never supplied
+by a request/file/CLI argument. The worker uses the candidate's fixed registry.
+"""
+
+import argparse
+import base64
+import hashlib
+import importlib
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = "kpbunnow/permit-review-dashboard"
+FILES = ("serve_dashboard.py", "report_scripts.py", "tools/sql_discovery.py", "Permit_Review_Dashboard.html")
+SHA = re.compile(r"[0-9a-f]{40}\Z")
+MAX_FILE = 2 * 1024 * 1024
+
+
+class DevError(Exception):
+    """Only sanitized, actionable messages may escape to the report."""
+
+
+def github_json(path):
+    request = urllib.request.Request("https://api.github.com/repos/" + REPO + "/" + path,
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "permit-dashboard-sql-dev"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            if urllib.parse.urlsplit(response.geturl()).hostname != "api.github.com":
+                raise DevError("GitHub response used an unexpected host")
+            data = response.read(3 * MAX_FILE + 1)
+        if len(data) > 3 * MAX_FILE:
+            raise DevError("GitHub response exceeded the developer kit limit")
+        return json.loads(data)
+    except urllib.error.HTTPError as exc:
+        raise DevError("GitHub request failed (%d); check revision/access or retry after the rate limit" % exc.code) from None
+    except (OSError, ValueError):
+        raise DevError("GitHub is unavailable or returned an invalid answer; current candidate was kept") from None
+
+
+def verify(folder):
+    try:
+        manifest = json.loads((folder / "CONTENTS.json").read_text(encoding="utf-8"))
+        for name in FILES:
+            data = (folder / name).read_bytes()
+            if len(data) > MAX_FILE or hashlib.sha256(data).hexdigest() != manifest["files"][name]:
+                raise DevError("Candidate file changed; prepare a clean reviewed revision before testing")
+    except (OSError, ValueError, KeyError, TypeError):
+        raise DevError("Candidate is incomplete; prepare a reviewed revision again") from None
+    return manifest
+
+
+def prepare(ref="main", root=ROOT):
+    if (root / "current.txt").exists() or (root / "versions").exists():
+        raise DevError("Extract the developer kit outside the installed dashboard")
+    if not re.fullmatch(r"[A-Za-z0-9_./-]{1,180}", ref) or ".." in ref:
+        raise DevError("Use a repository branch, tag or full commit ID")
+    commit = github_json("commits/" + urllib.parse.quote(ref, safe="")).get("sha", "")
+    if not SHA.fullmatch(commit):
+        raise DevError("GitHub did not resolve a full commit ID")
+    cache = root / ".sql-dev"
+    cache.mkdir(exist_ok=True)
+    target = cache / commit
+    if target.is_symlink():
+        raise DevError("Candidate folder must not be a link")
+    if not target.exists():
+        with tempfile.TemporaryDirectory(prefix="staging-", dir=cache) as temp:
+            staged = Path(temp)
+            hashes = {}
+            for name in FILES:
+                answer = github_json("contents/" + name + "?ref=" + commit)
+                encoded = answer
+                # GitHub Contents omits base64 above 1 MB; use the pinned blob
+                # ID for a growing single-file dashboard, within our own cap.
+                if answer.get("encoding") == "none" and SHA.fullmatch(answer.get("sha", "")):
+                    encoded = github_json("git/blobs/" + answer["sha"])
+                try:
+                    if answer.get("path") != name or encoded.get("encoding") != "base64":
+                        raise ValueError()
+                    data = base64.b64decode("".join(encoded["content"].split()), validate=True)
+                    blob = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+                    if len(data) > MAX_FILE or blob != answer["sha"] or blob != encoded["sha"]:
+                        raise ValueError()
+                    if name.endswith(".py"):
+                        compile(data, name, "exec")  # Syntax only: no import or SQL execution.
+                except (ValueError, KeyError, TypeError, SyntaxError):
+                    raise DevError("Candidate failed download hash or Python syntax checks; current candidate was kept") from None
+                dest = staged / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+                hashes[name] = hashlib.sha256(data).hexdigest()
+            (staged / "CONTENTS.json").write_text(json.dumps({"commit": commit, "files": hashes}), encoding="utf-8")
+            os.replace(staged, target)
+            # TemporaryDirectory's exit sees a missing staging path and leaves target alone.
+    if verify(target).get("commit") != commit:
+        raise DevError("Candidate revision metadata changed; prepare a clean candidate")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cache, delete=False) as out:
+        json.dump({"commit": commit}, out)
+        pointer = out.name
+    os.replace(pointer, cache / "current.json")
+    return {"ok": True, "commit": commit, "files": len(FILES), "sql_executed": False}
+
+
+def current(root=ROOT):
+    pointer = root / ".sql-dev" / "current.json"
+    if not pointer.exists():
+        # The freshly extracted kit itself is also a usable, hashed candidate.
+        if (root / "CONTENTS.json").is_file():
+            verify(root)
+        return root, "bundled"
+    try:
+        commit = json.loads(pointer.read_text(encoding="utf-8"))["commit"]
+        if not isinstance(commit, str) or not SHA.fullmatch(commit):
+            raise ValueError()
+        folder = root / ".sql-dev" / commit
+        if folder.is_symlink():
+            raise ValueError()
+        manifest = verify(folder)
+        if manifest.get("commit") != commit:
+            raise ValueError()
+    except (OSError, ValueError, KeyError, TypeError):
+        raise DevError("Current candidate is invalid; prepare a reviewed revision again") from None
+    return folder, commit
+
+
+def sql_problems(sql):
+    """Structural checks, not a SQL Server compiler or proof of schema access."""
+    errors = []
+    match = re.search(r"DECLARE\s+@q\b[^=]*=\s*N'", sql, re.I)
+    text = sql
+    if match:
+        i, chars = match.end(), []
+        while i < len(sql):
+            if sql[i:i + 2] == "''":
+                chars.append("'"); i += 2
+            elif sql[i] == "'":
+                break
+            else:
+                chars.append(sql[i]); i += 1
+        if i == len(sql) or not re.fullmatch(r"\s*;\s*EXEC\s*\(@q[^;]*\)(?:\s+AT\s+\w+)?\s*;?\s*", sql[i + 1:], re.I):
+            errors.append("remote batch quote/EXEC structure is invalid")
+        text = "".join(chars)
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"--[^\n]*", " ", text)
+    text = re.sub(r"'(?:''|[^'])*'", " ", text)
+    closed = [False]
+    for token in re.findall(r"\(|\)|;|[A-Za-z_]+", text):
+        upper = token.upper()
+        if token == "(":
+            closed.append(False)
+        elif token == ")" and len(closed) > 1:
+            closed.pop()
+        elif upper == "SELECT" or token == ";":
+            closed[-1] = False
+        elif upper in ("WHERE", "GROUP", "ORDER", "HAVING"):
+            closed[-1] = True
+        elif upper in ("JOIN", "APPLY") and closed[-1]:
+            errors.append("JOIN/APPLY follows WHERE or a later clause")
+    return sorted(set(errors))
+
+
+def inspect_source(sd, view, report=None):
+    if view in sd.DATABASE_VIEWS:
+        spec = sd.DATABASE_VIEWS[view]
+        validation = "database view contract"
+    elif view in sd._SQL_REPORTS:
+        spec = {"report": view, "schema": None}
+        validation = "XML report shape only; use source comparison for row/key mapping"
+    else:
+        raise DevError("Choose a registered database view or SQL report")
+    default = sd._SQL_REPORTS[spec["report"]]
+    report = report or spec["report"]
+    source = sd._SQL_REPORTS.get(report)
+    if not source or any(source.get(k) != default.get(k) for k in ("ns", "name", "prefix", "tablix")):
+        raise DevError("Report override must be registered and match this view's answer contract")
+    if spec.get("params") and report != spec["report"]:
+        raise DevError("Parameterized views must use their registered execution route")
+    sql = getattr(sd, source["sql"])
+    problems = sql_problems(sql)
+    if sd.BIND_HOST != "127.0.0.1":
+        problems.append("candidate server is not loopback-only")
+    return {"ok": not problems, "version": sd.VERSION, "view": view, "report": report,
+            "query_sha256": hashlib.sha256(sql.encode("utf-8")).hexdigest(),
+            "schema": spec["schema"], "validation": validation, "problems": problems, "sql_executed": False}
+
+
+def worker(folder, view, settings):
+    # A fresh process avoids Python's imported-module cache mixing revisions.
+    sys.path[:0] = [str(folder / "tools"), str(folder)]
+    tool = importlib.import_module("sql_discovery")
+    sd = tool.sd
+    if Path(sd.__file__).resolve().parent != folder.resolve():
+        raise DevError("Candidate imports did not resolve to the selected revision")
+    result = inspect_source(sd, view, settings.get("report"))
+    params = settings.get("params", [])
+    try:
+        if any("=" not in value for value in params):
+            raise ValueError()
+        if view in sd.DATABASE_VIEWS:
+            sd.parse_view_request(view, urllib.parse.urlencode([tuple(value.split("=", 1)) for value in params]))
+        elif params:
+            raise ValueError()
+    except (sd.ParameterError, ValueError):
+        raise DevError("Request parameters do not match the registered source contract") from None
+    if result["ok"] and settings.get("live"):
+        started = time.monotonic()
+        try:
+            if settings.get("compare"):
+                answer = tool.run_compare_site_plan(settings["against"])
+            elif view not in sd.DATABASE_VIEWS:
+                data = sd._run_sql_report(result["report"])
+                problem = sd._database_answer_problem(data, False, (), result["report"])
+                seen = sd._report_rows(data)
+                answer = {"ok": not problem, "bytes": len(data), "rows": seen[0] if seen else 0,
+                          "ms": int((time.monotonic() - started) * 1000), "required_keys_checked": False}
+                if problem:
+                    answer["problem"] = problem
+            elif result["report"] != sd.DATABASE_VIEWS[view]["report"]:
+                if settings.get("params"):
+                    raise DevError("Report override does not accept request parameters")
+                data = sd._run_sql_report(result["report"])
+                answer = tool.answer_report(view, data)
+            else:
+                answer = tool.validate(view, live=True, params=settings.get("params", []))
+        except tool.DiscoveryError as exc:
+            safe = set(tool._CATEGORY.values()) | {"query failed", "invalid Site Plan answer",
+                "Site Plan answer has missing workflow keys or task",
+                "Site Plan comparison requires complete workflow keys and task"}
+            problem = str(exc) if str(exc) in safe else "comparison query/answer failed; inspect the source locally"
+            answer = {"ok": False, "problem": problem}
+        except sd.SSRSError as exc:
+            answer = {"ok": False, "problem": tool._category(exc)}
+        result.update({"answer": answer, "ok": answer["ok"], "sql_executed": True})
+    return result
+
+
+def check(view, live=False, params=(), report=None, root=ROOT, compare=None):
+    folder, commit = current(root)
+    options = json.dumps({"live": live, "params": list(params), "report": report, "compare": compare is not None, "against": compare})
+    try:
+        done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "_worker", str(folder), view],
+                              input=options, text=True, capture_output=True, timeout=600, check=False)
+        result = json.loads(done.stdout)
+    except subprocess.TimeoutExpired:
+        raise DevError("Developer check timed out; candidate and installed dashboard were kept") from None
+    except (OSError, ValueError):
+        raise DevError("Candidate check failed; prepare a compatible reviewed revision") from None
+    result["commit"] = commit
+    return result
+
+
+def write_report(path, result):
+    target = Path(path)
+    if target.suffix.lower() != ".json":
+        raise DevError("Choose a .json report filename")
+    if target.exists():
+        try:
+            previous = json.loads(target.read_text(encoding="utf-8"))
+            if not isinstance(previous, dict) or previous.get("format") != "permit-sql-dev-report-v1":
+                raise ValueError()
+        except (ValueError, UnicodeError):
+            raise DevError("Output already contains another file; choose a different report filename") from None
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, delete=False) as out:
+        json.dump(result, out, indent=2); out.write("\n")
+        temp = out.name
+    os.replace(temp, target)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "_worker":
+        try:
+            result = worker(Path(argv[1]), argv[2], json.loads(sys.stdin.read()))
+        except DevError as exc:
+            result = {"ok": False, "problem": str(exc)}
+        except Exception:  # Do not put source rows, paths, errors or settings in a report.
+            result = {"ok": False, "problem": "candidate preflight/execution failed; inspect the source locally"}
+        print(json.dumps(result, indent=2))
+        return 0 if result["ok"] else 1
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+    prep = sub.add_parser("prepare"); prep.add_argument("--ref", default="main")
+    probe = sub.add_parser("check"); probe.add_argument("view")
+    probe.add_argument("--live", action="store_true"); probe.add_argument("--report")
+    probe.add_argument("--param", action="append", default=[])
+    probe.add_argument("--output", help="write a UTF-8 JSON report directly (avoids PowerShell redirect encoding)")
+    compare = sub.add_parser("compare-site-plan")
+    compare.add_argument("--live", action="store_true", required=True)
+    compare.add_argument("--against", choices=("copy", "live"), default="copy")
+    compare.add_argument("--output")
+    serve = sub.add_parser("serve"); serve.add_argument("--live", action="store_true", required=True)
+    serve.add_argument("--port", type=int, default=8876)
+    ns = ap.parse_args(argv)
+    try:
+        if ns.command == "prepare":
+            result = prepare(ns.ref)
+        elif ns.command == "check":
+            result = check(ns.view, ns.live, ns.param, ns.report)
+        elif ns.command == "compare-site-plan":
+            result = check("land_use_live", live=True, compare=ns.against)
+        else:
+            if not 1024 <= ns.port <= 65535 or ns.port == 8765:
+                raise DevError("Choose a development port from 1024 to 65535 other than the staff port 8765")
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.settimeout(0.5)
+                if listener.connect_ex(("127.0.0.1", ns.port)) == 0:
+                    raise DevError("Development port is busy; stop the earlier preview or choose another port")
+            result = check("issued")
+            if not result["ok"]:
+                raise DevError("Candidate must pass offline preflight before its preview starts")
+            folder, _commit = current()
+            print("Development preview: http://127.0.0.1:%d/ (commit %s; stop with Ctrl+C)" % (ns.port, result["commit"]), flush=True)
+            return subprocess.call([sys.executable, str(folder / "serve_dashboard.py"), "--no-browser", "--port", str(ns.port)], cwd=folder)
+        result["format"] = "permit-sql-dev-report-v1"
+        if getattr(ns, "output", None):
+            write_report(ns.output, result)
+        print(json.dumps(result, indent=2))
+        return 0 if result["ok"] else 1
+    except KeyboardInterrupt:
+        return 130
+    except (DevError, OSError) as exc:
+        print(json.dumps({"ok": False, "problem": str(exc) if isinstance(exc, DevError) else "Local developer files could not be accessed"}))
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

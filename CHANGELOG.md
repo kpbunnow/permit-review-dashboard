@@ -1,11 +1,19 @@
 # Changelog
 
+## 6.18
+
+- When an older installed version is still running, explain the handoff without reopening an old-version window and resetting its heartbeat timer. Same-version reuse remains unchanged; normal idle grace is retained.
+- Site Plan provenance matches the actual fetched answer object; identical bytes from a different fetch cannot borrow its live marker.
+- Issued details now reuse source freshness metadata for live, downloaded and retained answers instead of hardcoding live data.
+- Add the developer-only no-Git query/preview loop and update the roadmap/acceptance handoff around completed S1 work, S2 checks and full-workload performance.
+
 ## 6.17
 
 - Exclude future issuance dates from the declared last-90-days summary and its probe. Preserve the accepted issuance event mapping and scope.
 - Record-oriented views show distinct-record count guidance, applicability-aware details and record metrics, and can open without loading unrelated review/assignment sources.
 - Site Plan comparison requires explicit --live, refuses wrong answer roots/missing workflow keys and recognizes whitespace-only missing contacts as legitimate live additions. Output remains counts only.
 - Record the maintainer's S1 source acceptance while retaining the trial, second-account and DBA date-confirmation limits.
+- Developer-only no-Git kit: fetch a pinned source revision, preflight/test one query and preview on a separate loopback port without staff packaging. Staff release lists remain unchanged.
 
 ## 6.16
 

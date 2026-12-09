@@ -5,7 +5,8 @@ Filled from [the intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) during the
 (release 6.09, developer kit `SQL_Verification_v6.09.zip`). Catalog metadata
 and sanitized decisions only; no permit rows, names or raw errors. Facts not
 yet confirmed by the DBA/source owner stay **Unknown**. This is a worksheet,
-not an acceptance record.
+now includes dated source acceptance evidence below; current status belongs
+to [ROADMAP](ROADMAP.md).
 
 ## Session results (items 1–4)
 
@@ -197,9 +198,15 @@ Permit Issuance task completed as "Issued" (`BPERMIT_DETAIL.FIRST_ISSUED_DATE`
 is not written since 2010; tell the DBA, whose answer named it). Still to
 confirm with the DBA: that this task date is the authoritative issued date.
 
-### Open after acceptance (not blocking)
+### Cleanup observations and resolution
 
-Seen on 6.13 in the Issued permits view; for one cleanup release:
+Observed on 6.13. v6.17 (#139) fixes items 1–3 and 5. Item 4 is
+improved for Issued-only startup: it requests only that record source;
+previously requested sources keep their refresh lifecycle. The whole task
+population remains approved, with further scaling tracked as PERF1. Targeted
+GUI/source-delta retest is still needed; this does not mark it passed.
+
+Original observations:
 1. The count note says a permit can appear in multiple statuses; in this view
    each permit appears once.
 2. The in-card "All reviews" table shows Assigned to "Not Yet Assigned" for an
