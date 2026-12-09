@@ -71,6 +71,9 @@ EVENTS_VIEW = {
     "payload": BUDGET,
 }
 
+# Asking for this permit's events fails (a failure must stay in its own slot).
+FAILING_RECORDS = ("ZON-2099-00003",)
+
 ISSUED_ROWS = [
     {"RecordID": "BLD-2099-00001", "IssuedDate": "2026-11-02", "Kind": "BLD"},
     {"RecordID": "BLD-2099-00002", "IssuedDate": "2026-11-20", "Kind": "BLD"},
@@ -109,6 +112,12 @@ class Executor:
         if self.fail_with:
             return subprocess.CompletedProcess(cmd, 0, self.fail_with.encode("utf-8"), b"")
         values = {p["n"]: p["v"] for p in params}
+        if env["REPORT_XML_NAME"] not in (ISSUED_REPORT["name"], EVENTS_REPORT["name"]):
+            # Any other (shipped) view: a valid, empty answer of its own shape.
+            other = {"ns": env["REPORT_XML_NS"], "name": env["REPORT_XML_NAME"], "tablix": env["REPORT_XML_TABLIX"]}
+            return subprocess.CompletedProcess(cmd, 0, b"OK:" + base64.b64encode(_xml(other, [])), b"")
+        if values.get("@p_record") in FAILING_RECORDS:
+            return subprocess.CompletedProcess(cmd, 0, b"ERR:500:Synthetic failure for this permit", b"")
         if env["REPORT_XML_NAME"] == ISSUED_REPORT["name"]:
             rows = [r for r in ISSUED_ROWS if r["IssuedDate"] >= values["@p_since"]
                     and (values["@p_kind"] is None or r.get("Kind") == values["@p_kind"])]

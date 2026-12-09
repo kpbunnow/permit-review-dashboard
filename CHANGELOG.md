@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.01
+
+- Groundwork for new datasets on the page (roadmap Q4–Q6). Nothing staff see changes.
+- The dashboard can ask the database for one permit's details, or one date range, and keep each answer apart. Identical requests share one load. A failed or late answer for one permit can never show another permit's data. Answers are kept for a few minutes, within a size limit.
+- Full details can include a section that loads only when opened, page by page, and says honestly whether everything is shown ("All 7 rows" or "more exist"). It has a retry when a load fails.
+- Proven end to end with synthetic data through the real server, including on Windows PowerShell 5.1. The recipe for a real dataset and the city-PC checks it still needs are in `docs/SQL_SOURCE_RECIPE.md`.
+
 ## 6.00
 
 - Groundwork for reading new datasets straight from the database (roadmap Q1 and Q2). Nothing staff see changes; the views and their data are the same.

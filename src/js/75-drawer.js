@@ -77,7 +77,7 @@ function toggleInlineDetails(rec, btn){
   var open = btn.getAttribute("aria-expanded") !== "true";
   var p = STATE.byId && STATE.byId.get(id);
   if (open && !p) return;
-  if (open) { _inlineDetails[id] = true; panel.innerHTML = inlineDetailsHtml(p, reviewType()); }
+  if (open) { _inlineDetails[id] = true; panel.innerHTML = inlineDetailsHtml(p, reviewType()); hydrateScopedSections(panel); }
   else { delete _inlineDetails[id]; panel.innerHTML = ""; }
   panel.classList.toggle("hidden", !open);
   btn.setAttribute("aria-expanded", open ? "true" : "false");
@@ -87,7 +87,7 @@ function toggleInlineDetails(rec, btn){
 function refreshInlineDetails(rt){
   document.querySelectorAll(".rec .rec-details:not(.hidden)").forEach(function(panel){
     var p = STATE.byId && STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
-    if (p) panel.innerHTML = inlineDetailsHtml(p, rt);
+    if (p) { panel.innerHTML = inlineDetailsHtml(p, rt); hydrateScopedSections(panel); }
   });
 }
 
@@ -268,6 +268,7 @@ function fillDrawer(){
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   body.innerHTML = p ? drawerHtml(p, reviewType())
     : '<p class="dr-muted">This permit is no longer in the report.</p>';
+  hydrateScopedSections(body);
   syncTemplateChoices(reviewType(), true);
   if (hadFocus) document.getElementById("drawerTitle").focus();
 }

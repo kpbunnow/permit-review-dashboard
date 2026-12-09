@@ -68,6 +68,12 @@ jobs:
           node-version: "22"
           check-latest: true
           package-manager-cache: false
+      # The SQL foundation scenario starts the real Python server
+      # (tools/sql_foundation_demo.py) with synthetic data.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          check-latest: true
       - name: Install integrity-locked browser tooling
         run: npm ci --prefix tools/browser --ignore-scripts
       - name: Audit locked browser dependencies
