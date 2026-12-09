@@ -219,5 +219,8 @@ function taskAssignment(p, taskId, prefix){
   var owner = approvalAssignee(p[prefix + "_status"], live.assignedTo, approvalAssignee(live.status, "", live.actionBy));
   return { known: true, basis: owner ? "approval" : "known", name: live.assignedTo || owner, actionBy: live.actionBy || lastActor,
            date: live.assignedDate, dept: live.assignedDept,
-           others: all.slice(1).map(function(t){ return {name: t.assignedTo, date: t.assignedDate, id: t.id}; }) };
+           others: all.slice(1).map(function(t){
+             var fallback = approvalAssignee(t.status, t.assignedTo, t.actionBy);
+             return {name: t.assignedTo || fallback, basis: fallback ? "approval" : "known", date: t.assignedDate, id: t.id};
+           }) };
 }

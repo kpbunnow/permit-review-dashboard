@@ -37,7 +37,7 @@ function calculateWorkQualityIssues(p){
     issues.push({
       kind: kind,
       label: t.label || t.task || "Record",
-      reviewer: t.rev || t.reviewer || "Not reported",
+      reviewer: t.rev || t.reviewer || approvalAssignee(t.status, t.reviewer, t.actionBy) || "Not reported",
       source: t.source || "landuse",
       detail: detail,
       action: action
@@ -161,7 +161,7 @@ function checkLandUseTask(t, lm, add, dates){
   checkMissingFlags(t, add);
   if (t.activityKnown && !t.active) return; // readiness evidence, not workload
   var cat = landUseCategory(t);
-  if (landUseTaskOpen(t) && stageOwner(cat[0], cat[1], "lu") === "ours" && !t.reviewer)
+  if (landUseTaskOpen(t) && stageOwner(cat[0], cat[1], "lu") === "ours" && !t.reviewer && !approvalAssignee(t.status, t.reviewer, t.actionBy))
     add(
       "assignment",
       t,
