@@ -92,13 +92,18 @@ code; do not bypass the policy or add credentials to files.
 - Baseline v6.16: 386 Python checks (15 local platform skips), 372 JS tests.
 - v6.17 corrections: 390 Python checks (15 local skips), 373 JS tests,
   106 synthetic Chromium scenarios; build, manifest, syntax and pyflakes pass.
-- v6.18/kit: 403 Python checks (15 local skips), 374 JS tests and the same
+- v6.18/kit: 404 Python checks (15 local skips), 374 JS tests and the same
   106 synthetic Chromium scenarios; required build/manifest/syntax/lint checks.
 - Developer regressions cover immutable pinning, download failure preserving
   current state, hash corruption, path/installed-root refusal, isolated worker
   imports, no-SQL preflight, safe errors/parameters, explicit preview opt-in,
   busy-port refusal and report-file preservation. Extracted archive tests run
-  its offline command without a checkout. No runtime release-list change.
+  its offline command without a checkout. A final extracted-preview check
+  caught the helper passing --port to a server that accepts only the existing
+  PERMIT_DASH_PORT environment setting. The developer-only follow-up corrects
+  the child environment without changing the parent/staff configuration and
+  adds an actual extracted-helper/server health/version/HTML regression. It
+  never runs page JavaScript or data endpoints. No runtime release-list change.
 - Required Windows/Ubuntu/browser CI also audits locked tooling and the
   existing maximum-history/browser/server/fragmented-stream budgets. The PR
   introducing this document must pass those checks on its exact head before

@@ -322,7 +322,9 @@ def main(argv=None):
                 raise DevError("Candidate must pass offline preflight before its preview starts")
             folder, _commit = current()
             print("Development preview: http://127.0.0.1:%d/ (commit %s; stop with Ctrl+C)" % (ns.port, result["commit"]), flush=True)
-            return subprocess.call([sys.executable, str(folder / "serve_dashboard.py"), "--no-browser", "--port", str(ns.port)], cwd=folder)
+            env = os.environ.copy()
+            env["PERMIT_DASH_PORT"] = str(ns.port)
+            return subprocess.call([sys.executable, str(folder / "serve_dashboard.py"), "--no-browser"], cwd=folder, env=env)
         result["format"] = "permit-sql-dev-report-v1"
         if getattr(ns, "output", None):
             write_report(ns.output, result)
