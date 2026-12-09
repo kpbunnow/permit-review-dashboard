@@ -61,7 +61,8 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.deepEqual(Array.from(D.viewsInSection("lu"), v => v.id), ["lu"]);
   assert.equal(D.sectionOf("hist"), "bcr");
   assert.equal(D.sectionOf("lu"), "lu");
-  assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "issuance", "issued", "tasks"]);  // 5.70: the live task list serves the whole section
+  assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "issuance", "tasks"]);  // 6.10: Issued permits loads only while open
+  assert.deepEqual(Array.from(D.reportsInSection("bcr", "issued")), ["main", "historic", "issuance", "issued", "tasks"]);  // 5.70: the live task list serves the whole section
   assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse"]);
 });
 

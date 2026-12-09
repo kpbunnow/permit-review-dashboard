@@ -389,7 +389,7 @@ DATABASE_VIEWS = {
                  "grain": "one row per active Permit Issuance task",
                  "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"},
     "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 1,
-               "role": "records", "load": "with section", "probe": "db_issued_live",
+               "role": "records", "load": "on demand", "probe": "db_issued_live",
                "acceptance": "S1 issued-permit summary (trial; source acceptance pending)",
                "required": ("RecordID", "IssuedDate", "RecordGroup", "RecordType"),
                "columns": ("Status", "StatusDate", "RecordSubType", "RecordCategory", "Address",

@@ -152,6 +152,8 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
+//   loadOnOpen  the view's report is fetched only while the view is open
+//              (not with every refresh of its section); 6.10 Issued permits
 //   taskTypeFilter  shows the task-type choice (a task-list track: Site
 //              Plan, Other reviews); staff and type filters then match the
 //              same open task
@@ -224,7 +226,7 @@ var REVIEW_TYPES = [
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
   { id: "issued", label: "Issued permits (trial)", track: "isd", report: "issued", section: "bcr",
-    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [],
+    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     hideCategories: [CAT_IN_LINE, CAT_READY],
     categoryNames: (function(){

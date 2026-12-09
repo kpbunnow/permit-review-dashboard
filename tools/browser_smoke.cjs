@@ -198,9 +198,13 @@ async function scenario(name, run) {
       const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
         row('ISD-2026-0001',1)+row('ISD-2026-0002',20,'Balance="40.00"')+row('ISD-2026-0003',60)+
         row('ISD-2026-0004',3,'RecordType="Fire"').replace('RecordType="Building" ','')+'</Details_Collection></Issued></Report>';
-      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
+      let hits=0;
+      await p.route('**/db/issued.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Not asked for (and no badge) until its view opens.
+      assert.equal(hits,0);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),0);
       await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,3);
+      assert.equal(hits,1);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),1);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['ISD-2026-0001','ISD-2026-0002','ISD-2026-0003']);
       assert.match(await p.locator('#cardsArea').innerText(),/Issued in the last 7 days/);
@@ -1352,7 +1356,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Other reviews"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Other reviews"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);

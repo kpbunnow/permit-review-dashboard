@@ -95,7 +95,7 @@
       "freshness": "live",
       "grain": "one row per issued permit",
       "linked": "ERDBPROD",
-      "load": "with section",
+      "load": "on demand",
       "name": "DashboardIssuedPermits",
       "namespace": "DashboardIssuedPermits",
       "need_rows": false,
