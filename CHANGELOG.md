@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.00
+
+- Groundwork for reading new datasets straight from the database (roadmap Q1 and Q2). Nothing staff see changes; the views and their data are the same.
+- Every database view now declares a complete, checked contract: what it contributes, when it loads, what one row is, what an answer covers, its row key, its live check and its acceptance item. An incomplete registration stops the dashboard at start instead of half-working. `docs/SOURCE_MANIFEST.json` records these facts, and tests keep the page and the server in agreement.
+- Database views can take typed request values, such as a permit number, a date or a page position. Each value is checked before anything runs and reaches the database only as a typed parameter, never as part of the query text. Refusals name the parameter, never its value. Permit numbers and other values are kept out of the log and out of error details.
+- A database view without parameters now refuses a request that adds any.
+- How to add a source: `docs/SQL_SOURCE_RECIPE.md`.
+
 ## 5.99
 
 - No-review issuance includes active Permit Issuance records with no Plan/Zoning Review tasks, alongside records whose reported reviews are all Not Required. The source reports the inclusion reason separately, without changing fee/hold/freshness checks.
