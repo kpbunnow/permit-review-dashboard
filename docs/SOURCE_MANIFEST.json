@@ -101,8 +101,8 @@
         "Task"
       ],
       "role": "enrichment",
-      "schema": 1,
-      "scope": "active, unfinished workflow tasks; cannot show that a review was never required"
+      "schema": 2,
+      "scope": "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required"
     }
   },
   "parameter_types": [

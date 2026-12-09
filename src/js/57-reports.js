@@ -70,8 +70,8 @@ var REPORT_SOURCES = {
     matches: tasksRootMatches, section: "bcr",
     usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views, and the Other reviews list",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "active, unfinished workflow tasks; cannot show that a review was never required", complete: true,
-      schema: 1, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
+      scope: "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required", complete: true,
+      schema: 2, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
       depends: [], enriches: ["main", "historic", "issuance"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
