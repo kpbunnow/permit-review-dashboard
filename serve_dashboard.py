@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.18"
+VERSION = "6.19"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -2577,12 +2577,16 @@ def _bind_or_exit(service_mode):
             % (PORT, exc, PORT), service_mode)
 
 
-def _print_banner():
+def _print_banner(opens_browser=True):
     line = "=" * 62
+    # --no-browser (the developer preview, 6.19) opens no tab, so it must not
+    # promise one.
+    browser = ((" A browser tab should open automatically.",
+                " If it doesn't, copy the address above into your browser.")
+               if opens_browser else (" Open the address above in your browser.",))
     for text in (line, " Permit Review Dashboard   v%s" % VERSION, line, "",
                  "   Your dashboard:  %s" % _url_for("localhost"), "",
-                 " A browser tab should open automatically.",
-                 " If it doesn't, copy the address above into your browser.", "",
+                 ) + browser + ("",
                  " LEAVE THIS WINDOW OPEN while you use the dashboard.",
                  " Closing it (or pressing Ctrl+C) shuts the dashboard down.", "",
                  line, ""):
@@ -2630,7 +2634,7 @@ def main():
         log.warning("%s is not one of %s; it was ignored", env, ", ".join(DATA_SOURCES))
     log.info("Data sources: active workflow %s, Historic %s", ACTIVE_WORKFLOW_SOURCE, HISTORIC_SOURCE)
     if not service_mode:
-        _print_banner()
+        _print_banner(not args.no_browser)
         if not args.no_browser:
             _open_browser_soon()
 

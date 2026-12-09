@@ -8995,13 +8995,23 @@ function buildReviewerRoster(plist){
 // Per-record HTML
 // ----------------------------------------------------------------------------
 
+// The list goes in a chunk at a time (6.19). One string for every record hit
+// the browser's string limit (about 536 million characters; "Invalid string
+// length") on the city PC once the full Assignments load (244,000 tasks) was
+// in: the page kept the previous screen and said "Could not display the
+// report". RECORD_CHUNK rows per string stays far below that limit.
+var RECORD_CHUNK = 2000;
 function renderRecordList(){
-  var rows = [];
-  for (var i = 0; i < STATE.permits.length; i++) {
-    rows.push(renderOneRecord(STATE.permits[i]));
+  var list = document.getElementById("list");
+  list.classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
+  list.innerHTML = "";
+  for (var start = 0; start < STATE.permits.length; start += RECORD_CHUNK) {
+    var rows = [];
+    for (var i = start; i < Math.min(start + RECORD_CHUNK, STATE.permits.length); i++) {
+      rows.push(renderOneRecord(STATE.permits[i]));
+    }
+    list.insertAdjacentHTML("beforeend", rows.join(""));
   }
-  document.getElementById("list").classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
-  document.getElementById("list").innerHTML = rows.join("");
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
@@ -12956,6 +12966,17 @@ function supportLoadState(reports, loading, error, hasData){
   if (error || requested.some(function(r){ return !r.ok; })) return hasData ? "partial" : "unavailable";
   return requested.length ? "ready" : "not loaded";
 }
+// Where a page error happened, as the error type and the names of the
+// functions it passed through (6.19): enough to find the code, with no
+// message text, data, file paths or addresses. "none" when nothing failed.
+function errorLocation(err){
+  if (!err) return "none";
+  var name = /^[A-Za-z]+$/.test(err.name || "") ? err.name : "Error";
+  var names = [], re = /(?:^|\n)\s*at\s+(?:new\s+)?([A-Za-z_$][\w$.]*)\s*\(|(?:^|\n)([A-Za-z_$][\w$.]*)@/g, m;
+  var stack = String(err.stack || "");
+  while ((m = re.exec(stack)) && names.length < 8) names.push(m[1] || m[2]);
+  return name + (names.length ? " in " + names.join(" < ") : "");
+}
 function updateSupportSummary(){
   var stage = _lastLoadError && _lastLoadError.stage;
   var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
@@ -12963,6 +12984,7 @@ function updateSupportSummary(){
     "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
     "Source: " + supportSourceSummary(STATE.reports),
     "State: " + supportLoadState(STATE.reports, _loadInFlight, _lastLoadError, !!_lastGoodData) + (_lastLoadError ? " (failed at " + safeStage + ")" : ""),
+    "Error location: " + errorLocation(_lastLoadError),
     "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
     "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
     "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];

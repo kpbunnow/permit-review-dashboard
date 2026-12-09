@@ -527,3 +527,19 @@ class LogNoiseReviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BannerTests(unittest.TestCase):
+    def test_no_browser_banner_promises_no_tab(self):
+        # The developer preview runs with --no-browser; its banner said a tab
+        # would open (6.19).
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            sd._print_banner(False)
+        self.assertNotIn("should open automatically", out.getvalue())
+        self.assertIn("Open the address above", out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            sd._print_banner()
+        self.assertIn("should open automatically", out.getvalue())

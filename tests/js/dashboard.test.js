@@ -493,3 +493,15 @@ test('Site Plan parent relationships use explicit metadata, not a display label'
   filters.rt='other'; filters.view=d.reviewTypeDef('other'); child.parent='LM Agency Verification';
   assert.equal(d.filteredTasks(filters,permit,tasks).length,0,'other views do not inherit the Site Plan group rule');
 });
+
+test("errorLocation names the error type and functions only (6.19)", () => {
+  const { errorLocation } = D;
+  assert.equal(errorLocation(null), "none");
+  const err = new RangeError("Invalid string length for 123 MAIN ST");
+  err.stack = "RangeError: Invalid string length for 123 MAIN ST\n    at Array.join (<anonymous>)\n" +
+    "    at renderRecordList (http://127.0.0.1:8765/:5000:12)\n    at renderAll (http://127.0.0.1:8765/:4000:3)\n    at http://127.0.0.1:8765/:9:9";
+  assert.equal(errorLocation(err), "RangeError in Array.join < renderRecordList < renderAll");
+  const firefox = new Error("x"); firefox.stack = "presentLoadedData@http://127.0.0.1:8765/:1:1\n@http://127.0.0.1:8765/:2:2";
+  assert.equal(errorLocation(firefox), "Error in presentLoadedData");
+  assert.equal(errorLocation({ name: "<b>", stack: "" }), "Error");
+});

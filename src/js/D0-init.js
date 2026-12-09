@@ -262,6 +262,17 @@ function supportLoadState(reports, loading, error, hasData){
   if (error || requested.some(function(r){ return !r.ok; })) return hasData ? "partial" : "unavailable";
   return requested.length ? "ready" : "not loaded";
 }
+// Where a page error happened, as the error type and the names of the
+// functions it passed through (6.19): enough to find the code, with no
+// message text, data, file paths or addresses. "none" when nothing failed.
+function errorLocation(err){
+  if (!err) return "none";
+  var name = /^[A-Za-z]+$/.test(err.name || "") ? err.name : "Error";
+  var names = [], re = /(?:^|\n)\s*at\s+(?:new\s+)?([A-Za-z_$][\w$.]*)\s*\(|(?:^|\n)([A-Za-z_$][\w$.]*)@/g, m;
+  var stack = String(err.stack || "");
+  while ((m = re.exec(stack)) && names.length < 8) names.push(m[1] || m[2]);
+  return name + (names.length ? " in " + names.join(" < ") : "");
+}
 function updateSupportSummary(){
   var stage = _lastLoadError && _lastLoadError.stage;
   var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
@@ -269,6 +280,7 @@ function updateSupportSummary(){
     "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
     "Source: " + supportSourceSummary(STATE.reports),
     "State: " + supportLoadState(STATE.reports, _loadInFlight, _lastLoadError, !!_lastGoodData) + (_lastLoadError ? " (failed at " + safeStage + ")" : ""),
+    "Error location: " + errorLocation(_lastLoadError),
     "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
     "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
     "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
