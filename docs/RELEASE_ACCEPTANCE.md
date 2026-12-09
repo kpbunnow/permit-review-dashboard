@@ -329,3 +329,21 @@ accepted Zoning cases, excluded temporary/non-building types, no-review bases,
 stage completion, distinct counts and financial/hold behavior on the city PC.
 The prior financial examples passed on v6.04; population/stage changes need the
 targeted comparison again. N1/SA17 and X1 remain separate open gates.
+
+## v6.06 Assignments query staging: city timing/population retest pending
+
+The v6.04 workstation source timed out at the 90-second process budget.
+v6.06 materializes selected permit facts/addresses once per distinct record
+and parent names once per selected process, before projecting workflow rows.
+It excludes explicitly completed tasks from current assignment work, preserves
+missing completion flags as unknown, and uses one predicate for the query and
+its count-only diagnostic. Schema 2 marks that semantic clarification.
+
+The 60-second SQL and 90-second process limits are unchanged. Synthetic checks
+prove predicate behavior and staging structure, not the actual city query plan,
+blocking, indexes or response time. Compare known active/open and unknown-flag
+cases, assignment actors, distinct process/step counts, the diagnostic count,
+Other reviews and timing on the city PC. If it still times out, have the DBA
+capture its plan/waits and determine the next change; do not call the timeout
+resolved from a Linux/CI pass or raise the limit without evidence. My work &
+team staff testing remains deferred by the maintainer.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.06
+
+- The Assignments query stages distinct permit facts and process-parent data once, avoiding repeated address and parent lookups per task. Explicitly completed tasks are excluded from current work, while missing completion flags remain unknown. The count-only diagnostic shares the actual query predicate.
+- Assignments schema 2 documents the flag semantics. Timeout limits are unchanged; the city-workstation query plan, timing and population still require a targeted retest.
+
 ## 6.05
 
 - Issuance and No-review issuance now use the verified Permitting/Building and Permitting/Zoning population consistently. A no-review flag no longer admits unrelated record types such as temporary permits.
