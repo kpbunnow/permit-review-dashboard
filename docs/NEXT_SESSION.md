@@ -1,7 +1,7 @@
 # Next workstation session
 
 Use the new no-Git developer kit. **No staff installation is needed to start.**
-[ROADMAP](ROADMAP.md) owns status; the [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md)
+[ROADMAP](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ROADMAP.md) owns status; the [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md)
 preserves the maintainer's completed source acceptance and written X1 decision.
 Report one item at a time: version/commit, Pass/Fail/Blocked and safe findings.
 
