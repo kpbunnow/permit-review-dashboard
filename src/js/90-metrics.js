@@ -32,7 +32,7 @@ function stageLabel(cat, sub){
 
 function collectMetrics(activeTrack){
   var m = { total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
-    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {} };
+    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
   var rt = reviewType();
   STATE.permits.forEach(function(p){
     if (!permitInReviewType(p, rt)) return;
@@ -40,6 +40,7 @@ function collectMetrics(activeTrack){
     var primary = primaryReviewTask(tasks, activeTrack);
     if (!primary) return;
     m.total++;
+    m.categories[primary.cat] = (m.categories[primary.cat] || 0) + 1;
     var owner = stageOwner(primary.cat, primary.sub, activeTrack);
     m[owner === "other" ? "other" : owner]++;
     var ours = tasks.filter(function(t){ return stageOwner(t.cat, t.sub, activeTrack) === "ours"; });
@@ -70,7 +71,17 @@ function collectMetrics(activeTrack){
 // The metrics panel's HTML for a set of counts `m` (see collectMetrics) and
 // the review type being looked at. A pure function of its arguments: it
 // reads nothing from the page, so it can be tested on its own.
+function recordMetricsHtml(m, view){
+  var names = view.categoryNames || {}, cats = Object.keys(names);
+  return '<p class="m-defs">' + m.total + ' loaded ' + esc(view.noun || "records") +
+    '. Each record appears once. These counts cover the loaded view and ignore list filters.</p>' +
+    '<div class="m-tiles">' + cats.map(function(cat){
+      return '<div class="m-tile"><span class="m-n">' + (m.categories[cat] || 0) + '</span>' +
+        '<span class="m-l">' + esc(names[cat]) + '</span></div>';
+    }).join("") + '</div>';
+}
 function metricsHtml(m, activeTrack){
+  if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") return recordMetricsHtml(m, reviewTypeDef(reviewType()));
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
@@ -175,6 +186,10 @@ function renderMetrics(activeTrack){
   var panel = document.getElementById("metricsPanel");
   if (!panel || panel.classList.contains("hidden")) return;
 
+  if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") {
+    panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack);
+    return;
+  }
   panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack) +
     '<section id="mHistory" class="m-history" aria-live="polite"></section>';
   historyEnsure(activeTrack);

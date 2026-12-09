@@ -76,7 +76,7 @@
       "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"
     },
     "issued": {
-      "acceptance": "S1 issued-permit summary (trial; source acceptance pending)",
+      "acceptance": "S1 maintainer source acceptance recorded 2026-12-09 on 6.13; trial pending second account and DBA date confirmation",
       "bound": [],
       "bounds": null,
       "columns": [

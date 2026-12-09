@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.17
+
+- Exclude future issuance dates from the declared last-90-days summary and its probe. Preserve the accepted issuance event mapping and scope.
+- Record-oriented views show distinct-record count guidance, applicability-aware details and record metrics, and can open without loading unrelated review/assignment sources.
+- Site Plan comparison requires explicit --live, refuses wrong answer roots/missing workflow keys and recognizes whitespace-only missing contacts as legitimate live additions. Output remains counts only.
+- Record the maintainer's S1 source acceptance while retaining the trial, second-account and DBA date-confirmation limits.
+
 ## 6.16
 
 - **Historic district tags sit on the line**, right after the address and before the description (staff request). The same place holds the other small tags (Sign, LM ready to advance).

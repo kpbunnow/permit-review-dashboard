@@ -76,3 +76,13 @@ test('a balance left on an issued permit shows on the card and in Full details',
   assert.match(D.issuedDetailHtml(permits.get('BLD-2099-00105')), /Credit \$10\.00/);
   assert.match(D.detailSectionsHtml(permits.get('BLD-2099-00101')), /data-section="issued"/);
 });
+
+
+test('record view metrics and details do not invent review ownership and initial loading is isolated',()=>{
+ const D=domain(),{permits}=merged(D),p=permits.get('BLD-2099-00101');
+ assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued']);
+ const html=D.inlineDetailsHtml(p,'issued');assert.match(html,/Not applicable/);assert.doesNotMatch(html,/Not Yet Assigned/);
+ const metrics=D.metricsHtml(D.collectMetrics('isd'),'isd');
+ assert.match(metrics,/Each record appears once/);assert.doesNotMatch(metrics,/needs review|Review Done|holding these|Who is working/i);
+ assert.doesNotMatch(D.drawerHtml(p,'issued'),/<dt>Assigned to<\/dt>/);
+});
