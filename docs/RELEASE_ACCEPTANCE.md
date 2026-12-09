@@ -177,7 +177,7 @@ Check that multi-task category counts overlap as explained, primary/matching tas
 
 ## Open-task filters and agency readiness (5.50)
 
-Using authorized test records, check task-only, assigned-staff-only and combined filters. Selecting Traffic Engineering and a staff member must match that person's active unfinished Traffic Engineering task, rather than another task on the same record. A prior actor must not become the current assignee. Check saved filters before/after refresh, reopen and section switching.
+Using authorized test records, check task-only, assigned-staff-only and combined filters. Selecting Traffic Engineering and a staff member must match that person's active unfinished Traffic Engineering task, rather than another task on the same record. A prior actor must not become the current assignee on an unapproved/reopened task. See the v6.07 approval-only exception below. Check saved filters before/after refresh, reopen and section switching.
 
 Verify a parent with two explicit completed children qualifies, while missing flags, missing children, an inactive/completed parent, a reopened child and an inactive unfinished child do not. Compare the section count, row indicator, Full details and ready queue. Use a downloaded/stale copy to confirm the qualification and verify current Accela workflow before advancing manually. No write/advance action is added by this dashboard. Ensure the published SSRS dataset includes all direct agency subtasks; its coverage must match the SQL fallback. The existing record-date window still limits which records are loaded.
 
@@ -360,3 +360,30 @@ subtasks and Building/Zoning approvals in issuance Full details against Accela.
 The personal observation signature advances to 3 and rebaselines old history
 without fabricated changes; personal note keys and history envelope stay stable.
 Personal work/team staff acceptance is still deferred.
+
+## v6.08 guided-pass handoff: corrected-source retests pending
+
+The [December 8 guided pass](ACCEPTANCE_V6_03_2026-12-08.md) is finished.
+v6.04 LM parent/open-subtask filtering passed. Missing ready-to-advance, hold
+and unfinished-prerequisite examples remain blocked. All My work & team staff
+checks are deferred. Accela navigation remains unresolved (#124), not passed
+from a constructed URL or mocked browser. No additional account or S1 source
+acceptance was established.
+
+v6.08 refreshes Support details after committed lazy-source loads and qualifies
+partial availability and actual source provenance. Retest it along with the
+v6.05–v6.07 population, Assignments and approval-owner changes using
+[NEXT_SESSION](NEXT_SESSION.md). Separate S1 verification begins with
+[SQL_VERIFICATION_SESSION](SQL_VERIFICATION_SESSION.md); the developer kit is
+not included in the staff installer. Original accepted scope remains historical
+evidence. N1 and X1 retain their separate gates in ROADMAP.
+
+## v6.09 approval consistency and handoff
+
+Additional active instances in Full details apply their own approval-actor
+fallback with the same visible provenance; reopened instances never borrow the
+primary task's actor. Site Plan data checks use the approved owner while still
+reporting unfinished/unknown completion. Existing staff My work & team testing
+remains deferred. Retest all targeted corrections on v6.09 using NEXT_SESSION;
+the observation signature remains 3 and no new source/query scope is introduced.
+The developer-only SQL kit is built separately from the staff release.

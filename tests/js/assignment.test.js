@@ -189,3 +189,18 @@ test('Site Plan approval actor is visible without changing explicit completion a
   assert.match(D.inlineDetailsHtml(p, 'lu'), /Avery &lt;Example&gt;[\s\S]*from approval/);
   assert.equal(Array.from(D.workTasks(p)).find(t => t.track === 'lu').rev, t.rev);
 });
+
+
+test('additional active review instances disclose their own approval fallback without borrowing the primary actor', () => {
+  const D = domain(), p = withTasks(D, permit(D), [
+    {RecordID:'BLD-2026-0001', Task:'Plan Review', ProcessId:'4', StepId:'1', Active:'Y', Complete:'N', AssignedTo:'Primary Owner', AssignedDate:'2026-12-08T12:00:00'},
+    {RecordID:'BLD-2026-0001', Task:'Plan Review', ProcessId:'3', StepId:'1', Active:'Y', Complete:'N', Status:'Approved', ActionBy:'Additional Approver'},
+    {RecordID:'BLD-2026-0001', Task:'Plan Review', ProcessId:'2', StepId:'1', Active:'Y', Complete:'N', Status:'Revision Received', ActionBy:'Prior Actor'}]);
+  const t = plan(D,p);
+  assert.equal(t.rev, 'Primary Owner'); assert.equal(t.others[0].name, 'Additional Approver');
+  assert.equal(t.others[0].basis, 'approval'); assert.equal(t.others[1].name, '');
+  for (const html of [D.inlineDetailsHtml(p,'plan'), D.drawerHtml(p,'plan')]) {
+    assert.match(html, /Additional Approver[\s\S]*from approval/);
+    assert.doesNotMatch(html, /Prior Actor/);
+  }
+});

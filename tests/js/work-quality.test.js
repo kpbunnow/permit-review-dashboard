@@ -39,3 +39,16 @@ test('quality evidence is escaped and filtered without mutating workflow facts',
  d.WORK.qualityType='assignment';assert.match(d.renderWorkQuality([{p}],''),/No matching checks/);
  assert.equal(JSON.stringify(p),before);
 });
+
+
+test('Site Plan data checks use the same approval owner but keep incomplete flags visible',()=>{
+ const d=load();
+ const p=record({lu_tasks:[lu({reviewer:'',status:'Approved',actionBy:'Approval Example'})]});
+ const before=JSON.stringify(p), issues=d.workQualityIssues(p);
+ assert.equal(issues.filter(i=>i.kind==='assignment').length,0);
+ assert.equal(issues.filter(i=>i.kind==='flags').length,1);
+ assert.equal(issues.find(i=>i.kind==='flags').reviewer,'Approval Example');
+ assert.equal(JSON.stringify(p),before);
+ p.lu_tasks[0].status='Revision Received';
+ assert.equal(d.workQualityIssues(p).filter(i=>i.kind==='assignment').length,1);
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.09
+
+- Apply the labelled approval-owner fallback to additional active instances in Full details. Keep Site Plan data checks consistent with that owner while still flagging unadvanced/unknown completion.
+- Consolidate the guided workstation results and correction retests. Add a separate developer-only SQL verification kit and one-item-at-a-time S1 handoff; no live services are contacted by its build or offline checks.
+
 ## 6.08
 
 - Support details refresh after each committed lazy-source load. They distinguish database, report-server, downloaded and unestablished provenance, and report partial availability when a requested source fails. Unopened sections remain unrequested rather than failed.
