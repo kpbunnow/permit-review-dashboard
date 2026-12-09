@@ -94,6 +94,46 @@ exist. A new source adds facts. It must not add `if (id === ...)` branches.
    reports counts, bytes, timing and missing columns, never rows. Record the
    result for the acceptance item.
 
+## Discovery and validation on a city PC (roadmap Q3)
+
+`tools/sql_discovery.py` is a development tool. It is never shipped, and
+staff never see it. It runs fixed `INFORMATION_SCHEMA` queries with your
+Windows sign-in through the dashboard's own PowerShell bridge. Its filters
+are bound as typed parameters. Add `--linked` to run on ERDBPROD.
+
+```bash
+python tools/sql_discovery.py search INSPECT --live --linked
+```
+
+```bash
+python tools/sql_discovery.py dictionary dbo SOME_TABLE --live --linked > my-intake-notes.md
+```
+
+```bash
+python tools/sql_discovery.py validate tasks --live
+```
+
+```bash
+python tools/sql_discovery.py validate some_view --live --param record=BLD-2026-00001
+```
+
+What its output does and does not tell you:
+
+- **Rows:** the output is metadata, counts, bytes and timing only. It never
+  prints rows.
+- **Failures:** a failure is reported as a category ("no permission",
+  "timed out", ...). It never shows the driver's message, a login, a host or
+  a path.
+- **What a catalog shows:** a catalog lists only what your account may see.
+  A missing table may only mean no permission. Seeing a table does not prove
+  you may read its rows.
+- **The dictionary:** every meaning starts as **Unknown**. Fill it in only
+  after the source owner verifies it, in the intake template. Keep any real
+  examples in the approved local location, never in the repository.
+- **Tests:** they use `--fixture tests/fixtures/sql_metadata.json`
+  (synthetic). `validate --answer FILE` checks an exported answer against its
+  view's contract without a database.
+
 ## What the server guarantees for every registered view
 
 - **Paths:** only registered ids have a path. Any other `/db/` path is 404,
