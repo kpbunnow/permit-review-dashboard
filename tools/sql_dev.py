@@ -62,6 +62,31 @@ def verify(folder):
     return manifest
 
 
+def kit_tool_status(commit, tool=None):
+    """Whether this kit's own tools/sql_dev.py matches the prepared revision.
+
+    prepare downloads the four candidate files, never this tool: replacing
+    the running tool from a download is not done. On the city PC (2026-12-09)
+    a fix to this tool (the preview port, #141) did not reach an extracted kit
+    until a new kit was sent, with no sign anything was out of date. Compare
+    git blob IDs and say what to do; never fail prepare over it."""
+    try:
+        answer = github_json("contents/tools/sql_dev.py?ref=" + commit)
+        data = Path(tool or __file__).read_bytes()
+        mine = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+        remote = answer.get("sha", "")
+        if not SHA.fullmatch(remote):
+            return {"kit_tool": "unknown"}
+    except (DevError, OSError, AttributeError):
+        return {"kit_tool": "unknown"}
+    if remote == mine:
+        return {"kit_tool": "current"}
+    return {"kit_tool": "outdated",
+            "kit_tool_note": "This kit's tools/sql_dev.py differs from the prepared revision. "
+                             "Download a fresh developer kit (or copy its tools/sql_dev.py over this one) "
+                             "before check or serve."}
+
+
 def prepare(ref="main", root=ROOT):
     if (root / "current.txt").exists() or (root / "versions").exists():
         raise DevError("Extract the developer kit outside the installed dashboard")
@@ -110,7 +135,9 @@ def prepare(ref="main", root=ROOT):
         json.dump({"commit": commit}, out)
         pointer = out.name
     os.replace(pointer, cache / "current.json")
-    return {"ok": True, "commit": commit, "files": len(FILES), "sql_executed": False}
+    result = {"ok": True, "commit": commit, "files": len(FILES), "sql_executed": False}
+    result.update(kit_tool_status(commit))
+    return result
 
 
 def current(root=ROOT):

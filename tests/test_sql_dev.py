@@ -139,6 +139,24 @@ class DeveloperLoopTests(unittest.TestCase):
             self.assertIn(expected,result['answer']['problem']);self.assertNotIn('PRIVATE',repr(result))
 
 
+    def test_prepare_says_when_the_kit_tool_itself_is_outdated(self):
+        # The #141 port fix did not reach an extracted kit through prepare (2026-12-09).
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with mock.patch.object(dev, "github_json", side_effect=github_fixture()):
+                self.assertEqual(dev.prepare(root=root)["kit_tool"], "current")
+            old = root / "old_sql_dev.py"; old.write_text("# an older tool\n")
+            with mock.patch.object(dev, "github_json", side_effect=github_fixture()):
+                status = dev.kit_tool_status(COMMIT, old)
+            self.assertEqual(status["kit_tool"], "outdated")
+            self.assertIn("fresh developer kit", status["kit_tool_note"])
+            def offline(path):
+                if path.startswith("contents/tools/"): raise dev.DevError("GitHub is unavailable")
+                return github_fixture()(path)
+            with mock.patch.object(dev, "github_json", side_effect=offline):
+                result = dev.prepare(root=root)
+            self.assertTrue(result["ok"]); self.assertEqual(result["kit_tool"], "unknown")
+
     def test_prepare_handles_github_contents_omitting_large_file_base64(self):
         original=github_fixture(); encoded=original('contents/Permit_Review_Dashboard.html?ref='+COMMIT)
         def fetch(path):
