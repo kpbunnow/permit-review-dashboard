@@ -302,3 +302,22 @@ class CompareSitePlanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ComparisonBoundaryTests(unittest.TestCase):
+    def test_wrong_empty_root_and_missing_workflow_keys_never_compare_as_success(self):
+        for answer in (b'<Login/>', b'<Report Name="Wrong"/>', site_plan_xml([{'Det_RecordId':'EXAMPLE-1','Det_Task':'Planning'}])):
+            with self.assertRaises(sql_discovery.DiscoveryError): sql_discovery.site_plan_rows(answer)
+        with self.assertRaises(sql_discovery.DiscoveryError): sql_discovery.compare_site_plan([{'Det_Task':'Planning'}],[{'Det_Task':'Planning'}])
+        self.assertTrue(sql_discovery.compare_site_plan(sql_discovery.site_plan_rows(site_plan_xml([])),[])['ok'])
+
+    def test_space_only_contact_is_blank_for_live_additions(self):
+        a=row('EXAMPLE-1','1','1',Det_ApplicantName='   ');b=dict(a,Det_ApplicantName='Avery Example')
+        result=sql_discovery.compare_site_plan([a],[b]);self.assertTrue(result['ok'])
+        self.assertEqual(result['contact_values_added'],1);self.assertEqual(result['contact_values_changed'],0)
+        self.assertNotIn('Avery',repr(result))
+
+    def test_comparison_without_live_flag_does_not_execute_any_query(self):
+        with mock.patch.object(sql_discovery,'run_compare_site_plan') as run:
+            with self.assertRaises(SystemExit) as caught: sql_discovery.main(['compare-site-plan'])
+        self.assertEqual(caught.exception.code,2);run.assert_not_called()

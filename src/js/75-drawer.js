@@ -45,7 +45,7 @@ function inlineDetailsHtml(p, rt){
   tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
   var rows = tasks.map(function(t){
     var mine = t.track === view.track;
-    var person = t.assignment === "unknown"
+    var person = (REVIEW_TRACKS[t.track] || {}).kind === "record" ? '<span class="kv-none">Not applicable</span>' : t.assignment === "unknown"
       ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
       : (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>');
     if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
@@ -121,6 +121,7 @@ var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the app
 // "Assigned to"; otherwise the report only knows the last person who acted,
 // and the window says so instead of calling them the owner (roadmap A3).
 function drawerPersonHtml(task){
+  if ((REVIEW_TRACKS[task.track] || {}).kind === "record") return "";
   if (task.assignment === "unknown") {
     return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
       '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';

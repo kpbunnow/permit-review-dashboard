@@ -5217,6 +5217,11 @@ function sourceLoadPlan(roots){
 // for, a report stays current on refresh (sourcesNeeded keeps it).
 function reportsInSection(section, rt){
   var ids = [], current = rt || reviewType();
+  var selected = reviewTypeDef(current);
+  // A record source supplies its own population and facts. Opening it first
+  // must not query unrelated review/assignment datasets. Previously requested
+  // sources still retain their own refresh lifecycle in sourcesNeeded.
+  if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") return [selected.report || "main"];
   viewsInSection(section).forEach(function(t){
     if (t.loadOnOpen && t.id !== current) return;
     var id = t.report || "main";
@@ -8797,7 +8802,7 @@ function updateLoadedMeta(rt){
   var metaEl = document.getElementById("genTimeMeta");
   if (!metaEl || !STATE.loadedText) return;
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  var n = (STATE.permits || []).filter(function(p){ return permitInSection(p, section); }).length;
+  var n = (STATE.permits || []).filter(function(p){ return (REVIEW_TRACKS[view.track] || {}).kind === "record" ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
   var moduleNote = metaEl.getAttribute("data-module-note");
   metaEl.textContent = STATE.loadedText + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
     (moduleNote ? " \u00b7 " + moduleNote : "");
@@ -8818,7 +8823,9 @@ function categoryLabel(cat, rt){
 function updateCategoryLabels(rt){
   var view = reviewTypeDef(rt);
   var noun = view.noun || "permits", singular = noun.replace(/s$/, "");
-  document.getElementById("statusCountScope").textContent = "Counts show " + noun +
+  document.getElementById("statusCountScope").textContent = (REVIEW_TRACKS[view.track] || {}).kind === "record"
+    ? "Counts show distinct " + noun + "; each " + singular + " appears in one group."
+    : "Counts show " + noun +
     " with matching tasks; a " + singular + " can appear in multiple statuses.";
   var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
   document.querySelectorAll("[data-cat-label]").forEach(function(el){
@@ -9776,7 +9783,7 @@ function inlineDetailsHtml(p, rt){
   tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
   var rows = tasks.map(function(t){
     var mine = t.track === view.track;
-    var person = t.assignment === "unknown"
+    var person = (REVIEW_TRACKS[t.track] || {}).kind === "record" ? '<span class="kv-none">Not applicable</span>' : t.assignment === "unknown"
       ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
       : (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>');
     if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
@@ -9852,6 +9859,7 @@ var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the app
 // "Assigned to"; otherwise the report only knows the last person who acted,
 // and the window says so instead of calling them the owner (roadmap A3).
 function drawerPersonHtml(task){
+  if ((REVIEW_TRACKS[task.track] || {}).kind === "record") return "";
   if (task.assignment === "unknown") {
     return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
       '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
@@ -10675,7 +10683,7 @@ function stageLabel(cat, sub){
 
 function collectMetrics(activeTrack){
   var m = { total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
-    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {} };
+    unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
   var rt = reviewType();
   STATE.permits.forEach(function(p){
     if (!permitInReviewType(p, rt)) return;
@@ -10683,6 +10691,7 @@ function collectMetrics(activeTrack){
     var primary = primaryReviewTask(tasks, activeTrack);
     if (!primary) return;
     m.total++;
+    m.categories[primary.cat] = (m.categories[primary.cat] || 0) + 1;
     var owner = stageOwner(primary.cat, primary.sub, activeTrack);
     m[owner === "other" ? "other" : owner]++;
     var ours = tasks.filter(function(t){ return stageOwner(t.cat, t.sub, activeTrack) === "ours"; });
@@ -10713,7 +10722,17 @@ function collectMetrics(activeTrack){
 // The metrics panel's HTML for a set of counts `m` (see collectMetrics) and
 // the review type being looked at. A pure function of its arguments: it
 // reads nothing from the page, so it can be tested on its own.
+function recordMetricsHtml(m, view){
+  var names = view.categoryNames || {}, cats = Object.keys(names);
+  return '<p class="m-defs">' + m.total + ' loaded ' + esc(view.noun || "records") +
+    '. Each record appears once. These counts cover the loaded view and ignore list filters.</p>' +
+    '<div class="m-tiles">' + cats.map(function(cat){
+      return '<div class="m-tile"><span class="m-n">' + (m.categories[cat] || 0) + '</span>' +
+        '<span class="m-l">' + esc(names[cat]) + '</span></div>';
+    }).join("") + '</div>';
+}
 function metricsHtml(m, activeTrack){
+  if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") return recordMetricsHtml(m, reviewTypeDef(reviewType()));
   // Name the finished bucket after the review being looked at, so "done"
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
@@ -10818,6 +10837,10 @@ function renderMetrics(activeTrack){
   var panel = document.getElementById("metricsPanel");
   if (!panel || panel.classList.contains("hidden")) return;
 
+  if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") {
+    panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack);
+    return;
+  }
   panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack) +
     '<section id="mHistory" class="m-history" aria-live="polite"></section>';
   historyEnsure(activeTrack);

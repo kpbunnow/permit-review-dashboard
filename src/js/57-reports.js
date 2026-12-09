@@ -115,6 +115,11 @@ function sourceLoadPlan(roots){
 // for, a report stays current on refresh (sourcesNeeded keeps it).
 function reportsInSection(section, rt){
   var ids = [], current = rt || reviewType();
+  var selected = reviewTypeDef(current);
+  // A record source supplies its own population and facts. Opening it first
+  // must not query unrelated review/assignment datasets. Previously requested
+  // sources still retain their own refresh lifecycle in sourcesNeeded.
+  if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") return [selected.report || "main"];
   viewsInSection(section).forEach(function(t){
     if (t.loadOnOpen && t.id !== current) return;
     var id = t.report || "main";

@@ -224,6 +224,27 @@ async function scenario(name, run) {
       await count(p,1);
     });
 
+    await scenario("issued-only startup avoids Assignments and presents record counts and metrics", async p=>{
+      const day=new Date().toISOString().slice(0,10);
+      const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        '<Details RecordID="BLD-2099-12345" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/></Details_Collection></Issued></Report>';
+      let tasks=0,main=0,history=0;
+      await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'issued'})));
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.route('**/db/tasks.xml',r=>{tasks++;return r.fulfill({status:504,body:'not requested'});});
+      await p.route('**/ssrs.xml',r=>{main++;return r.fulfill({contentType:'application/xml',body:xml});});
+      await p.route('**/db/history.xml',r=>{history++;return r.fulfill({status:404});});
+      await p.goto(origin);await count(p,1);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(tasks,0);assert.equal(main,0);
+      assert.match(await p.locator('#statusCountScope').innerText(),/each permit appears in one group/);
+      assert.match(await p.locator('#genTimeMeta').innerText(),/1 permit\b/);
+      await p.locator('#metricsBtn').click();assert.match(await p.locator('#metricsPanel').innerText(),/Each record appears once/);
+      assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/needs review|Review Done|holding these/i);assert.equal(history,0);
+      await p.locator('#metricsBtn').click();await p.locator('.details-btn').click();
+      assert.match(await p.locator('.rec-details').innerText(),/Not applicable/);
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(tasks,0);
+    });
+
     await scenario("no-review queue includes absent-task workflows with distinct evidence, readiness and schema coverage", async p=>{
       let schema='3',include=true;
       const row=(id,reason,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';

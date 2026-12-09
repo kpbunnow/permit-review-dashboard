@@ -98,7 +98,7 @@ function updateLoadedMeta(rt){
   var metaEl = document.getElementById("genTimeMeta");
   if (!metaEl || !STATE.loadedText) return;
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  var n = (STATE.permits || []).filter(function(p){ return permitInSection(p, section); }).length;
+  var n = (STATE.permits || []).filter(function(p){ return (REVIEW_TRACKS[view.track] || {}).kind === "record" ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
   var moduleNote = metaEl.getAttribute("data-module-note");
   metaEl.textContent = STATE.loadedText + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
     (moduleNote ? " \u00b7 " + moduleNote : "");
@@ -119,7 +119,9 @@ function categoryLabel(cat, rt){
 function updateCategoryLabels(rt){
   var view = reviewTypeDef(rt);
   var noun = view.noun || "permits", singular = noun.replace(/s$/, "");
-  document.getElementById("statusCountScope").textContent = "Counts show " + noun +
+  document.getElementById("statusCountScope").textContent = (REVIEW_TRACKS[view.track] || {}).kind === "record"
+    ? "Counts show distinct " + noun + "; each " + singular + " appears in one group."
+    : "Counts show " + noun +
     " with matching tasks; a " + singular + " can appear in multiple statuses.";
   var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
   document.querySelectorAll("[data-cat-label]").forEach(function(el){

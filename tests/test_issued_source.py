@@ -148,7 +148,8 @@ class IssuedPopulationTests(unittest.TestCase):
         self.assertIsNotNone(match)
         portable = self.shared.replace(match.group(0), "")
         portable = portable.replace("iss.IssuedDate", "(%s)" % match.group(1))
-        self.portable = portable.replace(TSQL_WINDOW, "date('now', '-89 day')")
+        self.portable = portable.replace(TSQL_WINDOW, "date('now', '-89 day')").replace(
+            "DATEADD(day, 1, CAST(GETDATE() AS date))", "date('now', '+1 day')")
 
     def add(self, key, issued_days_ago=5, closed=False, kind="Building", group="Permitting",
             status="Issued", agency="MADISON", rec="A", detail=True, tasks=None):
@@ -199,6 +200,11 @@ class IssuedPopulationTests(unittest.TestCase):
         self.assertEqual(self.listed(), ["edge", "null-status", "reissued", "today", "zoning"])
         # The diagnostic counts exactly the listed population, once per permit.
         self.assertEqual(self.probe(), 5)
+
+    def test_future_issuance_is_outside_the_window_and_probe(self):
+        self.add('future'); self.add('today', 0)
+        self.db.execute("UPDATE dbo.GPROCESS SET G6_STAT_DD = datetime('now','+1 day') WHERE B1_PER_ID1='future'")
+        self.assertEqual(self.listed(), ['today']); self.assertEqual(self.probe(), 1)
 
 
 if __name__ == "__main__":

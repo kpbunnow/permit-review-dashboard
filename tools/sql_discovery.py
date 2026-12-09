@@ -7,7 +7,7 @@ shipped to staff (tests/test_sql_discovery.py checks the release lists).
     python tools/sql_discovery.py refs    SCHEMA TABLE   [--fixture F | --live] [--linked]
     python tools/sql_discovery.py dictionary SCHEMA TABLE [--fixture F | --live] [--linked]
     python tools/sql_discovery.py validate VIEW_ID (--answer FILE | --live) [--param name=value ...]
-    python tools/sql_discovery.py compare-site-plan [--against copy|live]
+    python tools/sql_discovery.py compare-site-plan --live [--against copy|live]
 
 Discovery runs FIXED catalog queries (INFORMATION_SCHEMA only) with the
 filters bound as typed parameters, through the same PowerShell bridge and
@@ -321,7 +321,15 @@ def site_plan_rows(data):
         root = ET.fromstring(data)
     except ET.ParseError:
         raise DiscoveryError("invalid Site Plan answer") from None
-    return [dict(el.attrib) for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "Details"]
+    report = sd._SQL_REPORTS["land_use"]
+    allowed_ns = (report["ns"],)
+    namespace = root.tag[1:].split("}", 1)[0] if root.tag.startswith("{") else ""
+    if root.tag.rsplit("}", 1)[-1] != "Report" or (namespace not in allowed_ns and root.get("Name") != report["name"]):
+        raise DiscoveryError("invalid Site Plan answer")
+    rows = [dict(el.attrib) for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "Details"]
+    if any(not all(str(r.get(c, "")).strip() for c in SITE_PLAN_KEY + ("Det_Task",)) for r in rows):
+        raise DiscoveryError("Site Plan answer has missing workflow keys or task")
+    return rows
 
 
 def mismatch_kind(copy, live):
@@ -361,6 +369,8 @@ def compare_site_plan(copy_rows, live_rows):
             dup += k in out
             out[k] = r
         return out, dup
+    if any(not all(str(r.get(c, "")).strip() for c in SITE_PLAN_KEY + ("Det_Task",)) for r in copy_rows + live_rows):
+        raise DiscoveryError("Site Plan comparison requires complete workflow keys and task")
     copy, copy_dup = keyed(copy_rows)
     live, live_dup = keyed(live_rows)
     both = [k for k in copy if k in live]
@@ -380,7 +390,7 @@ def compare_site_plan(copy_rows, live_rows):
                 spacing[c] = spacing.get(c, 0) + 1
                 continue
             if c in SITE_PLAN_CONTACTS:
-                if x == "":
+                if not x.strip():
                     added += 1
                     continue
                 if x.lower() == y.lower():
@@ -458,6 +468,8 @@ def main(argv=None, out=None):
     src.add_argument("--live", action="store_true")
     v.add_argument("--param", action="append", default=[], help="name=value (repeatable)")
     c = sub.add_parser("compare-site-plan")
+    c.add_argument("--live", action="store_true", required=True,
+                   help="explicitly execute both fixed queries on the authorized city workstation")
     c.add_argument("--against", choices=("copy", "live"), default="copy",
                    help="copy: live query text on the daily copy (exact); live: on %s" % LINKED_SERVER)
     ns = ap.parse_args(argv)

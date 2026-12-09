@@ -1191,6 +1191,7 @@ WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
   AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
   AND iss.IssuedDate >= DATEADD(day, -89, CAST(GETDATE() AS date))
+  AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
 ISSUED_SQL = r"""

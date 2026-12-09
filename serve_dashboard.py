@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.16"
+VERSION = "6.17"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -398,7 +398,7 @@ DATABASE_VIEWS = {
                  "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"},
     "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 1,
                "role": "records", "load": "on demand", "probe": "db_issued_live",
-               "acceptance": "S1 issued-permit summary (trial; source acceptance pending)",
+               "acceptance": "S1 maintainer source acceptance recorded 2026-12-09 on 6.13; trial pending second account and DBA date confirmation",
                "required": ("RecordID", "IssuedDate", "RecordGroup", "RecordType"),
                "columns": ("Status", "StatusDate", "RecordSubType", "RecordCategory", "Address",
                            "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"),
