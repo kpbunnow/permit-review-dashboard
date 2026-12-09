@@ -123,13 +123,15 @@ class Executor:
 
 
 @contextlib.contextmanager
-def register(sd, executor=None):
-    """Register both synthetic views and fake the database for the block."""
+def register(sd, executor=None, fake_database=True):
+    """Register both synthetic views and (unless fake_database is False, for
+    the Windows PowerShell self-test) fake the database for the block."""
     executor = executor or Executor()
+    run = executor if fake_database else sd.subprocess.run
     with mock.patch.object(sd, "SYNTH_ISSUED_SQL", ISSUED_SQL, create=True), \
          mock.patch.object(sd, "SYNTH_EVENTS_SQL", EVENTS_SQL, create=True), \
          mock.patch.object(sd, "SYNTH_TIMEOUT", 10, create=True), \
-         mock.patch.object(sd.subprocess, "run", executor):
+         mock.patch.object(sd.subprocess, "run", run):
         undo = [sd.register_database_view("sqlsyn_issued", dict(ISSUED_VIEW), dict(ISSUED_REPORT))]
         try:
             undo.append(sd.register_database_view("sqlsyn_events", dict(EVENTS_VIEW), dict(EVENTS_REPORT)))

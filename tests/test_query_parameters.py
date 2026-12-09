@@ -310,7 +310,7 @@ class HandlerTests(unittest.TestCase):
                      "the binding self-test runs Windows PowerShell")
 class PowerShellBindingSelfTest(unittest.TestCase):
     def test_parameters_bind_with_their_declared_types_and_the_text_is_unchanged(self):
-        with syn.register(sd):
+        with syn.register(sd, fake_database=False):
             r = sd.parse_view_request("sqlsyn_events", "record=%s&limit=4" % PERMIT)
             r = sd.ViewRequest(r.view_id, r.values, ["O'Brien 50%"])
             data = sd._run_sql_report("sqlsyn_events", selftest=True, request=r,
