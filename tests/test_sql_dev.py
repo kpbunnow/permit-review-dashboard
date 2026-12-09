@@ -117,7 +117,8 @@ class DeveloperLoopTests(unittest.TestCase):
              mock.patch('sys.stdout',new_callable=io.StringIO):
             sock.return_value.__enter__.return_value.connect_ex.return_value=1
             self.assertEqual(dev.main(['serve','--live','--port','8876']),0)
-        self.assertEqual(launch.call_args.args[0][-3:],['--no-browser','--port','8876'])
+        self.assertEqual(launch.call_args.args[0],[sys.executable,str(ROOT/'serve_dashboard.py'),'--no-browser'])
+        self.assertEqual(launch.call_args.kwargs['env']['PERMIT_DASH_PORT'],'8876')
         self.assertEqual(launch.call_args.kwargs['cwd'],ROOT)
 
 

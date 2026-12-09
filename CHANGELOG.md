@@ -1,5 +1,9 @@
 # Changelog
 
+## Developer kit follow-up (runtime remains 6.18)
+
+- Pass preview ports through the server's existing PERMIT_DASH_PORT environment setting instead of an unsupported command-line option. Verify the actual extracted helper/server on its requested loopback port, without querying data routes.
+
 ## 6.18
 
 - When an older installed version is still running, explain the handoff without reopening an old-version window and resetting its heartbeat timer. Same-version reuse remains unchanged; normal idle grace is retained.

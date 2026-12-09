@@ -3,6 +3,10 @@
 import hashlib
 import json
 import os
+import signal
+import socket
+import time
+import urllib.request
 import subprocess
 import sys
 import tempfile
@@ -50,6 +54,44 @@ class VerificationKitTests(unittest.TestCase):
         self.assertNotIn("tools/sql_discovery.py", make_release.VERSION_FILES + make_release.STAGING_FILES)
         self.assertNotIn("tools/sql_dev.py", make_release.VERSION_FILES + make_release.STAGING_FILES)
         self.assertNotIn("tools/make_sql_verification_bundle.py", make_release.VERSION_FILES + make_release.STAGING_FILES)
+
+    def test_extracted_preview_really_serves_the_requested_loopback_port(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target=os.path.join(temp,'kit.zip');kit.build(target)
+            folder=os.path.join(temp,'kit')
+            with zipfile.ZipFile(target) as archive:archive.extractall(folder)
+            reserved={8000,8001,8080,8081,8082,8083,8085,8765,9222,31460,50002}
+            while True:
+                with socket.socket() as probe:
+                    probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
+                if port not in reserved:break
+            options={'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=='nt' else {'start_new_session':True}
+            proc=subprocess.Popen([sys.executable,'tools/sql_dev.py','serve','--live','--port',str(port)],
+                                  cwd=folder,stdout=subprocess.PIPE,stderr=subprocess.PIPE,**options)
+            try:
+                deadline=time.monotonic()+15;ready=False
+                while time.monotonic()<deadline and proc.poll() is None:
+                    try:
+                        with urllib.request.urlopen('http://127.0.0.1:%d/health'%port,timeout=.3) as response:
+                            ready=response.read()==b'ok'
+                        if ready:break
+                    except OSError:time.sleep(.1)
+                self.assertTrue(ready,'extracted developer preview did not start on its requested port')
+                with urllib.request.urlopen('http://127.0.0.1:%d/version'%port,timeout=2) as response:
+                    self.assertEqual(response.read().decode(),make_release.read_version())
+                with urllib.request.urlopen('http://127.0.0.1:%d/'%port,timeout=2) as response:
+                    with open(os.path.join(folder,'Permit_Review_Dashboard.html'),'rb') as page:
+                        self.assertEqual(response.read(),page.read())
+                # Never execute the HTML script or request any SQL/SSRS data endpoint.
+            finally:
+                if os.name=='nt':
+                    if proc.poll() is None:
+                        subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True,timeout=10,check=False)
+                else:
+                    try:os.killpg(proc.pid,signal.SIGTERM)
+                    except ProcessLookupError:pass
+                proc.communicate(timeout=10)
+
 
 
 if __name__ == "__main__":
