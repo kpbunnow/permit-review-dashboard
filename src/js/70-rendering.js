@@ -541,8 +541,10 @@ function renderOneRecord(p){
           renderPermitIdLink(p) +
           '<button class="addr copyable" type="button" title="Click to copy address"' +
             ' data-copy="' + esc(p.address || "") + '">' + addrHtml + '</button>' +
-          '<div class="rec-dcell"><span class="rec-desc">' + descHtml + '</span>' +
-            (tags ? '<span class="rec-tags">' + tags + '</span>' : '') + '</div>' +
+          // Tags (district, Sign, LM ready) come right after the address and
+          // before the description (6.16, staff request), on the same line.
+          '<div class="rec-dcell">' + (tags ? '<span class="rec-tags">' + tags + '</span>' : '') +
+            '<span class="rec-desc">' + descHtml + '</span></div>' +
         '</div>' +
         '<div class="rec-right">' +
           issHtml + renderContactBubble(p, contacts, designers) +

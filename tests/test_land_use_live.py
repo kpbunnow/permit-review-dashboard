@@ -254,14 +254,26 @@ class CompareSitePlanTests(unittest.TestCase):
         result = sql_discovery.compare_site_plan(copy, live)
         self.assertEqual(result["mismatch_kinds"], {
             "Det_ActionBy": {"case only, copy title, live upper": 1, "copy has extra words": 1},
-            "Det_ApplicantName": {"case only, copy title, live upper": 1},
-            "Det_AssignedTo": {"spacing only": 1}})
+            "Det_ApplicantName": {"case only, copy title, live upper": 1}})
+        self.assertEqual(result["spacing_only"], {"Det_AssignedTo": 1})
+        self.assertEqual(result["contact_values_case_only"], 1)
         self.assertNotIn("Example", repr(result))
         self.assertNotIn("Sample", repr(result))
         self.assertEqual(sql_discovery.mismatch_kind("", "x"), "copy blank")
         self.assertEqual(sql_discovery.mismatch_kind("x", ""), "live blank")
         self.assertEqual(sql_discovery.mismatch_kind("Smith Pat", "Pat Smith"), "same words, other order")
         self.assertEqual(sql_discovery.mismatch_kind("Pat", "Lee"), "other")
+
+    def test_a_lone_space_is_no_name_and_no_failure(self):
+        # The daily copy writes " " where a task has nobody; the live query
+        # writes "". SQL Server compares them equal, and the page trims both.
+        copy = [row("LNDUSE-1", "1", "1", Det_ActionBy=" ", Det_ApplicantOrg="ACME LLC")]
+        live = [row("LNDUSE-1", "1", "1", Det_ActionBy="", Det_ApplicantOrg="Acme LLC")]
+        result = sql_discovery.compare_site_plan(copy, live)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["spacing_only"], {"Det_ActionBy": 1})
+        self.assertEqual(result["column_mismatches"], {})
+        self.assertEqual(sql_discovery.mismatch_kind(" ", ""), "spacing only")
 
     def test_against_copy_runs_the_live_text_locally_and_restores_it(self):
         seen = []

@@ -328,13 +328,13 @@ def mismatch_kind(copy, live):
     """What kind of difference two values have, never the values: whether
     they differ only in letter case or spacing (SQL Server comparisons ignore
     both, so a check run there cannot see them), and the copy's letter case."""
+    squash = " ".join(copy.split()), " ".join(live.split())
+    if squash[0] == squash[1]:
+        return "spacing only"          # the daily copy writes a lone space for no name
     if copy == "":
         return "copy blank"
     if live == "":
         return "live blank"
-    squash = " ".join(copy.split()), " ".join(live.split())
-    if squash[0] == squash[1]:
-        return "spacing only"
     if copy.lower() == live.lower() or squash[0].lower() == squash[1].lower():
         style = ("copy upper" if copy.isupper() else "copy lower" if copy.islower()
                  else "copy title" if squash[0] == squash[0].title() else "copy mixed")
@@ -366,18 +366,27 @@ def compare_site_plan(copy_rows, live_rows):
     both = [k for k in copy if k in live]
     columns = sorted(set().union(*[r.keys() for r in copy_rows + live_rows]) - set(SITE_PLAN_KEY)) \
         if copy_rows or live_rows else []
-    mismatches, added, changed, kinds = {}, 0, 0, {}
+    mismatches, added, changed, kinds, spacing, case_only = {}, 0, 0, {}, {}, 0
     for k in both:
         a, b = copy[k], live[k]
         for c in columns:
             x, y = a.get(c, ""), b.get(c, "")
             if x == y:
                 continue
+            # The page trims every value, so spacing alone is no difference
+            # (counted, never a failure). SQL Server comparisons ignore
+            # trailing spaces, which hid this from the first mapping check.
+            if " ".join(x.split()) == " ".join(y.split()):
+                spacing[c] = spacing.get(c, 0) + 1
+                continue
             if c in SITE_PLAN_CONTACTS:
                 if x == "":
                     added += 1
                     continue
-                changed += 1
+                if x.lower() == y.lower():
+                    case_only += 1     # Accela's own capitals, kept on purpose (6.15)
+                else:
+                    changed += 1
             else:
                 mismatches[c] = mismatches.get(c, 0) + 1
             kind = mismatch_kind(x, y)
@@ -399,6 +408,7 @@ def compare_site_plan(copy_rows, live_rows):
         "column_mismatches": mismatches,
         "mismatch_kinds": kinds,
         "contact_values_added": added, "contact_values_changed": changed,
+        "contact_values_case_only": case_only, "spacing_only": spacing,
         "records_with_new_task_order": reordered,
         "ok": not mismatches and not changed and len(copy) == len(both) == len(live) and not copy_dup + live_dup,
     }
