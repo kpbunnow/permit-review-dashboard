@@ -33,7 +33,13 @@ exist. A new source adds facts. It must not add `if (id === ...)` branches.
    tables. Return the columns the page reads, with the row key on every row.
    - **Order:** if the view is paged, sort by the paging keys and return at
      most `limit + 1` rows. The extra row only proves that a next page exists;
-     the server removes it.
+     the server removes it. The request's logical `limit` stays the displayed
+     page size; `ViewRequest.bound()` binds **limit + 1** to SQL. Write
+     `TOP (@p_limit)` / remote `TOP (?)`, without adding one again in SQL or
+     in a fixture executor. The maximum overflow row must fit `max_rows`.
+     Ordering keys must be immutable, unique and non-null. These are live
+     keyset pages, not a transaction snapshot; changes between pages can
+     change coverage. Do not advertise an exact stable total.
    - **Request values:** bind them; never paste them into the query text.
      - A local query uses `@p_<name>`.
      - A linked-server query keeps `?` markers in its remote text and ends
@@ -65,9 +71,14 @@ exist. A new source adds facts. It must not add `if (id === ...)` branches.
      - Dates are calendar dates (`YYYY-MM-DD`) with no time zone.
    - `paging`: `{"keys": (...), "cursor": name, "limit": name}`. These are
      keyset positions that the server issues and binds to the list they came
-     from.
-   - `payload`: the row, byte and value budget. It is required for
-     parameterized views.
+     from. Cursor positions are authenticated with a process-local secret;
+     restarting the server invalidates old cursors. Reload the first page,
+     rather than persisting cursors across sessions. Generated positions must
+     fit 512 characters; use compact keys.
+   - `payload`: all three positive integer fields `max_rows`, `max_bytes`
+     (UTF-8 XML, including scope/schema/cursor metadata), `max_value_chars`
+     (UTF-16 units). Required for parameterized views; booleans are invalid.
+     Parameter text sizes also count UTF-16 units, matching SqlClient/JavaScript.
    - `probe`, `acceptance` and `deprecated`.
 
    An incomplete contract stops the server at start and fails the tests.
@@ -81,7 +92,11 @@ exist. A new source adds facts. It must not add `if (id === ...)` branches.
      `docs/FOUNDATION_READINESS.md`: a `kind: "record"` track and a selector.
      Never invent review tasks.
    - For a `detail` source, declare a `DETAIL_SECTIONS` entry with `source`
-     and `params(p)`. It loads lazily, scoped to that record (Q4/Q5), and
+     and `params(p)`. Register its `SCOPED_SOURCES` descriptor too: mirror
+     `maxRows`, `maxBytes`, `maxValueChars`, `required` keys, schema and params.
+     Where rows repeat a requested identifier, declare `scopeColumns`, e.g.
+     `{record: "RecordID"}`, so the row itself must match the echoed scope.
+     It loads lazily, scoped to that record (Q4/Q5), and
      never merges into the list.
 8. **Fixtures and tests:**
    - Synthetic XML under `tests/fixtures/` (obviously fake values).
@@ -132,7 +147,10 @@ What its output does and does not tell you:
   examples in the approved local location, never in the repository.
 - **Tests:** they use `--fixture tests/fixtures/sql_metadata.json`
   (synthetic). `validate --answer FILE` checks an exported answer against its
-  view's contract without a database.
+  view's contract without a database. A scoped export must retain its own
+  `DashboardScope` and `DashboardSchema`; validation never labels an unscoped
+  file with the requested scope. Files exceeding the budget are refused before
+  full loading. Missing/incompatible schema is refused.
 
 ## What the server guarantees for every registered view
 
@@ -150,15 +168,20 @@ What its output does and does not tell you:
   values. `binding_problems` refuses a query that joins `@p_` values to SQL
   text, uses other dynamic SQL, or passes the wrong markers or arguments.
 - **Privacy:** request values never reach the log (the query string is
-  logged as `?[parameters]`). Driver messages have bound values replaced by
-  `[value]`.
+  logged as `?[parameters]`). Parameterized driver/exception failures are reduced to actionable
+  categories; neither raw driver messages nor private values are logged.
 - **Caching:**
   - Every distinct request (its canonical scope, defaults included) has its
     own single-flight cache.
   - The same scope shares one query and one copy.
-  - Scoped caches are bounded by entries and by bytes.
+  - Scoped caches are bounded by entries and by bytes, including failure
+    paths. An active query cannot be evicted and duplicated; new scopes get
+    a retryable 503 when every slot is busy. A single oversized answer is
+    served uncached rather than retained over budget.
+    Per-answer budgets and active-request limits bound working copies too.
 - **Scoped answers:** each answer carries `DashboardScope` and the
-  `X-Dashboard-Scope` header. A paged answer also carries
+  `X-Dashboard-Scope` header, plus `DashboardSchema` in XML so file copies
+  retain their format version. A paged answer also carries
   `DashboardNextCursor` and `X-Dashboard-Next-Cursor`.
 - **Answer checks:** every answer is checked for its own root, namespace,
   row key and payload budget before it is cached.
@@ -169,19 +192,29 @@ What its output does and does not tell you:
 
 - **Registration:** a source is registered in `SCOPED_SOURCES` with its url,
   namespace, report name, schema, the server's parameters (mirrored), its
-  cursor parameter and a byte limit.
+  cursor parameter, `pageLimit` parameter for a paged source, `required` row keys and positive `maxBytes`, `maxRows`
+  and `maxValueChars`. Add `scopeColumns` when rows carry a scoped identifier;
+  mirror these facts in source-specific server/client drift tests.
 - **Canonical request:** the page builds the same canonical request the
   server does: declared order, defaults included, the same normalizing and
   encoding. It refuses any answer whose `DashboardScope` is not exactly that
   request.
 - **Cache:** each distinct request has its own cache entry. Identical
   requests share one fetch. The page cache is bounded to 40 answers, 8 MB in
-  total, with a 5-minute lifetime (`SCOPED_CACHE`).
+  total, with a 5-minute lifetime (`SCOPED_CACHE`). Detail chains retain keys,
+  not hidden references to evicted row objects, and chain metadata is bounded.
+  Show more stops before exceeding a chain's page budget; a sequence with an
+  evicted/expired page requires explicit retry from page one. A repeated next
+  cursor is an error. Retry restarts at page one when the server refuses an
+  old cursor (for example after restarting). Limits are reported as partial coverage, never All.
 - **Errors and late answers:** an error or a late answer stays in its own
   request's slot. A failed record B request never shows record A's rows.
+  Importing a file supersedes an older in-flight fetch for that same scope.
 - **Downloaded answers:** a downloaded answer can fill only the request
   named in its own `DashboardScope`. One without a scope is refused, and a
-  file name proves nothing.
+  file name proves nothing. File and network answers must carry the exact
+  supported XML schema and fit byte/row/value/key checks. Mixed file/server
+  pages remain qualified as including a downloaded copy.
 - **Detail sections:** a `DETAIL_SECTIONS` entry with `source` and
   `params(p)` loads lazily when Full details opens, inline or in the window.
   - It draws `html(p, view)` with every row loaded so far.

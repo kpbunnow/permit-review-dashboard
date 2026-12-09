@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.03
+
+- Scoped detail pages retain keys rather than hidden copies of evicted rows. Cache and pagination limits stop safely, expired sequences require a fresh load, and repeating cursors cannot duplicate pages indefinitely. A rejected cursor can retry from page one after a server restart.
+- Developer answer validation also checks exported schema, bounds file reads and reports unreadable/malformed metadata safely.
+- Scoped files and server answers must carry the supported XML schema and stay within byte, row and value budgets. A file loaded during a request stays authoritative; mixed file/live pages retain their copy warning.
+
 ## 6.02
 
 - Paged SQL requests bind one overflow row beyond the displayed limit; the synthetic executor now honors the actual TOP value, so tests cannot hide first-page truncation.

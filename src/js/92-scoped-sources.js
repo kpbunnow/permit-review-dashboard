@@ -26,13 +26,18 @@
 var SCOPED_SOURCES = {};
 var SCOPED_CACHE = {entries: new Map(), inflight: new Map(), bytes: 0,
   maxEntries: 40, maxBytes: 8 * 1024 * 1024, ttlMs: 5 * 60 * 1000};
-// A detail list's first-page key -> {pages, error, loading}. A chain lives
-// only as long as its first page is in the bounded cache (scopedChain).
+// A detail list holds page KEYS only, never another copy/reference to rows.
+// Both this metadata and the actual answer cache are bounded.
 var _scopedChains = new Map();
 
 function scopedSource(id){
   if (!Object.prototype.hasOwnProperty.call(SCOPED_SOURCES, id)) throw new Error("Unknown scoped source: " + id);
-  return SCOPED_SOURCES[id];
+  var def = SCOPED_SOURCES[id];
+  if ([def.maxBytes, def.maxRows, def.maxValueChars].some(function(n){ return !Number.isInteger(n) || n < 1; }) || !def.required || !def.required.length) {
+    throw new Error("Scoped source " + id + " needs complete payload budgets and row keys.");
+  }
+  if (def.cursor && !def.pageLimit) throw new Error("Scoped source " + id + " needs its page-limit parameter.");
+  return def;
 }
 
 // One value, normalized exactly as the server does (_normalize_param), or an
@@ -56,8 +61,9 @@ function scopedParamValue(d, raw){
   }
   if (d.type === "date") {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
-    var day = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-    if (!m || day.getUTCMonth() !== +m[2] - 1 || day.getUTCDate() !== +m[3] ||
+    var day = new Date(0);
+    if (m) day.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
+    if (!m || +m[1] < 1 || day.getUTCMonth() !== +m[2] - 1 || day.getUTCDate() !== +m[3] ||
         v < (d.min || "1900-01-01") || v > (d.max || "2100-12-31")) throw new Error(d.name + " is not an allowed date");
     return v;
   }
@@ -113,13 +119,37 @@ function parseScopedAnswer(sourceId, text, what){
   if (!root.hasAttribute("DashboardScope")) {
     throw new Error(what + " does not say which request it answers, so it was not used.");
   }
+  var schema = root.getAttribute("DashboardSchema");
+  if (!schema || !/^\d+$/.test(schema) || Number(schema) !== def.schema) {
+    throw new Error(what + " has an unsupported schema/format. Reopen the dashboard or obtain a current export.");
+  }
+  var bytes = reportUtf8Bytes(text);
+  if (bytes > def.maxBytes) throw scopedLimitError(def);
+  var pageLimit = def.pageLimit && Number(new URLSearchParams(root.getAttribute("DashboardScope")).get(def.pageLimit));
+  var maxRows = pageLimit > 0 ? Math.min(pageLimit, def.maxRows) : def.maxRows;
   var rows = [];
   Array.prototype.forEach.call(doc.getElementsByTagNameNS(def.namespace, "Details"), function(el){
+    if (rows.length >= maxRows) throw scopedLimitError(def);
     var row = {};
-    Array.prototype.forEach.call(el.attributes, function(a){ row[a.name] = a.value; });
+    Array.prototype.forEach.call(el.attributes, function(a){
+      if (a.value.length > def.maxValueChars) throw scopedLimitError(def);
+      row[a.name] = a.value;
+    });
+    if ((def.required || []).some(function(k){ return !row[k]; })) throw new Error(what + " has a row without its required key, so it was not used.");
+    Object.keys(def.scopeColumns || {}).forEach(function(param){
+      var expected = new URLSearchParams(root.getAttribute("DashboardScope")).get(param);
+      if (expected !== null && row[def.scopeColumns[param]] !== expected) throw new Error(what + " contains a row for a different request, so it was not used.");
+    });
     rows.push(row);
   });
-  return {rows: rows, scope: root.getAttribute("DashboardScope"), nextCursor: root.getAttribute("DashboardNextCursor") || null};
+  var next = root.getAttribute("DashboardNextCursor") || null;
+  if (next && (!def.cursor || !/^[A-Za-z0-9_-]{1,512}$/.test(next))) throw new Error(what + " has an invalid next page position.");
+  return {rows: rows, scope: root.getAttribute("DashboardScope"), nextCursor: next, bytes: bytes};
+}
+
+function scopedLimitError(def){
+  var err = new Error(def.label + " exceeds its safe load limit. Narrow the request or ask the maintainer to review this source's budget.");
+  err.budget = true; return err;
 }
 
 function scopedCached(key, now){
@@ -134,13 +164,14 @@ function scopedForget(key){
   if (e) { SCOPED_CACHE.bytes -= e.bytes; SCOPED_CACHE.entries.delete(key); }
 }
 function scopedStore(entry){
+  if (entry.bytes > SCOPED_CACHE.maxBytes || SCOPED_CACHE.maxEntries < 1) throw scopedLimitError(scopedSource(entry.sourceId));
   scopedForget(entry.key);
   entry.storedAt = Date.now();
   SCOPED_CACHE.entries.set(entry.key, entry);
   SCOPED_CACHE.bytes += entry.bytes;
   var keys = SCOPED_CACHE.entries.keys();
   while (SCOPED_CACHE.entries.size > SCOPED_CACHE.maxEntries ||
-         (SCOPED_CACHE.bytes > SCOPED_CACHE.maxBytes && SCOPED_CACHE.entries.size > 1)) {
+         SCOPED_CACHE.bytes > SCOPED_CACHE.maxBytes) {
     scopedForget(keys.next().value);
   }
   return entry;
@@ -156,17 +187,24 @@ function scopedFetch(sourceId, params){
   var cached = scopedCached(key);
   if (cached) return Promise.resolve(cached);
   if (SCOPED_CACHE.inflight.has(key)) return SCOPED_CACHE.inflight.get(key);
+  if (SCOPED_CACHE.inflight.size >= SCOPED_CACHE.maxEntries) return Promise.reject(new Error(def.label + " is busy. Wait for another request to finish, then try again."));
   var started = Date.now();
   var work = fetchReportText({url: def.url + (query ? "?" + query : ""), label: def.label,
                               timeoutMs: def.timeoutMs, maxBytes: def.maxBytes, contract: {schema: def.schema}})
     .then(function(got){
+      // An explicit import supersedes a fetch that was already running.
+      if (SCOPED_CACHE.inflight.get(key) !== work || work.superseded) {
+        var newer = scopedCached(key);
+        if (newer) return newer;
+        throw new Error(def.label + " request was superseded. Try again.");
+      }
       schemaProblem({label: def.label, contract: {schema: def.schema}}, got.schema);
       var parsed = parseScopedAnswer(sourceId, got.text, def.label + " answer");
       if (parsed.scope !== query) throw new Error(def.label + " answered a different request, so it was not used. Try again.");
       return scopedStore({key: key, sourceId: sourceId, scope: parsed.scope, rows: parsed.rows, nextCursor: parsed.nextCursor,
-        bytes: got.bytes || got.text.length, fetchedAt: got.fetchedAt || new Date(), freshness: got.freshness || "unknown",
+        bytes: parsed.bytes, fetchedAt: got.fetchedAt || new Date(), freshness: got.freshness || "unknown",
         sourceAsOf: got.sourceAsOf || null, source: "server", ms: Date.now() - started, serverMs: got.serverMs});
-    });
+    }).catch(function(err){ if (err.budget) throw scopedLimitError(def); throw err; });
   SCOPED_CACHE.inflight.set(key, work);
   function done(){ if (SCOPED_CACHE.inflight.get(key) === work) SCOPED_CACHE.inflight.delete(key); }
   work.then(done, done);
@@ -185,8 +223,15 @@ function scopedImport(sourceId, text, what){
   });
   var query = scopedQuery(sourceId, given);
   if (query !== parsed.scope) throw new Error(what + " names a request this dashboard would not make, so it was not used.");
-  return scopedStore({key: sourceId + "|" + def.schema + "|" + query, sourceId: sourceId, scope: query, rows: parsed.rows,
-    nextCursor: parsed.nextCursor, bytes: text.length, fetchedAt: null, freshness: "unknown", sourceAsOf: null, source: "file"});
+  var key = sourceId + "|" + def.schema + "|" + query;
+  var entry = scopedStore({key: key, sourceId: sourceId, scope: query, rows: parsed.rows,
+    nextCursor: parsed.nextCursor, bytes: parsed.bytes, fetchedAt: null, freshness: "unknown", sourceAsOf: null, source: "file"});
+  var pending = SCOPED_CACHE.inflight.get(key);
+  if (pending) pending.superseded = true;
+  _scopedChains.forEach(function(chain, first){
+    if (chain.pages.indexOf(key) >= 0) { chain.pages = first === key ? [key] : []; chain.error = first === key ? null : "A loaded page changed. Try again to reload the details."; chain.generation = (chain.generation || 0) + 1; chain.loading = false; }
+  });
+  return entry;
 }
 
 // -- Full details sections fed by a scoped source ------------------------------
@@ -194,11 +239,18 @@ function scopedImport(sourceId, text, what){
 // What a section's html(p, view) receives: every row loaded so far, whether
 // more exist, and how current it is. Never claims a total it does not have.
 function scopedView(chain){
-  var rows = [], last = chain.pages[chain.pages.length - 1] || null;
-  chain.pages.forEach(function(e){ rows = rows.concat(e.rows); });
-  return {rows: rows, more: !!(last && last.nextCursor), complete: !!last && !last.nextCursor,
-    pages: chain.pages.length, error: chain.error || null, loading: !!chain.loading,
-    fetchedAt: last && last.fetchedAt, freshness: last ? last.freshness : "unknown", source: last ? last.source : null};
+  var rows = [], pages = [], source = null, freshness = "live", fetchedAt = null;
+  chain.pages.forEach(function(key){ var e = scopedCached(key); if (e) pages.push(e); });
+  pages.forEach(function(e){
+    rows = rows.concat(e.rows);
+    source = source === null ? e.source : (source === e.source ? source : "mixed");
+    if (e.source === "file" || e.freshness !== "live") freshness = "unknown";
+    if (e.fetchedAt && (!fetchedAt || e.fetchedAt < fetchedAt)) fetchedAt = e.fetchedAt;
+  });
+  var intact = pages.length === chain.pages.length, last = pages[pages.length - 1] || null;
+  return {rows: rows, more: !!(intact && last && last.nextCursor), complete: !!(intact && last && !last.nextCursor),
+    pages: pages.length, error: chain.error || (!intact ? "Loaded pages expired. Try again." : null), loading: !!chain.loading,
+    fetchedAt: fetchedAt, freshness: freshness, source: source};
 }
 
 function scopedCoverageHtml(def, view){
@@ -209,8 +261,8 @@ function scopedCoverageHtml(def, view){
   else if (view.pages) {
     parts.push(view.complete ? "All " + n + " " + (n === 1 ? "row" : "rows") + " for this permit."
       : "Showing the first " + n + "; more exist (total not known).");
-    if (view.more) parts.push('<button type="button" class="dr-btn" data-scoped-more>Show more</button>');
-    parts.push(view.source === "file" ? "From a downloaded file." :
+    if (view.more && !view.loading) parts.push('<button type="button" class="dr-btn" data-scoped-more>Show more</button>');
+    parts.push(view.source === "file" ? "From a downloaded file." : view.source === "mixed" ? "Includes a downloaded file; freshness is unknown." :
       (view.fetchedAt ? "Fetched " + esc(fmtDate(view.fetchedAt)) + " " + esc(view.fetchedAt.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})) + " · " + esc(view.freshness) + " data." : ""));
   }
   return '<p class="dr-muted dr-scoped-note" role="status">' + parts.join(" ") + '</p>';
@@ -225,8 +277,8 @@ function scopedSectionHtml(s, p){
   var chain = scopedChain(key);
   if (!chain) {
     var first = scopedCached(key);
-    chain = {pages: first ? [first] : [], error: null, loading: false};
-    if (first) _scopedChains.set(key, chain);
+    chain = {pages: first ? [first.key] : [], error: null, loading: false};
+    if (first) scopedRememberChain(key, chain);
   }
   var view = scopedView(chain);
   return '<div class="dr-scoped" data-scoped-section="' + esc(s.id) + '" data-scoped-key="' + esc(key) + '"' +
@@ -234,15 +286,19 @@ function scopedSectionHtml(s, p){
     scopedCoverageHtml(scopedSource(s.source), view.pages || view.error ? view : {rows: [], loading: true, pages: 0}) + '</div>';
 }
 
-// The loaded pages for a request, or null once its first page has left the
-// cache (evicted or expired): it is then loaded again rather than kept.
+// Page keys cannot keep evicted row objects alive. If ANY page leaves the
+// cache, discard the sequence and ask for a fresh first page explicitly.
 function scopedChain(key){
   var chain = _scopedChains.get(key);
-  if (chain && chain.pages.length && !chain.loading && !scopedCached(chain.pages[0].key)) {
-    _scopedChains.delete(key);
-    return null;
+  if (chain && chain.pages.some(function(page){ return !scopedCached(page); })) {
+    chain.pages = [];
+    chain.error = "Loaded pages expired or left the cache. Try again to reload the details.";
   }
   return chain || null;
+}
+function scopedRememberChain(key, chain){
+  _scopedChains.delete(key); _scopedChains.set(key, chain);
+  while (_scopedChains.size > SCOPED_CACHE.maxEntries) _scopedChains.delete(_scopedChains.keys().next().value);
 }
 
 function scopedSectionDef(id){
@@ -270,24 +326,44 @@ function loadScopedPage(el, retry){
   var p = STATE.byId && STATE.byId.get(el.getAttribute("data-scoped-record"));
   if (!s || !p) return Promise.resolve();
   var chain = scopedChain(key) || {pages: [], error: null, loading: false};
-  _scopedChains.set(key, chain);
-  if (chain.loading && !retry) return Promise.resolve();
-  var params = s.params(p), last = chain.pages[chain.pages.length - 1];
+  scopedRememberChain(key, chain);
+  if (chain.loading) return Promise.resolve();
+  if (retry && chain.restart) {
+    chain.pages.forEach(scopedForget); chain.pages = []; chain.restart = false;
+  }
+  var params = s.params(p), last = SCOPED_CACHE.entries.get(chain.pages[chain.pages.length - 1]);
   var def = scopedSource(s.source);
   if (last) {
     if (!last.nextCursor) return Promise.resolve();
+    // Reserve room for this source's largest permitted page before fetching
+    // so Show more cannot silently evict the beginning of its own sequence.
+    var bytes = 0;
+    chain.pages.forEach(function(k){ bytes += SCOPED_CACHE.entries.get(k).bytes; });
+    if (chain.pages.length >= SCOPED_CACHE.maxEntries || bytes + def.maxBytes > SCOPED_CACHE.maxBytes) {
+      chain.error = "More rows exist, but this detail list reached its safe cache limit. Narrow the request or check Accela.";
+      paintScopedSection(el, key); return Promise.resolve();
+    }
     params = Object.assign({}, params);
     params[def.cursor] = last.nextCursor;
   }
-  var expect = chain.pages.length;
+  var expect = chain.pages.length, generation = chain.generation || 0;
   chain.loading = true; chain.error = null;
   paintScopedSection(el, key);
   return scopedFetch(s.source, params).then(function(entry){
-    // Append only if the chain is still where this page continues it.
-    if (chain.pages.length === expect) chain.pages.push(entry);
+    if (_scopedChains.get(key) !== chain || (chain.generation || 0) !== generation) return;
+    // Repeated cursors must stop, not duplicate rows forever or claim All.
+    if (entry.nextCursor && (entry.nextCursor === params[def.cursor] || chain.pages.some(function(k){
+      var previous = SCOPED_CACHE.entries.get(k); return previous && previous.nextCursor === entry.nextCursor;
+    }))) {
+      chain.restart = true;
+      throw new Error("The next page did not advance. Try again from page one or ask the maintainer to check the paging order.");
+    }
+    if (chain.pages.length === expect) chain.pages.push(entry.key);
     chain.loading = false;
-  }, function(err){
+  }).catch(function(err){
+    if ((chain.generation || 0) !== generation) return;
     chain.loading = false;
+    if (/^HTTP 400\b/.test(String(err && err.message || err))) chain.restart = true;
     chain.error = def.label + " could not be loaded: " + String(err && err.message || err).split("\n")[0];
   }).then(function(){
     document.querySelectorAll('.dr-scoped[data-scoped-key="' + cssEscapeValue(key) + '"]').forEach(function(node){
@@ -304,7 +380,7 @@ function hydrateScopedSections(container){
   if (!container) return;
   container.querySelectorAll(".dr-scoped[data-scoped-key]").forEach(function(el){
     var chain = scopedChain(el.getAttribute("data-scoped-key"));
-    if (!chain || (!chain.pages.length && !chain.loading)) loadScopedPage(el);
+    if (!chain || (!chain.pages.length && !chain.loading && !chain.error)) loadScopedPage(el);
   });
   if (container._scopedWired) return;
   container._scopedWired = true;

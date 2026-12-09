@@ -151,7 +151,13 @@ def run_live(kind, values, linked=False):
     finally:
         sd._SQL_REPORTS.pop("sql_discovery", None)
     import xml.etree.ElementTree as ET  # pylint: disable=import-outside-toplevel
-    return [dict(el.attrib) for el in ET.fromstring(data).iter("{DashboardDiscovery}Details")]
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        raise DiscoveryError("invalid metadata answer") from None
+    if root.tag != "{DashboardDiscovery}Report" or root.get("Name") != "DashboardDiscovery":
+        raise DiscoveryError("invalid metadata answer")
+    return [dict(el.attrib) for el in root.iter("{DashboardDiscovery}Details")]
 
 
 def run_fixture(kind, values, fixture):
@@ -244,7 +250,10 @@ def answer_report(view_id, data, request=None, elapsed_ms=None):
     if spec.get("params"):
         import xml.etree.ElementTree as ET
         try:
-            scope = ET.fromstring(data).get("DashboardScope")
+            root = ET.fromstring(data)
+            scope = root.get("DashboardScope")
+            if root.get("DashboardSchema") != str(spec["schema"]):
+                problem = problem or "unsupported or missing answer schema"
         except ET.ParseError:
             scope = None
         if request is not None and scope != request.scope:
@@ -267,8 +276,14 @@ def validate(view_id, answer=None, live=False, params=()):
     except sd.ParameterError as exc:
         raise DiscoveryError("refused: %s" % exc)
     if answer:
-        with open(answer, "rb") as fh:
-            data = fh.read()
+        limit = (sd.DATABASE_VIEWS[view_id].get("payload") or {}).get("max_bytes", 32 * 1024 * 1024)
+        try:
+            with open(answer, "rb") as fh:
+                data = fh.read(limit + 1)
+        except OSError:
+            raise DiscoveryError("answer file could not be read; check the local file and try again") from None
+        if len(data) > limit:
+            return {"view": view_id, "ok": False, "problem": "answer over the safe limit"}
         # An imported copy must prove its own scope. Never relabel or page
         # an arbitrary file under the request supplied by the developer.
         return answer_report(view_id, data, request)
