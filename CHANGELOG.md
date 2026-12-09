@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.19
+
+- **Fix: the dashboard could fail to draw once the full Assignments load arrived** ("Could not display the report", with "Invalid string length" under Load error and recovery). Found on the city PC in the developer preview with every source loaded (244,165 Assignments tasks). The page built the whole list as one piece of text, and at that size it passed the browser's limit of about 536 million characters, so it kept the previous screen. The list is now added 2,000 records at a time. Reproduced with synthetic data past the limit; fixed on the same data.
+- **Support details name where a page error happened** ("Error location": the error type and the functions it passed through; no message text or data), so a failure can be traced from a screenshot.
+- The developer preview no longer says a browser tab will open automatically (it opens none).
+
 ## Developer kit follow-up (runtime remains 6.18)
 
 - Pass preview ports through the server's existing PERMIT_DASH_PORT environment setting instead of an unsupported command-line option. Verify the actual extracted helper/server on its requested loopback port, without querying data routes.

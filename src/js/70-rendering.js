@@ -289,13 +289,23 @@ function buildReviewerRoster(plist){
 // Per-record HTML
 // ----------------------------------------------------------------------------
 
+// The list goes in a chunk at a time (6.19). One string for every record hit
+// the browser's string limit (about 536 million characters; "Invalid string
+// length") on the city PC once the full Assignments load (244,000 tasks) was
+// in: the page kept the previous screen and said "Could not display the
+// report". RECORD_CHUNK rows per string stays far below that limit.
+var RECORD_CHUNK = 2000;
 function renderRecordList(){
-  var rows = [];
-  for (var i = 0; i < STATE.permits.length; i++) {
-    rows.push(renderOneRecord(STATE.permits[i]));
+  var list = document.getElementById("list");
+  list.classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
+  list.innerHTML = "";
+  for (var start = 0; start < STATE.permits.length; start += RECORD_CHUNK) {
+    var rows = [];
+    for (var i = start; i < Math.min(start + RECORD_CHUNK, STATE.permits.length); i++) {
+      rows.push(renderOneRecord(STATE.permits[i]));
+    }
+    list.insertAdjacentHTML("beforeend", rows.join(""));
   }
-  document.getElementById("list").classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
-  document.getElementById("list").innerHTML = rows.join("");
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
