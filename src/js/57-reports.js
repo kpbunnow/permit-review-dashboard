@@ -62,6 +62,16 @@ var REPORT_SOURCES = {
       schema: 3, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59a-issued.js; roadmap S1, 6.10 trial): issued permits
+  // that are not closed. Records, not reviews: home null, so they are listed
+  // only by the Issued permits view's own selector.
+  issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+    parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
+    contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task, and it is the Other
   // reviews view's own report (it adds the permits that view lists), so it

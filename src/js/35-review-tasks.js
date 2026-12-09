@@ -149,7 +149,8 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : "Assigned to",
+          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : (def.kind === "record" && def.reviewerLabel) || "Assigned to",
+          emptyReviewer: def.emptyReviewer,
           status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");

@@ -1017,6 +1017,66 @@ try {
 """
 
 
+# Issued-permit summary (roadmap S1, 6.10; trial). One row per permit
+# issued in the last 90 calendar days and not yet closed, read live from
+# Accela through ERDBPROD (maintainer decision, 2026-12-09). Verified with the
+# DBA/source owner (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md):
+#   - BPERMIT_DETAIL.FIRST_ISSUED_DATE is the issued date, US Central time. It
+#     should always be filled for an issued permit; a blank is a data error,
+#     so the window predicate leaves such permits out rather than guessing.
+#   - B1_CLOSED_DATE is set when a permit is finaled, expired or withdrawn;
+#     empty means still open.
+#   - BPERMIT_DETAIL's primary key is B1PERMIT's, so the join cannot repeat a
+#     permit. BWORKDES is joined as ISSUANCE_SQL does.
+# The window is fixed here (no request parameter): 90 days including today,
+# by the linked server's clock. Read-only; no temporary tables.
+ISSUED_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+JOIN dbo.BPERMIT_DETAIL AS PD
+  ON PD.SERV_PROV_CODE = A.SERV_PROV_CODE AND PD.B1_PER_ID1 = A.B1_PER_ID1
+ AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
+WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
+  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
+  AND PD.FIRST_ISSUED_DATE >= DATEADD(day, -89, CAST(GETDATE() AS date))
+  AND PD.B1_CLOSED_DATE IS NULL"""
+
+ISSUED_SQL = r"""
+DECLARE @q nvarchar(max) = N'
+SET NOCOUNT ON;
+
+SELECT A.B1_ALT_ID AS RecordID,
+       PD.FIRST_ISSUED_DATE AS IssuedDate,
+       A.B1_APPL_STATUS AS Status, A.B1_APPL_STATUS_DATE AS StatusDate,
+       A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
+       A.B1_PER_SUB_TYPE AS RecordSubType, A.B1_PER_CATEGORY AS RecordCategory,
+       ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
+       CONVERT(varchar(30), PD.BALANCE) AS Balance,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
+/* ISSUED_CANDIDATES */
+LEFT JOIN dbo.BWORKDES AS BW
+  ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
+ AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
+OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
+    SELECT TOP 1 UPPER(LTRIM(
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+           )) AS AddrLine
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+) AS ad
+ORDER BY PD.FIRST_ISSUED_DATE DESC, A.B1_ALT_ID;
+';
+EXEC (@q) AT ERDBPROD;
+""".replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL)
+
 # Direct-SQL migration, Phase 1: can this Windows account read each data source
 # the dashboard may read directly, and how current is it? Each probe returns
 # ONE number and nothing else (no rows, no names), so `--diagnose --database`
@@ -1076,6 +1136,9 @@ DB_PROBES = (
      "AND F.GF_ITEM_STATUS_FLAG = ''NEW'' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
      "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)') AT ERDBPROD"),
+    # Issued-permit summary (S1, 6.10): the same population ISSUED_SQL lists.
+    ("db_issued_live",
+     "EXEC ('SELECT COUNT_BIG(*) " + ISSUED_CANDIDATE_FROM_SQL + "') AT ERDBPROD"),
     ("db_issuance_no_review",
      "EXEC ('SELECT COUNT_BIG(*) FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +

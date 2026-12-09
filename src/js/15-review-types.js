@@ -82,6 +82,22 @@ var REVIEW_TRACKS = {
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          ageDefault: { warn: null, alert: null } },
+  // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
+  // permit, issued in the last 90 days and not closed. A record track (F6):
+  // nobody is assigned an issued permit, so no queue counts it as anyone's
+  // work; the cards split the window by how recently it was issued.
+  isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
+         namesTasks: false, reviewerLabel: "Issued permit", emptyReviewer: "Issued permit", emptyStatus: "Status not reported",
+         taskList: function(p){ return p.isd_item ? [p.isd_item] : []; },
+         categorize: function(t){ return issuedCategory(t); },
+         taskOpen: function(){ return true; },
+         stageOwner: (function(){
+           var o = {};
+           o[CAT_NEEDS_REV] = o[CAT_ON_APPL] = o[CAT_REV_DONE] = "done";
+           o[CAT_OTHER] = "other";
+           return o;
+         })(),
+         ageDefault: { warn: null, alert: null } },
   // Every other active review task on Building / Zoning permits, from the
   // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review
   // not covered above, grouped by task type and assigned department. No time
@@ -202,6 +218,29 @@ var REVIEW_TYPES = [
       b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
       b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
+  // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
+  // maintainer 2026-12-09). Never rename the id "issued": saved filters
+  // store it.
+  { id: "issued", label: "Issued permits (trial)", track: "isd", report: "issued", section: "bcr",
+    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [],
+    noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    hideCategories: [CAT_IN_LINE, CAT_READY],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "Issued in the last 7 days";
+      n[CAT_ON_APPL] = "Issued 8\u201330 days ago";
+      n[CAT_REV_DONE] = "Issued 31\u201390 days ago";
+      n[CAT_OTHER] = "Issued date unreadable";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "Issued today or in the 7 calendar days before, and not closed.";
+      b[CAT_ON_APPL] = "Issued 8 to 30 calendar days ago, and not closed.";
+      b[CAT_REV_DONE] = "Issued 31 to 90 calendar days ago, and not closed. Older or closed permits are not listed.";
+      b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
       return b;
     })() },
   // Task names and owners checked by staff (roadmap C2/C3); promoted from

@@ -89,17 +89,17 @@ Item 6 (build and source acceptance) waits on answers to 1–5.
    Central time (Madison), matching the dashboard's business-day logic.
 2. `B1_CLOSED_DATE` is the close-out date for finaled, expired or withdrawn
    records alike; any of those closes the permit. Open = no closed date.
-3. Live `ERDBPROD` versus the reporting copy: **open**, see below.
+3. **Live `ERDBPROD`** (maintainer decision, 2026-12-09), as the other live sources.
 4. Staff accounts are believed able to read `BPERMIT_DETAIL` rows. Unverified:
    item 6's `validate --live` and a second intended account will prove it.
 5. A filtered query on `FIRST_ISSUED_DATE` is acceptable in cost. Index:
    Unknown; item 6 measures the real query time.
-6. X1: **open**, options under review with the maintainer.
+6. X1: **risk accepted in writing** by the maintainer, 2026-12-09: the city internal network is treated as trusted and this data as low-sensitivity, so the current connection (no `Encrypt=True`) stays. Revisit if more sensitive data is added. The `sqlelam` to `ERDBPROD` hop is covered by the same decision.
 7. Assignments: keep all 244,135 active tasks. Old, still-open workflows are
    real records needing clean-up in Accela, and the list is the way to find
    them. Not a query change; the load time/size remains a performance item.
 
-### Open: source (question 3)
+### Source (question 3): decided, ERDBPROD
 
 The dashboard connects to `sqlelam` / `AccelaReporting` with Windows sign-in.
 Some queries read that database's own tables (the reporting copy: Active
@@ -110,7 +110,7 @@ without `--linked`), the copy's refresh schedule, and the DBA's preference on
 production load. Default if those are not established: `ERDBPROD`, as the
 other live sources, so a permit issued today appears today.
 
-### Open: X1 (question 6)
+### X1 (question 6): decided, option D
 
 Options: (A) a trusted certificate on `sqlelam` plus `Encrypt=True` in the
 dashboard's connection (recommended); (B) the server forces encryption, no
@@ -118,3 +118,25 @@ dashboard change; (C) `TrustServerCertificate=True` (encrypted but
 unverified; not allowed by the roadmap); (D) record a dated acceptance of the
 current unencrypted internal-network connection. The `sqlelam` to `ERDBPROD`
 hop is configured separately on the linked server.
+
+## Item 6: built in 6.10 (trial)
+
+`report_scripts.ISSUED_SQL` (fixed, read-only, `EXEC (@q) AT ERDBPROD`),
+`DATABASE_VIEWS["issued"]` (records, loads with Building Code Review, bounded
+at 20,000 rows / 16 MB, refused in full above that), probe `db_issued_live`
+(same population), page view **Issued permits (trial)** (record track `isd`,
+selector `issued`, Full details section `issued`). Cards: issued in the last
+7 days, 8–30 days, 31–90 days (calendar days). Synthetic tests only:
+`tests/test_issued_source.py`, `tests/js/issued.test.js`, a browser scenario.
+
+### Remaining source acceptance (city PC, one step at a time)
+
+1. `python serve_dashboard.py --diagnose --database`: `db_issued_live` passes
+   with a count.
+2. `python tools/sql_discovery.py validate issued --live`: ok, rows equal the
+   probe count (same day), bytes and time within the bound.
+3. The dashboard's Issued permits view loads; its count matches item 2.
+4. At least ten varied permits compared with Accela: recent, near the 90-day
+   edge, zoning, a permit with a balance, one with no review tasks; and
+   excluded cases (closed, void, older than 90 days, another record type).
+5. A second intended staff account repeats items 2–3.

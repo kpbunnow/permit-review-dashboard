@@ -192,6 +192,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Scoped database requests (one permit's details, one date range), lazy Full details sections fed by them | `92-scoped-sources.js` — `SCOPED_SOURCES`, `scopedQuery`, `scopedFetch`, `scopedImport`, `hydrateScopedSections`; recipe `docs/SQL_SOURCE_RECIPE.md` |
 | Review history in Metrics | `91-history.js` — `parseHistoryXml`, `historyMetrics` (pure), `historyHtml` (pure), `historyEnsure`; `HISTORY_SQL`, `CONFIG.HISTORY` |
 | Issuance and No-review issuance views and their live queue (`NoReview` flag, `noreview` selector in `32-records.js`) | `59-issuance.js` — `parseIssuanceXml`, `mergeIssuanceRows`, `issuanceReasons`, `issuanceCategory`; `ISSUANCE_SQL` |
+| Issued-permit summary (S1 trial, 6.10): permits issued in the last 90 days and not closed, a `kind: "record"` track `isd` and `issued` selector | `59a-issued.js` — `parseIssuedXml`, `mergeIssuedRows`, `issuedCategory`, `issuedDetailHtml`; `ISSUED_SQL`; intake `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md` |
 | Live workflow-task list (current assignment) | `58-tasks.js` — `parseTasksXml`, `mergeTaskRows`, `taskAssignment`; `TASKS_SQL` |
 | Site Plan Review and its (Land Use) report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
 | Email (mailto / Outlook web) | `A0-event-wiring.js` — `buildComposeUrl`, `sendSelectedEmails`; templates `EMAIL_TEMPLATES` and `CONFIG.EMAIL_*` in `10-config.js` |

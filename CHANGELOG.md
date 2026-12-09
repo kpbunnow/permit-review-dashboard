@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.10
+
+- New trial view, **Issued permits** (Building Code Review): Building and Zoning permits issued in the last 90 days and not yet closed, read live from Accela (roadmap S1). The issued date is Accela's first-issued date; closed means finaled, expired or withdrawn. The cards split the list by how recently each permit was issued (last 7 days, 8–30 days, 31–90 days); Full details shows the issued date, current status, type and balance. Source decisions and DBA answers: `docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md`.
+- The issued list is bounded (20,000 permits, 16 MB); an answer over that is refused in full rather than cut short. `--diagnose --database` counts the same population.
+- SQL transport encryption (X1): the maintainer accepted the current unencrypted internal-network connection in writing on 2026-12-09 (internal network trusted, data low-sensitivity). Revisit if more sensitive data is added.
+
 ## 6.09
 
 - Apply the labelled approval-owner fallback to additional active instances in Full details. Keep Site Plan data checks consistent with that owner while still flagging unadvanced/unknown completion.

@@ -75,6 +75,50 @@
       "schema": 3,
       "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"
     },
+    "issued": {
+      "acceptance": "S1 issued-permit summary (trial; source acceptance pending)",
+      "bound": [],
+      "bounds": null,
+      "columns": [
+        "Status",
+        "StatusDate",
+        "RecordSubType",
+        "RecordCategory",
+        "Address",
+        "Description",
+        "Balance",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3"
+      ],
+      "deprecated": null,
+      "freshness": "live",
+      "grain": "one row per issued permit",
+      "linked": "ERDBPROD",
+      "load": "with section",
+      "name": "DashboardIssuedPermits",
+      "namespace": "DashboardIssuedPermits",
+      "need_rows": false,
+      "paging": null,
+      "params": [],
+      "path": "/db/issued.xml",
+      "payload": {
+        "max_bytes": 16777216,
+        "max_rows": 20000,
+        "max_value_chars": 8192
+      },
+      "probe": "db_issued_live",
+      "query": "ISSUED_SQL",
+      "required": [
+        "RecordID",
+        "IssuedDate",
+        "RecordGroup",
+        "RecordType"
+      ],
+      "role": "records",
+      "schema": 1,
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits"
+    },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",
       "bound": [],
