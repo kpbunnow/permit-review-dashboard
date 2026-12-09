@@ -246,6 +246,23 @@ class CompareSitePlanTests(unittest.TestCase):
         self.assertEqual(result["contact_values_changed"], 1)
         self.assertEqual(result["only_in_live"], 1)
 
+    def test_mismatch_kinds_never_show_values(self):
+        copy = [row("LNDUSE-1", "1", "1", Det_ActionBy="Pat Example", Det_ApplicantName="Lee Sample"),
+                row("LNDUSE-1", "1", "2", Det_ActionBy="Pat Q Example", Det_AssignedTo="A  B")]
+        live = [row("LNDUSE-1", "1", "1", Det_ActionBy="PAT EXAMPLE", Det_ApplicantName="LEE SAMPLE"),
+                row("LNDUSE-1", "1", "2", Det_ActionBy="Pat Example", Det_AssignedTo="A B")]
+        result = sql_discovery.compare_site_plan(copy, live)
+        self.assertEqual(result["mismatch_kinds"], {
+            "Det_ActionBy": {"case only, copy title, live upper": 1, "copy has extra words": 1},
+            "Det_ApplicantName": {"case only, copy title, live upper": 1},
+            "Det_AssignedTo": {"spacing only": 1}})
+        self.assertNotIn("Example", repr(result))
+        self.assertNotIn("Sample", repr(result))
+        self.assertEqual(sql_discovery.mismatch_kind("", "x"), "copy blank")
+        self.assertEqual(sql_discovery.mismatch_kind("x", ""), "live blank")
+        self.assertEqual(sql_discovery.mismatch_kind("Smith Pat", "Pat Smith"), "same words, other order")
+        self.assertEqual(sql_discovery.mismatch_kind("Pat", "Lee"), "other")
+
     def test_against_copy_runs_the_live_text_locally_and_restores_it(self):
         seen = []
 
