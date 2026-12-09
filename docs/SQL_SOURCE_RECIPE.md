@@ -23,6 +23,14 @@ exist. A new source adds facts. It must not add `if (id === ...)` branches.
 | How the page parses, merges and labels it | the page's `REPORT_SOURCES` descriptor (`src/js/57-reports.js`) or an on-demand loader | `tests/js/source-contracts.test.js` |
 | Meaning accepted by staff | the acceptance item named in `acceptance` | `docs/RELEASE_ACCEPTANCE.md` |
 
+## Fast iteration without staff packaging
+
+Use the [no-Git developer kit](SQL_DEVELOPMENT_LOOP.md) to fetch a pinned
+candidate, preflight and validate one source, return a counts/hash report and
+preview on a separate loopback port. Do not rebuild/install the staff app for
+each query-only edit. This does not replace schema/role verification or turn
+the production endpoint into a configurable SQL runner.
+
 ## Steps
 
 1. **Intake.** Fill in `docs/SQL_SOURCE_INTAKE_TEMPLATE.md` with the DBA or the

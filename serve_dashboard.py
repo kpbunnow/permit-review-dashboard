@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.17"
+VERSION = "6.18"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -2219,7 +2219,7 @@ def _provenance_headers(path, body, cache=None, request=None):
         cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
         cache = globals().get(cache_name) if cache_name else None
         schema = REPORT_SCHEMA.get(path)
-        if path == LAND_USE_PROXY_PATH and _land_use_answer[0] is not None and body == _land_use_answer[0]:
+        if path == LAND_USE_PROXY_PATH and _land_use_answer[0] is not None and body is _land_use_answer[0]:
             freshness = _land_use_answer[1]          # live, or the daily copy (6.14)
     headers = [("X-Dashboard-Freshness", freshness)]
     if schema is not None:

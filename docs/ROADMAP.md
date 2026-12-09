@@ -1,42 +1,39 @@
 # Development roadmap
 
-Current runtime: **v6.09** (workstation-correction retests pending).
-The guided v6.03–v6.04 pass is [recorded](ACCEPTANCE_V6_03_2026-12-08.md);
-the confirmed LM parent/subtask filter passed on v6.04. Corrections and exact
-PR/test evidence are in the [overnight review](CODE_REVIEW_2026-12-09_WORKSTATION.md).
-Foundation review baseline: **v6.03**, following the Q1–Q6 implementation in PRs
-[#115](https://github.com/kpbunnow/permit-review-dashboard/pull/115),
-[#116](https://github.com/kpbunnow/permit-review-dashboard/pull/116) and
-[#117](https://github.com/kpbunnow/permit-review-dashboard/pull/117), with
-[review findings](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) and corrections in
-[#118](https://github.com/kpbunnow/permit-review-dashboard/pull/118) and
-[#119](https://github.com/kpbunnow/permit-review-dashboard/pull/119).
+Current runtime: **v6.18**. Latest review covers PRs #130–#139 plus
+maintenance updates #66/#67: [findings and evidence](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md).
+The [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md) records the maintainer's
+December 9 source acceptance on v6.13 and the explicit second-account/DBA limits.
+The [earlier workstation pass](ACCEPTANCE_V6_03_2026-12-08.md) and
+[foundation review](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) remain historical
+evidence for their scopes. [Next session](NEXT_SESSION.md) starts the new
+no-Git developer workflow; it does not repeat already completed S1 intake.
 
 This document owns each stable item's current status. Linked plans supply
 objectives and instructions; dated reviews supply evidence. The register keeps
 Q1–Q6 visible as implemented capabilities so future work does not rebuild them.
 Historical accepted items remain under [Closed items](#closed-items-reference-only).
 
-## Highest priority: reusable direct SQL data access
+## Highest priority: reusable SQL development and scalable access
 
-The long-term priority remains a repeatable route from verified database facts
-to bounded sources and shared views, independent of SSRS reports. **The next
-step is S1: issued-permit summary**, selected by the maintainer after this review.
-Use it to validate the real authoring/access process before adding more complex
-inspection datasets. Fix any reproduced correctness/security issue immediately.
+Preserve F1–F8 and Q1–Q6 as the long-term foundation. The immediate priority
+is **DEV1: validate queries in an isolated no-Git developer kit before staff
+packaging**. The next engineering priority is **PERF1: make the approved full
+Assignments workload practical without losing records**. New views reuse
+verified facts, shared contracts, selectors and details rather than another
+SSRS report or bespoke connection.
 
-Q1–Q6 now has working code and an end-to-end synthetic proof. Its implemented
-slice supports a scoped issued-record list, two shared views and lazy paged
-per-record events. It does **not** prove access to new city tables, their date
-and status meanings, production volumes or stable cross-page snapshots.
+S1 now has a real issued-permit summary and maintainer source acceptance; its
+trial still needs second-account access and DBA confirmation of date authority.
+S2's live Site Plan mapping has city evidence, with source/view acceptance still
+pending. Do not rebuild these as if they were unstarted.
 
+- [No-Git SQL development loop](SQL_DEVELOPMENT_LOOP.md)
+- [Next session, one item at a time](NEXT_SESSION.md)
 - [Phase objectives and architecture](SQL_DATA_ACCESS_PLAN.md)
-- [Contributor registration recipe](SQL_SOURCE_RECIPE.md)
-- [First real dataset: operator checklist](SQL_FIRST_DATASET_CHECKLIST.md)
-- [Next session: one item at a time](NEXT_SESSION.md)
-- [Separate SQL verification session and developer kit](SQL_VERIFICATION_SESSION.md)
-- [Copyable next build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
-- [Source intake/data dictionary template](SQL_SOURCE_INTAKE_TEMPLATE.md)
+- [Source registration recipe](SQL_SOURCE_RECIPE.md)
+- [Source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md)
+- [First-dataset acceptance criteria](SQL_FIRST_DATASET_CHECKLIST.md)
 
 ## Where the project stands
 
@@ -50,8 +47,8 @@ and status meanings, production volumes or stable cross-page snapshots.
   queries and verified mappings/permissions, rather than an SSRS report or a
   new connection mechanism. Developer discovery is not a staff SQL editor.
 - Expanded no-review issuance (N1/v5.99) still needs SA17 and targeted SA09.
-  Trusted SQL transport encryption (X1) still needs DBA evidence. Neither is
-  closed by synthetic checks or the original v5.93 acceptance.
+  X1 now has a written maintainer risk decision (December 9); it is not proof
+  of encryption. Preserve its scope and revisit it if sensitivity/audience changes.
 
 **Success:** staff can identify the next action and the owner of parallel work,
 see how current and complete the evidence is, and open the correct Accela record.
@@ -93,77 +90,129 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 | ID | Item | Priority / status | Remaining objective and evidence | Dependencies / owner |
 |---|---|---|---|---|
-| S1 | First real dataset: issued-permit summary | **P0 / trial; item 6 source acceptance recorded by the maintainer 2026-12-09 on 6.13 ([S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md): 5,421 permits matched end to end and in Accela; second-staff-account check not run; DBA to confirm the Permit Issuance task date; cosmetic follow-ups listed there)** | Verify authoritative issued date/status, population, keys, joins, freshness and intended-role access; then register a bounded records source and a trial view through the shared path. [Instructions and acceptance](SQL_FIRST_DATASET_CHECKLIST.md) | Q1–Q6 reviewed software; maintainer/staff/DBA source facts |
-| S2 | Site Plan Review read live (ERDBPROD) | **Implemented 6.14; acceptance pending** | Mapping to base tables verified on the city PC (0 mismatches over 479 rows against the daily copy). Remaining: `--diagnose --database` (`db_site_plan_live`), `tools/sql_discovery.py compare-site-plan` (expect only contact additions and task-order changes), the view showing live data, Accela spot checks including an LM Agency Verification record. Falls back to the daily copy, then the report. | Maintainer on a city PC; ERDBPROD link access |
+| S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
+| S2 | Site Plan Review read live (ERDBPROD) | **Implemented 6.14; acceptance pending** | Mapping to base tables verified on the city PC (0 mismatches over 479 rows against the daily copy). Remaining: `--diagnose --database` (`db_site_plan_live`), `tools/sql_dev.py compare-site-plan --live` (expect only contact additions and task-order changes), the view showing live data, Accela spot checks including an LM Agency Verification record. Falls back to the daily copy, then the report. | Maintainer on a city PC; ERDBPROD link access |
+| DEV1 | No-Git SQL development loop | **P0 immediate / software implemented; city kit check pending** | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC; no new credentials |
+| PERF1 | Scalable Assignments and list rendering | **P0 next engineering / measured, design pending** | Preserve all 244,135 approved active tasks; measure query/serialization/parse/render costs, separate bounded current-assignment enrichment from explicit full cleanup access, and add honest paging/count/search/print coverage. [Objectives](#perf1--scalable-assignments-and-lists) | DBA plan/index/role evidence; no age cutoff or silent truncation |
+| DEV2 | SQL authoring and actionable diagnostics | P1 / planned | Author normal SQL constants and generate remote quoting safely; preflight the actual projection, retain typed binding and return safe numeric error/line diagnostics. [Objectives](#dev2--sql-authoring-and-diagnostics) | DEV1; existing fixed-query boundary and privacy tests |
 | Q1 | Source/query contracts and registration | Implemented 6.00; reviewed/corrected 6.02–6.03 | Checked `SOURCE_CONTRACT`, registry and generated manifest; complete parameterized budgets enforced. Existing manifest/client checks pass. New sources add their own drift tests. [Criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Source author; evidence: `test_source_contracts.py`, `source-manifest.test.js` |
-| Q2 | Typed, bound parameter execution | Implemented 6.00; reviewed/corrected 6.02 | HTTP validation, UTF-16 sizes, explicit SqlParameter types, authenticated scoped cursors and private error categories tested. Actual new-source linked execution/intended account remains S1 acceptance. [Criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; `test_query_parameters.py`, `test_q_review_regressions.py`; Windows disconnected binding CI |
-| Q3 | Developer discovery/query validation | Implemented; reviewed/corrected 6.02–6.03 | Fixed metadata queries, fixture dictionary and bounded validation work. Export validation preserves scope/schema; file/metadata errors are sanitized. Real discovery not yet recorded. [Criteria](SQL_DATA_ACCESS_PLAN.md#q3--developer-discovery-and-query-validation) | Q1/Q2; `test_sql_discovery.py`; source owner/DBA for real facts |
-| Q4 | Records/subjects and shared adapters | Implemented 6.01; reviewed | Zero-review issued fixtures feed two independent views; per-record events stay out of list membership. Real adapters still need verified identity/date/subject mappings. [Criteria](SQL_DATA_ACCESS_PLAN.md#q4--normalize-new-recordssubjects-for-shared-views) | Q1/Q2; `scoped-sources.test.js`, foundation regressions |
+| Q2 | Typed, bound parameter execution | Implemented 6.00; reviewed/corrected 6.02 | HTTP validation, UTF-16 sizes, explicit SqlParameter types, authenticated scoped cursors and private error categories tested. S1 linked execution passed under the maintainer account; other intended roles and future-source execution remain separate acceptance. [Criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; `test_query_parameters.py`, `test_q_review_regressions.py`; Windows disconnected binding CI |
+| Q3 | Developer discovery/query validation | Implemented; reviewed/corrected 6.02–6.03 | Fixed metadata queries, fixture dictionary and bounded validation work. Export validation preserves scope/schema; file/metadata errors are sanitized. S1 discovery and row execution are recorded in its intake; each new source needs its own dictionary/role evidence. [Criteria](SQL_DATA_ACCESS_PLAN.md#q3--developer-discovery-and-query-validation) | Q1/Q2; `test_sql_discovery.py`; source owner/DBA for real facts |
+| Q4 | Records/subjects and shared adapters | Implemented 6.01; reviewed | Zero-review issued fixtures feed two independent views; per-record events stay out of list membership. S1 has its production record adapter; future subjects still need verified identity/date/relationship mappings. [Criteria](SQL_DATA_ACCESS_PLAN.md#q4--normalize-new-recordssubjects-for-shared-views) | Q1/Q2; `scoped-sources.test.js`, foundation regressions |
 | Q5 | Scoped caches, coverage and budgets | Implemented 6.00–6.01; corrected 6.02–6.03 | Correct SQL overflow binding, bounded failure/single-flight caches, bounded browser page retention, versioned file checks, import race isolation and partial coverage tested. Live mutable pages have no snapshot guarantee. [Criteria](SQL_DATA_ACCESS_PLAN.md#q5--scoped-caching-coverage-and-bounded-access) | Q1/Q2/Q4; scoped Python/JS regressions and Q6 browser scenarios |
 | Q6 | End-to-end proof and handoff | Implemented 6.01; reviewed slice expanded 6.03 | Actual loopback handler → synthetic executor → XML → shared views/details passes, including cache pressure and import race. This proves the issued-list/events slice; it does not prove future inspection work, real owners/relationships or city access. [Criteria](SQL_DATA_ACCESS_PLAN.md#q6--end-to-end-proof-and-contributor-handoff) | Q1–Q5; `sql_foundation_demo.py`, three Q6 browser scenarios, recipe/intake example |
 | N1 | No-review issuance | P1 / trial; population retest and SA17 pending | v6.05 uses authoritative Permitting/Building or Permitting/Zoning metadata and explicitly active, unfinished Permit Issuance; no-review basis remains absent Plan/Zoning tasks or all Not Required. Schema 3 adds required type/stage fields; old exports without them are refused. Preserve reason/fee/hold/open-task evidence. [Retest](NEXT_SESSION.md#focused-correction-retest) | Staff/DBA; #125; no valid BLD no-review example accepted in this pass |
-| X1 | SQL transport encryption | **Risk accepted in writing by the maintainer 2026-12-09** (internal network trusted, data low-sensitivity; revisit if more sensitive data is added). Original plan kept for reference: | Confirm a trusted server certificate, then add `Encrypt=True`, check every source/diagnostics on a city PC and record the result. Do not bypass certificate validation. | DBA/IT; SA15 did not establish this |
+| X1 | SQL transport encryption | Written risk acceptance, 2026-12-09; revisit trigger remains | Maintainer accepted current internal-network connection and linked hop for the current low-sensitivity scope. No encryption/certificate guarantee is claimed. Revisit new sensitive data/audiences; trusted certificates remain preferred. [Decision](SQL_INTAKE_S1_ISSUED_SUMMARY.md#x1-question-6-decided-option-d) | Maintainer decision; DBA/IT for future transport changes |
 | X2 | Two disabled email templates | P2 / waiting on wording | Approve wording, enable templates and verify Outlook drafts on a city PC. | Maintainer |
-| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. Actual Assignments timing/population still unverified; Accela navigation #124 unresolved and skipped; ready/hold/prerequisite examples remain blocked. [Evidence](CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
+| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. Actual Assignments timing/population still unverified; Accela navigation #124 unresolved and skipped; ready/hold/prerequisite examples remain blocked. [Evidence](CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
+| UX1 | Compact display clarity | P2 / suggested, preserve approved layout | Keep the one-line default; consider a small provenance/urgency cue, clear age units and keyboard-accessible full text. New record/subject views must use their own meaningful metrics and applicability rules. | Staff feedback; 24-inch, zoom and keyboard checks; no formal Site Plan deadline change |
 | E1 | Inspection audience | Later / deferred | Discover audience needs and authorization after a separate request. | Maintainer |
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
 ## Next actions
 
-1. **Retest immediate corrections on v6.09.** Follow
-   [NEXT_SESSION](NEXT_SESSION.md) one item at a time: version, Assignments,
-   both issuance populations/evidence, approval owners and support metadata.
-   Keep absent cases Blocked and My work & team Deferred. If Assignments still
-   times out, obtain its actual query plan/waits before further optimization.
-2. **Start S1's separate real-source verification.** Use the
-   [SQL session](SQL_VERIFICATION_SESSION.md) and developer kit, beginning with
-   the offline tool check. Then manually validate the existing route and obtain
-   source-owner/DBA metadata, intended-role access and an agreed issued scope.
-3. **Build S1 from verified facts, then accept it.** Register its bounded query,
-   probe and shared adapter through Q1–Q6. Run synthetic/CI checks, then record
-   dated real counts, boundary examples, query costs and second-account results
-   before enabling/promoting a staff trial. No inspection/expiration view yet.
-4. **Complete separate gates as evidence becomes available.** N1 SA17/targeted
-   SA09 and X1 certificate/encryption need their own results. Accela's supported
-   session/navigation route needs administrator/workstation verification;
-   existing manual copy-and-search is the recovery path while unresolved.
+1. **Use DEV1 on the city PC, without deployment.** Extract the new developer
+   kit once; run its offline check, prepare the supplied branch/commit, then
+   run one explicit live source check and return the small JSON result.
+2. **Complete the focused source/view retests.** v6.17 S1 record presentation
+   and future-date boundary; S2 live comparison/diagnostics/Accela sample.
+   Record second-account access and DBA date confirmation when available.
+3. **Design PERF1 from measured evidence.** Retain the approved whole task
+   population. Profile the fixed query and data path, then implement isolated
+   enrichment/full-list loading and honest coverage with synthetic regressions.
+4. **Harden authoring through DEV2, then add the next mapped source.** Adopt
+   safe generated remote wrappers and useful sanitized diagnostics. Inspection,
+   inspection-history and expiration views remain separate future requests;
+   do not add placeholder tabs or invent field meanings now.
+
+## DEV1 — no-Git developer loop
+
+**Objective:** remove installer/version-packaging work from each small query
+iteration while testing the same fixed query/bridge used by the program.
+
+**Dependencies:** existing authorized Windows SQL route; developer kit outside
+the installed app. Repository downloads need GitHub access; a fresh kit in a
+new folder is the fallback if city policy blocks it. No Git is required.
+
+**Instructions:** follow [SQL_DEVELOPMENT_LOOP](SQL_DEVELOPMENT_LOOP.md).
+Preparation downloads four files pinned to one commit, checks hashes/syntax,
+and switches only the developer candidate. Check is offline unless --live is
+explicit. Each query runs in a fresh process and reports commit/query hash,
+counts, size/timing and contract/error categories. Preview uses a separate
+loopback port/origin and refuses a busy/staff port. Package only after source,
+view and CI validation. The staff runtime accepts no arbitrary query input.
+
+**Done when:** extraction/offline/failure/hash tests and CI pass, then the city
+PC demonstrates a small source change through prepare/check/feedback without
+staff installation. The software exists; city GitHub/SQL/preview acceptance is
+still pending and cannot be inferred from mocked tests.
+
+## PERF1 — scalable Assignments and lists
+
+**Objective:** make current staff work quick to inspect while retaining access
+to every approved active workflow, including older cleanup work.
+
+**Dependencies:** maintainer's explicit keep-all decision and measured
+244,135 rows / about 64 MB / 68 seconds; DBA plan, waits/index and intended-role
+checks. No new formal Site Plan deadlines or date limits.
+
+**Instructions:** measure SQL, XML serialization, transfer, browser parse,
+normalization and rendering separately. Design bounded current-assignment
+lookup for the selected records plus a lazy explicit full-workflow cleanup
+source. Use existing typed scopes/caches and stable keys; avoid per-row query
+calls. For large lists, stage rendering or page with honest loaded/full counts,
+search scope, print coverage and refresh behavior. Keep the full population
+available; no age filter, dropped records or increased timeout as a substitute
+for this work. Validate source/probe parity and same-task staff filtering.
+
+**Done when:** representative city measurements improve initial/filter response,
+no approved workflows disappear, partial/complete states stay honest, count and
+selection behavior agrees with Accela, and required maximum/synthetic/browser
+regressions pass. Pick budgets from actual volume rather than arbitrary targets.
+
+## DEV2 — SQL authoring and diagnostics
+
+**Objective:** catch projection/wrapper mistakes before a city run and make a
+failed run useful without disclosing data or driver text.
+
+**Dependencies:** DEV1 and the fixed-source/typed-binding contracts.
+
+**Instructions:** introduce a tested wrapper generator for ordinary SQL source
+constants so authors do not manually double every quote/comment. Preserve
+parameter markers and bind order, validate the full SELECT rather than only
+its count probe, and report numeric SQL error number/batch line with revision
+and query hash. Do not expose arbitrary SQL/files/connection text in the staff
+server. Consider a synthetic SQL Server test schema for true T-SQL compilation
+when CI infrastructure is available; structural preflight is not that compiler.
+
+**Done when:** the previously encountered comment-quote and JOIN-order cases,
+parameterized scopes, error privacy and representative full projections are
+covered; new-source iterations require only DEV1's small developer loop and
+actual schema errors remain explicit until checked on the city source.
 
 ## S1 — first real issued-permit summary
 
-**Objective:** bring issued records into the dashboard independently of active
-review reports, with authoritative identity/status/date facts reusable by later
-inspection sources. This is the first real use of the new authoring workflow.
+**Objective:** reuse authoritative issued identity/status/date facts independently
+of review tasks. The fixed source, probe, record adapter and trial view are
+implemented. The latest completed Permit Issuance task status of Issued supplies
+the date; the proposed FIRST_ISSUED_DATE field proved obsolete on real data.
 
-**Dependencies:** reviewed Q1–Q6 code; source owner/DBA mappings and read access;
-maintainer agreement on population/date scope. X1's transport decision must be
-explicitly recorded for the rollout; do not silently accept or weaken it.
+**Dependencies:** existing reviewed foundation and the recorded scope: live
+Accela, Permitting/Building or Zoning, last 90 days including today, not closed,
+excluding void. Preserve the written X1 decision; it does not prove encryption.
 
-**Instructions:**
-- Follow [SQL_FIRST_DATASET_CHECKLIST](SQL_FIRST_DATASET_CHECKLIST.md) and the
-  [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). Reuse the configured
-  execution route and Windows credentials; no new report/RDL/service is needed.
-- Confirm whether the initial population is open issued permits only or also
-  closed permits, included types and void/cancelled handling, the date window
-  and which timestamp/status actually proves issuance. An active Permit
-  Issuance task is N1's readiness gate, not proof that a permit was issued.
-- Start with a narrow summary: verified identity/public number, type, status,
-  authoritative issued date and address where available. Optional unknowns
-  stay unknown; required missing facts cannot invent an issued lifecycle fact.
-- Declare one row per permit and a verified key/join path. Prove joins do not
-  multiply permits or assemble identity from unrelated rows. Keep local notes
-  and links intact and do not add issued-only records to review lists.
-- Make loading lazy by section. Search, counts and print cover the declared
-  full list, or visibly identify partial coverage; never label the first SQL
-  page as the entire issued workload. Budget/query failures remain explicit.
-- Use the shared `kind: "record"` track/selector/details extension. Do not
-  add inspection or expiration policies to this summary.
+**Instructions:** use DEV1 for delta tests, not a repeat of completed intake.
+Retest v6.17's exclusive tomorrow bound and record-count/details/metrics/loading
+behavior. Verify another intended account and obtain DBA confirmation that the
+chosen completed-task date is authoritative; record correction/reissue meanings
+as they are established. Keep real examples local and preserve review membership,
+source IDs, saved preferences and personal keys. Fixed 90-day scope stays explicit;
+a future date filter must be typed, bounded and separately validated.
 
-**Done when:** real mappings/access, scope and query costs are recorded; the
-fixed source/probe/adapter/manifest/browser tests pass; varied examples and
-scope-boundary counts agree with Accela under intended accounts; empty,
-missing, unavailable and partial results remain distinct; targeted acceptance
-is dated and the maintainer explicitly promotes the trial. Software tests
-alone complete neither the source intake nor acceptance.
+**Done when:** current delta checks, second-account/date-authority evidence and
+explicit maintainer promotion are recorded. The earlier own-account source
+acceptance remains valid for its documented scope; it does not finish these
+remaining trial gates or authorize inspection/expiration rules.
 
 ## Parallel and later work
 
@@ -182,9 +231,9 @@ separately from S1. The guided pass is complete, with the LM filter passed;
 latest population/ownership/support changes still require city retests.
 Assignments has a query-shape correction, not a verified timeout resolution.
 Accela navigation remains unresolved; all personal work/team acceptance is
-explicitly deferred. X2 resumes after wording approval. Record the X1 DBA decision;
-if encryption cannot be enabled, only an explicit documented risk decision
-can resolve that item without a code change.
+explicitly deferred. X2 resumes after wording approval. X1
+has a written risk decision; revisit it on a scope/sensitivity change, without
+claiming the connection is encrypted.
 
 **Later, after a separate request and source intake:** inspection requirements,
 scheduling/attempt/results/history, expiration/extensions and E1/E2 audiences.
@@ -198,9 +247,9 @@ keep search/count/print semantics honest.
 
 | Owner | Input | Unblocks |
 |---|---|---|
-| Maintainer/staff | S1's initial population, date window and useful fields; source-specific Accela comparisons | S1 query/view meaning and acceptance |
-| DBA/source owner | Authoritative issued fields, keys/joins, update guarantees, metadata/row permissions and query plan | S1 real source; future datasets need their own verification |
-| DBA/IT | Trusted certificate/encryption decision | X1 and rollout record |
+| Maintainer/staff | DEV1 city run; S1 delta/second-account checks; S2 live/view comparisons | Developer-loop acceptance and trial promotion |
+| DBA/source owner | Confirm chosen issued-task date; intended-role access; Assignments query plans/indexes | S1 remaining authority gate; PERF1; future datasets |
+| DBA/IT | Future trusted transport/least-privilege changes if scope changes | X1 revisit; current written risk acceptance stands |
 | Staff/DBA | SA17 and targeted SA09 for expanded no-review types | N1 promotion |
 | Maintainer | Template wording; deferred feature requests; deployment/share permissions | X2, future features and distribution |
 | SSRS owners (optional) | Existing fallback publication/column stability | Fallbacks only; S1 needs no report |

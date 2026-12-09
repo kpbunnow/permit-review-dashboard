@@ -1,4 +1,9 @@
-# Separate SQL-source verification: issued-permit summary (S1)
+# Original S1 SQL-source verification worksheet
+
+S1 items 1–6 now have [dated intake/results](SQL_INTAKE_S1_ISSUED_SUMMARY.md).
+For the current no-Git loop use [NEXT_SESSION](NEXT_SESSION.md) and
+[SQL_DEVELOPMENT_LOOP](SQL_DEVELOPMENT_LOOP.md); do not restart completed intake.
+The procedure below is retained as the original acceptance worksheet.
 
 This is a manual city-workstation session, separate from dashboard GUI
 acceptance. **Nothing in this document has been run against city services by

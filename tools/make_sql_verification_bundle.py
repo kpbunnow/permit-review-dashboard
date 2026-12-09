@@ -14,7 +14,8 @@ import zipfile
 from make_release import ROOT, read_version
 
 FILES = (
-    "serve_dashboard.py", "report_scripts.py", "tools/sql_discovery.py",
+    "serve_dashboard.py", "report_scripts.py", "tools/sql_discovery.py", "tools/sql_dev.py",
+    "Permit_Review_Dashboard.html", "docs/SQL_DEVELOPMENT_LOOP.md",
     "docs/SQL_VERIFICATION_SESSION.md", "docs/SQL_FIRST_DATASET_CHECKLIST.md",
     "docs/SQL_SOURCE_INTAKE_TEMPLATE.md", "docs/SQL_SOURCE_RECIPE.md",
     "docs/ACCEPTANCE_RECORD_TEMPLATE.md", "docs/SOURCE_MANIFEST.json",
@@ -22,7 +23,11 @@ FILES = (
 )
 START = """# SQL verification kit (developer only)
 
-This is not the staff dashboard installer. Extract into a separate local
+This is not the staff dashboard installer. For the no-Git development loop,
+read docs/SQL_DEVELOPMENT_LOOP.md. Prepare pulls only four pinned source files;
+check is offline unless --live is explicit. A separate preview uses port 8876.
+
+This is a separate kit. Extract into a separate local
 folder. It does not update or launch the dashboard and does nothing at startup.
 Python 3.14+ and Windows PowerShell 5.1 are needed for the manual live steps.
 

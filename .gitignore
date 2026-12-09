@@ -40,3 +40,6 @@ Desktop.ini
 .env
 *.pem
 *.key
+
+# Isolated developer candidates, state and preview logs
+.sql-dev/

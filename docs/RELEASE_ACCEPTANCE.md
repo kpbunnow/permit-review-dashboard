@@ -387,3 +387,19 @@ reporting unfinished/unknown completion. Existing staff My work & team testing
 remains deferred. Retest all targeted corrections on v6.09 using NEXT_SESSION;
 the observation signature remains 3 and no new source/query scope is introduced.
 The developer-only SQL kit is built separately from the staff release.
+
+## 2026-12-09 S1 source evidence and v6.17 delta
+
+[S1 intake/results](SQL_INTAKE_S1_ISSUED_SUMMARY.md) records maintainer
+own-account acceptance on v6.13: 5,421 permits validated, displayed and compared
+with Accela. A second intended staff account was not checked; DBA confirmation
+of the replacement completed-task issued date remains outstanding. Trial status
+is retained. X1 now has the maintainer's written risk decision for the current
+internal-network/low-sensitivity scope; encryption is not claimed.
+
+v6.17 (#139) excludes future issuance from the 90-day query/probe and corrects
+record count/details/metrics/source-loading semantics. S2 live Site Plan
+acceptance and the new developer kit's city GitHub/SQL/preview test remain
+pending. [NEXT_SESSION](NEXT_SESSION.md) starts the no-Git kit offline; it does
+not require a staff deployment. All My work & team checks remain deferred;
+prior blocked examples and Accela navigation are not turned into passes.

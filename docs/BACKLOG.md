@@ -89,8 +89,11 @@ keep it separate from behavior changes and retain the coverage.
     seam is to expose a frozen `window.__permitDashInternals` object only
     when a `?test` flag is present. Keep the single-file deployment.
 
-11. **Launcher keeps an older version alive after an update (next
-    development).** Found testing 6.03 over 5.93, 2026-12-09: staff saw "The
+11. **Launcher handoff follow-up.** v6.18 stops reopening an older server
+    on each shortcut retry, so it no longer resets that server's idle clock.
+    Same-version reuse and the 600-second idle grace are retained. City Edge
+    handoff/restart acceptance remains pending. Shorter idle limits need
+    minimized/background-timer evidence before tuning. Original finding: Found testing 6.03 over 5.93, 2026-12-09: staff saw "The
     dashboard is already open, running version 5.93 ... Version 6.03 has been
     installed" again and again after closing every window. Cause: when Edge
     hands the window to an Edge that is already running, the launcher cannot

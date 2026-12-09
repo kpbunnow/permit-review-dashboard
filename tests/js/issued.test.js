@@ -86,3 +86,14 @@ test('record view metrics and details do not invent review ownership and initial
  assert.match(metrics,/Each record appears once/);assert.doesNotMatch(metrics,/needs review|Review Done|holding these|Who is working/i);
  assert.doesNotMatch(D.drawerHtml(p,'issued'),/<dt>Assigned to<\/dt>/);
 });
+
+
+test('issued details qualify downloaded and retained answers instead of claiming live data',()=>{
+ const D=domain(),{permits}=merged(D),p=permits.get('BLD-2099-00101'),at=new Date();
+ D.STATE.reports={issued:{source:'file',at,ok:true}};
+ assert.match(D.issuedDetailHtml(p),/Downloaded file/);assert.doesNotMatch(D.issuedDetailHtml(p),/from live Accela/);
+ D.STATE.reports.issued={source:'server',via:'database',freshness:'live',at,ok:false,stale:true};
+ assert.match(D.issuedDetailHtml(p),/Refresh failed/);assert.doesNotMatch(D.issuedDetailHtml(p),/from live Accela/);
+ D.STATE.reports.issued.ok=true;D.STATE.reports.issued.stale=false;
+ assert.match(D.issuedDetailHtml(p),/live data/);
+});
