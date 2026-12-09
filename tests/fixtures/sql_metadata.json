@@ -1,0 +1,38 @@
+{
+  "_about": "Synthetic catalog metadata for tools/sql_discovery.py tests (roadmap Q3). Invented names; not a real database.",
+  "tables": [
+    {
+      "schema": "dbo", "table": "SYNTHETIC_ISSUED", "type": "BASE TABLE",
+      "columns": [
+        {"name": "RecordID", "type": "nvarchar", "length": 30, "nullable": false},
+        {"name": "IssuedDate", "type": "date", "length": null, "nullable": false},
+        {"name": "Kind", "type": "nvarchar", "length": 3, "nullable": true},
+        {"name": "Valuation", "type": "decimal", "length": null, "precision": 12, "scale": 2, "nullable": true}
+      ],
+      "keys": [{"name": "PK_SYNTHETIC_ISSUED", "type": "PRIMARY KEY", "columns": ["RecordID"]}],
+      "references": []
+    },
+    {
+      "schema": "dbo", "table": "SYNTHETIC_EVENTS", "type": "BASE TABLE",
+      "columns": [
+        {"name": "RecordID", "type": "nvarchar", "length": 30, "nullable": false},
+        {"name": "Seq", "type": "int", "length": null, "precision": 10, "scale": 0, "nullable": false},
+        {"name": "EventType", "type": "nvarchar", "length": 60, "nullable": false},
+        {"name": "EventDate", "type": "datetime2", "length": null, "nullable": true},
+        {"name": "Result", "type": "nvarchar", "length": 30, "nullable": true}
+      ],
+      "keys": [{"name": "PK_SYNTHETIC_EVENTS", "type": "PRIMARY KEY", "columns": ["RecordID", "Seq"]}],
+      "references": [{"name": "FK_EVENTS_ISSUED", "columns": ["RecordID"],
+                      "to_schema": "dbo", "to_table": "SYNTHETIC_ISSUED", "to_columns": ["RecordID"]}]
+    },
+    {
+      "schema": "dbo", "table": "SYNTHETIC_EVENT_NOTES", "type": "VIEW",
+      "columns": [
+        {"name": "RecordID", "type": "nvarchar", "length": 30, "nullable": false},
+        {"name": "Note", "type": "nvarchar", "length": -1, "nullable": true}
+      ],
+      "keys": [],
+      "references": []
+    }
+  ]
+}
