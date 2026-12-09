@@ -13,6 +13,16 @@ Current item status is authoritative only in [ROADMAP](ROADMAP.md#authoritative-
 inspection, inspection history and expiration remain deferred. A passing test fixture is not
 evidence that a source exists, that staff may read it, or that a rule is agreed.
 
+## New highest-priority data-access initiative
+
+The earlier readiness gate stays closed for its accepted scope. New
+[Q1–Q6](SQL_DATA_ACCESS_PLAN.md) formalizes source/query contracts, typed bound
+requests, developer metadata discovery, scoped caches/budgets and a full-path
+synthetic proof. Existing F1–F8 tests do not establish that this new work is
+already implemented or that inspection tables are accessible. Current status
+lives only in ROADMAP; use the [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
+and [intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) for the next task.
+
 ## Capability matrix
 
 Columns: **contract** = the stated helper/adapter capability has synthetic evidence
@@ -150,7 +160,9 @@ not a claim that registering a selector alone completes the current pipeline.
   counts, details, focus and saved state. v5.90 closes the shared-track gap:
   each view enforces its own selector, evaluated once over the complete record
   universe and cached per snapshot. Unit/browser tests register two distinct
-  test-only views; the product still registers no lifecycle track/view/source.
+  test-only views. No-review issuance now provides a production selector and
+  detail extension on the existing Issuance source/track; additional lifecycle
+  product views remain deferred.
   Required-dependency behavior is now covered by #103 F3 tests; a future
   profile must still register and test its own declared dependencies.
 - **F7:** #105 replaces the old 1.5m-row theoretical exposure with a total
