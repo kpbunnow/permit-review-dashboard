@@ -125,7 +125,9 @@ class Executor:
         else:
             after = values["@p_after_1"]
             rows = [r for r in EVENT_ROWS.get(values["@p_record"], []) if after is None or r["Seq"] > after]
-            rows = rows[:int(values["@p_limit"]) + 1]
+            # Match the query's literal TOP (?) value. Adding a row here
+            # would hide a missing overflow probe in the real SQL binding.
+            rows = rows[:int(values["@p_limit"])]
             report = EVENTS_REPORT
         data = _xml(report, rows)
         return subprocess.CompletedProcess(cmd, 0, b"OK:" + base64.b64encode(data), b"")

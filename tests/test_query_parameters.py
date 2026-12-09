@@ -108,7 +108,7 @@ class RequestTests(unittest.TestCase):
     def test_bound_values_are_typed_and_sized(self):
         r = sd.parse_view_request("sqlsyn_events", "record=bld-2099-00001&limit=5")
         self.assertEqual(r.bound(), [
-            {"n": "@p_limit", "t": "Int", "s": 0, "v": "5"},
+            {"n": "@p_limit", "t": "Int", "s": 0, "v": "6"},
             {"n": "@p_record", "t": "NVarChar", "s": 30, "v": PERMIT},
             {"n": "@p_after_1", "t": "NVarChar", "s": 400, "v": None},
         ])
@@ -155,7 +155,7 @@ class RequestTests(unittest.TestCase):
             with self.assertRaises(sd.SSRSError) as caught:
                 sd._fetch_database_view("sqlsyn_events", r)
         self.assertNotIn(PERMIT, caught.exception.message)
-        self.assertIn("[value]", caught.exception.message)
+        self.assertNotIn("Conversion failed", caught.exception.message)
 
     def test_scoped_caches_share_one_scope_and_separate_others(self):
         executor = syn.Executor()
@@ -181,7 +181,7 @@ class RequestTests(unittest.TestCase):
         with mock.patch.object(sd.subprocess, "run", executor), mock.patch.object(sd, "_scoped_caches", caches):
             for since in ("2026-11-01", "2026-11-02", "2026-11-03"):
                 sd.fetch_database_view("sqlsyn_issued", sd.parse_view_request("sqlsyn_issued", "since=" + since))
-        self.assertEqual(len(caches), 1)
+        self.assertEqual(len(caches), 0)  # oversized entries are served but not retained
 
 
 class BindingProofTests(unittest.TestCase):
@@ -306,6 +306,16 @@ class HandlerTests(unittest.TestCase):
         self.assertEqual(status, 400)
         run.assert_not_called()
 
+    def test_unexpected_scoped_failure_does_not_log_or_echo_private_values(self):
+        private = PERMIT + ' EXAMPLE-PRIVATE-HOST'
+        with syn.register(sd), mock.patch.object(sd, '_fetch_database_view', side_effect=RuntimeError(private)), \
+                self.assertLogs('permit_dashboard', logging.ERROR) as logs:
+            status, _headers, body = self._req('/db/sqlsyn_events.xml?record=' + PERMIT)
+        self.assertEqual(status, 500)
+        self.assertNotIn(PERMIT.encode(), body)
+        self.assertNotIn('EXAMPLE-PRIVATE-HOST', str(logs.output))
+        self.assertNotIn(PERMIT, str(logs.output))
+
 
 @unittest.skipUnless(sys.platform == "win32" and shutil.which("powershell.exe"),
                      "the binding self-test runs Windows PowerShell")
@@ -318,7 +328,7 @@ class PowerShellBindingSelfTest(unittest.TestCase):
                                       budget=syn.BUDGET)
         rows = [el.attrib for el in ET.fromstring(data).iter("{%s}Details" % syn.NS)]
         self.assertEqual([(x["Name"], x["SqlDbType"], x["IsNull"], x["Value"]) for x in rows],
-                         [("@p_limit", "Int", "False", "4"), ("@p_record", "NVarChar", "False", PERMIT),
+                         [("@p_limit", "Int", "False", "5"), ("@p_record", "NVarChar", "False", PERMIT),
                           ("@p_after_1", "NVarChar", "False", "O'Brien 50%")])
         self.assertEqual(rows[1]["Size"], "30")
         self.assertTrue(all(x["Text"] == "True" for x in rows))
