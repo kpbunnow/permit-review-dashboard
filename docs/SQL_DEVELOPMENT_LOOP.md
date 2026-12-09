@@ -25,7 +25,10 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
    tool and the built dashboard HTML from this repository. It verifies download
    blob hashes and syntax, then switches its candidate pointer atomically.
    Preparation contacts GitHub, never SQL. A failed download keeps the previous
-   candidate. GitHub access/rate limits may require retrying or downloading a
+   candidate. Preparation never replaces the kit's own `tools/sql_dev.py`; its
+   report says `"kit_tool": "outdated"` when that tool differs from the prepared
+   revision. Then download a fresh kit (or copy its `tools/sql_dev.py` over this
+   one) before checking or previewing. GitHub access/rate limits may require retrying or downloading a
    fresh kit into a new folder and checking its bundled code; this does not
    bypass city network rules.
 

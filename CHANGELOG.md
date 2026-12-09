@@ -4,6 +4,7 @@
 
 - **Full details opens the details window directly** (staff request). It used to open a table of every review inside the card first, with a second "Open in window" button; that second click is gone and so is the in-card panel.
 - **The window lists the reviews in that table**, one row per task, this view's first and marked: Review, Status (with who it waits on and, for Site Plan, the task's active/complete flags), Assigned to (with since when, "from approval", other active instances and the last person to act), Department, Status date, Age (with its limit in the hover text) and the full Latest comment. It replaces the separate card for each review. Contacts and email stay on the right; permit facts and actions stay on top.
+- Developer kit: `prepare` reports `"kit_tool": "outdated"` when the kit's own `tools/sql_dev.py` differs from the prepared revision (it is never replaced by a download), so a tool fix like the preview port (#141) is not silently missed.
 
 ## 6.19
 
