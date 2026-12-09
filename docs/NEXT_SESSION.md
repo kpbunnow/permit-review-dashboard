@@ -1,61 +1,42 @@
 # Next workstation session
 
-Use the new no-Git developer kit. **No staff installation is needed to start.**
+Use the no-Git developer kit. **No staff installation is needed to start.**
 [ROADMAP](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ROADMAP.md) owns status; the [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md)
 preserves the maintainer's completed source acceptance and written X1 decision.
 Report one item at a time: version/commit, Pass/Fail/Blocked and safe findings.
 
-## 1. Offline kit check
+## Done on 2026-12-09
 
-Extract SQL_Verification_v6.18.zip into a new development folder outside the
-installed app. Open PowerShell there and run:
+Kit offline check, `prepare` from GitHub, the live Issued check (5,437 rows) and
+the live Site Plan comparison (479 = 479, no mismatches) passed, and S2 was
+accepted. The first preview found a render failure with the full Assignments
+load, fixed in 6.19. [Evidence](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620)
 
-```powershell
-python tools/sql_dev.py check issued
-```
+## 1. Preview the latest main
 
-Pass: version 6.18, ok true, sql_executed false, a query hash. This proves the
-kit works, not SQL access. Return only that outcome before proceeding.
-
-## 2. Prepare and check the latest candidate
+Use the kit already extracted (its `tools/sql_dev.py` must include the #141
+port fix). Stop any running preview with Ctrl+C, then:
 
 ```powershell
 python tools/sql_dev.py prepare --ref main
-python tools/sql_dev.py check issued
-python tools/sql_dev.py check issued --live --output issued-check.json
-```
-
-A supplied fix branch/full commit can replace main. Preparation contacts only
-GitHub, pins four source files and leaves the installed app untouched. The last
-command alone executes SQL, with existing Windows sign-in. Return its small JSON
-report, not rows or raw errors. Detailed procedure and GitHub-policy fallback:
-[SQL_DEVELOPMENT_LOOP](SQL_DEVELOPMENT_LOOP.md).
-
-## 3. Live Site Plan verification
-
-```powershell
-python tools/sql_dev.py check land_use_live
-python tools/sql_dev.py compare-site-plan --live --against copy --output site-plan-compare.json
-```
-
-The first command is structural preflight only; a legacy report check is labelled
-XML shape only. The comparison executes both fixed queries on the reporting copy
-and checks keyed mapping. Follow with --against live when appropriate; live/copy
-freshness differences are expected and are not mapping proof. Confirm the actual
-view's live badge and compare an LM parent/child example with Accela. Keep the
-approved 30-day record-open window and strict readiness rule.
-
-## 4. Preview the view delta without installation
-
-```powershell
 python tools/sql_dev.py serve --live --port 8876
 ```
 
-Open the printed loopback address manually. Verify Issued-only startup, distinct
-count guidance, applicability-aware Full details and record metrics. This test
-origin has separate preferences/personal tracking. The staff app remains on
-8765. Stop the preview with Ctrl+C before the next preparation; a busy port is
-refused rather than reusing an older candidate.
+Open http://127.0.0.1:8876/ and wait for every source, including Assignments.
+Pass: no "Could not display the report"; Support details shows the new
+version and "Error location: none".
+
+## 2. Issued view and Full details in the preview
+
+Select Issued permits (trial), Save my filters, reopen the tab: it opens on
+Issued without requesting Assignments. Counts are in permits; Metrics shows
+record figures. Full details opens the window directly (6.20) with the reviews
+table; an issued permit shows its type, balance and source with no reviewer.
+
+## 3. Package and install
+
+After 1-2 pass, build the staff package for the latest version and install it
+from the update folder as usual.
 
 <a id="focused-correction-retest"></a>
 
