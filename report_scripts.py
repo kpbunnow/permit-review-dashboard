@@ -828,7 +828,10 @@ $limited = $false
 function Add-DashboardParams($command, $b64) {
     $json = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($b64))
     $inv = [System.Globalization.CultureInfo]::InvariantCulture
-    foreach ($p in @(ConvertFrom-Json $json)) {
+    # Assigned first: Windows PowerShell 5.1 writes a JSON array as ONE object,
+    # so @(ConvertFrom-Json ...) would be a one-item list holding the array.
+    $list = ConvertFrom-Json $json
+    foreach ($p in $list) {
         $name = [string]$p.n
         if (-not ($name -cmatch '^@p_[a-z][a-z0-9_]{0,30}$')) { throw "DASHBOARD_PARAMETER" }
         $t = [string]$p.t

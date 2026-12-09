@@ -239,6 +239,7 @@ class BindingProofTests(unittest.TestCase):
         self.assertIn("[System.Data.SqlDbType]::Date", script)
         self.assertIn("[System.Data.SqlDbType]::Int", script)
         self.assertNotIn("AddWithValue", script)
+        self.assertNotIn("@(ConvertFrom-Json", script)     # 5.1 would wrap the whole array as one item
         self.assertIn("'^@p_[a-z][a-z0-9_]{0,30}$'", script)
         self.assertEqual(sd._PARAM_NAME.pattern, r"^[a-z][a-z0-9_]{0,30}$")
         self.assertTrue(all(ord(c) < 128 for c in script))
