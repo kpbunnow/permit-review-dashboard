@@ -167,6 +167,15 @@ selector `issued`, Full details section `issued`). Cards: issued in the last
   derived table; `tests/test_issued_source.py` now checks every fixed query
   and probe for a JOIN or APPLY after WHERE.
 
+### Item 6, step 2 on 6.12 (2026-12-09)
+
+- `validate history --live` ok: 35,885 rows, 6,268,471 bytes, 38,220 ms,
+  1 extra column (ActionBy). The 40,000 cap holds the full 180 days.
+- `validate issued --live` failed again after 3.5 s: the 6.12 explanatory
+  comment quoted an error message (with quote marks) inside the N'...' remote
+  batch, ending the string early. Removed in 6.13; a test now requires every
+  quote inside a remote batch to be doubled.
+
 ### Remaining source acceptance (city PC, one step at a time)
 
 1. Done on 6.11 (above).
