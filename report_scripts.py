@@ -476,8 +476,8 @@ EXEC (@q) AT ERDBPROD;
 #   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
 #     task of those types is Not Required. NoReviewReason distinguishes
 #     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
-#     not qualify. These permits are included across Permitting record types;
-#     ordinary reviewed records keep the Building/Zoning population.
+#     not qualify. The verified Permitting/Building and Permitting/Zoning
+#     population applies to reviewed and no-review permits alike (6.05).
 #     Active Permit Issuance remains mandatory. Missing review tasks alone
 #     outside that stage do not establish issuance eligibility.
 # Read-only: the temporary #iss, #fee and #hold tables are the only things it
@@ -508,9 +508,9 @@ JOIN dbo.GPROCESS AS B
 CROSS APPLY (SELECT /* REVIEW_BASIS */ AS REVIEW_BASIS) AS nr
 WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND A.B1_PER_GROUP = ''Permitting''
-  AND (A.B1_PER_TYPE IN (''Building'',''Zoning'') OR nr.REVIEW_BASIS IS NOT NULL)
+  AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
   AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-  AND B.SD_CHK_LV1 = ''Y''
+  AND B.SD_CHK_LV1 = ''Y'' AND B.SD_CHK_LV2 = ''N''
   AND B.SD_PRO_DES = ''Permit Issuance''""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
 
 ISSUANCE_SQL = r"""
@@ -520,6 +520,7 @@ SET NOCOUNT ON;
 SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
        B.RELATION_SEQ_ID, B.SD_STP_NUM,
        B.SD_PRO_DES AS TASK, B.SD_APP_DES AS STATUS, B.G6_STAT_DD AS STATUS_DT,
+       B.SD_CHK_LV1 AS IS_ACTIVE, B.SD_CHK_LV2 AS IS_DONE,
        LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.ASGN_MNAME,'''') IS NOT NULL
              THEN B.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(B.ASGN_LNAME,''''))) AS ASGN_NAME,
        B.G6_ASGN_DD AS ASGN_DT,
@@ -555,6 +556,8 @@ GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3;
 SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
        t.TASK AS Task, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
+       A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
+       t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
        NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
        NULLIF(t.BY_NAME,'''') AS ActionBy,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,

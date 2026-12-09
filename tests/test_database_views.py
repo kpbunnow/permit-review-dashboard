@@ -97,12 +97,12 @@ class RegistryTests(unittest.TestCase):
         root = b'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'
         tail = b'</Details_Collection></Issuance></Report>'
         # FeeNew NULL on one row (the serializer leaves it out): fine.
-        ok = (root + b'<Details RecordID="a" Task="Permit Issuance" FeeNew="0" Holds="0" OtherOpenCount="0"/>'
-              b'<Details RecordID="b" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail)
+        ok = (root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" FeeNew="0" Holds="0" OtherOpenCount="0"/>'
+              b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="b" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail)
         with mock.patch.object(sd, "_run_sql_report", return_value=ok):
             self.assertEqual(sd._fetch_database_view("issuance"), ok)
         # A column on no row at all (renamed): refused.
-        gone = root + b'<Details RecordID="a" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail
+        gone = root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail
         with mock.patch.object(sd, "_run_sql_report", return_value=gone):
             with self.assertRaises(sd.SSRSError) as cm:
                 sd._fetch_database_view("issuance")

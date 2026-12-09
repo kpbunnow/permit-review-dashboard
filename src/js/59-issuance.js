@@ -36,6 +36,16 @@ function parseIssuanceXmlContent(text, where){
     if (!row.RecordID || !row.Task) {
       throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
     }
+    if (!clean(row.RecordGroup) || !clean(row.RecordType) || !clean(row.Active) || !clean(row.Complete)) {
+      throw new Error(where + " lacks verified record-type or workflow-stage fields. Load a current issuance XML export from this dashboard (schema 3 or later).");
+    }
+    // A no-review flag cannot broaden the accepted record population. Check
+    // source metadata, never guess the type from its public-number prefix.
+    if (collapse(row.RecordGroup) !== "permitting" || ["building", "zoning"].indexOf(collapse(row.RecordType)) < 0 ||
+        taskNameKey(row.Task) !== "permitissuance" || clean(row.Active).toUpperCase() !== "Y" || clean(row.Complete).toUpperCase() !== "N") {
+      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
+      continue;
+    }
     rows.push(row);
   }
   rows.via = root.getAttribute("DashboardSource") || "";
@@ -87,7 +97,8 @@ function issuanceTaskFromRow(row){
     id: "iss:" + clean(row.ProcessId) + "/" + clean(row.StepId), key: "Permit Issuance",
     task: clean(row.Task), parent: "", label: clean(row.Task) || "Permit Issuance",
     status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
-    active: true, activityKnown: true, complete: false, completionKnown: true,
+    active: clean(row.Active).toUpperCase() === "Y", activityKnown: /^(Y|N)$/i.test(clean(row.Active)),
+    complete: clean(row.Complete).toUpperCase() === "Y", completionKnown: /^(Y|N)$/i.test(clean(row.Complete)),
     reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
     assignedDate: parseDate(clean(row.AssignedDate)),
     actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",
@@ -99,7 +110,7 @@ function issuanceTaskFromRow(row){
 // Issuance view alone). One Permit Issuance task per permit; a repeated row
 // of the same task instance collapses.
 function mergeIssuanceRows(permits, rows){
-  var skipped = 0, seen = new Set();
+  var skipped = rows.scopeSkipped || 0, seen = new Set();
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }

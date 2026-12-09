@@ -124,7 +124,7 @@ async function scenario(name, run) {
     });
 
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
-      const row=(id,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('ISS-2026-0001')+row('ISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
         row('ISS-2026-0003','Balance="40.00"').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
@@ -150,7 +150,7 @@ async function scenario(name, run) {
     });
 
     await scenario("No-review issuance: lists only permits whose reviews are all Not Required; they stay in Issuance; saved view reopens", async p=>{
-      const row=(id,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('NRI-2026-0001','NoReview="Y"')+row('NRI-2026-0002','NoReview="Y" Balance="15.00"').replace('Balance="0.00" ','')+
         row('ISS-2026-0003')+'</Details_Collection></Issuance></Report>';
@@ -173,8 +173,8 @@ async function scenario(name, run) {
     });
 
     await scenario("no-review queue includes absent-task workflows with distinct evidence, readiness and schema coverage", async p=>{
-      let schema='2',include=true;
-      const row=(id,reason,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
+      let schema='3',include=true;
+      const row=(id,reason,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       await p.route('**/db/issuance.xml',r=>{
         let rows=row('NRI-NONE','no_tasks')+row('NRI-EXPLICIT','not_required').replace('FeeNew="0"','FeeNew="1"')+row('NRI-BALANCE','no_tasks').replace('Balance="0"','Balance="25"')+row('ISS-REVIEWED','').replace('NoReview="Y"','NoReview=""');
         if(!include)rows=rows.replace('RecordID="NRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y"','RecordID="NRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview=""');
@@ -196,9 +196,23 @@ async function scenario(name, run) {
       assert.match(await p.locator('#sourceBanner').innerText(),/cannot confirm full coverage/);
     });
 
+    await scenario("issuance scope excludes non-building metadata and completed stages in both queues", async p=>{
+      const row=(id,type,done='N',nr='Y')=>'<Details RecordID="'+id+'" Task="Permit Issuance" RecordGroup="Permitting" RecordType="'+type+'" Active="Y" Complete="'+done+'" NoReview="'+nr+'" NoReviewReason="no_tasks" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" />';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+
+        row('BLD-2099-00100','Building')+row('ZON-2099-00101','Zoning','N','')+
+        row('PERTEM-2099-00102','Temporary Encroachment')+row('BLD-2099-00103','Temporary')+
+        row('BLD-2099-00104','Building','Y')+'</Details_Collection></Report>';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':'3','X-Dashboard-Freshness':'live'},body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
+      assert.deepEqual(await p.locator('.rec:not(.hidden)').evaluateAll(es=>es.map(e=>e.getAttribute('data-record-id')).sort()),['BLD-2099-00100','ZON-2099-00101']);
+      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLD-2099-00100');
+    });
+
     await scenario("no-review detail provenance follows live, failed-refresh and downloaded evidence", async p=>{
       const id='NRI-TEST-PROVENANCE';let fail=false;
-      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic unavailable'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,1);
@@ -222,7 +236,7 @@ async function scenario(name, run) {
       const id='BLDRES-2026-0910';
       const main='<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" T_ID1="26CAP" T_ID2="00000" T_ID3="00011" />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main+'</Details_Collection>')}));
-      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" AccelaID1="26CAP" AccelaID2="00000" AccelaID3="00099" /></Details_Collection></Report>';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" AccelaID1="26CAP" AccelaID2="00000" AccelaID3="00099" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const rec=p.locator('.rec[data-record-id="'+id+'"]');
@@ -240,7 +254,7 @@ async function scenario(name, run) {
       await p.clock.install({time:new Date('2026-12-08T14:00:00Z')});
       const main=(id)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved" />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main('BLDRES-2026-0901')+main('BLDRES-2026-0902')+'</Details_Collection>')}));
-      const row=(id,extra)=>'<Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="2" '+(extra||'FeeNew="0" FeeNewAmount="0"')+' Holds="0" OtherOpenCount="0" />';
+      const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="2" '+(extra||'FeeNew="0" FeeNewAmount="0"')+' Holds="0" OtherOpenCount="0" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
         row('BLDRES-2026-0901')+row('BLDRES-2026-0902','FeeNew="1" FeeNewAmount="80.00"')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
@@ -279,7 +293,7 @@ async function scenario(name, run) {
     await scenario("R1: My work handoffs require current financial evidence and clear after a failed refresh", async p=>{
       const id='BLDRES-2026-0991';let ready=false,fail=false;
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>','<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" /></Details_Collection>')}));
-      await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>'}));
+      await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic outage'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="'+(ready?'0':'1')+'" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>'}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=all]').click();
       const card=p.locator('[data-work-record="'+id+'"]');
@@ -544,7 +558,7 @@ async function scenario(name, run) {
       await p.route('**/db/history.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':schema},body}));
       await p.goto(origin);await count(p,4);await p.locator('#metricsBtn').click();
       await p.waitForSelector('#historyRefresh');
-      schema='2';await p.locator('#historyRefresh').click();await p.waitForSelector('#historyRetry');
+      schema='3';await p.locator('#historyRefresh').click();await p.waitForSelector('#historyRetry');
       assert.match(await p.locator('#mHistory').innerText(),/newer format.*Close and reopen.*Showing the copy loaded earlier/s);
       schema='1';await p.locator('#historyRetry').click();await p.waitForSelector('#historyRefresh');
       assert.doesNotMatch(await p.locator('#mHistory').innerText(),/latest refresh failed/);

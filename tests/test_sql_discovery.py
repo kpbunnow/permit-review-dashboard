@@ -135,7 +135,7 @@ class ValidateTests(unittest.TestCase):
 
     def test_a_missing_optional_column_is_named(self):
         rows = (b'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'
-                b'<Details RecordID="BLD-2099-0001" Task="Permit Issuance" FeeNew="0" Holds="0" />'
+                b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="BLD-2099-0001" Task="Permit Issuance" FeeNew="0" Holds="0" />'
                 b'</Details_Collection></Issuance></Report>')
         report = json.loads(run("validate", "issuance", "--answer", self._file(rows))[1])
         self.assertFalse(report["ok"])

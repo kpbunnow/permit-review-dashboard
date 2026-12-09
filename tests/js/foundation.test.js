@@ -251,7 +251,7 @@ test('F3: every source declares its contract; coverage keeps states apart', () =
   assert.equal(D.sourceCoverage('tasks', meta({partial: true}), now).state, 'partial');
   assert.equal(D.sourceCoverage('tasks', meta({}), now).state, 'current');
   assert.equal(D.sourceCoverage('tasks', meta({freshness: ''}), now).freshness, 'unknown');
-  assert.match(D.sourceCoverage('issuance', meta({}), now).scope, /says nothing about permits without/);
+  assert.match(D.sourceCoverage('issuance', meta({}), now).scope, /says nothing about other record types or stages/);
 });
 
 test('F7: a registered source is fetched only where a view or section declares it', () => {

@@ -19,7 +19,7 @@ class IssuancePopulationTests(unittest.TestCase):
           CREATE TABLE dbo.B1PERMIT (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT,
             B1_PER_ID3 TEXT, REC_STATUS TEXT, B1_PER_GROUP TEXT, B1_PER_TYPE TEXT, B1_APPL_STATUS TEXT);
           CREATE TABLE dbo.GPROCESS (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT,
-            B1_PER_ID3 TEXT, SD_PRO_DES TEXT, SD_APP_DES TEXT, SD_CHK_LV1 TEXT);
+            B1_PER_ID3 TEXT, SD_PRO_DES TEXT, SD_APP_DES TEXT, SD_CHK_LV1 TEXT, SD_CHK_LV2 TEXT);
           CREATE TABLE dbo.F4FEEITEM (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT,
             B1_PER_ID3 TEXT, REC_STATUS TEXT, GF_ITEM_STATUS_FLAG TEXT);
         ''')
@@ -33,14 +33,14 @@ class IssuancePopulationTests(unittest.TestCase):
         self.shared = shared
         self.cte = 'WITH classified AS (SELECT A.*, ' + self.case + ' AS REVIEW_BASIS FROM dbo.B1PERMIT AS A) '
 
-    def add(self, key, reviews=(), kind='Electrical', status='Pending', group='Permitting',
-            active='Y', agency='MADISON', rec='A', issuance=True):
+    def add(self, key, reviews=(), kind='Building', status='Pending', group='Permitting',
+            active='Y', complete='N', agency='MADISON', rec='A', issuance=True):
         ids = (agency, key, '00', '01')
         self.db.execute('INSERT INTO dbo.B1PERMIT VALUES (?,?,?,?,?,?,?,?)', ids + (rec, group, kind, status))
         if issuance:
-            self.db.execute('INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?)', ids + ('Permit Issuance', 'Ready', active))
+            self.db.execute('INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?,?)', ids + ('Permit Issuance', 'Ready', active, complete))
         for i, value in enumerate(reviews):
-            self.db.execute('INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?)', ids + ('Plan Review' if i % 2 == 0 else 'Zoning Review', value, 'N'))
+            self.db.execute('INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?,?)', ids + ('Plan Review' if i % 2 == 0 else 'Zoning Review', value, 'N', 'Y'))
         return ids
 
     def queue(self):
@@ -65,7 +65,7 @@ class IssuancePopulationTests(unittest.TestCase):
                               ('reviewed', ('Approved',)), ('mixed', ('Not Required', 'Approved'))]:
             self.add(key, statuses)
         self.add('ordinary-building', ('Approved',), kind='Building')
-        self.assertEqual(self.queue(), [('ordinary-building', None)])
+        self.assertEqual(dict(self.queue()), {key:None for key in ['blank','null','required','reviewed','mixed','ordinary-building']})
 
     def test_active_issuance_permit_group_and_void_rules_still_apply(self):
         self.add('ok')
@@ -74,6 +74,8 @@ class IssuancePopulationTests(unittest.TestCase):
         self.add('inactive-record', rec='I')
         self.add('inactive-task', active='N')
         self.add('no-issuance', issuance=False)
+        self.add('completed-issuance', complete='Y')
+        self.add('unknown-completion', complete=None)
         self.add('other-group', group='Other')
         self.add('other-agency', agency='EXAMPLE')
         self.assertEqual(self.queue(), [('ok', 'no_tasks')])
@@ -83,18 +85,29 @@ class IssuancePopulationTests(unittest.TestCase):
     def test_full_record_key_and_agency_isolate_review_evidence(self):
         self.add('same')
         self.add('same', ('Approved',), agency='EXAMPLE')
-        self.db.execute("INSERT INTO dbo.GPROCESS VALUES ('MADISON','same','different','01','Plan Review','Approved','N')")
+        self.db.execute("INSERT INTO dbo.GPROCESS VALUES ('MADISON','same','different','01','Plan Review','Approved','N','Y')")
         self.assertEqual(self.queue(), [('same', 'no_tasks')])
 
-    def test_all_three_probes_include_new_types_and_do_not_multiply_rows(self):
+    def test_all_three_probes_keep_verified_types_and_do_not_multiply_rows(self):
         ids = self.add('none')
         self.add('explicit', ('Not Required',))
         self.add('reviewed', ('Approved',), kind='Building')
         self.add('void', status='VOID')
-        self.db.execute('INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?)', ids + ('Permit Issuance', 'Ready', 'Y'))
+        self.db.execute('INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?,?)', ids + ('Permit Issuance', 'Ready', 'Y', 'N'))
         self.db.execute('INSERT INTO dbo.F4FEEITEM VALUES (?,?,?,?,?,?)', ids + ('A', 'NEW'))
         self.db.execute('INSERT INTO dbo.F4FEEITEM VALUES (?,?,?,?,?,?)', ('MADISON', 'void', '00', '01', 'A', 'NEW'))
         self.assertEqual(len(self.queue()), 3)
         self.assertEqual(self.probe('db_issuance_live'), 3)
         self.assertEqual(self.probe('db_issuance_no_review'), 2)
         self.assertEqual(self.probe('db_issuance_fees_new'), 1)
+
+
+    def test_nonbuilding_no_review_records_are_not_issuance_candidates(self):
+        self.add('building-no-review', kind='Building')
+        self.add('zoning-no-review', kind='Zoning')
+        self.add('PERTEM-SYNTHETIC', kind='Temporary Encroachment')
+        self.add('PTRM-SYNTHETIC', kind='Temporary')
+        self.add('unknown-kind', kind=None)
+        self.assertEqual(dict(self.queue()), {'building-no-review':'no_tasks', 'zoning-no-review':'no_tasks'})
+        self.assertEqual(self.probe('db_issuance_live'),2)
+        self.assertEqual(self.probe('db_issuance_no_review'),2)
