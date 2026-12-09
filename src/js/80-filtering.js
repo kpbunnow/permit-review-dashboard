@@ -114,7 +114,11 @@ function syncFilterControls(f, opts){
   _activeFilterView = f.rt;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", f.preset !== "mine");
   document.getElementById("landTaskTypeLabel").classList.toggle("hidden", !f.view.taskTypeFilter);
-  document.getElementById("landTaskHint").classList.toggle("hidden", !f.view.taskTypeFilter);
+  var taskHint = document.getElementById("landTaskHint");
+  taskHint.classList.toggle("hidden", !f.view.taskTypeFilter);
+  taskHint.textContent = (f.view.taskTypeParents || []).length ?
+    "Includes open subtasks for " + f.view.taskTypeParents.join(", ") + ". Staff and department must match the same active, unfinished task. Select staff under Filters." :
+    "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -125,12 +129,13 @@ function syncFilterControls(f, opts){
 }
 
 // The record's tasks on the view's track that pass the queue, reviewer,
-// task-type and group filters. Every filter must hold for the SAME task.
+// task-type and group filters. A parent type may include its children; every
+// staff/department/queue condition still holds for the SAME matching task.
 function filteredTasks(f, permit, allTasks){
   var ready = f.preset === "ready" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
-    if (f.landTaskType && t.taskType !== f.landTaskType) return false;
+    if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
     if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
     return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(t.rev) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);

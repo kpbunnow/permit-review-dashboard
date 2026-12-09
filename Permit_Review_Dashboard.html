@@ -2402,6 +2402,7 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 //   hideCategories  status cards that never apply to this view
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
+//   taskTypeParents parent type names that also match explicitly linked subtasks
 //   taskTypeFilter  shows the task-type choice (a task-list track: Site
 //              Plan, Other reviews); staff and type filters then match the
 //              same open task
@@ -2478,6 +2479,7 @@ var REVIEW_TYPES = [
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true,
+    taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
@@ -3667,6 +3669,16 @@ function taskCategory(status, track){
   return categorizeStatus(status);
 }
 
+// A view may explicitly group a parent task type with its child tasks.
+// Parent relationships come from the source, never a formatted display label.
+// Open/staff/department filters still have to hold on this SAME actual task.
+function taskTypeMatches(view, task, selected){
+  if (task.taskType === selected) return true;
+  return (view.taskTypeParents || []).some(function(parent){
+    return collapse(selected) === collapse(parent) && collapse(task.parent) === collapse(parent);
+  });
+}
+
 function taskAge(status, date, intake){
   return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
 }
@@ -3682,7 +3694,7 @@ function reviewTasks(p, track){
       if (tr[0] === null) return null;
       return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
-        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "",
+        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: taskAge(t.status, t.date || null, p.intake_date) };
@@ -4834,12 +4846,19 @@ function buildLandTaskOptions(rt){
     var seen = Object.create(null);
     tasksFor(p, track).forEach(function(t){
       if (!t.taskType) return;
-      if (!Object.prototype.hasOwnProperty.call(counts, t.taskType)) counts[t.taskType] = 0;
-      if ((track !== "lu" || landUseRecordOpen(p)) && landUseTaskOpen(t) && !seen[t.taskType]) { counts[t.taskType]++; seen[t.taskType] = true; }
+      var names = [t.taskType];
+      (view.taskTypeParents || []).forEach(function(parent){
+        if (names.indexOf(parent) < 0 && taskTypeMatches(view, t, parent)) names.push(parent);
+      });
+      names.forEach(function(name){
+        if (!Object.prototype.hasOwnProperty.call(counts, name)) counts[name] = 0;
+        if ((track !== "lu" || landUseRecordOpen(p)) && landUseTaskOpen(t) && !seen[name]) { counts[name]++; seen[name] = true; }
+      });
     });
   });
   select.innerHTML = '<option value="">Any task type</option>' + Object.keys(counts).sort().map(function(name){
-    return '<option value="' + esc(name) + '">' + esc(name) + ' (' + counts[name] + ' open)</option>';
+    return '<option value="' + esc(name) + '">' + esc(name) + ' (' + counts[name] + ' open' +
+      ((view.taskTypeParents || []).indexOf(name) >= 0 ? '; includes subtasks' : '') + ')</option>';
   }).join("");
   restoreLandTaskType(selected);
 }
@@ -9763,7 +9782,11 @@ function syncFilterControls(f, opts){
   _activeFilterView = f.rt;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", f.preset !== "mine");
   document.getElementById("landTaskTypeLabel").classList.toggle("hidden", !f.view.taskTypeFilter);
-  document.getElementById("landTaskHint").classList.toggle("hidden", !f.view.taskTypeFilter);
+  var taskHint = document.getElementById("landTaskHint");
+  taskHint.classList.toggle("hidden", !f.view.taskTypeFilter);
+  taskHint.textContent = (f.view.taskTypeParents || []).length ?
+    "Includes open subtasks for " + f.view.taskTypeParents.join(", ") + ". Staff and department must match the same active, unfinished task. Select staff under Filters." :
+    "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -9774,12 +9797,13 @@ function syncFilterControls(f, opts){
 }
 
 // The record's tasks on the view's track that pass the queue, reviewer,
-// task-type and group filters. Every filter must hold for the SAME task.
+// task-type and group filters. A parent type may include its children; every
+// staff/department/queue condition still holds for the SAME matching task.
 function filteredTasks(f, permit, allTasks){
   var ready = f.preset === "ready" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
-    if (f.landTaskType && t.taskType !== f.landTaskType) return false;
+    if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
     if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
     return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(t.rev) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);

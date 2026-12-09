@@ -11,6 +11,16 @@ function taskCategory(status, track){
   return categorizeStatus(status);
 }
 
+// A view may explicitly group a parent task type with its child tasks.
+// Parent relationships come from the source, never a formatted display label.
+// Open/staff/department filters still have to hold on this SAME actual task.
+function taskTypeMatches(view, task, selected){
+  if (task.taskType === selected) return true;
+  return (view.taskTypeParents || []).some(function(parent){
+    return collapse(selected) === collapse(parent) && collapse(task.parent) === collapse(parent);
+  });
+}
+
 function taskAge(status, date, intake){
   return daysBetween(countFromIntake(status) || !date ? intake : date, STATE.today);
 }
@@ -26,7 +36,7 @@ function reviewTasks(p, track){
       if (tr[0] === null) return null;
       return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
-        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "",
+        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: taskAge(t.status, t.date || null, p.intake_date) };

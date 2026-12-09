@@ -2136,6 +2136,49 @@ async function scenario(name, run) {
       await p.locator('#landTaskType').selectOption('Traffic Engineering');await count(p,0); // only its completed task was reported
     });
 
+    await scenario("Site Plan LM parent filter includes open assigned subtasks with honest counts and saved state", async p => {
+      const parent='LM Agency Verification';
+      const id=n=>'LNDUSE-2099-9900'+n;
+      const row=(n,task,link,staff,active='Y',complete='N',dept='Fire',status='Received')=>
+        '<Details RecordId="'+id(n)+'" RecordStatus="'+status+'" Task="'+task+'" ParentTask="'+link+'" AssignedTo="'+staff+
+        '" AssignedDept="'+dept+'" TaskStatus="In Review" IsActive="'+active+'"'+(complete===null?'':' IsComplete="'+complete+'"')+'/>';
+      const body='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
+        row(1,parent,'','','Y','N','Planning')+row(1,'Fire Review',parent,'Finn Example')+
+        row(1,'Traffic Review',parent,'Terry Example','Y','N','Traffic')+row(1,'Zoning Review','','Zoe Example','Y','N','Planning')+
+        row(2,parent,'','','Y','N','Planning')+row(2,'Fire Review',parent,'Finn Example','Y','Y')+
+        row(3,parent,'','','Y','N','Planning')+row(3,'Fire Review',parent,'Finn Example','N','N')+
+        row(4,parent,'','','Y','N','Planning')+row(4,'Fire Review',parent,'Finn Example','Y',null)+
+        row(5,'Fire Review',parent,'Finn Example')+
+        row(6,parent,'','','N','N','Planning')+row(6,'Fire Review',parent,'Finn Example')+
+        row(7,parent,'','Pat Parent','Y','N','Planning')+row(7,'Fire Review',parent,'Finn Example')+
+        row(8,'Fire Review',parent,'Finn Example','Y','N','Fire','Closed')+'</Report>';
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,7);
+      const option=p.locator('#landTaskType option').filter({hasText:parent});
+      assert.match(await option.innerText(),/7 open; includes subtasks/,'each parent group counts records once, including child-only and inactive-parent records');
+      await p.locator('#landTaskType').selectOption(parent);await count(p,7);
+      assert.match(await p.locator('#landTaskHint').innerText(),/Includes open subtasks/);
+      await openFilters(p);
+      const staff=name=>p.locator('.f-rev[value="'+name+'"]').locator('..');
+      await staff('Finn Example').click();await count(p,4);
+      assert.deepEqual(await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort()),[1,5,6,7].map(id));
+      assert.equal(await p.locator('.rec:not(.hidden) .track:visible').count(),4);
+      for(const text of await p.locator('.rec:not(.hidden) .track:visible').allInnerTexts()) assert.match(text,/Fire Review[\s\S]*Finn Example/);
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Planning"]').locator('..').click();await count(p,0);
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Planning"]').locator('..').click();await count(p,4);
+      await staff('Finn Example').click();await staff('Zoe Example').click();await count(p,0);
+      await staff('Zoe Example').click();await staff('Pat Parent').click();await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),id(7));
+      await staff('Pat Parent').click();await staff('Finn Example').click();await count(p,4);
+      await p.locator('#saveFiltersBtn').click();await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,4);
+      assert.equal(await p.locator('#landTaskType').inputValue(),parent);
+      assert.equal(await p.locator('.f-rev[value="Finn Example"]').isChecked(),true);
+      await p.locator('#clearFilters').click();await p.locator('#queuePreset').selectOption('ready');await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),id(2),'strict readiness still requires all children explicitly complete');
+      await openFilters(p);await staff('Finn Example').click();await count(p,0,'completed child assignees do not become ready-parent assignees');
+    });
+
     await scenario("a previous actor is not offered as assigned staff or used to match an open task", async p => {
       const report='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
         '<Details RecordId="LNDUSE-2026-88000" Task="Planning Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" ActionBy="Previous Actor" ActionByDept="Old Department"/>'+
