@@ -4,6 +4,6 @@
   "private": true,
   "description": "Development-only synthetic browser checks; never shipped to staff",
   "devDependencies": {
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   }
 }
