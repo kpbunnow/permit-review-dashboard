@@ -149,6 +149,9 @@ selector `issued`, Full details section `issued`). Cards: issued in the last
   `GPROCESS_HISTORY` has no `G6_STAT_DD`; its status date is `SD_APP_DD`
   (datetime, confirmed from INFORMATION_SCHEMA). `HISTORY_SQL` and its probe
   read `SD_APP_DD` from 6.11; the Metrics review history had never loaded live.
+  The same table also lacks `GA_FNAME` / `GA_LNAME`; who recorded a status is
+  `G6_ISS_FNAME` / `G6_ISS_LNAME` (`REC_FUL_NAM` is the saving login). All
+  twelve columns the history query reads were confirmed present.
 
 ### Remaining source acceptance (city PC, one step at a time)
 

@@ -3,7 +3,7 @@
 ## 6.11
 
 - **Issued permits (trial) now lists permits.** 6.10 read Accela's first-issued date, which the city PC check showed has not been written since 2010, so the view was empty. The issued date is now the date the Permit Issuance task was completed as "Issued" (about 5,400 permits in the last 90 days on December 9). Same population otherwise: Building and Zoning, not void, not closed.
-- **Review history (Metrics) fixed:** the live history query asked for a status-date column Accela's workflow history table does not have ("Invalid column name"), so it never loaded live. It now reads that table's status date (`SD_APP_DD`). `--diagnose --database` checks it again.
+- **Review history (Metrics) fixed:** the live history query asked for a status-date column Accela's workflow history table does not have ("Invalid column name"), so it never loaded live. It now reads that table's status date (`SD_APP_DD`) and its action-by names (`G6_ISS_FNAME` / `G6_ISS_LNAME`; it has no `GA_FNAME` / `GA_LNAME`). `--diagnose --database` checks it again.
 
 ## 6.10
 

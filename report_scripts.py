@@ -700,7 +700,10 @@ EXEC (@q) AT ERDBPROD;
 # 6.11: the status date is GPROCESS_HISTORY.SD_APP_DD (as INK in the active
 # workflow query reads it). Until 6.10 this read H.G6_STAT_DD, a GPROCESS
 # column the live history table does not have ("Invalid column name", found
-# in item 6 on December 9), so the history never loaded live.
+# in item 6 on December 9), so the history never loaded live. Who recorded
+# each status (ActionBy) is G6_ISS_FNAME / G6_ISS_LNAME there: the history
+# table has no GA_FNAME / GA_LNAME (GPROCESS's action-by names; checked in
+# INFORMATION_SCHEMA the same day). REC_FUL_NAM is only the saving login.
 # Read-only: the temporary #hp table is the only thing it creates.
 HISTORY_SQL = r"""
 DECLARE @q nvarchar(max) = N'
@@ -741,7 +744,7 @@ SELECT A.B1_ALT_ID AS RecordID,
            H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.SD_APP_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN,
        COUNT(*) OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
            H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM) AS SeqTotal,
-       NULLIF(LTRIM(RTRIM(ISNULL(H.GA_FNAME,'''') + '' '' + ISNULL(H.GA_LNAME,''''))),'''') AS ActionBy,
+       NULLIF(LTRIM(RTRIM(ISNULL(H.G6_ISS_FNAME,'''') + '' '' + ISNULL(H.G6_ISS_LNAME,''''))),'''') AS ActionBy,
        H.RELATION_SEQ_ID AS RelSeq, H.SD_STP_NUM AS StepNum, p.Rk AS Rk
 FROM #hp AS p
 JOIN dbo.GPROCESS_HISTORY AS H
