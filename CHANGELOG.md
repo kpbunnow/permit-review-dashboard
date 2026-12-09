@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.20
+
+- **Full details opens the details window directly** (staff request). It used to open a table of every review inside the card first, with a second "Open in window" button; that second click is gone and so is the in-card panel.
+- **The window lists the reviews in that table**, one row per task, this view's first and marked: Review, Status (with who it waits on and, for Site Plan, the task's active/complete flags), Assigned to (with since when, "from approval", other active instances and the last person to act), Department, Status date, Age (with its limit in the hover text) and the full Latest comment. It replaces the separate card for each review. Contacts and email stay on the right; permit facts and actions stay on top.
+
 ## 6.19
 
 - **Fix: the dashboard could fail to draw once the full Assignments load arrived** ("Could not display the report", with "Invalid string length" under Load error and recovery). Found on the city PC in the developer preview with every source loaded (244,165 Assignments tasks). The page built the whole list as one piece of text, and at that size it passed the browser's limit of about 536 million characters, so it kept the previous screen. The list is now added 2,000 records at a time. Reproduced with synthetic data past the limit; fixed on the same data.

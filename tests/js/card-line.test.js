@@ -64,35 +64,40 @@ test('task names stay only where a view holds several tasks', () => {
   assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.oth), true);
 });
 
-test('inline Full details lists every review, this view first and marked, with an Open in window button', () => {
+test('the Full details window lists every review in one table, this view first and marked (6.20)', () => {
   const D = domain();
-  const html = D.inlineDetailsHtml(permit(D), 'zon');
-  assert.match(html, /<h3 class="rd-title">All reviews on this permit<\/h3>/);
-  assert.match(html, /class="drawer-btn"[^>]*aria-haspopup="dialog"[^>]*>Open in window<\/button>/);
+  const html = D.reviewsTableHtml(permit(D), 'zon');
+  assert.doesNotMatch(html, /drawer-btn|Open in window/);   // the window opens directly now
+  assert.match(html, /<th scope="col">Age<\/th>/);
   const zon = html.indexOf('>Zoning Review'), plan = html.indexOf('>Building Code Review');
   assert.ok(zon > 0 && plan > zon, 'the selected view’s review comes first');
-  assert.match(html, /<tr class="rd-this"><th scope="row">Zoning Review <span class="rd-tag">this view<\/span>/);
+  assert.match(html, /<tr class="rd-this" data-track="zon"><th scope="row">Zoning Review <span class="rd-tag">this view<\/span>/);
   assert.doesNotMatch(html.slice(plan - 40, plan), /rd-this/);
   assert.match(html, /<td>12\/01\/2026<\/td>/);           // dates live here now
   assert.match(html, /Waiting on revised &lt;site&gt; plan\./);   // comments escaped, in full
   // Without the live task list the report only knows who acted last, and says so.
   assert.match(html, /Not reported<\/span> <span class="kv-dept">\(last action by Pat Reviewer\)/);
+  assert.match(html, /class="rd-age age [^"]*" title="[^"]+">/);   // the age, its limit in the tooltip
+  // The window holds the table, not one card per review.
+  const win = D.drawerHtml(permit(D), 'zon');
+  assert.match(win, /<table class="rd-table">/);
+  assert.doesNotMatch(win, /dr-task/);
 });
 
-test('inline Full details on a permit with no open reviews says so', () => {
+test('Full details window on a permit with no open reviews says so', () => {
   const D = domain();
   const p = D.makePermit('BLD-2026-0102');
-  assert.match(D.inlineDetailsHtml(p, 'plan'), /No open review tasks\./);
-  assert.doesNotMatch(D.inlineDetailsHtml(p, 'plan'), /<table/);
+  assert.match(D.reviewsTableHtml(p, 'plan'), /No open review tasks\./);
+  assert.doesNotMatch(D.reviewsTableHtml(p, 'plan'), /<table/);
 });
 
-test('inline Full details retains concurrent current owners, dates and escaping', () => {
+test('Full details window retains concurrent current owners, dates and escaping', () => {
   const D = domain(), p = permit(D), permits = new Map([[p.record_id,p]]);
   D.mergeTaskRows(permits,[
     {RecordID:p.record_id,ProcessId:'1',StepId:'2',Task:'Plan Review',Active:'Y',Complete:'N',AssignedTo:'Earlier <Reviewer>',AssignedDate:'2026-12-01T09:00:00'},
     {RecordID:p.record_id,ProcessId:'3',StepId:'2',Task:'Plan Review',Active:'Y',Complete:'N',AssignedTo:'Later Reviewer',AssignedDate:'2026-12-01T14:00:00'}
   ]);
-  const html=D.inlineDetailsHtml(p,'plan');
+  const html=D.reviewsTableHtml(p,'plan');
   assert.match(html,/Later Reviewer/);
   assert.match(html,/Also active:[\s\S]*Earlier &lt;Reviewer&gt;/);
   assert.match(html,/since 12\/01\/2026/);

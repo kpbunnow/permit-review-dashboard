@@ -387,8 +387,8 @@ test("details window: every open review with its stage and owner; text escaped; 
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
   assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request
   assert.match(html, /title="Limit for /);                    // the limit stays on the age badge's tooltip
-  // Facts band, side-by-side review grid and contacts column.
-  assert.match(html, /class="dr-top"[\s\S]*class="dr-grid"[\s\S]*class="dr-side"/);
+  // Facts band, the reviews table (6.20) and the contacts column.
+  assert.match(html, /class="dr-top"[\s\S]*class="rd-table"[\s\S]*class="dr-side"/);
   assert.match(html, /With the applicant/);
   assert.match(html, /Pat Reviewer/);
   assert.match(html, /name="tmpl-BLDRES-2026-90001-drawer"/);   // not the row panel's radio group

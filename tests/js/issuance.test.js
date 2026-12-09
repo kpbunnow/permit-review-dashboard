@@ -212,7 +212,7 @@ test('no-review inclusion reasons stay distinct without bypassing readiness chec
   const row=Object.assign({},READY,{NoReview:'Y',NoReviewReason:'no_tasks'});
   D.mergeIssuanceRows(permits,[row]);const p=permits.get(READY.RecordID);
   assert.equal(D.selectRecords('noreview',[p]).length,1);
-  assert.match(D.inlineDetailsHtml(p,'noreview'),/No Plan Review or Zoning Review tasks are reported/);
+  assert.match(D.drawerHtml(p,'noreview'),/No Plan Review or Zoning Review tasks are reported/);
   assert.doesNotMatch(D.detailSectionsHtml(p),/every Plan Review.*Not Required/);
   assert.equal(D.issuanceVerdict(p).sub,'Ready to issue');
   for(const changed of [{FeeNew:'1'},{Holds:'1'},{OtherOpenCount:'1'},{Balance:''}]){
