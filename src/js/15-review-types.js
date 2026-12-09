@@ -135,6 +135,7 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 //   hideCategories  status cards that never apply to this view
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
+//   taskTypeParents parent type names that also match explicitly linked subtasks
 //   taskTypeFilter  shows the task-type choice (a task-list track: Site
 //              Plan, Other reviews); staff and type filters then match the
 //              same open task
@@ -211,6 +212,7 @@ var REVIEW_TYPES = [
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true,
+    taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
