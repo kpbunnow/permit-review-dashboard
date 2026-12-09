@@ -20,7 +20,8 @@ The earlier readiness gate stays closed for its accepted scope. The
 source/query contracts, typed binding, discovery, scoped caches and full-path
 synthetic proof, corrected through v6.03. Use the reviewed software for S1,
 the maintainer-selected issued-permit summary, following the
-[first-dataset checklist](SQL_FIRST_DATASET_CHECKLIST.md) and
+[first-dataset checklist](SQL_FIRST_DATASET_CHECKLIST.md),
+[separate manual SQL session](SQL_VERIFICATION_SESSION.md) and
 [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). Current item status
 lives only in ROADMAP. Software proof does not verify new table permissions,
 authoritative issued fields or production inspection relationships.
@@ -42,7 +43,7 @@ business rule; **enabled** = shipped to staff as a feature.
 | Record without a review (identity, membership, lifecycle facts) | production aliases, whole-key provenance/conflict guards and owned evidence (v5.88); future key-first/cross-agency path conditional | unknown | unknown | n/a | no |
 | Inspection-shaped subjects (attempts, results, parents) | yes (F2, test-only) | unknown | unknown | unknown | **deferred** |
 | Expiration / extension dates | fact contract only (F2/F4) | unknown | unknown | unknown | **deferred** |
-| No-review issuance (5.99 expanded trial): active Permit Issuance + no Plan/Zoning tasks or all Not Required | yes; shared source/selector/rule, distinct basis, schema 2 and coverage warnings | `NoReview` / `NoReviewReason`; types/access still need SA17 | SA17 pending for expanded scope | Both classes and active stage confirmed; real semantics/examples pending SA17 | yes (trial) |
+| No-review issuance (5.99 expanded trial): active Permit Issuance + no Plan/Zoning tasks or all Not Required | yes; shared source/selector/rule, distinct basis, schema 3 type/stage checks and coverage warnings | `NoReview` / `NoReviewReason`; types/access still need SA17 | SA17 pending for expanded scope | Both classes and active stage confirmed; real semantics/examples pending SA17 | yes (trial) |
 | Inspection-required / expiring eligibility | rule ids answer "unsupported" (F4) | unknown | unknown | unknown | **deferred** |
 | Record-oriented list and extra Full details section | proven through the normal page path with a test-only profile (F6, 5.86) | n/a | n/a | n/a | no |
 | Reusable SQL authoring/request path (Q1–Q6) | reviewed contracts, typed binding, bounded scoped answers/caches and loopback-to-browser issued-list/events proof | new source facts unknown | existing sources accepted; new linked queries/roles need verification | source-specific | infrastructure only; synthetic profile not shipped |

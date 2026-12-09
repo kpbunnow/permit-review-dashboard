@@ -1,13 +1,18 @@
 # Staff acceptance checklist: v5.75 developments
 
-Prepared 2026-12-07; follow-up instructions updated 2026-12-08, America/Chicago.
+Prepared 2026-12-07; follow-up instructions updated 2026-12-09.
+Workstation reports are dated in America/Chicago.
 Stable checklist filename/SA IDs retained; record the actual tested version (v5.93 or later for the new gates).
-**Status: all real-workstation acceptance remains pending, confirmed by the maintainer.**
+**Status:** v5.93 SA01–SA16 were accepted on 2026-12-08 for their recorded
+scope. See [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md). Later changes need
+targeted retests; N1 SA17/targeted SA09 and X1 remain separate. All current
+My work & team staff checks are deferred. [ROADMAP](ROADMAP.md) owns status.
 
 Use this checklist after the related [roadmap corrections](ROADMAP.md) are
 available. It covers the v5.65–5.75 developments and their follow-up release;
-record the version actually tested. Issuance, Other reviews and history remain
-trials until acceptance is recorded. A test that finds a known v5.75 defect
+record the version actually tested. Issuance, Other reviews and history were
+promoted in v5.94 for their accepted scope; the no-review queue remains a trial.
+A test that finds a known v5.75 defect
 confirms the finding; it does not pass acceptance.
 
 ## How to run and record the pilot
@@ -111,7 +116,12 @@ do not break a production service to force these cases.
 
 **Pass:** current ownership and historical action are distinct everywhere.
 Missing assignment stays explicit. Record mismatched task names/identity as
-unresolved coverage; do not infer the owner from the last actor.
+unresolved coverage. v6.07's staff-approved exception: for a currently approved
+status with no reported assignee, use that task's approval actor and show
+“from approval”. Explicit assignees win; reopened/unapproved tasks do not inherit
+a previous actor, and no assignment date/completion is inferred. Retest approved
+Site Plan and Building/Zoning examples separately. My work & team staff testing
+is deferred by the maintainer (2026-12-08); do not mark it accepted from software tests.
 
 ## SA05 — Historic task presence and inactive context
 
@@ -399,15 +409,19 @@ SA01–SA16 acceptance of 5.93 remains recorded; this is the changed-scope check
    active Permit Issuance task and the same category/reasons as Issuance.
    Select Ready to issue: only fully cleared/current records should remain.
 4. Include reviewed Building/Zoning permits, voided records, a different module
-   and inactive/no-issuance tasks as exclusions. A reviewed Building/Zoning
+   and inactive/completed/no-issuance tasks as exclusions. Include the reported
+   nonbuilding PERTEM/PTRM cases; public prefix alone does not prove type. A reviewed Building/Zoning
    permit stays in ordinary Issuance when it still has active issuance work;
    expanding no-review must not drop its existing membership.
 5. Inline Full details and Open in window must distinguish no tasks from
    explicit Not Required evidence. A retained failed-refresh or downloaded
    copy must not claim live/current data. Test normal recovery without editing
    SQL or disabling city services; the coordinator supplies controlled cases.
-6. Confirm new copies use issuance schema 2. A legacy/unversioned copy must
-   show the full-coverage notice, even for an empty queue. Save the no-review
+6. Confirm new exports use issuance schema 3 with RecordGroup/RecordType and
+   Active/Complete. Old files missing these fields must be refused with current
+   export guidance; they cannot safely establish the corrected population.
+   A source with unverified full no-review coverage must retain its notice,
+   even for an empty queue. Save the no-review
    view, reopen and refresh; a permit that no longer qualifies must leave it.
 7. Confirm the current workflow is sufficient for the operational queue. If
    staff needs proof a permit was never reviewed historically, record the

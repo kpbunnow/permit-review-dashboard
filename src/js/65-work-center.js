@@ -25,7 +25,7 @@ var WORK_HISTORY_VERSION = 2;
 var WORK_OBSERVATION_VERSION = 1;
 function workStorageMessage(){ return WORK.storageError || WORK.observationNotice || ""; }
 function workObservationContract(source, meta){
-  return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 2, schema: (meta && meta.schema) || null};
+  return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 3, schema: (meta && meta.schema) || null};
 }
 function workValidateHistory(history){
   if (!history || (history.version !== 1 && history.version !== WORK_HISTORY_VERSION)) throw new Error("Unsupported observation history");
@@ -36,7 +36,7 @@ function workValidateHistory(history){
     if (!c) return; // recognized unversioned legacy baseline
     var provider = REPORT_SOURCES[id], max = provider && (provider.contract || {}).schema;
     if (!provider || c.version !== WORK_OBSERVATION_VERSION || !(Number.isInteger(c.identity) && c.identity >= 1 && c.identity <= 2) ||
-        !(Number.isInteger(c.signature) && c.signature >= 1 && c.signature <= 2) || (c.schema !== null && (!Number.isInteger(c.schema) || c.schema < 1 || c.schema > max))) {
+        !(Number.isInteger(c.signature) && c.signature >= 1 && c.signature <= 3) || (c.schema !== null && (!Number.isInteger(c.schema) || c.schema < 1 || c.schema > max))) {
       throw new Error("Unsupported observation contract");
     }
   });
@@ -238,7 +238,7 @@ function calculateWorkTasks(p){
 // or - when the assignment is not reported (A3) - the last actor, said as
 // such, or `none`.
 function workPersonText(t, none){
-  if (t.rev) return t.rev;
+  if (t.rev) return t.rev + (t.assignment === "approval" ? " (from approval)" : "");
   if (t.assignment === "unknown" && t.lastActor) return "assignment not reported (last action by " + t.lastActor + ")";
   return none || "Unassigned / not reported";
 }
@@ -458,7 +458,7 @@ function observeWork(){
     STATE.permits.forEach(function(p){
       workTasks(p).filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
-        var fields = {status: source, assigned: t.assignment === "known" ? "tasks" : source, flags: source};
+        var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};
         items[t.key] = {record: p.record_id, label: t.label,
           summary: workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported"),
           signature: JSON.stringify([t.rev || t.lastActor || "", t.status, t.date ? t.date.toISOString() : "", t.active, t.complete, t.completionKnown]),

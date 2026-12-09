@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.04"
+VERSION = "6.09"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -368,19 +368,19 @@ HISTORY_LIMIT_HINT = ("Review history exceeds the dashboard's safe load limit; t
 # default to none. SOURCE_CONTRACT below checks every entry; the recipe is
 # docs/SQL_SOURCE_RECIPE.md.
 DATABASE_VIEWS = {
-    "tasks": {"report": "tasks", "freshness": "live", "need_rows": False, "schema": 1,
+    "tasks": {"report": "tasks", "freshness": "live", "need_rows": False, "schema": 2,
               "role": "enrichment", "load": "with section", "probe": "db_tasks_live",
               "acceptance": "SA04 current assignment (accepted 2026-12-08)",
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
               "grain": "one row per active workflow task",
-              "scope": "active, unfinished workflow tasks; cannot show that a review was never required"},
-    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 2,
+              "scope": "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required"},
+    "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 3,
                  "role": "records", "load": "with section", "probe": "db_issuance_live",
                  "acceptance": "SA09 issuance (accepted); no-review population SA17 (trial)",
-                 "required": ("RecordID", "Task"),
+                 "required": ("RecordID", "Task", "RecordGroup", "RecordType", "Active", "Complete"),
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
-                 "scope": "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task"},
+                 "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "role": "history", "load": "on demand", "probe": "db_history_live",
                 "acceptance": "SA14 review history (accepted 2026-12-08)",

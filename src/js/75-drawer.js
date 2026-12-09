@@ -47,9 +47,9 @@ function inlineDetailsHtml(p, rt){
     var mine = t.track === view.track;
     var person = t.assignment === "unknown"
       ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
-      : (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>');
+      : (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>');
     if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
-      return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+      return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.basis === "approval" ? ' (from approval)' : '') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
     }).join('; ') + '</span>';
     return '<tr' + (mine ? ' class="rd-this"' : '') + '>' +
       '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
@@ -125,7 +125,7 @@ function drawerPersonHtml(task){
     return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
       '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
   }
-  var label = task.assignment === "known" ? "Assigned to" : "Reviewer";
+  var label = task.assignment === "approval" ? "Assigned from approval" : (task.assignment === "known" ? "Assigned to" : "Reviewer");
   return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Not Yet Assigned</span>') +
     (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
     (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
@@ -138,6 +138,7 @@ function drawerOthersHtml(task){
   if (!task.others || !task.others.length) return "";
   return '<dt>Also active</dt><dd>' + task.others.map(function(o){
     return (o.name ? esc(o.name) : '<span class="dr-muted">Not Yet Assigned</span>') +
+      (o.basis === "approval" ? ' <span class="dr-muted">(from approval)</span>' : '') +
       (o.date ? ' <span class="dr-muted">since ' + esc(fmtDate(o.date)) + '</span>' : '');
   }).join('; ') + '</dd>';
 }

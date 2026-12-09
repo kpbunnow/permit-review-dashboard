@@ -1,5 +1,29 @@
 # Changelog
 
+## 6.09
+
+- Apply the labelled approval-owner fallback to additional active instances in Full details. Keep Site Plan data checks consistent with that owner while still flagging unadvanced/unknown completion.
+- Consolidate the guided workstation results and correction retests. Add a separate developer-only SQL verification kit and one-item-at-a-time S1 handoff; no live services are contacted by its build or offline checks.
+
+## 6.08
+
+- Support details refresh after each committed lazy-source load. They distinguish database, report-server, downloaded and unestablished provenance, and report partial availability when a requested source fails. Unopened sections remain unrequested rather than failed.
+
+## 6.07
+
+- Approved tasks with no reported assignee use their approval actor, as requested by staff. Cards, Full details, filters and personal work use the same owner and show “from approval”. A reported assignee wins; reopened/unapproved tasks and missing actors remain unchanged. Readiness and lifecycle flags are independent.
+- Observation signature 3 rebaselines older observations without false change notifications; notes, acknowledgments and first-seen dates survive. Staff My work & team acceptance remains deferred.
+
+## 6.06
+
+- The Assignments query stages distinct permit facts and process-parent data once, avoiding repeated address and parent lookups per task. Explicitly completed tasks are excluded from current work, while missing completion flags remain unknown. The count-only diagnostic shares the actual query predicate.
+- Assignments schema 2 documents the flag semantics. Timeout limits are unchanged; the city-workstation query plan, timing and population still require a targeted retest.
+
+## 6.05
+
+- Issuance and No-review issuance now use the verified Permitting/Building and Permitting/Zoning population consistently. A no-review flag no longer admits unrelated record types such as temporary permits.
+- Issuance requires an explicitly active, unfinished stage and carries authoritative record type/group and workflow flags. The browser checks the same fields before admitting records. Schema 3 requires a current issuance export; older copies without those fields are refused with update guidance.
+
 ## 6.04
 
 - Site Plan's LM Agency Verification task filter includes its active, unfinished subtasks. Staff, department and queue filters match the same parent or child task; unrelated, completed, inactive and completion-unknown subtasks do not qualify.

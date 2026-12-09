@@ -146,3 +146,16 @@ test('R7 legacy workflow-key migration retains normalized contract metadata', ()
   assert.equal(migrated.items.modern.first, '2026-11-01'); assert.deepEqual(migrated.contract, contract);
   assert.ok(previous.items.legacy);
 });
+
+
+test('approval signature upgrade rebaselines v2 observations and preserves first seen and acknowledgments', () => {
+  const D = domain(), p = setup(D), first = '2026-11-01T00:00:00Z';
+  p.plan_status = 'Approved'; D.observeWork();
+  const source = D.WORK.sources.main, k = key('TEST-OBS');
+  source.contract.signature = 2; source.items[k].signature = 'old actor interpretation'; source.items[k].first = first;
+  D.WORK.events = [{id: 'seen', record: p.record_id, text: 'Earlier', at: new Date().toISOString(), seen: true}];
+  D.STATE.reports.main.at = new Date(); D.observeWork();
+  assert.equal(D.WORK.sources.main.contract.signature, 3);
+  assert.equal(D.WORK.sources.main.items[k].first, first);
+  assert.equal(D.WORK.events.length, 1); assert.equal(D.WORK.events[0].seen, true);
+});

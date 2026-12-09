@@ -65,11 +65,15 @@
       "query": "ISSUANCE_SQL",
       "required": [
         "RecordID",
-        "Task"
+        "Task",
+        "RecordGroup",
+        "RecordType",
+        "Active",
+        "Complete"
       ],
       "role": "records",
-      "schema": 2,
-      "scope": "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task"
+      "schema": 3,
+      "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"
     },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",
@@ -97,8 +101,8 @@
         "Task"
       ],
       "role": "enrichment",
-      "schema": 1,
-      "scope": "active, unfinished workflow tasks; cannot show that a review was never required"
+      "schema": 2,
+      "scope": "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required"
     }
   },
   "parameter_types": [

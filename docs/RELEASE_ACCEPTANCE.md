@@ -177,7 +177,7 @@ Check that multi-task category counts overlap as explained, primary/matching tas
 
 ## Open-task filters and agency readiness (5.50)
 
-Using authorized test records, check task-only, assigned-staff-only and combined filters. Selecting Traffic Engineering and a staff member must match that person's active unfinished Traffic Engineering task, rather than another task on the same record. A prior actor must not become the current assignee. Check saved filters before/after refresh, reopen and section switching.
+Using authorized test records, check task-only, assigned-staff-only and combined filters. Selecting Traffic Engineering and a staff member must match that person's active unfinished Traffic Engineering task, rather than another task on the same record. A prior actor must not become the current assignee on an unapproved/reopened task. See the v6.07 approval-only exception below. Check saved filters before/after refresh, reopen and section switching.
 
 Verify a parent with two explicit completed children qualifies, while missing flags, missing children, an inactive/completed parent, a reopened child and an inactive unfinished child do not. Compare the section count, row indicator, Full details and ready queue. Use a downloaded/stale copy to confirm the qualification and verify current Accela workflow before advancing manually. No write/advance action is added by this dashboard. Ensure the published SSRS dataset includes all direct agency subtasks; its coverage must match the SQL fallback. The existing record-date window still limits which records are loaded.
 
@@ -309,3 +309,81 @@ Accela, and both inclusion reasons. SQLite synthetic predicate tests establish
 semantics/parity, not T-SQL execution or real source completeness. The existing
 X1 trusted-certificate/encryption question remains open; this release does not
 change the connection policy. See [the recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md).
+
+## v6.05 issuance population correction: targeted acceptance pending
+
+The v6.03–v6.04 workstation pass found non-building temporary records in both
+issuance queues. The maintainer confirmed that they are outside the intended
+building-permit queue. v6.05 restores the already-mapped Permitting/Building and
+Permitting/Zoning source population for reviewed and no-review workflows alike;
+there is no prefix-based type guess. No-review evidence does not broaden it.
+The stage must be explicitly active and unfinished. Source schema 3 adds
+RecordGroup, RecordType, Active and Complete, checked before browser admission.
+Older issuance XML without these fields is refused with current-export guidance;
+other source/file formats are unchanged. Older dashboard pages refuse the newer
+server schema instead of silently using the changed population.
+
+Synthetic predicate, probe-parity, parser and browser checks do not establish
+live T-SQL performance or staff acceptance. Recheck known included BLD and
+accepted Zoning cases, excluded temporary/non-building types, no-review bases,
+stage completion, distinct counts and financial/hold behavior on the city PC.
+The prior financial examples passed on v6.04; population/stage changes need the
+targeted comparison again. N1/SA17 and X1 remain separate open gates.
+
+## v6.06 Assignments query staging: city timing/population retest pending
+
+The v6.04 workstation source timed out at the 90-second process budget.
+v6.06 materializes selected permit facts/addresses once per distinct record
+and parent names once per selected process, before projecting workflow rows.
+It excludes explicitly completed tasks from current assignment work, preserves
+missing completion flags as unknown, and uses one predicate for the query and
+its count-only diagnostic. Schema 2 marks that semantic clarification.
+
+The 60-second SQL and 90-second process limits are unchanged. Synthetic checks
+prove predicate behavior and staging structure, not the actual city query plan,
+blocking, indexes or response time. Compare known active/open and unknown-flag
+cases, assignment actors, distinct process/step counts, the diagnostic count,
+Other reviews and timing on the city PC. If it still times out, have the DBA
+capture its plan/waits and determine the next change; do not call the timeout
+resolved from a Linux/CI pass or raise the limit without evidence. My work &
+team staff testing remains deferred by the maintainer.
+
+## v6.07 approval ownership: targeted staff retest pending
+
+Staff authorized using the status-updating person as owner of approved tasks
+when no assignee is reported. This supersedes the older blanket prohibition
+on actor inference only for configured approval statuses. Explicit assignees
+win. Cards and details disclose “from approval”; reopened tasks never inherit
+this owner. Approval actors are not assignment dates and do not establish
+completion, activity, fees, holds or readiness. Retest Site Plan approved
+subtasks and Building/Zoning approvals in issuance Full details against Accela.
+The personal observation signature advances to 3 and rebaselines old history
+without fabricated changes; personal note keys and history envelope stay stable.
+Personal work/team staff acceptance is still deferred.
+
+## v6.08 guided-pass handoff: corrected-source retests pending
+
+The [December 8 guided pass](ACCEPTANCE_V6_03_2026-12-08.md) is finished.
+v6.04 LM parent/open-subtask filtering passed. Missing ready-to-advance, hold
+and unfinished-prerequisite examples remain blocked. All My work & team staff
+checks are deferred. Accela navigation remains unresolved (#124), not passed
+from a constructed URL or mocked browser. No additional account or S1 source
+acceptance was established.
+
+v6.08 refreshes Support details after committed lazy-source loads and qualifies
+partial availability and actual source provenance. Retest it along with the
+v6.05–v6.07 population, Assignments and approval-owner changes using
+[NEXT_SESSION](NEXT_SESSION.md). Separate S1 verification begins with
+[SQL_VERIFICATION_SESSION](SQL_VERIFICATION_SESSION.md); the developer kit is
+not included in the staff installer. Original accepted scope remains historical
+evidence. N1 and X1 retain their separate gates in ROADMAP.
+
+## v6.09 approval consistency and handoff
+
+Additional active instances in Full details apply their own approval-actor
+fallback with the same visible provenance; reopened instances never borrow the
+primary task's actor. Site Plan data checks use the approved owner while still
+reporting unfinished/unknown completion. Existing staff My work & team testing
+remains deferred. Retest all targeted corrections on v6.09 using NEXT_SESSION;
+the observation signature remains 3 and no new source/query scope is introduced.
+The developer-only SQL kit is built separately from the staff release.

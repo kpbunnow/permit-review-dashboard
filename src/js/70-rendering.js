@@ -599,6 +599,7 @@ function trackRowHtml(b, def){
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
       (lastAction ? '<span class="kv-none">Last action by </span>' : '<span class="visually-hidden">' + esc(whoTitle) + ': </span>') +
       (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>' : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+      (b.reviewerLabel === "Assigned from approval" ? ' <span class="kv-dept">(from approval)</span>' : '') +
       (b.dept ? ' <span class="kv-dept">· ' + esc(b.dept) + '</span>' : '') +
       '</span>' +
   '</div>';
@@ -649,7 +650,7 @@ function buildSearchBlob(p, contacts, designers){
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
-      if (task.assignment === "known" && task.rev) parts.push(task.rev);
+      if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
       if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });

@@ -97,12 +97,12 @@ class RegistryTests(unittest.TestCase):
         root = b'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'
         tail = b'</Details_Collection></Issuance></Report>'
         # FeeNew NULL on one row (the serializer leaves it out): fine.
-        ok = (root + b'<Details RecordID="a" Task="Permit Issuance" FeeNew="0" Holds="0" OtherOpenCount="0"/>'
-              b'<Details RecordID="b" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail)
+        ok = (root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" FeeNew="0" Holds="0" OtherOpenCount="0"/>'
+              b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="b" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail)
         with mock.patch.object(sd, "_run_sql_report", return_value=ok):
             self.assertEqual(sd._fetch_database_view("issuance"), ok)
         # A column on no row at all (renamed): refused.
-        gone = root + b'<Details RecordID="a" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail
+        gone = root + b'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="a" Task="Permit Issuance" Holds="0" OtherOpenCount="0"/>' + tail
         with mock.patch.object(sd, "_run_sql_report", return_value=gone):
             with self.assertRaises(sd.SSRSError) as cm:
                 sd._fetch_database_view("issuance")
@@ -206,18 +206,18 @@ class EndpointTests(unittest.TestCase):
 class TasksQueryTests(unittest.TestCase):
     SQL = report_scripts.TASKS_SQL
 
-    def test_it_reads_live_data_and_only_creates_its_own_temporary_table(self):
+    def test_it_reads_live_data_and_only_creates_its_own_temporary_tables(self):
         self.assertTrue(self.SQL.strip().endswith("EXEC (@q) AT ERDBPROD;"))
         upper = self.SQL.upper()
         for word in ("INSERT ", "UPDATE ", "DELETE ", "MERGE ", "ALTER ", "TRUNCATE ", "GRANT "):
             self.assertNotIn(word, upper, word)
-        self.assertEqual(re.findall(r"\bINTO\s+(\S+)", self.SQL), ["#tk"])
-        self.assertEqual(re.findall(r"\bDROP TABLE\s+(\S+)", self.SQL), ["#tk;"])
+        self.assertEqual(re.findall(r"\bINTO\s+(\S+)", self.SQL), ["#tk", "#tkeys", "#trecords", "#tparents"])
+        self.assertEqual(re.findall(r"\bDROP TABLE\s+(\S+)", self.SQL), ["#tparents;", "#trecords;", "#tkeys;", "#tk;"])
         self.assertTrue(all(ord(c) < 128 for c in self.SQL))
 
     def test_it_returns_identity_assignment_and_flags(self):
-        final = self.SQL.split("CREATE CLUSTERED INDEX")[1]
-        aliases = set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M))
+        final = self.SQL.split("SELECT r.RecordID AS RecordID,")[1]
+        aliases = {"RecordID"} | set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M))
         for column in sd.DATABASE_VIEWS["tasks"]["required"] + (
                 "AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "ActionDept",
                 "Active", "Complete", "Status", "StatusDate", "ParentTask",
@@ -386,8 +386,8 @@ class PageContractTests(unittest.TestCase):
         self.assertEqual(ns, sd._SQL_REPORTS["tasks"]["ns"])
 
     def test_every_column_the_page_reads_is_returned(self):
-        final = report_scripts.TASKS_SQL.split("CREATE CLUSTERED INDEX")[1]
-        aliases = set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M))
+        final = report_scripts.TASKS_SQL.split("SELECT r.RecordID AS RecordID,")[1]
+        aliases = {"RecordID"} | set(re.findall(r"\bAS (\w+)\s*(?:,|$)", final, re.M))
         used = set(re.findall(r"\brow\.(\w+)", self.read("58-tasks.js")))
         self.assertTrue(used)
         self.assertEqual(used - aliases, set())

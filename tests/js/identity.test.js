@@ -12,7 +12,7 @@ const mainRow = (id, ids) => '<Details RECORD_ID="' + id + '" ADDR_LINE="1 Examp
   (ids ? ' T_ID1="' + ids[0] + '" T_ID2="' + ids[1] + '" T_ID3="' + ids[2] + '"' : '') + ' />';
 const issXml = rows => '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>' +
   rows.join('') + '</Details_Collection></Issuance></Report>';
-const issRow = (id, ids, extra) => '<Details RecordID="' + id + '" ProcessId="5" StepId="9" Task="Permit Issuance" Status="Ready" ' +
+const issRow = (id, ids, extra) => '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="' + id + '" ProcessId="5" StepId="9" Task="Permit Issuance" Status="Ready" ' +
   'Balance="0.00" FeeNew="0" Holds="0" OtherOpenCount="0" Address="9 Other St"' +
   (ids ? ' AccelaID1="' + ids[0] + '" AccelaID2="' + ids[1] + '" AccelaID3="' + ids[2] + '"' : '') + (extra || '') + ' />';
 

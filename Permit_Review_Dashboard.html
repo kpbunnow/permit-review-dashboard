@@ -1584,6 +1584,9 @@
 // ============================================================================
 
 var CONFIG = {
+  // Staff-approved fallback (2026-12-08): only an approval actor may stand
+  // in for a missing assignee. Reopened and other statuses never qualify.
+  APPROVAL_ASSIGNMENT_STATUSES: ["approved", "approved with conditions"],
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
@@ -2455,7 +2458,7 @@ var REVIEW_TYPES = [
   // loading, filters, counts or details branches on it (F6). Never rename
   // the id "noreview": saved filters store it.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    selector: "noreview", reportSchema: 2, requires: ["hasiss"], excludes: [],
+    selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -3692,7 +3695,8 @@ function reviewTasks(p, track){
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
-      return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || "",
+      var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
@@ -3713,12 +3717,13 @@ function reviewTasks(p, track){
     // Roadmap A3: `rev` is the current assignee when the live task list
     // reports one (assignment "known"), else the last person who acted,
     // marked "unknown" so the work panel never treats them as the owner.
+    // The staff-approved approval-actor exception has basis "approval".
     var asg = taskAssignment(p, spec.id, prefix);
     var inactive = taskCategory(status, track)[0] === null;
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
-      assignment: asg.known ? "known" : "unknown", actionBy: inactive ? "" : asg.actionBy,
+      assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
   });
@@ -3791,7 +3796,7 @@ function trackPresent(p, track){
 // when the live task list says so; otherwise the report's last actor is
 // called exactly that. Nobody at all: "Assigned to: Not reported".
 function assignmentLabel(asg){
-  return asg.known || !asg.name ? "Assigned to" : "Last action by";
+  return asg.basis === "approval" ? "Assigned from approval" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
 }
 
 function renderReviewBlocks(p){
@@ -3805,6 +3810,7 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
+          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : "Assigned to",
           status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
@@ -4930,8 +4936,8 @@ var REPORT_SOURCES = {
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
     contract: {grain: "one row per active Permit Issuance task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task", complete: true,
-      schema: 2, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
+      scope: "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages", complete: true,
+      schema: 3, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
@@ -4942,8 +4948,8 @@ var REPORT_SOURCES = {
     matches: tasksRootMatches, section: "bcr",
     usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views, and the Other reviews list",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "active, unfinished workflow tasks; cannot show that a review was never required", complete: true,
-      schema: 1, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
+      scope: "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required", complete: true,
+      schema: 2, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
       depends: [], enriches: ["main", "historic", "issuance"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
@@ -5553,7 +5559,7 @@ function renderReportStatus(viewReport){
 //
 // serve_dashboard.DATABASE_VIEWS "tasks" (report_scripts.TASKS_SQL): every
 // active workflow task on a Building or Zoning permit, one row per task
-// instance, read live from Accela. It is the only source that says who a
+// instance, read live from Accela. It is the source that reports who a
 // review is assigned to NOW. The active-workflow report only names the last
 // person who acted ("action by"), and a reassigned task used to be shown,
 // and put in My work, under its previous actor (independent review
@@ -5562,8 +5568,9 @@ function renderReportStatus(viewReport){
 // Rows attach to permits already read from the other reports as p.wf_tasks
 // (new arrays and objects each time; the snapshot itself is never touched).
 // When this source is missing (no access to the link, still loading, a
-// downloaded file), every fixed review says "Last action by", never
-// "Assigned to", and My work does not guess an owner.
+// downloaded file), fixed reviews normally say "Last action by" and do not guess an owner.
+// Staff explicitly authorized an exception for approval actors (6.07);
+// approvalAssignee below labels that fallback and never overrides assignment.
 
 // Turn the task list's XML into rows, refusing anything else.
 function parseTasksXml(text, sourceLabel){
@@ -5750,13 +5757,27 @@ function compareInstanceIds(a, b){
 //   known: false - not reported: `name` is the last person who acted (from
 //                  the report), shown as "Last action by", never as owner.
 // actionBy is always the last actor, kept for completed-work history.
+// This inference is deliberately narrow and always labelled in the UI.
+// Never replace a reported assignee, or borrow an actor from another instance.
+function approvalAssignee(status, assignedTo, actionBy){
+  if (clean(assignedTo)) return "";
+  return CONFIG.APPROVAL_ASSIGNMENT_STATUSES.indexOf(collapse(status)) >= 0 ? clean(actionBy) : "";
+}
 function taskAssignment(p, taskId, prefix){
   var lastActor = clean(p[prefix + "_reviewer"]);
   var all = liveTasksFor(p, taskId), live = all[0];
-  if (!live) return { known: false, name: lastActor, actionBy: lastActor, date: null, dept: "", others: [] };
-  return { known: true, name: live.assignedTo, actionBy: live.actionBy || lastActor,
+  if (!live) {
+    var inferred = approvalAssignee(p[prefix + "_status"], "", lastActor);
+    return {known: !!inferred, basis: inferred ? "approval" : "unknown", name: lastActor,
+      actionBy: lastActor, date: null, dept: "", others: []};
+  }
+  var owner = approvalAssignee(p[prefix + "_status"], live.assignedTo, approvalAssignee(live.status, "", live.actionBy));
+  return { known: true, basis: owner ? "approval" : "known", name: live.assignedTo || owner, actionBy: live.actionBy || lastActor,
            date: live.assignedDate, dept: live.assignedDept,
-           others: all.slice(1).map(function(t){ return {name: t.assignedTo, date: t.assignedDate, id: t.id}; }) };
+           others: all.slice(1).map(function(t){
+             var fallback = approvalAssignee(t.status, t.assignedTo, t.actionBy);
+             return {name: t.assignedTo || fallback, basis: fallback ? "approval" : "known", date: t.assignedDate, id: t.id};
+           }) };
 }
 // ============================================================================
 // ISSUANCE — permits at Permit Issuance (database-only source, 5.72; roadmap C1)
@@ -5795,6 +5816,16 @@ function parseIssuanceXmlContent(text, where){
     for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
     if (!row.RecordID || !row.Task) {
       throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
+    }
+    if (!clean(row.RecordGroup) || !clean(row.RecordType) || !clean(row.Active) || !clean(row.Complete)) {
+      throw new Error(where + " lacks verified record-type or workflow-stage fields. Load a current issuance XML export from this dashboard (schema 3 or later).");
+    }
+    // A no-review flag cannot broaden the accepted record population. Check
+    // source metadata, never guess the type from its public-number prefix.
+    if (collapse(row.RecordGroup) !== "permitting" || ["building", "zoning"].indexOf(collapse(row.RecordType)) < 0 ||
+        taskNameKey(row.Task) !== "permitissuance" || clean(row.Active).toUpperCase() !== "Y" || clean(row.Complete).toUpperCase() !== "N") {
+      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
+      continue;
     }
     rows.push(row);
   }
@@ -5847,7 +5878,8 @@ function issuanceTaskFromRow(row){
     id: "iss:" + clean(row.ProcessId) + "/" + clean(row.StepId), key: "Permit Issuance",
     task: clean(row.Task), parent: "", label: clean(row.Task) || "Permit Issuance",
     status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
-    active: true, activityKnown: true, complete: false, completionKnown: true,
+    active: clean(row.Active).toUpperCase() === "Y", activityKnown: /^(Y|N)$/i.test(clean(row.Active)),
+    complete: clean(row.Complete).toUpperCase() === "Y", completionKnown: /^(Y|N)$/i.test(clean(row.Complete)),
     reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
     assignedDate: parseDate(clean(row.AssignedDate)),
     actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",
@@ -5859,7 +5891,7 @@ function issuanceTaskFromRow(row){
 // Issuance view alone). One Permit Issuance task per permit; a repeated row
 // of the same task instance collapses.
 function mergeIssuanceRows(permits, rows){
-  var skipped = 0, seen = new Set();
+  var skipped = rows.scopeSkipped || 0, seen = new Set();
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
@@ -6410,7 +6442,7 @@ var WORK_HISTORY_VERSION = 2;
 var WORK_OBSERVATION_VERSION = 1;
 function workStorageMessage(){ return WORK.storageError || WORK.observationNotice || ""; }
 function workObservationContract(source, meta){
-  return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 2, schema: (meta && meta.schema) || null};
+  return {version: WORK_OBSERVATION_VERSION, identity: 2, signature: 3, schema: (meta && meta.schema) || null};
 }
 function workValidateHistory(history){
   if (!history || (history.version !== 1 && history.version !== WORK_HISTORY_VERSION)) throw new Error("Unsupported observation history");
@@ -6421,7 +6453,7 @@ function workValidateHistory(history){
     if (!c) return; // recognized unversioned legacy baseline
     var provider = REPORT_SOURCES[id], max = provider && (provider.contract || {}).schema;
     if (!provider || c.version !== WORK_OBSERVATION_VERSION || !(Number.isInteger(c.identity) && c.identity >= 1 && c.identity <= 2) ||
-        !(Number.isInteger(c.signature) && c.signature >= 1 && c.signature <= 2) || (c.schema !== null && (!Number.isInteger(c.schema) || c.schema < 1 || c.schema > max))) {
+        !(Number.isInteger(c.signature) && c.signature >= 1 && c.signature <= 3) || (c.schema !== null && (!Number.isInteger(c.schema) || c.schema < 1 || c.schema > max))) {
       throw new Error("Unsupported observation contract");
     }
   });
@@ -6623,7 +6655,7 @@ function calculateWorkTasks(p){
 // or - when the assignment is not reported (A3) - the last actor, said as
 // such, or `none`.
 function workPersonText(t, none){
-  if (t.rev) return t.rev;
+  if (t.rev) return t.rev + (t.assignment === "approval" ? " (from approval)" : "");
   if (t.assignment === "unknown" && t.lastActor) return "assignment not reported (last action by " + t.lastActor + ")";
   return none || "Unassigned / not reported";
 }
@@ -6843,7 +6875,7 @@ function observeWork(){
     STATE.permits.forEach(function(p){
       workTasks(p).filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
-        var fields = {status: source, assigned: t.assignment === "known" ? "tasks" : source, flags: source};
+        var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};
         items[t.key] = {record: p.record_id, label: t.label,
           summary: workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported"),
           signature: JSON.stringify([t.rev || t.lastActor || "", t.status, t.date ? t.date.toISOString() : "", t.active, t.complete, t.completionKnown]),
@@ -7406,7 +7438,7 @@ function calculateWorkQualityIssues(p){
     issues.push({
       kind: kind,
       label: t.label || t.task || "Record",
-      reviewer: t.rev || t.reviewer || "Not reported",
+      reviewer: t.rev || t.reviewer || approvalAssignee(t.status, t.reviewer, t.actionBy) || "Not reported",
       source: t.source || "landuse",
       detail: detail,
       action: action
@@ -7530,7 +7562,7 @@ function checkLandUseTask(t, lm, add, dates){
   checkMissingFlags(t, add);
   if (t.activityKnown && !t.active) return; // readiness evidence, not workload
   var cat = landUseCategory(t);
-  if (landUseTaskOpen(t) && stageOwner(cat[0], cat[1], "lu") === "ours" && !t.reviewer)
+  if (landUseTaskOpen(t) && stageOwner(cat[0], cat[1], "lu") === "ours" && !t.reviewer && !approvalAssignee(t.status, t.reviewer, t.actionBy))
     add(
       "assignment",
       t,
@@ -8912,6 +8944,7 @@ function trackRowHtml(b, def){
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
       (lastAction ? '<span class="kv-none">Last action by </span>' : '<span class="visually-hidden">' + esc(whoTitle) + ': </span>') +
       (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>' : '<span class="kv-none">' + esc(revTxt) + '</span>') +
+      (b.reviewerLabel === "Assigned from approval" ? ' <span class="kv-dept">(from approval)</span>' : '') +
       (b.dept ? ' <span class="kv-dept">· ' + esc(b.dept) + '</span>' : '') +
       '</span>' +
   '</div>';
@@ -8962,7 +8995,7 @@ function buildSearchBlob(p, contacts, designers){
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
-      if (task.assignment === "known" && task.rev) parts.push(task.rev);
+      if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
       if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
@@ -9365,9 +9398,9 @@ function inlineDetailsHtml(p, rt){
     var mine = t.track === view.track;
     var person = t.assignment === "unknown"
       ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
-      : (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>');
+      : (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>');
     if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
-      return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+      return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.basis === "approval" ? ' (from approval)' : '') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
     }).join('; ') + '</span>';
     return '<tr' + (mine ? ' class="rd-this"' : '') + '>' +
       '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
@@ -9443,7 +9476,7 @@ function drawerPersonHtml(task){
     return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
       '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
   }
-  var label = task.assignment === "known" ? "Assigned to" : "Reviewer";
+  var label = task.assignment === "approval" ? "Assigned from approval" : (task.assignment === "known" ? "Assigned to" : "Reviewer");
   return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Not Yet Assigned</span>') +
     (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
     (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
@@ -9456,6 +9489,7 @@ function drawerOthersHtml(task){
   if (!task.others || !task.others.length) return "";
   return '<dt>Also active</dt><dd>' + task.others.map(function(o){
     return (o.name ? esc(o.name) : '<span class="dr-muted">Not Yet Assigned</span>') +
+      (o.basis === "approval" ? ' <span class="dr-muted">(from approval)</span>' : '') +
       (o.date ? ' <span class="dr-muted">since ' + esc(fmtDate(o.date)) + '</span>' : '');
   }).join('; ') + '</dd>';
 }
@@ -12477,13 +12511,36 @@ function clearSavedView(){
 
 // Support output intentionally contains no permit IDs, filenames, addresses,
 // reviewer/contact names, report text, URLs or authentication information.
+function supportSourceName(meta){
+  if (meta.source === "file") return "downloaded file";
+  if (meta.via === "database") return "database";
+  if (meta.via === "ssrs") return "report server";
+  return "not established";
+}
+// A committed source's provenance describes the answer, never a guessed
+// backend based on its transport or a request that has not returned yet.
+function supportSourceSummary(reports){
+  var kinds = [];
+  Object.keys(reports || {}).forEach(function(id){
+    var r = reports[id];
+    if (r.at && kinds.indexOf(supportSourceName(r)) < 0) kinds.push(supportSourceName(r));
+  });
+  return kinds.length > 1 ? "mixed sources (" + kinds.join(", ") + ")" : (kinds[0] || "none");
+}
+function supportLoadState(reports, loading, error, hasData){
+  var requested = Object.keys(reports || {}).map(function(id){ return reports[id]; })
+    .filter(function(r){ return r.requested !== false || r.at || r.loading; });
+  if (loading || requested.some(function(r){ return r.loading; })) return "loading";
+  if (error || requested.some(function(r){ return !r.ok; })) return hasData ? "partial" : "unavailable";
+  return requested.length ? "ready" : "not loaded";
+}
 function updateSupportSummary(){
   var stage = _lastLoadError && _lastLoadError.stage;
   var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
   var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
     "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
-    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : _lastGoodSource === "mixed" ? "mixed sources" : "none"),
-    "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
+    "Source: " + supportSourceSummary(STATE.reports),
+    "State: " + supportLoadState(STATE.reports, _loadInFlight, _lastLoadError, !!_lastGoodData) + (_lastLoadError ? " (failed at " + safeStage + ")" : ""),
     "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
     "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
     "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
@@ -12494,7 +12551,7 @@ function updateSupportSummary(){
       return;
     }
     lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
-      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server") +
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + supportSourceName(state) +
       (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));
   });
   lines = lines.concat(perfSummaryLines());
@@ -12630,6 +12687,9 @@ function presentLoadedData(data, source, filename){
   if (focusInRecovery) document.getElementById("q").focus();
 
   updateDataHealth(data);
+  // Lazy sources commit after the main refresh has ended. Refresh support
+  // only after STATE.reports and the last-good model/timestamp agree.
+  updateSupportSummary();
 }
 
 // How many permits fall outside the active views, and why. Three different

@@ -366,8 +366,24 @@ EXEC (@q) AT ERDBPROD;
 # active inspection task, which would multiply the rows without being review
 # work. Everything else that is active is kept, so a review task with an
 # unexpected name still appears ("Other reviews" groups by the name itself).
-# Read-only: the temporary #tk table is the only thing it creates, and it is
-# dropped. Column names are CONFIG.TASKS.COLUMNS in the page.
+# Read-only: its own #tk/#tkeys/#trecords/#tparents staging tables are
+# dropped. Record facts are fetched once per distinct permit, parents per process. Column names are CONFIG.TASKS.COLUMNS in the page.
+# One shared record/task predicate for the actual query and count-only probe.
+# Complete=Y is finished context, not current assignment work. Missing flags
+# remain missing and must be verified; never silently turn them into N.
+TASKS_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+JOIN dbo.GPROCESS AS B
+  ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
+ AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
+WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
+  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
+  AND (A.B1_APPL_CLASS = ''COMPLETE'' OR NULLIF(A.B1_APPL_CLASS,'''') IS NULL)
+  AND B.SD_CHK_LV1 = ''Y''
+  AND (B.SD_CHK_LV2 <> ''Y'' OR B.SD_CHK_LV2 IS NULL)
+  AND B.SD_PRO_DES NOT LIKE ''%Inspect%''
+  AND B.SD_PRO_DES NOT LIKE ''%Clos%''"""
+
 TASKS_SQL = r"""
 DECLARE @q nvarchar(max) = N'
 SET NOCOUNT ON;
@@ -376,8 +392,8 @@ SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
        B.RELATION_SEQ_ID, B.SD_STP_NUM,
        B.SD_PRO_DES AS TASK, B.SD_APP_DES AS STATUS, B.G6_STAT_DD AS STATUS_DT,
        B.B1_DUE_DD AS DUE_DT, LEFT(B.SD_COMMENT, 1000) AS COMMENTS,
-       ISNULL(NULLIF(B.SD_CHK_LV1,''''),''N'') AS IS_ACTIVE,
-       ISNULL(NULLIF(B.SD_CHK_LV2,''''),''N'') AS IS_DONE,
+       NULLIF(B.SD_CHK_LV1,'''') AS IS_ACTIVE,
+       NULLIF(B.SD_CHK_LV2,'''') AS IS_DONE,
        LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.ASGN_MNAME,'''') IS NOT NULL
              THEN B.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(B.ASGN_LNAME,''''))) AS ASGN_NAME,
        B.G6_ASGN_DD AS ASGN_DT,
@@ -388,53 +404,24 @@ SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
        B.SD_AGENCY_CODE, B.SD_BUREAU_CODE, B.SD_DIVISION_CODE, B.SD_SECTION_CODE,
        B.SD_GROUP_CODE, B.SD_OFFICE_CODE
 INTO #tk
-FROM dbo.B1PERMIT AS A
-JOIN dbo.GPROCESS AS B
-  ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
- AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
-WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
-  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-  AND (A.B1_APPL_CLASS = ''COMPLETE'' OR NULLIF(A.B1_APPL_CLASS,'''') IS NULL)
-  AND B.SD_CHK_LV1 = ''Y''
-  AND B.SD_PRO_DES NOT LIKE ''%Inspect%''
-  AND B.SD_PRO_DES NOT LIKE ''%Clos%'';
+/* TASK_CANDIDATES */;
 
 CREATE CLUSTERED INDEX ix_tk ON #tk (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
 
-SELECT A.B1_ALT_ID AS RecordID,
-       CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
-       t.TASK AS Task, pg.PARENT AS ParentTask, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
-       t.DUE_DT AS DueDate, t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
-       NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
-       NULLIF(t.BY_NAME,'''') AS ActionBy, D2.R3_DEPTNAME AS ActionDept,
-       t.COMMENTS AS Comments,
-       ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
-       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
-FROM #tk AS t
+SELECT DISTINCT SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3
+INTO #tkeys FROM #tk;
+CREATE UNIQUE CLUSTERED INDEX ix_tkeys ON #tkeys (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+SELECT k.SERV_PROV_CODE, k.B1_PER_ID1, k.B1_PER_ID2, k.B1_PER_ID3,
+       A.B1_ALT_ID AS RecordID, BW.B1_WORK_DESC AS Description, ad.AddrLine AS Address
+INTO #trecords
+FROM #tkeys AS k
 JOIN dbo.B1PERMIT AS A
-  ON A.SERV_PROV_CODE = t.SERV_PROV_CODE AND A.B1_PER_ID1 = t.B1_PER_ID1
- AND A.B1_PER_ID2 = t.B1_PER_ID2 AND A.B1_PER_ID3 = t.B1_PER_ID3
+  ON A.SERV_PROV_CODE = k.SERV_PROV_CODE AND A.B1_PER_ID1 = k.B1_PER_ID1
+ AND A.B1_PER_ID2 = k.B1_PER_ID2 AND A.B1_PER_ID3 = k.B1_PER_ID3
 LEFT JOIN dbo.BWORKDES AS BW
-  ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
- AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
-LEFT JOIN dbo.G3DPTTYP AS D1
-  ON D1.SERV_PROV_CODE = t.SERV_PROV_CODE AND D1.R3_AGENCY_CODE = t.ASGN_AGENCY_CODE
- AND D1.R3_BUREAU_CODE = t.ASGN_BUREAU_CODE AND D1.R3_DIVISION_CODE = t.ASGN_DIVISION_CODE
- AND D1.R3_SECTION_CODE = t.ASGN_SECTION_CODE AND D1.R3_GROUP_CODE = t.ASGN_GROUP_CODE
- AND D1.R3_OFFICE_CODE = t.ASGN_OFFICE_CODE
-LEFT JOIN dbo.G3DPTTYP AS D2
-  ON D2.SERV_PROV_CODE = t.SERV_PROV_CODE AND D2.R3_AGENCY_CODE = t.SD_AGENCY_CODE
- AND D2.R3_BUREAU_CODE = t.SD_BUREAU_CODE AND D2.R3_DIVISION_CODE = t.SD_DIVISION_CODE
- AND D2.R3_SECTION_CODE = t.SD_SECTION_CODE AND D2.R3_GROUP_CODE = t.SD_GROUP_CODE
- AND D2.R3_OFFICE_CODE = t.SD_OFFICE_CODE
-OUTER APPLY (   -- the parent task, for agency subtasks (BI_PERMIT_WORKFLOW PARENT_TASK#)
-    SELECT TOP 1 g.PARENTTASKNAME AS PARENT
-    FROM dbo.GPROCESS_GROUP AS g
-    WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
-      AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
-      AND g.RELATION_SEQ_ID = t.RELATION_SEQ_ID
-) AS pg
+  ON BW.SERV_PROV_CODE = k.SERV_PROV_CODE AND BW.B1_PER_ID1 = k.B1_PER_ID1
+ AND BW.B1_PER_ID2 = k.B1_PER_ID2 AND BW.B1_PER_ID3 = k.B1_PER_ID3
 OUTER APPLY (   -- street line, primary address first (as HISTORIC_SQL)
     SELECT TOP 1 UPPER(LTRIM(
              ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
@@ -450,14 +437,57 @@ OUTER APPLY (   -- street line, primary address first (as HISTORIC_SQL)
     WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
       AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
     ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
-) AS ad
-ORDER BY A.B1_ALT_ID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
+) AS ad;
+CREATE CLUSTERED INDEX ix_trecords ON #trecords (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
 
+-- Only the selected records/processes, rather than a correlated group scan
+-- per workflow row. Conflicting parent names remain unknown, not guessed.
+SELECT g.SERV_PROV_CODE, g.B1_PER_ID1, g.B1_PER_ID2, g.B1_PER_ID3, g.RELATION_SEQ_ID,
+       CASE WHEN MIN(g.PARENTTASKNAME) = MAX(g.PARENTTASKNAME) THEN MAX(g.PARENTTASKNAME) END AS PARENT
+INTO #tparents
+FROM dbo.GPROCESS_GROUP AS g
+WHERE EXISTS (SELECT 1 FROM #tk AS k WHERE k.SERV_PROV_CODE = g.SERV_PROV_CODE
+  AND k.B1_PER_ID1 = g.B1_PER_ID1 AND k.B1_PER_ID2 = g.B1_PER_ID2 AND k.B1_PER_ID3 = g.B1_PER_ID3
+  AND k.RELATION_SEQ_ID = g.RELATION_SEQ_ID)
+GROUP BY g.SERV_PROV_CODE, g.B1_PER_ID1, g.B1_PER_ID2, g.B1_PER_ID3, g.RELATION_SEQ_ID;
+CREATE UNIQUE CLUSTERED INDEX ix_tparents ON #tparents (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, RELATION_SEQ_ID);
+
+SELECT r.RecordID AS RecordID,
+       CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
+       t.TASK AS Task, pg.PARENT AS ParentTask, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
+       t.DUE_DT AS DueDate, t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
+       NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
+       NULLIF(t.BY_NAME,'''') AS ActionBy, D2.R3_DEPTNAME AS ActionDept,
+       t.COMMENTS AS Comments,
+       r.Address AS Address, r.Description AS Description,
+       t.B1_PER_ID1 AS AccelaID1, t.B1_PER_ID2 AS AccelaID2, t.B1_PER_ID3 AS AccelaID3
+FROM #tk AS t
+JOIN #trecords AS r
+  ON r.SERV_PROV_CODE = t.SERV_PROV_CODE AND r.B1_PER_ID1 = t.B1_PER_ID1
+ AND r.B1_PER_ID2 = t.B1_PER_ID2 AND r.B1_PER_ID3 = t.B1_PER_ID3
+LEFT JOIN #tparents AS pg
+  ON pg.SERV_PROV_CODE = t.SERV_PROV_CODE AND pg.B1_PER_ID1 = t.B1_PER_ID1
+ AND pg.B1_PER_ID2 = t.B1_PER_ID2 AND pg.B1_PER_ID3 = t.B1_PER_ID3 AND pg.RELATION_SEQ_ID = t.RELATION_SEQ_ID
+LEFT JOIN dbo.G3DPTTYP AS D1
+  ON D1.SERV_PROV_CODE = t.SERV_PROV_CODE AND D1.R3_AGENCY_CODE = t.ASGN_AGENCY_CODE
+ AND D1.R3_BUREAU_CODE = t.ASGN_BUREAU_CODE AND D1.R3_DIVISION_CODE = t.ASGN_DIVISION_CODE
+ AND D1.R3_SECTION_CODE = t.ASGN_SECTION_CODE AND D1.R3_GROUP_CODE = t.ASGN_GROUP_CODE
+ AND D1.R3_OFFICE_CODE = t.ASGN_OFFICE_CODE
+LEFT JOIN dbo.G3DPTTYP AS D2
+  ON D2.SERV_PROV_CODE = t.SERV_PROV_CODE AND D2.R3_AGENCY_CODE = t.SD_AGENCY_CODE
+ AND D2.R3_BUREAU_CODE = t.SD_BUREAU_CODE AND D2.R3_DIVISION_CODE = t.SD_DIVISION_CODE
+ AND D2.R3_SECTION_CODE = t.SD_SECTION_CODE AND D2.R3_GROUP_CODE = t.SD_GROUP_CODE
+ AND D2.R3_OFFICE_CODE = t.SD_OFFICE_CODE
+
+ORDER BY r.RecordID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
+
+DROP TABLE #tparents;
+DROP TABLE #trecords;
+DROP TABLE #tkeys;
 DROP TABLE #tk;
 ';
 EXEC (@q) AT ERDBPROD;
-"""
-
+""".replace("/* TASK_CANDIDATES */", TASKS_CANDIDATE_FROM_SQL)
 
 # The permit-issuance queue (roadmap C1, 5.72): permits whose ACTIVE workflow
 # task is Permit Issuance, read live through ERDBPROD like TASKS_SQL, with the
@@ -476,8 +506,8 @@ EXEC (@q) AT ERDBPROD;
 #   - NoReview: 'Y' when no Plan/Zoning Review tasks exist, or every reported
 #     task of those types is Not Required. NoReviewReason distinguishes
 #     'no_tasks' from 'not_required'. Unknown/blank/other review statuses do
-#     not qualify. These permits are included across Permitting record types;
-#     ordinary reviewed records keep the Building/Zoning population.
+#     not qualify. The verified Permitting/Building and Permitting/Zoning
+#     population applies to reviewed and no-review permits alike (6.05).
 #     Active Permit Issuance remains mandatory. Missing review tasks alone
 #     outside that stage do not establish issuance eligibility.
 # Read-only: the temporary #iss, #fee and #hold tables are the only things it
@@ -508,9 +538,9 @@ JOIN dbo.GPROCESS AS B
 CROSS APPLY (SELECT /* REVIEW_BASIS */ AS REVIEW_BASIS) AS nr
 WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND A.B1_PER_GROUP = ''Permitting''
-  AND (A.B1_PER_TYPE IN (''Building'',''Zoning'') OR nr.REVIEW_BASIS IS NOT NULL)
+  AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
   AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-  AND B.SD_CHK_LV1 = ''Y''
+  AND B.SD_CHK_LV1 = ''Y'' AND B.SD_CHK_LV2 = ''N''
   AND B.SD_PRO_DES = ''Permit Issuance''""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
 
 ISSUANCE_SQL = r"""
@@ -520,6 +550,7 @@ SET NOCOUNT ON;
 SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
        B.RELATION_SEQ_ID, B.SD_STP_NUM,
        B.SD_PRO_DES AS TASK, B.SD_APP_DES AS STATUS, B.G6_STAT_DD AS STATUS_DT,
+       B.SD_CHK_LV1 AS IS_ACTIVE, B.SD_CHK_LV2 AS IS_DONE,
        LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.ASGN_MNAME,'''') IS NOT NULL
              THEN B.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(B.ASGN_LNAME,''''))) AS ASGN_NAME,
        B.G6_ASGN_DD AS ASGN_DT,
@@ -555,6 +586,8 @@ GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3;
 SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
        t.TASK AS Task, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
+       A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
+       t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
        NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
        NULLIF(t.BY_NAME,'''') AS ActionBy,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
@@ -1032,14 +1065,7 @@ DB_PROBES = (
     # The live workflow-task list (TASKS_SQL), counted the same way: proves the
     # account can read GPROCESS and B1PERMIT through the link, and gives the
     # row count to compare with Accela (5.69).
-    ("db_tasks_live",
-     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.B1PERMIT AS A JOIN dbo.GPROCESS AS B "
-     "ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1 "
-     "AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3 "
-     "WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
-     "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') "
-     "AND B.SD_CHK_LV1 = ''Y'' AND B.SD_PRO_DES NOT LIKE ''%Inspect%'' "
-     "AND B.SD_PRO_DES NOT LIKE ''%Clos%''') AT ERDBPROD"),
+    ("db_tasks_live", "EXEC ('SELECT COUNT_BIG(*) " + TASKS_CANDIDATE_FROM_SQL + "') AT ERDBPROD"),
     # One shared population: diagnostics count distinct permits, not duplicate
     # active task rows. Fee items are counted once via EXISTS.
     ("db_issuance_live",

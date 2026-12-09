@@ -34,7 +34,8 @@ function reviewTasks(p, track){
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
-      return { id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || "",
+      var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
+      return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
@@ -55,12 +56,13 @@ function reviewTasks(p, track){
     // Roadmap A3: `rev` is the current assignee when the live task list
     // reports one (assignment "known"), else the last person who acted,
     // marked "unknown" so the work panel never treats them as the owner.
+    // The staff-approved approval-actor exception has basis "approval".
     var asg = taskAssignment(p, spec.id, prefix);
     var inactive = taskCategory(status, track)[0] === null;
     out.push({ id: spec.id, v: spec.id, track: track, label: spec.label || def.name,
       rev: inactive ? "" : asg.name, status: status, date: date,
       cat: tr[0], sub: tr[1] || "", comments: clean(p[prefix + "_comments"]),
-      assignment: asg.known ? "known" : "unknown", actionBy: inactive ? "" : asg.actionBy,
+      assignment: asg.basis || (asg.known ? "known" : "unknown"), actionBy: inactive ? "" : asg.actionBy,
       assignedDate: asg.date, dept: asg.dept, others: inactive ? [] : (asg.others || []),
       days: taskAge(status, date, p.intake_date) });
   });
@@ -133,7 +135,7 @@ function trackPresent(p, track){
 // when the live task list says so; otherwise the report's last actor is
 // called exactly that. Nobody at all: "Assigned to: Not reported".
 function assignmentLabel(asg){
-  return asg.known || !asg.name ? "Assigned to" : "Last action by";
+  return asg.basis === "approval" ? "Assigned from approval" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
 }
 
 function renderReviewBlocks(p){
@@ -147,6 +149,7 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
+          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : "Assigned to",
           status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
