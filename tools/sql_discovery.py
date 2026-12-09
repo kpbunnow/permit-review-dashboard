@@ -324,6 +324,34 @@ def site_plan_rows(data):
     return [dict(el.attrib) for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "Details"]
 
 
+def mismatch_kind(copy, live):
+    """What kind of difference two values have, never the values: whether
+    they differ only in letter case or spacing (SQL Server comparisons ignore
+    both, so a check run there cannot see them), and the copy's letter case."""
+    if copy == "":
+        return "copy blank"
+    if live == "":
+        return "live blank"
+    squash = " ".join(copy.split()), " ".join(live.split())
+    if squash[0] == squash[1]:
+        return "spacing only"
+    if copy.lower() == live.lower() or squash[0].lower() == squash[1].lower():
+        style = ("copy upper" if copy.isupper() else "copy lower" if copy.islower()
+                 else "copy title" if squash[0] == squash[0].title() else "copy mixed")
+        live_style = ("live upper" if live.isupper() else "live lower" if live.islower()
+                      else "live title" if squash[1] == squash[1].title() else "live mixed")
+        return "case%s only, %s, %s" % ("" if squash[0].lower() == squash[1].lower() and copy.lower() == live.lower()
+                                         else " and spacing", style, live_style)
+    words = sorted(squash[0].lower().split()), sorted(squash[1].lower().split())
+    if words[0] == words[1]:
+        return "same words, other order"
+    if set(words[0]) < set(words[1]):
+        return "live has extra words"
+    if set(words[1]) < set(words[0]):
+        return "copy has extra words"
+    return "other"
+
+
 def compare_site_plan(copy_rows, live_rows):
     """Counts only: never a value, record number or name."""
     def keyed(rows):
@@ -338,7 +366,7 @@ def compare_site_plan(copy_rows, live_rows):
     both = [k for k in copy if k in live]
     columns = sorted(set().union(*[r.keys() for r in copy_rows + live_rows]) - set(SITE_PLAN_KEY)) \
         if copy_rows or live_rows else []
-    mismatches, added, changed = {}, 0, 0
+    mismatches, added, changed, kinds = {}, 0, 0, {}
     for k in both:
         a, b = copy[k], live[k]
         for c in columns:
@@ -348,10 +376,12 @@ def compare_site_plan(copy_rows, live_rows):
             if c in SITE_PLAN_CONTACTS:
                 if x == "":
                     added += 1
-                else:
-                    changed += 1
-                continue
-            mismatches[c] = mismatches.get(c, 0) + 1
+                    continue
+                changed += 1
+            else:
+                mismatches[c] = mismatches.get(c, 0) + 1
+            kind = mismatch_kind(x, y)
+            kinds.setdefault(c, {})[kind] = kinds.setdefault(c, {}).get(kind, 0) + 1
 
     def order(rows):
         seq = {}
@@ -367,6 +397,7 @@ def compare_site_plan(copy_rows, live_rows):
         "only_in_copy": len(copy) - len(both), "only_in_live": len(live) - len(both),
         "matched_rows": len(both),
         "column_mismatches": mismatches,
+        "mismatch_kinds": kinds,
         "contact_values_added": added, "contact_values_changed": changed,
         "records_with_new_task_order": reordered,
         "ok": not mismatches and not changed and len(copy) == len(both) == len(live) and not copy_dup + live_dup,
