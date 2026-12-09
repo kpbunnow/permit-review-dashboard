@@ -62,6 +62,16 @@ var REPORT_SOURCES = {
       schema: 3, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59a-issued.js; roadmap S1, 6.10 trial): issued permits
+  // that are not closed. Records, not reviews: home null, so they are listed
+  // only by the Issued permits view's own selector.
+  issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+    parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
+    contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task, and it is the Other
   // reviews view's own report (it adds the permits that view lists), so it
@@ -99,9 +109,14 @@ function sourceLoadPlan(roots){
 
 // The reports a section's views read, so its badges and warnings stay its own:
 // a Land Use outage is not Building Code Review's concern, and vice versa.
-function reportsInSection(section){
-  var ids = [];
+// A view marked loadOnOpen (6.10: Issued permits) asks for its report only
+// while it is the open view (rt, default the current one): it adds no live
+// query, and no status badge, to every refresh of its section. Once asked
+// for, a report stays current on refresh (sourcesNeeded keeps it).
+function reportsInSection(section, rt){
+  var ids = [], current = rt || reviewType();
   viewsInSection(section).forEach(function(t){
+    if (t.loadOnOpen && t.id !== current) return;
     var id = t.report || "main";
     if (ids.indexOf(id) < 0) ids.push(id);
   });
@@ -329,8 +344,8 @@ function sourcesNeeded(){
   // Before the first render the page still shows its default view; the
   // view it will open on is the saved one.
   var saved = _lastGoodData ? null : readSavedFilters();
-  var section = sectionOf(saved ? saved.rt : reviewType());
-  var wanted = reportsInSection(section);
+  var view = saved ? saved.rt : reviewType(), section = sectionOf(view);
+  var wanted = reportsInSection(section, view);
   var roots = ids.filter(function(id){ return wanted.indexOf(id) >= 0 || REPORT_SOURCES[id].requested; });
   var plan = sourceLoadPlan(roots);
   return plan.ids.concat(Object.keys(plan.errors));

@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.09"
+VERSION = "6.10"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -210,6 +210,13 @@ TASKS_SQL = report_scripts.TASKS_SQL
 # open tasks, live through ERDBPROD. A database view like the task list.
 ISSUANCE_SQL_TIMEOUT = 60
 ISSUANCE_SQL = report_scripts.ISSUANCE_SQL
+
+# Issued-permit summary (report_scripts.ISSUED_SQL, roadmap S1, 6.10 trial):
+# permits issued in the last 90 days and not yet closed, live through ERDBPROD.
+ISSUED_SQL_TIMEOUT = 60
+ISSUED_SQL = report_scripts.ISSUED_SQL
+# A hard bound, never a silent cut: an answer over it is refused in full.
+ISSUED_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 16 * 1024 * 1024, "max_value_chars": 8192}
 
 # Review history for the Metrics panel (report_scripts.HISTORY_SQL, roadmap
 # D1): fetched only when someone opens Metrics. Up to 180 days of statuses,
@@ -381,6 +388,15 @@ DATABASE_VIEWS = {
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
                  "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"},
+    "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 1,
+               "role": "records", "load": "on demand", "probe": "db_issued_live",
+               "acceptance": "S1 issued-permit summary (trial; source acceptance pending)",
+               "required": ("RecordID", "IssuedDate", "RecordGroup", "RecordType"),
+               "columns": ("Status", "StatusDate", "RecordSubType", "RecordCategory", "Address",
+                           "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"),
+               "grain": "one row per issued permit",
+               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits",
+               "payload": ISSUED_PAYLOAD_BUDGET},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "role": "history", "load": "on demand", "probe": "db_history_live",
                 "acceptance": "SA14 review history (accepted 2026-12-08)",
@@ -1174,6 +1190,18 @@ _SQL_REPORTS = {
                 "use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "issued": {
+        "sql": "ISSUED_SQL", "timeout": "ISSUED_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardIssuedPermits", "name": "DashboardIssuedPermits", "tablix": "Issued",
+        "prefix": "", "omit_null": True,
+        "label": "issued permits", "query_name": "ISSUED_SQL",
+        "where": "live Accela data for the issued-permit summary",
+        "why": ("The issued-permit summary is read only from live Accela data, through the "
+                "reporting database's link to it, which your own account must be allowed to "
+                "use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -1373,6 +1401,7 @@ _DB_PROBE_LABELS = {
     "db_issuance_live": "live Accela data for the issuance queue",
     "db_issuance_fees_new": "the issuance queue's fee status",
     "db_issuance_no_review": "the no-review permits at Permit Issuance",
+    "db_issued_live": "live Accela data for the issued-permit summary",
     "db_history_live": "live Accela data for the review history",
 }
 
@@ -1389,7 +1418,7 @@ def _db_probe_failure(name, code):
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
         if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
-                    "db_issuance_no_review", "db_history_live"):
+                    "db_issuance_no_review", "db_issued_live", "db_history_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1426,6 +1455,7 @@ def _db_probe_success(name, value):
                "db_issuance_live": "%d permits at Permit Issuance",
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
                "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
+               "db_issued_live": "%d permits issued in the last 90 days and not closed",
                "db_history_live": "%d review statuses in the last 180 days"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 

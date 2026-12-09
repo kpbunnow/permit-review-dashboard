@@ -406,6 +406,11 @@ var RECORD_SELECTORS = {
   // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
   noreview: function(records){
     return records.filter(function(p){ return !!(p.has_iss && p.iss_no_review); });
+  },
+  // Issued permits (6.10, trial): every record the issued-permit summary
+  // reported, whether or not it also has reviews or an issuance task.
+  issued: function(records){
+    return records.filter(function(p){ return !!(p.has_isd && p.isd_item); });
   }
 };
 function selectRecords(selectorId, records, now){
@@ -465,7 +470,11 @@ var DETAIL_SECTIONS = [
     applies: function(p){ return !!(p && p.has_iss && p.iss_no_review); },
     html: function(p){
       return '<p class="dr-note">' + esc(issuanceReviewExplanation(p)) + '</p>';
-    } }
+    } },
+  // Issued-permit summary (6.10, trial): the issuance facts the source reported.
+  { id: "issued", title: "Issued",
+    applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
+    html: function(p){ return issuedDetailHtml(p); } }
 ];
 function detailSectionsHtml(p){
   return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){

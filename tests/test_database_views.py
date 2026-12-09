@@ -125,7 +125,8 @@ class RegistryTests(unittest.TestCase):
         probes = [p[0] if isinstance(p, tuple) else p for p in sd.DB_PROBES]
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
             config = fh.read()
-        pages = {"tasks": "58-tasks.js", "issuance": "59-issuance.js", "history": "91-history.js"}
+        pages = {"tasks": "58-tasks.js", "issuance": "59-issuance.js", "issued": "59a-issued.js",
+                 "history": "91-history.js"}
         self.assertEqual(set(pages), set(sd.DATABASE_VIEWS))
         for view_id, spec in sd.DATABASE_VIEWS.items():
             self.assertIn("db_%s_live" % view_id, probes)
@@ -355,7 +356,7 @@ class HistoryQueryTests(unittest.TestCase):
             names = re.search(track + r':\s*\[([^\]]*)\]', config).group(1)
             for name in re.findall(r'"([^"]+)"', names):
                 self.assertEqual(self.SQL.count("''%s''" % name), 2, name)
-        days = int(re.search(r"WINDOW_DAYS:\s*(\d+)", config).group(1))
+        days = int(re.search(r"HISTORY: \{[\s\S]*?WINDOW_DAYS:\s*(\d+)", config).group(1))
         self.assertIn("DATEADD(day, -%d," % days, self.SQL)
 
     def test_the_page_asks_for_a_registered_view_and_waits_longer(self):
@@ -441,6 +442,7 @@ class FoundationContractTests(unittest.TestCase):
                   "historic": sd.REPORT_SCHEMA[sd.HISTORIC_PROXY_PATH],
                   "landuse": sd.REPORT_SCHEMA[sd.LAND_USE_PROXY_PATH],
                   "issuance": sd.DATABASE_VIEWS["issuance"]["schema"],
+                  "issued": sd.DATABASE_VIEWS["issued"]["schema"],
                   "tasks": sd.DATABASE_VIEWS["tasks"]["schema"]}
         self.assertEqual(set(blocks), set(server))
         for name, version in server.items():

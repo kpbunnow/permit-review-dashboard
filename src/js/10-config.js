@@ -49,6 +49,9 @@ var CONFIG = {
   // The live issuance queue (DATABASE_VIEWS "issuance", 5.72; roadmap C1).
   ISSUANCE_PROXY_URL: "/db/issuance.xml",
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
+  // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
+  ISSUED_PROXY_URL: "/db/issued.xml",
+  ISSUED_REPORT_TIMEOUT_MS: 110000,
   // Review history for the Metrics panel (DATABASE_VIEWS "history", 5.75;
   // roadmap D1). Read only when Metrics opens. The server allows the query
   // 90 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -82,6 +85,15 @@ var CONFIG = {
     // Source classes (X-Dashboard-Freshness) whose evidence may support
     // "Ready to issue" (roadmap R1). Unknown or daily-copy data cannot.
     READY_FRESHNESS: ["live"]
+  },
+  // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
+  //   WINDOW_DAYS must equal the query's 90 days (a test checks). The status
+  //   cards split it at RECENT_DAYS and MONTH_DAYS (calendar days since issued).
+  ISSUED: {
+    NAMESPACE: "DashboardIssuedPermits",
+    WINDOW_DAYS: 90,
+    RECENT_DAYS: 7,
+    MONTH_DAYS: 30
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and accepted in staff testing

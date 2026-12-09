@@ -25,12 +25,12 @@ function setup() {
   return D;
 }
 
-test('the product registers no record-kind track; its only extra selector and section are no-review issuance', () => {
+test('the product registers one record-kind track (issued permits, 6.10); its extra selectors and sections are no-review issuance and issued permits', () => {
   const D = load();
-  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'noreview']);
-  assert.equal(Object.values(D.REVIEW_TRACKS).some(t => t.kind === 'record'), false);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['noreview']);
-  assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview']);
+  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'noreview', 'issued']);
+  assert.deepEqual(Object.keys(D.REVIEW_TRACKS).filter(k => D.REVIEW_TRACKS[k].kind === 'record'), ['isd']);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['noreview', 'issued']);
+  assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview', 'issued']);
 });
 
 test('a zero-review record reaches its own view through the shared selection and task code', () => {

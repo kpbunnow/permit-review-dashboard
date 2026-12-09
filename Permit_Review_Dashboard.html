@@ -1629,6 +1629,9 @@ var CONFIG = {
   // The live issuance queue (DATABASE_VIEWS "issuance", 5.72; roadmap C1).
   ISSUANCE_PROXY_URL: "/db/issuance.xml",
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
+  // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
+  ISSUED_PROXY_URL: "/db/issued.xml",
+  ISSUED_REPORT_TIMEOUT_MS: 110000,
   // Review history for the Metrics panel (DATABASE_VIEWS "history", 5.75;
   // roadmap D1). Read only when Metrics opens. The server allows the query
   // 90 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -1662,6 +1665,15 @@ var CONFIG = {
     // Source classes (X-Dashboard-Freshness) whose evidence may support
     // "Ready to issue" (roadmap R1). Unknown or daily-copy data cannot.
     READY_FRESHNESS: ["live"]
+  },
+  // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
+  //   WINDOW_DAYS must equal the query's 90 days (a test checks). The status
+  //   cards split it at RECENT_DAYS and MONTH_DAYS (calendar days since issued).
+  ISSUED: {
+    NAMESPACE: "DashboardIssuedPermits",
+    WINDOW_DAYS: 90,
+    RECENT_DAYS: 7,
+    MONTH_DAYS: 30
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and accepted in staff testing
@@ -2352,6 +2364,22 @@ var REVIEW_TRACKS = {
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
          ageDefault: { warn: null, alert: null } },
+  // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
+  // permit, issued in the last 90 days and not closed. A record track (F6):
+  // nobody is assigned an issued permit, so no queue counts it as anyone's
+  // work; the cards split the window by how recently it was issued.
+  isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
+         namesTasks: false, reviewerLabel: "Issued permit", emptyReviewer: "Issued permit", emptyStatus: "Status not reported",
+         taskList: function(p){ return p.isd_item ? [p.isd_item] : []; },
+         categorize: function(t){ return issuedCategory(t); },
+         taskOpen: function(){ return true; },
+         stageOwner: (function(){
+           var o = {};
+           o[CAT_NEEDS_REV] = o[CAT_ON_APPL] = o[CAT_REV_DONE] = "done";
+           o[CAT_OTHER] = "other";
+           return o;
+         })(),
+         ageDefault: { warn: null, alert: null } },
   // Every other active review task on Building / Zoning permits, from the
   // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review
   // not covered above, grouped by task type and assigned department. No time
@@ -2406,6 +2434,8 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
+//   loadOnOpen  the view's report is fetched only while the view is open
+//              (not with every refresh of its section); 6.10 Issued permits
 //   taskTypeFilter  shows the task-type choice (a task-list track: Site
 //              Plan, Other reviews); staff and type filters then match the
 //              same open task
@@ -2472,6 +2502,29 @@ var REVIEW_TYPES = [
       b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
       b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
+  // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
+  // maintainer 2026-12-09). Never rename the id "issued": saved filters
+  // store it.
+  { id: "issued", label: "Issued permits (trial)", track: "isd", report: "issued", section: "bcr",
+    selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
+    noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    hideCategories: [CAT_IN_LINE, CAT_READY],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "Issued in the last 7 days";
+      n[CAT_ON_APPL] = "Issued 8\u201330 days ago";
+      n[CAT_REV_DONE] = "Issued 31\u201390 days ago";
+      n[CAT_OTHER] = "Issued date unreadable";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "Issued today or in the 7 calendar days before, and not closed.";
+      b[CAT_ON_APPL] = "Issued 8 to 30 calendar days ago, and not closed.";
+      b[CAT_REV_DONE] = "Issued 31 to 90 calendar days ago, and not closed. Older or closed permits are not listed.";
+      b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
       return b;
     })() },
   // Task names and owners checked by staff (roadmap C2/C3); promoted from
@@ -3592,6 +3645,11 @@ var RECORD_SELECTORS = {
   // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
   noreview: function(records){
     return records.filter(function(p){ return !!(p.has_iss && p.iss_no_review); });
+  },
+  // Issued permits (6.10, trial): every record the issued-permit summary
+  // reported, whether or not it also has reviews or an issuance task.
+  issued: function(records){
+    return records.filter(function(p){ return !!(p.has_isd && p.isd_item); });
   }
 };
 function selectRecords(selectorId, records, now){
@@ -3651,7 +3709,11 @@ var DETAIL_SECTIONS = [
     applies: function(p){ return !!(p && p.has_iss && p.iss_no_review); },
     html: function(p){
       return '<p class="dr-note">' + esc(issuanceReviewExplanation(p)) + '</p>';
-    } }
+    } },
+  // Issued-permit summary (6.10, trial): the issuance facts the source reported.
+  { id: "issued", title: "Issued",
+    applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
+    html: function(p){ return issuedDetailHtml(p); } }
 ];
 function detailSectionsHtml(p){
   return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){
@@ -3810,7 +3872,8 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : "Assigned to",
+          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : (def.kind === "record" && def.reviewerLabel) || "Assigned to",
+          emptyReviewer: def.emptyReviewer,
           status: t.status, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
@@ -4940,6 +5003,16 @@ var REPORT_SOURCES = {
       schema: 3, nullable: ["FeeNew", "Holds", "OtherOpenCount", "Balance", "NoReview", "NoReviewReason", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: ["main"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59a-issued.js; roadmap S1, 6.10 trial): issued permits
+  // that are not closed. Records, not reviews: home null, so they are listed
+  // only by the Issued permits view's own selector.
+  issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+    parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
+    contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task, and it is the Other
   // reviews view's own report (it adds the permits that view lists), so it
@@ -4977,9 +5050,14 @@ function sourceLoadPlan(roots){
 
 // The reports a section's views read, so its badges and warnings stay its own:
 // a Land Use outage is not Building Code Review's concern, and vice versa.
-function reportsInSection(section){
-  var ids = [];
+// A view marked loadOnOpen (6.10: Issued permits) asks for its report only
+// while it is the open view (rt, default the current one): it adds no live
+// query, and no status badge, to every refresh of its section. Once asked
+// for, a report stays current on refresh (sourcesNeeded keeps it).
+function reportsInSection(section, rt){
+  var ids = [], current = rt || reviewType();
   viewsInSection(section).forEach(function(t){
+    if (t.loadOnOpen && t.id !== current) return;
     var id = t.report || "main";
     if (ids.indexOf(id) < 0) ids.push(id);
   });
@@ -5207,8 +5285,8 @@ function sourcesNeeded(){
   // Before the first render the page still shows its default view; the
   // view it will open on is the saved one.
   var saved = _lastGoodData ? null : readSavedFilters();
-  var section = sectionOf(saved ? saved.rt : reviewType());
-  var wanted = reportsInSection(section);
+  var view = saved ? saved.rt : reviewType(), section = sectionOf(view);
+  var wanted = reportsInSection(section, view);
   var roots = ids.filter(function(id){ return wanted.indexOf(id) >= 0 || REPORT_SOURCES[id].requested; });
   var plan = sourceLoadPlan(roots);
   return plan.ids.concat(Object.keys(plan.errors));
@@ -6024,6 +6102,120 @@ function issuanceCategory(t, ctx, p){
   if (!reasons.length) return [CAT_READY, SUB_ISS_READY];
   if (reasons.every(function(r){ return r.kind === "applicant"; })) return [CAT_ON_APPL, SUB_ISS_BALANCE];
   return [CAT_NEEDS_REV, SUB_ISS_VERIFY];
+}
+// ============================================================================
+// ISSUED PERMITS — the issued-permit summary (database-only source, 6.10;
+// roadmap S1, trial)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
+// row per Permitting/Building or Permitting/Zoning permit issued in the last
+// 90 days and not yet closed, read live from Accela. Facts verified with the
+// DBA/source owner (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md): the issued date is
+// BPERMIT_DETAIL.FIRST_ISSUED_DATE (US Central); a closed date means finaled,
+// expired or withdrawn. These are records, not reviews: the view lists them
+// through a record track (F6) and never invents a review task for them.
+
+function parseIssuedXml(text, sourceLabel){
+  try { return parseIssuedXmlContent(text, sourceLabel || "The issued-permit summary"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseIssuedXmlContent(text, where){
+  var doc = readXmlDocument(text, where);
+  var root = doc.documentElement;
+  if (!issuedRootMatches(root)) {
+    throw new Error(where + " is not the dashboard's issued-permit summary.");
+  }
+  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.NAMESPACE, "Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = {}, attrs = details[i].attributes;
+    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    if (!row.RecordID || !row.IssuedDate || !row.RecordGroup || !row.RecordType) {
+      throw new Error(where + " has an unexpected layout: a row has no RecordID, IssuedDate or record type.");
+    }
+    // The record population is the source's own type metadata, never a
+    // guess from the public number. Anything outside it is not listed.
+    if (collapse(row.RecordGroup) !== "permitting" || ["building", "zoning"].indexOf(collapse(row.RecordType)) < 0) {
+      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
+      continue;
+    }
+    rows.push(row);
+  }
+  rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+
+function issuedRootMatches(root){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === CONFIG.ISSUED.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUED.NAMESPACE);
+}
+
+// "Building / Residential / New" from the reported type hierarchy, without
+// the group every listed permit shares.
+function issuedTypeText(row){
+  return [row.RecordType, row.RecordSubType, row.RecordCategory].map(clean)
+    .filter(function(v){ return v && v.toUpperCase() !== "NA"; }).join(" / ");
+}
+
+// One permit's single item on the record track. The issued date is the
+// item's date, so ages count from it; the status is the record's current
+// status (often "Issued"). No person: nobody is assigned an issued permit.
+function issuedItemFromRow(row){
+  var raw = clean(row.IssuedDate), balance = issuanceNumber(row.Balance);
+  return {
+    id: "isd", key: "isd", task: "Issued permit", parent: "", label: "Issued permit",
+    status: clean(row.Status), date: parseDate(raw), rawDate: raw,
+    statusDate: parseDate(clean(row.StatusDate)), type: issuedTypeText(row), balance: balance,
+    active: true, activityKnown: true, complete: false, completionKnown: true,
+    reviewer: "", dept: "",
+    // A balance left on an issued permit is worth seeing on the card.
+    comments: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
+  };
+}
+
+// Adds the issued permits to the record map. One row per permit (the
+// source's key); a repeated row keeps the first.
+function mergeIssuedRows(permits, rows){
+  var skipped = rows.scopeSkipped || 0;
+  rows.forEach(function(row){
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid);
+    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    if (p.isd_item) return;
+    p.isd_item = issuedItemFromRow(row);
+    p.has_isd = true;
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issued");
+    if (p.isd_item.date) recordFact(p, {kind: "issued", value: true, at: p.isd_item.date, source: "issued"});
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
+// The status cards split the 90 days by how recently the permit was issued
+// (calendar days, today = 0). An unreadable date is "Other", never guessed.
+function issuedCategory(t){
+  if (!t.date) return [CAT_OTHER, null];
+  var days = calendarDaysBetween(t.date, STATE.today);
+  if (days <= CONFIG.ISSUED.RECENT_DAYS) return [CAT_NEEDS_REV, null];
+  if (days <= CONFIG.ISSUED.MONTH_DAYS) return [CAT_ON_APPL, null];
+  return [CAT_REV_DONE, null];
+}
+
+// Full details: what the source reported about the issuance.
+function issuedDetailHtml(p){
+  var t = p.isd_item;
+  return '<dl class="dr-kv">' +
+    '<dt>Issued</dt><dd>' + (t.date ? esc(fmtDate(t.date)) : '<span class="dr-muted">Not reported</span>') + '</dd>' +
+    '<dt>Current status</dt><dd>' + (t.status ? esc(t.status) : '<span class="dr-muted">Not reported</span>') +
+      (t.statusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.statusDate)) + '</span>' : '') + '</dd>' +
+    '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : '<span class="dr-muted">Not reported</span>') + '</dd>' +
+    '<dt>Balance</dt><dd>' + (t.balance === null ? '<span class="dr-muted">Not reported</span>' :
+      esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
+    '</dl><p class="dr-muted">Issued in the last ' + CONFIG.ISSUED.WINDOW_DAYS + ' days and not closed, from live Accela data (trial). Confirm in Accela before acting.</p>';
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change

@@ -88,6 +88,8 @@ async function scenario(name, run) {
       await page.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:tasksXml}));
       // The issuance queue (5.72) is unavailable unless a scenario provides it.
       await page.route("**/db/issuance.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
+      // The issued-permit summary (6.10) too, unless a scenario provides it.
+      await page.route("**/db/issued.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       // Review history (5.75) too; it is only asked for when Metrics opens.
       await page.route("**/db/history.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       try {
@@ -187,6 +189,38 @@ async function scenario(name, run) {
       await p.locator('#saveFiltersBtn').click();
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('input[name=rt][value=noreview]').isChecked(),true);
+      await count(p,1);
+    });
+
+    await scenario("Issued permits (S1 trial): lists issued permits as records, cards by recency, Full details, saved view reopens", async p=>{
+      const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T09:00:00';};
+      const row=(id,days,extra)=>'<Details RecordID="'+id+'" IssuedDate="'+ago(days)+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" Address="'+id.slice(-2)+' EXAMPLE ST" '+(extra||'')+' />';
+      const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        row('ISD-2026-0001',1)+row('ISD-2026-0002',20,'Balance="40.00"')+row('ISD-2026-0003',60)+
+        row('ISD-2026-0004',3,'RecordType="Fire"').replace('RecordType="Building" ','')+'</Details_Collection></Issued></Report>';
+      let hits=0;
+      await p.route('**/db/issued.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // Not asked for (and no badge) until its view opens.
+      assert.equal(hits,0);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),0);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,3);
+      assert.equal(hits,1);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),1);
+      const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
+      assert.deepEqual(ids,['ISD-2026-0001','ISD-2026-0002','ISD-2026-0003']);
+      assert.match(await p.locator('#cardsArea').innerText(),/Issued in the last 7 days/);
+      assert.match(await p.locator('.rec[data-record-id="ISD-2026-0002"]').innerText(),/Balance due \$40\.00/);
+      assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0001"]').innerText(),/Not Yet Assigned/);
+      // Issued permits are not review work: they are absent from the review views.
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      assert.equal(await p.locator('.rec[data-record-id="ISD-2026-0001"]:not(.hidden)').count(),0);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,3);
+      await (await openDetails(p.locator('.rec[data-record-id="ISD-2026-0001"]'))).click();
+      assert.match(await p.locator('#drawer').innerText(),/Building \/ Residential/);
+      await p.locator('#drawerClose').click();
+      await p.locator('.f-cat[value="Needs Review"]').locator('..').click();await count(p,1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=issued]').isChecked(),true);
       await count(p,1);
     });
 
@@ -1322,7 +1356,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Other reviews"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Other reviews"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);

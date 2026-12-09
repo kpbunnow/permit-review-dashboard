@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic issued-permit summary (DATABASE_VIEWS "issued", 6.10). Fake values only. -->
+<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>
+<Details RecordID="BLD-2099-00101" IssuedDate="2026-12-07T10:15:00" Status="Issued" StatusDate="2026-12-07T10:15:00" RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" RecordCategory="Alteration" Address="100 EXAMPLE ST" Description="Synthetic deck" Balance="0.00" AccelaID1="99XX1" AccelaID2="00000" AccelaID3="00101" />
+<Details RecordID="BLD-2099-00102" IssuedDate="2026-11-20T09:00:00" Status="Issued" RecordGroup="Permitting" RecordType="Building" RecordSubType="Commercial" RecordCategory="NA" Address="200 EXAMPLE AVE" Balance="125.50" />
+<Details RecordID="ZON-2099-00103" IssuedDate="2026-09-15T00:00:00" Status="Inspections" RecordGroup="Permitting" RecordType="Zoning" Address="300 EXAMPLE RD" />
+<Details RecordID="FIRE-2099-00104" IssuedDate="2026-12-01T00:00:00" Status="Issued" RecordGroup="Permitting" RecordType="Fire" />
+<Details RecordID="BLD-2099-00105" IssuedDate="not a date" Status="Issued" RecordGroup="Permitting" RecordType="Building" Balance="-10.00" />
+</Details_Collection></Issued></Report>
