@@ -29,6 +29,7 @@ const EXPORTS = [
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
   "safeDecode", "parseReportXml", "cleanServerVersion", "EMAIL_TEMPLATES", "buildComposeUrl", "renderOneRecord", "renderContactPanel", "metricsHtml",
   "recordFilterState", "recordAgeState", "normalizeSavedFilters", "sameFilters", "STATE", "CONFIG", "asciiFold", "readyAwareFilter", "landUseStatusMeaning", "workUntrackedIds", "emptyStateText", "checkMissingFlags", "WORK_ACTIONS"
+  , "SCOPED_SOURCES", "SCOPED_CACHE", "scopedParamValue", "scopedQuery", "scopeKey", "scopedUrl", "parseScopedAnswer", "scopedFetch", "scopedImport", "scopedView", "scopedCoverageHtml", "scopedSectionHtml", "detailSectionsHtml", "DETAIL_SECTIONS"
 ];
 
 function extractScript(html) {

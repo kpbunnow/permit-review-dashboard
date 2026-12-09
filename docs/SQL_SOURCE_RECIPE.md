@@ -163,6 +163,75 @@ What its output does and does not tell you:
 - **Answer checks:** every answer is checked for its own root, namespace,
   row key and payload budget before it is cached.
 
+## On the page: scoped requests (roadmap Q4/Q5)
+
+`src/js/92-scoped-sources.js` is the page's side of a parameterized view.
+
+- **Registration:** a source is registered in `SCOPED_SOURCES` with its url,
+  namespace, report name, schema, the server's parameters (mirrored), its
+  cursor parameter and a byte limit.
+- **Canonical request:** the page builds the same canonical request the
+  server does: declared order, defaults included, the same normalizing and
+  encoding. It refuses any answer whose `DashboardScope` is not exactly that
+  request.
+- **Cache:** each distinct request has its own cache entry. Identical
+  requests share one fetch. The page cache is bounded to 40 answers, 8 MB in
+  total, with a 5-minute lifetime (`SCOPED_CACHE`).
+- **Errors and late answers:** an error or a late answer stays in its own
+  request's slot. A failed record B request never shows record A's rows.
+- **Downloaded answers:** a downloaded answer can fill only the request
+  named in its own `DashboardScope`. One without a scope is refused, and a
+  file name proves nothing.
+- **Detail sections:** a `DETAIL_SECTIONS` entry with `source` and
+  `params(p)` loads lazily when Full details opens, inline or in the window.
+  - It draws `html(p, view)` with every row loaded so far.
+  - The page adds honest coverage: "All N rows", or "Showing the first N;
+    more exist (total not known)" with **Show more**.
+  - It also adds the fetch time and live/copy class, and an error with
+    **Try again**.
+  - Its rows never merge into the list, its counts or its membership. Build
+    typed subjects on a holder object, not on the record (see the profile's
+    `eventSubjects`).
+- **List sources:** a list source with parameters (`role: "records"`) uses
+  one explicit, declared scope (its URL) and refuses an answer of any other
+  scope. It says what it covers in `contract.scope` and `bounds`.
+  - Search, filters and counts cover exactly that loaded list.
+  - A paged or partial list must not be presented as the whole workload.
+
+## Proof and handoff (roadmap Q6)
+
+- **Software proof:** the synthetic views `sqlsyn_issued` and
+  `sqlsyn_events` go through the whole path:
+  - the HTTP request and its parameter checks;
+  - the bound payload and the scoped server cache;
+  - the scoped XML answer;
+  - the page adapter, two views sharing one source, and the lazy, paged
+    per-permit details.
+
+  This runs in `tools/browser_smoke.cjs` ("Q6: SQL foundation end to end")
+  against the real handler, started by `tools/sql_foundation_demo.py`. The
+  Windows CI job binds parameters in real Windows PowerShell 5.1. A filled-in
+  intake example is `docs/SQL_SOURCE_INTAKE_EXAMPLE.md`.
+- **Budgets declared for the synthetic views:**
+  - Server: 500 rows, 256 KB and 400 characters per value, per answer.
+    Scoped server caches are bounded to 64 requests and 64 MB.
+  - Page: 40 answers and 8 MB.
+  - A real source sets its own budgets from measured volumes. Do not copy the
+    review-history cap.
+- **Still to check on a city PC before any real source is enabled:**
+  1. The source intake is completed with the source owner. Meanings, keys,
+     grain, freshness and access are verified.
+  2. `tools/sql_discovery.py` runs locally: dictionary, then
+     `validate --live` for counts, bytes and timing.
+  3. A parameterized query runs through `EXEC (...) AT ERDBPROD` with the
+     intended account, and gives the same rows as Accela for a sample of
+     permits.
+  4. The query plan and timing are reviewed with the DBA. Budgets are set
+     from real volumes.
+  5. Staff acceptance of the view's meaning is recorded with
+     `ACCEPTANCE_RECORD_TEMPLATE.md`. Only then is a view registered in the
+     product.
+
 ## Never
 
 - **Query text:** never read a query, server, database, table, column or sort

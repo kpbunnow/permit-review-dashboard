@@ -189,6 +189,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |
 | Historic view and its report | `55-historic.js` — `parseHistoricXml`, `mergeHistoricRow`, `histTrack`, `histGroupsFor` |
+| Scoped database requests (one permit's details, one date range), lazy Full details sections fed by them | `92-scoped-sources.js` — `SCOPED_SOURCES`, `scopedQuery`, `scopedFetch`, `scopedImport`, `hydrateScopedSections`; recipe `docs/SQL_SOURCE_RECIPE.md` |
 | Review history in Metrics | `91-history.js` — `parseHistoryXml`, `historyMetrics` (pure), `historyHtml` (pure), `historyEnsure`; `HISTORY_SQL`, `CONFIG.HISTORY` |
 | Issuance and No-review issuance views and their live queue (`NoReview` flag, `noreview` selector in `32-records.js`) | `59-issuance.js` — `parseIssuanceXml`, `mergeIssuanceRows`, `issuanceReasons`, `issuanceCategory`; `ISSUANCE_SQL` |
 | Live workflow-task list (current assignment) | `58-tasks.js` — `parseTasksXml`, `mergeTaskRows`, `taskAssignment`; `TASKS_SQL` |

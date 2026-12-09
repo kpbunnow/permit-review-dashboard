@@ -16,6 +16,22 @@ const landUseXml = fs.readFileSync(path.join(root, "tests/fixtures/land_use_repo
 // Foundation F6 (5.86): a TEST-ONLY record-oriented profile, injected into a
 // copy of the page by one scenario; never part of the shipped file.
 const lifecycleProfile = fs.readFileSync(path.join(root, "tests/fixtures/lifecycle_profile.js"), "utf8");
+// Roadmap Q6 (6.01): the real Python server with synthetic database views
+// (tools/sql_foundation_demo.py), started by one scenario.
+const { spawn } = require("node:child_process");
+async function startSqlFoundationDemo() {
+  const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+  const child = spawn(python, [path.join(root, "tools/sql_foundation_demo.py"), "--port", "0"], {stdio: ["pipe", "pipe", "pipe"]});
+  let log = "";
+  child.stderr.on("data", d => { log += d; });
+  const port = await new Promise((resolve, reject) => {
+    let out = "";
+    const timer = setTimeout(() => reject(new Error("demo server did not start\n" + log)), 20000);
+    child.stdout.on("data", d => { out += d; const m = /READY (\d+)/.exec(out); if (m) { clearTimeout(timer); resolve(+m[1]); } });
+    child.on("exit", code => { clearTimeout(timer); reject(new Error("demo server exited " + code + "\n" + log)); });
+  });
+  return {origin: "http://127.0.0.1:" + port, log: () => log, stop: () => { child.stdin.end(); child.kill(); }};
+}
 // Synthetic live task list (/db/tasks.xml, 5.70): the main fixture's
 // reviewers are also the current assignees, so the work and filter
 // scenarios see the same people as before assignment came from Accela.
@@ -334,6 +350,60 @@ async function scenario(name, run) {
       await p.locator('#saveFiltersBtn').click();
       await p.reload();await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-9101');
+    });
+
+    await scenario("Q6: SQL foundation end to end: real server, typed scoped requests, shared views and lazy paged details", async p=>{
+      const demo=await startSqlFoundationDemo();
+      try {
+        const seen=[];
+        p.on('request',r=>{ if (r.url().indexOf('/db/sqlsyn_')>=0) seen.push(r.url().slice(demo.origin.length)); });
+        await p.goto(demo.origin+'/');await count(p,4);
+        assert.equal(seen.length,0,'no scoped or test source loads before its section opens');
+        // Records source: one explicit scope, two views with independent membership, no review tasks.
+        await p.locator('input[name=section][value=sqf]').locator('..').click();
+        await count(p,4);
+        assert.deepEqual(seen,['/db/sqlsyn_issued.xml?since=2026-11-01']);
+        const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
+        assert.deepEqual(ids,['BLD-2099-00001','BLD-2099-00002','BLD-2099-00004','ZON-2099-00003']);
+        await p.locator('input[name=rt][value=sqib]').locator('..').click();
+        await count(p,2);
+        await p.locator('input[name=rt][value=sqi]').locator('..').click();
+        await count(p,4);
+        // Lazy details for one permit: first page, then two more through server-issued cursors.
+        const rec=p.locator('.rec[data-record-id="BLD-2099-00001"]');
+        await rec.locator('.details-btn').click();
+        const panel=rec.locator('.rec-details [data-scoped-section="sqlevents"]');
+        await panel.locator('text=more exist').waitFor();
+        assert.equal(await panel.locator('li[data-event]').count(),3);
+        assert.match(seen[seen.length-1],/^\/db\/sqlsyn_events\.xml\?limit=3&record=BLD-2099-00001$/);
+        await panel.locator('[data-scoped-more]').click();
+        await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id="BLD-2099-00001"] li[data-event]').length===6);
+        await panel.locator('[data-scoped-more]').click();
+        await panel.locator('text=All 7 rows for this permit').waitFor();
+        const events=await panel.locator('li[data-event]').evaluateAll(els=>els.map(e=>e.getAttribute('data-event')));
+        assert.deepEqual(events,[1,2,3,4,5,6,7].map(n=>'BLD-2099-00001/00'+n));
+        assert.ok(seen.some(u=>/after=[A-Za-z0-9_-]+$/.test(u)),'paged with a server-issued position');
+        // A failing permit shows its own error and retry, never another permit's events.
+        const bad=p.locator('.rec[data-record-id="ZON-2099-00003"]');
+        await bad.locator('.details-btn').click();
+        const badPanel=bad.locator('[data-scoped-section="sqlevents"]');
+        await badPanel.locator('text=could not be loaded').waitFor();
+        assert.equal(await badPanel.locator('li[data-event]').count(),0);
+        assert.equal(await badPanel.locator('[data-scoped-retry]').count(),1);
+        // The details window shows the same cached events without asking again.
+        const before=seen.length;
+        await rec.locator('.drawer-btn').click();
+        await p.locator('#drawer [data-scoped-section="sqlevents"] >> text=All 7 rows for this permit').waitFor();
+        assert.equal(seen.length,before,'served from the scoped cache');
+        await p.keyboard.press('Escape');
+        // The detail source never touched the list or its counts; review work is unchanged.
+        await count(p,4);
+        await p.locator('input[name=section][value=bcr]').locator('..').click();await count(p,4);
+        // Refused requests name the parameter, never the value, and run nothing.
+        const refused=await p.evaluate(async()=>{const r=await fetch('/db/sqlsyn_events.xml?record=SECRET-1&sort=Seq');return [r.status,await r.text()];});
+        assert.equal(refused[0],400);assert.doesNotMatch(refused[1],/SECRET/);
+        assert.doesNotMatch(demo.log(),/BLD-2099-00001|SECRET/,'values stay out of the server log');
+      } finally { demo.stop(); }
     });
 
     await scenario("F6: views sharing a track keep distinct selector membership and counts", async p=>{
