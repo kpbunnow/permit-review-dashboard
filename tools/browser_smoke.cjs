@@ -112,6 +112,24 @@ async function scenario(name, run) {
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(hits.landuse,2);
     });
 
+    await scenario("support details update after a lazy source commits and identify SQL and partial loads", async p => {
+      let release; const gate=new Promise(r=>{release=r;});
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('<Report ', '<Report DashboardSource="database" ')}));
+      await p.route('**/landuse.xml',async r=>{await gate; await r.fulfill({contentType:'application/xml',body:landUseXml.replace('<Report ', '<Report DashboardSource="database" ')});});
+      await p.goto(origin); await count(p,4); await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#supportDetails summary').click();
+      assert.match(await p.locator('#supportSummary').innerText(), /State: partial/);
+      assert.match(await p.locator('#supportSummary').innerText(), /Source: database/);
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await p.waitForFunction(()=>/Site Plan: loading/.test(document.getElementById('supportSummary').textContent));
+      assert.match(await p.locator('#supportSummary').innerText(), /State: loading/);
+      release(); await count(p,4);
+      await p.waitForFunction(()=>/Site Plan: ready/.test(document.getElementById('supportSummary').textContent));
+      const text=await p.locator('#supportSummary').innerText();
+      assert.doesNotMatch(text,/Site Plan: loading/); assert.match(text,/Site Plan: ready.*source database/);
+      assert.doesNotMatch(text,/TEST-|Reviewer|http:|\.xml/);
+    });
+
     await scenario("opening My work fetches the reports its combined counts need", async p=>{
       let landuse=0;
       await p.route('**/landuse.xml',r=>{landuse++;r.fulfill({contentType:'application/xml',body:landUseXml});});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.08
+
+- Support details refresh after each committed lazy-source load. They distinguish database, report-server, downloaded and unestablished provenance, and report partial availability when a requested source fails. Unopened sections remain unrequested rather than failed.
+
 ## 6.07
 
 - Approved tasks with no reported assignee use their approval actor, as requested by staff. Cards, Full details, filters and personal work use the same owner and show “from approval”. A reported assignee wins; reopened/unapproved tasks and missing actors remain unchanged. Readiness and lifecycle flags are independent.

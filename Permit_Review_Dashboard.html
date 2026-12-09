@@ -12507,13 +12507,36 @@ function clearSavedView(){
 
 // Support output intentionally contains no permit IDs, filenames, addresses,
 // reviewer/contact names, report text, URLs or authentication information.
+function supportSourceName(meta){
+  if (meta.source === "file") return "downloaded file";
+  if (meta.via === "database") return "database";
+  if (meta.via === "ssrs") return "report server";
+  return "not established";
+}
+// A committed source's provenance describes the answer, never a guessed
+// backend based on its transport or a request that has not returned yet.
+function supportSourceSummary(reports){
+  var kinds = [];
+  Object.keys(reports || {}).forEach(function(id){
+    var r = reports[id];
+    if (r.at && kinds.indexOf(supportSourceName(r)) < 0) kinds.push(supportSourceName(r));
+  });
+  return kinds.length > 1 ? "mixed sources (" + kinds.join(", ") + ")" : (kinds[0] || "none");
+}
+function supportLoadState(reports, loading, error, hasData){
+  var requested = Object.keys(reports || {}).map(function(id){ return reports[id]; })
+    .filter(function(r){ return r.requested !== false || r.at || r.loading; });
+  if (loading || requested.some(function(r){ return r.loading; })) return "loading";
+  if (error || requested.some(function(r){ return !r.ok; })) return hasData ? "partial" : "unavailable";
+  return requested.length ? "ready" : "not loaded";
+}
 function updateSupportSummary(){
   var stage = _lastLoadError && _lastLoadError.stage;
   var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
   var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
     "Last successful load: " + (_lastGoodAt ? _lastGoodAt.toISOString() : "none"),
-    "Source: " + (_lastGoodSource === "file" ? "downloaded file" : _lastGoodSource === "server" ? "report server" : _lastGoodSource === "mixed" ? "mixed sources" : "none"),
-    "State: " + (_loadInFlight ? "loading" : _lastLoadError ? "failed at " + safeStage : "ready"),
+    "Source: " + supportSourceSummary(STATE.reports),
+    "State: " + supportLoadState(STATE.reports, _loadInFlight, _lastLoadError, !!_lastGoodData) + (_lastLoadError ? " (failed at " + safeStage + ")" : ""),
     "Report rows: " + (_lastGoodData ? _lastGoodData.total : 0),
     "Unique permits: " + (_lastGoodData ? _lastGoodData.permits.size : 0),
     "Skipped rows: " + (_lastGoodData ? _lastGoodData.skipped : 0)];
@@ -12524,7 +12547,7 @@ function updateSupportSummary(){
       return;
     }
     lines.push(REPORT_SOURCES[id].label + ": " + (state.loading ? "loading" : state.ok ? "ready" : state.stale ? "stale" : "unavailable") +
-      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + (state.source === "file" ? "downloaded file" : state.via === "database" ? "database" : "report server") +
+      (state.at ? ", loaded " + state.at.toISOString() : "") + ", source " + supportSourceName(state) +
       (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));
   });
   lines = lines.concat(perfSummaryLines());
@@ -12660,6 +12683,9 @@ function presentLoadedData(data, source, filename){
   if (focusInRecovery) document.getElementById("q").focus();
 
   updateDataHealth(data);
+  // Lazy sources commit after the main refresh has ended. Refresh support
+  // only after STATE.reports and the last-good model/timestamp agree.
+  updateSupportSummary();
 }
 
 // How many permits fall outside the active views, and why. Three different
