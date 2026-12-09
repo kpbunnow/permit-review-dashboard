@@ -80,3 +80,41 @@ The maintainer accepted the recommended scope:
    excluded from the 244,135 "active" tasks, and by which rule?
 
 Item 6 (build and source acceptance) waits on answers to 1–5.
+
+## Answers (item 5b, 2026-12-09, relayed by the maintainer)
+
+1. `FIRST_ISSUED_DATE` **is the issued date.** It should always be filled for
+   an issued permit; a blank is a data error (report it, never guess a date).
+   Reissue behaviour is unknown and treated as a fringe case. Stored in US
+   Central time (Madison), matching the dashboard's business-day logic.
+2. `B1_CLOSED_DATE` is the close-out date for finaled, expired or withdrawn
+   records alike; any of those closes the permit. Open = no closed date.
+3. Live `ERDBPROD` versus the reporting copy: **open**, see below.
+4. Staff accounts are believed able to read `BPERMIT_DETAIL` rows. Unverified:
+   item 6's `validate --live` and a second intended account will prove it.
+5. A filtered query on `FIRST_ISSUED_DATE` is acceptable in cost. Index:
+   Unknown; item 6 measures the real query time.
+6. X1: **open**, options under review with the maintainer.
+7. Assignments: keep all 244,135 active tasks. Old, still-open workflows are
+   real records needing clean-up in Accela, and the list is the way to find
+   them. Not a query change; the load time/size remains a performance item.
+
+### Open: source (question 3)
+
+The dashboard connects to `sqlelam` / `AccelaReporting` with Windows sign-in.
+Some queries read that database's own tables (the reporting copy: Active
+workflow, Land Use); others run `EXEC ... AT ERDBPROD` (live Accela:
+Assignments, Issuance, Historic, History). Deciding facts:
+`BPERMIT_DETAIL` present in the reporting copy (`search BPERMIT_DETAIL --live`
+without `--linked`), the copy's refresh schedule, and the DBA's preference on
+production load. Default if those are not established: `ERDBPROD`, as the
+other live sources, so a permit issued today appears today.
+
+### Open: X1 (question 6)
+
+Options: (A) a trusted certificate on `sqlelam` plus `Encrypt=True` in the
+dashboard's connection (recommended); (B) the server forces encryption, no
+dashboard change; (C) `TrustServerCertificate=True` (encrypted but
+unverified; not allowed by the roadmap); (D) record a dated acceptance of the
+current unencrypted internal-network connection. The `sqlelam` to `ERDBPROD`
+hop is configured separately on the linked server.
