@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.16
+
+- **Historic district tags sit on the line**, right after the address and before the description (staff request). The same place holds the other small tags (Sign, LM ready to advance).
+- **Site Plan live data checked:** on the city PC the live query names the same staff as the daily copy on every task (62 action-by and 106 assigned names over 479 tasks, none missing). The apparent name differences came from the developer compare tool: the daily copy writes a lone space where a task has nobody, which SQL Server and the page both treat as empty. `compare-site-plan` now counts spacing-only and contact-capitals-only differences separately (`spacing_only`, `contact_values_case_only`) instead of failing on them.
+
 ## 6.15
 
 - **One line per record**, in every view (the layout staff approved from the mockup): record, address, description, staff, Contact, Full details, status, date, days. Every row uses the same columns, with a small header above the list, so staff, statuses, dates and day counts line up down the page. The description takes the space left and wraps to a second line (cut off after two; the full text is in Full details).

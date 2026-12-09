@@ -1387,13 +1387,17 @@
   .rec .pid-wrap { grid-area:1 / 1; min-width:0; }
   .rec .pid { font-size:inherit; font-weight:600; }
   .rec .addr { grid-area:1 / 2; font-size:inherit; font-weight:600; justify-self:start; }
-  .rec-dcell { grid-area:1 / 3; min-width:0; }
+  .rec-dcell { grid-area:1 / 3; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; }
+  .rec-dcell > .rec-desc { flex:1 1 5em; min-width:0; }
   .rec .rec-desc {
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
     color:var(--body); font-size:inherit; min-width:0;
   }
   .rec .rec-desc:empty { display:none; }
-  .rec-tags { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:3px; }
+  .rec-tags { display:flex; flex-wrap:wrap; gap:4px 6px; }
+  /* Hidden district tags leave no gap before the description. */
+  .rec-tags:not(:has(> :not(.hist-grp))) { display:none; }
+  #list[data-groups="1"] .rec-tags:has(> .hist-grp) { display:flex; }
   .track.on-line .trk-who { grid-area:1 / 4; }
   .rec .cbubble { grid-area:1 / 5; justify-self:start; }
   .rec .details-btn { grid-area:1 / 6; justify-self:start; }
@@ -9236,8 +9240,10 @@ function renderOneRecord(p){
           renderPermitIdLink(p) +
           '<button class="addr copyable" type="button" title="Click to copy address"' +
             ' data-copy="' + esc(p.address || "") + '">' + addrHtml + '</button>' +
-          '<div class="rec-dcell"><span class="rec-desc">' + descHtml + '</span>' +
-            (tags ? '<span class="rec-tags">' + tags + '</span>' : '') + '</div>' +
+          // Tags (district, Sign, LM ready) come right after the address and
+          // before the description (6.16, staff request), on the same line.
+          '<div class="rec-dcell">' + (tags ? '<span class="rec-tags">' + tags + '</span>' : '') +
+            '<span class="rec-desc">' + descHtml + '</span></div>' +
         '</div>' +
         '<div class="rec-right">' +
           issHtml + renderContactBubble(p, contacts, designers) +
