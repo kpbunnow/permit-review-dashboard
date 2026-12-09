@@ -14,7 +14,7 @@ var CONFIG = {
   // wait allows 5 s more. Keep 30 seconds over the budget so a slow city PC
   // still sees the server's own answer (with its hint) rather than the
   // browser giving up first. Python tests check the margin.
-  LAND_USE_REPORT_TIMEOUT_MS: 330000,
+  LAND_USE_REPORT_TIMEOUT_MS: 420000,
   // The active workflow on "auto" (serve_dashboard.py ACTIVE_WORKFLOW_SOURCE)
   // tries the database (up to 90 s) and then the report server (150 s): a
   // 240-second budget, plus the same 30-second margin. Python tests check it.

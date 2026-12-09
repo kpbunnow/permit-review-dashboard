@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.13"
+VERSION = "6.14"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -161,14 +161,20 @@ LAND_USE_URL = (
 #   "database" - the database only.
 # A computer chooses with land_use_source in settings.ini (launch_app.py) or
 # PERMIT_DASH_LAND_USE_SOURCE, like the other two (SOURCE_SETTINGS).
+# Since 6.14 "the database" means live Accela data first (LAND_USE_LIVE_SQL,
+# through ERDBPROD), then the daily copy (LAND_USE_SQL, the PL_* reporting
+# views) if the live query fails or its answer is unusable: an account that
+# cannot use the link still gets yesterday's data, labelled as not live.
 LAND_USE_SOURCE = "auto"
 LAND_USE_SQL_SERVER = "sqlelam"
 LAND_USE_SQL_DATABASE = "AccelaReporting"
 LAND_USE_SQL_TIMEOUT = 120
+LAND_USE_LIVE_SQL_TIMEOUT = 60
 
-# The report's query: see report_scripts.py (shipped with every release, never
-# read from the shared drive).
+# The queries: see report_scripts.py (shipped with every release, never read
+# from the shared drive).
 LAND_USE_SQL = report_scripts.LAND_USE_SQL
+LAND_USE_LIVE_SQL = report_scripts.LAND_USE_LIVE_SQL
 
 # Where Building Code Review's data (the active workflow report) comes from.
 # Direct-SQL migration, Phase 2 (December 2026): the report is a plain SELECT
@@ -278,7 +284,7 @@ DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
 SSRS_TIMEOUT = 120
 # The automatic Land Use source can spend one process budget on SSRS and
 # another on SQL. Its client and single-flight wait must cover both stages.
-LAND_USE_FETCH_BUDGET_SECONDS = SSRS_TIMEOUT + 30 + LAND_USE_SQL_TIMEOUT + 30
+LAND_USE_FETCH_BUDGET_SECONDS = SSRS_TIMEOUT + 30 + LAND_USE_LIVE_SQL_TIMEOUT + 30 + LAND_USE_SQL_TIMEOUT + 30
 # The same for the active workflow on "auto": the database, then the report.
 # The page's CONFIG.ACTIVE_REPORT_TIMEOUT_MS must cover it (a test checks).
 ACTIVE_WORKFLOW_FETCH_BUDGET_SECONDS = ACTIVE_WORKFLOW_SQL_TIMEOUT + 30 + SSRS_TIMEOUT + 30
@@ -310,10 +316,12 @@ REPORT_ENDPOINTS = {
 #                view (measured live against the daily copy, December 2026;
 #                the report reads the same view) and Historic (ERDBPROD, or a
 #                report on /AccelaProd1).
-#   unknown    - not verified: Site Plan reads the PL_* tables, which probably
-#                follow the AccelaReporting daily copy, but no load watermark
-#                has been confirmed with the DBA. Never call it live or
-#                "yesterday's data" until one is.
+#   unknown    - not verified: Site Plan's fallback reads the PL_* views,
+#                which follow the AccelaReporting daily copy, but no load
+#                watermark has been confirmed with the DBA. Never call it live
+#                or "yesterday's data" until one is. Since 6.14 a Site Plan
+#                answer from LAND_USE_LIVE_SQL is sent as live instead
+#                (_land_use_answer).
 #   daily copy - reserved for a source whose daily-copy schedule is confirmed.
 REPORT_PROVENANCE = {
     PROXY_PATH: ("_cache", "live"),
@@ -1139,6 +1147,19 @@ _SQL_REPORTS = {
                 "server yet). Ask for read access to that database; you can also load an exported "
                 "XML file."),
     },
+    "land_use_live": {
+        "sql": "LAND_USE_LIVE_SQL", "timeout": "LAND_USE_LIVE_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
+        "name": "Land Use Active Workflow Tasks", "tablix": "TaskTablix",
+        "prefix": "Det_", "omit_null": False,
+        "label": "Site Plan (live)", "query_name": "LAND_USE_LIVE_SQL",
+        "where": "live Accela data for Site Plan Review",
+        "why": ("Site Plan Review reads live Accela data through the reporting database's link "
+                "to it, which your own account must be allowed to use. Until it is, the "
+                "dashboard uses the daily copy (a day behind). Ask the database administrator "
+                "for that access."),
+    },
     "historic": {
         "sql": "HISTORIC_SQL", "timeout": "HISTORIC_SQL_TIMEOUT",
         "linked": "ERDBPROD",
@@ -1326,6 +1347,11 @@ def _run_powershell_sql(selftest=False):
     return _run_sql_report("land_use", selftest)
 
 
+def _run_powershell_land_use_live_sql(selftest=False):
+    """The Site Plan rows from live Accela data (6.14), as the report's XML."""
+    return _run_sql_report("land_use_live", selftest)
+
+
 def _run_powershell_active_sql(selftest=False):
     """The active workflow rows from the database, as the report's XML."""
     return _run_sql_report("active_workflow", selftest)
@@ -1395,6 +1421,7 @@ _DB_PROBE_LABELS = {
     "db_active_workflow": "the active workflow view",
     "db_copy_age_hours": "the daily copy of Accela",
     "db_site_plan": "the Site Plan tables",  # counted as LAND_USE_SQL lists them
+    "db_site_plan_live": "live Accela data for Site Plan Review",
     "db_site_plan_repeats": "the Site Plan task keys",
     "db_historic_live": "live Accela data for Historic",
     "db_tasks_live": "live Accela data for the workflow task list",
@@ -1418,7 +1445,7 @@ def _db_probe_failure(name, code):
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
         if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
-                    "db_issuance_no_review", "db_issued_live", "db_history_live"):
+                    "db_issuance_no_review", "db_issued_live", "db_history_live", "db_site_plan_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1456,7 +1483,8 @@ def _db_probe_success(name, value):
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
                "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
                "db_issued_live": "%d permits issued in the last 90 days and not closed",
-               "db_history_live": "%d review statuses in the last 180 days"}[name] % value
+               "db_history_live": "%d review statuses in the last 180 days",
+               "db_site_plan_live": "%d Site Plan tasks"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
 
@@ -1485,11 +1513,38 @@ def _report_not_published(exc):
     return exc.http_code == 404 or "rsItemNotFound" in (exc.message or "")
 
 
+# Which Site Plan answer was live (6.14): the database step tries live Accela
+# data first and the daily copy second, so the freshness header depends on
+# which one answered. Holds (answer bytes, freshness) of the last success;
+# _provenance_headers matches it against the body it serves.
+_land_use_answer = (None, "unknown")
+
+
+def _land_use_from_database():
+    """Site Plan rows from the database: live Accela data (LAND_USE_LIVE_SQL)
+    first, then the daily copy (LAND_USE_SQL) if the live query fails or its
+    answer breaks the source contract. Raise SSRSError when both fail (the
+    daily copy's error, which says what to do; the live one is logged)."""
+    global _land_use_answer
+    try:
+        data = _run_powershell_land_use_live_sql()
+        problem = _database_answer_problem(data, False, ("Det_RecordId",), "land_use_live")
+        if not problem:
+            _land_use_answer = (data, "live")
+            return data
+        log.warning("Site Plan from live Accela data %s; using the daily copy", problem)
+    except SSRSError as exc:
+        log.warning("Site Plan from live Accela data failed (%s); using the daily copy", exc.http_code)
+    data = _run_powershell_sql()
+    _land_use_answer = (data, "unknown")
+    return data
+
+
 def fetch_land_use_upstream():
-    """The Site Plan XML from the database or the report server
-    (LAND_USE_SOURCE), with the same rule as the other sources. Raise
-    SSRSError on failure."""
-    return _from_source(LAND_USE_SOURCE, lambda: _run_powershell_sql(),
+    """The Site Plan XML from the database (live, then the daily copy) or the
+    report server (LAND_USE_SOURCE), with the same rule as the other sources.
+    Raise SSRSError on failure."""
+    return _from_source(LAND_USE_SOURCE, lambda: _land_use_from_database(),
                         lambda: _run_powershell_fetch(LAND_USE_URL), "Site Plan",
                         required=("Det_RecordId",), report="land_use")
 
@@ -2164,6 +2219,8 @@ def _provenance_headers(path, body, cache=None, request=None):
         cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
         cache = globals().get(cache_name) if cache_name else None
         schema = REPORT_SCHEMA.get(path)
+        if path == LAND_USE_PROXY_PATH and _land_use_answer[0] is not None and body == _land_use_answer[0]:
+            freshness = _land_use_answer[1]          # live, or the daily copy (6.14)
     headers = [("X-Dashboard-Freshness", freshness)]
     if schema is not None:
         headers.append(("X-Dashboard-Schema", str(schema)))

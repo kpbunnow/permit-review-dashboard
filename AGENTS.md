@@ -236,7 +236,8 @@ report with one row per task. Its status rules (`CONFIG.LAND_USE.STATUS_RULES`)
 are provisional until checked against a real export. Its fixture is
 `tests/fixtures/land_use_report.xml` (synthetic). Like the other two
 sources, on `auto` (the default since 5.68) `serve_dashboard.py` first
-runs `LAND_USE_SQL` (a copy of the report's query, in `report_scripts.py`) against
+runs `LAND_USE_LIVE_SQL` (6.14; Accela's own tables read live through
+ERDBPROD, freshness "live"), then `LAND_USE_SQL` (a copy of the report's query, in `report_scripts.py`) against
 `LAND_USE_SQL_SERVER` / `LAND_USE_SQL_DATABASE` with the user's Windows
 sign-in through PowerShell's SqlClient and returns the same XML shape
 (`LAND_USE_SOURCE`, per computer `land_use_source`; the report server is the

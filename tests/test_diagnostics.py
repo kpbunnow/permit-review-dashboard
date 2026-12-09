@@ -285,7 +285,8 @@ class DatabaseDiagnosticTests(unittest.TestCase):
     ANSWERS = {"db_active_workflow": 1234, "db_copy_age_hours": 20,
                "db_site_plan": 56, "db_site_plan_repeats": 2, "db_historic_live": 7, "db_tasks_live": 900,
                "db_issuance_live": 40, "db_issuance_fees_new": 3,
-               "db_issuance_no_review": 6, "db_issued_live": 300, "db_history_live": 5000}
+               "db_issuance_no_review": 6, "db_issued_live": 300, "db_history_live": 5000,
+               "db_site_plan_live": 60}
 
     def windows(self, stack):
         stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
