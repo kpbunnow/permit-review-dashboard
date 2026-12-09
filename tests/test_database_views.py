@@ -320,12 +320,26 @@ class HistoryQueryTests(unittest.TestCase):
         self.assertEqual(used - aliases - {"ActionBy"}, set())
         self.assertIn("ActionBy", final)
 
+    def test_reads_only_columns_the_live_history_table_has(self):
+        # 6.11: the live GPROCESS_HISTORY (checked in INFORMATION_SCHEMA on
+        # December 9) has no G6_STAT_DD or GA_FNAME / GA_LNAME; reading them
+        # failed the whole query ("Invalid column name"). Its status date is
+        # SD_APP_DD and its action-by names are G6_ISS_FNAME / G6_ISS_LNAME.
+        verified = {"SERV_PROV_CODE", "B1_PER_ID1", "B1_PER_ID2", "B1_PER_ID3", "RELATION_SEQ_ID",
+                    "SD_STP_NUM", "SD_PRO_DES", "SD_APP_DES", "SD_APP_DD", "REC_DATE",
+                    "G6_ISS_FNAME", "G6_ISS_LNAME"}
+        probe = dict(report_scripts.DB_PROBES)["db_history_live"]
+        for text in (self.SQL, probe):
+            used = set(re.findall(r"\bH\.([A-Z0-9_]+)", text))
+            self.assertTrue(used, text[:40])
+            self.assertEqual(used - verified, set())
+
     def test_only_qualifying_task_instances_in_a_stable_order(self):
         # Roadmap R6: the history of a task instance that qualified itself,
         # not every review task on a qualifying permit; ties broken the same
         # way every time.
         self.assertIn("H.RELATION_SEQ_ID = p.RELATION_SEQ_ID AND H.SD_STP_NUM = p.SD_STP_NUM", self.SQL)
-        self.assertIn("ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN", self.SQL)
+        self.assertIn("ORDER BY H.SD_APP_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN", self.SQL)
         self.assertIn("CONVERT(varchar(20), s.SeqN) AS Seq,", self.SQL)
         self.assertIn("ORDER BY s.RecordID, s.RelSeq, s.StepNum, s.SeqN;", self.SQL)
 
@@ -339,8 +353,8 @@ class HistoryQueryTests(unittest.TestCase):
         tasks = int(re.search(r"MAX_TASKS:\s*(\d+)", config).group(1))
         statuses = int(re.search(r"MAX_STATUSES:\s*(\d+)", config).group(1))
         self.assertIn("SELECT TOP (%d) H.SERV_PROV_CODE" % (tasks + 1), self.SQL)
-        self.assertIn("ROW_NUMBER() OVER (ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1", self.SQL)
-        self.assertIn("ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1", self.SQL)
+        self.assertIn("ROW_NUMBER() OVER (ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1", self.SQL)
+        self.assertIn("ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1", self.SQL)
         self.assertIn("WHERE Rk > %d) THEN ''Y'' END;" % tasks, self.SQL)
         self.assertIn("WHERE s.Rk <= %d AND s.SeqN <= %d" % (tasks, statuses), self.SQL)
         self.assertIn("CASE WHEN s.SeqTotal > %d THEN ''Y'' END AS Truncated," % statuses, self.SQL)

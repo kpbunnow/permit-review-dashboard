@@ -68,7 +68,7 @@ var REPORT_SOURCES = {
   issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
-      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
       schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },

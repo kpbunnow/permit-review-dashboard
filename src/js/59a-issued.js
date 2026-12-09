@@ -7,7 +7,8 @@
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
 // 90 days and not yet closed, read live from Accela. Facts verified with the
 // DBA/source owner (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md): the issued date is
-// BPERMIT_DETAIL.FIRST_ISSUED_DATE (US Central); a closed date means finaled,
+// the date the Permit Issuance task was completed as "Issued" (US Central;
+// 6.11, since BPERMIT_DETAIL.FIRST_ISSUED_DATE stopped in 2010); a closed date means finaled,
 // expired or withdrawn. These are records, not reviews: the view lists them
 // through a record track (F6) and never invents a review task for them.
 
