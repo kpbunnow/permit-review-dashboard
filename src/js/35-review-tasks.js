@@ -78,8 +78,11 @@ function tasksFor(p,track){
 // The status as staff read it. Building-side statuses get the office's
 // wording (statusDisplay); a Land Use task shows Accela's own words. No
 // status yet means the application is in, but no review has started.
-function taskStatusText(track, status){
+// sub: the task's sub-status; a track's statusFromSub names those shown
+// instead of the reported status.
+function taskStatusText(track, status, sub){
   var def = REVIEW_TRACKS[track] || {};
+  if (sub && (def.statusFromSub || []).indexOf(sub) >= 0) return sub;
   return (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
 }
 

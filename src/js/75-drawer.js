@@ -51,19 +51,24 @@ function reviewsTableHtml(p, rt){
     var u = ageUrgency(t.days, th);
     var whose = DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
     return '<tr' + (mine ? ' class="rd-this"' : '') + ' data-track="' + esc(t.track) + '">' +
-      '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
-      '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) +
+      '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') + '</th>' +
+      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub), t.cat, t.sub, t.track) +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
       '<td>' + reviewPersonHtml(t) + '</td>' +
       '<td>' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
       '<td>' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
-      '<td><span class="rd-age age ' + u.cls + '" title="' + esc(thresholdText(th)) + '">' + esc(u.text) + '</span></td>' +
+            // The count only, coloured by state (6.21, staff request); the words
+      // ("Overdue · 196 business days") are in the hover text and read aloud.
+      '<td><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + thresholdText(th)) + '">' +
+        (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
+        '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
       '<td class="rd-cmt">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
-    ? '<p class="rd-note">This view’s review is marked.</p>' +
-      '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
+    // This view's row is highlighted (rd-this); the words that said so
+    // were removed in 6.21 (staff request) and remain for screen readers.
+    ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
       '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
       '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     : '<p class="rd-note">No open review tasks.</p>';

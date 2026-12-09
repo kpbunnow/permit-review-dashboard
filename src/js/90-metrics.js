@@ -350,11 +350,9 @@ function _cellWidth(ctx, el, family, size){
     ctx.font = "400 " + size + " " + family;
     return ctx.measureText(el.textContent.slice(hidden ? hidden.textContent.length : 0)).width;
   }
-  // The task-name cell is bold throughout. A "Most urgent" tag inside it
-  // is smaller text but has its own margin, padding and border.
+  // The task-name cell is bold throughout.
   ctx.font = "700 " + size + " " + family;
   w += ctx.measureText(el.textContent).width;
-  if (el.querySelector(".lead-tag")) w += 24;
   return w;
 }
 

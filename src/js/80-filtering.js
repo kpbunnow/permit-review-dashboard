@@ -83,7 +83,10 @@ function readFilters(){
     var sections = pill ? (pill.closest("label").getAttribute("data-sections") || "") : "";
     return !sections || sections.split(" ").indexOf(f.section) >= 0;
   });
+  // "view:<id>" names a queue view (queueOf), not a preset: the view itself
+  // is the filter, so it reads as All.
   f.preset = document.getElementById("queuePreset").value;
+  if (f.preset.indexOf("view:") === 0) f.preset = "all";
   f.myReviewer = document.getElementById("myReviewer").value;
   f.view = reviewTypeDef(f.rt);
   f.track = f.view.track;
@@ -120,6 +123,7 @@ function syncFilterControls(f, opts){
     "Includes open subtasks for " + f.view.taskTypeParents.join(", ") + ". Staff and department must match the same active, unfinished task. Select staff under Filters." :
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
+  syncQueueViews(f.rt);
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(f.view.report || "main");
@@ -240,23 +244,21 @@ function applyViewChange(f){
 }
 
 // A compact list is a projection only: every task remains in the model,
-// category counts, search and full details. Filters reveal their own matching
-// tasks; the disclosure adds the rest as context without changing any totals.
+// category counts, search and full details. A row shows the view's main task;
+// filters and search show the tasks they matched instead (6.21: the "Show all
+// tasks" disclosure was removed; Full details lists every task).
 function syncTaskRows(rec, track, all, matches, filtered, term){
-  var summary = rec.querySelector(".task-summary");
-  if (summary) summary.classList.toggle("hidden", all.length < 2);
   var primary = primaryReviewTask(all, track);
   var textMatches = term ? matches.filter(function(t){
     return [t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase().indexOf(term) >= 0;
   }) : [];
   var relevant = filtered ? matches : textMatches.length ? textMatches : primary ? [primary] : [];
   var ids = relevant.map(function(t){ return t.id; });
-  var expanded = !!(rec._expandedTasks && rec._expandedTasks[track]);
   rec.querySelectorAll(".track").forEach(function(block){
     var current = block.getAttribute("data-trk") === track;
     var id = block.getAttribute("data-task-id") || track;
     var match = ids.indexOf(id) >= 0;
-    block.classList.toggle("task-folded", current && all.length > 1 && !expanded && !match);
+    block.classList.toggle("task-folded", current && all.length > 1 && !match);
     block.classList.toggle("is-filter-match", current && (filtered || textMatches.length > 0) && match);
     var comments = block.querySelector(".task-comments");
     if (comments) {
@@ -266,16 +268,32 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
     }
   });
   markLineTask(rec);
-  if (!summary || all.length < 2) return;
-  var done = all.filter(function(t){ return stageOwner(t.cat, t.sub, track) === "done"; }).length;
-  var visible = expanded ? all.length : relevant.length;
-  summary.querySelector(".task-summary-text").textContent = all.length + " tasks · " +
-    (all.length - done) + " open · " + done + " complete · " +
-    (expanded ? "showing all tasks" : filtered || textMatches.length ? relevant.length + " matching shown" : "primary task shown");
-  var button = summary.querySelector(".tasks-toggle");
-  button.hidden = !expanded && visible === all.length;
-  button.setAttribute("aria-expanded", expanded ? "true" : "false");
-  button.textContent = expanded ? (filtered || textMatches.length ? "Show matching tasks" : "Show primary task") : "Show all " + all.length + " tasks";
+}
+
+// Queue views (REVIEW_TYPES queueOf, 6.21): listed in the Queue choice of
+// their parent view and selected there while open.
+function syncQueueViews(rt){
+  var view = reviewTypeDef(rt), parent = view.queueOf || rt;
+  var queue = document.getElementById("queuePreset");
+  queue.querySelectorAll("option[data-queue-of]").forEach(function(opt){
+    opt.hidden = opt.getAttribute("data-queue-of") !== parent;
+  });
+  if (view.queueOf) queue.value = "view:" + rt;
+  else if (queue.value.indexOf("view:") === 0) queue.value = "all";
+}
+
+// The Queue choice: a queue view opens that view; any other choice made
+// while a queue view is open returns to its parent view with that queue.
+function onQueueChange(){
+  var queue = document.getElementById("queuePreset"), value = queue.value;
+  var current = reviewTypeDef(reviewType());
+  var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
+  if (!target) { apply(); return; }
+  var radio = document.querySelector('input[name=rt][value="' + cssEscape(target) + '"]');
+  if (!radio) { apply(); return; }
+  radio.checked = true;
+  switchReviewType();
+  if (value.indexOf("view:") !== 0) { queue.value = value; apply(); }
 }
 
 // Typing is the one input that fires many times a second. Coalesce the
@@ -388,7 +406,7 @@ function updateHeaderDates(rt){
     // "Review done" / "Overdue" words), coloured by state. The words stay in
     // the hover text and the label read aloud, so colour is never the only
     // signal for anyone who needs another.
-    ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days + shortDayUnit(days) : "\u2014") + '</span>';
+    ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
       (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +

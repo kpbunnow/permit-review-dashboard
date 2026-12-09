@@ -105,7 +105,6 @@
   }
   header h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; }
   header .meta { margin-top:4px; font-size:13px; color:rgba(255,255,255,.7); font-weight:400; }
-  header #versionMeta { margin-top:2px; font-size:12px; color:rgba(255,255,255,.55); }
   .hdr-row { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
   .hdr-actions { display:flex; flex-wrap:wrap; max-width:100%; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
   .hdr-btn, .theme-toggle {
@@ -148,6 +147,12 @@
       font-size:13px; padding:6px 8px; line-height:1.2; }
   }
   .kv-dept { color:var(--muted); }
+  /* Display settings: density and theme in one small menu (6.21). */
+  .display-wrap { position:relative; }
+  .display-menu { position:absolute; right:0; top:calc(100% + 6px); z-index:60; display:flex; gap:8px; align-items:center;
+    padding:8px; border-radius:var(--radius-sm); background:#162340; border:1px solid rgba(255,255,255,.25);
+    box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  .display-menu.hidden { display:none; }
   /* Compact / Comfortable switch in the header. */
   .density {
     display:inline-flex; border:1px solid rgba(255,255,255,.25);
@@ -199,6 +204,7 @@
   .src-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px;
     font-size:12px; color:var(--muted); background:var(--panel); border:1px solid var(--line); }
   .src-badge.is-view { border-color:var(--accent); color:var(--ink); }
+  .src-badge.src-quiet { display:none; }
   .src-badge .src-name { font-weight:700; }
   .src-badge .src-ic { font-weight:700; }
   .src-badge.src-current .src-ic { color:var(--success); }
@@ -230,8 +236,8 @@
   .status-strip .src-badges { margin:0; }
   .status-strip .searchrow { margin:0 0 0 auto; }
   .status-strip .countbar { margin:0; }
-  .status-strip .health { margin:0; }
-  .status-strip .health[open] { flex-basis:100%; order:3; }
+  .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
+  #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
   .health { margin:0 0 10px; font-size:13px; color:var(--muted); }
   .health > summary { display:block; padding:4px 0; list-style:none; }
@@ -394,9 +400,11 @@
   }
   .seg-opt:last-child span { border-right:none; }
   .seg-opt span:hover { color:var(--ink); background:var(--accent-bg); }
-  .seg-opt input:checked + span {
+  .seg-opt input:checked + span, .seg-opt.is-current span {
     background:var(--accent); color:var(--on-accent);
   }
+  /* A queue view (queueOf) is chosen from its parent's Queue list. */
+  .seg-opt.seg-sub { display:none !important; }
   .seg-opt input:focus-visible + span {
     outline:3px solid var(--focus); outline-offset:-3px;
   }
@@ -684,11 +692,6 @@
   /* The review the selected view is about carries an accent edge. (The other
      department's review is in Full details.) */
   .track { border-left:3px solid var(--accent); }
-  .lead-tag {
-    display:inline-block; margin-left:6px; padding:0 7px; border-radius:100px;
-    font-size:.78em; font-weight:700; letter-spacing:.02em; vertical-align:1px;
-    background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent);
-  }
   .track:hover { border-color:var(--accent); }
 
   /* One quiet line per task (5.97): status pill, then person and
@@ -1108,7 +1111,6 @@
   .rd-table tbody th { font-weight:700; color:var(--ink); }
   .rd-table tr.rd-this > * { background:var(--accent-bg); }
   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
-  .rd-tag { font-size:11px; font-weight:700; color:var(--accent-text); white-space:nowrap; }
   .rd-cmt { white-space:pre-wrap; overflow-wrap:anywhere; min-width:18ch; max-width:60ch; }
   .rd-sub { display:block; margin-top:3px; font-size:12px; color:var(--muted); }
   .rd-table .rd-age { display:inline; cursor:default; font-weight:600; white-space:normal; background:none; border:0; padding:0; border-radius:0; box-shadow:none; height:auto; min-height:0; }
@@ -1249,15 +1251,10 @@
      must not replace their white ring with low-contrast light-theme indigo. */
   header :focus-visible { outline-color:#fff !important; }
 
-  .status-count-scope { margin:4px 0 6px; font-size:12px; color:var(--muted); }
-  .task-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-bottom:8px; font-size:var(--fs-meta); color:var(--muted); }
-  .tasks-toggle { font:inherit; font-weight:600; padding:4px 10px; min-height:32px; border:1px solid var(--line); border-radius:var(--radius-sm); color:var(--accent); background:var(--panel); cursor:pointer; }
   .task-folded { display:none !important; }
   .track.is-filter-match { border-color:var(--accent); background:var(--accent-bg); }
   .task-comments summary { color:var(--accent); font-size:var(--fs-meta); font-weight:600; }
-  @media (pointer:coarse), (max-width:640px) { .tasks-toggle { min-height:36px; } }
 
-  .land-task-hint { font-size:12px; color:var(--muted); margin:4px 0 8px; }
   .land-ready-count { margin-left:6px; font-size:12px; font-weight:700; background:var(--success-bg); color:var(--success); padding:2px 6px; border-radius:999px; }
   .section-opt > span { flex-wrap:wrap; }
   .land-ready-badge { display:inline-flex; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
@@ -1394,7 +1391,7 @@
   .rec .age { grid-area:1 / 9; justify-self:end; }
   .track.on-line .trk-h { grid-area:2 / 3; font-weight:500; color:var(--muted); font-size:.93em; }
   .track.on-line .trk-date, .track.on-line .trk-days { display:none; }
-  .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:3 / -1; margin:0; }
+  .track.on-line .trk-c, .track.on-line .task-comments { grid-column:3 / -1; margin:0; }
 
   /* Further tasks: a short line on the same columns. */
   .rec .track:not(.on-line) {
@@ -1470,7 +1467,7 @@
     .rec .rec-date { grid-area:3 / 5; }
     .rec .age { grid-area:3 / 6; }
     .track.on-line .trk-h { grid-area:4 / 1 / 5 / 4; }
-    .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:1 / -1; }
+    .track.on-line .trk-c, .track.on-line .task-comments { grid-column:1 / -1; }
     .rec .track:not(.on-line) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
     .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { flex-basis:100%; }
     .rec .track:not(.on-line) .trk-days { margin-left:auto; }
@@ -1554,7 +1551,6 @@
            Site Plan Review. Each has its own views, filters and reports. -->
       <div class="section-switch" id="sectionSwitch" role="radiogroup" aria-label="Review area"></div>
       <div class="meta" id="genTimeMeta">Loading…</div>
-      <div class="meta hidden" id="versionMeta"></div>
     </div>
     <div class="hdr-actions">
       <button id="refreshBtn" class="hdr-btn" type="button"
@@ -1570,23 +1566,31 @@
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M3 3v14h14M7 13V9m4 4V5m4 8V7"/></svg></span>
         <span class="hdr-btn-label">Metrics</span>
       </button>
-      <button id="manualLoadBtn" class="hdr-btn" type="button">Load XML reports</button>
       <button id="saveFiltersBtn" class="hdr-btn" type="button"
         aria-pressed="false"
         title="Remember these filters so the dashboard opens on your own work every time. Saved on this computer only.">
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M5 3h10v14l-5-3-5 3z"/></svg></span>
         <span class="hdr-btn-label">Save my filters</span>
       </button>
-      <div class="density" role="radiogroup" aria-label="Display density">
-        <label class="density-opt"><input type="radio" name="density" value="compact">
-          <span>Compact</span></label>
-        <label class="density-opt"><input type="radio" name="density" value="comfortable" checked>
-          <span>Comfortable</span></label>
+      <!-- 6.21 (staff request): density and theme behind one button. -->
+      <div class="display-wrap">
+        <button id="displayBtn" class="theme-toggle" type="button" aria-expanded="false" aria-controls="displayMenu"
+          aria-label="Display settings" title="Display settings">
+          <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M3 5h9m4 0h1M3 10h3m4 0h7M3 15h9m4 0h1"/><circle cx="14" cy="5" r="2"/><circle cx="8" cy="10" r="2"/><circle cx="14" cy="15" r="2"/></svg></span>
+        </button>
+        <div id="displayMenu" class="display-menu hidden" role="group" aria-label="Display settings">
+          <div class="density" role="radiogroup" aria-label="Display density">
+            <label class="density-opt"><input type="radio" name="density" value="compact">
+              <span>Compact</span></label>
+            <label class="density-opt"><input type="radio" name="density" value="comfortable" checked>
+              <span>Comfortable</span></label>
+          </div>
+          <button id="themeToggle" class="theme-toggle" type="button"
+            aria-label="Switch to dark theme" title="Toggle light/dark theme">
+            <span class="theme-icon" aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="3.5"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4M3.6 16.4 5 15M15 5l1.4-1.4"/></svg></span>
+          </button>
+        </div>
       </div>
-      <button id="themeToggle" class="theme-toggle" type="button"
-        aria-label="Switch to dark theme" title="Toggle light/dark theme">
-        <span class="theme-icon" aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="3.5"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4M3.6 16.4 5 15M15 5l1.4-1.4"/></svg></span>
-      </button>
     </div>
   </div>
 </header>
@@ -1620,7 +1624,9 @@
     <button id="clear" class="fb-clear" type="button"
       aria-label="Reset all filters and return to the first view of this section">Reset</button>
   </div>
-  <p id="landTaskHint" class="land-task-hint hidden">Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.</p>
+  <!-- 6.21 (staff request): explanations are read by screen readers only;
+       the controls speak for themselves on screen. -->
+  <p id="landTaskHint" class="land-task-hint visually-hidden hidden">Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.</p>
   <div id="moreFilterArea" class="fb-more hidden" role="region" aria-label="More filters">
     <div class="fb-group">
       <span class="fb-label" id="reviewerListLabel">Reviewer</span>
@@ -1633,7 +1639,7 @@
     </div>
   </div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
-  <p id="statusCountScope" class="status-count-scope"></p>
+  <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
   <div class="subchips hidden" id="subChips" role="group"
        aria-label="Needs Review breakdown"></div>
   <div class="fb-active hidden" id="activeFilters" role="region" aria-label="Active filters">
@@ -1648,10 +1654,9 @@
        until opened) and the permit count, so the permits start higher. -->
   <div class="status-strip">
     <div id="reportBadges" class="src-badges" role="group" aria-label="Report status"></div>
-    <details id="dataHealthBox" class="health hidden">
-      <summary><span id="dataHealthSummary" role="status"></span> <span class="health-more">Details</span></summary>
-      <ul id="dataHealth" class="health-list"></ul>
-    </details>
+    <!-- 6.21 (staff request): the data notes live in Support details; only
+         a note that may hide work from staff is said here. -->
+    <p id="dataWarn" class="data-warn hidden" role="status"></p>
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
     </div>
@@ -1675,7 +1680,6 @@
   </div>
   <section id="workCenter" class="work-center hidden" aria-labelledby="workTitle">
     <h2 id="workTitle" tabindex="-1">My work &amp; team</h2>
-    <p>Across all loaded reports. Personal tracking stays in this browser on this computer; team status comes from Accela reports.</p>
     <div class="work-controls"><label>Your name <select id="workPerson"></select></label><label>Search work <input id="workSearch" type="search" placeholder="Record, address, task or staff"></label></div>
     <p id="workSummary"></p><p id="workFreshness" class="work-coverage"></p>
     <p id="workStorage" role="alert"></p><p id="workMessage" role="status" aria-live="polite"></p>
@@ -1700,7 +1704,15 @@
   </div>
   <details id="supportDetails">
     <summary>Support details</summary>
+    <details id="dataHealthBox" class="health hidden">
+      <summary><span id="dataHealthSummary"></span> <span class="health-more">Details</span></summary>
+      <ul id="dataHealth" class="health-list"></ul>
+    </details>
     <pre id="supportSummary"></pre>
+    <!-- Load XML reports: the fallback when the server cannot fetch a
+         report (moved from the header in 6.21; the source banner offers it
+         too whenever a report fails). -->
+    <button id="manualLoadBtn" type="button">Load XML reports</button>
     <button id="clearSavedViewBtn" type="button">Clear saved view</button>
   </details>
 </main>
@@ -2506,6 +2518,9 @@ var REVIEW_TRACKS = {
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
+         // 6.21 (staff request): a permit held only by a balance says
+         // "Balance due", not Accela's task status ("Ready" in yellow).
+         statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
   // permit, issued in the last 90 days and not closed. A record track (F6):
@@ -2630,7 +2645,10 @@ var REVIEW_TYPES = [
   // they also stay listed); only the record selector differs, so nothing in
   // loading, filters, counts or details branches on it (F6). Never rename
   // the id "noreview": saved filters store it.
+  // queueOf (6.21, staff request): no tab of its own; it is a choice in the
+  // Issuance tab's Queue list (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+    queueOf: "issue", queueLabel: "No review needed (trial)",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -2744,10 +2762,23 @@ function buildReviewTypeOptions(){
   var box = document.getElementById("reviewTypes");
   if (!box) return;
   box.innerHTML = REVIEW_TYPES.map(function(t, i){
-    return '<label class="seg-opt" data-section="' + esc(t.section || SECTIONS[0].id) + '">' +
+    // A queueOf view keeps its (never shown) radio, so reviewType() and
+    // saved filters work unchanged; it is chosen from the Queue list.
+    return '<label class="seg-opt' + (t.queueOf ? ' seg-sub' : '') + '" data-section="' + esc(t.section || SECTIONS[0].id) + '"' +
+      (t.queueOf ? ' data-queue-of="' + esc(t.queueOf) + '"' : '') + '>' +
       '<input type="radio" name="rt" value="' + esc(t.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
       '<span>' + esc(t.label) + '</span></label>';
   }).join("");
+  var queue = document.getElementById("queuePreset");
+  if (queue) REVIEW_TYPES.forEach(function(t){
+    if (!t.queueOf) return;
+    var opt = document.createElement("option");
+    opt.value = "view:" + t.id;
+    opt.textContent = t.queueLabel || t.label;
+    opt.setAttribute("data-queue-of", t.queueOf);
+    opt.hidden = true;
+    queue.appendChild(opt);
+  });
   var sw = document.getElementById("sectionSwitch");
   if (sw) sw.innerHTML = SECTIONS.map(function(s, i){
     return '<label class="section-opt">' +
@@ -2762,11 +2793,15 @@ function syncSectionUi(rt){
   var section = sectionOf(rt);
   var radio = document.querySelector('input[name=section][value="' + section + '"]');
   if (radio) radio.checked = true;
+  var parent = reviewTypeDef(rt).queueOf || "";
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
     label.classList.toggle("hidden", label.getAttribute("data-section") !== section);
+    var input = label.querySelector("input");
+    // A queue view's tab is its parent's: shown selected while it is open.
+    label.classList.toggle("is-current", !!parent && !!input && input.value === parent);
   });
   var wrap = document.getElementById("reviewTypes");
-  if (wrap && wrap.parentNode) wrap.parentNode.classList.toggle("hidden", viewsInSection(section).length < 2);
+  if (wrap && wrap.parentNode) wrap.parentNode.classList.toggle("hidden", viewsInSection(section).filter(function(t){ return !t.queueOf; }).length < 2);
   document.documentElement.setAttribute("data-section", section);
 }
 // ============================================================================
@@ -3944,8 +3979,11 @@ function tasksFor(p,track){
 // The status as staff read it. Building-side statuses get the office's
 // wording (statusDisplay); a Land Use task shows Accela's own words. No
 // status yet means the application is in, but no review has started.
-function taskStatusText(track, status){
+// sub: the task's sub-status; a track's statusFromSub names those shown
+// instead of the reported status.
+function taskStatusText(track, status, sub){
   var def = REVIEW_TRACKS[track] || {};
+  if (sub && (def.statusFromSub || []).indexOf(sub) >= 0) return sub;
   return (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
 }
 
@@ -5720,12 +5758,25 @@ function viewSourceNotice(view, meta){
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
+// A source that needs no attention: not asked for yet, or current (or being
+// refreshed) and read live. Old, downloaded, failed, unavailable or loading
+// sources, and any answer not read live (the copy or report fallback), show.
+function sourceIsQuiet(f, meta){
+  if (f.state === "idle") return true;
+  return (f.state === "current" || f.state === "refreshing") && !f.error && !!meta && meta.freshness === "live";
+}
+
 function renderReportStatus(viewReport){
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
   var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){
     var f = reportFreshness(id, reports[id], now);
-    return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') + '" data-report="' + esc(id) +
+    // 6.21 (staff request): a chip shows only when its source needs
+    // attention; while everything is live and current, the header's
+    // "Loaded" time says it all. Quiet chips stay in the page (hidden) so
+    // Support details and tests read the same facts.
+    return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') +
+      (sourceIsQuiet(f, reports[id]) ? ' src-quiet' : '') + '" data-report="' + esc(id) +
       '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
       '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
       '<span class="src-name">' + esc(REPORT_SOURCES[id].label) + '</span> ' +
@@ -6407,9 +6458,8 @@ function captureRecordUi(){
       comments.push([t.getAttribute("data-trk"), t.getAttribute("data-label"), !!d._searchOpened]);
     });
     // Rows nobody touched are skipped, so a large report costs nothing here.
-    if (row._expandedTasks || hydrated || comments.length)
+    if (hydrated || comments.length)
       saved.rows.set(row.getAttribute("data-record-id"), {
-        expanded: Object.assign({}, row._expandedTasks || {}),
         comments: comments,
         hydrated: hydrated,
         contactOpen: panel && !panel.classList.contains("hidden"),
@@ -6463,7 +6513,6 @@ function restoreRecordUi(saved, focus){
     saved.rows.forEach(function(state, id){
       var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(id) + '"]');
       if (!row) return;
-      row._expandedTasks = state.expanded;
       state.comments.forEach(function(key){
         var d = row.querySelector(
           '.track[data-trk="' +
@@ -7463,7 +7512,7 @@ function renderWorkNavigation(){
   document.getElementById("workDue").innerHTML =
     '<button type="button" data-work-bucket="due">' +
     due +
-    " personal follow-ups due through today</button> — includes tracked records outside loaded reports.";
+    " personal follow-ups due through today</button>";
   document
     .getElementById("workFreshness")
     .setAttribute("data-incomplete", String(workCoverage().indexOf("incomplete") >= 0));
@@ -8329,12 +8378,14 @@ function renderWorkHeader(groups){
     }).length;
   document.getElementById("workSummary").textContent = selected
     ? action + " actionable tasks across " + records + " records for " + selected
-    : "Choose your name for personal queues. Team workload and all reported work remain available.";
+    : "";
   renderWorkNavigation();
   document.getElementById("workStorage").textContent = workStorageMessage();
-  // Coverage is stated every time: a missing or stale report is not evidence
-  // that its work is finished.
-  document.getElementById("workFreshness").textContent =
+  // Coverage is stated when a report is missing or not current: that is not
+  // evidence that its work is finished. While every report is current the
+  // explanation is left out (6.21, staff request).
+  var incomplete = workCoverage().indexOf("incomplete") >= 0;
+  document.getElementById("workFreshness").textContent = !incomplete ? "" :
     Object.keys(REPORT_SOURCES)
       .map(function(id){
         return (
@@ -9198,9 +9249,6 @@ function renderOneRecord(p){
   var trackBlocks = renderReviewBlocks(p);
   var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).length > 1; });
   var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).some(function(t){ return t.comments.length > 160; }); });
-  var taskListId = "tasks-" + encodeURIComponent(p.record_id);
-  var taskSummary = multiple ? '<div class="task-summary hidden"><span class="task-summary-text"></span>' +
-    '<button type="button" class="tasks-toggle" aria-expanded="false" aria-controls="' + esc(taskListId) + '">Show all tasks</button></div>' : "";
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
@@ -9251,7 +9299,10 @@ function renderOneRecord(p){
         '</div>' +
       '</div>' +
       '<div class="rec-body">' +
-        taskSummary + '<div class="tracks"' + (multiple ? ' id="' + esc(taskListId) + '"' : '') + '>' + trackBlocks + '</div>' +
+        // Only the view's main task shows (or, under a filter, the tasks
+        // it matched); every task is in Full details (6.21, staff request:
+        // the "N tasks" line and "Show all" button repeated that window).
+        '<div class="tracks">' + trackBlocks + '</div>' +
       '</div>' +
     '</div>'
   );
@@ -9295,7 +9346,7 @@ function trackOpenTag(p, b, def){
 // and age columns (updateHeaderDates).
 function trackRowHtml(b, def){
   var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
-  var stTxt = taskStatusText(b.track, b.status);
+  var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
   var lastAction = reviewer && b.reviewerLabel === "Last action by";
   var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
@@ -9303,10 +9354,7 @@ function trackRowHtml(b, def){
     (lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
   var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
-    (named ? '<span class="trk-h">' + esc(b.label) +
-      (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
-        '’s status, age and queue">Most urgent</span>' : '') +
-      '</span>' : '') +
+    (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
     '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
       '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
@@ -9315,13 +9363,13 @@ function trackRowHtml(b, def){
       '</span>' +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
     (days !== null && !isNaN(days) ? '<span class="trk-days' +
-      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '">' + days + shortDayUnit(days) + '</span>' : '') +
+      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '" title="' + days + ageUnit(days) + '">' + days +
+      '<span class="visually-hidden">' + ageUnit(days) + '</span></span>' : '') +
   '</div>';
 }
 
-// "1 day" / "11 days": the row's day column is narrow, so the business-day
-// rule is said in its hover text, not in every count.
-function shortDayUnit(days){ return days === 1 ? " day" : " days"; }
+// Day counts are bare numbers under the Days heading (6.21, staff request);
+// the unit and business-day rule are in the hover text and read aloud.
 
 function trackNamesTasks(def, several){
   if (def.namesTasks === "several") return !!several;
@@ -9568,6 +9616,9 @@ function updateSaveFiltersBtn(){
 function renderContactBubble(p, contacts, designers){
 
   var contactCount = contacts.length + designers.length;
+  // No button when there is nobody to contact (6.21, staff request); the
+  // empty cell keeps the row's columns lined up.
+  if (!contactCount) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
   var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
       '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +
@@ -9777,19 +9828,24 @@ function reviewsTableHtml(p, rt){
     var u = ageUrgency(t.days, th);
     var whose = DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
     return '<tr' + (mine ? ' class="rd-this"' : '') + ' data-track="' + esc(t.track) + '">' +
-      '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
-      '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) +
+      '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') + '</th>' +
+      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub), t.cat, t.sub, t.track) +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
       '<td>' + reviewPersonHtml(t) + '</td>' +
       '<td>' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
       '<td>' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
-      '<td><span class="rd-age age ' + u.cls + '" title="' + esc(thresholdText(th)) + '">' + esc(u.text) + '</span></td>' +
+            // The count only, coloured by state (6.21, staff request); the words
+      // ("Overdue · 196 business days") are in the hover text and read aloud.
+      '<td><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + thresholdText(th)) + '">' +
+        (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
+        '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
       '<td class="rd-cmt">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows
-    ? '<p class="rd-note">This view’s review is marked.</p>' +
-      '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
+    // This view's row is highlighted (rd-this); the words that said so
+    // were removed in 6.21 (staff request) and remain for screen readers.
+    ? '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
       '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
       '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     : '<p class="rd-note">No open review tasks.</p>';
@@ -10098,7 +10154,10 @@ function readFilters(){
     var sections = pill ? (pill.closest("label").getAttribute("data-sections") || "") : "";
     return !sections || sections.split(" ").indexOf(f.section) >= 0;
   });
+  // "view:<id>" names a queue view (queueOf), not a preset: the view itself
+  // is the filter, so it reads as All.
   f.preset = document.getElementById("queuePreset").value;
+  if (f.preset.indexOf("view:") === 0) f.preset = "all";
   f.myReviewer = document.getElementById("myReviewer").value;
   f.view = reviewTypeDef(f.rt);
   f.track = f.view.track;
@@ -10135,6 +10194,7 @@ function syncFilterControls(f, opts){
     "Includes open subtasks for " + f.view.taskTypeParents.join(", ") + ". Staff and department must match the same active, unfinished task. Select staff under Filters." :
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
+  syncQueueViews(f.rt);
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(f.view.report || "main");
@@ -10255,23 +10315,21 @@ function applyViewChange(f){
 }
 
 // A compact list is a projection only: every task remains in the model,
-// category counts, search and full details. Filters reveal their own matching
-// tasks; the disclosure adds the rest as context without changing any totals.
+// category counts, search and full details. A row shows the view's main task;
+// filters and search show the tasks they matched instead (6.21: the "Show all
+// tasks" disclosure was removed; Full details lists every task).
 function syncTaskRows(rec, track, all, matches, filtered, term){
-  var summary = rec.querySelector(".task-summary");
-  if (summary) summary.classList.toggle("hidden", all.length < 2);
   var primary = primaryReviewTask(all, track);
   var textMatches = term ? matches.filter(function(t){
     return [t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase().indexOf(term) >= 0;
   }) : [];
   var relevant = filtered ? matches : textMatches.length ? textMatches : primary ? [primary] : [];
   var ids = relevant.map(function(t){ return t.id; });
-  var expanded = !!(rec._expandedTasks && rec._expandedTasks[track]);
   rec.querySelectorAll(".track").forEach(function(block){
     var current = block.getAttribute("data-trk") === track;
     var id = block.getAttribute("data-task-id") || track;
     var match = ids.indexOf(id) >= 0;
-    block.classList.toggle("task-folded", current && all.length > 1 && !expanded && !match);
+    block.classList.toggle("task-folded", current && all.length > 1 && !match);
     block.classList.toggle("is-filter-match", current && (filtered || textMatches.length > 0) && match);
     var comments = block.querySelector(".task-comments");
     if (comments) {
@@ -10281,16 +10339,32 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
     }
   });
   markLineTask(rec);
-  if (!summary || all.length < 2) return;
-  var done = all.filter(function(t){ return stageOwner(t.cat, t.sub, track) === "done"; }).length;
-  var visible = expanded ? all.length : relevant.length;
-  summary.querySelector(".task-summary-text").textContent = all.length + " tasks · " +
-    (all.length - done) + " open · " + done + " complete · " +
-    (expanded ? "showing all tasks" : filtered || textMatches.length ? relevant.length + " matching shown" : "primary task shown");
-  var button = summary.querySelector(".tasks-toggle");
-  button.hidden = !expanded && visible === all.length;
-  button.setAttribute("aria-expanded", expanded ? "true" : "false");
-  button.textContent = expanded ? (filtered || textMatches.length ? "Show matching tasks" : "Show primary task") : "Show all " + all.length + " tasks";
+}
+
+// Queue views (REVIEW_TYPES queueOf, 6.21): listed in the Queue choice of
+// their parent view and selected there while open.
+function syncQueueViews(rt){
+  var view = reviewTypeDef(rt), parent = view.queueOf || rt;
+  var queue = document.getElementById("queuePreset");
+  queue.querySelectorAll("option[data-queue-of]").forEach(function(opt){
+    opt.hidden = opt.getAttribute("data-queue-of") !== parent;
+  });
+  if (view.queueOf) queue.value = "view:" + rt;
+  else if (queue.value.indexOf("view:") === 0) queue.value = "all";
+}
+
+// The Queue choice: a queue view opens that view; any other choice made
+// while a queue view is open returns to its parent view with that queue.
+function onQueueChange(){
+  var queue = document.getElementById("queuePreset"), value = queue.value;
+  var current = reviewTypeDef(reviewType());
+  var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
+  if (!target) { apply(); return; }
+  var radio = document.querySelector('input[name=rt][value="' + cssEscape(target) + '"]');
+  if (!radio) { apply(); return; }
+  radio.checked = true;
+  switchReviewType();
+  if (value.indexOf("view:") !== 0) { queue.value = value; apply(); }
 }
 
 // Typing is the one input that fires many times a second. Coalesce the
@@ -10403,7 +10477,7 @@ function updateHeaderDates(rt){
     // "Review done" / "Overdue" words), coloured by state. The words stay in
     // the hover text and the label read aloud, so colour is never the only
     // signal for anyone who needs another.
-    ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days + shortDayUnit(days) : "\u2014") + '</span>';
+    ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
       (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
@@ -10925,11 +10999,9 @@ function _cellWidth(ctx, el, family, size){
     ctx.font = "400 " + size + " " + family;
     return ctx.measureText(el.textContent.slice(hidden ? hidden.textContent.length : 0)).width;
   }
-  // The task-name cell is bold throughout. A "Most urgent" tag inside it
-  // is smaller text but has its own margin, padding and border.
+  // The task-name cell is bold throughout.
   ctx.font = "700 " + size + " " + family;
   w += ctx.measureText(el.textContent).width;
-  if (el.querySelector(".lead-tag")) w += 24;
   return w;
 }
 
@@ -12010,7 +12082,6 @@ function recordClick(ev){
 // [selector, handler] in priority order: the first control the click is
 // inside wins (closest(), so clicking text inside a button still matches).
 var RECORD_ACTIONS = [
-  [".tasks-toggle", toggleRecordTasks],
   ["a.pid", openPermitLink],
   [".pid-copy", copyPermitNumber],
   [".addr", copyButtonValue],              // address
@@ -12021,14 +12092,6 @@ var RECORD_ACTIONS = [
   [".tmpl-toggle", toggleTemplateList],
   [".emailsel", sendSelectedEmails]        // "Generate Template"
 ];
-
-// "Show all tasks" on a multi-task record, remembered per track.
-function toggleRecordTasks(btn){
-  var row = btn.closest(".rec"), track = trackFor(reviewType());
-  row._expandedTasks = row._expandedTasks || {};
-  row._expandedTasks[track] = !row._expandedTasks[track];
-  apply();
-}
 
 // Permit ID link: copy the number as it opens.
 // The Accela record link is session-sensitive and sometimes lands on
@@ -12417,6 +12480,24 @@ function setupTheme(){
   });
 }
 
+// Display settings (6.21): density and theme sit behind one header button.
+// Escape or a click elsewhere closes the menu; Escape returns focus to it.
+function setupDisplayMenu(){
+  var btn = document.getElementById("displayBtn"), menu = document.getElementById("displayMenu");
+  if (!btn || !menu) return;
+  function show(open){
+    menu.classList.toggle("hidden", !open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  btn.addEventListener("click", function(){ show(menu.classList.contains("hidden")); });
+  document.addEventListener("click", function(ev){
+    if (!menu.classList.contains("hidden") && !menu.contains(ev.target) && !btn.contains(ev.target)) show(false);
+  });
+  menu.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape") { ev.stopPropagation(); show(false); btn.focus(); }
+  });
+}
+
 // Display density: Compact shows more permits; Comfortable has larger text
 // and more room. CSS reads data-density on the root element. Saved in this
 // browser only; a stored value that is not one of the two is ignored.
@@ -12636,11 +12717,9 @@ function showServerVersion(){
     .then(function(resp){ return resp.ok ? resp.text() : ""; })
     .then(function(text){
       var v = cleanServerVersion(text);
-      var el = document.getElementById("versionMeta");
-      if (!v || !el) return;
-      el.textContent = "Server v" + v;
+      // Shown in Support details (moved from the header in 6.21).
+      if (!v) return;
       STATE.serverVersion = v;
-      el.classList.remove("hidden");
       updateSupportSummary();
     })
     .catch(function(){ /* informational only */ });
@@ -12660,6 +12739,7 @@ function startHeartbeat(){
 
 function init(){
   setupTheme();
+  setupDisplayMenu();
   setupDensity();
   showServerVersion();
   startHeartbeat();
@@ -12731,7 +12811,7 @@ function wireFilterControls(){
     });
   });
 
-  document.getElementById("queuePreset").addEventListener("change", apply);
+  document.getElementById("queuePreset").addEventListener("change", onQueueChange);
   document.getElementById("landTaskType").addEventListener("change", apply);
   document.getElementById("showLandReady").addEventListener("click", function(){
     removeFilter(null);
@@ -13111,7 +13191,13 @@ function healthNotes(counts, skipped){
   if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
   var excluded = counts.noStatus + counts.inactive + counts.suppressed;
   if (excluded) parts.push(excluded + " not shown in any view");
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items};
+  // Rows dropped for a missing permit number, and permits whose report row
+  // has no review status, may be work nobody sees: said on the main screen.
+  // The rest (unrecognized statuses are listed under Other; inactive and
+  // zoning-type exclusions are by design) stay in Support details.
+  var hidden = (skipped || 0) + counts.noStatus;
+  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn};
 }
 
 var HEALTH_OPEN_KEY = "permit-dash-health-open";
@@ -13128,6 +13214,9 @@ function updateDataHealth(data){
   var notes = healthNotes(healthCounts(permits), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
+  var warn = document.getElementById("dataWarn");
+  warn.textContent = notes.warn;
+  warn.classList.toggle("hidden", !notes.warn);
   document.getElementById("dataHealthSummary").textContent = notes.summary;
   var list = document.getElementById("dataHealth");
   list.textContent = "";

@@ -1,5 +1,20 @@
 # Changelog
 
+## 6.21
+
+A simpler screen (staff review of every display, ten changes chosen item by item). No data is removed; it moves to Full details or Support details, or into hover text and what screen readers say.
+
+- **Rows show only the view's main task.** The "2 tasks · 1 open · 1 complete · primary task shown" line, the "Show all tasks" button and the "Most urgent" tag are gone; Full details lists every task. Filters and search still show the tasks they matched.
+- **Source chips show only when a source needs attention** (failed, unavailable, old, loading, a downloaded file, or an answer not read live, such as the copy or report fallback). While everything is live and current, the header's "Loaded" time says it.
+- **Data notes moved into Support details.** A short warning stays above the list only when report rows could not be listed (rows without a permit number, or permits without a review status).
+- **Explanations removed from the screen**: "Counts show permits with matching tasks…", "Task type and assigned staff must match…", "Includes open subtasks for…", and "This view's review is marked" with its "this view" tag. Screen readers still read them.
+- **Day counts are numbers only** ("196", not "196 days"; Full details "196", not "Overdue · 196 business days"). The colour shows the state; the words and limit are in the hover text and read aloud.
+- **No-review issuance is a Queue choice in Issuance** ("No review needed (trial)") instead of its own tab. It is still its own view underneath, so saved filters and tracking keep working.
+- **Header**: "Load XML reports" and the server version moved to Support details; Compact/Comfortable and the light/dark theme are behind one Display settings button.
+- **Issuance**: a permit held only by a balance says "Balance due" instead of a yellow "Ready".
+- **My work & team**: the explanation paragraphs are gone (the coverage note appears only when a report is not current).
+- **No "Contact (0)" button** when a record has no contacts.
+
 ## 6.20
 
 - **Full details opens the details window directly** (staff request). It used to open a table of every review inside the card first, with a second "Open in window" button; that second click is gone and so is the in-card panel.

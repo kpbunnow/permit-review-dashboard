@@ -8,6 +8,9 @@
 function renderContactBubble(p, contacts, designers){
 
   var contactCount = contacts.length + designers.length;
+  // No button when there is nobody to contact (6.21, staff request); the
+  // empty cell keeps the row's columns lined up.
+  if (!contactCount) return '<div class="cbubble cbubble-none" aria-hidden="true"></div>';
   var panelId = esc("contacts-" + encodeURIComponent(p.record_id));
   return '<div class="cbubble">' +
       '<button class="cbtn" type="button" aria-controls="' + panelId + '" aria-label="Show contact details for ' + esc(p.record_id) + '" aria-expanded="false">' +

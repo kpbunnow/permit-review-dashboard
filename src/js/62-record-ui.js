@@ -26,9 +26,8 @@ function captureRecordUi(){
       comments.push([t.getAttribute("data-trk"), t.getAttribute("data-label"), !!d._searchOpened]);
     });
     // Rows nobody touched are skipped, so a large report costs nothing here.
-    if (row._expandedTasks || hydrated || comments.length)
+    if (hydrated || comments.length)
       saved.rows.set(row.getAttribute("data-record-id"), {
-        expanded: Object.assign({}, row._expandedTasks || {}),
         comments: comments,
         hydrated: hydrated,
         contactOpen: panel && !panel.classList.contains("hidden"),
@@ -82,7 +81,6 @@ function restoreRecordUi(saved, focus){
     saved.rows.forEach(function(state, id){
       var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(id) + '"]');
       if (!row) return;
-      row._expandedTasks = state.expanded;
       state.comments.forEach(function(key){
         var d = row.querySelector(
           '.track[data-trk="' +

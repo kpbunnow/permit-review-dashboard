@@ -116,7 +116,6 @@ function recordClick(ev){
 // [selector, handler] in priority order: the first control the click is
 // inside wins (closest(), so clicking text inside a button still matches).
 var RECORD_ACTIONS = [
-  [".tasks-toggle", toggleRecordTasks],
   ["a.pid", openPermitLink],
   [".pid-copy", copyPermitNumber],
   [".addr", copyButtonValue],              // address
@@ -127,14 +126,6 @@ var RECORD_ACTIONS = [
   [".tmpl-toggle", toggleTemplateList],
   [".emailsel", sendSelectedEmails]        // "Generate Template"
 ];
-
-// "Show all tasks" on a multi-task record, remembered per track.
-function toggleRecordTasks(btn){
-  var row = btn.closest(".rec"), track = trackFor(reviewType());
-  row._expandedTasks = row._expandedTasks || {};
-  row._expandedTasks[track] = !row._expandedTasks[track];
-  apply();
-}
 
 // Permit ID link: copy the number as it opens.
 // The Accela record link is session-sensitive and sometimes lands on
