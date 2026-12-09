@@ -37,6 +37,8 @@ import binascii
 import collections
 import datetime
 import hashlib
+import hmac
+import secrets
 import http.client
 import http.server
 import io
@@ -68,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.01"
+VERSION = "6.02"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -437,7 +439,7 @@ SOURCE_CONTRACT = {
     "params": (False, lambda v: isinstance(v, tuple), "a tuple of parameter definitions"),
     "paging": (False, lambda v: v is None or isinstance(v, dict), "None or a paging definition"),
     "payload": (False, lambda v: isinstance(v, dict) and set(v) <= {"max_rows", "max_bytes", "max_value_chars"}
-                and all(isinstance(n, int) and n > 0 for n in v.values()), "a row/byte/value budget"),
+                and all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in v.values()), "a row/byte/value budget"),
     "bounds": (False, lambda v: isinstance(v, dict), "the query's own hard bounds"),
     "deprecated": (False, lambda v: v is None or isinstance(v, str), "None or what replaces it"),
     "test_only": (False, lambda v: v is True, "True (registered by a test, never shipped)"),
@@ -536,6 +538,8 @@ def query_parameter_problems(view_id, spec):
             problems.append("a parameter definition has unknown fields")
             continue
         name, kind = d.get("name"), d.get("type")
+        if "required" in d and not isinstance(d["required"], bool):
+            problems.append("parameter required must be True or False")
         if not isinstance(name, str) or not _PARAM_NAME.match(name):
             problems.append("parameter names must be lower-case letters, digits and _")
             continue
@@ -548,10 +552,20 @@ def query_parameter_problems(view_id, spec):
         if kind in ("record", "text") and not (isinstance(d.get("max_len"), int) and 1 <= d["max_len"] <= 200):
             problems.append("parameter %s needs max_len (1-200)" % name)
         if kind == "enum" and not (isinstance(d.get("values"), tuple) and d["values"]
-                                   and all(isinstance(v, str) and v and len(v) <= 60 for v in d["values"])):
+                                   and all(isinstance(v, str) and v and _utf16_length(v) <= 60 for v in d["values"])):
             problems.append("parameter %s needs a tuple of values" % name)
-        if kind == "int" and not (isinstance(d.get("min"), int) and isinstance(d.get("max"), int) and d["min"] <= d["max"]):
+        if kind == "int" and not (isinstance(d.get("min"), int) and not isinstance(d.get("min"), bool)
+                                  and isinstance(d.get("max"), int) and not isinstance(d.get("max"), bool)
+                                  and d["min"] <= d["max"]):
             problems.append("parameter %s needs min and max" % name)
+        if kind == "date":
+            try:
+                low = datetime.date.fromisoformat(d.get("min", "1900-01-01"))
+                high = datetime.date.fromisoformat(d.get("max", "2100-12-31"))
+                if low > high:
+                    raise ValueError("reversed dates")
+            except (ValueError, TypeError):
+                problems.append("parameter %s needs real, ordered date bounds" % name)
         if "default" in d and d["default"] is not None:
             try:
                 _normalize_param(d, str(d["default"]))
@@ -574,8 +588,12 @@ def query_parameter_problems(view_id, spec):
             problems.append("paging's limit must be a declared int parameter")
     elif cursors:
         problems.append("a cursor parameter needs a paging definition")
-    if params and not spec.get("payload"):
-        problems.append("a parameterized view needs a payload budget (max_rows, max_bytes, max_value_chars)")
+    if params and set(spec.get("payload") or {}) != {"max_rows", "max_bytes", "max_value_chars"}:
+        problems.append("a parameterized view needs a complete payload budget (max_rows, max_bytes, max_value_chars)")
+    if paging and not problems:
+        page_limit = next(d for d in params if d["name"] == paging["limit"])
+        if page_limit["min"] < 1 or page_limit["max"] + 1 > spec["payload"]["max_rows"]:
+            problems.append("paging needs positive limits and room for its overflow row in max_rows")
     if not problems and params and spec.get("report") in _SQL_REPORTS:
         report = _SQL_REPORTS[spec["report"]]
         sql = globals().get(report["sql"])
@@ -641,6 +659,14 @@ def binding_problems(sql, names, linked=None):
     return problems
 
 
+def _utf16_length(value):
+    """SqlClient/browser string units, including supplementary characters."""
+    try:
+        return len(value.encode("utf-16-le")) // 2
+    except UnicodeEncodeError:
+        raise ParameterError("text contains an invalid Unicode character")
+
+
 def _normalize_param(d, raw):
     """One value, checked and normalized for its declared type (a string, or
     raise ParameterError). Never echoes the value."""
@@ -656,7 +682,7 @@ def _normalize_param(d, raw):
         v = unicodedata.normalize("NFC", raw).strip()
         if not v or _CONTROL_CHARS.search(v):
             raise ParameterError("%s is empty or holds control characters" % name)
-        if len(v) > d["max_len"]:
+        if _utf16_length(v) > d["max_len"]:
             raise ParameterError("%s is longer than %d characters" % (name, d["max_len"]))
         return v
     if kind == "enum":
@@ -734,7 +760,11 @@ class ViewRequest:
                     out.append({"n": "@p_after_%d" % (i + 1), "t": "NVarChar", "s": 400, "v": k})
                 continue
             kind = d["type"]
-            size = d.get("max_len") or (max(len(v) for v in d["values"]) if kind == "enum" else 0)
+            size = d.get("max_len") or (max(_utf16_length(v) for v in d["values"]) if kind == "enum" else 0)
+            if value is not None and name == (spec.get("paging") or {}).get("limit"):
+                # SQL TOP receives the displayed limit PLUS one overflow row.
+                # Canonical scope and displayed page size remain unchanged.
+                value = str(int(value) + 1)
             out.append({"n": "@p_" + name, "t": QUERY_PARAMETER_TYPES[kind], "s": size, "v": value})
         return out
 
@@ -750,6 +780,9 @@ class ViewRequest:
         return text
 
 
+_CURSOR_SECRET = secrets.token_bytes(32)
+
+
 def _cursor_digest(view_id, list_scope):
     spec = DATABASE_VIEWS[view_id]
     raw = "%s|%d|%s" % (view_id, spec["schema"], list_scope)
@@ -760,9 +793,13 @@ def make_cursor(request, keyset):
     """The page position after the row whose key values are `keyset`, bound to
     this request's list scope: a position from another list, filter or format
     version is refused rather than silently skipping or repeating rows."""
-    payload = json.dumps({"s": _cursor_digest(request.view_id, request.list_scope()), "k": list(keyset)},
-                         separators=(",", ":"), ensure_ascii=True)
-    return base64.urlsafe_b64encode(payload.encode("ascii")).decode("ascii").rstrip("=")
+    body = {"s": _cursor_digest(request.view_id, request.list_scope()), "k": list(keyset)}
+    raw = json.dumps(body, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    body["m"] = hmac.new(_CURSOR_SECRET, raw, hashlib.sha256).hexdigest()
+    token = base64.urlsafe_b64encode(json.dumps(body, separators=(",", ":")).encode("ascii")).decode("ascii").rstrip("=")
+    if len(token) > CURSOR_MAX_CHARS:
+        raise SSRSError(502, "The paging key exceeds the supported cursor size. Ask the maintainer to review this source's paging keys.")
+    return token
 
 
 def parse_view_request(view_id, query):
@@ -811,6 +848,10 @@ def parse_view_request(view_id, query):
                 or not isinstance(data.get("k"), list) or len(data["k"]) != len(keys)
                 or not all(isinstance(k, str) and 0 < len(k) <= 400 for k in data["k"])):
             raise ParameterError("the page position belongs to a different list or version; start again from the first page")
+        raw = json.dumps({"s": data["s"], "k": data["k"]}, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+        expected = hmac.new(_CURSOR_SECRET, raw, hashlib.sha256).hexdigest()
+        if not isinstance(data.get("m"), str) or not hmac.compare_digest(data["m"], expected):
+            raise ParameterError("the page position is invalid or belongs to an earlier session; start again from the first page")
         request = ViewRequest(view_id, values, data["k"])
     return request
 
@@ -1219,6 +1260,17 @@ def _run_sql_report(report, selftest=False, request=None, budget=None):
         except (ValueError, IndexError):
             code = 0
         detail = redact(parts[1] if len(parts) > 1 else "(no message)")
+        if request is not None:
+            # Driver messages can contain host/logins and transformed input
+            # that exact-value replacement cannot reliably remove.
+            messages = {
+                403: (403, "Your Windows account cannot read this data source. Ask the maintainer to check access."),
+                504: (504, "This data query timed out. Narrow the request or retry later."),
+                0: (502, "The data source could not be reached. Check the city network or VPN and retry."),
+                413: (413, "This data answer exceeds its safe load limit. Narrow the request or ask the maintainer to review its budget."),
+            }
+            status, hint = messages.get(code, (500, "This data query failed. Ask the maintainer to check the source contract."))
+            raise SSRSError(status, hint)
         if code == 413:
             raise SSRSError(413, HISTORY_LIMIT_HINT)
         if code == 403:
@@ -1234,6 +1286,8 @@ def _run_sql_report(report, selftest=False, request=None, budget=None):
                              "(%s) may no longer match the database.\n\nDetail: %s"
                         % (label, spec["query_name"], detail))
     stderr = result.stderr.decode("utf-8", errors="replace").strip()
+    if request is not None:
+        raise SSRSError(500, "The data query returned an unexpected answer. Retry or ask the maintainer to check this source.")
     raise SSRSError(500, "Unexpected PowerShell output from the %s query.\n\n"
                          "stdout (first 400 chars):\n%s\n\nstderr:\n%s"
                     % (label, redact(stdout[:400]), redact(stderr) or "(empty)"))
@@ -1696,6 +1750,8 @@ def _fetch_database_view(view_id, request=None):
                            _SQL_REPORTS[spec["report"]]["query_name"]))
     if request is not None and spec.get("params"):
         data = _scope_answer(data, request)
+        if len(data) > spec["payload"]["max_bytes"]:
+            raise SSRSError(413, "The scoped answer exceeds this source's byte limit, so it was not used. Narrow the request or ask the maintainer to review its budget.")
     return data
 
 
@@ -1710,7 +1766,7 @@ def _scope_answer(data, request):
     next page (DashboardNextCursor, the position after the last row kept)."""
     spec = DATABASE_VIEWS[request.view_id]
     paging = spec.get("paging")
-    attrs = [("DashboardScope", request.scope)]
+    attrs = [("DashboardScope", request.scope), ("DashboardSchema", str(spec["schema"]))]
     if paging:
         limit = int(dict(request.values)[paging["limit"]] or 0)
         keys = []
@@ -1814,25 +1870,39 @@ class _ScopedCaches:
         self.max_bytes = max_bytes
         self._lock = threading.Lock()
         self._caches = collections.OrderedDict()
+        self._active = {}
 
     def get(self, request):
+        key = request.key
         with self._lock:
-            cache = self._caches.get(request.key)
+            cache = self._caches.get(key)
             if cache is None:
-                cache = self._caches[request.key] = _new_view_cache(request.view_id, request)
-            self._caches.move_to_end(request.key)
-        data, from_cache = cache.get()
-        self._trim()
-        return data, from_cache, cache
+                self._trim_locked(self.max_entries - 1)
+                if len(self._caches) >= self.max_entries:
+                    raise SSRSError(503, "All scoped request slots are busy. Wait a moment and retry.")
+                cache = self._caches[key] = _new_view_cache(request.view_id, request)
+            self._caches.move_to_end(key)
+            self._active[key] = self._active.get(key, 0) + 1
+        try:
+            data, from_cache = cache.get()
+            return data, from_cache, cache
+        finally:
+            with self._lock:
+                self._active[key] -= 1
+                if not self._active[key]:
+                    del self._active[key]
+                self._trim_locked()
 
-    def _trim(self):
-        with self._lock:
-            while len(self._caches) > self.max_entries:
-                self._caches.popitem(last=False)
-            held = sum(len(c._data or b"") for c in self._caches.values())
-            while held > self.max_bytes and len(self._caches) > 1:
-                _key, dropped = self._caches.popitem(last=False)
-                held -= len(dropped._data or b"")
+    def _trim_locked(self, target=None):
+        target = self.max_entries if target is None else target
+        held = sum(len(c._data or b"") for c in self._caches.values())
+        for key in list(self._caches):
+            if len(self._caches) <= target and held <= self.max_bytes:
+                break
+            if self._active.get(key):
+                continue   # retain in-flight single flight, even under pressure
+            dropped = self._caches.pop(key)
+            held -= len(dropped._data or b"")
 
     def drop_view(self, view_id):
         with self._lock:
@@ -2001,9 +2071,12 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._send_text(exc.http_code, exc.message)
             return
         except Exception as exc:  # pylint: disable=broad-except
-            log.exception("Unexpected error proxying SSRS")
-            message = "Unexpected error proxying SSRS: %s" % exc
-            self._send_text(500, request.redact(message) if request is not None else message)
+            if request is not None and DATABASE_VIEWS[request.view_id].get("params"):
+                log.error("Unexpected failure in scoped database request (%s)", type(exc).__name__)
+                self._send_text(500, "The scoped database request failed. Retry or ask the maintainer to check this source.")
+            else:
+                log.exception("Unexpected error proxying SSRS")
+                self._send_text(500, "Unexpected error proxying SSRS: %s" % exc)
             return
         cache = (holder or {}).get("cache")
         self._send_bytes(200, "application/xml; charset=utf-8", body,

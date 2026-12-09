@@ -242,8 +242,12 @@ def answer_report(view_id, data, request=None, elapsed_ms=None):
         out["missing_optional_columns"] = sorted(set(spec.get("columns", ())) - names) if rows else []
         out["unexpected_columns"] = len(names - set(spec["required"]) - set(spec.get("columns", ())))
     if spec.get("params"):
-        scope = re.search(rb'\sDashboardScope="([^"]*)"', data[:4096])
-        if request is not None and (scope is None or scope.group(1).decode("utf-8").replace("&amp;", "&") != request.scope):
+        import xml.etree.ElementTree as ET
+        try:
+            scope = ET.fromstring(data).get("DashboardScope")
+        except ET.ParseError:
+            scope = None
+        if request is not None and scope != request.scope:
             problem = problem or "does not carry the requested scope"
         out["next_page"] = sd.answer_next_cursor(data) is not None
     out["ok"] = not problem
@@ -265,12 +269,8 @@ def validate(view_id, answer=None, live=False, params=()):
     if answer:
         with open(answer, "rb") as fh:
             data = fh.read()
-        if sd.DATABASE_VIEWS[view_id].get("params"):
-            # An exported answer carries no scope; check it as the server would.
-            try:
-                data = sd._scope_answer(data, request)
-            except sd.SSRSError as exc:
-                return {"view": view_id, "ok": False, "problem": _category(exc)}
+        # An imported copy must prove its own scope. Never relabel or page
+        # an arbitrary file under the request supplied by the developer.
         return answer_report(view_id, data, request)
     if not live:
         raise DiscoveryError("choose --answer FILE or --live")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.02
+
+- Paged SQL requests bind one overflow row beyond the displayed limit; the synthetic executor now honors the actual TOP value, so tests cannot hide first-page truncation.
+- Offline source validation preserves and verifies exported scope instead of relabeling files. Scoped cache errors and oversized copies are bounded, and active requests retain single flight under pressure.
+- Parameter contracts require complete row/byte/value budgets and consistent UTF-16 string limits. Page cursors authenticate their full position and reject unsupported key sizes before offering a broken next page. Scoped response metadata carries its schema; unexpected scoped failures do not log private values.
+
 ## 6.01
 
 - Groundwork for new datasets on the page (roadmap Q4–Q6). Nothing staff see changes.
