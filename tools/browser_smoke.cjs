@@ -61,12 +61,10 @@ async function main() {
   try {
     browser = await chromium.launch({headless: true,
       ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
-    // 5.97: "Full details" opens the inline panel under the card; its "Open in
-// window" button (.drawer-btn) opens the details window. Returns that button.
+    // 6.20: "Full details" (.details-btn) opens the details window directly.
+// Returns that button.
 async function openDetails(rec) {
-  const btn = rec.locator('.details-btn');
-  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
-  return rec.locator('.drawer-btn');
+  return rec.locator('.details-btn');
 }
 
 async function scenario(name, run) {
@@ -241,7 +239,7 @@ async function scenario(name, run) {
       await p.locator('#metricsBtn').click();assert.match(await p.locator('#metricsPanel').innerText(),/Each record appears once/);
       assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/needs review|Review Done|holding these/i);assert.equal(history,0);
       await p.locator('#metricsBtn').click();await p.locator('.details-btn').click();
-      assert.match(await p.locator('.rec-details').innerText(),/Not applicable/);
+      assert.match(await p.locator('#drawerBody').innerText(),/Not applicable/);await p.keyboard.press('Escape');
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(tasks,0);
     });
 
@@ -256,10 +254,10 @@ async function scenario(name, run) {
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,3);
       const none=p.locator('.rec[data-record-id="NRI-NONE"]');await none.locator('.details-btn').click();
-      assert.match(await none.locator('.rec-details').innerText(),/No Plan Review or Zoning Review tasks are reported/);
-      assert.doesNotMatch(await none.locator('.rec-details').innerText(),/every Plan Review.*Not Required/);
+      assert.match(await p.locator('#drawerBody').innerText(),/No Plan Review or Zoning Review tasks are reported/);
+      assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/);await p.keyboard.press('Escape');
       const explicit=p.locator('.rec[data-record-id="NRI-EXPLICIT"]');await explicit.locator('.details-btn').click();
-      assert.match(await explicit.locator('.rec-details').innerText(),/every Plan Review.*Not Required/s);
+      assert.match(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/s);await p.keyboard.press('Escape');
       assert.match(await explicit.innerText(),/assessed but not invoiced/);
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
       assert.equal(await none.isVisible(),true);
@@ -430,7 +428,7 @@ async function scenario(name, run) {
       await p.waitForSelector('#drawer [data-section="lifecycle"]');
       assert.match(await p.locator('#drawer').innerText(),/2 attempt\(s\)/);
       await p.keyboard.press('Escape');
-      await p.waitForFunction(()=>document.activeElement&&document.activeElement.classList.contains('drawer-btn'));
+      await p.waitForFunction(()=>document.activeElement&&document.activeElement.classList.contains('details-btn'));
       // Back to review work: same four permits; then a reload reopens the saved record view.
       await p.locator('input[name=section][value=bcr]').locator('..').click();await count(p,4);
       await p.locator('input[name=section][value=lct]').locator('..').click();await count(p,1);
@@ -459,27 +457,29 @@ async function scenario(name, run) {
         // Lazy details for one permit: first page, then two more through server-issued cursors.
         const rec=p.locator('.rec[data-record-id="BLD-2099-00001"]');
         await rec.locator('.details-btn').click();
-        const panel=rec.locator('.rec-details [data-scoped-section="sqlevents"]');
+        const panel=p.locator('#drawerBody [data-scoped-section="sqlevents"]');
         await panel.locator('text=more exist').waitFor();
         assert.equal(await panel.locator('li[data-event]').count(),3);
         assert.match(seen[seen.length-1],/^\/db\/sqlsyn_events\.xml\?limit=3&record=BLD-2099-00001$/);
         await panel.locator('[data-scoped-more]').click();
-        await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id="BLD-2099-00001"] li[data-event]').length===6);
+        await p.waitForFunction(()=>document.querySelectorAll('#drawerBody li[data-event]').length===6);
         await panel.locator('[data-scoped-more]').click();
         await panel.locator('text=All 7 rows for this permit').waitFor();
         const events=await panel.locator('li[data-event]').evaluateAll(els=>els.map(e=>e.getAttribute('data-event')));
         assert.deepEqual(events,[1,2,3,4,5,6,7].map(n=>'BLD-2099-00001/00'+n));
         assert.ok(seen.some(u=>/after=[A-Za-z0-9_-]+$/.test(u)),'paged with a server-issued position');
         // A failing permit shows its own error and retry, never another permit's events.
+        await p.locator('#drawerClose').click();
         const bad=p.locator('.rec[data-record-id="ZON-2099-00003"]');
         await bad.locator('.details-btn').click();
-        const badPanel=bad.locator('[data-scoped-section="sqlevents"]');
+        const badPanel=p.locator('#drawerBody [data-scoped-section="sqlevents"]');
         await badPanel.locator('text=could not be loaded').waitFor();
         assert.equal(await badPanel.locator('li[data-event]').count(),0);
         assert.equal(await badPanel.locator('[data-scoped-retry]').count(),1);
-        // The details window shows the same cached events without asking again.
+        // Opened again, the window shows the same cached events without asking again.
+        await p.locator('#drawerClose').click();
         const before=seen.length;
-        await rec.locator('.drawer-btn').click();
+        await rec.locator('.details-btn').click();
         await p.locator('#drawer [data-scoped-section="sqlevents"] >> text=All 7 rows for this permit').waitFor();
         assert.equal(seen.length,before,'served from the scoped cache');
         await p.keyboard.press('Escape');
@@ -514,7 +514,7 @@ async function scenario(name, run) {
         const copy='<Report xmlns="DashboardSyntheticFoundation" Name="SyntheticEvents" DashboardSchema="1" DashboardScope="limit=3&amp;record=BLD-2099-00001"><Details_Collection><Details RecordID="BLD-2099-00001" Seq="009" EventType="Imported synthetic event" /></Details_Collection></Report>';
         await p.evaluate(copy=>window.__scopedProof.import('sqlsyn_events',copy,'synthetic copy'),copy);
         release();
-        const panel=rec.locator('[data-scoped-section="sqlevents"]');
+        const panel=p.locator('#drawerBody [data-scoped-section="sqlevents"]');
         await panel.locator('text=From a downloaded file').waitFor();
         assert.match(await panel.innerText(),/Imported synthetic event/);
         assert.equal(await panel.locator('li[data-event]').count(),1);
@@ -538,9 +538,9 @@ async function scenario(name, run) {
         await p.goto(demo.origin+'/');await count(p,4);
         await p.locator('input[name=section][value=sqf]').locator('..').click();await count(p,4);
         const rec=p.locator('.rec[data-record-id="BLD-2099-00001"]');await rec.locator('.details-btn').click();
-        const panel=rec.locator('[data-scoped-section="sqlevents"]');
+        const panel=p.locator('#drawerBody [data-scoped-section="sqlevents"]');
         await panel.locator('text=more exist').waitFor();await panel.locator('[data-scoped-more]').click();
-        await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id="BLD-2099-00001"] li[data-event]').length===6);
+        await p.waitForFunction(()=>document.querySelectorAll('#drawerBody li[data-event]').length===6);
         await panel.locator('[data-scoped-more]').click();await panel.locator('text=reached its safe cache limit').waitFor();
         assert.equal(await panel.locator('li[data-event]').count(),6);
         assert.doesNotMatch(await panel.innerText(),/All 6/);
@@ -740,9 +740,7 @@ async function scenario(name, run) {
       assert.match(await row.locator('.track.on-line .trk-who').getAttribute('title'),/^Last action by: Pat Reviewer/);
       assert.equal(await row.locator('.track.on-line .trk-who .visually-hidden').evaluate(e=>e.getBoundingClientRect().width<=1),true);
       await row.getByText('Full details').click();
-      assert.match(await row.locator('.rec-details').innerText(),/Not reported\s*\(last action by Pat Reviewer\)/);
-      await row.getByText('Open in window').click();
-      assert.match(await p.locator('#drawer').innerText(),/Current assignment not reported/);
+      assert.match(await p.locator('#drawer').innerText(),/Not reported\s*\(last action by Pat Reviewer\)/);
     });
 
     await scenario("late supplemental data preserves task disclosures, contact choices and keyboard focus",async p=>{
@@ -1166,7 +1164,7 @@ async function scenario(name, run) {
       assert.match(await p.locator('#metricsScope').innerText(), /filters do not change/);
     });
 
-    await scenario("5.97 card line and inline Full details: this view's task only; every review inline; the window stays one click away", async p => {
+    await scenario("card line and Full details: this view's task only; Full details opens the window with every review (6.20)", async p => {
       await p.goto(origin); await count(p, 4);
       const rec = p.locator('#list .rec[data-hasplan="1"][data-haszon="1"]:not(.hidden)').first();
       const id = await rec.getAttribute('data-record-id');
@@ -1177,35 +1175,31 @@ async function scenario(name, run) {
       assert.doesNotMatch(await rec.locator('.track:visible .trk-r').evaluate(el => {
         const c = el.cloneNode(true); c.querySelectorAll('.visually-hidden').forEach(h => h.remove()); return c.textContent;
       }), /Assigned to:|Status:|Status date|Waiting To Be Assigned/);
-      // Full details opens inline, with every review and this view's first.
+      // Full details opens the window directly (6.20), with every review in one table and this view's first.
       const btn = rec.locator('.details-btn');
       await btn.click();
+      assert.equal(await p.locator('#drawer').isVisible(), true);
       assert.equal(await btn.getAttribute('aria-expanded'), 'true');
-      const panel = rec.locator('.rec-details');
-      assert.equal(await panel.isVisible(), true);
-      assert.equal(await p.locator('#drawer').isVisible(), false);
-      const heads = await panel.locator('tbody th').allInnerTexts();
+      assert.equal(await rec.locator('.rec-details').count(), 0);           // no panel in the card any more
+      assert.equal(await p.locator('#drawerBody .drawer-btn').count(), 0);  // and no second button
+      assert.match(await p.locator('#drawerTitle').innerText(), new RegExp(id));
+      const heads = await p.locator('#drawerBody .rd-table tbody th').allInnerTexts();
       assert.match(heads[0], /^Building Code Review\s*this view$/);
       assert.ok(heads.some(h => /^Zoning Review$/.test(h)), heads.join('|'));
-      // The window is still there: Open in window, and Escape comes back to that button.
-      await panel.getByRole('button', { name: /Open full details window/ }).click();
-      assert.equal(await p.locator('#drawer').isVisible(), true);
-      assert.match(await p.locator('#drawerTitle').innerText(), new RegExp(id));
+      assert.equal(await p.locator('#drawerBody .rd-table thead th').allInnerTexts().then(h => h.join('|')),
+        'Review|Status|Assigned to|Department|Status date|Age|Latest comment');
+      // Escape comes back to Full details.
       await p.keyboard.press('Escape');
-      await p.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('drawer-btn'));
-      // Another view marks its own review, in the panel that is already open.
+      await p.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('details-btn'));
+      assert.equal(await btn.getAttribute('aria-expanded'), 'false');
+      // Another view marks its own review.
       await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
       const zrec = p.locator('#list .rec[data-record-id="' + id + '"]');
-      if (await zrec.isVisible()) assert.match((await zrec.locator('.rec-details tbody th').allInnerTexts())[0], /^Zoning Review\s*this view$/);
-      await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
-      // A refresh redraws the list; the open panel comes back open.
-      await p.locator('#refreshBtn').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      await count(p, 4);
-      assert.equal(await p.locator('#list .rec[data-record-id="' + id + '"] .rec-details').isVisible(), true);
-      // And it closes again.
-      await p.locator('#list .rec[data-record-id="' + id + '"] .details-btn').click();
-      assert.equal(await p.locator('#list .rec[data-record-id="' + id + '"] .rec-details').isVisible(), false);
-      assert.equal(await p.locator('#list .rec[data-record-id="' + id + '"] .rec-details').innerHTML(), '');
+      if (await zrec.isVisible()) {
+        await zrec.locator('.details-btn').click();
+        assert.match((await p.locator('#drawerBody .rd-table tbody th').allInnerTexts())[0], /^Zoning Review\s*this view$/);
+        await p.keyboard.press('Escape');
+      }
     });
 
     await scenario("inline details retain both concurrent review owners", async p=>{
@@ -1215,7 +1209,7 @@ async function scenario(name, run) {
       await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const rec=p.locator('.rec[data-record-id="TEST-2026-0001"]');await rec.locator('.details-btn').click();
-      const text=await rec.locator('.rec-details').innerText();
+      const text=await p.locator('#drawerBody').innerText();
       assert.match(text,/Later Reviewer/);assert.match(text,/Also active: Earlier Reviewer since 12\/01\/2026/);
     });
 
@@ -1796,7 +1790,7 @@ async function scenario(name, run) {
       assert.equal(await p.locator('#sourceBanner').isVisible(), false);
     });
 
-    await scenario("full details: a large window over the dimmed dashboard, reviews side by side, copy and email", async p => {
+    await scenario("full details: a large window over the dimmed dashboard, reviews in one table, copy and email", async p => {
       await p.addInitScript(() => {
         window.__mail = []; window.__clip = [];
         const real = HTMLAnchorElement.prototype.click;
@@ -1832,13 +1826,12 @@ async function scenario(name, run) {
       assert.equal(await p.locator('#drawerBackdrop').isVisible(), true);
       assert.equal(await p.locator('main').evaluate(el => el.inert), true);
       assert.equal(await p.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
-      // Reviews side by side, contacts to their right; no Clock line.
-      const cards = await p.locator('#drawer .dr-task').evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => ({x:r.x, y:r.y})));
-      assert.equal(cards.length, 2);
-      assert.equal(Math.round(cards[0].y), Math.round(cards[1].y));
-      assert.ok(cards[1].x > cards[0].x);
+      // Reviews in one table (6.20), one row each, contacts to its right; no Clock line.
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 2);
+      const table = await p.locator('#drawer .rd-table').boundingBox();
       const side = await p.locator('#drawer .dr-side').boundingBox();
-      assert.ok(side.x > cards[1].x, "contacts column is to the right");
+      assert.ok(side.x >= table.x + table.width - 1, "contacts column is to the right");
+      assert.ok(await p.locator('#drawer .rd-wrap').evaluate(el => el.scrollWidth <= el.clientWidth + 1), "the table fits without sideways scrolling");
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /Clock|Counts from/);
       // Tab stays inside.
       for (let i = 0; i < 12; i++) {
@@ -2061,7 +2054,7 @@ async function scenario(name, run) {
       const details = await p.locator('#drawerBody').innerText();
       assert.match(details, /Opened\s+11\/02\/2026/);
       assert.match(details, /Record type\s+Conditional Use/);
-      assert.equal(await p.locator('#drawer .dr-task').count(), 4);
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 4);
       await p.keyboard.press('Escape');
       // Back to Building Code Review: its own list, reviewers and reports.
       await p.locator('input[name=section][value=bcr]').locator('..').click();
@@ -2107,7 +2100,7 @@ async function scenario(name, run) {
       assert.doesNotMatch(await rec.innerText(), /Example Companion/);
       await (await openDetails(rec)).click();
       assert.match(await p.locator('.dr-record').innerText(), /Local Historic Review: Approved by Example Companion/);
-      assert.equal(await p.locator('.dr-task').count(), 1);
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 1);
     });
 
     await scenario("Land Use Review: data read straight from the database says so on its badge", async p => {
@@ -2193,22 +2186,21 @@ async function scenario(name, run) {
       await cu.locator('.tasks-toggle').click();assert.equal(await cu.locator('.track:visible').count(),4);
       assert.equal(await cu.locator('.track.is-filter-match:visible').count(),1);
       await (await openDetails(cu)).click();
-      assert.equal(await p.locator('#drawer .dr-task').count(),4);
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(),4);
       assert.match(await p.locator('#drawerBody').innerText(),/Unique turnaround requirement/);
     });
 
-    await scenario("detail reviews use wider columns and stack without overflow", async p => {
+    await scenario("the details reviews table fits at every width without overflow", async p => {
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
       await p.setViewportSize({width:1440,height:1000});await p.goto(origin);await count(p,4);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click();
       await (await openDetails(p.locator('.rec[data-record-id="LNDUSE-2026-90001"]'))).click();
-      const boxes=await p.locator('#drawer .dr-task').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width};}));
-      assert.ok(boxes[0].width>=360,JSON.stringify(boxes));
-      assert.ok(Math.abs(boxes[0].y-boxes[1].y)<2 && boxes[2].y>boxes[0].y,JSON.stringify(boxes));
-      for(const width of [1024,390]){
+      // 6.20: one table, one row per task; it fits at every width (rows stack on narrow screens).
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(),4);
+      for(const width of [1440,1024,390]){
         await p.setViewportSize({width,height:844});
-        await p.waitForFunction(()=>Array.from(document.querySelectorAll('#drawer .dr-task')).every(el=>el.scrollWidth<=el.clientWidth+1));
+        await p.waitForFunction(()=>{const w=document.querySelector('#drawer .rd-wrap');return w&&w.scrollWidth<=w.clientWidth+1;});
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       }
     });
@@ -2316,7 +2308,7 @@ async function scenario(name, run) {
       assert.match(await p.locator('.track:visible').innerText(),/Assigned from approval:\s*Avery Example/);
       assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Assigned from approval: Avery Example/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
-      assert.match(await p.locator('#drawerBody').innerText(),/Assigned from approval.*Avery Example/s);
+      assert.match(await p.locator('#drawerBody').innerText(),/Avery Example \(from approval\)/);
     });
 
     await scenario("strict LM readiness is discoverable across sections and clears when a subtask reopens", async p => {

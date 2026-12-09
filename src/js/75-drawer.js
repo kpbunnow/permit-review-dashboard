@@ -12,8 +12,8 @@
 // screen space as efficiently as possible", replacing the 5.41 side panel.
 // The dashboard behind is dimmed, inert and does not scroll; Tab stays
 // inside; Escape, the close button or a click on the dimmed edge closes it and
-// focus returns to the button that opened it. On a wide screen the reviews sit
-// side by side with contacts on the right; on a narrow one everything stacks.
+// focus returns to the button that opened it. On a wide screen the reviews
+// table sits beside the contacts; on a narrow one everything stacks.
 // (Internal names still say "drawer"; it began as a side drawer.)
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
@@ -23,17 +23,19 @@
 var _drawer = {id: null, modal: true, returnTo: null};
 
 // ----------------------------------------------------------------------------
-// Full details in the card (5.97). Staff chose to see only the selected
-// view's task on each card, with every other review one click away inside the
-// card: "Full details" now opens an "All reviews on this permit" table under
-// the card, and its "Open in window" button opens the full window above
-// (contacts, facts, templates), which staff asked to keep. Built only when
-// opened; remembered by permit number so a refresh brings it back open.
-var _inlineDetails = {};
+// The reviews table (6.20). 5.97 put an "All reviews on this permit" table
+// under the card, with an "Open in window" button for contacts, facts and
+// templates. Staff liked the table but not the second click: "Full details"
+// now opens the window directly, and the window lists the reviews in that
+// table (one row per task, this view's first) instead of one card per task.
+// Everything the cards said is still here: stage owner, status, who has the
+// task (and since when, approval-based owners, other active instances, the
+// last actor), department, status date, the age with its limit in the
+// tooltip, Land Use task flags, and the full latest comment.
 
 // Every review task on permit p, this view's first, one row each. Pure:
 // reads only p, STATE.today (through tasksFor) and config.
-function inlineDetailsHtml(p, rt){
+function reviewsTableHtml(p, rt){
   var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
   var tasks = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
@@ -45,118 +47,61 @@ function inlineDetailsHtml(p, rt){
   tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
   var rows = tasks.map(function(t){
     var mine = t.track === view.track;
-    var person = (REVIEW_TRACKS[t.track] || {}).kind === "record" ? '<span class="kv-none">Not applicable</span>' : t.assignment === "unknown"
-      ? '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '')
-      : (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>');
-    if (t.others && t.others.length) person += ' <span class="kv-dept">· Also active: ' + t.others.map(function(o){
-      return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.basis === "approval" ? ' (from approval)' : '') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
-    }).join('; ') + '</span>';
-    return '<tr' + (mine ? ' class="rd-this"' : '') + '>' +
+    var th = thresholdsFor(t.cat, t.sub, t.track);
+    var u = ageUrgency(t.days, th);
+    var whose = DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
+    return '<tr' + (mine ? ' class="rd-this"' : '') + ' data-track="' + esc(t.track) + '">' +
       '<th scope="row">' + esc(t.label) + (mine ? ' <span class="rd-tag">this view</span>' : '') + '</th>' +
-      '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) + '</td>' +
-      '<td>' + person + '</td>' +
+      '<td>' + statusPillHtml(taskStatusText(t.track, t.status), t.cat, t.sub, t.track) +
+        (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
+      '<td>' + reviewPersonHtml(t) + '</td>' +
       '<td>' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
       '<td>' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td><span class="rd-age age ' + u.cls + '" title="' + esc(thresholdText(th)) + '">' + esc(u.text) + '</span></td>' +
       '<td class="rd-cmt">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
-  return '<div class="rd-head"><h3 class="rd-title">All reviews on this permit</h3>' +
-      '<button class="drawer-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
-        ' aria-label="Open full details window for ' + esc(p.record_id) + '">Open in window</button></div>' +
-    (rows
-      ? '<p class="rd-note">This view’s review is marked. The window adds contacts, permit facts and email templates.</p>' +
-        '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
-        '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
-        '<th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      : '<p class="rd-note">No open review tasks.</p>') + detailSectionsHtml(p);
-}
-
-function toggleInlineDetails(rec, btn){
-  var id = rec.getAttribute("data-record-id");
-  var panel = rec.querySelector(".rec-details");
-  var open = btn.getAttribute("aria-expanded") !== "true";
-  var p = STATE.byId && STATE.byId.get(id);
-  if (open && !p) return;
-  if (open) { _inlineDetails[id] = true; panel.innerHTML = inlineDetailsHtml(p, reviewType()); hydrateScopedSections(panel); }
-  else { delete _inlineDetails[id]; panel.innerHTML = ""; }
-  panel.classList.toggle("hidden", !open);
-  btn.setAttribute("aria-expanded", open ? "true" : "false");
-}
-
-// Switching views changes which review is "this view": redraw open panels.
-function refreshInlineDetails(rt){
-  document.querySelectorAll(".rec .rec-details:not(.hidden)").forEach(function(panel){
-    var p = STATE.byId && STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
-    if (p) { panel.innerHTML = inlineDetailsHtml(p, rt); hydrateScopedSections(panel); }
-  });
-}
-
-// One task, as a card of plain facts. Text is escaped here, once.
-function drawerTaskHtml(task){
-  var th = thresholdsFor(task.cat, task.sub, task.track);
-  var u = ageUrgency(task.days, th);
-  var whose = DRAWER_WHOSE[stageOwner(task.cat, task.sub, task.track)] || "";
-  // The age badge carries the limit in its tooltip; the long "Clock" sentence
-  // that used to sit here was dropped at staff request as noise.
-  return '<section class="dr-task" data-track="' + esc(task.track) + '">' +
-    '<h3 class="dr-task-h">' + esc(task.label) + '</h3>' +
-    '<p class="dr-age age ' + u.cls + '" title="' + esc(thresholdText(th)) + '">' +
-      (u.icon ? '<span class="age-ic" aria-hidden="true">' + u.icon + '</span>' : '') +
-      '<span class="age-t">' + esc(u.text) + '</span></p>' +
-    '<dl class="dr-kv">' +
-      '<dt>Stage</dt><dd>' + esc(stageLabel(task.cat, task.sub)) + (whose ? ' <span class="dr-muted">(' + whose + ')</span>' : '') + '</dd>' +
-      '<dt>Status</dt><dd>' + esc(taskStatusText(task.track, task.status)) + '</dd>' +
-      drawerPersonHtml(task) + drawerFlagsHtml(task) +
-      '<dt>Status date</dt><dd>' + (task.date ? esc(fmtDate(task.date)) : '<span class="dr-muted">None in the report</span>') + '</dd>' +
-    '</dl>' +
-    (task.comments ? '<div class="dr-comments"><span class="dr-label">Comments</span><p>' + esc(task.comments) + '</p></div>' : '') +
-  '</section>';
+  return rows
+    ? '<p class="rd-note">This view’s review is marked.</p>' +
+      '<div class="rd-wrap"><table class="rd-table"><thead><tr><th scope="col">Review</th><th scope="col">Status</th>' +
+      '<th scope="col">Assigned to</th><th scope="col">Department</th><th scope="col">Status date</th>' +
+      '<th scope="col">Age</th><th scope="col">Latest comment</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    : '<p class="rd-note">No open review tasks.</p>';
 }
 
 // Who the stage is waiting on. "With the City" is left out: it is the normal
-// case and the stage says so.
+// case and the status says so.
 var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the applicant", done: "This review is done" };
 
 // Who has the task. Land Use and the live task list (assignment "known") say
-// "Assigned to"; otherwise the report only knows the last person who acted,
-// and the window says so instead of calling them the owner (roadmap A3).
-function drawerPersonHtml(task){
-  if ((REVIEW_TRACKS[task.track] || {}).kind === "record") return "";
-  if (task.assignment === "unknown") {
-    return '<dt>Assigned to</dt><dd><span class="dr-muted">Current assignment not reported</span></dd>' +
-      '<dt>Last action by</dt><dd>' + (task.actionBy ? esc(task.actionBy) : '<span class="dr-muted">None reported</span>') + '</dd>';
+// who it is assigned to; otherwise the report only knows the last person who
+// acted, and the table says so instead of calling them the owner (roadmap A3).
+// Other active instances of the same review (roadmap R10) are listed, never
+// dropped, and the last actor is shown when that is not the assignee.
+function reviewPersonHtml(t){
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record") return '<span class="kv-none">Not applicable</span>';
+  var html;
+  if (t.assignment === "unknown") {
+    html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
+  } else {
+    html = (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>') +
+      (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
+    if (t.actionBy && t.actionBy !== t.rev) {
+      html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
+    }
   }
-  var label = task.assignment === "approval" ? "Assigned from approval" : (task.assignment === "known" ? "Assigned to" : "Reviewer");
-  return '<dt>' + label + '</dt><dd>' + (task.rev ? esc(task.rev) : '<span class="dr-muted">Not Yet Assigned</span>') +
-    (task.assignment === "known" && task.dept ? ' <span class="dr-muted">(' + esc(task.dept) + ')</span>' : '') +
-    (task.assignedDate ? ' <span class="dr-muted">since ' + esc(fmtDate(task.assignedDate)) + '</span>' : '') + '</dd>' +
-    drawerOthersHtml(task) + drawerLastActionHtml(task);
-}
-
-// Other active instances of the same review (roadmap R10): the row shows the
-// most recently assigned one; the rest are listed here, never dropped.
-function drawerOthersHtml(task){
-  if (!task.others || !task.others.length) return "";
-  return '<dt>Also active</dt><dd>' + task.others.map(function(o){
-    return (o.name ? esc(o.name) : '<span class="dr-muted">Not Yet Assigned</span>') +
-      (o.basis === "approval" ? ' <span class="dr-muted">(from approval)</span>' : '') +
-      (o.date ? ' <span class="dr-muted">since ' + esc(fmtDate(o.date)) + '</span>' : '');
-  }).join('; ') + '</dd>';
-}
-
-// The last person to act, when that is not the assignee (a previous actor is
-// history, not the current assignment).
-function drawerLastActionHtml(task){
-  if (!task.actionBy || task.actionBy === task.rev) return "";
-  return '<dt>Last action by</dt><dd>' + esc(task.actionBy) + (task.actionDept ? ' (' + esc(task.actionDept) + ')' : '') + '</dd>';
+  if (t.others && t.others.length) html += '<span class="rd-sub">Also active: ' + t.others.map(function(o){
+    return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.basis === "approval" ? ' (from approval)' : '') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+  }).join('; ') + '</span>';
+  return html;
 }
 
 // Land Use: the report's explicit workflow flags, which readiness relies on.
-function drawerFlagsHtml(task){
-  if (task.track !== "lu") return "";
+function reviewFlagsHtml(t){
+  if (t.track !== "lu") return "";
   function flag(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
-  return '<dt>Task active</dt><dd>' + flag(task.activityKnown, task.active) +
-    '</dd><dt>Task complete</dt><dd>' + flag(task.completionKnown, task.complete) + '</dd>';
+  return '<span class="rd-sub">Task active: ' + flag(t.activityKnown, t.active) +
+    ' · complete: ' + flag(t.completionKnown, t.complete) + '</span>';
 }
 
 // What sits beside the number in the window's title line: the address and the
@@ -172,10 +117,6 @@ function drawerIdentHtml(p){
 // Pure: reads only p, STATE.today (through reviewTasks) and config.
 function drawerHtml(p, rt){
   var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
-  var tracks = Object.keys(REVIEW_TRACKS);
-  tracks.sort(function(a, b){ return (a === view.track ? 0 : 1) - (b === view.track ? 0 : 1); });
-  var tasks = [];
-  tracks.forEach(function(track){ tasks = tasks.concat(tasksFor(p, track)); });
   var accela = accelaLinkFor(p);
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
@@ -209,8 +150,7 @@ function drawerHtml(p, rt){
     '<div class="dr-main">' +
       '<section class="dr-reviews" aria-label="Reviews">' +
         '<h3 class="dr-sec">Reviews</h3>' +
-        (tasks.length ? '<div class="dr-grid">' + tasks.map(drawerTaskHtml).join("") + '</div>'
-          : '<p class="dr-muted">No open review tasks.</p>') +
+        reviewsTableHtml(p, rt) +
       '</section>' +
       '<section class="dr-side" aria-label="Contacts and email">' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
@@ -288,7 +228,6 @@ function closeDrawer(){
   markDrawerRow(id, false);
   var target = _drawer.returnTo;
   if ((!target || !target.isConnected) && _drawer.workReturn) target = document.querySelector('#workBody [data-work-record="' + cssEscape(id) + '"] [data-work-act="details"]');
-  if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .drawer-btn');
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
   if (!target || target.getClientRects().length === 0) target = document.getElementById("q");
   _drawer.returnTo = null;
@@ -298,7 +237,7 @@ function closeDrawer(){
 }
 
 function markDrawerRow(id, open){
-  var btn = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .drawer-btn');
+  var btn = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
   if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
   if (btn) btn.closest(".rec").classList.toggle("is-drawer", open);
 }
@@ -342,9 +281,7 @@ function wireDrawer(){
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
   document.getElementById("list").addEventListener("click", function(ev){
-    var det = ev.target.closest(".details-btn");
-    if (det) { toggleInlineDetails(det.closest(".rec"), det); return; }
-    var btn = ev.target.closest(".drawer-btn");
+    var btn = ev.target.closest(".details-btn");
     if (!btn) return;
     var id = btn.closest(".rec").getAttribute("data-record-id");
     openDrawer(id, btn);

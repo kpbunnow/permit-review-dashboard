@@ -531,11 +531,6 @@ function renderOneRecord(p){
 
   var searchBlob = buildSearchBlob(p, contacts, designers);
 
-  // Full details opens in the card (inline, 5.97); a refresh redraws the
-  // list, so a permit whose details were open comes back open.
-  var detailsId = "det-" + encodeURIComponent(p.record_id);
-  var detailsOpen = !!_inlineDetails[p.record_id];
-
   var addrHtml = p.address ? esc(p.address) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
@@ -560,8 +555,9 @@ function renderOneRecord(p){
         '</div>' +
         '<div class="rec-right">' +
           issHtml + renderContactBubble(p, contacts, designers) +
-          '<button class="details-btn" type="button" aria-expanded="' + (detailsOpen ? 'true' : 'false') + '"' +
-            ' aria-controls="' + esc(detailsId) + '" aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
+          // Opens the details window directly (6.20, staff request).
+          '<button class="details-btn" type="button" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"' +
+            ' aria-label="Full details for ' + esc(p.record_id) + '">Full details</button>' +
           '<span class="rec-date"></span>' +
           '<button class="age" type="button" title="Click to toggle sort by age" aria-live="polite"></button>' +
         '</div>' +
@@ -569,8 +565,6 @@ function renderOneRecord(p){
       '<div class="rec-body">' +
         taskSummary + '<div class="tracks"' + (multiple ? ' id="' + esc(taskListId) + '"' : '') + '>' + trackBlocks + '</div>' +
       '</div>' +
-      '<div class="rec-details' + (detailsOpen ? '' : ' hidden') + '" id="' + esc(detailsId) + '">' +
-        (detailsOpen ? inlineDetailsHtml(p, reviewType()) : '') + '</div>' +
     '</div>'
   );
 }

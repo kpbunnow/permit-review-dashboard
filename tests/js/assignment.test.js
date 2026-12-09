@@ -47,8 +47,8 @@ test('after reassignment from A to B, open work belongs to B; A stays the last a
   // 6.15: the line shows the name only; the label and department are in the hover text.
   if (row) assert.match(row, /title="Assigned to: Current Owner \(Example Section\)"><span class="visually-hidden">Assigned to: <\/span><span class="trk-name">Current Owner<\/span><\/span>/);
   const drawer = D.drawerHtml(p, 'plan');
-  assert.match(drawer, /<dt>Assigned to<\/dt><dd>Current Owner/);
-  assert.match(drawer, /Last action by<\/dt><dd>Previous Actor/);
+  // 6.20: the window's reviews table, "Assigned to" column.
+  assert.match(drawer, /<td>Current Owner <span class="kv-dept">since 12\/01\/2026<\/span><span class="rd-sub">Last action by Previous Actor<\/span>/);
 });
 
 test('unknown assignment stays unknown: shown as last action, never owned', () => {
@@ -65,8 +65,7 @@ test('unknown assignment stays unknown: shown as last action, never owned', () =
   assert.match(next, /You acted last on Building Code Review; its current assignment is not reported/);
   assert.match(D.workNext(p, tasks, 'Someone Else'), /Current assignment is not reported/);
   const drawer = D.drawerHtml(p, 'plan');
-  assert.match(drawer, /Current assignment not reported/);
-  assert.match(drawer, /Last action by<\/dt><dd>Previous Actor/);
+  assert.match(drawer, /<td><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/td>/);
 });
 
 test('an approved task without a live assignee uses its approval actor', () => {
@@ -76,8 +75,8 @@ test('an approved task without a live assignee uses its approval actor', () => {
   const t = plan(D, p);
   assert.equal(t.assignment, 'approval');
   assert.equal(t.rev, 'Decider');
-  assert.match(D.inlineDetailsHtml(p, 'plan'), /Decider[\s\S]*from approval/);
-  assert.match(D.drawerHtml(p, 'plan'), /Assigned from approval<\/dt><dd>Decider/);
+  assert.match(D.reviewsTableHtml(p, 'plan'), /Decider[\s\S]*from approval/);
+  assert.match(D.drawerHtml(p, 'plan'), /<td>Decider <span class="kv-dept">\(from approval\)<\/span><\/td>/);
 });
 
 test('a reported task with nobody assigned is unassigned, not unknown', () => {
@@ -127,7 +126,7 @@ test('R10: two same-day assignments: the 14:00 one is current, whatever the row 
     assert.equal(plan(D, p).rev, 'Afternoon Owner');
     // The other active instance is kept, not dropped.
     assert.deepEqual(Array.from(plan(D, p).others, o => o.name), ['Morning Owner']);
-    assert.match(D.drawerHtml(p), /Also active<\/dt><dd>Morning Owner/);
+    assert.match(D.drawerHtml(p), /<span class="rd-sub">Also active: Morning Owner since 12\/07\/2026<\/span>/);
   }
 });
 
@@ -187,7 +186,7 @@ test('Site Plan approval actor is visible without changing explicit completion a
   assert.equal(t.rev, 'Avery <Example>'); assert.equal(t.assignment, 'approval');
   assert.equal(t.complete, false); assert.equal(D.landUseTaskOpen(t), true);
   assert.match(D.renderOneRecord(p), /Avery &lt;Example&gt;[\s\S]*from approval/);
-  assert.match(D.inlineDetailsHtml(p, 'lu'), /Avery &lt;Example&gt;[\s\S]*from approval/);
+  assert.match(D.reviewsTableHtml(p, 'lu'), /Avery &lt;Example&gt;[\s\S]*from approval/);
   assert.equal(Array.from(D.workTasks(p)).find(t => t.track === 'lu').rev, t.rev);
 });
 
@@ -200,7 +199,7 @@ test('additional active review instances disclose their own approval fallback wi
   const t = plan(D,p);
   assert.equal(t.rev, 'Primary Owner'); assert.equal(t.others[0].name, 'Additional Approver');
   assert.equal(t.others[0].basis, 'approval'); assert.equal(t.others[1].name, '');
-  for (const html of [D.inlineDetailsHtml(p,'plan'), D.drawerHtml(p,'plan')]) {
+  for (const html of [D.reviewsTableHtml(p,'plan'), D.drawerHtml(p,'plan')]) {
     assert.match(html, /Additional Approver[\s\S]*from approval/);
     assert.doesNotMatch(html, /Prior Actor/);
   }

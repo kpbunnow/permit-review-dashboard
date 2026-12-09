@@ -230,7 +230,6 @@ function applyViewChange(f){
   if (drawerIsOpen()) fillDrawer();   // the new view's review leads the drawer, with its templates
 
   layoutTracks(rt);
-  refreshInlineDetails(rt);
   syncTemplateChoices(rt);
   updateHeaderDates(rt);
   sortByAge();
