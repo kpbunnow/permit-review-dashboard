@@ -153,10 +153,23 @@ selector `issued`, Full details section `issued`). Cards: issued in the last
   `G6_ISS_FNAME` / `G6_ISS_LNAME` (`REC_FUL_NAM` is the saving login). All
   twelve columns the history query reads were confirmed present.
 
+### Item 6, steps 1–2 on 6.11 (2026-12-09)
+
+- Step 1 passed: `db_issued_live` 5,419 (equal to the hand-run rule),
+  `db_history_live` 35,488.
+- Step 2: `validate history --live` ok (16,435 rows, 3,063,086 bytes,
+  21,509 ms, 2 extra columns: ActionBy and Bounded). Counts-only check:
+  **33,445 task instances**, 35,490 statuses, 0 blank statuses in 180 days, so
+  the 15,000-instance cap was reached. Maintainer: raise it to 40,000 (6.12).
+- `validate issued --live` failed: "Incorrect syntax near the keyword
+  'LEFT'" / "'ORDER'". The 6.10 query pasted the candidate FROM ... WHERE
+  directly before its LEFT JOIN / OUTER APPLY. 6.12 wraps the candidates in a
+  derived table; `tests/test_issued_source.py` now checks every fixed query
+  and probe for a JOIN or APPLY after WHERE.
+
 ### Remaining source acceptance (city PC, one step at a time)
 
-1. `python serve_dashboard.py --diagnose --database` (6.11): `db_issued_live`
-   about 5,400 and `db_history_live` passes with a count.
+1. Done on 6.11 (above).
 2. `python tools/sql_discovery.py validate issued --live`: ok, rows equal the
    probe count (same day), bytes and time within the bound.
 3. The dashboard's Issued permits view loads; its count matches item 2.

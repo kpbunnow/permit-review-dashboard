@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.11"
+VERSION = "6.12"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -405,7 +405,7 @@ DATABASE_VIEWS = {
                 "scope": "Plan and Zoning review task instances with a status in the last 180 days",
                 # 5.87 (roadmap F7): hard bounds, never a silent cut; rows
                 # carry Bounded / Truncated when one is reached.
-                "bounds": {"tasks": 15000, "statuses_per_task": 100},
+                "bounds": {"tasks": 40000, "statuses_per_task": 100},
                 "payload": HISTORY_PAYLOAD_BUDGET},
 }
 DATABASE_VIEW_PREFIX = "/db/"
