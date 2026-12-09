@@ -1,198 +1,121 @@
-# Build prompt: reusable direct SQL data foundation
+# Build prompt: first real SQL dataset after Q1–Q6
 
-Copy the prompt below into the implementation task. Status and priority are
-authoritative in [ROADMAP](../ROADMAP.md); detailed criteria are in
-[SQL_DATA_ACCESS_PLAN](../SQL_DATA_ACCESS_PLAN.md). This prompt authorizes work
-when invoked as a new build task; its preparation does not implement the plan.
+Current scope and status belong to [ROADMAP](../ROADMAP.md). This replaces the
+superseded instruction to rebuild Q1–Q6. The next dataset selected by the
+maintainer is **S1: issued-permit summary**. Copy the prompt below into its
+implementation task; verify current main and the available real source facts.
 
 ---
 
 You are developing `kpbunnow/permit-review-dashboard`.
 
-## Objective and scope
+## Objective
 
-Implement roadmap Q1–Q6, the highest planned development priority: a reusable
-direct-SQL data foundation that lets future views consume data never used in
-the old SSRS reports. The normal path must be:
+Use the reviewed Q1–Q6 infrastructure to integrate the first real
+issued-permit summary, independent of the old report populations. Complete
+verified source intake before authoring a production query or assigning field
+meanings. Do not rewrite the shared foundation or add an SSRS report.
 
-**Discover schema → document source → author fixed SQL → register contract →
-validate/bind parameters → fetch a scoped dataset → normalize records/subjects
-→ reuse selectors/details → verify and release.**
+The reviewed baseline is v6.03, with defects corrected in PRs #118/#119.
+Resolve current main and inspect local work first; preserve concurrent changes.
+Read AGENTS.md, docs/ROADMAP.md, docs/CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md,
+docs/SQL_FIRST_DATASET_CHECKLIST.md, docs/SQL_SOURCE_RECIPE.md,
+docs/SQL_SOURCE_INTAKE_TEMPLATE.md, docs/SQL_DATA_ACCESS_PLAN.md,
+docs/FOUNDATION_READINESS.md, docs/DIRECT_SQL_VIEWS_ROADMAP.md,
+docs/RELEASE_ACCEPTANCE.md and the relevant staff acceptance instructions.
 
-The code baseline when this prompt was prepared was main v5.99 at
-`a08739dc361a0a9a00e2f4ab3dac26af34b32daa`. Resolve current main first, review
-newer developments, inspect local work and preserve it. Do not assume that
-saved checkouts or this baseline are current.
+## Phase 1: establish real source facts
 
-Read `AGENTS.md`, `docs/ROADMAP.md`, `docs/SQL_DATA_ACCESS_PLAN.md`,
-`docs/SQL_SOURCE_INTAKE_TEMPLATE.md`, `docs/FOUNDATION_PLAN.md`,
-`docs/FOUNDATION_READINESS.md`, `docs/DIRECT_SQL_VIEWS_ROADMAP.md`,
-`docs/ARCHITECTURE.md`, `docs/RELEASE_ACCEPTANCE.md`, the latest review and
-the staff acceptance checklist. Use existing contracts and implementation;
-do not commission another F1–F8 rewrite.
+Follow the itemized SQL_FIRST_DATASET_CHECKLIST. On an authorized city
+workstation, use the development-only fixed metadata discovery tool through
+the existing configured connection/linked route. Do not contact city SQL,
+SSRS or Accela from automated checks. Never request credentials or commit
+real rows, staff information, raw driver errors or private account details.
 
-This task covers shared infrastructure and test-only issued/inspection-shaped
-proof. Do not implement or enable production issued-permit, inspection,
-inspection-history or expiration views/queries/rules/tabs. Real schema/access
-facts remain unknown until verified. Existing no-review issuance stays in
-scope for compatibility, with its separate SA17/targeted SA09 acceptance gate.
+Find or ask the source owner for:
 
-## Preserve the working program
+- authoritative issued date/status, their timezone/NULL/correction/reissuance
+  meanings and live versus reporting-copy update guarantees;
+- verified agency/internal/public identity, stable keys, joins/cardinality,
+  address mapping and intended account permissions;
+- the maintainer's initial population: open issued versus also closed,
+  included types/agency, void/withdrawn treatment and issued-date window;
+- real volumes, acceptable query plan/time and transport/certificate decision.
 
-- Keep the Python stdlib runtime, Python 3.14 minimum, Windows PowerShell 5.1
-  SqlClient bridge, Windows integrated auth, loopback-only binding/Host checks,
-  no-console launch/update behavior and one committed built HTML file.
-- Keep trusted SQL in release code. The browser supplies only registered IDs
-  and declared values, never SQL, arbitrary identifiers/targets or query files.
-  No staff SQL console, new shared service, runtime package/CDN or framework.
-- Preserve accepted review/issuance/history behavior, source/view IDs, lazy
-  loading/query counts, links, filters, current key semantics, notes/backups
-  and explicit observation migrations.
-- Preserve the 30-day Site Plan record-open-date window, existing warnings,
-  no new formal Site Plan deadlines and personal-only tracking. Messaging and
-  other deferred audiences stay on hold.
-- SA01–SA16 acceptance of v5.93 remains recorded. Do not claim that this
-  certifies new sources. N1/SA17 and X1 encryption/certificate work stay separate;
-  do not weaken security or invent certificate/access guarantees.
-- Automated checks must not call city SQL, SSRS or Accela. Use mocks and
-  synthetic fixtures only. Never commit real data, staff details or credentials.
+Start with a narrow summary: identity, type, status, issued date and address
+where available. An active Permit Issuance task means ready-stage work, not
+proof of issuance. No plan review does not imply issued. Unknown evidence
+stays unknown. If facts cannot be verified, finish independent synthetic
+work and clearly identify the blocked production mapping; do not invent it.
 
-## Delivery phases
+## Phase 2: register the fixed source and adapter
 
-### Q1: complete the registered-source contract
+Use report_scripts.py fixed SELECT text, _SQL_REPORTS, DATABASE_VIEWS,
+DB_PROBES, the generated SOURCE_MANIFEST and the page descriptor. Bind explicit
+typed parameters through the existing PowerShell 5.1 SqlClient/linked path.
+No query text, connection target, table, column or sort expression may come
+from a request or editable runtime file.
 
-Inventory `report_scripts.py`, `_SQL_REPORTS`, `DATABASE_VIEWS`, endpoints,
-cache/probe registration and browser `REPORT_SOURCES`. Define one owner for
-each contract fact, with generation or drift tests for mirrored metadata.
-Extend incrementally. Specify source/schema IDs, query reference, transport,
-grain, keys, nullable fields, empty behavior, contribution/enrichment, required
-versus optional dependencies, parameter definitions, scope, freshness/source-
-as-of, limits, load policy, minimum versions, diagnostics and acceptance.
-Adding a synthetic source must not require a generic source-ID branch.
+Declare role `records`, lazy loading, one-row grain, keys, scope, schema,
+required/optional fields, parameters and complete row/UTF-8 byte/UTF-16
+value/time/cache budgets. Choose real budgets from measured data. Prefer a
+bounded complete summary first. Do not return page one as a complete workload.
+If paging is necessary, use stable unique non-null keys, the automatic SQL
+overflow binding (logical limit becomes limit + 1), authenticated session
+cursors and honest partial/unknown-total semantics. Do not promise a database
+snapshot the source does not provide.
 
-### Q2: implement actual typed, bound requests
+Use the shared record identity/alias merge, lifecycle facts, record track,
+selector and detail extension. A zero-review issued record must survive
+without a fabricated review task and without joining existing review lists.
+Preserve personal note keys, links and existing source/view IDs. Add drift
+tests for the actual parameterized URL, required keys, schema, scope and budgets.
 
-Support declared record/date/enum/search/limit requests on registered routes
-without breaking existing calls. Reject unknown/duplicate/malformed/oversized
-arguments before SQL execution. Distinguish missing/NULL, normalize once and
-make timezone/sort/search semantics explicit. Sort identifiers are trusted
-registered variants, not raw request fragments.
+## Phase 3: prove behavior and compatibility
 
-Pass bounded structured values from Python into PowerShell and bind explicit
-SqlClient types/lengths. Prove values never become executable SQL, including
-the actual linked-server/remote-query hop; outer binding plus concatenated
-inner SQL is unacceptable. Select a supported binding mechanism and test the
-real payload/parameter objects. Do not substitute escaping, AddWithValue type
-guessing, ad-hoc query builders or an unverified remote API. Preserve existing
-authentication, no-console subprocess behavior and timeout/error handling.
-Redact parameter values from HTTP access logs/query strings, support output,
-driver-error messages and cache-key diagnostics; no private values are echoed.
+Use synthetic fixtures and mocked SQL only in automation. Cover duplicate
+joins, zero-review records, status/type exclusions, date boundaries,
+NULL/corrected dates, key conflicts, empty/unavailable/partial data,
+oversized answers, schema compatibility, late/failing requests, notes and
+normal list/filter/count/detail behavior. Two consumers must be able to share
+a source without sharing inappropriate membership. Scoped detail sources,
+if needed, must retain scope/schema and bounded page keys, qualify mixed
+file/live provenance and recover from rejected cursors.
 
-### Q3: add a developer-only discovery/validation workflow
+Run all AGENTS build/Python/JavaScript/lint requirements, manifest checks and
+relevant Chromium scenarios. Keep maximum-history regressions passing.
+Rebuild and commit the single HTML; bump runtime VERSION/CHANGELOG. Make
+focused PRs, recheck current main/expected PR head, and merge only after all
+required checks succeed. Do not publish to a staff share as part of this task.
 
-Use fixed metadata SELECT templates with bound filters and a metadata fixture.
-Discover selected schema/column/type/nullability/key/relationship information
-through an authorized local procedure; no generic runtime SQL editor or staff
-endpoint. Complete the intake/data dictionary before a real adapter is enabled.
+## Phase 4: verify the real dataset before trial/promotion
 
-Validate registered queries with shape checks and bounded counts/samples when
-separately authorized locally. Synthetic executors cover automated tests.
-Metadata visibility does not prove table access. Default output is metadata,
-counts/timing and sanitized failure categories; exclude real rows/private
-identifiers and raw errors from repo/support output. Development tools must
-not enter the staff release archive.
+On the authorized city workstation, validate the registered query with the
+intended accounts, compare distinct counts for the identical scope against an
+independent query, inspect the plan/time with the DBA and compare varied
+records with Accela using SQL_FIRST_DATASET_CHECKLIST. Record sanitized dated
+outcomes in a new source-specific acceptance item. Tests prove software, not
+city permissions, authoritative semantics or business acceptance.
 
-### Q4: integrate new data through records and subjects
+Only enable a trial after real-source checks pass; promote after dated staff
+acceptance and maintainer agreement. Update ROADMAP once per stable item with
+links to PR/test evidence, remaining source facts and acceptance status. Keep
+objectives/instructions/dependencies/completion criteria organized; consolidate
+superseded instructions rather than appending another competing status.
 
-Use existing identity/provenance/membership, typed subjects, pure rules,
-selectors and detail extensions. Prove a zero-review issued record can carry
-distinct inspection-shaped attempts/results/parents with full timestamps and
-separate assignment/action/result actors. Do not invent review tasks or new
-inspection key mappings. Maintain deterministic duplicate/replay/arrival-order
-behavior and qualify unknown requirements, dates, conflicts and missing parents.
+## Preserve scope and architecture
 
-Register two test-only views sharing a source with independent membership and
-a per-permit lazy detail source. No production feature registration or empty tab.
+Keep standard-library runtime, Python 3.14 minimum, PowerShell 5.1/ASCII,
+Windows integrated sign-in, no-console launch/update, loopback/Host checks,
+read-only business data and one built HTML. Preserve accepted v5.93
+SA01–SA16/F1–F8 and R1–R10 regressions. N1's expanded trial/SA17 and X1 DBA
+encryption decision remain separate; do not infer their completion.
 
-### Q5: isolate scope, costs and coverage
+Keep personal tracking, the approved Site Plan 30-day record-open window and
+existing warnings/no formal new Site Plan deadlines. S1 declares its own scope.
+Do not implement production inspection requirements/scheduling/results/history,
+expiration policies, shared messaging or placeholder tabs. Those need separate
+requests and verified source intake.
 
-Refactor request/cache/snapshot identity as needed: source-only caches and one
-snapshot per provider cannot mix different parameter scopes safely. Use a
-canonical source/schema/typed-parameter/scope/order/page/context key. Share
-identical in-flight work, isolate other keys, and bound entries/bytes/TTL.
-
-Test A/B record and filter races: failed B must not show A's history, late A
-must not paint into B, and details cannot replace a whole list or imply global
-deletion. Keep source coverage, last-good/error state and tokens scoped.
-
-Define per-source row/byte/value/time budgets and stable keyset/cursor semantics
-when paging is required. Do not invent source snapshot/watermark guarantees.
-Search/filter/count/print must cover the intended dataset or visibly state
-their limits; a loaded page is not the whole workload. Distinguish fetched-at,
-source-as-of, live/copy, partial/unavailable/empty and unknown totals. Retain
-lazy summaries/details and accurate, separated performance measurements.
-Carry scope/bounds in response metadata and preserve them for exported copies
-or mark them unknown. File names do not verify scope; imported record A history
-must not enter record B's cache when HTTP headers are absent.
-
-### Q6: demonstrate the full path and publish the contributor recipe
-
-Use test-only issued-summary, inspection-work and per-permit history contracts.
-Exercise the actual HTTP → validation → bound payload → scoped cache/XML →
-browser adapter → shared selectors/details path with synthetic executors.
-Helper-only proof is insufficient.
-
-Cover zero reviews, repeated/concurrent subjects, unknown requirements/dates,
-reorder/replay, partial/failure/retry, parameter injection/invalid values,
-scope/cache eviction, cursor changes, late responses, source/schema upgrade and
-rollback, and preservation of personal notes. Keep all existing regressions.
-Add meaningful Windows parameter-object self-tests and browser/budget checks.
-
-Document the source authoring recipe, dictionary/intake example, compatibility
-decisions, per-source budgets, measured results and future city-PC checklist.
-Separate software proof from real schema/access/freshness, staff rules and
-feature enablement. Update ROADMAP once per stable Q ID with PR/test evidence.
-
-## Questions and external inputs
-
-No live source information is needed to build the shared software and synthetic
-proof. Do not guess actual inspection tables, IDs, authoritative dates, required
-inspection rules, record types, update schedules or permissions. Use the intake
-template for verified facts. Ask concise targeted questions only for missing
-decisions that block a dependent step; continue independent Q work. Credentials
-and real report exports are not requested.
-
-Real future queries need intended-role access, full key/join semantics, useful
-scope/volumes, update/watermark guarantees and representative Accela comparisons.
-Record those checks separately before enabling/promoting the source/view.
-
-## Verification and delivery
-
-Complete Q1–Q6 in focused phases/PRs; do not stop after drafting architecture or
-adding unused abstractions. Keep the normal program usable after every phase.
-For each code phase follow AGENTS, bump VERSION/CHANGELOG where staff-facing,
-rebuild HTML for source changes and update release file lists if runtime files
-are added. Use the project development lock files/tooling.
-
-Run:
-
-```bash
-python tools/build_dashboard.py
-python tools/build_dashboard.py --check
-python -m unittest discover -s tests -v
-node tools/check_inline_js.js
-node --test
-python -m pyflakes serve_dashboard.py report_scripts.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools
-NODE_PATH=tools/browser/node_modules node tools/browser_smoke.cjs
-```
-
-Run relevant existing maximum-history/fragmentation audits and changed-source
-budget/parameter tests. Repeat/broaden checks when changes or failures justify
-it. Validate documentation links, stable IDs and compatibility anchors.
-
-If the session authorizes publication/merging, push focused PRs and merge only
-after required Windows/Ubuntu/browser checks pass on the expected head. Recheck
-main/PR head and preserve concurrent work; no city deployment or live-source
-acceptance is implied by merging. Report implementation, tests, PRs, limitations
-and remaining source-specific inputs. The software gate is complete only when
-the end-to-end Q6 proof and accepted-program compatibility gates pass.
+Deliver findings/fixes, PRs/check evidence, the actual source contract and
+roadmap changes. State precisely what still needs the maintainer, staff or DBA.

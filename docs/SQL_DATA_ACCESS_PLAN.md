@@ -9,8 +9,13 @@ criteria. [The build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) is the
 implementation handoff; [the source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md)
 records the real source facts needed later.
 
-This change is planning only. Q1–Q6 below are instructions for a subsequent
-implementation task, not a claim that these capabilities are already delivered.
+The phase objectives below are retained design/completion criteria, not a
+second current-status register. Q1–Q6 was implemented in v6.00–6.01 and reviewed
+with corrections in v6.02–6.03; see the
+[review](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) for the exact tested slice and
+limits. The next real dataset selected by the maintainer is S1, issued-permit
+summary; follow its [operator checklist](SQL_FIRST_DATASET_CHECKLIST.md).
+Synthetic proof does not establish new city source access or field meanings.
 
 ## Goal and scope
 
@@ -20,14 +25,14 @@ contract, validate it, and connect its records/subjects to one or more views.
 Existing report definitions must not determine which datasets can be queried.
 One source can support several views, and one view can combine several sources.
 
-The current task authorizes analysis, roadmap and a build prompt. The proposed
-foundation build covers shared infrastructure and synthetic end-to-end proof.
-It does not authorize new production inspection/issued-permit/expiration
-queries, business rules, screens or empty menu tabs. Those features follow
-their own scope and source discovery. Existing no-review issuance is already
-implemented; its expanded v5.99 population still has its focused SA17 gate.
+The foundation scope covers shared infrastructure and synthetic proof. The
+maintainer subsequently selected issued-permit summary for first real-source
+intake/integration (S1); it depends on verified mappings and acceptance.
+Production inspection/expiration queries, policies and screens remain deferred.
+Additional views follow their own source discovery and request. Existing
+no-review issuance is already implemented; its expanded v5.99 population still has its focused SA17 gate.
 
-## Current baseline and actual gaps
+## Original v5.99 baseline and design gaps
 
 | Area | Available in v5.99 | Work this initiative adds |
 |---|---|---|
@@ -305,17 +310,17 @@ listed. This completes the software foundation, not a future inspection feature.
 | 3 | Q3 metadata workflow and dictionary fixture | Yes for tooling; real discovery remains external |
 | 4 | Q4 adapters and Q5 scope/caching/budget integration | Yes, using explicit test-only contracts |
 | 5 | Q6 end-to-end proof and contributor handoff | Yes for software; no real-source access claim |
-| Later | A separately requested production dataset/view | Requires its verified source facts and rule/acceptance scope |
+| Next | S1 issued-permit summary (maintainer selected) | Requires verified source facts, population and acceptance scope |
 
 Use focused PRs and update ROADMAP evidence once per item; do not claim finished
 work by appending conflicting summaries. Urgent verified defects/security issues
 remain immediate maintenance; N1 acceptance and X1 DBA work can continue in
-parallel without diverting the highest planned development priority.
+parallel with S1. Use ROADMAP for present priorities, not this historical delivery order.
 
 ## Information needed for actual future datasets
 
-No additional user decision is required to finish this plan or its synthetic
-foundation build. Real source integration will need the completed intake:
+The shared software review can proceed independently. S1 and later real source
+integrations need a completed intake and source-specific acceptance:
 
 - Readable schema/table/view names, column types and parent/subject/event keys.
 - Issued/closed/void population and the intended permit types/audiences.

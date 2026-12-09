@@ -1,213 +1,198 @@
 # Development roadmap
 
-Baseline v5.99; updated for the maintainer's direct-SQL foundation priority.
-This is the authoritative list of **open** work. Finished items are not repeated here; their one-line
-record is under [Closed items](#closed-items-reference-only) and their history
-is in the [CHANGELOG](../CHANGELOG.md),
-[RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md) and the dated reviews in `docs/`.
+Reviewed baseline: **v6.03**, following the Q1–Q6 implementation in PRs
+[#115](https://github.com/kpbunnow/permit-review-dashboard/pull/115),
+[#116](https://github.com/kpbunnow/permit-review-dashboard/pull/116) and
+[#117](https://github.com/kpbunnow/permit-review-dashboard/pull/117), with
+[review findings](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) and corrections in
+[#118](https://github.com/kpbunnow/permit-review-dashboard/pull/118) and
+[#119](https://github.com/kpbunnow/permit-review-dashboard/pull/119).
 
-## Highest priority: reusable direct SQL data foundation
+This document owns each stable item's current status. Linked plans supply
+objectives and instructions; dated reviews supply evidence. The register keeps
+Q1–Q6 visible as implemented capabilities so future work does not rebuild them.
+Historical accepted items remain under [Closed items](#closed-items-reference-only).
 
-**Q1–Q6 is the highest planned development priority**, ahead of additional
-product views and optional display work. Build a repeatable path from newly
-discovered SQL information to registered, parameterized, bounded datasets and
-shared views, without requiring an SSRS report.
+## Highest priority: reusable direct SQL data access
 
-- [Analysis, implementation phases and completion criteria](SQL_DATA_ACCESS_PLAN.md)
-- [Copyable build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
-- [Source intake and data dictionary template](SQL_SOURCE_INTAKE_TEMPLATE.md)
+The long-term priority remains a repeatable route from verified database facts
+to bounded sources and shared views, independent of SSRS reports. **The next
+step is S1: issued-permit summary**, selected by the maintainer after this review.
+Use it to validate the real authoring/access process before adding more complex
+inspection datasets. Fix any reproduced correctness/security issue immediately.
 
-This is a new initiative extending the accepted F1–F8 baseline. It does not
-reopen original acceptance or claim future source access. The present change
-is documentation only; the foundation code is the next build task. Keep urgent
-verified correctness/security fixes immediate, and allow N1 acceptance/X1 DBA
-work to proceed in parallel. Production inspection/expiration views remain
-future work with their own source/rule scope.
+Q1–Q6 now has working code and an end-to-end synthetic proof. Its implemented
+slice supports a scoped issued-record list, two shared views and lazy paged
+per-record events. It does **not** prove access to new city tables, their date
+and status meanings, production volumes or stable cross-page snapshots.
+
+- [Phase objectives and architecture](SQL_DATA_ACCESS_PLAN.md)
+- [Contributor registration recipe](SQL_SOURCE_RECIPE.md)
+- [First real dataset: operator checklist](SQL_FIRST_DATASET_CHECKLIST.md)
+- [Copyable next build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
+- [Source intake/data dictionary template](SQL_SOURCE_INTAKE_TEMPLATE.md)
 
 ## Where the project stands
 
-The earlier review/foundation release is complete and accepted for its scope:
+- Staff accepted v5.93 SA01–SA16 on 2026-12-08; Issuance, Other reviews and
+  Review history were promoted in v5.94. Preserve that
+  [acceptance record](RELEASE_ACCEPTANCE.md#v593-staff-acceptance-a6-sa01sa16-accepted).
+- The accepted F1–F8 structural baseline remains closed for its scope
+  ([readiness record](FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08)).
+  Q1–Q6 extends it; the latest corrections address new scoped-source defects.
+- Existing datasets already use the SQL connection. New datasets require fixed
+  queries and verified mappings/permissions, rather than an SSRS report or a
+  new connection mechanism. Developer discovery is not a staff SQL editor.
+- Expanded no-review issuance (N1/v5.99) still needs SA17 and targeted SA09.
+  Trusted SQL transport encryption (X1) still needs DBA evidence. Neither is
+  closed by synthetic checks or the original v5.93 acceptance.
 
-- **Staff acceptance passed.** User testing of 5.93 against SA01–SA16 was
-  accepted on 2026-12-08 ([record](RELEASE_ACCEPTANCE.md#v593-staff-acceptance-a6-sa01sa16-accepted)).
-- **The trials are now features (5.94).** Issuance, Other reviews and Review
-  history keep the rules and definitions that were tested.
-- **The foundation readiness gate is closed.** Record identity, typed
-  subjects, versioned source contracts, explicit evaluation context,
-  observations, per-view selectors and bounded history are all proven
-  ([record](FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08)).
-
-The no-review issuance trial (N1), introduced in 5.95 and expanded in 5.99,
-needs its focused SA17 check. Q1–Q6 now prepares the reusable SQL authoring and
-data-access process for the next lifecycle datasets. X1, X2 and maintenance
-retain their existing owners; future product views start with a separate
-request and verified source intake.
-
-**Success** stays as before. Staff can quickly see their next action, the
-real owner and status of parallel work, how old and how complete the evidence
-is, and open the right record in Accela. Future views reuse the foundation
-rather than copy loading, filtering, eligibility or detail logic.
+**Success:** staff can identify the next action and the owner of parallel work,
+see how current and complete the evidence is, and open the correct Accela record.
+New views reuse source loading, identity, selectors, details and personal tracking.
 
 ## Standing rules (apply to all work)
 
-1. **Correctness first.** Fix any newly reproduced regression before other
-   work. Keep every R1–R10, dependency, observation/rollback, alias,
-   per-view and maximum-history test. A new source or persisted format must
-   bring its own failure and migration tests.
-2. **Accepted behavior is the baseline.** A change to a source query, a
-   readiness rule, the history definitions or the Site Plan window needs a
-   staff/DBA re-check of the affected SA items before release, recorded in
-   RELEASE_ACCEPTANCE.
-3. **Deferred views stay deferred until requested.** No production queries,
-   screens, policy calculations or empty tabs for: issued permits needing
-   inspections, inspection results/history, or expiration/renewal monitoring.
-   (No-review issuance was requested and is N1; Q1–Q6 uses synthetic future
-   shapes and development tooling without enabling those product views.)
-4. **Scope limits stay.** Keep the 30-day Site Plan record-open-date window and
-   no new formal Site Plan deadlines. Personal notes stay on each computer;
-   shared messaging is on hold. The dashboard remains read-only.
-5. **Architecture stays.** Single-file HTML, standard-library runtime,
-   loopback-only serving, fixed release-controlled SQL, existing view IDs and
-   saved preferences. No framework rewrite.
+1. **Correctness first.** Preserve R1–R10, dependency, identity, observation,
+   rollback, per-view and maximum-history regressions. Reproduce failures with
+   synthetic inputs and add meaningful coverage before release.
+2. **Accepted behavior stays the baseline.** Source queries, rules, history
+   definitions or Site Plan scope changes require targeted staff/DBA re-checks
+   recorded in RELEASE_ACCEPTANCE. New data families get separate acceptance.
+3. **Scope boundaries.** S1 covers issued-permit summary discovery and its
+   first integration. Production inspection requirements/scheduling/results,
+   inspection history, expiration rules and empty placeholder tabs remain
+   deferred until separately requested and mapped. N1 remains its own trial.
+4. **Existing decisions stay.** Personal tracking stays on each computer;
+   shared messaging is on hold. Keep the approved 30-day Site Plan
+   record-open-date window, existing warnings and no formal new deadlines.
+   That window does not define S1's scope.
+5. **Architecture stays.** Standard-library runtime, PowerShell 5.1,
+   Python 3.14 minimum, single built HTML, loopback/Host checks, read-only
+   business data, fixed release-controlled SQL and Windows integrated sign-in.
+   Preserve view/source IDs, links, saved preferences and note keys.
+6. **Evidence stays separate.** Automated checks use mocks/synthetic data only.
+   Do not contact city SQL/SSRS/Accela during automation or commit real rows,
+   staff information, credentials or raw upstream errors. Metadata visibility
+   is not proof of row-read permission or business meaning.
 
 ## Authoritative status register
 
-Open items only. This register owns each stable ID's current status; the
-linked plans contain instructions and criteria, not separate status registers.
+This is the only current status for these IDs. Q rows describe the reviewed
+software slice; real-source acceptance belongs to S1 or a later source item.
 
-| ID | Item | Priority / status | Remaining work | Waiting on |
+| ID | Item | Priority / status | Remaining objective and evidence | Dependencies / owner |
 |---|---|---|---|---|
-| Q1 | Source/query contracts and registration | **Built in 6.00**: `SOURCE_CONTRACT` + `register_database_view`, generated `docs/SOURCE_MANIFEST.json`, recipe `docs/SQL_SOURCE_RECIPE.md`; evidence `tests/test_source_contracts.py`, `tests/js/source-manifest.test.js` (synthetic view through the real handler, no new branch) | Inventory and extend existing registries, schema/grain/identity/scope/parameter/limit contracts and drift invariants; [Q1 criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Developer; no new live data required |
-| Q2 | Typed, bound parameter execution | **Built in 6.00**: declared params checked before PowerShell, `Add-DashboardParams` explicit SqlDbType binding, `EXEC (@q, @p_..) AT` binding proof, log/error redaction, cursors bound to their list; evidence `tests/test_query_parameters.py` (Windows self-test of the binding runs in CI). Remote-hop behaviour is a city-PC check | Validate registered request values and bind explicit types through Python/PowerShell and the actual remote execution hop; [Q2 criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; request identity coordinated with Q5 |
-| Q3 | Developer discovery and query validation | **Built (dev tool, not shipped)**: `tools/sql_discovery.py` fixed INFORMATION_SCHEMA queries with bound filters (local or `--linked`), intake dictionary output, `validate` of registered views (answer file or one live run; counts/bytes/timing/missing columns, never rows; failures by category); evidence `tests/test_sql_discovery.py` with `tests/fixtures/sql_metadata.json`. Real discovery remains an authorized city-PC action; no live source is marked discovered | Fixed metadata-query tooling, dictionary/intake and bounded validation with fixtures; no staff SQL editor; [Q3 criteria](SQL_DATA_ACCESS_PLAN.md#q3--developer-discovery-and-query-validation) | Q1/Q2; real discovery remains a later authorized city-PC action |
-| Q4 | New records/subjects and shared-view adapters | **Built in 6.01 (test-only proof)**: `tests/fixtures/sql_foundation_profile.js` lists zero-review issued records in two views sharing one source (independent membership, unknown kind not assumed) and builds typed event subjects for details without touching the record; evidence `tests/js/scoped-sources.test.js` (Q4 tests). No product inspection/expiration view enabled | Prove zero-review issued records and distinct inspection-shaped subjects through normal shared selectors/details; [Q4 criteria](SQL_DATA_ACCESS_PLAN.md#q4--normalize-new-recordssubjects-for-shared-views) | Q1/Q2; synthetic contracts now, verified intake for real adapters later |
-| Q5 | Scoped requests, caching, coverage and budgets | **Built in 6.00–6.01**: server per-request single-flight caches bounded by entries/bytes, scope echo and keyset cursors (6.00); page `92-scoped-sources.js` canonical requests, scope-checked answers, bounded LRU cache, per-slot errors and late answers, scoped file import, lazy paged details with honest coverage (6.01); evidence `tests/test_query_parameters.py`, `tests/js/scoped-sources.test.js` | Isolate parameter scopes/records/pages, bound caches and responses, retain honest search/count/print and freshness; [Q5 criteria](SQL_DATA_ACCESS_PLAN.md#q5--scoped-caching-coverage-and-bounded-access) | Q1/Q2; Q4 for integrated browser proof |
-| Q6 | End-to-end proof and contributor handoff | **Built in 6.01**: real server with synthetic views (`tools/sql_foundation_demo.py`) driven by the browser scenario "Q6: SQL foundation end to end"; Windows PowerShell 5.1 binding self-test in CI; recipe, budgets and city-PC checklist in `docs/SQL_SOURCE_RECIPE.md`; worked intake `docs/SQL_SOURCE_INTAKE_EXAMPLE.md`. Real sources still need intake, city-PC validation and acceptance | Synthetic HTTP-to-view proof, Windows binding tests, compatibility/budget evidence and repeatable developer recipe; [Q6 criteria](SQL_DATA_ACCESS_PLAN.md#q6--end-to-end-proof-and-contributor-handoff) | Q1–Q5 software; future source acceptance stays separate |
-| N1 | No-review issuance view | P1 / trial (5.99 expanded scope) | Active Permit Issuance with no Plan/Zoning tasks OR every reported review Not Required; source reason/schema 2, shared SQL/diagnostic population and regression evidence in [recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md). Run SA17 and targeted SA09 for the added types; original SA01–SA16 acceptance stands | Staff, DBA (SA17) |
-| X1 | SQL transport encryption | P1 / blocked | The DBA confirms the SQL server presents a trusted certificate. Then add `Encrypt=True` to the connection string, test it on a city PC (every source still loads, `--diagnose --database` passes), and record it | DBA/IT (SA15 did not confirm the certificate) |
-| X2 | Two disabled email templates | P2 / blocked | Enable them once their wording is approved; check the Outlook draft on a city PC | Maintainer wording |
-| M1 | Maintenance | Ongoing | Regressions and staff-reported problems (Standing rule 1); Python and Windows updates within the 3.14 minimum; keep FOUNDATION_READINESS current when a source or contract changes | — |
-| E1 | Inspection audience | Later / deferred | Discovery only, after an explicit request | Maintainer request |
-| E2 | Enforcement audience | Later / deferred | Discovery only, after an explicit request; authorization at the query boundary | Maintainer request |
+| S1 | First real dataset: issued-permit summary | **P0 / next; intake pending** | Verify authoritative issued date/status, population, keys, joins, freshness and intended-role access; then register a bounded records source and a trial view through the shared path. [Instructions and acceptance](SQL_FIRST_DATASET_CHECKLIST.md) | Q1–Q6 reviewed software; maintainer/staff/DBA source facts |
+| Q1 | Source/query contracts and registration | Implemented 6.00; reviewed/corrected 6.02–6.03 | Checked `SOURCE_CONTRACT`, registry and generated manifest; complete parameterized budgets enforced. Existing manifest/client checks pass. New sources add their own drift tests. [Criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Source author; evidence: `test_source_contracts.py`, `source-manifest.test.js` |
+| Q2 | Typed, bound parameter execution | Implemented 6.00; reviewed/corrected 6.02 | HTTP validation, UTF-16 sizes, explicit SqlParameter types, authenticated scoped cursors and private error categories tested. Actual new-source linked execution/intended account remains S1 acceptance. [Criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; `test_query_parameters.py`, `test_q_review_regressions.py`; Windows disconnected binding CI |
+| Q3 | Developer discovery/query validation | Implemented; reviewed/corrected 6.02–6.03 | Fixed metadata queries, fixture dictionary and bounded validation work. Export validation preserves scope/schema; file/metadata errors are sanitized. Real discovery not yet recorded. [Criteria](SQL_DATA_ACCESS_PLAN.md#q3--developer-discovery-and-query-validation) | Q1/Q2; `test_sql_discovery.py`; source owner/DBA for real facts |
+| Q4 | Records/subjects and shared adapters | Implemented 6.01; reviewed | Zero-review issued fixtures feed two independent views; per-record events stay out of list membership. Real adapters still need verified identity/date/subject mappings. [Criteria](SQL_DATA_ACCESS_PLAN.md#q4--normalize-new-recordssubjects-for-shared-views) | Q1/Q2; `scoped-sources.test.js`, foundation regressions |
+| Q5 | Scoped caches, coverage and budgets | Implemented 6.00–6.01; corrected 6.02–6.03 | Correct SQL overflow binding, bounded failure/single-flight caches, bounded browser page retention, versioned file checks, import race isolation and partial coverage tested. Live mutable pages have no snapshot guarantee. [Criteria](SQL_DATA_ACCESS_PLAN.md#q5--scoped-caching-coverage-and-bounded-access) | Q1/Q2/Q4; scoped Python/JS regressions and Q6 browser scenarios |
+| Q6 | End-to-end proof and handoff | Implemented 6.01; reviewed slice expanded 6.03 | Actual loopback handler → synthetic executor → XML → shared views/details passes, including cache pressure and import race. This proves the issued-list/events slice; it does not prove future inspection work, real owners/relationships or city access. [Criteria](SQL_DATA_ACCESS_PLAN.md#q6--end-to-end-proof-and-contributor-handoff) | Q1–Q5; `sql_foundation_demo.py`, three Q6 browser scenarios, recipe/intake example |
+| N1 | No-review issuance | P1 / trial; SA17 pending | Active Permit Issuance plus absent Plan/Zoning tasks or every reported review Not Required; retain schema 2, reason and fee/hold/open-task checks. Run SA17 and targeted SA09 for expanded types. [Review](CODE_REVIEW_2026-12-08_RECENT_PRS.md) | Staff/DBA; original SA01–SA16 acceptance stands |
+| X1 | SQL transport encryption | P1 / waiting on DBA | Confirm a trusted server certificate, then add `Encrypt=True`, check every source/diagnostics on a city PC and record the result. Do not bypass certificate validation. | DBA/IT; SA15 did not establish this |
+| X2 | Two disabled email templates | P2 / waiting on wording | Approve wording, enable templates and verify Outlook drafts on a city PC. | Maintainer |
+| M1 | Maintenance | Ongoing | Reproduce/fix regressions; maintain dependency/Windows/Python compatibility and source-specific readiness evidence. | Developer/staff reports |
+| E1 | Inspection audience | Later / deferred | Discover audience needs and authorization after a separate request. | Maintainer |
+| E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
-## Plan from here
+## Next actions
 
-### First — implement Q1–Q6 before further product views
+1. **Complete S1 intake on a city workstation.** Use the
+   [itemized checklist](SQL_FIRST_DATASET_CHECKLIST.md); establish real mappings
+   and the intended issued population/date scope. Keep real examples local.
+2. **Build S1's fixed query and adapter from verified facts.** Register through
+   Q1–Q6, with synthetic fixtures, a count-only probe, manifest/client drift
+   tests and explicit bounded/full-scope list behavior. Do not guess issuance
+   from a completed workflow task or the absence of plan review.
+3. **Validate S1 before enabling a staff trial.** Check both intended accounts,
+   query cost, boundary samples/counts and Accela comparisons. Record dated
+   results; promote only after source-specific staff acceptance.
+4. **Run N1 and X1 work in parallel.** SA17/targeted SA09 and the DBA certificate
+   decision remain separate. Preserve the accepted baseline while waiting.
 
-1. **Q1:** inventory current registrations and define the complete source/query
-   contract plus intake. Preserve existing IDs and accepted source behavior.
-2. **Q2:** implement typed request validation and actual bound execution,
-   including linked-server semantics; define canonical logical request identity.
-3. **Q3:** provide developer-only metadata discovery/query validation with
-   fixtures and a clear authorized local procedure for real facts.
-4. **Q4/Q5:** integrate adapters/shared views with scoped request caches,
-   independent late/error/last-good behavior, coverage and bounded access.
-5. **Q6:** prove the normal backend-to-browser path with test-only issued and
-   inspection-shaped families; publish recipe, compatibility and test evidence.
+## S1 — first real issued-permit summary
 
-**Software gate:** all phase criteria and AGENTS checks pass; a developer can
-register the next dataset without duplicating generic loading/view code.
-Synthetic capability, real schema/access/freshness, staff rules and product
-enablement stay separate. No actual inspection table names are guessed.
+**Objective:** bring issued records into the dashboard independently of active
+review reports, with authoritative identity/status/date facts reusable by later
+inspection sources. This is the first real use of the new authoring workflow.
 
-Use the [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). No further
-maintainer decision is needed for this plan or independent synthetic software
-work. Future real sources need [source intake](SQL_SOURCE_INTAKE_TEMPLATE.md).
+**Dependencies:** reviewed Q1–Q6 code; source owner/DBA mappings and read access;
+maintainer agreement on population/date scope. X1's transport decision must be
+explicitly recorded for the rollout; do not silently accept or weaken it.
 
-### Parallel — the no-review issuance trial (N1)
+**Instructions:**
+- Follow [SQL_FIRST_DATASET_CHECKLIST](SQL_FIRST_DATASET_CHECKLIST.md) and the
+  [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). Reuse the configured
+  execution route and Windows credentials; no new report/RDL/service is needed.
+- Confirm whether the initial population is open issued permits only or also
+  closed permits, included types and void/cancelled handling, the date window
+  and which timestamp/status actually proves issuance. An active Permit
+  Issuance task is N1's readiness gate, not proof that a permit was issued.
+- Start with a narrow summary: verified identity/public number, type, status,
+  authoritative issued date and address where available. Optional unknowns
+  stay unknown; required missing facts cannot invent an issued lifecycle fact.
+- Declare one row per permit and a verified key/join path. Prove joins do not
+  multiply permits or assemble identity from unrelated rows. Keep local notes
+  and links intact and do not add issued-only records to review lists.
+- Make loading lazy by section. Search, counts and print cover the declared
+  full list, or visibly identify partial coverage; never label the first SQL
+  page as the entire issued workload. Budget/query failures remain explicit.
+- Use the shared `kind: "record"` track/selector/details extension. Do not
+  add inspection or expiration policies to this summary.
 
-- Distribute the checked 5.99 build and run [SA17](STAFF_ACCEPTANCE_V5_75.md#sa17--no-review-issuance-trial-595)
-  plus targeted SA09 fee/hold/prerequisite comparisons for the added population.
-- **Objective:** find no-plan-review permits that have reached issuance without
-  manufacturing review tasks or bypassing the accepted readiness checks.
-- **Confirmed scope:** the maintainer requested both explicit Not Required
-  reviews and workflows with no Plan/Zoning Review tasks, and confirmed both
-  use an active Permit Issuance task. Both groups are queried directly from
-  SQL across Permitting record types. Unknown, blank or required review
-  statuses do not establish the no-review classification.
-- **Implementation:** the existing issuance source/track and `noreview` selector
-  are reused. `NoReviewReason` distinguishes `no_tasks` and `not_required`.
-  Schema 2 prevents older pages from misreading the expanded flag; older or
-  unversioned copies show incomplete-coverage guidance. SQL and all three
-  issuance diagnostics share `ISSUANCE_CANDIDATE_FROM_SQL`, so record types,
-  agency/record keys and void exclusions agree. Diagnostic permit counts
-  deduplicate concurrent issuance tasks; fee items are counted once.
-- **Staff use:** open No-review issuance and select the **Ready to issue** card
-  for the fully cleared queue. Balance due and Needs verification remain
-  separate, with the same balance/invoicing/hold/open-task/freshness checks as
-  Issuance. Inline and window details show why the permit was included and
-  whether the evidence is live, downloaded or not current.
-- **If SA17 finds different task/status/type semantics:** adjust only the fixed
-  `ISSUANCE_REVIEW_BASIS_SQL` / shared population with regression fixtures;
-  recheck SA17/SA09. Do not treat absence from the active-review report as proof
-  of exemption or invent readiness for a workflow without Permit Issuance.
-- **Done when:** real source/type/count comparisons and at least five varied
-  permit examples pass SA17, the added rules pass targeted SA09, and the
-  maintainer promotes the view. Synthetic tests do not close this gate.
+**Done when:** real mappings/access, scope and query costs are recorded; the
+fixed source/probe/adapter/manifest/browser tests pass; varied examples and
+scope-boundary counts agree with Accela under intended accounts; empty,
+missing, unavailable and partial results remain distinct; targeted acceptance
+is dated and the maintainer explicitly promotes the trial. Software tests
+alone complete neither the source intake nor acceptance.
 
-### Always — keep the accepted release healthy
+## Parallel and later work
 
-- 5.94 (trial labels removed from 5.93's tested behavior) is the accepted baseline.
-- Recent PR fixes: [#112](https://github.com/kpbunnow/permit-review-dashboard/pull/112)
-  restores parallel owners, qualifies no-review source wording and repairs the
-  inline-details benchmark. See the [recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md).
-- Handle staff reports as M1: reproduce with synthetic data, fix with a
-  regression test, release, and re-check the affected SA item if the fix
-  touches a query or rule (Standing rule 2).
-- **X1** when the DBA answers. If the certificate cannot be trusted, record
-  that decision and the accepted risk in RELEASE_ACCEPTANCE and close X1
-  without a code change.
-- **X2** when the wording arrives.
+**N1:** follow [SA17](STAFF_ACCEPTANCE_V5_75.md#sa17--no-review-issuance-trial-595)
+and targeted SA09. Use at least five varied examples across both no-review
+classes and the expanded types. Ready to issue still requires the accepted
+live/fresh fee, balance, hold and prerequisite evidence. If task/status/type
+semantics differ, change the fixed shared population with regression tests,
+then re-check the affected items before promotion.
 
-### Later — only on explicit request
+**Maintenance:** preserve the accepted release and apply urgent fixes before
+new features. X2 resumes after wording approval. Record the X1 DBA decision;
+if encryption cannot be enabled, only an explicit documented risk decision
+can resolve that item without a code change.
 
-Q1–Q6 prepares these extension paths; it does not schedule or enable the
-product views. Each later feature starts with verified source discovery:
-
-- **Further lifecycle views** (issued permits needing inspections,
-  inspection history, expiration/renewal); N1 is the worked example:
-  1. Complete Q1–Q6 software proof, then use the source intake to agree the
-     daily need, source tables, keys and rules with staff and the
-     DBA, using the open questions in FOUNDATION_READINESS.
-  2. Build the view as a `kind: "record"` track and selector, following the
-     [readiness recipe](FOUNDATION_READINESS.md) and the
-     [new-view checklist](DIRECT_SQL_VIEWS_ROADMAP.md#new-view-definition-of-done).
-     A source with a new key family declares its own identity contract and
-     migration (F1/F5).
-  3. Ship it as a trial with its own acceptance check.
-- **E1 inspection / E2 enforcement audiences:** discovery of needs and
-  authorization. Access is enforced at the database/query boundary, never by
-  hiding a button.
-- **Wider Site Plan scope:** needs an explicit scope decision. Then change
-  `LAND_USE_SQL`, any SSRS equivalent and `CONFIG.LAND_USE.WINDOW_NOTE` together.
-- **Larger lists:** add incremental rendering or paging only if staff report
-  slowness and measurements confirm it (see [PERFORMANCE](PERFORMANCE.md)).
-  Lists, search, counts and print must keep their full scope.
-- **Shared messaging:** on hold. Restarting it needs a new decision.
+**Later, after a separate request and source intake:** inspection requirements,
+scheduling/attempt/results/history, expiration/extensions and E1/E2 audiences.
+Each needs its own authoritative fields, relationships, access, freshness and
+rules. Empty results do not prove no inspection is required. Elapsed time since
+issuance does not prove expiration. Wider Site Plan scope and shared messaging
+remain separate maintainer decisions. Optimize large lists after measurement;
+keep search/count/print semantics honest.
 
 ## External inputs and owners
 
-| Owner | Input needed | Unblocks |
+| Owner | Input | Unblocks |
 |---|---|---|
-| Developer | Q1–Q6 implementation, synthetic fixtures, contributor recipe and evidence | Highest-priority software gate |
-| Maintainer / staff / DBA | Future source intake: tables/keys, date/status meaning, scope, update guarantees, volumes and access | Later real dataset/view; does not block independent Q software |
-| DBA / IT | Whether the SQL server certificate can be trusted for encrypted connections | X1 |
-| Staff / DBA | SA17 for the no-review issuance trial | N1 |
-| Maintainer | Promote N1 after SA17; wording for the two disabled email templates; any request for a deferred view or audience; update-share publishing permissions; branch protection and merged-branch cleanup | X2, Later items |
-| SSRS owners (optional) | Fallback report publication; stable named Historic columns (positional columns remain a fallback risk) | SSRS fallback only; database-only views need no SSRS report |
+| Maintainer/staff | S1's initial population, date window and useful fields; source-specific Accela comparisons | S1 query/view meaning and acceptance |
+| DBA/source owner | Authoritative issued fields, keys/joins, update guarantees, metadata/row permissions and query plan | S1 real source; future datasets need their own verification |
+| DBA/IT | Trusted certificate/encryption decision | X1 and rollout record |
+| Staff/DBA | SA17 and targeted SA09 for expanded no-review types | N1 promotion |
+| Maintainer | Template wording; deferred feature requests; deployment/share permissions | X2, future features and distribution |
+| SSRS owners (optional) | Existing fallback publication/column stability | Fallbacks only; S1 needs no report |
 
 ## How to deliver an item
 
-1. Read `AGENTS.md`. Confirm the item is open here and not waiting on an input.
-   Reproduce a defect with synthetic input before fixing it.
-2. One focused PR per item; cite its ID; say what staff will see.
-3. Run the required Python/JavaScript/build/lint checks and add a browser
-   scenario for DOM or filter changes. Keep the built HTML in sync. Bump
-   VERSION and CHANGELOG for staff-facing changes (not for roadmap-only edits).
-4. State what could not be checked off a city PC in "How it was tested on
-   Windows", and arrange the re-check Standing rule 2 requires.
-5. Move an item to Closed only with its merged PR, release and, where needed,
-   acceptance evidence.
+1. Read AGENTS and the current register. Reproduce defects synthetically;
+   preserve concurrent repository work and check current main.
+2. Submit focused PRs with meaningful regression coverage, build/lint/tests
+   and relevant browser checks; keep committed HTML current and bump runtime
+   VERSION/CHANGELOG for runtime changes.
+3. State Windows/city-PC limits, with separate dated real-source acceptance.
+   Never mark permissions, SQL semantics or business rules accepted from mocks.
+4. Recheck expected PR head and current base; merge only after all required
+   checks pass. Record PR/test evidence here or in the dated review.
 
 <a name="a1--fix-empty-sql-fallback-highest-priority"></a>
 
