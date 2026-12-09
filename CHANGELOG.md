@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.14
+
+- **Site Plan Review reads live Accela data**, like the other views. It first runs a new query (`LAND_USE_LIVE_SQL`) through the reporting database's link to live Accela (ERDBPROD), and shows "live data". If that link is refused or fails, it uses the daily copy as before (a day behind), then the report server. Every column was mapped to Accela's own tables and checked on the city PC against the daily copy: 0 mismatches over 479 task rows (December 9). Same population: LNDUSE / LNDMAP / LNDMAC / LNDSPR records opened in the last 30 days, not closed, active tasks plus the children of an active LM Agency Verification.
+- Two deliberate differences from the daily copy: the applicant and responsible party now show for every Site Plan record (the daily copy only had them for some), and each record's tasks are listed in workflow order (the daily copy's step order was too large to read, so tasks were sorted by name).
+- `--diagnose --database` counts the live Site Plan tasks (`db_site_plan_live`). New developer check `python tools/sql_discovery.py compare-site-plan` runs both queries and prints counts only (rows, mismatches per column, contacts added); it is in the SQL verification kit.
+- The page waits up to 7 minutes for Site Plan data (was 5.5) to cover the extra try.
+
 ## 6.13
 
 - **Issued permits (trial) loads (second fix).** 6.12's query carried an explanatory comment with quote marks in it, inside the text sent to the live server, which cut the query short and caused another syntax error. Removed; a new test checks that no fixed query can contain such a quote again.

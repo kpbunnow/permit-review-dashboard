@@ -5,7 +5,8 @@ imports it from the same folder. Nothing here is ever read from the shared
 drive or any other file at run time - changing what every computer runs
 against the report server or the database takes a new release.
 
-  LAND_USE_SQL       the Land Use report's query (database fallback)
+  LAND_USE_SQL       the Land Use report's query on the daily copy (fallback)
+  LAND_USE_LIVE_SQL  Site Plan Review read live through ERDBPROD (6.14)
   ACTIVE_WORKFLOW_SQL the active workflow report's query (ACTIVE_WORKFLOW_SOURCE)
   HISTORIC_SQL       the Historic view's live query (HISTORIC_SOURCE)
   TASKS_SQL          the live workflow-task list (/db/tasks.xml)
@@ -127,6 +128,136 @@ WHERE (   wf.RECORD_ID LIKE 'LNDUSE%'
 ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK;
 """
 
+
+# Site Plan Review read LIVE from Accela through ERDBPROD (6.14), the route
+# Historic, Assignments, Issuance and Issued permits take. LAND_USE_SQL above
+# reads the PL_LAND_WORKFLOW / PL_LNDUSE reporting views, which exist only in
+# the AccelaReporting daily copy, so Site Plan ran a day behind. This query
+# rebuilds the same columns from the base tables. Every mapping was checked
+# on the city PC (December 9) against the daily copy, where the views and the
+# base tables are copied together: 479 task rows, all found by their key and
+# 0 mismatches on every column, contacts included. The mapping:
+#   task key (T_ID4 / T_ID5)   GPROCESS.RELATION_SEQ_ID / SD_STP_NUM
+#   task, status, flags, dates, comments   GPROCESS (as TASKS_SQL)
+#   assigned / action-by names and depts   ASGN_* / GA_* + G3DPTTYP (as TASKS_SQL)
+#   parent task                GPROCESS_GROUP.PARENTTASKNAME (as TASKS_SQL)
+#   record id, status, opened  B1PERMIT.B1_ALT_ID, B1_APPL_STATUS, B1_FILE_DD
+#   record type                B1PERMIT.B1_APP_TYPE_ALIAS (the display name)
+#   applicant / resp. party    B3CONTACT by B1_CONTACT_TYPE ''Applicant'' /
+#                              ''Responsible Party'' (none had two)
+# Two deliberate differences from LAND_USE_SQL, both to be seen in acceptance:
+#   - Contacts come for every Site Plan record. PL_LNDUSE covers only some
+#     record types, so the daily-copy query showed no contact for the others.
+#   - Tasks are sorted in workflow order (GPROCESS.SD_PRO_ORD). The view's
+#     STEPORDER is that number as 15 digits, which TRY_CAST(... AS int) in
+#     LAND_USE_SQL turns into NULL, so tasks there came out by name.
+# Same aliases as LAND_USE_SQL, so the page reads both alike. Read-only; no
+# temporary tables. No quote marks in comments inside the batch (6.12).
+LAND_USE_LIVE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+JOIN dbo.GPROCESS AS G
+  ON G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
+ AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
+OUTER APPLY (SELECT CASE WHEN MIN(x.PARENTTASKNAME) = MAX(x.PARENTTASKNAME) THEN MAX(x.PARENTTASKNAME) END AS PARENT
+    FROM dbo.GPROCESS_GROUP AS x
+    WHERE x.SERV_PROV_CODE = G.SERV_PROV_CODE AND x.B1_PER_ID1 = G.B1_PER_ID1
+      AND x.B1_PER_ID2 = G.B1_PER_ID2 AND x.B1_PER_ID3 = G.B1_PER_ID3
+      AND x.RELATION_SEQ_ID = G.RELATION_SEQ_ID) AS PG
+WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
+  AND (A.B1_ALT_ID LIKE ''LNDUSE%'' OR A.B1_ALT_ID LIKE ''LNDMAP%''
+       OR A.B1_ALT_ID LIKE ''LNDMAC%'' OR A.B1_ALT_ID LIKE ''LNDSPR%'')
+  AND ISNULL(A.B1_APPL_STATUS,'''') <> ''Closed''
+  AND A.B1_FILE_DD >= DATEADD(day, -30, CAST(GETDATE() AS date))
+  AND (G.SD_CHK_LV1 = ''Y''
+       OR (PG.PARENT = ''LM Agency Verification''
+           AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS P
+                       WHERE P.SERV_PROV_CODE = A.SERV_PROV_CODE AND P.B1_PER_ID1 = A.B1_PER_ID1
+                         AND P.B1_PER_ID2 = A.B1_PER_ID2 AND P.B1_PER_ID3 = A.B1_PER_ID3
+                         AND P.SD_PRO_DES = ''LM Agency Verification'' AND P.SD_CHK_LV1 = ''Y'')))"""
+
+LAND_USE_LIVE_SQL = r"""
+DECLARE @q nvarchar(max) = N'
+SET NOCOUNT ON;
+
+SELECT T.B1_ALT_ID AS RecordId, T.SERV_PROV_CODE AS AgencyId,
+       T.B1_PER_ID1 AS TID1, T.B1_PER_ID2 AS TID2, T.B1_PER_ID3 AS TID3,
+       CONVERT(varchar(30), T.RELATION_SEQ_ID) AS TID4, CONVERT(varchar(30), T.SD_STP_NUM) AS TID5,
+       T.B1_APP_TYPE_ALIAS AS RecordType, BW.B1_WORK_DESC AS DetailedDescription,
+       T.B1_APPL_STATUS AS RecordStatus, T.B1_FILE_DD AS RecordOpenDate, ad.SiteAddress AS SiteAddress,
+       LTRIM(RTRIM(ISNULL(rp.B1_FNAME,'''') + '' '' + ISNULL(rp.B1_LNAME,''''))) AS RespPartyName,
+       rp.B1_BUSINESS_NAME AS RespPartyOrg, rp.B1_EMAIL AS RespPartyEmail,
+       LTRIM(RTRIM(ISNULL(ap.B1_FNAME,'''') + '' '' + ISNULL(ap.B1_LNAME,''''))) AS ApplicantName,
+       ap.B1_BUSINESS_NAME AS ApplicantOrg, ap.B1_EMAIL AS ApplicantEmail,
+       CASE WHEN T.PARENT = ''LM Agency Verification'' THEN ''LM Agency Verification Subtask''
+            ELSE ''Other Active Task'' END AS RowSource,
+       T.PARENT AS ParentTask, T.SD_PRO_DES AS Task, T.SD_APP_DES AS TaskStatus,
+       T.SD_CHK_LV1 AS IsActive, T.SD_CHK_LV2 AS IsComplete,
+       LTRIM(RTRIM(ISNULL(T.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(T.GA_MNAME,'''') IS NOT NULL
+             THEN T.GA_MNAME + '' '' ELSE '''' END + ISNULL(T.GA_LNAME,''''))) AS ActionBy,
+       D2.R3_DEPTNAME AS ActionByDept,
+       LTRIM(RTRIM(ISNULL(T.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(T.ASGN_MNAME,'''') IS NOT NULL
+             THEN T.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(T.ASGN_LNAME,''''))) AS AssignedTo,
+       D1.R3_DEPTNAME AS AssignedDept,
+       T.G6_ASGN_DD AS DateAssigned, T.G6_STAT_DD AS DateStatus, T.SD_COMMENT AS Comments
+FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
+             A.B1_APP_TYPE_ALIAS, A.B1_APPL_STATUS, A.B1_FILE_DD,
+             G.RELATION_SEQ_ID, G.SD_STP_NUM, G.SD_PRO_ORD, G.SD_PRO_DES, G.SD_APP_DES,
+             G.SD_CHK_LV1, G.SD_CHK_LV2, G.G6_STAT_DD, G.G6_ASGN_DD, G.SD_COMMENT,
+             G.ASGN_FNAME, G.ASGN_MNAME, G.ASGN_LNAME, G.GA_FNAME, G.GA_MNAME, G.GA_LNAME,
+             G.ASGN_AGENCY_CODE, G.ASGN_BUREAU_CODE, G.ASGN_DIVISION_CODE, G.ASGN_SECTION_CODE,
+             G.ASGN_GROUP_CODE, G.ASGN_OFFICE_CODE,
+             G.SD_AGENCY_CODE, G.SD_BUREAU_CODE, G.SD_DIVISION_CODE, G.SD_SECTION_CODE,
+             G.SD_GROUP_CODE, G.SD_OFFICE_CODE, PG.PARENT
+/* LAND_USE_LIVE_CANDIDATES */) AS T
+LEFT JOIN dbo.G3DPTTYP AS D1
+  ON D1.SERV_PROV_CODE = T.SERV_PROV_CODE AND D1.R3_AGENCY_CODE = T.ASGN_AGENCY_CODE
+ AND D1.R3_BUREAU_CODE = T.ASGN_BUREAU_CODE AND D1.R3_DIVISION_CODE = T.ASGN_DIVISION_CODE
+ AND D1.R3_SECTION_CODE = T.ASGN_SECTION_CODE AND D1.R3_GROUP_CODE = T.ASGN_GROUP_CODE
+ AND D1.R3_OFFICE_CODE = T.ASGN_OFFICE_CODE
+LEFT JOIN dbo.G3DPTTYP AS D2
+  ON D2.SERV_PROV_CODE = T.SERV_PROV_CODE AND D2.R3_AGENCY_CODE = T.SD_AGENCY_CODE
+ AND D2.R3_BUREAU_CODE = T.SD_BUREAU_CODE AND D2.R3_DIVISION_CODE = T.SD_DIVISION_CODE
+ AND D2.R3_SECTION_CODE = T.SD_SECTION_CODE AND D2.R3_GROUP_CODE = T.SD_GROUP_CODE
+ AND D2.R3_OFFICE_CODE = T.SD_OFFICE_CODE
+LEFT JOIN dbo.BWORKDES AS BW
+  ON BW.SERV_PROV_CODE = T.SERV_PROV_CODE AND BW.B1_PER_ID1 = T.B1_PER_ID1
+ AND BW.B1_PER_ID2 = T.B1_PER_ID2 AND BW.B1_PER_ID3 = T.B1_PER_ID3
+OUTER APPLY (   -- site address, primary first, with city, state and zip (as LAND_USE_SQL)
+    SELECT TOP 1 LTRIM(RTRIM(
+        ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)), '''') +
+        (CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START, '''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END) +
+        (CASE WHEN ISNULL(y.B1_STR_DIR, '''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END) +
+        (CASE WHEN ISNULL(y.B1_STR_NAME, '''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX, '''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR, '''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '''') = '''' AND ISNULL(y.B1_UNIT_START, '''') <> ''''
+              THEN '', #'' + y.B1_UNIT_START ELSE '''' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '''') <> ''''
+              THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START, '''') ELSE '''' END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_CITY, '''')  = '''' THEN '''' ELSE '', '' + y.B1_SITUS_CITY  END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_STATE, '''') = '''' THEN '''' ELSE '', '' + y.B1_SITUS_STATE END) +
+        '' '' + ISNULL(y.B1_SITUS_ZIP, '''')
+    )) AS SiteAddress
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = T.SERV_PROV_CODE AND y.B1_PER_ID1 = T.B1_PER_ID1
+      AND y.B1_PER_ID2 = T.B1_PER_ID2 AND y.B1_PER_ID3 = T.B1_PER_ID3 AND y.REC_STATUS = ''A''
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG, ''''), ''N'') DESC, y.B1_ADDRESS_NBR
+) AS ad
+OUTER APPLY (SELECT TOP 1 c.B1_FNAME, c.B1_LNAME, c.B1_BUSINESS_NAME, c.B1_EMAIL
+    FROM dbo.B3CONTACT AS c
+    WHERE c.SERV_PROV_CODE = T.SERV_PROV_CODE AND c.B1_PER_ID1 = T.B1_PER_ID1
+      AND c.B1_PER_ID2 = T.B1_PER_ID2 AND c.B1_PER_ID3 = T.B1_PER_ID3
+      AND c.B1_CONTACT_TYPE = ''Applicant'' AND c.REC_STATUS = ''A''
+    ORDER BY c.B1_CONTACT_NBR) AS ap
+OUTER APPLY (SELECT TOP 1 c.B1_FNAME, c.B1_LNAME, c.B1_BUSINESS_NAME, c.B1_EMAIL
+    FROM dbo.B3CONTACT AS c
+    WHERE c.SERV_PROV_CODE = T.SERV_PROV_CODE AND c.B1_PER_ID1 = T.B1_PER_ID1
+      AND c.B1_PER_ID2 = T.B1_PER_ID2 AND c.B1_PER_ID3 = T.B1_PER_ID3
+      AND c.B1_CONTACT_TYPE = ''Responsible Party'' AND c.REC_STATUS = ''A''
+    ORDER BY c.B1_CONTACT_NBR) AS rp
+ORDER BY T.B1_ALT_ID, T.SD_PRO_ORD, T.PARENT, T.SD_PRO_DES;
+';
+EXEC (@q) AT ERDBPROD;
+""".replace("/* LAND_USE_LIVE_CANDIDATES */", LAND_USE_LIVE_CANDIDATE_FROM_SQL)
 
 # The active workflow report's own query (Permit_Active_Workflow.rdl, dataset
 # on /AccelaReporting, December 2026), minus its RecordURL column, which the
@@ -1168,6 +1299,10 @@ DB_PROBES = (
      " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
      "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)') AT ERDBPROD"),
     # Issued-permit summary (S1, 6.10): the same population ISSUED_SQL lists.
+    # 6.14: the tasks LAND_USE_LIVE_SQL lists, live; compare with db_site_plan
+    # (the daily copy) to see a day of change.
+    ("db_site_plan_live",
+     "EXEC ('SELECT COUNT_BIG(*) " + LAND_USE_LIVE_CANDIDATE_FROM_SQL + "') AT ERDBPROD"),
     ("db_issued_live",
      "EXEC ('SELECT COUNT_BIG(*) " + ISSUED_CANDIDATE_FROM_SQL + "') AT ERDBPROD"),
     ("db_issuance_no_review",

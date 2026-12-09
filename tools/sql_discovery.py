@@ -7,6 +7,7 @@ shipped to staff (tests/test_sql_discovery.py checks the release lists).
     python tools/sql_discovery.py refs    SCHEMA TABLE   [--fixture F | --live] [--linked]
     python tools/sql_discovery.py dictionary SCHEMA TABLE [--fixture F | --live] [--linked]
     python tools/sql_discovery.py validate VIEW_ID (--answer FILE | --live) [--param name=value ...]
+    python tools/sql_discovery.py compare-site-plan [--against copy|live]
 
 Discovery runs FIXED catalog queries (INFORMATION_SCHEMA only) with the
 filters bound as typed parameters, through the same PowerShell bridge and
@@ -24,6 +25,14 @@ what a column MEANS only after it is verified with the source owner.
 `validate` checks a registered view: an exported answer file offline
 (--answer), or one live run on an authorized city PC (--live), reporting rows,
 bytes, time, missing optional columns and whether a next page exists.
+
+`compare-site-plan` (6.14) runs the Site Plan daily-copy query
+(LAND_USE_SQL) and the live query (LAND_USE_LIVE_SQL) and prints counts only:
+rows on each side, rows only on one side, mismatches per column, contacts the
+live query adds and records whose task order changed. --against copy (the
+default) runs the live query's text on the daily copy itself, so both sides
+read one snapshot and any mismatch is a mapping defect; --against live runs it
+on ERDBPROD as the dashboard does (differences then include a day of work).
 
 Automated tests use --fixture (tests/fixtures/sql_metadata.json, synthetic).
 --live is an explicit, local developer action; nothing here runs at startup.
@@ -298,6 +307,96 @@ def validate(view_id, answer=None, live=False, params=()):
     return answer_report(view_id, data, request, int((time.monotonic() - started) * 1000))
 
 
+# ---- compare-site-plan (6.14) ----------------------------------------------
+SITE_PLAN_KEY = ("Det_RecordId", "Det_TID4", "Det_TID5")
+SITE_PLAN_CONTACTS = ("Det_RespPartyName", "Det_RespPartyOrg", "Det_RespPartyEmail",
+                      "Det_ApplicantName", "Det_ApplicantOrg", "Det_ApplicantEmail")
+_LIVE_TAIL = "EXEC (@q) AT %s;" % LINKED_SERVER
+
+
+def site_plan_rows(data):
+    """The Details rows of one Site Plan answer, as dicts."""
+    import xml.etree.ElementTree as ET  # pylint: disable=import-outside-toplevel
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        raise DiscoveryError("invalid Site Plan answer") from None
+    return [dict(el.attrib) for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "Details"]
+
+
+def compare_site_plan(copy_rows, live_rows):
+    """Counts only: never a value, record number or name."""
+    def keyed(rows):
+        out, dup = {}, 0
+        for r in rows:
+            k = tuple(r.get(c, "") for c in SITE_PLAN_KEY)
+            dup += k in out
+            out[k] = r
+        return out, dup
+    copy, copy_dup = keyed(copy_rows)
+    live, live_dup = keyed(live_rows)
+    both = [k for k in copy if k in live]
+    columns = sorted(set().union(*[r.keys() for r in copy_rows + live_rows]) - set(SITE_PLAN_KEY)) \
+        if copy_rows or live_rows else []
+    mismatches, added, changed = {}, 0, 0
+    for k in both:
+        a, b = copy[k], live[k]
+        for c in columns:
+            x, y = a.get(c, ""), b.get(c, "")
+            if x == y:
+                continue
+            if c in SITE_PLAN_CONTACTS:
+                if x == "":
+                    added += 1
+                else:
+                    changed += 1
+                continue
+            mismatches[c] = mismatches.get(c, 0) + 1
+
+    def order(rows):
+        seq = {}
+        for r in rows:
+            seq.setdefault(r.get("Det_RecordId", ""), []).append(tuple(r.get(c, "") for c in SITE_PLAN_KEY))
+        return seq
+    co, lo = order(copy_rows), order(live_rows)
+    reordered = sum(1 for rid in co if rid in lo and sorted(co[rid]) == sorted(lo[rid]) and co[rid] != lo[rid])
+    return {
+        "copy_rows": len(copy_rows), "live_rows": len(live_rows),
+        "copy_records": len(co), "live_records": len(lo),
+        "duplicate_keys": copy_dup + live_dup,
+        "only_in_copy": len(copy) - len(both), "only_in_live": len(live) - len(both),
+        "matched_rows": len(both),
+        "column_mismatches": mismatches,
+        "contact_values_added": added, "contact_values_changed": changed,
+        "records_with_new_task_order": reordered,
+        "ok": not mismatches and not changed and len(copy) == len(both) == len(live) and not copy_dup + live_dup,
+    }
+
+
+def run_compare_site_plan(against="copy"):
+    """Run both Site Plan queries on this PC and compare them (counts only)."""
+    live_sql = sd.LAND_USE_LIVE_SQL
+    if not live_sql.rstrip().endswith(_LIVE_TAIL):
+        raise DiscoveryError("internal: LAND_USE_LIVE_SQL does not end with %s" % _LIVE_TAIL)
+    saved = sd.LAND_USE_LIVE_SQL
+    started = time.monotonic()
+    try:
+        copy_data = sd._run_sql_report("land_use")
+        copy_ms = int((time.monotonic() - started) * 1000)
+        if against == "copy":
+            sd.LAND_USE_LIVE_SQL = live_sql.rstrip()[:-len(_LIVE_TAIL)] + "EXEC (@q);"
+        started = time.monotonic()
+        live_data = sd._run_sql_report("land_use_live")
+        live_ms = int((time.monotonic() - started) * 1000)
+    except sd.SSRSError as exc:
+        raise DiscoveryError(_category(exc))
+    finally:
+        sd.LAND_USE_LIVE_SQL = saved
+    result = compare_site_plan(site_plan_rows(copy_data), site_plan_rows(live_data))
+    result.update({"against": against, "copy_ms": copy_ms, "live_ms": live_ms})
+    return result
+
+
 def main(argv=None, out=None):
     out = out or sys.stdout
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -317,15 +416,20 @@ def main(argv=None, out=None):
     src.add_argument("--answer", help="an exported answer file")
     src.add_argument("--live", action="store_true")
     v.add_argument("--param", action="append", default=[], help="name=value (repeatable)")
+    c = sub.add_parser("compare-site-plan")
+    c.add_argument("--against", choices=("copy", "live"), default="copy",
+                   help="copy: live query text on the daily copy (exact); live: on %s" % LINKED_SERVER)
     ns = ap.parse_args(argv)
 
     def fetch(kind, **values):
-        if ns.fixture:
+        if getattr(ns, "fixture", None):
             return run_fixture(kind, values, ns.fixture)
         return run_live(kind, values, ns.linked)
 
     try:
-        if ns.cmd == "validate":
+        if ns.cmd == "compare-site-plan":
+            result = run_compare_site_plan(ns.against)
+        elif ns.cmd == "validate":
             result = validate(ns.view, ns.answer, ns.live, ns.param)
         elif ns.cmd == "search":
             result = fetch("search", text=ns.text)

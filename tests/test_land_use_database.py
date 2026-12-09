@@ -41,6 +41,13 @@ class FallbackTests(unittest.TestCase):
         saved = sd.LAND_USE_SOURCE
         self.addCleanup(lambda: setattr(sd, "LAND_USE_SOURCE", saved))
         sd.LAND_USE_SOURCE = "auto"
+        # 6.14: the database step tries live Accela data first. These tests
+        # (written before it) cover the daily copy, so the live query fails
+        # here as it does for an account without the ERDBPROD link.
+        live = mock.patch.object(sd, "_run_powershell_land_use_live_sql",
+                                 side_effect=sd.SSRSError(403, "no link access"))
+        live.start()
+        self.addCleanup(live.stop)
 
     def test_auto_reads_the_database_and_does_not_touch_the_report(self):
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
@@ -97,7 +104,7 @@ class FallbackTests(unittest.TestCase):
              self.assertLogs("permit_dashboard", "WARNING") as logs:
             self.assertEqual(sd.fetch_land_use_upstream(), b"<Report r/>")
         fetch.assert_called_once_with(sd.LAND_USE_URL)
-        self.assertIn("missing Det_RecordId", logs.output[0])
+        self.assertTrue(any("missing Det_RecordId" in line for line in logs.output), logs.output)
 
     def test_it_is_a_per_computer_setting_like_the_others(self):
         self.assertEqual(sd.SOURCE_SETTINGS["land_use"],
@@ -131,7 +138,7 @@ class FallbackTests(unittest.TestCase):
 
 class QueryTests(unittest.TestCase):
     def test_client_and_single_flight_cover_both_process_budgets(self):
-        budget = sd.SSRS_TIMEOUT + 30 + sd.LAND_USE_SQL_TIMEOUT + 30
+        budget = sd.SSRS_TIMEOUT + 30 + sd.LAND_USE_LIVE_SQL_TIMEOUT + 30 + sd.LAND_USE_SQL_TIMEOUT + 30
         self.assertEqual(sd.LAND_USE_FETCH_BUDGET_SECONDS, budget)
         self.assertGreaterEqual(sd._land_use_cache.wait_timeout, budget)
         with open(os.path.join(os.path.dirname(__file__), "..", "src", "js", "10-config.js"), encoding="utf-8") as fh:
