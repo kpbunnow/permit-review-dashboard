@@ -188,7 +188,7 @@ var REVIEW_TYPES = [
   // loading, filters, counts or details branches on it (F6). Never rename
   // the id "noreview": saved filters store it.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    selector: "noreview", reportSchema: 2, requires: ["hasiss"], excludes: [],
+    selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};

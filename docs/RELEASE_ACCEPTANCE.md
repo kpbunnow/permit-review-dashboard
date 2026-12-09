@@ -309,3 +309,23 @@ Accela, and both inclusion reasons. SQLite synthetic predicate tests establish
 semantics/parity, not T-SQL execution or real source completeness. The existing
 X1 trusted-certificate/encryption question remains open; this release does not
 change the connection policy. See [the recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md).
+
+## v6.05 issuance population correction: targeted acceptance pending
+
+The v6.03–v6.04 workstation pass found non-building temporary records in both
+issuance queues. The maintainer confirmed that they are outside the intended
+building-permit queue. v6.05 restores the already-mapped Permitting/Building and
+Permitting/Zoning source population for reviewed and no-review workflows alike;
+there is no prefix-based type guess. No-review evidence does not broaden it.
+The stage must be explicitly active and unfinished. Source schema 3 adds
+RecordGroup, RecordType, Active and Complete, checked before browser admission.
+Older issuance XML without these fields is refused with current-export guidance;
+other source/file formats are unchanged. Older dashboard pages refuse the newer
+server schema instead of silently using the changed population.
+
+Synthetic predicate, probe-parity, parser and browser checks do not establish
+live T-SQL performance or staff acceptance. Recheck known included BLD and
+accepted Zoning cases, excluded temporary/non-building types, no-review bases,
+stage completion, distinct counts and financial/hold behavior on the city PC.
+The prior financial examples passed on v6.04; population/stage changes need the
+targeted comparison again. N1/SA17 and X1 remain separate open gates.

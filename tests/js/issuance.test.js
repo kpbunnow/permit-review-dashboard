@@ -17,10 +17,10 @@ function domain(current) {
 }
 function xml(rows) {
   return '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>' +
-    rows.map(r => '<Details ' + Object.entries(r).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />').join('') +
+    rows.map(raw => { const r=Object.assign({RecordGroup:'Permitting',RecordType:'Building',Active:'Y',Complete:'N'},raw);return '<Details ' + Object.entries(r).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />';}).join('') +
     '</Details_Collection></Issuance></Report>';
 }
-const READY = {RecordID: 'BLD-2026-0101', ProcessId: '5', StepId: '9', Task: 'Permit Issuance', Status: 'Ready',
+const READY = {RecordGroup:'Permitting',RecordType:'Building',Active:'Y',Complete:'N',RecordID: 'BLD-2026-0101', ProcessId: '5', StepId: '9', Task: 'Permit Issuance', Status: 'Ready',
   StatusDate: '2026-12-01T00:00:00', AssignedTo: 'Counter Staff', Balance: '0.00', TotalFee: '250.00', TotalPaid: '250.00',
   FeeItems: '3', FeeNew: '0', FeeNewAmount: '0.00', Holds: '0', OtherOpenCount: '0', Address: '1 EXAMPLE ST'};
 function task(D, row) {
@@ -234,8 +234,34 @@ test('conflicting no-review evidence cannot qualify by duplicate row or arrival 
 
 test('no-review coverage warning applies only below the view minimum schema', () => {
   const D=domain(), view=D.REVIEW_TYPES.find(v=>v.id==='noreview');
-  for(const schema of [null,1])assert.match(D.viewSourceNotice(view,{ok:true,schema}),/cannot confirm full coverage/);
-  assert.equal(D.viewSourceNotice(view,{ok:true,schema:2}),'');
+  for(const schema of [null,1,2])assert.match(D.viewSourceNotice(view,{ok:true,schema}),/cannot confirm full coverage/);
+  assert.equal(D.viewSourceNotice(view,{ok:true,schema:3}),'');
   assert.equal(D.viewSourceNotice(D.REVIEW_TYPES.find(v=>v.id==='issue'),{ok:true,schema:1}),'');
   assert.throws(()=>D.schemaProblem({label:'Legacy issuance page',contract:{schema:1}},2),e=>e.unsupported===true);
+});
+
+
+test('issuance uses authoritative record type and explicit unfinished stage, not a public-number prefix', () => {
+  const D=domain();
+  const good=Object.assign({},READY,{RecordID:'SYNTHETIC-CAP-001',NoReview:'Y',NoReviewReason:'no_tasks'});
+  const bad=[
+    Object.assign({},READY,{RecordID:'PERTEM-2099-00001',RecordType:'Temporary Encroachment',NoReview:'Y'}),
+    Object.assign({},READY,{RecordID:'BLD-2099-00002',RecordType:'Temporary',NoReview:'Y'}),
+    Object.assign({},READY,{RecordID:'BLD-2099-00003',Complete:'Y',Status:'Issued'}),
+    Object.assign({},READY,{RecordID:'BLD-2099-00004',Active:'N'}),
+    Object.assign({},READY,{RecordID:'BLD-2099-00005',Task:'Inspection'})
+  ];
+  const rows=D.parseIssuanceXml(xml([good,...bad]));
+  assert.deepEqual(Array.from(rows,r=>r.RecordID),['SYNTHETIC-CAP-001']);
+  assert.equal(rows.scopeSkipped,5);
+  const permits=new Map();D.mergeIssuanceRows(permits,rows);
+  assert.equal(D.selectRecords('noreview',Array.from(permits.values())).length,1);
+});
+
+test('legacy issuance copies without type/stage evidence are refused with migration guidance', () => {
+  const D=domain();
+  for(const field of ['RecordGroup','RecordType','Active','Complete']) {
+    const row=Object.assign({},READY,{[field]:''});
+    assert.throws(()=>D.parseIssuanceXml(xml([row])),/current issuance XML export/);
+  }
 });

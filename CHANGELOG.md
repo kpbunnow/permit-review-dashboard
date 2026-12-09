@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.05
+
+- Issuance and No-review issuance now use the verified Permitting/Building and Permitting/Zoning population consistently. A no-review flag no longer admits unrelated record types such as temporary permits.
+- Issuance requires an explicitly active, unfinished stage and carries authoritative record type/group and workflow flags. The browser checks the same fields before admitting records. Schema 3 requires a current issuance export; older copies without those fields are refused with update guidance.
+
 ## 6.04
 
 - Site Plan's LM Agency Verification task filter includes its active, unfinished subtasks. Staff, department and queue filters match the same parent or child task; unrelated, completed, inactive and completion-unknown subtasks do not qualify.

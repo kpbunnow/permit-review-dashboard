@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const {load} = require('./harness');
 
 const issXml = '<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>' +
-  '<Details RecordID="BLD-2026-0201" ProcessId="5" StepId="9" Task="Permit Issuance" Status="Ready" Balance="0.00" FeeNew="0" Holds="0" OtherOpenCount="0" />' +
+  '<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="BLD-2026-0201" ProcessId="5" StepId="9" Task="Permit Issuance" Status="Ready" Balance="0.00" FeeNew="0" Holds="0" OtherOpenCount="0" />' +
   '</Details_Collection></Issuance></Report>';
 
 test('F3: every source declares a versioned, complete contract', () => {
