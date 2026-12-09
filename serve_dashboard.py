@@ -33,6 +33,10 @@ administrator approval.
 
 import argparse
 import base64
+import binascii
+import collections
+import datetime
+import hashlib
 import http.client
 import http.server
 import io
@@ -47,8 +51,11 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
+import urllib.parse
 import webbrowser
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import quoteattr as xml_quoteattr
 
 # Shipped beside this file in every release (VERSION_FILES): the SQL and
 # PowerShell text this server runs, and the error-page reason parser.
@@ -61,7 +68,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "5.99"
+VERSION = "6.00"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -353,17 +360,28 @@ HISTORY_LIMIT_HINT = ("Review history exceeds the dashboard's safe load limit; t
                       "An earlier copy, if available, remains visible with its age. Use Accela for additional "
                       "history and ask the dashboard maintainer to review the history scope with the DBA.")
 
+# Roadmap Q1 (6.00): each view also says what it contributes (role), when the
+# page loads it (load), which --diagnose --database probe checks it (probe)
+# and which acceptance item covers it (acceptance); parameters and paging
+# default to none. SOURCE_CONTRACT below checks every entry; the recipe is
+# docs/SQL_SOURCE_RECIPE.md.
 DATABASE_VIEWS = {
     "tasks": {"report": "tasks", "freshness": "live", "need_rows": False, "schema": 1,
+              "role": "enrichment", "load": "with section", "probe": "db_tasks_live",
+              "acceptance": "SA04 current assignment (accepted 2026-12-08)",
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
               "grain": "one row per active workflow task",
               "scope": "active, unfinished workflow tasks; cannot show that a review was never required"},
     "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 2,
+                 "role": "records", "load": "with section", "probe": "db_issuance_live",
+                 "acceptance": "SA09 issuance (accepted); no-review population SA17 (trial)",
                  "required": ("RecordID", "Task"),
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
                  "scope": "permits whose active task is Permit Issuance (Building and Zoning, plus no-review permits of any type); says nothing about permits without that task"},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
+                "role": "history", "load": "on demand", "probe": "db_history_live",
+                "acceptance": "SA14 review history (accepted 2026-12-08)",
                 "required": ("RecordID", "ProcessId", "StepId", "Task", "Status", "StatusDate", "Seq"),
                 "grain": "one row per workflow status change",
                 "scope": "Plan and Zoning review task instances with a status in the last 180 days",
@@ -374,6 +392,427 @@ DATABASE_VIEWS = {
 }
 DATABASE_VIEW_PREFIX = "/db/"
 DATABASE_VIEW_PATHS = {DATABASE_VIEW_PREFIX + view_id + ".xml": view_id for view_id in DATABASE_VIEWS}
+
+# -- Source contracts (roadmap Q1, 6.00) -------------------------------------
+# One place says what every database view's registration must hold, so a new
+# dataset is added by registering a query, a contract and the page's
+# descriptor, and nothing generic needs a branch for its id. Each fact has
+# ONE owner (docs/SQL_SOURCE_RECIPE.md): the query in report_scripts.py, its
+# execution and XML shape in _SQL_REPORTS, its contract here, the page's
+# parsing in its REPORT_SOURCES descriptor. Facts both sides need (schema,
+# grain, scope, keys, parameters, URL, namespace) are generated into
+# docs/SOURCE_MANIFEST.json (tools/source_manifest.py) and checked against the
+# page by tests on both sides, so they cannot drift.
+#   role        records    - the source adds records to a list
+#               enrichment - adds facts to records other sources list
+#               history    - events about records, loaded on demand
+#               detail     - one record's (or one scope's) facts, per request
+#   load        with section / on demand / per record
+#   params      declared request parameters (roadmap Q2; QUERY_PARAMETER_TYPES)
+#   paging      None, or {"keys": (row attributes in order), "cursor": name,
+#               "limit": name}: keyset paging over a stable order (Q5)
+#   payload     row / byte / value budget; required for parameterized views
+#   probe       the DB_PROBES entry --diagnose --database checks it with
+#               (None only for a test-only view)
+#   acceptance  the staff acceptance item covering its meaning, or "none yet"
+#   deprecated  None, or what replaces it
+SOURCE_ROLES = ("records", "enrichment", "history", "detail")
+SOURCE_LOADS = ("with section", "on demand", "per record")
+SOURCE_FRESHNESS = ("live", "daily copy", "unknown")
+SOURCE_CONTRACT = {
+    # field: (required, check, what it must be)
+    "report": (True, lambda v: v in _SQL_REPORTS, "an _SQL_REPORTS id"),
+    "freshness": (True, lambda v: v in SOURCE_FRESHNESS, "one of %s" % ", ".join(SOURCE_FRESHNESS)),
+    "need_rows": (True, lambda v: isinstance(v, bool), "True or False"),
+    "schema": (True, lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 1, "a whole number from 1"),
+    "role": (True, lambda v: v in SOURCE_ROLES, "one of %s" % ", ".join(SOURCE_ROLES)),
+    "load": (True, lambda v: v in SOURCE_LOADS, "one of %s" % ", ".join(SOURCE_LOADS)),
+    "required": (True, lambda v: isinstance(v, tuple) and bool(v) and all(_is_column(c) for c in v),
+                 "a non-empty tuple of column names (the row key)"),
+    "grain": (True, lambda v: isinstance(v, str) and bool(v.strip()), "a sentence: what one row is"),
+    "scope": (True, lambda v: isinstance(v, str) and bool(v.strip()), "a sentence: what an answer covers"),
+    "probe": (True, lambda v: v is None or (isinstance(v, str) and v.startswith("db_")), "a DB_PROBES name"),
+    "acceptance": (True, lambda v: isinstance(v, str) and bool(v.strip()), "an acceptance item, or \"none yet\""),
+    "columns": (False, lambda v: isinstance(v, tuple) and all(_is_column(c) for c in v), "a tuple of column names"),
+    "params": (False, lambda v: isinstance(v, tuple), "a tuple of parameter definitions"),
+    "paging": (False, lambda v: v is None or isinstance(v, dict), "None or a paging definition"),
+    "payload": (False, lambda v: isinstance(v, dict) and set(v) <= {"max_rows", "max_bytes", "max_value_chars"}
+                and all(isinstance(n, int) and n > 0 for n in v.values()), "a row/byte/value budget"),
+    "bounds": (False, lambda v: isinstance(v, dict), "the query's own hard bounds"),
+    "deprecated": (False, lambda v: v is None or isinstance(v, str), "None or what replaces it"),
+    "test_only": (False, lambda v: v is True, "True (registered by a test, never shipped)"),
+}
+
+
+def _is_column(name):
+    return isinstance(name, str) and re.match(r"^[A-Za-z][A-Za-z0-9_]{0,63}$", name) is not None
+
+
+def source_contract_problems(view_id, spec):
+    """Everything wrong with one database view's registration, as sentences
+    (an empty list when it is complete). Parameter, paging and binding rules
+    are checked too (query_parameter_problems)."""
+    problems = []
+    if not isinstance(view_id, str) or not re.match(r"^[a-z][a-z0-9_]{0,40}$", view_id):
+        problems.append("the view id must be lower-case letters, digits and _")
+    for field, (needed, check, what) in SOURCE_CONTRACT.items():
+        if field not in spec:
+            if needed:
+                problems.append("%s is missing (%s)" % (field, what))
+            continue
+        try:
+            ok = check(spec[field])
+        except Exception:  # pylint: disable=broad-except
+            ok = False
+        if not ok:
+            problems.append("%s must be %s" % (field, what))
+    for field in spec:
+        if field not in SOURCE_CONTRACT:
+            problems.append("%s is not a contract field" % field)
+    if spec.get("probe") is None and not spec.get("test_only"):
+        problems.append("probe is required: --diagnose --database must be able to check this view")
+    if not problems:
+        problems.extend(query_parameter_problems(view_id, spec))
+    return problems
+
+
+# -- Typed, bound request parameters (roadmap Q2, 6.00) ----------------------
+# A view may declare parameters; the page then asks for /db/<id>.xml?name=value.
+# Only declared names are accepted, each once; every value is checked and
+# normalized HERE, before PowerShell starts, and reaches SQL Server only as a
+# typed SqlClient parameter (@p_<name>, explicit SqlDbType and length). Values
+# never become SQL text: on a linked server the remote text keeps "?" markers
+# and EXEC (@q, @p_a, @p_b) AT <server> passes the bound values on, which is
+# SQL Server's own parameter route through a linked server (the remote hop is
+# bound too; concatenating values into @q would fail binding_problems). Names,
+# types and limits are release code, so a request can choose WHICH declared
+# value, never which column, table, server or sort expression: a sort order is
+# an "enum" naming one of the query's own fixed variants.
+#   type      record  a permit/record number: letters, digits and "-", upper-cased
+#             text    literal text (search): NFC, trimmed, no control characters.
+#                     The query must compare it literally (CHARINDEX), not as a
+#                     LIKE pattern, so "%" and "_" are just characters.
+#             enum    one of "values"
+#             date    a calendar date YYYY-MM-DD (no time and no time zone: a
+#                     city business date), between "min" and "max"
+#             int     a whole number between "min" and "max"
+#             cursor  a page position the server itself issued (paging)
+#   required  a missing required parameter is refused. A missing optional one
+#             takes "default", or binds SQL NULL when there is none. An EMPTY
+#             value (name=) is refused: a request cannot ask for NULL.
+#   max_len   longest text / record value (characters after normalizing)
+QUERY_PARAMETER_TYPES = {
+    "record": "NVarChar", "text": "NVarChar", "enum": "NVarChar",
+    "date": "Date", "int": "Int", "cursor": None,
+}
+QUERY_PARAMETER_FIELDS = {"name", "type", "required", "default", "max_len", "values", "min", "max"}
+QUERY_STRING_MAX_CHARS = 1024
+QUERY_PARAMETERS_MAX = 12
+CURSOR_MAX_CHARS = 512
+_PARAM_NAME = re.compile(r"^[a-z][a-z0-9_]{0,30}$")
+_RECORD_VALUE = re.compile(r"^[A-Z0-9][A-Z0-9-]*$")
+_DATE_VALUE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_INT_VALUE = re.compile(r"^-?\d{1,9}$")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+class ParameterError(Exception):
+    """A request's parameters were refused. The message names the parameter,
+    never its value (values can be permit numbers or staff names)."""
+
+
+def _param_defs(spec):
+    """The view's parameters, with a paged view's position parameters added."""
+    return tuple(spec.get("params", ()))
+
+
+def query_parameter_problems(view_id, spec):
+    """Problems with a view's declared parameters, paging and query binding."""
+    problems = []
+    params = _param_defs(spec)
+    names = []
+    for d in params:
+        if not isinstance(d, dict) or not set(d) <= QUERY_PARAMETER_FIELDS:
+            problems.append("a parameter definition has unknown fields")
+            continue
+        name, kind = d.get("name"), d.get("type")
+        if not isinstance(name, str) or not _PARAM_NAME.match(name):
+            problems.append("parameter names must be lower-case letters, digits and _")
+            continue
+        if name in names:
+            problems.append("parameter %s is declared twice" % name)
+        names.append(name)
+        if kind not in QUERY_PARAMETER_TYPES:
+            problems.append("parameter %s has an unknown type" % name)
+            continue
+        if kind in ("record", "text") and not (isinstance(d.get("max_len"), int) and 1 <= d["max_len"] <= 200):
+            problems.append("parameter %s needs max_len (1-200)" % name)
+        if kind == "enum" and not (isinstance(d.get("values"), tuple) and d["values"]
+                                   and all(isinstance(v, str) and v and len(v) <= 60 for v in d["values"])):
+            problems.append("parameter %s needs a tuple of values" % name)
+        if kind == "int" and not (isinstance(d.get("min"), int) and isinstance(d.get("max"), int) and d["min"] <= d["max"]):
+            problems.append("parameter %s needs min and max" % name)
+        if "default" in d and d["default"] is not None:
+            try:
+                _normalize_param(d, str(d["default"]))
+            except ParameterError:
+                problems.append("parameter %s has an invalid default" % name)
+        if kind == "cursor" and (d.get("required") or "default" in d):
+            problems.append("parameter %s (a page position) cannot be required or have a default" % name)
+    if len(names) > QUERY_PARAMETERS_MAX:
+        problems.append("a view may declare at most %d parameters" % QUERY_PARAMETERS_MAX)
+    paging = spec.get("paging")
+    cursors = [d["name"] for d in params if isinstance(d, dict) and d.get("type") == "cursor"]
+    if paging is not None:
+        keys, cursor, limit = paging.get("keys"), paging.get("cursor"), paging.get("limit")
+        if set(paging) != {"keys", "cursor", "limit"} or not (isinstance(keys, tuple) and keys
+                                                                and all(k in spec.get("required", ()) for k in keys)):
+            problems.append("paging needs keys (part of the row key), cursor and limit")
+        if cursors != [cursor]:
+            problems.append("paging's cursor must be the view's one cursor parameter")
+        if not any(isinstance(d, dict) and d.get("name") == limit and d.get("type") == "int" for d in params):
+            problems.append("paging's limit must be a declared int parameter")
+    elif cursors:
+        problems.append("a cursor parameter needs a paging definition")
+    if params and not spec.get("payload"):
+        problems.append("a parameterized view needs a payload budget (max_rows, max_bytes, max_value_chars)")
+    if not problems and params and spec.get("report") in _SQL_REPORTS:
+        report = _SQL_REPORTS[spec["report"]]
+        sql = globals().get(report["sql"])
+        if isinstance(sql, str):
+            problems.extend(binding_problems(sql, bound_parameter_names(spec), report.get("linked")))
+    return problems
+
+
+def bound_parameter_names(spec):
+    """The SQL parameter names a view's query receives, in order: @p_<name>
+    for each parameter, and @p_after_1..n (the keyset) for a cursor."""
+    out = []
+    paging = spec.get("paging") or {}
+    for d in _param_defs(spec):
+        if d["type"] == "cursor":
+            out.extend("@p_after_%d" % (i + 1) for i in range(len(paging.get("keys", ()))))
+        else:
+            out.append("@p_" + d["name"])
+    return out
+
+
+_REMOTE_EXEC = re.compile(r"EXEC\s*\(\s*@q\s*((?:,\s*@p_\w+\s*)*)\)\s*AT\s+(\w+)\s*;\s*$", re.I)
+_REMOTE_TEXT = re.compile(r"DECLARE\s+@q\s+nvarchar\(max\)\s*=\s*N'((?:[^']|'')*)'\s*;", re.I | re.S)
+
+
+def binding_problems(sql, names, linked=None):
+    """Static proof that a parameterized query binds its values and never
+    builds SQL from them. Local query: each @p_ name is used and never joined
+    to text with "+". Linked server: the remote text (DECLARE @q ... = N'...')
+    uses only "?" markers, one per argument, and is run by
+    EXEC (@q, @p_..., ...) AT <linked> passing every declared parameter (first
+    uses in declared order)."""
+    problems = []
+    if re.search(r"\+\s*@p_|@p_\w+\s*\+", sql):
+        problems.append("a parameter is joined to SQL text with +; bind it instead")
+    if re.search(r"sp_executesql|EXEC\s*\(\s*@(?!q\b)|EXECUTE\s*\(", sql, re.I):
+        problems.append("only the fixed EXEC (@q, ...) AT form may run dynamic SQL")
+    if not linked:
+        for name in names:
+            if not re.search(re.escape(name) + r"\b", sql):
+                problems.append("%s is declared but the query never uses it" % name)
+        if re.search(r"\bAT\s+\w+\s*;", sql) or "?" in sql:
+            problems.append("a local query uses @p_ names, not ? markers or a linked server")
+        return problems
+    text = _REMOTE_TEXT.search(sql)
+    run = _REMOTE_EXEC.search(sql.strip())
+    if not text or not run:
+        return problems + ["a linked-server query must DECLARE @q nvarchar(max) = N'...' and end with EXEC (@q, ...) AT %s;" % linked]
+    if run.group(2).upper() != linked.upper():
+        problems.append("the query runs AT %s, not the registered %s" % (run.group(2), linked))
+    # One argument per ? marker, in marker order. A value used twice remotely
+    # (x IS NULL OR col = x) is passed twice; every declared name is passed,
+    # nothing else is, and first uses follow the declared order.
+    args = re.findall(r"@p_\w+", run.group(1))
+    first = list(dict.fromkeys(args))
+    if first != list(names):
+        problems.append("EXEC AT must pass %s (first uses in that order)" % (", ".join(names) or "no parameters"))
+    remote = text.group(1)
+    if "@p_" in remote:
+        problems.append("the remote text names @p_ parameters; use ? markers")
+    if remote.count("?") != len(args):
+        problems.append("the remote text has %d ? markers for %d arguments" % (remote.count("?"), len(args)))
+    return problems
+
+
+def _normalize_param(d, raw):
+    """One value, checked and normalized for its declared type (a string, or
+    raise ParameterError). Never echoes the value."""
+    name, kind = d["name"], d["type"]
+    if raw == "":
+        raise ParameterError("%s has no value" % name)
+    if kind == "record":
+        v = raw.strip().upper()
+        if not v or len(v) > d["max_len"] or not _RECORD_VALUE.match(v):
+            raise ParameterError("%s is not a permit or record number" % name)
+        return v
+    if kind == "text":
+        v = unicodedata.normalize("NFC", raw).strip()
+        if not v or _CONTROL_CHARS.search(v):
+            raise ParameterError("%s is empty or holds control characters" % name)
+        if len(v) > d["max_len"]:
+            raise ParameterError("%s is longer than %d characters" % (name, d["max_len"]))
+        return v
+    if kind == "enum":
+        if raw not in d["values"]:
+            raise ParameterError("%s is not one of its allowed values" % name)
+        return raw
+    if kind == "date":
+        if not _DATE_VALUE.match(raw):
+            raise ParameterError("%s is not a date (YYYY-MM-DD)" % name)
+        try:
+            day = datetime.date.fromisoformat(raw)
+        except ValueError:
+            raise ParameterError("%s is not a real calendar date" % name)
+        low = datetime.date.fromisoformat(d.get("min", "1900-01-01"))
+        high = datetime.date.fromisoformat(d.get("max", "2100-12-31"))
+        if not low <= day <= high:
+            raise ParameterError("%s is outside its allowed dates" % name)
+        return day.isoformat()
+    if kind == "int":
+        if not _INT_VALUE.match(raw):
+            raise ParameterError("%s is not a whole number" % name)
+        n = int(raw)
+        if not d["min"] <= n <= d["max"]:
+            raise ParameterError("%s is outside %d-%d" % (name, d["min"], d["max"]))
+        return str(n)
+    if kind == "cursor":
+        if len(raw) > CURSOR_MAX_CHARS or not re.match(r"^[A-Za-z0-9_-]+$", raw):
+            raise ParameterError("%s is not a page position this dashboard issued" % name)
+        return raw
+    raise ParameterError("%s has an unknown type" % name)
+
+
+class ViewRequest:
+    """One validated request for a database view: its canonical scope (the
+    normalized values in declared order, defaults included) and what is bound.
+    Two requests with the same scope are the same request (shared cache and
+    single flight); any difference is a different request (roadmap Q5)."""
+
+    def __init__(self, view_id, values, keyset=None):
+        self.view_id = view_id
+        self.values = tuple(values)            # ((name, value-or-None), ...) declared order
+        self.keyset = tuple(keyset or ())      # a cursor's decoded key values
+
+    @property
+    def scope(self):
+        """The canonical query string (values included): the answer's
+        DashboardScope, and what the page compares with its own request."""
+        return urllib.parse.urlencode([(n, v) for n, v in self.values if v is not None],
+                                      quote_via=urllib.parse.quote, safe="")
+
+    @property
+    def key(self):
+        spec = DATABASE_VIEWS[self.view_id]
+        return (self.view_id, spec["schema"], self.values)
+
+    def list_scope(self):
+        """The scope without the page position: what a cursor is bound to."""
+        spec = DATABASE_VIEWS[self.view_id]
+        cursor = (spec.get("paging") or {}).get("cursor")
+        return urllib.parse.urlencode([(n, v) for n, v in self.values if v is not None and n != cursor],
+                                      quote_via=urllib.parse.quote, safe="")
+
+    def bound(self):
+        """[{"n": "@p_x", "t": SqlDbType, "s": size, "v": value-or-None}], in
+        the order bound_parameter_names gives: what PowerShell binds."""
+        spec = DATABASE_VIEWS[self.view_id]
+        defs = {d["name"]: d for d in _param_defs(spec)}
+        out = []
+        for name, value in self.values:
+            d = defs[name]
+            if d["type"] == "cursor":
+                keys = (spec.get("paging") or {}).get("keys", ())
+                keyset = self.keyset or (None,) * len(keys)
+                for i, k in enumerate(keyset):
+                    out.append({"n": "@p_after_%d" % (i + 1), "t": "NVarChar", "s": 400, "v": k})
+                continue
+            kind = d["type"]
+            size = d.get("max_len") or (max(len(v) for v in d["values"]) if kind == "enum" else 0)
+            out.append({"n": "@p_" + name, "t": QUERY_PARAMETER_TYPES[kind], "s": size, "v": value})
+        return out
+
+    def redact(self, text):
+        """`text` with every bound value replaced by [value]: driver messages
+        can quote a value ("Conversion failed when converting ... 'X'")."""
+        for _name, value in sorted(self.values, key=lambda nv: -len(nv[1] or "")):
+            if value and len(value) >= 2:
+                text = text.replace(value, "[value]")
+        for value in self.keyset:
+            if value and len(value) >= 2:
+                text = text.replace(value, "[value]")
+        return text
+
+
+def _cursor_digest(view_id, list_scope):
+    spec = DATABASE_VIEWS[view_id]
+    raw = "%s|%d|%s" % (view_id, spec["schema"], list_scope)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
+
+
+def make_cursor(request, keyset):
+    """The page position after the row whose key values are `keyset`, bound to
+    this request's list scope: a position from another list, filter or format
+    version is refused rather than silently skipping or repeating rows."""
+    payload = json.dumps({"s": _cursor_digest(request.view_id, request.list_scope()), "k": list(keyset)},
+                         separators=(",", ":"), ensure_ascii=True)
+    return base64.urlsafe_b64encode(payload.encode("ascii")).decode("ascii").rstrip("=")
+
+
+def parse_view_request(view_id, query):
+    """Validate a request's query string for a registered view and return its
+    ViewRequest, or raise ParameterError (before anything runs)."""
+    spec = DATABASE_VIEWS[view_id]
+    defs = _param_defs(spec)
+    if len(query) > QUERY_STRING_MAX_CHARS:
+        raise ParameterError("the request is too long")
+    try:
+        pairs = urllib.parse.parse_qsl(query, keep_blank_values=True, strict_parsing=bool(query),
+                                       encoding="utf-8", errors="strict",
+                                       max_num_fields=len(defs) + 1)
+    except (ValueError, UnicodeDecodeError):
+        raise ParameterError("the request's parameters could not be read")
+    by_name = {d["name"]: d for d in defs}
+    given = {}
+    for name, raw in pairs:
+        if name not in by_name:
+            raise ParameterError("this view has no parameter called %s" % (name if _PARAM_NAME.match(name) else "that"))
+        if name in given:
+            raise ParameterError("%s was given more than once" % name)
+        given[name] = raw
+    values = []
+    cursor_raw = None
+    for d in defs:
+        name = d["name"]
+        if name in given:
+            value = _normalize_param(d, given[name])
+            if d["type"] == "cursor":
+                cursor_raw = value
+        elif d.get("required"):
+            raise ParameterError("%s is required" % name)
+        else:
+            value = None if d.get("default") is None else _normalize_param(d, str(d["default"]))
+        values.append((name, value))
+    request = ViewRequest(view_id, values)
+    if cursor_raw is not None:
+        keys = spec["paging"]["keys"]
+        try:
+            padded = cursor_raw + "=" * (-len(cursor_raw) % 4)
+            data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("ascii"))
+        except (ValueError, UnicodeDecodeError, binascii.Error):
+            raise ParameterError("%s is not a page position this dashboard issued" % spec["paging"]["cursor"])
+        if (not isinstance(data, dict) or data.get("s") != _cursor_digest(view_id, request.list_scope())
+                or not isinstance(data.get("k"), list) or len(data["k"]) != len(keys)
+                or not all(isinstance(k, str) and 0 < len(k) <= 400 for k in data["k"])):
+            raise ParameterError("the page position belongs to a different list or version; start again from the first page")
+        request = ViewRequest(view_id, values, data["k"])
+    return request
 
 # Short server-side cache for the SSRS response. When several staff click
 # Refresh within a few seconds of each other, we serve them all from one
@@ -629,6 +1068,8 @@ def _land_use_connection_string():
 # What differs between the reports read straight from the database: the
 # query, how long it may run, how its XML must look so the page reads it like
 # the report's own export (see PS_SQL_SCRIPT), and what to tell staff.
+# "linked" names the linked server a query runs AT (its remote text then binds
+# request parameters with ? markers; binding_problems, roadmap Q2).
 _SQL_REPORTS = {
     "land_use": {
         "sql": "LAND_USE_SQL", "timeout": "LAND_USE_SQL_TIMEOUT",
@@ -643,6 +1084,7 @@ _SQL_REPORTS = {
     },
     "historic": {
         "sql": "HISTORIC_SQL", "timeout": "HISTORIC_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
         "ns": "ActiveLandmarkHistoricReviewPermits", "name": "ActiveLandmarkHistoricReviewPermits",
         "tablix": "Tablix1", "prefix": "", "omit_null": True,
         "label": "Historic", "query_name": "HISTORIC_SQL",
@@ -655,6 +1097,7 @@ _SQL_REPORTS = {
     },
     "tasks": {
         "sql": "TASKS_SQL", "timeout": "TASKS_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
         "ns": "DashboardWorkflowTasks", "name": "DashboardWorkflowTasks", "tablix": "Tasks",
         "prefix": "", "omit_null": True,
         "label": "workflow task", "query_name": "TASKS_SQL",
@@ -667,6 +1110,7 @@ _SQL_REPORTS = {
     },
     "history": {
         "sql": "HISTORY_SQL", "timeout": "HISTORY_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
         "ns": "DashboardReviewHistory", "name": "DashboardReviewHistory", "tablix": "History",
         "prefix": "", "omit_null": True,
         "label": "review history", "query_name": "HISTORY_SQL",
@@ -678,6 +1122,7 @@ _SQL_REPORTS = {
     },
     "issuance": {
         "sql": "ISSUANCE_SQL", "timeout": "ISSUANCE_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
         "ns": "DashboardPermitIssuance", "name": "DashboardPermitIssuance", "tablix": "Issuance",
         "prefix": "", "omit_null": True,
         "label": "permit issuance", "query_name": "ISSUANCE_SQL",
@@ -707,10 +1152,12 @@ def _payload_budget(report):
                  if view["report"] == report), {})
 
 
-def _run_sql_report(report, selftest=False):
+def _run_sql_report(report, selftest=False, request=None, budget=None):
     """Run one report's query (_SQL_REPORTS) with the user's Windows sign-in
     and return the rows as that report's XML (bytes), or raise SSRSError with
-    what to do."""
+    what to do. `request` (a ViewRequest) supplies typed, bound parameters;
+    its values are removed from any error text. `budget` overrides the
+    report's payload budget (a parameterized view's own)."""
     spec = _SQL_REPORTS[report]
     sql = globals()[spec["sql"]]            # looked up now, so tests can replace it
     timeout = globals()[spec["timeout"]]
@@ -723,7 +1170,12 @@ def _run_sql_report(report, selftest=False):
     env["REPORT_XML_TABLIX"] = spec["tablix"]
     env["REPORT_XML_PREFIX"] = spec["prefix"]
     env["REPORT_XML_OMIT_NULL"] = "1" if spec["omit_null"] else "0"
-    budget = _payload_budget(report)
+    budget = budget if budget is not None else _payload_budget(report)
+    env.pop("REPORT_SQL_PARAMS_B64", None)
+    if request is not None and request.bound():
+        env["REPORT_SQL_PARAMS_B64"] = base64.b64encode(
+            json.dumps(request.bound(), separators=(",", ":"), ensure_ascii=True).encode("ascii")).decode("ascii")
+    redact = request.redact if request is not None else (lambda text: text)
     env["REPORT_MAX_ROWS"] = str(budget.get("max_rows", 0))
     env["REPORT_MAX_BYTES"] = str(budget.get("max_bytes", 0))
     env["REPORT_MAX_VALUE_CHARS"] = str(budget.get("max_value_chars", 0))
@@ -766,7 +1218,7 @@ def _run_sql_report(report, selftest=False):
             code = int(parts[0])
         except (ValueError, IndexError):
             code = 0
-        detail = parts[1] if len(parts) > 1 else "(no message)"
+        detail = redact(parts[1] if len(parts) > 1 else "(no message)")
         if code == 413:
             raise SSRSError(413, HISTORY_LIMIT_HINT)
         if code == 403:
@@ -784,7 +1236,7 @@ def _run_sql_report(report, selftest=False):
     stderr = result.stderr.decode("utf-8", errors="replace").strip()
     raise SSRSError(500, "Unexpected PowerShell output from the %s query.\n\n"
                          "stdout (first 400 chars):\n%s\n\nstderr:\n%s"
-                    % (label, stdout[:400], stderr or "(empty)"))
+                    % (label, redact(stdout[:400]), redact(stderr) or "(empty)"))
 
 
 def _run_powershell_sql(selftest=False):
@@ -1225,11 +1677,16 @@ _land_use_cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
                              fetcher="fetch_land_use_upstream")
 
 
-def _fetch_database_view(view_id):
+def _fetch_database_view(view_id, request=None):
     """Run one DATABASE_VIEWS query and check its answer before it is cached.
-    Raise SSRSError on failure."""
+    A parameterized request's answer also carries its scope (and, when paged,
+    the next page's position). Raise SSRSError on failure."""
     spec = DATABASE_VIEWS[view_id]
-    data = _run_sql_report(spec["report"])
+    budget = spec.get("payload") if spec.get("params") else None
+    if request is None:
+        data = _run_sql_report(spec["report"])
+    else:
+        data = _run_sql_report(spec["report"], request=request, budget=budget)
     problem = _database_answer_problem(data, spec["need_rows"], spec["required"],
                                        spec["report"], spec.get("columns", ()), spec.get("payload"))
     if problem:
@@ -1237,25 +1694,181 @@ def _fetch_database_view(view_id):
                              "dashboard maintainer to check %s in report_scripts.py."
                         % (_SQL_REPORTS[spec["report"]]["label"], problem,
                            _SQL_REPORTS[spec["report"]]["query_name"]))
+    if request is not None and spec.get("params"):
+        data = _scope_answer(data, request)
     return data
 
 
-# One single-flight cache per database view, from the registry. Its wait
-# covers the query and its PowerShell start-up.
-_database_view_caches = {
-    view_id: _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
-                        globals()[_SQL_REPORTS[spec["report"]]["timeout"]] + 30 + 5,
-                        func=(lambda view_id=view_id: _fetch_database_view(view_id)))
-    for view_id, spec in DATABASE_VIEWS.items()
-}
+_ROOT_START = re.compile(rb"<Report\b[^>]*?(?=/?>)")
+_DETAILS_START = re.compile(rb"<Details[\s/>]")
 
 
-def fetch_database_view(view_id):
-    """A DATABASE_VIEWS view's XML (cached, single-flight). Raise SSRSError."""
-    data, from_cache = _database_view_caches[view_id].get()
+def _scope_answer(data, request):
+    """Mark a parameterized answer with what it answers (DashboardScope on
+    the root) and, for a paged view, cut it to one page: the query returns up
+    to limit + 1 rows in key order, and the extra row only proves there is a
+    next page (DashboardNextCursor, the position after the last row kept)."""
+    spec = DATABASE_VIEWS[request.view_id]
+    paging = spec.get("paging")
+    attrs = [("DashboardScope", request.scope)]
+    if paging:
+        limit = int(dict(request.values)[paging["limit"]] or 0)
+        keys = []
+        count = 0
+        for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
+            if el.tag.rsplit("}", 1)[-1] == "Details":
+                count += 1
+                if count == limit:
+                    keys = [el.get(k) or "" for k in paging["keys"]]
+                el.clear()
+        if count > limit + 1:
+            raise SSRSError(502, "Database: the %s answer had more rows than one page, so it was "
+                                 "not used. Ask the dashboard maintainer to check %s in "
+                                 "report_scripts.py." % (_SQL_REPORTS[spec["report"]]["label"],
+                                                         _SQL_REPORTS[spec["report"]]["query_name"]))
+        if count == limit + 1:
+            starts = [m.start() for m in _DETAILS_START.finditer(data)]
+            end = data.rindex(b"</Details_Collection>") if b"</Details_Collection>" in data else -1
+            if not starts or end < starts[-1]:
+                raise SSRSError(502, "Database: a paged answer could not be cut to one page.")
+            data = data[:starts[-1]] + data[end:]
+            attrs.append(("DashboardNextCursor", make_cursor(request, keys)))
+    root = _ROOT_START.search(data)
+    if root is None:
+        raise SSRSError(502, "Database: a scoped answer had no report root.")
+    extra = b"".join(b" %s=%s" % (name.encode("ascii"), xml_quoteattr(value).encode("utf-8"))
+                     for name, value in attrs)
+    return data[:root.end()] + extra + data[root.end():]
+
+
+def answer_next_cursor(data):
+    """The DashboardNextCursor a scoped answer carries, or None."""
+    root = _ROOT_START.search(data or b"")
+    if root is None:
+        return None
+    m = re.search(rb'\sDashboardNextCursor="([A-Za-z0-9_-]+)"', root.group(0))
+    return m.group(1).decode("ascii") if m else None
+
+
+# Database view registration (roadmap Q1, 6.00). Every view, shipped or added
+# by a test, is installed the same way: its contract is checked, it gets its
+# /db/<id>.xml path and a single-flight cache whose wait covers the query and
+# its PowerShell start-up. A shipped view with an incomplete contract stops
+# the server at start (and fails the tests) rather than serving half a view.
+_database_view_caches = {}
+DATABASE_VIEW_PATHS.clear()
+
+
+def _new_view_cache(view_id, request=None):
+    spec = DATABASE_VIEWS[view_id]
+    return _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS,
+                      globals()[_SQL_REPORTS[spec["report"]]["timeout"]] + 30 + 5,
+                      func=(lambda: _fetch_database_view(view_id, request)))
+
+
+def _install_database_view(view_id):
+    problems = source_contract_problems(view_id, DATABASE_VIEWS[view_id])
+    if problems:
+        raise ValueError("Database view %s is not registered correctly: %s" % (view_id, "; ".join(problems)))
+    DATABASE_VIEW_PATHS[DATABASE_VIEW_PREFIX + view_id + ".xml"] = view_id
+    _database_view_caches[view_id] = _new_view_cache(view_id)
+
+
+def register_database_view(view_id, spec, sql_report=None):
+    """Register one more database view (a test-only or future dataset) through
+    the same checks, path, cache and request handling as the shipped ones.
+    `sql_report` adds its _SQL_REPORTS entry (named by spec["report"]).
+    Returns a function that removes it again. Raise ValueError when the
+    contract is incomplete; nothing is left registered then."""
+    if view_id in DATABASE_VIEWS or (sql_report is not None and spec.get("report") in _SQL_REPORTS):
+        raise ValueError("Database view %s (or its report) is already registered" % view_id)
+    if sql_report is not None:
+        _SQL_REPORTS[spec["report"]] = sql_report
+    DATABASE_VIEWS[view_id] = spec
+    try:
+        _install_database_view(view_id)
+    except ValueError:
+        DATABASE_VIEWS.pop(view_id, None)
+        if sql_report is not None:
+            _SQL_REPORTS.pop(spec["report"], None)
+        raise
+
+    def unregister():
+        DATABASE_VIEWS.pop(view_id, None)
+        DATABASE_VIEW_PATHS.pop(DATABASE_VIEW_PREFIX + view_id + ".xml", None)
+        _database_view_caches.pop(view_id, None)
+        _scoped_caches.drop_view(view_id)
+        if sql_report is not None:
+            _SQL_REPORTS.pop(spec["report"], None)
+    return unregister
+
+
+class _ScopedCaches:
+    """One single-flight cache per distinct request of a parameterized view
+    (roadmap Q5): the same scope shares one query and one copy; a different
+    scope never sees another's answer. Bounded by entries and by bytes held;
+    the least recently used scope is dropped first."""
+
+    def __init__(self, max_entries, max_bytes):
+        self.max_entries = max_entries
+        self.max_bytes = max_bytes
+        self._lock = threading.Lock()
+        self._caches = collections.OrderedDict()
+
+    def get(self, request):
+        with self._lock:
+            cache = self._caches.get(request.key)
+            if cache is None:
+                cache = self._caches[request.key] = _new_view_cache(request.view_id, request)
+            self._caches.move_to_end(request.key)
+        data, from_cache = cache.get()
+        self._trim()
+        return data, from_cache, cache
+
+    def _trim(self):
+        with self._lock:
+            while len(self._caches) > self.max_entries:
+                self._caches.popitem(last=False)
+            held = sum(len(c._data or b"") for c in self._caches.values())
+            while held > self.max_bytes and len(self._caches) > 1:
+                _key, dropped = self._caches.popitem(last=False)
+                held -= len(dropped._data or b"")
+
+    def drop_view(self, view_id):
+        with self._lock:
+            for key in [k for k in self._caches if k[0] == view_id]:
+                del self._caches[key]
+
+    def __len__(self):
+        with self._lock:
+            return len(self._caches)
+
+
+SCOPED_CACHE_ENTRIES = 64
+SCOPED_CACHE_BYTES = 64 * 1024 * 1024
+_scoped_caches = _ScopedCaches(SCOPED_CACHE_ENTRIES, SCOPED_CACHE_BYTES)
+
+for _view_id in list(DATABASE_VIEWS):
+    _install_database_view(_view_id)
+
+
+def fetch_database_view(view_id, request=None):
+    """A DATABASE_VIEWS view's XML (cached, single-flight). Raise SSRSError.
+    A parameterized view needs its validated request (parse_view_request)."""
+    data, _cache_used = fetch_database_view_with_cache(view_id, request)
+    return data
+
+
+def fetch_database_view_with_cache(view_id, request=None):
+    """(data, the cache that produced it) - the cache gives provenance."""
+    if DATABASE_VIEWS[view_id].get("params"):
+        data, from_cache, cache = _scoped_caches.get(request)
+    else:
+        cache = _database_view_caches[view_id]
+        data, from_cache = cache.get()
     log.info("Database view %s -> %d bytes (%s)", view_id, len(data),
              "cache" if from_cache else "live")
-    return data
+    return data, cache
 
 
 def fetch_ssrs_xml():
@@ -1320,8 +1933,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if path in REPORT_ENDPOINTS:
             self._serve_proxy(globals()[REPORT_ENDPOINTS[path]], path)
         elif path in DATABASE_VIEW_PATHS:
-            view_id = DATABASE_VIEW_PATHS[path]
-            self._serve_proxy(lambda: fetch_database_view(view_id), path)
+            self._serve_database_view(DATABASE_VIEW_PATHS[path], path)
         elif path in ("/", "", "/" + DASHBOARD_FILENAME):
             self._serve_dashboard()
         elif path == "/health":
@@ -1361,7 +1973,24 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send_bytes(200, "text/html; charset=utf-8", body)
 
-    def _serve_proxy(self, fetch, path=None):
+    def _serve_database_view(self, view_id, path):
+        """A registered database view. Its parameters (roadmap Q2) are checked
+        before anything runs; a refusal names the parameter, never its value."""
+        query = self.path.split("?", 1)[1] if "?" in self.path else ""
+        try:
+            request = parse_view_request(view_id, query)
+        except ParameterError as exc:
+            self._send_text(400, "This request was refused: %s." % exc)
+            return
+        holder = {}
+
+        def fetch():
+            data, cache = fetch_database_view_with_cache(view_id, request)
+            holder["cache"] = cache
+            return data
+        self._serve_proxy(fetch, path, holder, request)
+
+    def _serve_proxy(self, fetch, path=None, holder=None, request=None):
         # `fetch` is looked up by the caller at request time (not bound at
         # import), so tests that replace fetch_ssrs_xml still take effect.
         try:
@@ -1373,10 +2002,12 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return
         except Exception as exc:  # pylint: disable=broad-except
             log.exception("Unexpected error proxying SSRS")
-            self._send_text(500, "Unexpected error proxying SSRS: %s" % exc)
+            message = "Unexpected error proxying SSRS: %s" % exc
+            self._send_text(500, request.redact(message) if request is not None else message)
             return
+        cache = (holder or {}).get("cache")
         self._send_bytes(200, "application/xml; charset=utf-8", body,
-                         _provenance_headers(path, body))
+                         _provenance_headers(path, body, cache, request))
 
     # -- low-level response helpers -----------------------------------------
 
@@ -1403,18 +2034,29 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         # The page pings every few seconds; that would drown the real entries.
         if args and isinstance(args[0], str) and len(args[0].split(" ")) > 1 and args[0].split(" ")[1].partition("?")[0] == "/ping":
             return
+        # Roadmap Q2: request parameters can be permit numbers or names, so
+        # the log keeps the path and drops the query string.
+        args = tuple(re.sub(r"\?\S*", "?[parameters]", a) if isinstance(a, str) else a for a in args)
         log.info("%s - %s", self.address_string(), fmt % args)
 
 
-def _provenance_headers(path, body):
+def _provenance_headers(path, body, cache=None, request=None):
     """X-Dashboard-Freshness / X-Dashboard-Fetched-At for a report answer
     (REPORT_PROVENANCE). No fetch time when the cache did not produce `body`
-    (a test that replaces the fetch function), so the page uses its own."""
+    (a test that replaces the fetch function), so the page uses its own.
+    A parameterized view's answer also says what it answers (X-Dashboard-Scope)
+    and where the next page starts (X-Dashboard-Next-Cursor)."""
+    extra = []
     if path in DATABASE_VIEW_PATHS:
         view_id = DATABASE_VIEW_PATHS[path]
         freshness = DATABASE_VIEWS[view_id]["freshness"]
-        cache = _database_view_caches[view_id]
+        cache = cache if cache is not None else _database_view_caches.get(view_id)
         schema = DATABASE_VIEWS[view_id].get("schema")
+        if request is not None and DATABASE_VIEWS[view_id].get("params"):
+            extra.append(("X-Dashboard-Scope", request.scope))
+            cursor = answer_next_cursor(body)
+            if cursor:
+                extra.append(("X-Dashboard-Next-Cursor", cursor))
     else:
         cache_name, freshness = REPORT_PROVENANCE.get(path, (None, "unknown"))
         cache = globals().get(cache_name) if cache_name else None
@@ -1431,7 +2073,7 @@ def _provenance_headers(path, body):
     ms = cache.fetch_ms_for(body) if cache is not None else None
     if ms is not None:
         headers.append(("X-Dashboard-Fetch-Ms", str(ms)))
-    return headers
+    return headers + extra
 
 
 class ThreadingHTTPServer(socketserver.ThreadingTCPServer):

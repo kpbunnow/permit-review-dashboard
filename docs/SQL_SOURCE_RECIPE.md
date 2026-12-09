@@ -1,0 +1,135 @@
+# Adding a SQL data source (roadmap Q1–Q6)
+
+How to add a dataset that the dashboard reads straight from the database,
+with no SSRS report. This is the contributor recipe that Q1–Q6 call for. The
+worked examples are the test-only synthetic views in
+`tests/synthetic_sql_views.py` (`sqlsyn_issued`, a parameterized list, and
+`sqlsyn_events`, a per-permit detail paged by sequence). They name no real
+table, and nothing in them ships.
+
+The approach is registration, not new plumbing: generic routing, caches,
+answer checks, parameter handling, paging and provenance headers already
+exist. A new source adds facts. It must not add `if (id === ...)` branches.
+
+## Who owns each fact
+
+| Fact | Owner (the one place it is written) | Mirrored to / checked by |
+|---|---|---|
+| Query text | `report_scripts.py` (a fixed constant; never read from a file) | `tests/test_report_scripts.py` |
+| Execution and XML shape: timeout, namespace, report Name, tablix, column prefix, NULL handling, linked server, staff advice | `_SQL_REPORTS` in `serve_dashboard.py` | answer root and namespace check (`_database_answer_problem`) |
+| Contract: role, load, grain, scope, row key (`required`), optional columns, schema, freshness, parameters, paging, payload budget, probe, acceptance, deprecation | `DATABASE_VIEWS` (shipped) or `register_database_view` (tests); checked against `SOURCE_CONTRACT` | `source_contract_problems` at import; `docs/SOURCE_MANIFEST.json` |
+| Facts both sides need: path, schema, grain, scope, keys, parameters, bound names, paging, namespace | generated into `docs/SOURCE_MANIFEST.json` by `python tools/source_manifest.py` | `tests/test_source_contracts.py` (manifest current); `tests/js/source-manifest.test.js` (page agrees) |
+| Live check on a city PC | `DB_PROBES` in `report_scripts.py` (one number, no rows) | `--diagnose --database` |
+| How the page parses, merges and labels it | the page's `REPORT_SOURCES` descriptor (`src/js/57-reports.js`) or an on-demand loader | `tests/js/source-contracts.test.js` |
+| Meaning accepted by staff | the acceptance item named in `acceptance` | `docs/RELEASE_ACCEPTANCE.md` |
+
+## Steps
+
+1. **Intake.** Fill in `docs/SQL_SOURCE_INTAKE_TEMPLATE.md` with the DBA or the
+   source owner. Discovery runs on an authorized city PC with
+   `tools/sql_discovery.py` (roadmap Q3); real rows never enter the
+   repository.
+2. **Query** (`report_scripts.py`). Use SELECT only, plus the query's own `#temp`
+   tables. Return the columns the page reads, with the row key on every row.
+   - **Order:** if the view is paged, sort by the paging keys and return at
+     most `limit + 1` rows. The extra row only proves that a next page exists;
+     the server removes it.
+   - **Request values:** bind them; never paste them into the query text.
+     - A local query uses `@p_<name>`.
+     - A linked-server query keeps `?` markers in its remote text and ends
+       with `EXEC (@q, @p_a, @p_b, ...) AT ERDBPROD;`. Pass one argument per
+       marker, in marker order. A value used twice is passed twice.
+   - **Text search:** a `text` value is literal. Compare it with `CHARINDEX`,
+     not as a `LIKE` pattern.
+   - **Sort order:** declare an `enum` parameter whose values select fixed
+     `ORDER BY` branches in the query. A request never names a column.
+3. **Execution** (`_SQL_REPORTS`): add an entry with the query and timeout
+   constant names, `ns` / `name` / `tablix`, and `linked` if the query runs
+   through a linked server. Also give the label and advice shown to staff.
+4. **Contract** (one `DATABASE_VIEWS` entry; tests use
+   `register_database_view`). Every field is checked by `SOURCE_CONTRACT`:
+   - `role`: `records` (adds records to a list), `enrichment`, `history` or
+     `detail` (one record or one scope).
+   - `load`: `with section`, `on demand` or `per record`.
+   - `grain` and `scope`: sentences saying what one row is and what an answer
+     covers. Say what an empty answer can and cannot mean.
+   - `required` (the row key) and `columns` (optional columns).
+   - `need_rows`: is an empty answer an error?
+   - `schema` and `freshness`.
+   - `params`: each parameter has a `name`, a `type` (`record`, `text`,
+     `enum`, `date`, `int` or `cursor`), whether it is `required`, and its
+     `default`, `max_len`, `values` and `min` / `max`.
+     - A missing optional parameter takes its default, or binds SQL NULL when
+       there is none.
+     - An empty value is refused.
+     - Dates are calendar dates (`YYYY-MM-DD`) with no time zone.
+   - `paging`: `{"keys": (...), "cursor": name, "limit": name}`. These are
+     keyset positions that the server issues and binds to the list they came
+     from.
+   - `payload`: the row, byte and value budget. It is required for
+     parameterized views.
+   - `probe`, `acceptance` and `deprecated`.
+
+   An incomplete contract stops the server at start and fails the tests.
+5. **Probe** (`DB_PROBES`): add a count-only check named in `probe`.
+6. **Manifest:** run `python tools/source_manifest.py` and commit
+   `docs/SOURCE_MANIFEST.json`.
+7. **Page:** add a `REPORT_SOURCES` descriptor with the URL, matcher, parser,
+   merge adapter and a contract whose schema, grain and scope equal the
+   manifest's.
+   - For a `records` source, follow the F6 recipe in
+     `docs/FOUNDATION_READINESS.md`: a `kind: "record"` track and a selector.
+     Never invent review tasks.
+   - For a `detail` source, declare a `DETAIL_SECTIONS` entry with `source`
+     and `params(p)`. It loads lazily, scoped to that record (Q4/Q5), and
+     never merges into the list.
+8. **Fixtures and tests:**
+   - Synthetic XML under `tests/fixtures/` (obviously fake values).
+   - A parse test.
+   - A Python test through the real handler with subprocess faked. Copy
+     `tests/synthetic_sql_views.py`.
+   - A browser scenario in `tools/browser_smoke.cjs` if the page shows it.
+9. **City PC:** run `python serve_dashboard.py --diagnose --database` for the
+   probe, then `python tools/sql_discovery.py validate --live <id>`. This
+   reports counts, bytes, timing and missing columns, never rows. Record the
+   result for the acceptance item.
+
+## What the server guarantees for every registered view
+
+- **Paths:** only registered ids have a path. Any other `/db/` path is 404,
+  and the page can never name a query.
+- **Parameters:**
+  - Each one is checked before PowerShell starts: unknown, duplicate, empty,
+    malformed, too long, wrong type, out of range, or a forged or foreign
+    cursor gets 400.
+  - The refusal names the parameter, never its value.
+  - A view without parameters refuses any query string.
+- **Binding:** each value reaches SQL Server as a typed `SqlParameter`
+  (explicit `SqlDbType` and length; `Add-DashboardParams` in
+  `PS_SQL_SCRIPT`). On a linked server, `EXEC (...) AT` carries the bound
+  values. `binding_problems` refuses a query that joins `@p_` values to SQL
+  text, uses other dynamic SQL, or passes the wrong markers or arguments.
+- **Privacy:** request values never reach the log (the query string is
+  logged as `?[parameters]`). Driver messages have bound values replaced by
+  `[value]`.
+- **Caching:**
+  - Every distinct request (its canonical scope, defaults included) has its
+    own single-flight cache.
+  - The same scope shares one query and one copy.
+  - Scoped caches are bounded by entries and by bytes.
+- **Scoped answers:** each answer carries `DashboardScope` and the
+  `X-Dashboard-Scope` header. A paged answer also carries
+  `DashboardNextCursor` and `X-Dashboard-Next-Cursor`.
+- **Answer checks:** every answer is checked for its own root, namespace,
+  row key and payload budget before it is cached.
+
+## Never
+
+- **Query text:** never read a query, server, database, table, column or sort
+  expression from a request, a file or settings.
+- **Credentials:** never put credentials in a connection string.
+- **Report data:** never commit report data or `.rdl` files.
+- **Shipping:** never ship a `test_only` view (the manifest and a test refuse
+  one).
+- **Inspections:** never infer a required inspection from an empty result.
+  Required, scheduled, attempted and completed are different facts.

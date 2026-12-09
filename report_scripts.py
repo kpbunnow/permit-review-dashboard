@@ -822,9 +822,56 @@ $reader = $null
 $w = $null
 $ms = $null
 $limited = $false
+# Roadmap Q2 (6.00): request values arrive as typed parameters, never as SQL
+# text. serve_dashboard.py has already checked and normalized each one; this
+# binds it with an explicit type and length and refuses anything else.
+function Add-DashboardParams($command, $b64) {
+    $json = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($b64))
+    $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    foreach ($p in @(ConvertFrom-Json $json)) {
+        $name = [string]$p.n
+        if (-not ($name -cmatch '^@p_[a-z][a-z0-9_]{0,30}$')) { throw "DASHBOARD_PARAMETER" }
+        $t = [string]$p.t
+        if ($t -ceq "NVarChar") {
+            $size = [int]$p.s
+            if ($size -lt 1 -or $size -gt 4000) { throw "DASHBOARD_PARAMETER" }
+            $q = New-Object System.Data.SqlClient.SqlParameter($name, [System.Data.SqlDbType]::NVarChar, $size)
+            if ($null -ne $p.v) {
+                if (([string]$p.v).Length -gt $size) { throw "DASHBOARD_PARAMETER" }
+                $q.Value = [string]$p.v
+            }
+        } elseif ($t -ceq "Date") {
+            $q = New-Object System.Data.SqlClient.SqlParameter($name, [System.Data.SqlDbType]::Date)
+            if ($null -ne $p.v) { $q.Value = [datetime]::ParseExact([string]$p.v, "yyyy-MM-dd", $inv) }
+        } elseif ($t -ceq "Int") {
+            $q = New-Object System.Data.SqlClient.SqlParameter($name, [System.Data.SqlDbType]::Int)
+            if ($null -ne $p.v) { $q.Value = [int]::Parse([string]$p.v, [System.Globalization.NumberStyles]::AllowLeadingSign, $inv) }
+        } else { throw "DASHBOARD_PARAMETER" }
+        if ($null -eq $p.v) { $q.Value = [System.DBNull]::Value }
+        [void]$command.Parameters.Add($q)
+    }
+}
 try {
     $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:REPORT_SQL_B64))
-    if ($env:REPORT_SQL_SELFTEST -eq "1") {
+    if ($env:REPORT_SQL_SELFTEST -eq "1" -and $env:REPORT_SQL_PARAMS_B64) {
+        # Self-test of the binding (Windows CI): bind onto a command that is
+        # never connected, and answer with what was bound.
+        $cmd = New-Object System.Data.SqlClient.SqlCommand
+        $cmd.CommandText = $sql
+        Add-DashboardParams $cmd $env:REPORT_SQL_PARAMS_B64
+        $table = New-Object System.Data.DataTable
+        foreach ($c in @("Name", "SqlDbType", "Size", "IsNull", "Value", "Text")) { [void]$table.Columns.Add($c, [string]) }
+        foreach ($q in $cmd.Parameters) {
+            $isNull = ($q.Value -is [System.DBNull])
+            $val = ""
+            if (-not $isNull) {
+                if ($q.Value -is [datetime]) { $val = $q.Value.ToString("yyyy-MM-dd", [System.Globalization.CultureInfo]::InvariantCulture) }
+                else { $val = [string]$q.Value }
+            }
+            [void]$table.Rows.Add($q.ParameterName, [string]$q.SqlDbType, [string]$q.Size, [string]$isNull, $val, [string]($cmd.CommandText -ceq $sql))
+        }
+        $reader = $table.CreateDataReader()
+    } elseif ($env:REPORT_SQL_SELFTEST -eq "1") {
         $table = New-Object System.Data.DataTable
         [void]$table.Columns.Add("RecordId", [string])
         [void]$table.Columns.Add("RecordOpenDate", [datetime])
@@ -838,6 +885,7 @@ try {
         $cmd = $conn.CreateCommand()
         $cmd.CommandText = $sql
         $cmd.CommandTimeout = [int]$env:REPORT_SQL_TIMEOUT_SEC
+        if ($env:REPORT_SQL_PARAMS_B64) { Add-DashboardParams $cmd $env:REPORT_SQL_PARAMS_B64 }
         $reader = $cmd.ExecuteReader()
     }
     $ns = $env:REPORT_XML_NS
@@ -913,6 +961,10 @@ try {
         else { $code = 500 }
     }
     $msg = ($e.Message -replace "[\r\n]+", " ")
+    if ($msg -like "*DASHBOARD_PARAMETER*" -or ($_.Exception.Message -like "*DASHBOARD_PARAMETER*")) {
+        $code = 500
+        $msg = "A request parameter could not be bound with its declared type; the query was not run."
+    }
     if ($msg -like "*DASHBOARD_PAYLOAD_LIMIT*") {
         $limited = $true
         $code = 413
