@@ -29,7 +29,13 @@ class IssuedQueryTextTests(unittest.TestCase):
 
     def test_the_verified_fields_and_population(self):
         shared = rs.ISSUED_CANDIDATE_FROM_SQL
-        self.assertIn("PD.FIRST_ISSUED_DATE >= " + TSQL_WINDOW, shared)
+        # 6.11: the completed Permit Issuance task's "Issued" date, not
+        # BPERMIT_DETAIL.FIRST_ISSUED_DATE (not written on the live server
+        # since 2010; 6.10 listed nothing).
+        self.assertNotIn("FIRST_ISSUED_DATE", rs.ISSUED_SQL)
+        self.assertIn("G.SD_PRO_DES = ''Permit Issuance'' AND G.SD_APP_DES = ''Issued''", shared)
+        self.assertIn("G.SD_CHK_LV2 = ''Y''", shared)
+        self.assertIn("iss.IssuedDate >= " + TSQL_WINDOW, shared)
         self.assertIn("PD.B1_CLOSED_DATE IS NULL", shared)
         self.assertIn("A.B1_PER_TYPE IN (''Building'',''Zoning'')", shared)
         self.assertIn("A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'')", shared)
@@ -62,20 +68,32 @@ class IssuedPopulationTests(unittest.TestCase):
           CREATE TABLE dbo.B1PERMIT (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT, B1_PER_ID3 TEXT,
             REC_STATUS TEXT, B1_PER_GROUP TEXT, B1_PER_TYPE TEXT, B1_APPL_STATUS TEXT);
           CREATE TABLE dbo.BPERMIT_DETAIL (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT, B1_PER_ID3 TEXT,
-            FIRST_ISSUED_DATE TEXT, B1_CLOSED_DATE TEXT);
+            B1_CLOSED_DATE TEXT);
+          CREATE TABLE dbo.GPROCESS (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT, B1_PER_ID3 TEXT,
+            SD_PRO_DES TEXT, SD_APP_DES TEXT, SD_CHK_LV2 TEXT, G6_STAT_DD TEXT);
         """)
         self.shared = rs.ISSUED_CANDIDATE_FROM_SQL.replace("''", "'")
-        self.portable = self.shared.replace(TSQL_WINDOW, "date('now', '-89 day')")
+        # SQLite has no CROSS APPLY: the same inner SELECT becomes a
+        # correlated scalar subquery (one value per permit either way).
+        match = re.search(r"CROSS APPLY \((SELECT MAX\(G\.G6_STAT_DD\) AS IssuedDate[\s\S]*?)\) AS iss\n", self.shared)
+        self.assertIsNotNone(match)
+        portable = self.shared.replace(match.group(0), "")
+        portable = portable.replace("iss.IssuedDate", "(%s)" % match.group(1))
+        self.portable = portable.replace(TSQL_WINDOW, "date('now', '-89 day')")
 
     def add(self, key, issued_days_ago=5, closed=False, kind="Building", group="Permitting",
-            status="Issued", agency="MADISON", rec="A", detail=True):
+            status="Issued", agency="MADISON", rec="A", detail=True, tasks=None):
         ids = (agency, key, "00", "01")
         self.db.execute("INSERT INTO dbo.B1PERMIT VALUES (?,?,?,?,?,?,?,?)", ids + (rec, group, kind, status))
         if detail:
-            issued = None if issued_days_ago is None else self.db.execute(
-                "SELECT date('now', ?)", ("-%d day" % issued_days_ago,)).fetchone()[0]
-            self.db.execute("INSERT INTO dbo.BPERMIT_DETAIL VALUES (?,?,?,?,?,?)",
-                            ids + (issued, "2026-01-01" if closed else None))
+            self.db.execute("INSERT INTO dbo.BPERMIT_DETAIL VALUES (?,?,?,?,?)",
+                            ids + ("2026-01-01" if closed else None,))
+        if tasks is None:
+            tasks = [] if issued_days_ago is None else [("Permit Issuance", "Issued", "Y", issued_days_ago)]
+        for task, task_status, done, days_ago in tasks:
+            when = self.db.execute("SELECT date('now', ?)", ("-%d day" % days_ago,)).fetchone()[0]
+            self.db.execute("INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?,?)",
+                            ids + (task, task_status, done, when))
 
     def listed(self):
         return sorted(r[0] for r in self.db.execute("SELECT A.B1_PER_ID1 " + self.portable))
@@ -102,9 +120,16 @@ class IssuedPopulationTests(unittest.TestCase):
         self.add("other-type", kind="Fire")
         self.add("other-group", group="Licenses")
         self.add("other-agency", agency="EXAMPLE")
-        self.assertEqual(self.listed(), ["edge", "null-status", "today", "zoning"])
-        # The diagnostic counts exactly the listed population.
-        self.assertEqual(self.probe(), 4)
+        # Only a completed "Issued" Permit Issuance task counts, at its latest date.
+        self.add("not-done", tasks=[("Permit Issuance", "Issued", "N", 5)])
+        self.add("ready", tasks=[("Permit Issuance", "Ready to Issue", "Y", 5)])
+        self.add("other-task", tasks=[("Plan Review", "Issued", "Y", 5)])
+        self.add("reissued", tasks=[("Permit Issuance", "Issued", "Y", 200),
+                                    ("Permit Issuance", "Issued", "Y", 10)])
+        self.add("issued-long-ago", tasks=[("Permit Issuance", "Issued", "Y", 400)])
+        self.assertEqual(self.listed(), ["edge", "null-status", "reissued", "today", "zoning"])
+        # The diagnostic counts exactly the listed population, once per permit.
+        self.assertEqual(self.probe(), 5)
 
 
 if __name__ == "__main__":

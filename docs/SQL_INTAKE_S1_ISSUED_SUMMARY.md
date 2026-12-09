@@ -129,10 +129,31 @@ selector `issued`, Full details section `issued`). Cards: issued in the last
 7 days, 8–30 days, 31–90 days (calendar days). Synthetic tests only:
 `tests/test_issued_source.py`, `tests/js/issued.test.js`, a browser scenario.
 
+### Item 6, step 1 results (2026-12-09, city PC, 6.10)
+
+- `db_issued_live` passed with **0**. Counts-only checks (no row data):
+  571,476 active Building/Zoning permits; `FIRST_ISSUED_DATE` filled on
+  237,946, but **newest 2010-02-02, oldest 1990-03-05**: the field came over
+  at conversion and current Accela does not write it. `B1_CLOSED_DATE` empty
+  on 98,218 (behaves as described).
+- Permit Issuance task statuses set in the last 90 days: **Issued, completed
+  (done = Y): 6,723**, newest today; Void 137, Closed 115, Withdrawn 18,
+  Re-Issue Permit 3, a few single stray rows. Record status set in the last
+  90 days: Issued 5,439 (5,424 not closed), Permit Issued 107.
+- Decision (6.11): the issued date is the latest status date of the Permit
+  Issuance task completed as "Issued". Unlike the record status date it does
+  not move when the record status later changes. Same filters otherwise:
+  **5,419 permits, issued 2026-09-11 to 2026-12-09.** To confirm with the
+  DBA: this replaces their FIRST_ISSUED_DATE answer (question 1).
+- `db_history_live` failed: "Invalid column name 'G6_STAT_DD'". The live
+  `GPROCESS_HISTORY` has no `G6_STAT_DD`; its status date is `SD_APP_DD`
+  (datetime, confirmed from INFORMATION_SCHEMA). `HISTORY_SQL` and its probe
+  read `SD_APP_DD` from 6.11; the Metrics review history had never loaded live.
+
 ### Remaining source acceptance (city PC, one step at a time)
 
-1. `python serve_dashboard.py --diagnose --database`: `db_issued_live` passes
-   with a count.
+1. `python serve_dashboard.py --diagnose --database` (6.11): `db_issued_live`
+   about 5,400 and `db_history_live` passes with a count.
 2. `python tools/sql_discovery.py validate issued --live`: ok, rows equal the
    probe count (same day), bytes and time within the bound.
 3. The dashboard's Issued permits view loads; its count matches item 2.

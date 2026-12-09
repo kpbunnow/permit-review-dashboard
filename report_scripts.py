@@ -697,6 +697,10 @@ EXEC (@q) AT ERDBPROD;
 # CONFIG.HISTORY.MAX_TASKS / MAX_STATUSES must equal these numbers (a test
 # checks). Worst case 1.5 million rows; a real 180 days is expected to be far
 # below either cap. The numbers are to be confirmed with the DBA (A6).
+# 6.11: the status date is GPROCESS_HISTORY.SD_APP_DD (as INK in the active
+# workflow query reads it). Until 6.10 this read H.G6_STAT_DD, a GPROCESS
+# column the live history table does not have ("Invalid column name", found
+# in item 6 on December 9), so the history never loaded live.
 # Read-only: the temporary #hp table is the only thing it creates.
 HISTORY_SQL = r"""
 DECLARE @q nvarchar(max) = N'
@@ -704,7 +708,7 @@ SET NOCOUNT ON;
 
 SELECT TOP (15001) H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
        H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES,
-       ROW_NUMBER() OVER (ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+       ROW_NUMBER() OVER (ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
            H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES) AS Rk
 INTO #hp
 FROM dbo.GPROCESS_HISTORY AS H
@@ -714,11 +718,11 @@ JOIN dbo.B1PERMIT AS A
 WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
   AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
-  AND H.G6_STAT_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))
+  AND H.SD_APP_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))
   AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
 GROUP BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
          H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES
-ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
+ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
          H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES;
 
 CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, RELATION_SEQ_ID, SD_STP_NUM);
@@ -732,9 +736,9 @@ SELECT TOP (100001) s.RecordID, s.ProcessId, s.StepId, s.Task, s.Status, s.Statu
 FROM (
 SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), H.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), H.SD_STP_NUM) AS StepId,
-       H.SD_PRO_DES AS Task, H.SD_APP_DES AS Status, H.G6_STAT_DD AS StatusDate,
+       H.SD_PRO_DES AS Task, H.SD_APP_DES AS Status, H.SD_APP_DD AS StatusDate,
        ROW_NUMBER() OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
-           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN,
+           H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.SD_APP_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN,
        COUNT(*) OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
            H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM) AS SeqTotal,
        NULLIF(LTRIM(RTRIM(ISNULL(H.GA_FNAME,'''') + '' '' + ISNULL(H.GA_LNAME,''''))),'''') AS ActionBy,
@@ -748,7 +752,7 @@ JOIN dbo.B1PERMIT AS A
   ON A.SERV_PROV_CODE = p.SERV_PROV_CODE AND A.B1_PER_ID1 = p.B1_PER_ID1
  AND A.B1_PER_ID2 = p.B1_PER_ID2 AND A.B1_PER_ID3 = p.B1_PER_ID3
 WHERE H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
-  AND H.G6_STAT_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
+  AND H.SD_APP_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
 ) AS s
 WHERE s.Rk <= 15000 AND s.SeqN <= 100
 ORDER BY s.RecordID, s.RelSeq, s.StepNum, s.SeqN;
@@ -1021,23 +1025,36 @@ try {
 # issued in the last 90 calendar days and not yet closed, read live from
 # Accela through ERDBPROD (maintainer decision, 2026-12-09). Verified with the
 # DBA/source owner (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md):
-#   - BPERMIT_DETAIL.FIRST_ISSUED_DATE is the issued date, US Central time. It
-#     should always be filled for an issued permit; a blank is a data error,
-#     so the window predicate leaves such permits out rather than guessing.
+#   - The issued date is the status date (G6_STAT_DD, US Central) of the
+#     Permit Issuance workflow task completed with status "Issued" (6.11).
+#     6.10 used BPERMIT_DETAIL.FIRST_ISSUED_DATE as the DBA described it, but
+#     on the live server that field stopped being written in February 2010
+#     (237,946 filled, newest 2010-02-02; item 6, December 9), so 6.10 listed
+#     nothing. The task's completed "Issued" status is the issuing event and
+#     keeps its date when the record status later moves on (record status
+#     "Issued" only says the status was last set then). 5,419 permits on
+#     December 9. A permit re-issued later keeps its latest "Issued" date.
 #   - B1_CLOSED_DATE is set when a permit is finaled, expired or withdrawn;
 #     empty means still open.
 #   - BPERMIT_DETAIL's primary key is B1PERMIT's, so the join cannot repeat a
-#     permit. BWORKDES is joined as ISSUANCE_SQL does.
+#     permit, and the task date is one aggregate per permit (CROSS APPLY
+#     always yields one row; NULL when never issued). BWORKDES is joined as ISSUANCE_SQL does.
 # The window is fixed here (no request parameter): 90 days including today,
 # by the linked server's clock. Read-only; no temporary tables.
 ISSUED_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.BPERMIT_DETAIL AS PD
   ON PD.SERV_PROV_CODE = A.SERV_PROV_CODE AND PD.B1_PER_ID1 = A.B1_PER_ID1
  AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
+CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
+    FROM dbo.GPROCESS AS G
+    WHERE G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
+      AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
+      AND G.SD_PRO_DES = ''Permit Issuance'' AND G.SD_APP_DES = ''Issued''
+      AND G.SD_CHK_LV2 = ''Y'') AS iss
 WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
   AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-  AND PD.FIRST_ISSUED_DATE >= DATEADD(day, -89, CAST(GETDATE() AS date))
+  AND iss.IssuedDate >= DATEADD(day, -89, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
 ISSUED_SQL = r"""
@@ -1045,7 +1062,7 @@ DECLARE @q nvarchar(max) = N'
 SET NOCOUNT ON;
 
 SELECT A.B1_ALT_ID AS RecordID,
-       PD.FIRST_ISSUED_DATE AS IssuedDate,
+       iss.IssuedDate AS IssuedDate,
        A.B1_APPL_STATUS AS Status, A.B1_APPL_STATUS_DATE AS StatusDate,
        A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
        A.B1_PER_SUB_TYPE AS RecordSubType, A.B1_PER_CATEGORY AS RecordCategory,
@@ -1072,7 +1089,7 @@ OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
       AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
     ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
 ) AS ad
-ORDER BY PD.FIRST_ISSUED_DATE DESC, A.B1_ALT_ID;
+ORDER BY iss.IssuedDate DESC, A.B1_ALT_ID;
 ';
 EXEC (@q) AT ERDBPROD;
 """.replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL)
@@ -1152,7 +1169,7 @@ DB_PROBES = (
      "WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
      "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') "
      "AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'') "
-     "AND H.G6_STAT_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))') AT ERDBPROD"),
+     "AND H.SD_APP_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))') AT ERDBPROD"),
 )
 
 

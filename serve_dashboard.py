@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.10"
+VERSION = "6.11"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -395,7 +395,7 @@ DATABASE_VIEWS = {
                "columns": ("Status", "StatusDate", "RecordSubType", "RecordCategory", "Address",
                            "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"),
                "grain": "one row per issued permit",
-               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits",
+               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "role": "history", "load": "on demand", "probe": "db_history_live",

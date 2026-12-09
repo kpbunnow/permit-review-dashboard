@@ -117,7 +117,7 @@
       ],
       "role": "records",
       "schema": 1,
-      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (FIRST_ISSUED_DATE) and not closed, excluding void; says nothing about older, closed or unissued permits"
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
     },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",

@@ -325,7 +325,7 @@ class HistoryQueryTests(unittest.TestCase):
         # not every review task on a qualifying permit; ties broken the same
         # way every time.
         self.assertIn("H.RELATION_SEQ_ID = p.RELATION_SEQ_ID AND H.SD_STP_NUM = p.SD_STP_NUM", self.SQL)
-        self.assertIn("ORDER BY H.G6_STAT_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN", self.SQL)
+        self.assertIn("ORDER BY H.SD_APP_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN", self.SQL)
         self.assertIn("CONVERT(varchar(20), s.SeqN) AS Seq,", self.SQL)
         self.assertIn("ORDER BY s.RecordID, s.RelSeq, s.StepNum, s.SeqN;", self.SQL)
 
@@ -339,8 +339,8 @@ class HistoryQueryTests(unittest.TestCase):
         tasks = int(re.search(r"MAX_TASKS:\s*(\d+)", config).group(1))
         statuses = int(re.search(r"MAX_STATUSES:\s*(\d+)", config).group(1))
         self.assertIn("SELECT TOP (%d) H.SERV_PROV_CODE" % (tasks + 1), self.SQL)
-        self.assertIn("ROW_NUMBER() OVER (ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1", self.SQL)
-        self.assertIn("ORDER BY MAX(H.G6_STAT_DD) DESC, H.B1_PER_ID1", self.SQL)
+        self.assertIn("ROW_NUMBER() OVER (ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1", self.SQL)
+        self.assertIn("ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1", self.SQL)
         self.assertIn("WHERE Rk > %d) THEN ''Y'' END;" % tasks, self.SQL)
         self.assertIn("WHERE s.Rk <= %d AND s.SeqN <= %d" % (tasks, statuses), self.SQL)
         self.assertIn("CASE WHEN s.SeqTotal > %d THEN ''Y'' END AS Truncated," % statuses, self.SQL)
