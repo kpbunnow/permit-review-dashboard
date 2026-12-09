@@ -406,6 +406,63 @@ async function scenario(name, run) {
       } finally { demo.stop(); }
     });
 
+    await scenario("Q6: a scoped import supersedes a pending fetch and keeps file provenance", async p=>{
+      const demo=await startSqlFoundationDemo();
+      let release;
+      const gate=new Promise(r=>{release=r;});
+      try {
+        await p.route(demo.origin+'/',async route=>{
+          const response=await route.fetch(),html=await response.text(),end=html.lastIndexOf("})();");
+          await route.fulfill({response,body:html.slice(0,end)+'\nwindow.__scopedProof={import:scopedImport,cache:SCOPED_CACHE};\n'+html.slice(end)});
+        });
+        let started;
+        const requested=new Promise(r=>{started=r;});
+        await p.route('**/db/sqlsyn_events.xml?*',async route=>{
+          const response=await route.fetch();started();await gate;await route.fulfill({response});
+        });
+        await p.goto(demo.origin+'/');await count(p,4);
+        await p.locator('input[name=section][value=sqf]').locator('..').click();await count(p,4);
+        const rec=p.locator('.rec[data-record-id="BLD-2099-00001"]');
+        await rec.locator('.details-btn').click();await requested;
+        const copy='<Report xmlns="DashboardSyntheticFoundation" Name="SyntheticEvents" DashboardSchema="1" DashboardScope="limit=3&amp;record=BLD-2099-00001"><Details_Collection><Details RecordID="BLD-2099-00001" Seq="009" EventType="Imported synthetic event" /></Details_Collection></Report>';
+        await p.evaluate(copy=>window.__scopedProof.import('sqlsyn_events',copy,'synthetic copy'),copy);
+        release();
+        const panel=rec.locator('[data-scoped-section="sqlevents"]');
+        await panel.locator('text=From a downloaded file').waitFor();
+        assert.match(await panel.innerText(),/Imported synthetic event/);
+        assert.equal(await panel.locator('li[data-event]').count(),1);
+        assert.doesNotMatch(await panel.innerText(),/live data/);
+        const bad=await p.evaluate(copy=>{
+          try {window.__scopedProof.import('sqlsyn_events',copy.replace('DashboardSchema="1"','DashboardSchema="99"'),'newer copy');return '';}
+          catch(err){return err.message;}
+        },copy);
+        assert.match(bad,/unsupported schema/);
+        assert.equal(await p.evaluate(()=>window.__scopedProof.cache.entries.values().next().value.source),'file');
+      } finally { release();demo.stop(); }
+    });
+
+    await scenario("Q6: page cache pressure keeps partial rows with an explicit limit", async p=>{
+      const demo=await startSqlFoundationDemo();
+      try {
+        await p.route(demo.origin+'/',async route=>{
+          const response=await route.fetch(),html=await response.text(),end=html.lastIndexOf("})();");
+          await route.fulfill({response,body:html.slice(0,end)+'\nSCOPED_CACHE.maxEntries=2;window.__scopedProof={cache:SCOPED_CACHE,chains:_scopedChains};\n'+html.slice(end)});
+        });
+        await p.goto(demo.origin+'/');await count(p,4);
+        await p.locator('input[name=section][value=sqf]').locator('..').click();await count(p,4);
+        const rec=p.locator('.rec[data-record-id="BLD-2099-00001"]');await rec.locator('.details-btn').click();
+        const panel=rec.locator('[data-scoped-section="sqlevents"]');
+        await panel.locator('text=more exist').waitFor();await panel.locator('[data-scoped-more]').click();
+        await p.waitForFunction(()=>document.querySelectorAll('.rec[data-record-id="BLD-2099-00001"] li[data-event]').length===6);
+        await panel.locator('[data-scoped-more]').click();await panel.locator('text=reached its safe cache limit').waitFor();
+        assert.equal(await panel.locator('li[data-event]').count(),6);
+        assert.doesNotMatch(await panel.innerText(),/All 6/);
+        const held=await p.evaluate(()=>({entries:window.__scopedProof.cache.entries.size,
+          keysOnly:Array.from(window.__scopedProof.chains.values()).every(c=>c.pages.every(k=>typeof k==='string'))}));
+        assert.deepEqual(held,{entries:2,keysOnly:true});
+      } finally {demo.stop();}
+    });
+
     await scenario("F6: views sharing a track keep distinct selector membership and counts", async p=>{
       const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8"),end=html.lastIndexOf("})();");
       const extension=lifecycleProfile+'\nRECORD_SELECTORS.unissued=function(records){return records.filter(function(p){return p.has_lct&&recordLifecycle(p).state==="unknown";});};'+

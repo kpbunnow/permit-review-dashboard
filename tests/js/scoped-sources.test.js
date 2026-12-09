@@ -24,7 +24,7 @@ function issuedXml(scope) {
     '</Details_Collection></Rows></Report>';
 }
 function eventsXml(scope, rows, next) {
-  return '<Report xmlns="' + NS + '" Name="SyntheticEvents" DashboardSource="database" DashboardScope="' + scope.replace(/&/g, '&amp;') + '"' +
+  return '<Report xmlns="' + NS + '" Name="SyntheticEvents" DashboardSchema="1" DashboardSource="database" DashboardScope="' + scope.replace(/&/g, '&amp;') + '"' +
     (next ? ' DashboardNextCursor="' + next + '"' : '') + '><Rows><Details_Collection>' +
     rows.map(r => '<Details RecordID="' + r[0] + '" Seq="' + r[1] + '" EventType="Example Check ' + r[1] + '"' +
       (r[2] ? ' EventDate="' + r[2] + '"' : '') + (r[3] ? ' Result="' + r[3] + '"' : '') + ' />').join('') +
@@ -120,10 +120,11 @@ test('Q5: the cache is bounded by entries and by bytes, least recently used firs
   for (let n = 1; n <= 5; n++) await D.scopedFetch('sqlsyn_events', {record: 'BLD-2099-0000' + n});
   assert.equal(D.SCOPED_CACHE.entries.size, 3);
   assert.ok(!Array.from(D.SCOPED_CACHE.entries.keys()).some(k => /0000[12]$/.test(k)));
+  D.SCOPED_CACHE.entries.clear(); D.SCOPED_CACHE.bytes = 0;
   D.SCOPED_CACHE.maxBytes = 1;
-  await D.scopedFetch('sqlsyn_events', {record: 'BLD-2099-00001'});
-  assert.equal(D.SCOPED_CACHE.entries.size, 1);
-  assert.ok(D.SCOPED_CACHE.bytes > 0);
+  await assert.rejects(D.scopedFetch('sqlsyn_events', {record: 'BLD-2099-00001'}), /safe load limit/);
+  assert.equal(D.SCOPED_CACHE.entries.size, 0);
+  assert.equal(D.SCOPED_CACHE.bytes, 0);
 });
 
 test('Q5: a downloaded answer fills only the request it names; one without a scope is refused', () => {
@@ -199,7 +200,8 @@ test('Q5: details draw a placeholder until loaded, then rows with honest coverag
   const after = D.detailSectionsHtml(p1);
   assert.match(after, /Showing the first 3; more exist \(total not known\)/);
   assert.match(after, /data-scoped-more/);
-  const view = D.scopedView({pages: [{rows: [{}], nextCursor: null, fetchedAt: new Date(), freshness: 'live', source: 'server'}]});
+  const entry = D.scopedImport('sqlsyn_events', eventsXml(q1, [[P1, '001']]), 'copy');
+  const view = D.scopedView({pages: [entry.key]});
   assert.equal(view.complete, true);
   assert.match(D.scopedCoverageHtml(null, view), /All 1 row for this permit/);
 });
@@ -217,7 +219,124 @@ test('Q5: loaded detail pages are forgotten with their cache entry, then loaded 
   await D.scopedFetch('sqlsyn_events', {record: P1});
   assert.match(D.detailSectionsHtml(p1), /All 1 row/);
   D.SCOPED_CACHE.entries.clear(); D.SCOPED_CACHE.bytes = 0;
-  assert.match(D.detailSectionsHtml(p1), /Loading/);
+  assert.match(D.detailSectionsHtml(p1), /Try again/);
   await D.scopedFetch('sqlsyn_events', {record: P1});
   assert.equal(calls.length, 2);
+});
+
+test('Q review: scoped imports reject unsupported schemas, row/value and UTF-8 byte overflow', () => {
+  const {D} = setup();
+  const q = 'limit=3&record=' + P1;
+  const text = eventsXml(q, [[P1, '001']]);
+  assert.throws(() => D.scopedImport('sqlsyn_events', text.replace('DashboardSchema="1"', 'DashboardSchema="99"'), 'copy'), /format|schema/i);
+  D.SCOPED_SOURCES.sqlsyn_events.maxRows = 1;
+  assert.throws(() => D.scopedImport('sqlsyn_events', eventsXml(q, [[P1, '001'], [P1, '002']]), 'copy'), /limit|budget/i);
+  D.SCOPED_SOURCES.sqlsyn_events.maxRows = 500;
+  D.SCOPED_SOURCES.sqlsyn_events.maxValueChars = 3;
+  assert.throws(() => D.scopedImport('sqlsyn_events', text, 'copy'), /limit|budget/i);
+  D.SCOPED_SOURCES.sqlsyn_events.maxValueChars = 400;
+  D.SCOPED_SOURCES.sqlsyn_events.maxBytes = Buffer.byteLength(text);
+  assert.throws(() => D.scopedImport('sqlsyn_events', text.replace('Example Check 001', '😀'.repeat(20)), 'copy'), /limit|budget/i);
+});
+
+test('Q review: an imported answer cannot be overwritten by an older in-flight request', async () => {
+  const q = 'limit=3&record=' + P1;
+  const {D} = setup({['/db/sqlsyn_events.xml?' + q]: {status: 200, delay: 25, text: eventsXml(q, [[P1, '001', null, 'OLD']])}});
+  const pending = D.scopedFetch('sqlsyn_events', {record: P1});
+  const imported = D.scopedImport('sqlsyn_events', eventsXml(q, [[P1, '002', null, 'NEW']]), 'copy');
+  const got = await pending;
+  assert.equal(got, imported);
+  assert.equal(D.SCOPED_CACHE.entries.get(imported.key), imported);
+});
+
+test('Q review: coverage preserves file or stale provenance from every loaded page', () => {
+  const {D} = setup();
+  const first = D.scopedImport('sqlsyn_events', eventsXml('limit=3&record=' + P1, [[P1, '001']], 'CURSOR1'), 'copy');
+  const next = D.scopedImport('sqlsyn_events', eventsXml('limit=3&record=' + P1 + '&after=CURSOR1', [[P1, '002']]), 'copy');
+  next.source = 'server'; next.freshness = 'live'; next.fetchedAt = new Date();
+  const chain = {pages: [first.key, next.key]};
+  const view = D.scopedView(chain);
+  assert.equal(view.source, 'mixed');
+  assert.equal(view.freshness, 'unknown');
+  assert.match(D.scopedCoverageHtml(null, view), /downloaded|mixed/i);
+});
+
+test('Q review: scoped date normalization preserves years below 100', () => {
+  const {D} = setup();
+  assert.equal(D.scopedParamValue({name:'d',type:'date',min:'0001-01-01',max:'2100-12-31'}, '0004-02-29'), '0004-02-29');
+  assert.throws(() => D.scopedParamValue({name:'d',type:'date',min:'0001-01-01'}, '0001-02-29'));
+});
+
+function scopedElement(D, id = P1) {
+  const data = D.combineReports(); D.STATE.byId = data.permits;
+  const attrs = {'data-scoped-key':D.scopeKey('sqlsyn_events',{record:id}), 'data-scoped-record':id,'data-scoped-section':'sqlevents'};
+  return {isConnected:false,getAttribute:k=>attrs[k]};
+}
+
+test('Q review: pagination stops before evicting its own first page and keeps honest partial coverage', async () => {
+  const q = 'limit=3&record=' + P1;
+  const {D,calls} = setup({
+    ['/db/sqlsyn_events.xml?' + q]: eventsXml(q, [[P1,'001']], 'CURSOR1'),
+    ['/db/sqlsyn_events.xml?' + q + '&after=CURSOR1']: eventsXml(q + '&after=CURSOR1', [[P1,'002']], 'CURSOR2')
+  });
+  D.SCOPED_CACHE.maxEntries=2;
+  const el=scopedElement(D); const key=el.getAttribute('data-scoped-key');
+  await D.loadScopedPage(el); await D.loadScopedPage(el); await D.loadScopedPage(el);
+  const chain=D.scopedChain(key), view=D.scopedView(chain);
+  assert.deepEqual(Array.from(view.rows, r=>r.Seq), ['001','002']);
+  assert.equal(view.complete,false); assert.match(view.error,/safe cache limit/);
+  assert.equal(calls.length,2);
+  assert.ok(chain.pages.every(k=>typeof k==='string'), 'chains cannot retain evicted row objects');
+  D.SCOPED_CACHE.entries.clear(); D.SCOPED_CACHE.bytes=0;
+  assert.equal(D.scopedChain(key).pages.length,0);
+  assert.match(D.scopedChain(key).error,/expired|cache/);
+});
+
+test('Q review: repeated next cursors stop with an error and never duplicate pages', async () => {
+  const q = 'limit=3&record=' + P1;
+  const {D} = setup({
+    ['/db/sqlsyn_events.xml?' + q]:eventsXml(q,[[P1,'001']],'CURSOR1'),
+    ['/db/sqlsyn_events.xml?' + q + '&after=CURSOR1']:eventsXml(q + '&after=CURSOR1',[[P1,'001']],'CURSOR1')
+  });
+  const el=scopedElement(D); await D.loadScopedPage(el); await D.loadScopedPage(el);
+  const view=D.scopedView(D.scopedChain(el.getAttribute('data-scoped-key')));
+  assert.equal(view.rows.length,1); assert.equal(view.complete,false); assert.match(view.error,/did not advance/);
+});
+
+test('Q review: visiting many records cannot retain unbounded chain data or metadata', async () => {
+  const answers={};
+  for(let n=1;n<=8;n++) { const id='BLD-2099-0000'+n,q='limit=3&record='+id; answers['/db/sqlsyn_events.xml?'+q]=eventsXml(q,[[id,'001']]); }
+  const {D}=setup(answers); D.SCOPED_CACHE.maxEntries=2;
+  const section=D.DETAIL_SECTIONS.find(s=>s.id==='sqlevents');
+  for(let n=1;n<=8;n++) {
+    const id='BLD-2099-0000'+n; await D.scopedFetch('sqlsyn_events',{record:id});
+    D.scopedSectionHtml(section,{record_id:id});
+    assert.ok(D._scopedChains.size<=2); assert.ok(D.SCOPED_CACHE.entries.size<=2);
+    for(const chain of D._scopedChains.values()) assert.ok(chain.pages.every(k=>typeof k==='string'));
+  }
+});
+
+test('Q review: schema, required keys and row scope are checked for loaded files', () => {
+  const {D}=setup(),q='limit=3&record='+P1;
+  assert.throws(()=>D.scopedImport('sqlsyn_events',eventsXml(q,[[P1,'001']]).replace(' DashboardSchema="1"',''),'copy'),/schema/);
+  assert.throws(()=>D.scopedImport('sqlsyn_events',eventsXml(q,[[P1,'001']]).replace(' Seq="001"',''),'copy'),/required key/);
+  assert.throws(()=>D.scopedImport('sqlsyn_events',eventsXml(q,[['BLD-2099-00002','001']]),'copy'),/different request/);
+  assert.throws(()=>D.scopedImport('sqlsyn_events',eventsXml(q,[[P1,'001'],[P1,'002'],[P1,'003'],[P1,'004']]),'copy'),/safe load limit/);
+  D.SCOPED_SOURCES.sqlsyn_events.maxRows=undefined;
+  assert.throws(()=>D.scopedQuery('sqlsyn_events',{record:P1}),/complete payload budgets/);
+});
+
+
+test('Q review: a rejected cursor can retry from a fresh first page after server restart', async () => {
+  const q='limit=3&record='+P1;let first=0;
+  const {D,calls}=setup({
+    ['/db/sqlsyn_events.xml?'+q]:()=>eventsXml(q,[[P1,'001']],++first===1?'CURSOR1':'CURSOR2'),
+    ['/db/sqlsyn_events.xml?'+q+'&after=CURSOR1']:{status:400,text:'Restart from page one'}
+  });
+  const el=scopedElement(D);await D.loadScopedPage(el);await D.loadScopedPage(el);
+  assert.match(D.scopedChain(el.getAttribute('data-scoped-key')).error,/HTTP 400/);
+  await D.loadScopedPage(el,true);
+  assert.equal(calls.length,3);assert.equal(calls[2],'/db/sqlsyn_events.xml?'+q);
+  const view=D.scopedView(D.scopedChain(el.getAttribute('data-scoped-key')));
+  assert.equal(view.rows.length,1);assert.equal(view.error,null);assert.equal(view.more,true);
 });

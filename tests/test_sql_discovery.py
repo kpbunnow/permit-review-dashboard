@@ -104,6 +104,14 @@ class FixedQueryTests(unittest.TestCase):
         for leak in ("someone", "dbhost", "Login failed", "EXAMPLE"):
             self.assertNotIn(leak, text)
 
+    def test_malformed_metadata_answer_is_a_safe_category(self):
+        for raw in (b'not xml', b'<Other />'):
+            body = b'OK:' + base64.b64encode(raw)
+            with self.subTest(body=body), mock.patch.object(sd.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, body, b'')):
+                with self.assertRaises(sql_discovery.DiscoveryError) as caught:
+                    sql_discovery.run_live('columns', {'schema': 'dbo', 'table': 'SYNTHETIC_ISSUED'})
+                self.assertEqual(str(caught.exception), 'invalid metadata answer')
+
 
 class ValidateTests(unittest.TestCase):
     def _file(self, data):
@@ -144,6 +152,25 @@ class ValidateTests(unittest.TestCase):
             code, text = run("validate", "sqlsyn_events", "--live", "--param", "record=BLD 1")
             self.assertEqual(code, 2)
             self.assertIn("record is not a permit or record number", text)
+
+    def test_scoped_file_schema_and_file_failures_are_safe(self):
+        with syn.register(sd):
+            request = sd.parse_view_request('sqlsyn_events', 'record=BLD-2099-00001')
+            body = sd._scope_answer(syn._xml(syn.EVENTS_REPORT, syn.EVENT_ROWS['BLD-2099-00001'][:1]), request)
+            for data in (body.replace(b'DashboardSchema="1"', b'DashboardSchema="99"'),
+                         body.replace(b' DashboardSchema="1"', b'')):
+                code, text = run('validate', 'sqlsyn_events', '--answer', self._file(data), '--param', 'record=BLD-2099-00001')
+                self.assertEqual(code, 1)
+                self.assertIn('answer schema', text)
+            too_big = b'x' * (syn.EVENTS_VIEW['payload']['max_bytes'] + 1)
+            self.assertEqual(run('validate', 'sqlsyn_events', '--answer', self._file(too_big))[0], 2)  # required param
+            code, text = run('validate', 'sqlsyn_events', '--answer', self._file(too_big), '--param', 'record=BLD-2099-00001')
+            self.assertEqual(code, 1)
+            self.assertIn('safe limit', text)
+        with mock.patch('builtins.open', side_effect=OSError('EXAMPLE-PRIVATE-PATH')):
+            code, text = run('validate', 'tasks', '--answer', 'EXAMPLE-PRIVATE-PATH')
+        self.assertEqual(code, 2)
+        self.assertNotIn('EXAMPLE-PRIVATE-PATH', text)
 
     def test_unknown_views_and_missing_sources_are_refused(self):
         self.assertEqual(run("validate", "nope", "--answer", self._file(TASK_ROWS))[0], 2)
