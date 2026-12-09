@@ -96,6 +96,25 @@ class FixedQueryClauseOrderTests(unittest.TestCase):
         for name, sql in rs.DB_PROBES:
             self.assertEqual(clause_order_problems(sql), [], name)
 
+    def test_every_quote_inside_a_remote_batch_is_doubled(self):
+        # 6.12 shipped a comment quoting an error message ('LEFT') inside
+        # N'...': the lone quote ended the batch string early, so the issued
+        # query failed again with a syntax error. Every quote in a batch
+        # body, comments included, must be doubled.
+        checked = 0
+        for name in [n for n in dir(rs) if n.endswith("_SQL") and isinstance(getattr(rs, n), str)]:
+            match = re.search(r"N'(.*)\n';", getattr(rs, name), flags=re.S)
+            if not match:
+                continue
+            checked += 1
+            lone = re.findall(r"(?<!')'(?!')", match.group(1).replace("''", ""))
+            self.assertEqual(lone, [], name)
+        self.assertGreaterEqual(checked, 5)
+        for name, sql in rs.DB_PROBES:
+            if sql.startswith("EXEC ('"):
+                inner = sql[len("EXEC ('"):-len("') AT ERDBPROD")]
+                self.assertEqual(re.findall(r"'", inner.replace("''", "")), [], name)
+
     def test_the_checker_sees_the_6_10_mistake(self):
         bad = "SELECT a FROM t AS A WHERE A.x = 1 LEFT JOIN u ON u.id = A.id ORDER BY a"
         self.assertEqual(clause_order_problems(bad), ["JOIN"])

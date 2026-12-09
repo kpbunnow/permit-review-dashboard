@@ -1069,8 +1069,9 @@ SET NOCOUNT ON;
 -- 6.12: the candidates are a derived table (aliased A, so the joins below
 -- read as before). 6.10/6.11 pasted the candidate FROM ... WHERE directly
 -- here, which put LEFT JOIN / OUTER APPLY after WHERE: a syntax error on the
--- city PC ("Incorrect syntax near the keyword 'LEFT'"), so the full query
--- never ran although its count probe did.
+-- city PC (Incorrect syntax near the keyword LEFT), so the full query
+-- never ran although its count probe did. (No quote marks in comments
+-- here: this text is inside the quoted remote batch; 6.12 broke on one.)
 SELECT A.B1_ALT_ID AS RecordID,
        A.IssuedDate AS IssuedDate,
        A.B1_APPL_STATUS AS Status, A.B1_APPL_STATUS_DATE AS StatusDate,

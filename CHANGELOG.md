@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.13
+
+- **Issued permits (trial) loads (second fix).** 6.12's query carried an explanatory comment with quote marks in it, inside the text sent to the live server, which cut the query short and caused another syntax error. Removed; a new test checks that no fixed query can contain such a quote again.
+- Review history on 6.12 passed on the city PC over the full 180 days (35,885 rows, 6.3 MB, 38 seconds).
+
 ## 6.12
 
 - **Issued permits (trial) loads.** The full query had a syntax error (its joins came after the filter), so the view could not load on 6.10 or 6.11 even though `--diagnose` counted the right permits. Fixed. A new test checks every fixed query for this mistake.
