@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.24
+
+- **Faster view switching at the full Assignments size**: switching to Other reviews 6.9 → 5.7 s and back 4.4 → 3.3 s in the 44,000-record synthetic audit, with about 30 MB less memory. The task columns were still being measured on every switch, but nothing has read those widths since the one-line rows (6.15) shared one grid. The measuring is removed; the screen is unchanged.
+- **New developer check, `tools/scale_audit.cjs`**: loads a synthetic task list at the city's full size and times loading, view switches, search, Metrics, My work, print and Refresh data (results in docs/PERFORMANCE.md). Not part of the staff package.
+
 ## 6.23
 
 Alignment and styling (staff review, eight changes chosen item by item). No data or behaviour changes.
