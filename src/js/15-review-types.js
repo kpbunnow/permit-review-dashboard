@@ -201,6 +201,7 @@ var REVIEW_TYPES = [
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
   { id: "hist", label: "Historic", track: "hist",
+    selector: "historic",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Has approved tasks",

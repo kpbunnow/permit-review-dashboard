@@ -401,6 +401,7 @@ function eligibility(ruleId, p, ctx){
 // instead of adding a branch to rendering or filtering.
 var RECORD_SELECTORS = {
   review: function(records){ return records.filter(recordListed); },
+  historic: function(records){ return records.filter(historicNeedsReview); },
   // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
   // and Zoning Review tasks are absent from the complete workflow query or
   // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.

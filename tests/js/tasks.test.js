@@ -22,7 +22,11 @@ test('Historic blockers skip completed Building and identify pending Zoning',()=
   D.mergeRow(p,{PlanReview_STATUS:'Approved',ZoningReview_STATUS:'Assigned for Review'});
   D.mergeHistoricRow(p,{cell16:'Approved'});D.STATE.permits=[p];
   assert.deepEqual(Array.from(D.blockingReviews(p,'hist')),['Zoning: Under Review']);
-  assert.equal(D.collectMetrics('hist').doneBlockedBy['Zoning: Under Review'],1);
+  assert.equal(D.collectMetrics('hist').doneBlockedBy['Zoning: Under Review'],undefined);
+  // A finished-only Historic record leaves this work list; another pending
+  // Historic task keeps it, with the approved task available as context.
+  D.mergeHistoricRow(p,{cell11:'Example Landmark',cell12:'Assigned for Review',cell15:'Example Historic',cell16:'Approved'});
+  assert.equal(D.collectMetrics('hist').byReviewer['Example Historic'].done,1);
 });
 test('additional task tracks use registered policies without HTML or new selectors',()=>{
   const D=domain('fire');

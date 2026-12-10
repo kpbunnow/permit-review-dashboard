@@ -192,6 +192,16 @@ function histTrack(p){
   return [null, null];
 }
 
+// Historic is a review-work list. The source deliberately also supplies
+// approved reviews awaiting issuance; retain those facts for Full details
+// and other views, but do not list an approval-only permit as review work.
+// An unfinished companion, blank active task or unknown status stays visible.
+function historicNeedsReview(p){
+  return [landTrack(p), hldTrack(p)].some(function(category){
+    return category[0] !== null && stageOwner(category[0], category[1], "hist") !== "done";
+  });
+}
+
 // The primary task's own fields (what the age and the reviewer filter use).
 function histPrimaryFields(p){
   var which = histPrimary(p);
