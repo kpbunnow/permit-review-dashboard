@@ -127,6 +127,7 @@ class RegistryTests(unittest.TestCase):
             config = fh.read()
         pages = {"tasks": "58-tasks.js", "issuance": "59-issuance.js", "issued": "59a-issued.js",
                  "issued_contacts": "59b-issued-contacts.js", "inspections": "59c-inspections.js",
+                 "issued_inspections": "59d-issued-inspections.js",
                  "history": "91-history.js"}
         self.assertEqual(set(pages), set(sd.DATABASE_VIEWS))
         for view_id, spec in sd.DATABASE_VIEWS.items():
@@ -463,6 +464,7 @@ class FoundationContractTests(unittest.TestCase):
                   "issuance": sd.DATABASE_VIEWS["issuance"]["schema"],
                   "issued": sd.DATABASE_VIEWS["issued"]["schema"],
                   "issuedContacts": sd.DATABASE_VIEWS["issued_contacts"]["schema"],
+                  "issuedInspections": sd.DATABASE_VIEWS["issued_inspections"]["schema"],
                   "tasks": sd.DATABASE_VIEWS["tasks"]["schema"]}
         self.assertEqual(set(blocks), set(server))
         for name, version in server.items():

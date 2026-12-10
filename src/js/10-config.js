@@ -59,6 +59,9 @@ var CONFIG = {
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
+  // Their inspection summary (DATABASE_VIEWS "issued_inspections", 6.39),
+  // loaded with the view; the four Issued permits queues read it.
+  ISSUED_INSPECTIONS_PROXY_URL: "/db/issued_inspections.xml",
   // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
   // asked for when Full details opens on an issued permit. The server allows
   // the query 30 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -109,6 +112,11 @@ var CONFIG = {
       NAMESPACE: "DashboardIssuedContacts",
       // The Contact panel's two headings for a permit only this view lists.
       LABELS: { contacts: "Professionals and contacts", designers: "Application contact" }
+    },
+    // The inspection summary of every listed permit (59d-issued-inspections.js;
+    // report_scripts.ISSUED_INSPECTIONS_SQL, 6.39).
+    INSPECTION_SUMMARY: {
+      NAMESPACE: "DashboardIssuedInspections"
     },
     // Completed inspections (59c-inspections.js; report_scripts.INSPECTIONS_SQL).
     // A result type of APPROVED shows green, DENIED amber (Accela files

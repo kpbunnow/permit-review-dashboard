@@ -137,13 +137,7 @@
         "AccelaID1",
         "AccelaID2",
         "AccelaID3",
-        "AssignedStaff",
-        "InspectionsDone",
-        "InspectionsPending",
-        "NextInspectionDate",
-        "LastInspectionDate",
-        "LastInspectionType",
-        "LastInspectionResult"
+        "AssignedStaff"
       ],
       "deprecated": null,
       "freshness": "live",
@@ -170,8 +164,8 @@
         "RecordType"
       ],
       "role": "records",
-      "schema": 2,
-      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void, with each permit's inspection counts and latest completed inspection; says nothing about older, closed or unissued permits"
+      "schema": 3,
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
     },
     "issued_contacts": {
       "acceptance": "none yet (6.33 trial: maintainer spot-check against Accela pending)",
@@ -210,6 +204,43 @@
       "role": "enrichment",
       "schema": 1,
       "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits"
+    },
+    "issued_inspections": {
+      "acceptance": "none yet (6.39 trial: queue spot-check against Accela pending)",
+      "bound": [],
+      "bounds": null,
+      "columns": [
+        "NextInspectionDate",
+        "LastInspectionDate",
+        "LastInspectionType",
+        "LastInspectionResult"
+      ],
+      "deprecated": null,
+      "freshness": "live",
+      "grain": "one row per issued permit",
+      "linked": "ERDBPROD",
+      "load": "on demand",
+      "name": "DashboardIssuedInspections",
+      "namespace": "DashboardIssuedInspections",
+      "need_rows": false,
+      "paging": null,
+      "params": [],
+      "path": "/db/issued_inspections.xml",
+      "payload": {
+        "max_bytes": 33554432,
+        "max_rows": 60000,
+        "max_value_chars": 400
+      },
+      "probe": "db_issued_inspections_live",
+      "query": "ISSUED_INSPECTIONS_SQL",
+      "required": [
+        "RecordID",
+        "InspectionsDone",
+        "InspectionsPending"
+      ],
+      "role": "enrichment",
+      "schema": 1,
+      "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits"
     },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",

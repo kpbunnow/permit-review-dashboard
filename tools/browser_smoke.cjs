@@ -103,6 +103,8 @@ async function scenario(name, run) {
       await page.route("**/db/issued.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       // Its contacts and a permit's inspections (6.33) too.
       await page.route("**/db/issued_contacts.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
+      // Their inspection summary (6.39) too.
+      await page.route("**/db/issued_inspections.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       await page.route("**/db/inspections.xml*", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       // Review history (5.75) too; it is only asked for when Metrics opens.
       await page.route("**/db/history.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
@@ -1964,8 +1966,12 @@ async function scenario(name, run) {
     await scenario("6.38: the Issued permits queues list what their rules say, from the Queue list", async p => {
       const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10) + 'T09:00:00'; };
       const monthsAgo = (m) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0,10) + 'T09:00:00'; };
-      const row = (id, issued, a) => '<Details RecordID="'+id+'" IssuedDate="'+issued+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" '+
-        Object.entries(a).map(([k,v]) => k+'="'+v+'"').join(' ')+'/>';
+      // 6.39: the list and its inspection summary are two answers.
+      const summary = [];
+      const row = (id, issued, a) => {
+        summary.push('<Details RecordID="'+id+'" '+Object.entries(a).map(([k,v]) => k+'="'+v+'"').join(' ')+'/>');
+        return '<Details RecordID="'+id+'" IssuedDate="'+issued+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>';
+      };
       const issued = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
         row('ISD-2026-0301', ago(120), {InspectionsDone:'0', InspectionsPending:'0'})+                                     // Needs Inspection
         row('ISD-2026-0302', ago(200), {InspectionsDone:'2', InspectionsPending:'0', LastInspectionDate: ago(60),
@@ -1976,10 +1982,19 @@ async function scenario(name, run) {
             LastInspectionDate: ago(10), LastInspectionResult:'Failed'})+                                                   // About To Expire only
         row('ISD-2026-0305', ago(5), {InspectionsDone:'0', InspectionsPending:'0'})+                                       // in no queue
         '</Details_Collection></Issued></Report>';
-      await p.route('**/db/issued.xml', r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'}, body:issued}));
+      const summaryXml = '<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections" DashboardSource="database"><Inspections><Details_Collection>'+
+        summary.join('')+'</Details_Collection></Inspections></Report>';
+      let releaseSummary; const summaryHeld = new Promise(r => { releaseSummary = r; });
+      await p.route('**/db/issued.xml', r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'}, body:issued}));
+      // The summary is held back: the list must show without it.
+      await p.route('**/db/issued_inspections.xml', async r => { await summaryHeld;
+        return r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'}, body:summaryXml}); });
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 5);
+      assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0301"]').innerText(), /No completed inspections/);
+      releaseSummary();
+      await p.waitForFunction(() => /No completed inspections/.test((document.querySelector('.rec[data-record-id="ISD-2026-0301"]') || {}).innerText || ''));
       // Two years: the cards split by calendar days since issued.
       const cards = await p.locator('#cardsArea').innerText();
       assert.match(cards, /Issued over a year ago/); assert.match(cards, /Issued 91 days to a year ago/);

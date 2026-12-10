@@ -1184,7 +1184,40 @@ try {
 #     always yields one row; NULL when never issued). BWORKDES is joined as ISSUANCE_SQL does.
 # The window is fixed here (no request parameter): 730 days including today,
 # by the linked server's clock. Read-only; no temporary tables.
-ISSUED_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+# 6.39 (the two-year list timed out): the search starts from the date. Only
+# Permit Issuance tasks completed as Issued inside the window are read and
+# grouped per permit, then joined to their permits. Before, every Building
+# and Zoning permit ever issued had its latest date worked out first and was
+# filtered afterwards. Same permits, same dates: a permit whose latest Issued
+# date is in the window has that date among its in-window rows, and one whose
+# latest date is older has none (a later re-issue still wins). A future-dated
+# task still leaves its permit out, as before (the upper bound reads the
+# latest in-window date).
+ISSUED_CANDIDATE_FROM_SQL = r"""FROM (SELECT G.SERV_PROV_CODE, G.B1_PER_ID1, G.B1_PER_ID2, G.B1_PER_ID3,
+             MAX(G.G6_STAT_DD) AS IssuedDate
+      FROM dbo.GPROCESS AS G
+      WHERE G.SERV_PROV_CODE = 'MADISON'
+        AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
+        AND G.SD_CHK_LV2 = 'Y'
+        AND G.G6_STAT_DD >= DATEADD(day, -729, CAST(GETDATE() AS date))
+      GROUP BY G.SERV_PROV_CODE, G.B1_PER_ID1, G.B1_PER_ID2, G.B1_PER_ID3) AS iss
+JOIN dbo.B1PERMIT AS A
+  ON A.SERV_PROV_CODE = iss.SERV_PROV_CODE AND A.B1_PER_ID1 = iss.B1_PER_ID1
+ AND A.B1_PER_ID2 = iss.B1_PER_ID2 AND A.B1_PER_ID3 = iss.B1_PER_ID3
+JOIN dbo.BPERMIT_DETAIL AS PD
+  ON PD.SERV_PROV_CODE = A.SERV_PROV_CODE AND PD.B1_PER_ID1 = A.B1_PER_ID1
+ AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
+  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+  AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
+  AND PD.B1_CLOSED_DATE IS NULL"""
+
+# The same population found the 6.11-6.38 way: the latest Issued date of every
+# Building and Zoning permit ever, filtered by date afterwards. Kept only for
+# the timing comparison probe db_issued_old_form and for the test that proves
+# both forms list the same permits (tests/test_issued_source.py).
+ISSUED_CANDIDATE_PER_PERMIT_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.BPERMIT_DETAIL AS PD
   ON PD.SERV_PROV_CODE = A.SERV_PROV_CODE AND PD.B1_PER_ID1 = A.B1_PER_ID1
  AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
@@ -1229,12 +1262,7 @@ SELECT A.B1_ALT_ID AS RecordID,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
        CONVERT(varchar(30), A.BALANCE) AS Balance,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
-       COALESCE(st.StaffName, NULLIF(LTRIM(RTRIM(A.B1_ASGN_STAFF)), '')) AS AssignedStaff,
-       CONVERT(varchar(20), ic.Done) AS InspectionsDone,
-       CONVERT(varchar(20), ic.Pending) AS InspectionsPending,
-       ic.NextDate AS NextInspectionDate,
-       il.LastDate AS LastInspectionDate, il.LastType AS LastInspectionType,
-       il.LastResult AS LastInspectionResult
+       COALESCE(st.StaffName, NULLIF(LTRIM(RTRIM(A.B1_ASGN_STAFF)), '')) AS AssignedStaff
 FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
              A.B1_APPL_STATUS, A.B1_APPL_STATUS_DATE, A.B1_PER_GROUP, A.B1_PER_TYPE,
              A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY, PD.BALANCE, PD.B1_ASGN_STAFF, iss.IssuedDate
@@ -1248,29 +1276,6 @@ OUTER APPLY (   -- 6.36: the record Assigned to Staff (a user id) as a name;
     ORDER BY CASE WHEN S.USER_NAME = A.B1_ASGN_STAFF THEN 0 ELSE 1 END,
              CASE WHEN ISNULL(S.REC_STATUS,'A') = 'A' THEN 0 ELSE 1 END
 ) AS st
-OUTER APPLY (   -- 6.38: the inspection summary the Issued permits queues read.
-                -- Done counts completed inspections as INSPECTIONS_SQL lists
-                -- them (a result recorded, not Rescheduled); Pending counts
-                -- inspections still Scheduled with no result, NextDate the
-                -- earliest of their scheduled dates. Counts and dates only.
-    SELECT SUM(CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') <> ''
-                     AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled' THEN 1 ELSE 0 END) AS Done,
-           SUM(CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') = ''
-                     AND I.G6_STATUS = 'Scheduled' THEN 1 ELSE 0 END) AS Pending,
-           MIN(CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') = ''
-                     AND I.G6_STATUS = 'Scheduled' THEN I.G6_ACT_DD END) AS NextDate
-    FROM dbo.G6ACTION AS I
-    WHERE I.SERV_PROV_CODE = A.SERV_PROV_CODE AND I.B1_PER_ID1 = A.B1_PER_ID1
-      AND I.B1_PER_ID2 = A.B1_PER_ID2 AND I.B1_PER_ID3 = A.B1_PER_ID3 AND I.REC_STATUS = 'A'
-) AS ic
-OUTER APPLY (   -- 6.38: the latest completed inspection, ordered as INSPECTIONS_SQL
-    SELECT TOP 1 I.G6_COMPL_DD AS LastDate, I.G6_ACT_TYP AS LastType, I.G6_STATUS AS LastResult
-    FROM dbo.G6ACTION AS I
-    WHERE I.SERV_PROV_CODE = A.SERV_PROV_CODE AND I.B1_PER_ID1 = A.B1_PER_ID1
-      AND I.B1_PER_ID2 = A.B1_PER_ID2 AND I.B1_PER_ID3 = A.B1_PER_ID3 AND I.REC_STATUS = 'A'
-      AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
-    ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC
-) AS il
 LEFT JOIN dbo.BWORKDES AS BW
   ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
  AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
@@ -1350,6 +1355,67 @@ FROM (
 ) AS x
 WHERE x.Name IS NOT NULL OR x.Business IS NOT NULL OR x.Phone IS NOT NULL OR x.Email IS NOT NULL
 ORDER BY x.RecordID, x.SortOrder, x.Business, x.Name;
+""".replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
+
+# The inspection summary of the issued permits (6.39; the 6.38 queues).
+# One row per permit ISSUED_SQL lists (the same candidates), loaded beside
+# it like the contacts, so a slow inspection read never holds up the list:
+#   InspectionsDone     completed inspections, as Full details lists them
+#                       (a result recorded, not Rescheduled; INSPECTIONS_SQL)
+#   InspectionsPending  inspections still Scheduled with no result
+#   NextInspectionDate  the earliest scheduled date among those
+#   LastInspection*     the latest completed one: date, type and result, in
+#                       the order Full details lists them (newest first)
+# 6.38 read these with two lookups per permit inside ISSUED_SQL, and the
+# two-year list timed out. Here the candidates go into a temporary table
+# once (as ISSUED_CONTACTS_SQL), and the inspection table is read in ONE pass
+# for all of them, numbered newest first per permit. A permit with no
+# inspections still has its row (zeros), so a missing row means not reported.
+# Counts, dates, the type and the result only.
+ISSUED_INSPECTIONS_SQL = remote_batch(r"""
+SET NOCOUNT ON;
+
+SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID
+INTO #c
+/* ISSUED_CANDIDATES */;
+
+CREATE CLUSTERED INDEX ix_c ON #c (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+SELECT k.B1_ALT_ID AS RecordID,
+       CONVERT(varchar(20), ISNULL(s.Done, 0)) AS InspectionsDone,
+       CONVERT(varchar(20), ISNULL(s.Pending, 0)) AS InspectionsPending,
+       s.NextDate AS NextInspectionDate,
+       s.LastDate AS LastInspectionDate, s.LastType AS LastInspectionType,
+       s.LastResult AS LastInspectionResult
+FROM #c AS k
+LEFT JOIN (
+    SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3,
+           SUM(i.Done) AS Done, SUM(i.Pending) AS Pending,
+           MIN(CASE WHEN i.Pending = 1 THEN i.G6_ACT_DD END) AS NextDate,
+           MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_COMPL_DD END) AS LastDate,
+           MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_ACT_TYP END) AS LastType,
+           MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_STATUS END) AS LastResult
+    FROM (
+        SELECT I.SERV_PROV_CODE, I.B1_PER_ID1, I.B1_PER_ID2, I.B1_PER_ID3,
+               I.G6_ACT_DD, I.G6_COMPL_DD, I.G6_ACT_TYP, I.G6_STATUS, d.Done, d.Pending,
+               ROW_NUMBER() OVER (PARTITION BY I.SERV_PROV_CODE, I.B1_PER_ID1, I.B1_PER_ID2,
+                                               I.B1_PER_ID3, d.Done
+                                  ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC) AS Newest
+        FROM #c AS c
+        JOIN dbo.G6ACTION AS I
+          ON I.SERV_PROV_CODE = c.SERV_PROV_CODE AND I.B1_PER_ID1 = c.B1_PER_ID1
+         AND I.B1_PER_ID2 = c.B1_PER_ID2 AND I.B1_PER_ID3 = c.B1_PER_ID3 AND I.REC_STATUS = 'A'
+        CROSS APPLY (SELECT
+            CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') <> ''
+                  AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled' THEN 1 ELSE 0 END AS Done,
+            CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') = ''
+                  AND I.G6_STATUS = 'Scheduled' THEN 1 ELSE 0 END AS Pending) AS d
+    ) AS i
+    GROUP BY i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3
+) AS s
+  ON s.SERV_PROV_CODE = k.SERV_PROV_CODE AND s.B1_PER_ID1 = k.B1_PER_ID1
+ AND s.B1_PER_ID2 = k.B1_PER_ID2 AND s.B1_PER_ID3 = k.B1_PER_ID3
+ORDER BY k.B1_ALT_ID;
 """.replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
 
 # Completed inspections on ONE issued permit (6.33; Full details of the
@@ -1485,6 +1551,17 @@ DB_PROBES = (
      "AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled' "
      "AND EXISTS (SELECT 1 " + ISSUED_CANDIDATE_FROM_SQL + " AND A.SERV_PROV_CODE = I.SERV_PROV_CODE "
      "AND A.B1_PER_ID1 = I.B1_PER_ID1 AND A.B1_PER_ID2 = I.B1_PER_ID2 AND A.B1_PER_ID3 = I.B1_PER_ID3)")),
+    # 6.39: the inspection summary ISSUED_INSPECTIONS_SQL reads: how many of
+    # the issued permits have a completed inspection (counts only).
+    ("db_issued_inspections_live",
+     remote_count(ISSUED_CANDIDATE_FROM_SQL + " AND EXISTS (SELECT 1 FROM dbo.G6ACTION AS I "
+     "WHERE I.SERV_PROV_CODE = A.SERV_PROV_CODE AND I.B1_PER_ID1 = A.B1_PER_ID1 "
+     "AND I.B1_PER_ID2 = A.B1_PER_ID2 AND I.B1_PER_ID3 = A.B1_PER_ID3 AND I.REC_STATUS = 'A' "
+     "AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled')")),
+    # 6.39 timing comparison: the same issued permits counted the 6.38 way
+    # (every permit's latest Issued date first, then the window). Its time
+    # beside db_issued_live's shows what starting from the date saved.
+    ("db_issued_old_form", remote_count(ISSUED_CANDIDATE_PER_PERMIT_SQL)),
     ("db_issuance_no_review",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
@@ -1531,6 +1608,7 @@ try {
     }
     for ($i = 1; $i -le $count; $i++) {
         $name = [Environment]::GetEnvironmentVariable("DB_PROBE_" + $i + "_NAME")
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
         try {
             if ($env:DB_PROBE_SELFTEST -eq "1") {
                 $value = $i * 10
@@ -1541,10 +1619,10 @@ try {
                 $cmd.CommandTimeout = [int]$env:DB_PROBE_TIMEOUT_SEC
                 $value = $cmd.ExecuteScalar()
             }
-            if ($value -eq $null -or $value -is [System.DBNull]) { [Console]::Out.Write($name + "=!500`n") }
-            else { [Console]::Out.Write($name + "=" + [System.Convert]::ToInt64($value) + "`n") }
+            if ($value -eq $null -or $value -is [System.DBNull]) { [Console]::Out.Write($name + "=!500@" + $sw.ElapsedMilliseconds + "`n") }
+            else { [Console]::Out.Write($name + "=" + [System.Convert]::ToInt64($value) + "@" + $sw.ElapsedMilliseconds + "`n") }
         } catch {
-            [Console]::Out.Write($name + "=!" + (Get-ProbeCode $_.Exception) + "`n")
+            [Console]::Out.Write($name + "=!" + (Get-ProbeCode $_.Exception) + "@" + $sw.ElapsedMilliseconds + "`n")
         }
     }
 } catch {

@@ -1801,6 +1801,9 @@ var CONFIG = {
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
+  // Their inspection summary (DATABASE_VIEWS "issued_inspections", 6.39),
+  // loaded with the view; the four Issued permits queues read it.
+  ISSUED_INSPECTIONS_PROXY_URL: "/db/issued_inspections.xml",
   // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
   // asked for when Full details opens on an issued permit. The server allows
   // the query 30 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -1851,6 +1854,11 @@ var CONFIG = {
       NAMESPACE: "DashboardIssuedContacts",
       // The Contact panel's two headings for a permit only this view lists.
       LABELS: { contacts: "Professionals and contacts", designers: "Application contact" }
+    },
+    // The inspection summary of every listed permit (59d-issued-inspections.js;
+    // report_scripts.ISSUED_INSPECTIONS_SQL, 6.39).
+    INSPECTION_SUMMARY: {
+      NAMESPACE: "DashboardIssuedInspections"
     },
     // Completed inspections (59c-inspections.js; report_scripts.INSPECTIONS_SQL).
     // A result type of APPROVED shows green, DENIED amber (Accela files
@@ -2631,7 +2639,7 @@ function issuedCategoryBlurbs(why){
 function issuedQueueView(id, label, why){
   return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
     queueOf: "issued", queueLabel: label,
-    selector: id, reportSchema: 2, requires: ["hasisd"], excludes: [], loadOnOpen: true,
+    selector: id, reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE],
@@ -5538,9 +5546,8 @@ var REPORT_SOURCES = {
   issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
-      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void, with each permit's inspection counts and latest completed inspection; says nothing about older, closed or unissued permits", complete: true,
-      schema: 2, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff",
-        "InspectionsDone", "InspectionsPending", "NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult"],
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 730 days", limit: 60000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
@@ -5554,6 +5561,17 @@ var REPORT_SOURCES = {
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 730 days", limit: 200000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59d-issued-inspections.js; 6.39): each listed permit's
+  // inspection summary, a companion like the contacts. The list never waits
+  // for it; the four Issued permits queues list nothing until it arrives.
+  issuedInspections: { label: "Issued permit inspections", url: CONFIG.ISSUED_INSPECTIONS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+    parse: parseIssuedInspectionsXml, merge: mergeIssuedInspectionRows, matches: issuedInspectionsRootMatches,
+    records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up and About To Expire queues",
+    contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
+      scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
+      schema: 1, nullable: ["NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult"],
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 730 days", limit: 60000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task. Until 6.25 it was also
@@ -6680,26 +6698,34 @@ function issuedTypeText(row){
 // Staff column; blank when the source does not report it.
 function issuedItemFromRow(row){
   var raw = clean(row.IssuedDate), balance = issuanceNumber(row.Balance);
-  var insp = issuedInspectionSummary(row);
-  return {
+  // 6.39: the inspection summary arrives with its own source
+  // (59d-issued-inspections.js); until then it is not reported.
+  var insp = issuedInspectionSummary({});
+  var item = {
     id: "isd", key: "isd", task: "Issued permit", parent: "", label: "Issued permit",
     status: clean(row.Status), date: parseDate(raw), rawDate: raw,
     statusDate: parseDate(clean(row.StatusDate)), type: issuedTypeText(row), balance: balance,
     active: true, activityKnown: true, complete: false, completionKnown: true,
     reviewer: clean(row.AssignedStaff), dept: "",
     insp: insp,
-    // A balance left on an issued permit is worth seeing on the card, then
-    // where its inspections stand (6.38).
-    comments: [balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : "",
-               issuedInspectionText(insp)].filter(Boolean).join("; ")
+    // A balance left on an issued permit is worth seeing on the card.
+    balanceNote: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
   };
+  item.comments = issuedItemComments(item);
+  return item;
 }
 
-// The inspection summary ISSUED_SQL reports with each permit (6.38): the
+// The row's comment: the balance, then where its inspections stand (6.38).
+function issuedItemComments(t){
+  return [t.balanceNote, issuedInspectionText(t.insp)].filter(Boolean).join("; ");
+}
+
+// The inspection summary of each permit (6.38; since 6.39 its own source,
+// ISSUED_INSPECTIONS_SQL): the
 // count of completed inspections (a result recorded, as Full details lists
 // them), the latest one, and any still scheduled. known is false when the
-// source did not report the counts (a copy from before 6.38): the queues
-// then list nothing rather than guess "no inspections".
+// summary has not arrived or does not report the permit: the queues then
+// list nothing rather than guess "no inspections".
 function issuedInspectionSummary(row){
   var count = function(v){ v = clean(v); return /^\d+$/.test(v) ? Number(v) : null; };
   var done = count(row.InspectionsDone), pending = count(row.InspectionsPending);
@@ -6972,6 +6998,63 @@ function inspectionsHtml(p, view){
   return '<div class="rd-wrap"><table class="rd-table insp-table"><thead><tr><th scope="col">Date</th>' +
     '<th scope="col">Inspection</th><th scope="col">Inspector</th><th scope="col">Result</th>' +
     '<th scope="col">Result comment</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+// ============================================================================
+// ISSUED PERMITS — inspection summary (database-only source, 6.39)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "issued_inspections"
+// (report_scripts.ISSUED_INSPECTIONS_SQL): one row per permit the
+// issued-permit summary lists, with its completed and scheduled inspection
+// counts, the next scheduled date and the latest completed inspection. The
+// 6.38 queues (Needs Inspection, Needs Next Inspection, Failed Inspection
+// Needs Follow-up, About To Expire) read it. 6.38 read it inside the issued
+// list's own query, and the two-year list timed out; as a companion (like the
+// contacts) a slow inspection read no longer holds up the list. This source
+// only enriches permits the summary listed: it never adds a permit.
+
+function parseIssuedInspectionsXml(text, sourceLabel){
+  try { return parseIssuedInspectionsXmlContent(text, sourceLabel || "The issued-permit inspection summary"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseIssuedInspectionsXmlContent(text, where){
+  var doc = readXmlDocument(text, where);
+  if (!issuedInspectionsRootMatches(doc.documentElement)) {
+    throw new Error(where + " is not the dashboard's issued-permit inspection summary.");
+  }
+  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, "Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = attributeRow(details[i]);
+    if (!row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending))) {
+      throw new Error(where + " has an unexpected layout: a row has no RecordID or inspection counts.");
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+function issuedInspectionsRootMatches(root){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE ||
+     root.getAttribute("Name") === CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE);
+}
+
+// Gives each listed permit its summary and redraws its row comment. A row for
+// a permit the summary did not list (the two answers came at different
+// times) is counted as skipped; a listed permit without a row stays
+// "not reported", so no queue guesses about it.
+function mergeIssuedInspectionRows(permits, rows){
+  var skipped = 0;
+  rows.forEach(function(row){
+    var rid = clean(row.RecordID);
+    var p = rid && permits.has(rid) ? permits.get(rid) : null;
+    if (!p || !p.has_isd || !p.isd_item) { skipped++; return; }
+    p.isd_item.insp = issuedInspectionSummary(row);
+    p.isd_item.comments = issuedItemComments(p.isd_item);
+  });
+  return { rows: rows.length, skipped: skipped };
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change

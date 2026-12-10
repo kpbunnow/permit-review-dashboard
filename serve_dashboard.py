@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.38"
+VERSION = "6.39"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -218,7 +218,8 @@ ISSUANCE_SQL = report_scripts.ISSUANCE_SQL
 
 # Issued-permit summary (report_scripts.ISSUED_SQL, roadmap S1, 6.10 trial):
 # permits issued in the last two years (730 days; 90 before 6.38) and not yet
-# closed, with each permit's inspection summary, live through ERDBPROD.
+# closed, live through ERDBPROD (6.39: their inspection summary is its own
+# companion query, ISSUED_INSPECTIONS_SQL, below).
 # 6.38 (staff request): up to 120 seconds for the wider list; the page waits
 # longer than this (CONFIG.ISSUED_REPORT_TIMEOUT_MS).
 ISSUED_SQL_TIMEOUT = 120
@@ -226,6 +227,8 @@ ISSUED_SQL = report_scripts.ISSUED_SQL
 # A hard bound, never a silent cut: an answer over it is refused in full.
 # 6.38: 90 days held about 5,400 permits (December 2026), so two years could
 # pass the old 20,000; 60,000 leaves room (the page was timed at that size).
+# 6.39 on a city PC (sql_dev check --live, December 10, 2026): 28,755 permits
+# in 62 s; their inspection summary 21 s; their 54,839 contacts 58 s.
 ISSUED_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
 
 # The contacts on those permits (report_scripts.ISSUED_CONTACTS_SQL, 6.33):
@@ -233,6 +236,13 @@ ISSUED_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 64 * 1024 * 1024, "max_
 ISSUED_CONTACTS_SQL_TIMEOUT = 120
 ISSUED_CONTACTS_SQL = report_scripts.ISSUED_CONTACTS_SQL
 ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 200000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 4000}
+
+# Their inspection summary (report_scripts.ISSUED_INSPECTIONS_SQL, 6.39): one
+# row per issued permit, loaded with the view like the contacts. The four
+# Issued permits queues read it; the list itself does not wait for it.
+ISSUED_INSPECTIONS_SQL_TIMEOUT = 120
+ISSUED_INSPECTIONS_SQL = report_scripts.ISSUED_INSPECTIONS_SQL
+ISSUED_INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 400}
 
 # Completed inspections on ONE permit (report_scripts.INSPECTIONS_SQL, 6.33):
 # asked for when Full details opens on an issued permit. The most on one
@@ -418,17 +428,15 @@ DATABASE_VIEWS = {
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
                  "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"},
-    "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 2,
+    "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 3,
                "role": "records", "load": "on demand", "probe": "db_issued_live",
                "acceptance": "S1 maintainer source acceptance recorded 2026-12-09 on 6.13; trial pending second account and DBA date confirmation",
                "required": ("RecordID", "IssuedDate", "RecordGroup", "RecordType"),
                "columns": ("Status", "StatusDate", "RecordSubType", "RecordCategory", "Address",
                            "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3",
-                           "AssignedStaff", "InspectionsDone", "InspectionsPending",
-                           "NextInspectionDate", "LastInspectionDate", "LastInspectionType",
-                           "LastInspectionResult"),
+                           "AssignedStaff"),
                "grain": "one row per issued permit",
-               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void, with each permit's inspection counts and latest completed inspection; says nothing about older, closed or unissued permits",
+               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
     "issued_contacts": {"report": "issued_contacts", "freshness": "live", "need_rows": False, "schema": 1,
                         "role": "enrichment", "load": "on demand", "probe": "db_issued_contacts_live",
@@ -438,6 +446,15 @@ DATABASE_VIEWS = {
                         "grain": "one row per contact on an issued permit",
                         "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits",
                         "payload": ISSUED_CONTACTS_PAYLOAD_BUDGET},
+    "issued_inspections": {"report": "issued_inspections", "freshness": "live", "need_rows": False, "schema": 1,
+                           "role": "enrichment", "load": "on demand", "probe": "db_issued_inspections_live",
+                           "acceptance": "none yet (6.39 trial: queue spot-check against Accela pending)",
+                           "required": ("RecordID", "InspectionsDone", "InspectionsPending"),
+                           "columns": ("NextInspectionDate", "LastInspectionDate", "LastInspectionType",
+                                       "LastInspectionResult"),
+                           "grain": "one row per issued permit",
+                           "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits",
+                           "payload": ISSUED_INSPECTIONS_PAYLOAD_BUDGET},
     "inspections": {"report": "inspections", "freshness": "live", "need_rows": False, "schema": 1,
                     "role": "detail", "load": "per record", "probe": "db_inspections_live",
                     "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
@@ -1316,6 +1333,18 @@ _SQL_REPORTS = {
                 "use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "issued_inspections": {
+        "sql": "ISSUED_INSPECTIONS_SQL", "timeout": "ISSUED_INSPECTIONS_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardIssuedInspections", "name": "DashboardIssuedInspections", "tablix": "Inspections",
+        "prefix": "", "omit_null": True,
+        "label": "issued-permit inspection summary", "query_name": "ISSUED_INSPECTIONS_SQL",
+        "where": "live Accela data for the issued permits' inspection summary",
+        "why": ("The inspection summary of issued permits is read only from live Accela data, "
+                "through the reporting database's link to it, which your own account must be "
+                "allowed to use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
     "inspections": {
         "sql": "INSPECTIONS_SQL", "timeout": "INSPECTIONS_SQL_TIMEOUT",
         "linked": "ERDBPROD",
@@ -1499,7 +1528,15 @@ DB_PROBE_TIMEOUT = 120
 # newest workflow change about 3.5 days old on a Tuesday morning, so only an
 # age beyond that means the copy has stopped.
 DB_COPY_MAX_AGE_HOURS = 96
-_DB_PROBE_LINE = re.compile(r"^(db_[a-z_]{1,40})=(-?[0-9]{1,12}|![0-9]{1,3})$")
+# 6.39: each answer may end with "@<milliseconds>", how long it took.
+_DB_PROBE_LINE = re.compile(r"^(db_[a-z_]{1,40})=(-?[0-9]{1,12}|![0-9]{1,3})(?:@([0-9]{1,9}))?$")
+
+
+class _ProbeAnswers(dict):
+    """{name: int or "!code"}, plus .ms {name: milliseconds} when reported."""
+    def __init__(self):
+        dict.__init__(self)
+        self.ms = {}
 
 
 def _run_powershell_db_probes(selftest=False):
@@ -1529,12 +1566,14 @@ def _run_powershell_db_probes(selftest=False):
         raise SSRSError(500, "powershell.exe was not found.")
     except subprocess.TimeoutExpired:
         raise SSRSError(504, "The database checks did not finish in time.")
-    answers = {}
+    answers = _ProbeAnswers()
     for line in result.stdout.decode("ascii", errors="replace").splitlines():
         match = _DB_PROBE_LINE.match(line.strip())
         if match:
             value = match.group(2)
             answers[match.group(1)] = value if value.startswith("!") else int(value)
+            if match.group(3) is not None:
+                answers.ms[match.group(1)] = int(match.group(3))
     return answers
 
 
@@ -1558,6 +1597,8 @@ _DB_PROBE_LABELS = {
     "db_issued_assigned_named": "the staff names for that Assigned to Staff",
     "db_issued_contacts_live": "live Accela data for the issued-permit contacts",
     "db_inspections_live": "live Accela data for inspections",
+    "db_issued_inspections_live": "live Accela data for the issued permits' inspection summary",
+    "db_issued_old_form": "the issued permits found the 6.38 way (timing comparison)",
     "db_history_live": "live Accela data for the review history",
 }
 
@@ -1577,7 +1618,8 @@ def _db_probe_failure(name, code):
                     "db_issuance_no_review", "db_issued_live", "db_history_live", "db_site_plan_live",
                     "db_issued_contacts_live", "db_inspections_live",
                     "db_issued_assigned", "db_issued_assigned_named",
-                    "db_issued_one_year", "db_issued_two_years", "db_issued_five_years"):
+                    "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
+                    "db_issued_inspections_live", "db_issued_old_form"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1622,6 +1664,8 @@ def _db_probe_success(name, value):
                "db_issued_assigned_named": "%d of those find a name in the staff table",
                "db_issued_contacts_live": "%d professionals and contacts on them",
                "db_inspections_live": "%d completed inspections on them",
+               "db_issued_inspections_live": "%d of the issued permits have a completed inspection",
+               "db_issued_old_form": "%d permits, which should equal the issued-permit count",
                "db_history_live": "%d review statuses in the last 180 days",
                "db_site_plan_live": "%d Site Plan tasks"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
@@ -1642,6 +1686,10 @@ def _diagnostic_database():
             status, message = "fail", _db_probe_failure(name, value)
         else:
             status, message = _db_probe_success(name, value)
+        # 6.39: how long each check took, so a slow query can be found.
+        ms = getattr(answers, "ms", {}).get(name)
+        if value is not None and ms is not None:
+            message += " Took %.1f seconds." % (ms / 1000.0)
         results.append((name, status, message))
     return results
 

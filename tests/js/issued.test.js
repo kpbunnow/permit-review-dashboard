@@ -87,7 +87,7 @@ test('a balance left on an issued permit shows on the card and in Full details',
 
 test('record view metrics and details do not invent review ownership and initial loading is isolated',()=>{
  const D=domain(),{permits}=merged(D),p=permits.get('BLD-2099-00101');
- assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued','issuedContacts']);  // 6.33: its contacts come with it
+ assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued','issuedContacts','issuedInspections']);  // 6.33: its contacts come with it (6.39: and the inspection summary)
  const html=D.drawerHtml(p,'issued');assert.doesNotMatch(html,/Not Yet Assigned/);
  // 6.36: Inspections lead (beside the contacts), Issued facts last; no Reviews or team block.
  assert.doesNotMatch(html,/>Reviews<|Next action and team|Reported team reviews/);
@@ -148,7 +148,7 @@ test('6.33: a permit a review view also lists keeps its Contractor / Designer he
 
 test('6.33: the contacts load with the Issued permits view only', () => {
   const D = domain();
-  assert.deepEqual(Array.from(D.reportCompanions('issued')), ['issuedContacts']);
+  assert.deepEqual(Array.from(D.reportCompanions('issued')), ['issuedContacts', 'issuedInspections']);
   assert.equal(D.reportsInSection('bcr').indexOf('issuedContacts'), -1);
   assert.equal(D.REPORT_SOURCES.issuedContacts.records, false);
 });
@@ -220,13 +220,25 @@ test('6.36: Days on an issued permit is calendar days since it was issued', () =
 
 // 6.38: the Issued permits queues (staff definitions, December 2026), read
 // from the inspection summary each row carries. Today is 2026-12-09.
+// 6.39: the inspection columns come from their own companion source
+// (DATABASE_VIEWS "issued_inspections"); a row without them has no summary row.
+const INSPECTION_COLUMNS = ['InspectionsDone', 'InspectionsPending', 'NextInspectionDate',
+  'LastInspectionDate', 'LastInspectionType', 'LastInspectionResult'];
+const attrs = (r, keep) => Object.entries(r).filter(([k]) => keep(k)).map(([k, v]) => k + '="' + v + '"').join(' ');
+function summaryXml(rows) {
+  return '<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections"><Inspections><Details_Collection>' +
+    rows.filter(r => 'InspectionsDone' in r).map(r => '<Details RecordID="' + r.RecordID + '" ' +
+      attrs(r, k => INSPECTION_COLUMNS.includes(k)) + ' />').join('') +
+    '</Details_Collection></Inspections></Report>';
+}
 function queueRows(D, rows) {
   const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
     rows.map(r => '<Details RecordGroup="Permitting" RecordType="Building" Status="Issued" ' +
-      Object.entries(r).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />').join('') +
+      attrs(r, k => !INSPECTION_COLUMNS.includes(k)) + ' />').join('') +
     '</Details_Collection></Issued></Report>';
   const permits = new Map();
   D.mergeIssuedRows(permits, D.parseIssuedXml(xml));
+  D.mergeIssuedInspectionRows(permits, D.parseIssuedInspectionsXml(summaryXml(rows)));
   return Array.from(permits.values());
 }
 const NOW = new Date(2026, 11, 9, 15, 0);
@@ -304,7 +316,6 @@ test('the queues are choices in the Issued permits Queue list, each its own view
     assert.equal(v.selector, id);
     assert.equal(v.track, 'isd');
     assert.equal(v.report, 'issued');
-    assert.equal(v.reportSchema, 2);   // an older copy without the inspection summary says so
     assert.equal(v.detailLead, 'inspections');
   }
 });
@@ -316,4 +327,29 @@ test('Full details shows the inspection counts when the source reports them', ()
   assert.match(D.issuedDetailHtml(p), /<dt>Inspections<\/dt><dd>4 completed, 1 scheduled \(next [^)]*2026\)<\/dd>/);
   const [old] = queueRows(D, [{RecordID: 'BLD-2099-00242', IssuedDate: '2026-02-01T08:00:00'}]);
   assert.doesNotMatch(D.issuedDetailHtml(old), /<dt>Inspections/);
+});
+
+test('6.39: the inspection summary is a companion: the list never waits for it, and nothing is guessed before it arrives', () => {
+  const D = domain();
+  assert.deepEqual(Array.from(D.reportCompanions('issued')), ['issuedContacts', 'issuedInspections']);
+  assert.equal(D.REPORT_SOURCES.issuedInspections.records, false);
+  const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
+    '<Details RecordID="BLD-2099-00301" IssuedDate="2026-01-05T08:00:00" RecordGroup="Permitting" RecordType="Building" Status="Issued" Balance="40.00" />' +
+    '</Details_Collection></Issued></Report>';
+  const permits = new Map();
+  D.mergeIssuedRows(permits, D.parseIssuedXml(xml));
+  const p = permits.get('BLD-2099-00301');
+  // Before the summary: no queue lists it, and the row only says the balance.
+  for (const q of ['needinsp', 'nextinsp', 'failinsp']) assert.equal(D.selectRecords(q, [p], NOW).length, 0, q);
+  assert.equal(p.isd_item.comments, 'Balance due $40.00');
+  // With it: Needs Inspection, and the comment says so after the balance.
+  const result = D.mergeIssuedInspectionRows(permits, D.parseIssuedInspectionsXml(summaryXml([
+    {RecordID: 'BLD-2099-00301', InspectionsDone: '0', InspectionsPending: '0'},
+    {RecordID: 'BLD-2099-00399', InspectionsDone: '1', InspectionsPending: '0'}])));   // not listed: skipped, never added
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {rows: 2, skipped: 1});
+  assert.equal(permits.has('BLD-2099-00399'), false);
+  assert.deepEqual(Array.from(D.selectRecords('needinsp', [p], NOW), r => r.record_id), ['BLD-2099-00301']);
+  assert.equal(p.isd_item.comments, 'Balance due $40.00; No completed inspections');
+  assert.throws(() => D.parseIssuedInspectionsXml(summaryXml([{RecordID: 'X', InspectionsDone: 'many', InspectionsPending: '0'}])), /unexpected layout/);
+  assert.throws(() => D.parseIssuedInspectionsXml('<Report xmlns="Other" Name="Other"/>'), /inspection summary/);
 });
