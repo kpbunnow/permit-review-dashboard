@@ -62,26 +62,34 @@ function issuedTypeText(row){
 // Staff column; blank when the source does not report it.
 function issuedItemFromRow(row){
   var raw = clean(row.IssuedDate), balance = issuanceNumber(row.Balance);
-  var insp = issuedInspectionSummary(row);
-  return {
+  // 6.39: the inspection summary arrives with its own source
+  // (59d-issued-inspections.js); until then it is not reported.
+  var insp = issuedInspectionSummary({});
+  var item = {
     id: "isd", key: "isd", task: "Issued permit", parent: "", label: "Issued permit",
     status: clean(row.Status), date: parseDate(raw), rawDate: raw,
     statusDate: parseDate(clean(row.StatusDate)), type: issuedTypeText(row), balance: balance,
     active: true, activityKnown: true, complete: false, completionKnown: true,
     reviewer: clean(row.AssignedStaff), dept: "",
     insp: insp,
-    // A balance left on an issued permit is worth seeing on the card, then
-    // where its inspections stand (6.38).
-    comments: [balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : "",
-               issuedInspectionText(insp)].filter(Boolean).join("; ")
+    // A balance left on an issued permit is worth seeing on the card.
+    balanceNote: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
   };
+  item.comments = issuedItemComments(item);
+  return item;
 }
 
-// The inspection summary ISSUED_SQL reports with each permit (6.38): the
+// The row's comment: the balance, then where its inspections stand (6.38).
+function issuedItemComments(t){
+  return [t.balanceNote, issuedInspectionText(t.insp)].filter(Boolean).join("; ");
+}
+
+// The inspection summary of each permit (6.38; since 6.39 its own source,
+// ISSUED_INSPECTIONS_SQL): the
 // count of completed inspections (a result recorded, as Full details lists
 // them), the latest one, and any still scheduled. known is false when the
-// source did not report the counts (a copy from before 6.38): the queues
-// then list nothing rather than guess "no inspections".
+// summary has not arrived or does not report the permit: the queues then
+// list nothing rather than guess "no inspections".
 function issuedInspectionSummary(row){
   var count = function(v){ v = clean(v); return /^\d+$/.test(v) ? Number(v) : null; };
   var done = count(row.InspectionsDone), pending = count(row.InspectionsPending);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.39
+
+**The two-year Issued permits list no longer times out** (6.38 ran past the 120-second limit on a city PC). What you see is unchanged.
+
+- **Finding issued permits starts from the date.** The query now reads only the Permit Issuance tasks completed as Issued in the last two years, then joins them to their permits. Before, it worked out the latest Issued date of every Building and Zoning permit Accela has ever issued, and only then applied the window. The permits and dates are the same (a test runs both versions on the same synthetic data and compares them). The contacts query uses the same search, so it is faster too.
+- **Inspections are read in one pass, beside the list.** The inspection summary the four queues use (counts, the latest completed inspection, the next scheduled date) is now its own query, loaded with the view like the contacts. It reads the inspection table once for all listed permits, instead of twice per permit inside the list's query. The list shows as soon as it arrives. The queues and the "Last inspection" notes fill in when the summary arrives, and until then no queue guesses.
+- **`--diagnose --database` says how long each check took** ("Took 48.2 seconds."), so a slow query can be found. New checks: `db_issued_inspections_live` (issued permits with a completed inspection) and `db_issued_old_form`, the same permits counted the 6.38 way. Its time beside `db_issued_live`'s shows what the new search saves; it will be removed once that is confirmed.
+
 ## 6.38
 
 Issued permits: two years of permits, and four inspection and expiry queues (staff request).

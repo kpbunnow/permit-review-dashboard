@@ -150,7 +150,7 @@ function issuedCategoryBlurbs(why){
 function issuedQueueView(id, label, why){
   return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
     queueOf: "issued", queueLabel: label,
-    selector: id, reportSchema: 2, requires: ["hasisd"], excludes: [], loadOnOpen: true,
+    selector: id, reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE],

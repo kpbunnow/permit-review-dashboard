@@ -10,6 +10,7 @@ import os
 import re
 import sqlite3
 import unittest
+from unittest import mock
 
 import report_scripts as rs
 import serve_dashboard as sd
@@ -35,7 +36,9 @@ class IssuedQueryTextTests(unittest.TestCase):
         self.assertNotIn("FIRST_ISSUED_DATE", rs.ISSUED_SQL)
         self.assertIn("G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'", shared)
         self.assertIn("G.SD_CHK_LV2 = 'Y'", shared)
-        self.assertIn("iss.IssuedDate >= " + TSQL_WINDOW, shared)
+        # 6.39: the window is applied to the task dates first (date-first search).
+        self.assertIn("G.G6_STAT_DD >= " + TSQL_WINDOW, shared)
+        self.assertIn("iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))", shared)
         self.assertIn("PD.B1_CLOSED_DATE IS NULL", shared)
         self.assertIn("A.B1_PER_TYPE IN ('Building','Zoning')", shared)
         self.assertIn("A.B1_APPL_STATUS NOT IN ('VOID','VOIDED')", shared)
@@ -142,13 +145,20 @@ class IssuedPopulationTests(unittest.TestCase):
             SD_PRO_DES TEXT, SD_APP_DES TEXT, SD_CHK_LV2 TEXT, G6_STAT_DD TEXT);
         """)
         self.shared = rs.ISSUED_CANDIDATE_FROM_SQL
-        # SQLite has no CROSS APPLY: the same inner SELECT becomes a
-        # correlated scalar subquery (one value per permit either way).
-        match = re.search(r"CROSS APPLY \((SELECT MAX\(G\.G6_STAT_DD\) AS IssuedDate[\s\S]*?)\) AS iss\n", self.shared)
+        # 6.39: the date-first search is plain SQL (a grouped derived table
+        # and joins), so SQLite runs it with only the dates translated.
+        self.portable = self.dates(self.shared)
+        # The 6.11-6.38 form, for the equivalence test. SQLite has no CROSS
+        # APPLY: its inner SELECT becomes a correlated scalar subquery (one
+        # value per permit either way).
+        old = rs.ISSUED_CANDIDATE_PER_PERMIT_SQL
+        match = re.search(r"CROSS APPLY \((SELECT MAX\(G\.G6_STAT_DD\) AS IssuedDate[\s\S]*?)\) AS iss\n", old)
         self.assertIsNotNone(match)
-        portable = self.shared.replace(match.group(0), "")
-        portable = portable.replace("iss.IssuedDate", "(%s)" % match.group(1))
-        self.portable = portable.replace(TSQL_WINDOW, "date('now', '-729 day')").replace(
+        self.old_portable = self.dates(old.replace(match.group(0), "").replace("iss.IssuedDate", "(%s)" % match.group(1)))
+
+    @staticmethod
+    def dates(sql):
+        return sql.replace(TSQL_WINDOW, "date('now', '-729 day')").replace(
             "DATEADD(day, 1, CAST(GETDATE() AS date))", "date('now', '+1 day')")
 
     def add(self, key, issued_days_ago=5, closed=False, kind="Building", group="Permitting",
@@ -165,8 +175,36 @@ class IssuedPopulationTests(unittest.TestCase):
             self.db.execute("INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?,?)",
                             ids + (task, task_status, done, when))
 
-    def listed(self):
-        return sorted(r[0] for r in self.db.execute("SELECT A.B1_PER_ID1 " + self.portable))
+    def listed(self, portable=None):
+        return sorted(r[0] for r in self.db.execute("SELECT A.B1_PER_ID1 " + (portable or self.portable)))
+
+    def listed_with_dates(self, portable):
+        return sorted(self.db.execute("SELECT A.B1_PER_ID1, iss.IssuedDate " + portable
+                                      if portable is self.portable else
+                                      "SELECT A.B1_PER_ID1, " + self._old_date_expr() + " " + portable))
+
+    def _old_date_expr(self):
+        match = re.search(r"CROSS APPLY \((SELECT MAX\(G\.G6_STAT_DD\) AS IssuedDate[\s\S]*?)\) AS iss\n",
+                          rs.ISSUED_CANDIDATE_PER_PERMIT_SQL)
+        return "(%s)" % match.group(1)
+
+    def test_date_first_lists_the_same_permits_and_dates_as_the_old_form(self):
+        """6.39: starting from the in-window Issued tasks changes speed only."""
+        import random
+        rng = random.Random(639)
+        for n in range(400):
+            tasks = []
+            for _ in range(rng.randint(0, 4)):
+                tasks.append((rng.choice(["Permit Issuance", "Permit Issuance", "Plan Review"]),
+                              rng.choice(["Issued", "Issued", "Ready to Issue"]),
+                              rng.choice(["Y", "Y", "N"]),
+                              rng.choice([0, 1, 30, 400, 728, 729, 730, 731, 1500, -1, -5])))
+            self.add("p%03d" % n, closed=rng.random() < 0.1, kind=rng.choice(["Building", "Zoning", "Fire"]),
+                     status=rng.choice(["Issued", "VOID", None, "Finaled"]), rec=rng.choice(["A", "A", "I"]),
+                     tasks=tasks)
+        new, old = self.listed_with_dates(self.portable), self.listed_with_dates(self.old_portable)
+        self.assertGreater(len(new), 20)   # enough listed permits to mean something
+        self.assertEqual(new, old)
 
     def probe(self):
         query = dict(rs.DB_PROBES)["db_issued_live"]
@@ -252,40 +290,89 @@ class IssuedSizingProbeTests(unittest.TestCase):
 
 
 class IssuedInspectionSummaryTests(unittest.TestCase):
-    """6.38: each issued permit carries its inspection summary (counts and
-    the latest completed inspection), which the Issued permits queues read."""
+    """6.38 queues read each issued permit's inspection summary; since 6.39 it
+    is its own companion query (ISSUED_INSPECTIONS_SQL), one pass over the
+    inspection table, so the issued list never waits for it."""
 
     COLUMNS = ("InspectionsDone", "InspectionsPending", "NextInspectionDate",
                "LastInspectionDate", "LastInspectionType", "LastInspectionResult")
 
-    def test_columns_are_selected_registered_and_versioned(self):
+    def text(self):
+        # remote_text shows the batch quoted twice over; read it back unquoted.
+        return rs.remote_text(rs.ISSUED_INSPECTIONS_SQL).replace("\'\'\'\'", "\'")
+
+    def test_columns_are_selected_registered_and_out_of_the_list(self):
+        spec = sd.DATABASE_VIEWS["issued_inspections"]
         for column in self.COLUMNS:
-            self.assertIn("AS " + column, rs.ISSUED_SQL)
-            self.assertIn(column, sd.DATABASE_VIEWS["issued"]["columns"])
-        self.assertEqual(sd.DATABASE_VIEWS["issued"]["schema"], 2)
+            self.assertIn("AS " + column, rs.ISSUED_INSPECTIONS_SQL)
+            self.assertIn(column, spec["required"] + spec["columns"])
+            # The list itself no longer reads them (6.38 did, and timed out).
+            self.assertNotIn(column, rs.ISSUED_SQL)
+            self.assertNotIn(column, sd.DATABASE_VIEWS["issued"]["columns"])
+        self.assertNotIn("G6ACTION", rs.ISSUED_SQL)
+        self.assertEqual(spec["role"], "enrichment")
+        self.assertEqual(spec["payload"], sd.ISSUED_INSPECTIONS_PAYLOAD_BUDGET)
+        self.assertEqual(sd.source_contract_problems("issued_inspections", spec), [])
+
+    def test_same_permits_as_the_list_one_pass_one_row_each(self):
+        text = self.text()
+        self.assertIn(rs.ISSUED_CANDIDATE_FROM_SQL + ";", text)
+        # One read of the inspection table for all permits, not a lookup per permit.
+        self.assertEqual(text.count("dbo.G6ACTION"), 1)
+        self.assertNotIn("OUTER APPLY", text)
+        self.assertIn("FROM #c AS k\nLEFT JOIN", text)       # every permit keeps its row
+        self.assertIn("CONVERT(varchar(20), ISNULL(s.Done, 0)) AS InspectionsDone", text)
+        self.assertTrue(rs.ISSUED_INSPECTIONS_SQL.rstrip().endswith("EXEC (@q) AT ERDBPROD;"))
+        for word in ("INSERT", "UPDATE ", "DELETE", "MERGE", "DROP"):
+            self.assertNotIn(word, text)
 
     def test_completed_means_what_full_details_lists(self):
-        # remote_text shows the batch quoted twice over; read it back unquoted.
-        text = rs.remote_text(rs.ISSUED_SQL).replace("''''", "'")
+        text = self.text()
         # The same completed rule as INSPECTIONS_SQL, and its newest-first order.
-        self.assertIn("ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'", text)
+        self.assertIn("CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') <> ''\n                  AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled' THEN 1 ELSE 0 END AS Done", text)
         self.assertIn("ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC", text)
         self.assertIn("ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC", rs.remote_text(rs.INSPECTIONS_SQL))
-        self.assertEqual(text.count("I.REC_STATUS = 'A'"), 2)
-        # Pending is still scheduled with no result.
-        self.assertIn("ISNULL(I.INSP_RESULT_TYPE,'') = ''\n                     AND I.G6_STATUS = 'Scheduled'", text)
+        self.assertIn("I.REC_STATUS = 'A'", text)
+        self.assertIn("CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') = ''\n                  AND I.G6_STATUS = 'Scheduled' THEN 1 ELSE 0 END AS Pending", text)
+        # The latest completed one is numbered among completed ones only.
+        self.assertIn("I.B1_PER_ID3, d.Done", text)
+        self.assertIn("i.Done = 1 AND i.Newest = 1", text)
 
     def test_counts_and_dates_only(self):
-        summary = rs.ISSUED_SQL[rs.ISSUED_SQL.index("inspection summary"):rs.ISSUED_SQL.index(") AS il")]
         for field in ("GA_FNAME", "GA_LNAME", "BACTIVITY_COMMENT", "CLOBTEXT", "TEXT,"):
-            self.assertNotIn(field, summary)
+            self.assertNotIn(field, rs.ISSUED_INSPECTIONS_SQL)
 
     def test_waits_up_to_120_seconds_and_the_page_waits_longer(self):
         self.assertEqual(sd.ISSUED_SQL_TIMEOUT, 120)
         self.assertEqual(sd.ISSUED_CONTACTS_SQL_TIMEOUT, 120)
+        self.assertEqual(sd.ISSUED_INSPECTIONS_SQL_TIMEOUT, 120)
         self.assertEqual(sd.DB_PROBE_TIMEOUT, 120)
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
             config = fh.read()
         page_ms = int(re.search(r"ISSUED_REPORT_TIMEOUT_MS:\s*(\d+)", config).group(1))
         self.assertGreater(page_ms, sd.ISSUED_SQL_TIMEOUT * 1000)
         self.assertGreater(page_ms, sd.ISSUED_CONTACTS_SQL_TIMEOUT * 1000)
+        self.assertGreater(page_ms, sd.ISSUED_INSPECTIONS_SQL_TIMEOUT * 1000)
+
+
+class ProbeTimingTests(unittest.TestCase):
+    """6.39: each --diagnose --database check says how long it took."""
+
+    def test_answers_carry_milliseconds_and_messages_say_seconds(self):
+        out = b"db_issued_live=31000@48210\ndb_issued_old_form=31000@119000\ndb_history_live=!504@120000\ndb_tasks_live=5\n"
+        result = mock.Mock(stdout=out)
+        with mock.patch.object(sd.subprocess, "run", return_value=result):
+            answers = sd._run_powershell_db_probes()
+        self.assertEqual(answers["db_issued_live"], 31000)
+        self.assertEqual(answers["db_history_live"], "!504")
+        self.assertEqual(answers.ms, {"db_issued_live": 48210, "db_issued_old_form": 119000, "db_history_live": 120000})
+        with mock.patch.object(sd, "_run_powershell_db_probes", return_value=answers):
+            results = {name: message for name, _status, message in sd._diagnostic_database()}
+        self.assertTrue(results["db_issued_live"].endswith("Took 48.2 seconds."), results["db_issued_live"])
+        self.assertIn("did not answer within 120 seconds", results["db_history_live"])
+        self.assertNotIn("Took", results["db_tasks_live"])
+
+    def test_the_powershell_reports_elapsed_time_for_every_answer(self):
+        script = rs.PS_DB_PROBE_SCRIPT
+        self.assertIn("[System.Diagnostics.Stopwatch]::StartNew()", script)
+        self.assertEqual(script.count("$sw.ElapsedMilliseconds"), 3)
