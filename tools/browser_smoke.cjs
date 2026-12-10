@@ -1552,7 +1552,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Ready To Issue", "No-review issuance (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // Seven unfinished Historic permits; Not Required and approval-only are excluded.
       await count(p, 7);
@@ -2014,8 +2014,23 @@ async function scenario(name, run) {
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 7);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0301"]').innerText(), /No completed inspections/);
+      // 6.44: the queue chips; an inspection queue waits for its summary.
+      const chipText = () => p.locator('#queueChips .queue-chip').allInnerTexts().then(a => a.map(t => t.replace(/\s+/g, ' ').trim()));
+      assert.deepEqual(await chipText(), ['\u2026 Needs Inspection', '\u2026 Needs Next Inspection', '\u2026 Failed Inspection Needs Follow-up',
+        '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
       releaseSummary();
       await p.waitForFunction(() => /No completed inspections/.test((document.querySelector('.rec[data-record-id="ISD-2026-0301"]') || {}).innerText || ''));
+      await p.waitForFunction(() => /^2/.test((document.querySelector('#queueChips .queue-chip') || {}).innerText || ''));
+      assert.deepEqual(await chipText(), ['2 Needs Inspection', '1 Needs Next Inspection', '1 Failed Inspection Needs Follow-up',
+        '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
+      // A chip opens its queue; the open one is marked and takes you back.
+      await p.locator('#queueChips [data-queue-view=expired]').click();
+      await p.waitForFunction(() => document.querySelector('input[name=rt][value="expired"]').checked); await count(p, 1);
+      assert.equal(await p.locator('#queueChips [data-queue-view=expired]').getAttribute('aria-pressed'), 'true');
+      await p.locator('#queueChips [data-queue-view=expired]').click();
+      await p.waitForFunction(() => document.querySelector('input[name=rt][value="issued"]').checked); await count(p, 7);
+      // No warning sign on the view buttons (6.44); the class stays for the tooltip.
+      assert.equal(await p.locator('input[name=rt][value=issued]').locator('..').locator('span').evaluate(el => getComputedStyle(el, '::after').content), 'none');
       // Two years: the cards split by calendar days since issued.
       const cards = await p.locator('#cardsArea').innerText();
       assert.match(cards, /Issued over a year ago/); assert.match(cards, /Issued 91 days to a year ago/);

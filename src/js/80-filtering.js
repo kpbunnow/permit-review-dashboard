@@ -60,6 +60,7 @@ function applyFilters(opts){
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   applyHighlight(f.term, true);
   recountCards(result.chipCounts);
+  syncQueueChips(f.rt);
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
@@ -281,6 +282,43 @@ function syncQueueViews(rt){
   });
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
+}
+
+// The queue chips (6.44, staff request): a view with two or more queue views
+// (Issued permits) shows them as chips above its status cards, each with how
+// many loaded permits it holds; a click opens that queue, and clicking the
+// open one returns to the parent view. The counts ignore list filters, like
+// the Metrics tiles. A queue that reads a companion source (`countsNeed`)
+// shows "\u2026" until that source has loaded, never a misleading 0. Counted
+// again only when the view, the day or a source's load time changes.
+var _queueChipsKey = null;
+function syncQueueChips(rt){
+  var box = document.getElementById("queueChips");
+  if (!box) return;
+  var view = reviewTypeDef(rt), parent = view.queueOf || rt;
+  var kids = REVIEW_TYPES.filter(function(t){ return t.queueOf === parent; });
+  if (kids.length < 2) { box.classList.add("hidden"); _queueChipsKey = null; return; }
+  var reports = STATE.reports || {};
+  var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
+    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : ""); })).join("|");
+  box.classList.remove("hidden");
+  if (key === _queueChipsKey && STATE.permits === box._permits) return;
+  _queueChipsKey = key; box._permits = STATE.permits;
+  box.innerHTML = '<span class="queue-chips-l">Queues</span>' + kids.map(function(k){
+    var need = k.countsNeed && !(reports[k.countsNeed] && reports[k.countsNeed].ok);
+    var n = need ? "\u2026" : String(selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+    var on = k.id === rt;
+    return '<button type="button" class="subchip queue-chip' + (on ? ' is-on' : '') + '" data-queue-view="' + esc(k.id) +
+      '" aria-pressed="' + on + '" title="' + esc(on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : "Open this queue") + '">' +
+      '<span class="subchip-n">' + n + '</span><span class="subchip-l">' + esc(k.queueLabel || k.label) + '</span></button>';
+  }).join("");
+  box.onclick = function(ev){
+    var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
+    if (!btn) return;
+    var queue = document.getElementById("queuePreset"), id = btn.getAttribute("data-queue-view");
+    queue.value = id === reviewType() ? "all" : "view:" + id;
+    onQueueChange();
+  };
 }
 
 // The Queue choice: a queue view opens that view; any other choice made

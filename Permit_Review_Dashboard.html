@@ -138,15 +138,14 @@
   .section-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
   .section-opt span:hover { background:rgba(255,255,255,.14); }
   .section-opt input:checked + span:hover { background:#fff; }
-  /* A real gap before the warning sign (6.23): a space character collapsed
-     against the label in some fonts. */
-  .section-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; }
+  /* 6.44 (staff request): no warning sign on the section or view buttons.
+     A source problem is said once, in the source badges and the notice
+     below them; the button keeps the src-warn class and its tooltip. */
   @media (max-width:640px) {
     /* Two equal halves that wrap their words, never wider than the phone. */
     .section-switch { display:flex; width:100%; }
     .section-opt { flex:1 1 0; min-width:0; }
-    /* Block, not flex: the warning sign then flows after the last word
-       instead of dropping onto a line of its own (6.31). */
+    /* Block, not flex (6.31), so a long label wraps inside its half. */
     .section-opt span { display:block; width:100%; box-sizing:border-box; text-align:center; white-space:normal;
       font-size:13px; padding:9px 8px; line-height:1.2; }
   }
@@ -229,8 +228,6 @@
   .src-act:disabled { opacity:.6; cursor:default; }
   .src-details { flex:1 1 100%; font-size:12px; }
   .src-details pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; max-height:12em; overflow:auto; }
-  .seg-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; color:var(--alert-ink); }
-  .seg-opt.src-warn input:checked + span::after { color:inherit; }
   #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
   #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
   #supportDetails { margin:24px 0; }
@@ -510,9 +507,16 @@
   .card-l { display:inline; font-size:12px; font-weight:600;
     margin-left:6px; color:var(--body); }
 
+  .card.card-empty { display:none; }
+  /* The queue chips (6.44): the Queue choices with their counts, above the
+     status cards; the open queue is highlighted. Buttons, not filters. */
+  .queue-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; }
+  .queue-chips-l { font-size:12px; font-weight:600; color:var(--muted); margin-right:2px; }
+  .queue-chip { font:inherit; font-size:12px; }
+  .queue-chip.is-on { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text); }
+  .queue-chip:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
   /* Needs Review sub-chips: a narrower echo of the main chips, shown only
      while Needs Review is selected. */
-  .card.card-empty { display:none; }
   .subchips {
     display:flex; flex-wrap:wrap; gap:8px;
     margin:-6px 0 14px 0; padding-left:2px;
@@ -1646,6 +1650,8 @@
       <div class="fb-revs" id="histGroupList" role="group" aria-labelledby="histGroupLabel"></div>
     </div>
   </div>
+  <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
+  <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
   <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
   <div class="subchips hidden" id="subChips" role="group"
@@ -1797,8 +1803,9 @@ var CONFIG = {
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
-  // 6.38: above the server's 120-second limit for the two-year list.
-  ISSUED_REPORT_TIMEOUT_MS: 150000,
+  // 6.38: above the server's limit for the issued list (6.44: 150 seconds,
+  // plus its 30-second margin before it gives up on the query).
+  ISSUED_REPORT_TIMEOUT_MS: 200000,
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
@@ -2650,7 +2657,7 @@ function issuedCategoryBlurbs(why){
 // the review views' (In Line, Needs Review, ...), not the age cards: the
 // view regroups its tasks (viewTasks) and names the cards. `cards` maps a
 // category to [name, blurb]; categories it leaves out are hidden.
-function issuedQueueView(id, label, why, regroup, cards){
+function issuedQueueView(id, label, why, regroup, cards, byInspections){
   var names = {}, blurbs = {}, hide = [];
   CATEGORY_ORDER.forEach(function(cat){
     if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
@@ -2662,6 +2669,8 @@ function issuedQueueView(id, label, why, regroup, cards){
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
     regroup: regroup, hideCategories: hide,
+    // A queue picked by its inspections counts only once they have loaded.
+    countsNeed: byInspections ? "issuedInspections" : "",
     categoryNames: names, categoryBlurbs: blurbs };
 }
 // The cards by where a permit's inspections stand. `none`, `since` and
@@ -2733,7 +2742,7 @@ var REVIEW_TYPES = [
     report: "historic", section: "bcr" },
   // A trial until staff checked it against Accela (roadmap C1); accepted
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
-  { id: "issue", label: "Issuance", track: "iss", report: "issuance", section: "bcr",
+  { id: "issue", label: "Ready To Issue", track: "iss", report: "issuance", section: "bcr",
     requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -2779,7 +2788,7 @@ var REVIEW_TYPES = [
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
-  { id: "issued", label: "Issued permits (trial)", track: "isd", report: "issued", section: "bcr",
+  { id: "issued", label: "Issued permits", track: "isd", report: "issued", section: "bcr",
     selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 6.36 (staff request): Full details leads with Inspections beside the
@@ -2794,13 +2803,13 @@ var REVIEW_TYPES = [
   // these ids: saved filters store them.
   issuedQueueView("needinsp", "Needs Inspection",
     "Issued more than 90 days ago with no completed inspection.",
-    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled")),
+    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled"), true),
   issuedQueueView("nextinsp", "Needs Next Inspection",
     "The last completed inspection was more than 45 days ago.",
-    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled")),
+    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
     "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
-    issuedFailedCategory, issuedFailedCards()),
+    issuedFailedCategory, issuedFailedCards(), true),
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
@@ -10986,6 +10995,7 @@ function applyFilters(opts){
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   applyHighlight(f.term, true);
   recountCards(result.chipCounts);
+  syncQueueChips(f.rt);
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
@@ -11207,6 +11217,43 @@ function syncQueueViews(rt){
   });
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
+}
+
+// The queue chips (6.44, staff request): a view with two or more queue views
+// (Issued permits) shows them as chips above its status cards, each with how
+// many loaded permits it holds; a click opens that queue, and clicking the
+// open one returns to the parent view. The counts ignore list filters, like
+// the Metrics tiles. A queue that reads a companion source (`countsNeed`)
+// shows "\u2026" until that source has loaded, never a misleading 0. Counted
+// again only when the view, the day or a source's load time changes.
+var _queueChipsKey = null;
+function syncQueueChips(rt){
+  var box = document.getElementById("queueChips");
+  if (!box) return;
+  var view = reviewTypeDef(rt), parent = view.queueOf || rt;
+  var kids = REVIEW_TYPES.filter(function(t){ return t.queueOf === parent; });
+  if (kids.length < 2) { box.classList.add("hidden"); _queueChipsKey = null; return; }
+  var reports = STATE.reports || {};
+  var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
+    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : ""); })).join("|");
+  box.classList.remove("hidden");
+  if (key === _queueChipsKey && STATE.permits === box._permits) return;
+  _queueChipsKey = key; box._permits = STATE.permits;
+  box.innerHTML = '<span class="queue-chips-l">Queues</span>' + kids.map(function(k){
+    var need = k.countsNeed && !(reports[k.countsNeed] && reports[k.countsNeed].ok);
+    var n = need ? "\u2026" : String(selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+    var on = k.id === rt;
+    return '<button type="button" class="subchip queue-chip' + (on ? ' is-on' : '') + '" data-queue-view="' + esc(k.id) +
+      '" aria-pressed="' + on + '" title="' + esc(on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : "Open this queue") + '">' +
+      '<span class="subchip-n">' + n + '</span><span class="subchip-l">' + esc(k.queueLabel || k.label) + '</span></button>';
+  }).join("");
+  box.onclick = function(ev){
+    var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
+    if (!btn) return;
+    var queue = document.getElementById("queuePreset"), id = btn.getAttribute("data-queue-view");
+    queue.value = id === reviewType() ? "all" : "view:" + id;
+    onQueueChange();
+  };
 }
 
 // The Queue choice: a queue view opens that view; any other choice made

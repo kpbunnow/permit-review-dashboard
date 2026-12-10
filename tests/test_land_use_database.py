@@ -243,6 +243,14 @@ class RealPowerShellTests(unittest.TestCase):
         self.assertEqual(rows[1].get("Det_RecordOpenDate"), "")           # NULL -> empty
         self.assertEqual(rows[1].get("Det_Comments"), "")
 
+    def test_the_compiled_and_script_writers_write_the_same_bytes(self):
+        # 6.44: the rows are written by compiled C# where allowed, else by the
+        # PowerShell loop (REPORT_XML_WRITER=script forces it). Same answer.
+        fast = sd._run_powershell_sql(selftest=True)
+        with mock.patch.dict(os.environ, {"REPORT_XML_WRITER": "script"}):
+            slow = sd._run_powershell_sql(selftest=True)
+        self.assertEqual(fast, slow)
+
 
 if __name__ == "__main__":
     unittest.main()
