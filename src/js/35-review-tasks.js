@@ -40,7 +40,8 @@ function reviewTasks(p, track){
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
-        days: taskAge(t.status, t.date || null, p.intake_date) };
+        days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
+          taskAge(t.status, t.date || null, p.intake_date) };
     }).filter(function(t){ return t !== null; });
   }
   var out = [];

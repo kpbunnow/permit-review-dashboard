@@ -482,9 +482,20 @@ var DETAIL_SECTIONS = [
     params: function(p){ return { record: p.record_id }; },
     html: function(p, view){ return inspectionsHtml(p, view); } }
 ];
-function detailSectionsHtml(p){
-  return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){
-    return '<section class="dr-extra" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
-      '<h3 class="dr-sec">' + esc(s.title) + '</h3>' + (s.source ? scopedSectionHtml(s, p) : s.html(p)) + '</section>';
+// skip: section ids a view leaves out or has already drawn (its detailLead).
+function detailSectionsHtml(p, skip){
+  return DETAIL_SECTIONS.filter(function(s){ return s.applies(p) && (skip || []).indexOf(s.id) < 0; }).map(function(s){
+    return detailSectionHtml(s, p, "dr-extra");
   }).join("");
+}
+function detailSectionHtml(s, p, cls){
+  return '<section class="' + cls + '" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
+    '<h3 class="dr-sec">' + esc(s.title) + '</h3>' + (s.source ? scopedSectionHtml(s, p) : s.html(p)) + '</section>';
+}
+// The section a view puts in place of Reviews (REVIEW_TYPES detailLead),
+// when it applies to this record.
+function detailLeadSection(view, p){
+  return view && view.detailLead ? DETAIL_SECTIONS.filter(function(s){
+    return s.id === view.detailLead && s.applies(p);
+  })[0] || null : null;
 }

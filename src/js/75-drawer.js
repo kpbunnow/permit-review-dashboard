@@ -129,7 +129,7 @@ function drawerIdentHtml(p){
 // Pure: reads only p, STATE.today (through reviewTasks) and config.
 function drawerHtml(p, rt){
   var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
-  var accela = accelaLinkFor(p);
+  var accela = accelaLinkFor(p), lead = detailLeadSection(view, p);
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
@@ -147,7 +147,7 @@ function drawerHtml(p, rt){
     ['Record identity', identityConflictText(p)]
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    workContextHtml(p) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
+    (lead ? '' : workContextHtml(p)) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
 
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
@@ -160,17 +160,21 @@ function drawerHtml(p, rt){
       }).join("") + '</dl>' : '') +
     '</div>' +
     '<div class="dr-main">' +
+      // 6.36: a view with a detailLead (Issued permits: Inspections) shows
+      // that section here instead of Reviews and the team block (staff
+      // request: an issued permit has no reviews left to work).
+      (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead") :
       '<section class="dr-reviews" aria-label="Reviews">' +
         '<h3 class="dr-sec">Reviews</h3>' +
         reviewsTableHtml(p, rt) +
-      '</section>' +
+      '</section>') +
       '<section class="dr-side" aria-label="Contacts and email">' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
           '<button class="emailsel" type="button">Generate Template</button></div>' +
       '</section>' +
     '</div>' +
-    detailSectionsHtml(p) +
+    detailSectionsHtml(p, (view.detailSkip || []).concat(lead ? [lead.id] : [])) +
   '</div>';
 }
 

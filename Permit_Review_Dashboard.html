@@ -2564,6 +2564,9 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
+         // 6.36 (staff request): Days is calendar days since the permit was
+         // issued, not business days; an issued permit is not waiting on staff.
+         calendarAge: true,
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -2687,6 +2690,9 @@ var REVIEW_TYPES = [
   { id: "issued", label: "Issued permits (trial)", track: "isd", report: "issued", section: "bcr",
     selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    // 6.36 (staff request): Full details leads with Inspections beside the
+    // contacts, then the issued facts; no Reviews or team block.
+    detailLead: "inspections", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE, CAT_READY],
     categoryNames: (function(){
       var n = {};
@@ -3909,11 +3915,22 @@ var DETAIL_SECTIONS = [
     params: function(p){ return { record: p.record_id }; },
     html: function(p, view){ return inspectionsHtml(p, view); } }
 ];
-function detailSectionsHtml(p){
-  return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){
-    return '<section class="dr-extra" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
-      '<h3 class="dr-sec">' + esc(s.title) + '</h3>' + (s.source ? scopedSectionHtml(s, p) : s.html(p)) + '</section>';
+// skip: section ids a view leaves out or has already drawn (its detailLead).
+function detailSectionsHtml(p, skip){
+  return DETAIL_SECTIONS.filter(function(s){ return s.applies(p) && (skip || []).indexOf(s.id) < 0; }).map(function(s){
+    return detailSectionHtml(s, p, "dr-extra");
   }).join("");
+}
+function detailSectionHtml(s, p, cls){
+  return '<section class="' + cls + '" data-section="' + esc(s.id) + '" aria-label="' + esc(s.title) + '">' +
+    '<h3 class="dr-sec">' + esc(s.title) + '</h3>' + (s.source ? scopedSectionHtml(s, p) : s.html(p)) + '</section>';
+}
+// The section a view puts in place of Reviews (REVIEW_TYPES detailLead),
+// when it applies to this record.
+function detailLeadSection(view, p){
+  return view && view.detailLead ? DETAIL_SECTIONS.filter(function(s){
+    return s.id === view.detailLead && s.applies(p);
+  })[0] || null : null;
 }
 // ============================================================================
 // STAFF NAMES — one name per person, everywhere (6.34)
@@ -4147,6 +4164,7 @@ function combineStaffNames(permits){
       note(t.reviewer); note(t.actionBy);
     });
     (p.hist_context || []).forEach(function(c){ note(c.reviewer); });
+    if (p.isd_item) note(p.isd_item.reviewer);
   });
   STAFF = staffIndex(seen, pairs);
   list.forEach(function(p){
@@ -4166,6 +4184,7 @@ function combineStaffNames(permits){
     if (p.wf_tasks) p.wf_tasks = copy(p.wf_tasks, "assignedTo", "actionBy");
     if (p.lu_tasks) p.lu_tasks = copy(p.lu_tasks, "reviewer", "actionBy");
     if (p.iss_tasks) p.iss_tasks = copy(p.iss_tasks, "reviewer", "actionBy");
+    if (p.isd_item && p.isd_item.reviewer) p.isd_item = Object.assign({}, p.isd_item, {reviewer: staffName(p.isd_item.reviewer)});
     if (p.hist_context) p.hist_context = p.hist_context.map(function(c){ return Object.assign({}, c, {reviewer: staffName(c.reviewer)}); });
   });
   return STAFF;
@@ -4212,7 +4231,8 @@ function reviewTasks(p, track){
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
-        days: taskAge(t.status, t.date || null, p.intake_date) };
+        days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
+          taskAge(t.status, t.date || null, p.intake_date) };
     }).filter(function(t){ return t !== null; });
   }
   var out = [];
@@ -5460,7 +5480,7 @@ var REPORT_SOURCES = {
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
-      schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
@@ -6595,7 +6615,9 @@ function issuedTypeText(row){
 
 // One permit's single item on the record track. The issued date is the
 // item's date, so ages count from it; the status is the record's current
-// status (often "Issued"). No person: nobody is assigned an issued permit.
+// status (often "Issued"). The person is the record's own "Assigned to
+// Staff" in Accela (6.36; AssignedStaff, often the inspector), shown in the
+// Staff column; blank when the source does not report it.
 function issuedItemFromRow(row){
   var raw = clean(row.IssuedDate), balance = issuanceNumber(row.Balance);
   return {
@@ -6603,7 +6625,7 @@ function issuedItemFromRow(row){
     status: clean(row.Status), date: parseDate(raw), rawDate: raw,
     statusDate: parseDate(clean(row.StatusDate)), type: issuedTypeText(row), balance: balance,
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: "", dept: "",
+    reviewer: clean(row.AssignedStaff), dept: "",
     // A balance left on an issued permit is worth seeing on the card.
     comments: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
   };
@@ -10370,7 +10392,7 @@ function drawerIdentHtml(p){
 // Pure: reads only p, STATE.today (through reviewTasks) and config.
 function drawerHtml(p, rt){
   var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
-  var accela = accelaLinkFor(p);
+  var accela = accelaLinkFor(p), lead = detailLeadSection(view, p);
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
@@ -10388,7 +10410,7 @@ function drawerHtml(p, rt){
     ['Record identity', identityConflictText(p)]
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
-    workContextHtml(p) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
+    (lead ? '' : workContextHtml(p)) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
 
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
@@ -10401,17 +10423,21 @@ function drawerHtml(p, rt){
       }).join("") + '</dl>' : '') +
     '</div>' +
     '<div class="dr-main">' +
+      // 6.36: a view with a detailLead (Issued permits: Inspections) shows
+      // that section here instead of Reviews and the team block (staff
+      // request: an issued permit has no reviews left to work).
+      (lead ? detailSectionHtml(lead, p, "dr-extra dr-reviews dr-lead") :
       '<section class="dr-reviews" aria-label="Reviews">' +
         '<h3 class="dr-sec">Reviews</h3>' +
         reviewsTableHtml(p, rt) +
-      '</section>' +
+      '</section>') +
       '<section class="dr-side" aria-label="Contacts and email">' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
           '<button class="emailsel" type="button">Generate Template</button></div>' +
       '</section>' +
     '</div>' +
-    detailSectionsHtml(p) +
+    detailSectionsHtml(p, (view.detailSkip || []).concat(lead ? [lead.id] : [])) +
   '</div>';
 }
 

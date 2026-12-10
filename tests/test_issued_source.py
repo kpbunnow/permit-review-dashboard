@@ -209,3 +209,27 @@ class IssuedPopulationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IssuedAssignedStaffTests(unittest.TestCase):
+    """6.36: the record's Assigned to Staff (BPERMIT_DETAIL.B1_ASGN_STAFF, a
+    user id) shown as a name from G3STAFFS. Only the name columns are read;
+    the staff table also holds phone, email, login and PIN fields."""
+
+    def test_reads_only_the_name(self):
+        sql = rs.ISSUED_SQL
+        self.assertIn("AS AssignedStaff", sql)
+        self.assertIn("PD.B1_ASGN_STAFF", sql)
+        self.assertIn("FROM dbo.G3STAFFS AS S", sql)
+        self.assertIn("S.USER_NAME = A.B1_ASGN_STAFF OR S.GA_USER_ID = A.B1_ASGN_STAFF", sql)
+        for field in ("GA_EMAIL", "GA_EMPLOY_PH", "GA_IVR", "GA_PASSWORD", "GA_ID_NUM", "GA_FAX",
+                      "GA_RATE", "S.*", "SELECT *"):
+            self.assertNotIn(field, sql, field)
+        # One staff row at most per permit, so the grain stays one row per permit.
+        self.assertIn("SELECT TOP 1", sql)
+
+    def test_assignment_is_probed_by_counts(self):
+        probes = dict(rs.DB_PROBES)
+        for name in ("db_issued_assigned", "db_issued_assigned_named"):
+            self.assertTrue(probes[name].startswith("EXEC ('SELECT COUNT_BIG(*) "), name)
+        self.assertIn("AssignedStaff", sd.DATABASE_VIEWS["issued"]["columns"])

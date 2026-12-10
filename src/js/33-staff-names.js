@@ -230,6 +230,7 @@ function combineStaffNames(permits){
       note(t.reviewer); note(t.actionBy);
     });
     (p.hist_context || []).forEach(function(c){ note(c.reviewer); });
+    if (p.isd_item) note(p.isd_item.reviewer);
   });
   STAFF = staffIndex(seen, pairs);
   list.forEach(function(p){
@@ -249,6 +250,7 @@ function combineStaffNames(permits){
     if (p.wf_tasks) p.wf_tasks = copy(p.wf_tasks, "assignedTo", "actionBy");
     if (p.lu_tasks) p.lu_tasks = copy(p.lu_tasks, "reviewer", "actionBy");
     if (p.iss_tasks) p.iss_tasks = copy(p.iss_tasks, "reviewer", "actionBy");
+    if (p.isd_item && p.isd_item.reviewer) p.isd_item = Object.assign({}, p.isd_item, {reviewer: staffName(p.isd_item.reviewer)});
     if (p.hist_context) p.hist_context = p.hist_context.map(function(c){ return Object.assign({}, c, {reviewer: staffName(c.reviewer)}); });
   });
   return STAFF;

@@ -100,6 +100,9 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
+         // 6.36 (staff request): Days is calendar days since the permit was
+         // issued, not business days; an issued permit is not waiting on staff.
+         calendarAge: true,
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -223,6 +226,9 @@ var REVIEW_TYPES = [
   { id: "issued", label: "Issued permits (trial)", track: "isd", report: "issued", section: "bcr",
     selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    // 6.36 (staff request): Full details leads with Inspections beside the
+    // contacts, then the issued facts; no Reviews or team block.
+    detailLead: "inspections", detailSkip: ["noreview"],
     hideCategories: [CAT_IN_LINE, CAT_READY],
     categoryNames: (function(){
       var n = {};

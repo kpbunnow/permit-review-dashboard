@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.35** (6.28 DEV2 tooling, 6.29 PERF1 A/E, 6.30 cleanup; 6.31 corrects held-refresh provenance and selected-person history; 6.32 display, Staff and Metrics fixes; 6.33 Issued permits contacts and inspections (trial, city acceptance pending) and the Staff filter fix; 6.34 one name per person across Staff, filters, My work and Metrics, docs/STAFF_NAMES.md; 6.35 Accela links from the desktop window open in the default browser). City results from 2026-12-09 (DEV1 run, S2
+Current runtime: **v6.36** (6.28 DEV2 tooling, 6.29 PERF1 A/E, 6.30 cleanup; 6.31 corrects held-refresh provenance and selected-person history; 6.32 display, Staff and Metrics fixes; 6.33 Issued permits contacts and inspections (trial, city acceptance pending) and the Staff filter fix; 6.34 one name per person across Staff, filters, My work and Metrics, docs/STAFF_NAMES.md; 6.35 Accela links from the desktop window open in the default browser; 6.36 Issued permits Staff from Assigned to Staff and Full details led by Inspections). City results from 2026-12-09 (DEV1 run, S2
 acceptance, the full-load render failure fixed in 6.19) are in
 [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620). The latest [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md)
 covers #154–#157 and their corrections. The preceding review covers #142–#153:
