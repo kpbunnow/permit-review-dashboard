@@ -185,6 +185,36 @@ A new "Inspections" section in Full details, after Reviews:
    say which inspection passed.
 4. **Several result comments on one inspection:** show the latest, or all?
 
+## Discovery results
+
+### Round 1 (2026-12-10, ERDBPROD, metadata only)
+
+- **`dbo.G6ACTION`** is readable on the live route.
+  - Primary key: `SERV_PROV_CODE + B1_PER_ID1-3 + G6_ACT_NUM`.
+  - `G6_ACT_NUM` (bigint) is also unique per agency.
+  - So one row is one inspection, and the record join cannot repeat a row.
+- **Columns confirmed:**
+  - type: `G6_ACT_TYP` (and `G6_ACT_DES`);
+  - result: `G6_STATUS`, `G6_STATUS_DD` and `INSP_RESULT_TYPE`;
+  - dates: completed `G6_COMPL_DD`, activity/scheduled `G6_ACT_DD`;
+  - category: `G6_DOC_DES`, probably Accela's "Insp Completed / Scheduled / Cancelled";
+  - inspector: `GA_FNAME`, `GA_MNAME`, `GA_LNAME`, `GA_USERID`;
+  - other: `G6_REQUIRED`, `RESCHEDULE_FROM_SEQ`, `REC_STATUS`.
+- **No comment column on `G6ACTION`.** Result comments must come from
+  `BACTIVITY_COMMENT` or `G6COMMNT`, both present; columns not yet read.
+- **Other objects present:** `V_INSPECTION` and `V_INSPECTION_1ST_LAST`
+  (views); `RINSPTYP` (inspection types); `R3INSP_STAT_TYP` (statuses);
+  `RINSP_RESULT_GROUP`.
+- **Contacts:** `B3CONTRA` and `BCHCKBOX` already run live in `HISTORIC_SQL`,
+  so the Issued contacts fix needs no further discovery.
+
+### Round 2 (requested)
+
+1. The columns of `BACTIVITY_COMMENT`, `G6COMMNT` and `V_INSPECTION`.
+2. A counts-only check: status, category and result-type values over the last
+   year on Building and Zoning permits, and inspection counts per permit
+   (sets the budget).
+
 ## Discovery commands (city PC, developer kit, metadata only)
 
 Run these from the extracted developer kit folder. They print table and column
