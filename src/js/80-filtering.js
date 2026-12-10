@@ -101,7 +101,7 @@ function readFilters(){
     '#histGroupList label[data-view="' + f.rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
   f.recordGroups = f.view.groupFilter ? f.groups : [];
   f.taskGroups = f.view.taskGroup ? f.groups : [];
-  // Task-list views (Site Plan, Other reviews): filters on staff or task type
+  // Task-list views (Site Plan): filters on staff or task type
   // must match an explicitly open task: a finished task's assignee is
   // history, not current work.
   f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length ||

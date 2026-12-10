@@ -696,7 +696,8 @@ function buildSearchBlob(p, contacts, designers){
       if (task.comments) parts.push(task.comments);
     });
   });
-  // Live task list (A3, C): assignees and task names find a permit too.
+  // Live task list (A3; Plan, Zoning and Historic tasks since 6.26):
+  // assignees and task names find a permit too.
   (p.wf_tasks || []).forEach(function(t){
     [t.task, t.assignedTo, t.assignedDept].forEach(function(v){ if (v) parts.push(v); });
   });

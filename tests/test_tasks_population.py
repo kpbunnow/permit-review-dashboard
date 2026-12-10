@@ -23,20 +23,35 @@ class TaskPopulationTests(unittest.TestCase):
         self.db.execute('INSERT INTO dbo.GPROCESS VALUES (?,?,?,?,?,?,?)',
                         ('MADISON', 'EXAMPLE', '00', '01', name, active, complete))
 
-    def test_open_and_unknown_completion_survive_but_finished_and_excluded_stages_do_not(self):
+    def test_only_the_four_review_tasks_and_open_or_unknown_completion_survive(self):
+        # 6.26: only the review tasks the views read a current assignee for.
         self.add('Plan Review')
-        self.add('Unknown', complete=None)
-        self.add('Blank', complete='')
-        self.add('Completed Review', complete='Y')
-        self.add('Inactive Review', active='N')
+        self.add('Zoning Review', complete=None)
+        self.add('Landmark Review', complete='')
+        self.add('Local Historic Review')
+        self.add('Plan Review', complete='Y')            # finished
+        self.add('Zoning Review', active='N')           # not active
+        self.add('Fire Review')                         # was Other reviews until 6.25
         self.add('Final Inspection')
         self.add('Close Permit')
+        self.add('Permit Issuance')
         predicate = rs.TASKS_CANDIDATE_FROM_SQL.replace("''", "'")
         found = self.db.execute('SELECT B.SD_PRO_DES, NULLIF(B.SD_CHK_LV2,\'\') ' + predicate).fetchall()
-        self.assertEqual(dict(found), {'Plan Review': 'N', 'Unknown': None, 'Blank': None})
+        self.assertEqual(sorted(found, key=lambda r: r[0]),
+                         [('Landmark Review', None), ('Local Historic Review', 'N'), ('Plan Review', 'N'), ('Zoning Review', None)])
         probe = dict(rs.DB_PROBES)['db_tasks_live']
         self.assertIn(rs.TASKS_CANDIDATE_FROM_SQL, probe)
-        self.assertEqual(self.db.execute('SELECT COUNT(*) ' + predicate).fetchone()[0], 3)
+        self.assertEqual(self.db.execute('SELECT COUNT(*) ' + predicate).fetchone()[0], 4)
+
+    def test_task_names_match_the_page(self):
+        # The query and CONFIG.TASKS.TRACK_TASKS must name the same tasks.
+        import pathlib, re
+        config = (pathlib.Path(__file__).resolve().parent.parent / 'src' / 'js' / '10-config.js').read_text(encoding='utf-8')
+        block = config[config.index('TRACK_TASKS: {'):]
+        block = block[:block.index('}')]
+        page = set(re.findall(r'"([^"]+)"', block))
+        sql = set(re.findall(r"''([^']+)''", rs.TASKS_CANDIDATE_FROM_SQL.split('SD_PRO_DES IN')[1]))
+        self.assertEqual(page, sql)
 
     def test_record_facts_and_parent_joins_are_materialized_before_final_task_projection(self):
         final = rs.TASKS_SQL.split('SELECT r.RecordID AS RecordID,')[1]

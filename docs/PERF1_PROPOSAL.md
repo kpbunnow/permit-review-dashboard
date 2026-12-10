@@ -1,6 +1,7 @@
 # PERF1 proposal: the full Assignments list (December 10, 2026)
 
-A written proposal only. Nothing here is implemented; each option needs the
+**Decided the same day; see [Decision](#decision-december-10-2026) at the end.**
+The proposal below is kept as written. Each option needed the
 maintainer's choice first (roadmap [PERF1](ROADMAP.md#perf1--scalable-assignments-and-lists)).
 The ground rules stand: every approved active task stays available, with no
 age cutoff, no silent truncation and no longer timeout as a substitute.
@@ -74,3 +75,22 @@ D is optional and overlaps with C.
   listed records), with the full task list loading when its views open?
 - D: if used, how old may a shown answer be before it is marked or refused?
 - E: should change tracking cover only the signed-in person's work?
+
+## Decision (December 10, 2026)
+
+- **A (one redraw per refresh, with a "Refreshing…" note) and E (change
+  tracking only for the signed-in person): approved.**
+- **The Other reviews view is removed (6.26).** The maintainer judged its
+  usefulness not worth the load. Assignments now reads only Plan Review,
+  Zoning Review, Landmark Review and Local Historic Review, the tasks whose
+  current assignee the other views show. This satisfies C without a second
+  query, and the "keep every active task" ground rule above no longer
+  applies.
+- **A and E are held until the city re-measures.** With the task list down to
+  two or so tasks per listed permit, the synthetic audit at today's size
+  (1,000 permits) loads in 1.6 s and refreshes in 5.2 s, and change tracking
+  works again (it stops above 20,000 tasks). If Refresh or My work is still
+  slow on the city PC, A and E are implemented as approved, each in its own
+  release. Numbers: [PERFORMANCE.md](PERFORMANCE.md#after-626-main-report-scale-december-10-2026).
+- B (staged drawing) and D (cached answers) are not needed at this size.
+- F (DBA review of the query) is optional now.

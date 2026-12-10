@@ -92,11 +92,10 @@ test('a registered decision cannot bypass unsupported required-source coverage',
 });
 
 
-test('R2 a saved Other reviews view accepts a valid empty task-only snapshot', () => {
-  const D = load({}, 'readSavedFilters=function(){return {rt:"other"};}; reviewType=function(){return "plan";}; presentLoadedData=function(data){STATE.reports=data.reports;}; showStatusError=function(){};');
+test('the task list alone never paints the page, even under a saved Other reviews view (removed in 6.26)', () => {
+  const D = load({}, 'readSavedFilters=function(){return {rt:"other"};}; reviewType=function(){return "plan";}; presentLoadedData=function(){throw new Error("painted");}; showStatusError=function(){};');
   D.REPORT_SOURCES.main.error = new Error('Synthetic main unavailable');
   D.REPORT_SOURCES.tasks.snapshot = [];
-  assert.doesNotThrow(() => D.paintAvailableReports());
-  assert.equal(D.STATE.reports.tasks.ok, true);
-  assert.equal(D.STATE.reports.main.ok, false);
+  assert.equal(D.REPORT_SOURCES.tasks.records, false);
+  assert.throws(() => D.paintAvailableReports(), /Synthetic main unavailable/);
 });

@@ -493,10 +493,13 @@ EXEC (@q) AT ERDBPROD;
 #   - status, status date, due date, the parent task, a shortened comment,
 #     and record facts (address, description, Accela ids) so a permit that is
 #     only in this list can still be shown.
-# Inspection and closing stages are left out: every issued permit keeps an
-# active inspection task, which would multiply the rows without being review
-# work. Everything else that is active is kept, so a review task with an
-# unexpected name still appears ("Other reviews" groups by the name itself).
+# Only the four review tasks the views read a current assignee for (6.26,
+# maintainer decision, December 10): Plan Review, Zoning Review, Landmark
+# Review and Local Historic Review, matching CONFIG.TASKS.TRACK_TASKS in the
+# page. Until 6.25 every active task except inspection and closing stages was
+# read for the Other reviews view: 244,165 tasks, 63 MB and 78 s on the
+# server, for a view whose usefulness did not justify that load. The view is
+# removed; a permit appears only through the reports that list it.
 # Read-only: its own #tk/#tkeys/#trecords/#tparents staging tables are
 # dropped. Record facts are fetched once per distinct permit, parents per process. Column names are CONFIG.TASKS.COLUMNS in the page.
 # One shared record/task predicate for the actual query and count-only probe.
@@ -512,8 +515,7 @@ WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
   AND (A.B1_APPL_CLASS = ''COMPLETE'' OR NULLIF(A.B1_APPL_CLASS,'''') IS NULL)
   AND B.SD_CHK_LV1 = ''Y''
   AND (B.SD_CHK_LV2 <> ''Y'' OR B.SD_CHK_LV2 IS NULL)
-  AND B.SD_PRO_DES NOT LIKE ''%Inspect%''
-  AND B.SD_PRO_DES NOT LIKE ''%Clos%''"""
+  AND B.SD_PRO_DES IN (''Plan Review'',''Zoning Review'',''Landmark Review'',''Local Historic Review'')"""
 
 TASKS_SQL = r"""
 DECLARE @q nvarchar(max) = N'

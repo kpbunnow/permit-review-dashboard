@@ -146,7 +146,7 @@
       ],
       "role": "enrichment",
       "schema": 2,
-      "scope": "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required"
+      "scope": "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required"
     }
   },
   "parameter_types": [

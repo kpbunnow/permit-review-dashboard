@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.24** (6.21–6.23 staff-chosen display changes, 6.22/6.24 full-size speed fixes). City results from 2026-12-09 (DEV1 run, S2
+Current runtime: **v6.26** (6.21–6.23 staff-chosen display changes, 6.22/6.24 full-size speed fixes, 6.25 phone labels in Full details, 6.26 Other reviews removed and Assignments limited to the four review tasks). City results from 2026-12-09 (DEV1 run, S2
 acceptance, the full-load render failure fixed in 6.19) are in
 [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620). Latest review covers PRs #130–#139 plus
 maintenance updates #66/#67: [findings and evidence](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md).
@@ -40,7 +40,8 @@ were unstarted.
 ## Where the project stands
 
 - Staff accepted v5.93 SA01–SA16 on 2026-12-08; Issuance, Other reviews and
-  Review history were promoted in v5.94. Preserve that
+  Review history were promoted in v5.94 (Other reviews was removed in 6.26 by
+  maintainer decision). Preserve that
   [acceptance record](RELEASE_ACCEPTANCE.md#v593-staff-acceptance-a6-sa01sa16-accepted).
 - The accepted F1–F8 structural baseline remains closed for its scope
   ([readiness record](FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08)).
@@ -95,7 +96,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
 | S2 | Site Plan Review read live (ERDBPROD) | **Accepted 2026-12-09 (v6.18)** | Live vs daily copy on the city PC: 479 = 479 rows, 0 column mismatches, 0 task-order changes; only spacing blanks, contact capitals and added contacts differ, all by design. Maintainer confirmed the view shows the information correctly. Falls back to the daily copy, then the report. [Evidence](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620) | — |
 | DEV1 | No-Git SQL development loop | **P0 / city run passed offline, prepare and live check (2026-12-09); preview view checks pending** | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
-| PERF1 | Scalable Assignments and list rendering | **P0 next engineering / measured; [written proposal](PERF1_PROPOSAL.md) awaiting maintainer choices** | Preserve all approved active tasks (244,165 on 2026-12-09: 62.7 MB, 78 s server, 4.4 s parse). 6.19 removed the string-length failure when the full list draws; 6.22 and 6.24 cut the view switch at full size from 35 s to 5.7 s (synthetic, `tools/scale_audit.cjs`). Refresh redraws once per report (38 s synthetic) and change tracking is off above 20,000 tasks; options A–F in the proposal. Measure query/serialization/parse/render costs, separate bounded current-assignment enrichment from explicit full cleanup access, and add honest paging/count/search/print coverage. [Objectives](#perf1--scalable-assignments-and-lists) | DBA plan/index/role evidence; no age cutoff or silent truncation |
+| PERF1 | Scalable Assignments and list rendering | **Decided 2026-12-10; 6.26 shipped the main change** | Maintainer removed the Other reviews view rather than keep the full 244,165-task list (62.7 MB, 78 s server). 6.26 reads only Plan, Zoning, Landmark and Local Historic Review tasks; synthetic first load at today's size 1.6 s (was 11.7 s). Approved but held until the city re-measures: A (one redraw per refresh) and E (change tracking only for the signed-in person). C is satisfied by the narrower query. [Proposal and decision](PERF1_PROPOSAL.md) | City count and timing of the narrowed Assignments query |
 | DEV2 | SQL authoring and actionable diagnostics | P1 / planned | Author normal SQL constants and generate remote quoting safely; preflight the actual projection, retain typed binding and return safe numeric error/line diagnostics. [Objectives](#dev2--sql-authoring-and-diagnostics) | DEV1; existing fixed-query boundary and privacy tests |
 | Q1 | Source/query contracts and registration | Implemented 6.00; reviewed/corrected 6.02–6.03 | Checked `SOURCE_CONTRACT`, registry and generated manifest; complete parameterized budgets enforced. Existing manifest/client checks pass. New sources add their own drift tests. [Criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Source author; evidence: `test_source_contracts.py`, `source-manifest.test.js` |
 | Q2 | Typed, bound parameter execution | Implemented 6.00; reviewed/corrected 6.02 | HTTP validation, UTF-16 sizes, explicit SqlParameter types, authenticated scoped cursors and private error categories tested. S1 linked execution passed under the maintainer account; other intended roles and future-source execution remain separate acceptance. [Criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; `test_query_parameters.py`, `test_q_review_regressions.py`; Windows disconnected binding CI |
@@ -113,16 +114,16 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
-1. **Finish DEV1's preview checks on the latest main (6.24).** The offline,
+1. **Finish DEV1's preview checks on the latest main (6.26).** The offline,
    prepare and live-check steps passed on 2026-12-09. Remaining: the full load
    draws with no render error (6.19), the Issued view's saved startup, counts,
    details and metrics (6.17), Full details opening the window (6.20), and the
-   6.21–6.24 screen checks listed in [Next session](NEXT_SESSION.md).
+   6.21–6.26 screen checks listed in [Next session](NEXT_SESSION.md).
 2. **Complete the remaining S1 trial gates.** Second-account access and DBA
    date confirmation when available. S2 is accepted.
-3. **Choose PERF1 options from the [proposal](PERF1_PROPOSAL.md).** Retain the approved whole task
-   population. Profile the fixed query and data path, then implement isolated
-   enrichment/full-list loading and honest coverage with synthetic regressions.
+3. **Re-measure PERF1 on the city PC after 6.26.** Count the narrowed
+   Assignments rows and time it; implement approved options A and E only if
+   Refresh or My work are still slow at that size ([decision](PERF1_PROPOSAL.md#decision-december-10-2026)).
 4. **Harden authoring through DEV2, then add the next mapped source.** Adopt
    safe generated remote wrappers and useful sanitized diagnostics. Inspection,
    inspection-history and expiration views remain separate future requests;
@@ -151,6 +152,11 @@ staff installation. The software exists; city GitHub/SQL/preview acceptance is
 still pending and cannot be inferred from mocked tests.
 
 ## PERF1 — scalable Assignments and lists
+
+**Decision (2026-12-10):** the maintainer removed the Other reviews view
+instead of keeping the whole active task list; 6.26 reads only the four
+review tasks the views show an assignee for. The objective below is kept as
+the record of what was weighed; the keep-all requirement no longer applies.
 
 **Objective:** make current staff work quick to inspect while retaining access
 to every approved active workflow, including older cleanup work.

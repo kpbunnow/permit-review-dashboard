@@ -73,14 +73,15 @@ var REPORT_SOURCES = {
       depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
-  // It tells the fixed-review views who has each task, and it is the Other
-  // reviews view's own report (it adds the permits that view lists), so it
-  // contributes records and is shown even when every other source failed.
+  // It tells the fixed-review views who has each task. Until 6.25 it was also
+  // the Other reviews view's own report and added the permits that view
+  // listed; that view was removed in 6.26 (its 244,000-task load cost more
+  // than it gave), so it only enriches permits other reports list.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
-    matches: tasksRootMatches, section: "bcr",
-    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views, and the Other reviews list",
+    matches: tasksRootMatches, section: "bcr", records: false,
+    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required", complete: true,
+      scope: "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required", complete: true,
       schema: 2, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
       depends: [], enriches: ["main", "historic", "issuance"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" }
@@ -298,14 +299,12 @@ function updateReportMetadata(){
 }
 function paintAvailableReports(source, filename){
   // Roadmap R2 (5.78): any source that contributes records is shown on its
-  // own. The task list creates the Other reviews permits (5.73), so with
-  // every other report failed its view still works; each failed view keeps
-  // its own banner with Retry and file recovery (renderReportStatus). A
-  // source marked `records: false` would only enrich others.
-  // On the FIRST paint, loaded sources that produced no permit at all (say a
-  // task list with only Plan and Zoning tasks while the main report failed)
-  // are not data to show, unless the open view's own report is among them
-  // (an empty Other reviews queue is a real answer): the failure, with file
+  // own; each failed view keeps its own banner with Retry and file recovery
+  // (renderReportStatus). A source marked `records: false` (the task list
+  // since 6.26) only enriches others, so it alone never paints the page.
+  // On the FIRST paint, loaded sources that produced no permit at all are
+  // not data to show, unless the open view's own report is among them
+  // (an empty queue there is a real answer): the failure, with file
   // recovery, is shown instead.
   var ids = Object.keys(REPORT_SOURCES);
   var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });

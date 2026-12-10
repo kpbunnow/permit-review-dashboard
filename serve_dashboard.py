@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.25"
+VERSION = "6.26"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -388,7 +388,7 @@ DATABASE_VIEWS = {
               "acceptance": "SA04 current assignment (accepted 2026-12-08)",
               "required": ("RecordID", "ProcessId", "StepId", "Task"),
               "grain": "one row per active workflow task",
-              "scope": "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required"},
+              "scope": "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required"},
     "issuance": {"report": "issuance", "freshness": "live", "need_rows": False, "schema": 3,
                  "role": "records", "load": "with section", "probe": "db_issuance_live",
                  "acceptance": "SA09 issuance (accepted); no-review population SA17 (trial)",

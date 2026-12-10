@@ -134,9 +134,6 @@ var CONFIG = {
   },
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",
-    // Active tasks the Other reviews view leaves out besides TRACK_TASKS:
-    // Permit Issuance has its own view.
-    NOT_OTHER: ["Permit Issuance"],
     TRACK_TASKS: {
       plan: ["Plan Review"],
       zon:  ["Zoning Review"],

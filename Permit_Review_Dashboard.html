@@ -1862,9 +1862,6 @@ var CONFIG = {
   },
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",
-    // Active tasks the Other reviews view leaves out besides TRACK_TASKS:
-    // Permit Issuance has its own view.
-    NOT_OTHER: ["Permit Issuance"],
     TRACK_TASKS: {
       plan: ["Plan Review"],
       zon:  ["Zoning Review"],
@@ -2530,16 +2527,6 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
-         ageDefault: { warn: null, alert: null } },
-  // Every other active review task on Building / Zoning permits, from the
-  // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review
-  // not covered above, grouped by task type and assigned department. No time
-  // limits agreed, so ages are never flagged.
-  oth: { name: "Other review", otherName: "", others: [], present: "has_oth",
-         reviewerLabel: "Assigned to", emptyStatus: "Not started",
-         taskList: function(p){ return p.oth_tasks || []; },
-         categorize: function(t){ return otherReviewCategory(t); },
-         taskOpen: function(t){ return othTaskOpen(t); },
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -2588,8 +2575,7 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 //   loadOnOpen  the view's report is fetched only while the view is open
 //              (not with every refresh of its section); 6.10 Issued permits
 //   taskTypeFilter  shows the task-type choice (a task-list track: Site
-//              Plan, Other reviews); staff and type filters then match the
-//              same open task
+//              Plan); staff and type filters then match the same open task
 //   categoryNames  per-view card names for shared categories (Issuance
 //              calls Needs Review "Needs verification")
 //   selector   the RECORD_SELECTORS entry choosing the records it can list
@@ -2681,12 +2667,6 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
       return b;
     })() },
-  // Task names and owners checked by staff (roadmap C2/C3); promoted from
-  // trial in 5.94. Never rename the id "other": saved filters store it.
-  { id: "other", label: "Other reviews", track: "oth", report: "tasks", section: "bcr",
-    requires: ["hasoth"], excludes: [], taskTypeFilter: true,
-    approvedLabel: "Review done", hideCategories: [CAT_READY, CAT_REV_DONE],
-    groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true,
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
@@ -5078,8 +5058,8 @@ function renderLandUseAdvanceAlert(){
     (current ? "Review the current workflow before advancing." : "Data may be out of date; refresh or verify the current workflow before advancing.");
 }
 
-// The task-type choices of a task-list view (taskTypeFilter: Site Plan,
-// Other reviews), from its own track, with how many records have one open.
+// The task-type choices of a task-list view (taskTypeFilter: Site Plan),
+// from its own track, with how many records have one open.
 function buildLandTaskOptions(rt){
   var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
   var view = reviewTypeDef(rt || reviewType());
@@ -5188,14 +5168,15 @@ var REPORT_SOURCES = {
       depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
-  // It tells the fixed-review views who has each task, and it is the Other
-  // reviews view's own report (it adds the permits that view lists), so it
-  // contributes records and is shown even when every other source failed.
+  // It tells the fixed-review views who has each task. Until 6.25 it was also
+  // the Other reviews view's own report and added the permits that view
+  // listed; that view was removed in 6.26 (its 244,000-task load cost more
+  // than it gave), so it only enriches permits other reports list.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
-    matches: tasksRootMatches, section: "bcr",
-    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views, and the Other reviews list",
+    matches: tasksRootMatches, section: "bcr", records: false,
+    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
-      scope: "active workflow tasks not explicitly complete; missing completion remains unverified; cannot show that a review was never required", complete: true,
+      scope: "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required", complete: true,
       schema: 2, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
       depends: [], enriches: ["main", "historic", "issuance"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" }
@@ -5413,14 +5394,12 @@ function updateReportMetadata(){
 }
 function paintAvailableReports(source, filename){
   // Roadmap R2 (5.78): any source that contributes records is shown on its
-  // own. The task list creates the Other reviews permits (5.73), so with
-  // every other report failed its view still works; each failed view keeps
-  // its own banner with Retry and file recovery (renderReportStatus). A
-  // source marked `records: false` would only enrich others.
-  // On the FIRST paint, loaded sources that produced no permit at all (say a
-  // task list with only Plan and Zoning tasks while the main report failed)
-  // are not data to show, unless the open view's own report is among them
-  // (an empty Other reviews queue is a real answer): the failure, with file
+  // own; each failed view keeps its own banner with Retry and file recovery
+  // (renderReportStatus). A source marked `records: false` (the task list
+  // since 6.26) only enriches others, so it alone never paints the page.
+  // On the FIRST paint, loaded sources that produced no permit at all are
+  // not data to show, unless the open view's own report is among them
+  // (an empty queue there is a real answer): the failure, with file
   // recovery, is shown instead.
   var ids = Object.keys(REPORT_SOURCES);
   var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });
@@ -5894,83 +5873,27 @@ function workflowTaskFromRow(row){
   };
 }
 
-// Attach the rows to the permits the other reports made. A permit only in
-// this list is added only when it has an open task for the Other reviews view
-// (5.73; say Fire or Plumbing): one whose only tasks belong to other views
-// would be a permit with nothing to show. Join duplicates of one instance
-// collapse; returns the counts the source badge reports.
+// Attach the rows to the permits the other reports made. The list holds only
+// the four review tasks the views read a current assignee for (6.26); a
+// permit no report lists is not added (until 6.25 the Other reviews view
+// listed such permits). Join duplicates of one instance collapse; returns the
+// counts the source badge reports.
 function mergeTaskRows(permits, rows){
-  var skipped = 0, touched = [], extra = new Map();
+  var skipped = 0;
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
-    var alias = recordNumberKey(rid);
-    var p = permits.get(rid) || extra.get(alias);
-    if (!p) { p = makePermit(rid); extra.set(alias, p); }
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
+    var p = permits.get(rid);
+    if (!p) return;
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
-    if (!p.wf_tasks) { p.wf_tasks = []; touched.push(p); }
+    if (!p.wf_tasks) p.wf_tasks = [];
     var t = workflowTaskFromRow(row);
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "tasks");
     if (p.wf_tasks.some(function(x){ return x.id === t.id; })) return;
     p.wf_tasks.push(t);
   });
-  touched.forEach(function(p){ p.oth_tasks = otherReviewTasks(p); p.has_oth = p.oth_tasks.length > 0; });
-  extra.forEach(function(p){ if (p.has_oth) permits.set(p.record_id, p); });
   return { rows: rows.length, skipped: skipped };
-}
-
-// The task names other views already show (CONFIG.TASKS.TRACK_TASKS) and
-// CONFIG.TASKS.NOT_OTHER: what Other reviews leaves out.
-function otherReviewExcluded(name){
-  var key = taskNameKey(name), names = (CONFIG.TASKS.NOT_OTHER || []).slice();
-  Object.keys(CONFIG.TASKS.TRACK_TASKS).forEach(function(id){ names = names.concat(CONFIG.TASKS.TRACK_TASKS[id]); });
-  return names.some(function(n){ return taskNameKey(n) === key; });
-}
-
-// A permit's tasks for the Other reviews view, in the shape task-list tracks
-// use (as Site Plan's). Explicitly active and not explicitly finished. One
-// lifecycle rule for the list, its cards and filters, My work and workload
-// (roadmap R3, 5.78; othTaskOpen): a task with Complete=N is open, even when
-// its status says Approved (it still has to be advanced in Accela); one whose
-// completion is not reported is listed as "Completion not reported" so it is
-// verified, never silently counted as finished or as ordinary open work.
-function otherReviewTasks(p){
-  return (p.wf_tasks || []).filter(function(t){
-    return t.active === true && t.complete !== true && !otherReviewExcluded(t.task);
-  }).map(function(t){
-    var label = t.parent && taskNameKey(t.parent) !== taskNameKey(t.task) ? t.parent + " \u203a " + t.task : t.task;
-    return { id: "wf:" + t.id, key: "wf:" + t.id, task: t.task, parent: t.parent, label: label,
-      status: t.status, date: t.date, rawDate: t.statusRaw,
-      active: true, activityKnown: true, complete: t.complete === false ? false : null,
-      completionKnown: t.complete === false,
-      reviewer: t.assignedTo, dept: t.assignedDept, actionBy: t.actionBy, actionDept: t.actionDept,
-      assignedDate: t.assignedDate, comments: t.comments };
-  });
-}
-
-// Shared status words decide the card; no status yet is "In line" unless
-// someone already has it. A status nobody mapped stays "Other", never guessed.
-// Two lifecycle cases come first (roadmap R3): completion not reported needs
-// verification; an approval on a task that is explicitly unfinished still
-// needs its next step in Accela, so it is ours, not done.
-var SUB_OTH_VERIFY = "Completion not reported", SUB_OTH_ADVANCE = "Approved, not yet advanced";
-function otherReviewCategory(t){
-  if (t.completionKnown !== true) return [CAT_NEEDS_REV, SUB_OTH_VERIFY];
-  var status = collapse(t.status);
-  if (!status) return t.reviewer ? [CAT_NEEDS_REV, SUB_UNDER] : [CAT_IN_LINE, null];
-  var c = categorizeStatus(t.status);
-  if (c[0] === CAT_REV_DONE) return [CAT_NEEDS_REV, SUB_OTH_ADVANCE];
-  return c;
-}
-
-// Is an Other reviews task current work? Everything the view lists is:
-// active and not explicitly complete (otherReviewTasks). Filters, My work
-// and workload use this, not the Site Plan rule, which needs Complete=N.
-function othTaskOpen(t){
-  return t.active === true && t.complete !== true;
 }
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
@@ -9420,7 +9343,8 @@ function buildSearchBlob(p, contacts, designers){
       if (task.comments) parts.push(task.comments);
     });
   });
-  // Live task list (A3, C): assignees and task names find a permit too.
+  // Live task list (A3; Plan, Zoning and Historic tasks since 6.26):
+  // assignees and task names find a permit too.
   (p.wf_tasks || []).forEach(function(t){
     [t.task, t.assignedTo, t.assignedDept].forEach(function(v){ if (v) parts.push(v); });
   });
@@ -10169,7 +10093,7 @@ function readFilters(){
     '#histGroupList label[data-view="' + f.rt + '"] .f-hgrp:checked')).map(function(e){ return e.value; }) : [];
   f.recordGroups = f.view.groupFilter ? f.groups : [];
   f.taskGroups = f.view.taskGroup ? f.groups : [];
-  // Task-list views (Site Plan, Other reviews): filters on staff or task type
+  // Task-list views (Site Plan): filters on staff or task type
   // must match an explicitly open task: a finished task's assignee is
   // history, not current work.
   f.openTasksOnly = !!f.view.taskTypeFilter && !!(f.landTaskType || f.revs.length ||

@@ -69,83 +69,27 @@ function workflowTaskFromRow(row){
   };
 }
 
-// Attach the rows to the permits the other reports made. A permit only in
-// this list is added only when it has an open task for the Other reviews view
-// (5.73; say Fire or Plumbing): one whose only tasks belong to other views
-// would be a permit with nothing to show. Join duplicates of one instance
-// collapse; returns the counts the source badge reports.
+// Attach the rows to the permits the other reports made. The list holds only
+// the four review tasks the views read a current assignee for (6.26); a
+// permit no report lists is not added (until 6.25 the Other reviews view
+// listed such permits). Join duplicates of one instance collapse; returns the
+// counts the source badge reports.
 function mergeTaskRows(permits, rows){
-  var skipped = 0, touched = [], extra = new Map();
+  var skipped = 0;
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
-    var alias = recordNumberKey(rid);
-    var p = permits.get(rid) || extra.get(alias);
-    if (!p) { p = makePermit(rid); extra.set(alias, p); }
-    takeFirst(p, "address", clean(row.Address));
-    takeFirst(p, "description", clean(row.Description));
+    var p = permits.get(rid);
+    if (!p) return;
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
-    if (!p.wf_tasks) { p.wf_tasks = []; touched.push(p); }
+    if (!p.wf_tasks) p.wf_tasks = [];
     var t = workflowTaskFromRow(row);
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "tasks");
     if (p.wf_tasks.some(function(x){ return x.id === t.id; })) return;
     p.wf_tasks.push(t);
   });
-  touched.forEach(function(p){ p.oth_tasks = otherReviewTasks(p); p.has_oth = p.oth_tasks.length > 0; });
-  extra.forEach(function(p){ if (p.has_oth) permits.set(p.record_id, p); });
   return { rows: rows.length, skipped: skipped };
-}
-
-// The task names other views already show (CONFIG.TASKS.TRACK_TASKS) and
-// CONFIG.TASKS.NOT_OTHER: what Other reviews leaves out.
-function otherReviewExcluded(name){
-  var key = taskNameKey(name), names = (CONFIG.TASKS.NOT_OTHER || []).slice();
-  Object.keys(CONFIG.TASKS.TRACK_TASKS).forEach(function(id){ names = names.concat(CONFIG.TASKS.TRACK_TASKS[id]); });
-  return names.some(function(n){ return taskNameKey(n) === key; });
-}
-
-// A permit's tasks for the Other reviews view, in the shape task-list tracks
-// use (as Site Plan's). Explicitly active and not explicitly finished. One
-// lifecycle rule for the list, its cards and filters, My work and workload
-// (roadmap R3, 5.78; othTaskOpen): a task with Complete=N is open, even when
-// its status says Approved (it still has to be advanced in Accela); one whose
-// completion is not reported is listed as "Completion not reported" so it is
-// verified, never silently counted as finished or as ordinary open work.
-function otherReviewTasks(p){
-  return (p.wf_tasks || []).filter(function(t){
-    return t.active === true && t.complete !== true && !otherReviewExcluded(t.task);
-  }).map(function(t){
-    var label = t.parent && taskNameKey(t.parent) !== taskNameKey(t.task) ? t.parent + " \u203a " + t.task : t.task;
-    return { id: "wf:" + t.id, key: "wf:" + t.id, task: t.task, parent: t.parent, label: label,
-      status: t.status, date: t.date, rawDate: t.statusRaw,
-      active: true, activityKnown: true, complete: t.complete === false ? false : null,
-      completionKnown: t.complete === false,
-      reviewer: t.assignedTo, dept: t.assignedDept, actionBy: t.actionBy, actionDept: t.actionDept,
-      assignedDate: t.assignedDate, comments: t.comments };
-  });
-}
-
-// Shared status words decide the card; no status yet is "In line" unless
-// someone already has it. A status nobody mapped stays "Other", never guessed.
-// Two lifecycle cases come first (roadmap R3): completion not reported needs
-// verification; an approval on a task that is explicitly unfinished still
-// needs its next step in Accela, so it is ours, not done.
-var SUB_OTH_VERIFY = "Completion not reported", SUB_OTH_ADVANCE = "Approved, not yet advanced";
-function otherReviewCategory(t){
-  if (t.completionKnown !== true) return [CAT_NEEDS_REV, SUB_OTH_VERIFY];
-  var status = collapse(t.status);
-  if (!status) return t.reviewer ? [CAT_NEEDS_REV, SUB_UNDER] : [CAT_IN_LINE, null];
-  var c = categorizeStatus(t.status);
-  if (c[0] === CAT_REV_DONE) return [CAT_NEEDS_REV, SUB_OTH_ADVANCE];
-  return c;
-}
-
-// Is an Other reviews task current work? Everything the view lists is:
-// active and not explicitly complete (otherReviewTasks). Filters, My work
-// and workload use this, not the Site Plan rule, which needs Complete=N.
-function othTaskOpen(t){
-  return t.active === true && t.complete !== true;
 }
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }

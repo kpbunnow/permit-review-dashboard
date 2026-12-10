@@ -2,38 +2,58 @@
 // December 2026). Every request is answered by a local test server with
 // synthetic data: no city system is contacted and nothing real is used.
 //
-// It loads an Assignments-shaped task list at the city's full size (about
-// 100,000 records and 244,000 open tasks by default, which leaves about
-// 44,000 records listed after the page's own filtering) and times the
-// operations that touch every record: the first load, a view switch, a search
-// and clearing it, Metrics, My work & team, print layout and Refresh data.
-// It prints durations, counts and sizes only. Slow is reported, never a
-// failure; a page error or crash fails the run.
+// It loads a main report and the Assignments task list it is joined with at
+// a size well above today's queues (5,000 permits by default, about five
+// times the roughly 1,000 staff see, each with an open Plan Review and Zoning
+// Review task) and times the operations that touch every record: the first
+// load, a view switch, a search and clearing it, Metrics, My work & team,
+// print layout and Refresh data. It prints durations, counts and sizes only.
+// Slow is reported, never a failure; a page error or crash fails the run.
+//
+// Until 6.25 it loaded the whole 244,000-task list (every active task, for the
+// Other reviews view); 6.26 removed that view and reads only the four review
+// tasks, so the size that matters is the main report's.
 //
 //   NODE_PATH=tools/browser/node_modules node tools/scale_audit.cjs
 //
-// SCALE_RECORDS / SCALE_TASKS change the size (SCALE_RECORDS=20000
-// SCALE_TASKS=50000 for a quick run); SCALE_PDF=1 also renders the print
-// output to a PDF (slow at full size: tens of megabytes).
+// SCALE_RECORDS changes the size (SCALE_RECORDS=1000 for today's queues,
+// 20000 for a stress run); SCALE_PDF=1 also renders the print output to a PDF.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), os = require('node:os');
 const {chromium} = require('playwright');
 const root = path.join(__dirname, '..');
 const fixture = name => fs.readFileSync(path.join(root, 'tests', 'fixtures', name), 'utf8');
 
-const TASK_NAMES = ['Plan Review', 'Zoning Review', 'Inspections', 'Permit Issuance',
-  'Fire Review', 'Engineering Review', 'Traffic Review', 'Water Review'];
+const PLAN = ['', 'Assigned for Review', 'Additional Info Required', 'Approved', 'Under Review'];
+const ZON = ['', 'Assigned for Review', 'Approved', 'Not Required', 'Additional Info Required'];
+const id = r => 'BLD-2025-' + String(r).padStart(6, '0');
 
-// The Assignments answer, written in pieces (it is tens of megabytes).
-function tasksXml(records, tasks){
+// The main report: one row per permit, statuses spread over the cards.
+function mainXml(records){
+  const parts = ['<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'];
+  for (let r = 0; r < records; r++) {
+    const day = String(1 + r % 28).padStart(2, '0'), plan = PLAN[r % PLAN.length], zon = ZON[(r >> 1) % ZON.length];
+    parts.push('<Details RECORD_ID="' + id(r) + '" ADDR_LINE="' + (100 + r) + ' Example St" DESCRIPTION="Synthetic permit ' + r +
+      '" Intake_STATUS_DATE="2026-10-' + day + 'T00:00:00" BALANCE_DUE="' + (r % 7 ? 0 : 125.5) + '" ACTIVE_WORKFLOW="Plan Review"' +
+      ' PlanReview_STATUS="' + (plan || 'NULL') + '"' + (plan ? ' PlanReview_ACTION_BY_NAME_FML="Example Reviewer ' + (r % 40) + '" PlanReview_STATUS_DATE="2026-11-' + day + 'T00:00:00"' : '') +
+      ' ZoningReview_STATUS="' + (zon || 'NULL') + '"' + (zon ? ' ZoningReview_ACTION_BY_NAME_FML="Example Zoner ' + (r % 12) + '" ZoningReview_STATUS_DATE="2026-11-' + day + 'T00:00:00"' : '') +
+      ' Prof_Business_Name="Example Builder ' + (r % 300) + '" Prof_Phone1="60855501' + String(r % 100).padStart(2, '0') + '" Prof_Email="builder' + (r % 300) + '@example.com" />');
+  }
+  parts.push('</Details_Collection></Tablix1></Report>');
+  return parts.join('');
+}
+
+// The Assignments answer: an open Plan Review and Zoning Review per permit,
+// the only task names it carries since 6.26.
+function tasksXml(records){
   const parts = ['<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>'];
-  for (let i = 0; i < tasks; i++) {
-    const r = i % records, step = (i / records) | 0;
-    parts.push('<Details RecordID="BLD-2025-' + String(r).padStart(6, '0') + '" ProcessId="' + (1000 + r) +
-      '" StepId="' + step + '" Task="' + TASK_NAMES[step % TASK_NAMES.length] +
-      '" Active="Y" Complete="N" AssignedTo="Example Reviewer ' + (i % 40) +
-      '" AssignedDate="2025-03-04T00:00:00" AssignedDept="Example Section ' + (i % 12) +
-      '" ActionBy="Example Reviewer ' + ((i + 3) % 40) + '" />');
+  for (let r = 0; r < records; r++) {
+    ['Plan Review', 'Zoning Review'].forEach((task, step) => {
+      parts.push('<Details RecordID="' + id(r) + '" ProcessId="' + (1000 + r) + '" StepId="' + step + '" Task="' + task +
+        '" Active="Y" Complete="N" AssignedTo="Example Reviewer ' + ((r + step) % 40) +
+        '" AssignedDate="2025-03-04T00:00:00" AssignedDept="Example Section ' + (r % 12) +
+        '" ActionBy="Example Reviewer ' + ((r + 3) % 40) + '" />');
+    });
   }
   parts.push('</Details_Collection></Tasks></Report>');
   return parts.join('');
@@ -50,17 +70,17 @@ function pageHtml(){
 }
 
 async function main(){
-  const records = +(process.env.SCALE_RECORDS || 100000), tasks = +(process.env.SCALE_TASKS || 244000);
+  const records = +(process.env.SCALE_RECORDS || 5000);
   console.log(JSON.stringify({machine: {cpus: os.cpus().length, model: (os.cpus()[0] || {}).model,
     memoryGb: Math.round(os.totalmem() / 1e9), platform: os.platform(), node: process.version}}));
   const bodies = {
     '/': [pageHtml(), 'text/html'],
     '/version': ['scale-audit', 'text/plain'],
     '/ping': ['ok', 'text/plain'],
-    '/ssrs.xml': [fixture('sample_report.xml'), 'application/xml'],
+    '/ssrs.xml': [mainXml(records), 'application/xml'],
     '/historic.xml': [fixture('historic_report.xml'), 'application/xml'],
     '/db/issued.xml': [fixture('issued_report.xml'), 'application/xml'],
-    '/db/tasks.xml': [tasksXml(records, tasks), 'application/xml'],
+    '/db/tasks.xml': [tasksXml(records), 'application/xml'],
   };
   const payloadMb = Math.round(Buffer.byteLength(bodies['/db/tasks.xml'][0]) / 1e5) / 10;
   const server = http.createServer((q, r) => {
@@ -97,9 +117,9 @@ async function main(){
       parse: Object.fromEntries(Object.entries(window.__scale.PERF.sources).map(([k, v]) => [k, {parseMs: Math.round(v.parseMs || 0), rows: v.rows}])),
       renderMs: Math.round(window.__scale.PERF.renderMs || 0),
     }));
-    console.log(JSON.stringify({records, tasks, payloadMb, after}));
+    console.log(JSON.stringify({records, tasks: records * 2, payloadMb, after}));
 
-    await lap('view_other', async () => { await p.locator('input[name=rt][value=other]').locator('..').click(); });
+    await lap('view_zoning', async () => { await p.locator('input[name=rt][value=zon]').locator('..').click(); });
     await lap('search', () => search('Example Reviewer 7'));
     await lap('search_clear', () => search(''));
     await lap('view_building', async () => { await p.locator('input[name=rt][value=plan]').locator('..').click(); });
@@ -130,4 +150,4 @@ async function main(){
   } finally { await browser.close(); server.close(); }
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {tasksXml};
+module.exports = {mainXml, tasksXml};
