@@ -11,6 +11,18 @@
 // no opener - and lets a closed tab be reopened cleanly.
 var _accelaWin = null;
 
+// 6.35: true in the desktop app's window (launch_app.py opens it with
+// ?window=app). That window uses its own private browser profile. From it,
+// Issued and Issuance record links showed a blank page, while the same
+// links pasted into the user's everyday Edge opened the record (staff
+// report, December 2026). There the link goes to the local server, which
+// opens it in the default browser where staff are signed in. Accela then
+// gets a new tab per record instead of the one reused tab below.
+function inAppWindow(){
+  return /[?&]window=app(&|$)/.test(window.location.search || "") &&
+    /^https?:$/.test(window.location.protocol || "");
+}
+
 function openAccela(url){
   if (!url) return;
   // Only ever navigate this window to the configured Accela host.
@@ -19,6 +31,21 @@ function openAccela(url){
     console.warn("Refusing to open a non-Accela URL:", url);
     return;
   }
+  if (inAppWindow() && typeof fetch === "function") {
+    fetch("/open-accela", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-Permit-Dashboard": "open"},
+      body: JSON.stringify({url: url})
+    }).then(function(r){
+      if (!r.ok) openAccelaWindow(url);   // an older server, or a refused link
+    }, function(){ openAccelaWindow(url); });
+    return;
+  }
+  openAccelaWindow(url);
+}
+
+// Open (or reuse) the one Accela tab from this page.
+function openAccelaWindow(url){
   try {
     if (_accelaWin && !_accelaWin.closed) {
       _accelaWin.location.href = url;    // allowed cross-origin

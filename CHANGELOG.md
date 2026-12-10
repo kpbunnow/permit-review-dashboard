@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.35
+
+**Accela links from the dashboard window open in your normal browser.** In the desktop app, clicking a permit number in Issued permits or Issuance opened a blank Accela page, while the same link pasted into everyday Edge opened the record. The dashboard window uses its own private browser profile, separate from the one where staff use Accela.
+
+- In the desktop app's window, a permit number (and Full details' "Open in Accela") now opens the record in your default browser, the same as pasting the link yourself. Each record opens in a new tab there, instead of reusing one Accela tab.
+- The local server opens only a checked Accela record link on the Accela host, and only when the dashboard page itself asks (`/open-accela`). If that fails (for example an older copy still running), the link opens in a window as before.
+- In an ordinary browser tab (`Start_Dashboard.bat`), links work as before.
+
 ## 6.34
 
 **One name per person, everywhere.** After 6.33, one person could still show as several reviewer pills ("Katie", "Katie Mooney", "Katherine Mooney"), and the Staff column could show a different spelling from the filter ("Jordan" on the row, "Jordan Poole" in the filter). Accela has no single spelling of a person. The active workflow report gives the first name and middle initial only ("Jordan", "Christina M"). The live task list types full names onto each task, with or without a middle initial, sometimes by nickname. 6.33 merged names only inside the filter list.
