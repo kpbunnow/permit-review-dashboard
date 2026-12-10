@@ -37,6 +37,13 @@ class UrlSyncTests(unittest.TestCase):
         self.assertEqual(m.group(1), sd.HISTORIC_URL)
         self.assertNotEqual(sd.HISTORIC_URL, sd.SSRS_URL)
 
+    def test_accela_host_matches_between_server_and_dashboard(self):
+        # 6.35: the server opens only Accela record links on ACCELA_HOST, so
+        # it must be the host the page builds its links with.
+        m = re.search(r'ACCELA:\s*\{\s*HOST:\s*"([^"]+)"', _html())
+        self.assertIsNotNone(m, "CONFIG.ACCELA.HOST not found in the dashboard HTML")
+        self.assertEqual(m.group(1), "https://" + sd.ACCELA_HOST)
+
     def test_land_use_report_url_matches_between_server_and_dashboard(self):
         # Rule 3 for the third report: change both or neither.
         m = re.search(r'LAND_USE_XML_URL:\s*"([^"]+)"', _html())

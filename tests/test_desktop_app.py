@@ -333,6 +333,15 @@ class AppRunTests(Base):
         self.assertIn("--window-size=1200,800", cmd)
         self.assertIn("--no-first-run", cmd)
 
+    def test_app_window_is_marked_so_accela_links_go_to_the_default_browser(self):
+        # 6.35: only the private-profile app window gets ?window=app; the
+        # default-browser fallback below is an ordinary browser and does not.
+        with mock.patch.object(la, "browser_command", return_value=[sys.executable]) as cmd, \
+                mock.patch.object(la.subprocess, "Popen") as popen:
+            la.open_app_window("http://localhost:1/", self.root, self.settings)
+        self.assertEqual(cmd.call_args[0][0], "http://localhost:1/?window=app")
+        popen.assert_called_once()
+
     def test_no_browser_found_falls_back_to_the_default_browser(self):
         with mock.patch.object(la, "browser_command", return_value=None), \
                 mock.patch.object(la.webbrowser, "open") as opened:

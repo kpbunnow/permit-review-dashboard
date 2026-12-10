@@ -181,6 +181,14 @@ and waits for that window to close, then stops the server and exits. Because
 the server lives in the launcher, killing the launcher (or logging off) always
 takes the server with it; nothing is left running.
 
+Accela links (6.35): the private profile is separate from the browser where
+staff use Accela, and from it Issued and Issuance record links showed a blank
+page. The window is opened at `/?window=app`, and there a permit number asks
+the server (`POST /open-accela`) to open the record in the user's default
+browser, one new tab per record. The server opens only a checked Accela
+record link, and only for a request carrying the dashboard's own header; if
+it refuses, the page opens the link in a window as before.
+
 Two edge cases are handled with a heartbeat. The open page sends a tiny
 request to `/ping` every 20 seconds. If the browser hands the window to a copy
 of itself that was already running (so its process ends at once), or the

@@ -475,7 +475,10 @@ def open_app_window(url, root, settings):
     """Open the dashboard window. Returns the browser process, or None when
     the default browser was used instead (which cannot be watched)."""
     profile = os.path.join(root, "data", "browser-profile")
-    command = browser_command(url, profile, settings["window_size"])
+    # "?window=app" tells the page it is in this private-profile window, so
+    # it sends Accela links to the default browser through the server, where
+    # staff are signed in (6.35; see ACCELA_HOST in serve_dashboard.py).
+    command = browser_command(url + "?window=app", profile, settings["window_size"])
     if command is None:
         log.warning("No Edge or Chrome found; opening the default browser")
         webbrowser.open(url)

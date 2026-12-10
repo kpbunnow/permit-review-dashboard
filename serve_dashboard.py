@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.34"
+VERSION = "6.35"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -277,6 +277,22 @@ _SOURCE_ENV_PROBLEMS = [env for report, (_var, _key, env) in sorted(SOURCE_SETTI
 # attacker's hostname in its Host header, so refusing every name other than
 # this computer's own loopback names closes that route.
 LOCAL_HOSTNAMES = frozenset(("localhost", "127.0.0.1", "::1"))
+
+# Accela record links opened in the user's own browser (6.35).
+# The desktop app's window uses a private browser profile (launch_app.py).
+# From it, Issued and Issuance record links showed a blank page, while the
+# same links pasted into the user's everyday Edge opened the record (staff
+# report, December 2026). In that window the page asks this server to hand
+# the link to the default browser instead, where staff are signed in.
+# Only the classic record page on this host is ever opened, rebuilt from
+# checked parts; ACCELA_HOST must match CONFIG.ACCELA.HOST in the HTML
+# (a test checks). The request must carry ACCELA_OPEN_HEADER: a custom
+# header makes a browser ask first before another web site may send it, and
+# this server never agrees, so only the dashboard page itself can use it.
+ACCELA_HOST = "madison-prod-av.accela.com"
+ACCELA_RECORD_PATH = "/portlets/cap/capsummary/CapTabSummary.do"
+ACCELA_LINK_PARAMS = ("mode", "module", "serviceProviderCode", "ID1", "ID2", "ID3", "clearForm")
+ACCELA_OPEN_HEADER = "X-Permit-Dashboard"
 
 # The dashboard HTML that lives next to this script.
 DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
@@ -1007,6 +1023,40 @@ def host_is_local(host_header):
     else:
         name = host.rsplit(":", 1)[0] if ":" in host else host
     return name.rstrip(".") in LOCAL_HOSTNAMES
+
+
+def accela_record_url(raw):
+    """The Accela record link to open, rebuilt from checked parts, or None.
+
+    Accepts only https://ACCELA_HOST + ACCELA_RECORD_PATH with the known
+    parameters (each once, ID1-ID3 required) and plain values, so this
+    route can never open any other page or program.
+    """
+    if not isinstance(raw, str) or len(raw) > 1000:
+        return None
+    try:
+        parts = urllib.parse.urlsplit(raw)
+        if (parts.scheme != "https" or parts.netloc.lower() != ACCELA_HOST
+                or parts.path != ACCELA_RECORD_PATH or parts.fragment):
+            return None
+        pairs = urllib.parse.parse_qsl(parts.query, keep_blank_values=True,
+                                       strict_parsing=True)
+    except ValueError:
+        return None
+    names = [k for k, _ in pairs]
+    if len(set(names)) != len(names) or not set(names) <= set(ACCELA_LINK_PARAMS):
+        return None
+    if not {"ID1", "ID2", "ID3"} <= set(names):
+        return None
+    if not all(re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", v) for _, v in pairs):
+        return None
+    return "https://%s%s?%s" % (ACCELA_HOST, ACCELA_RECORD_PATH,
+                                urllib.parse.urlencode(pairs))
+
+
+def open_in_default_browser(url):
+    """Open a checked Accela link in the user's default browser (a new tab)."""
+    return webbrowser.open(url, new=2)
 
 
 def _hint_for_code(code, url=None):
@@ -2166,6 +2216,45 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
         else:
             self.send_error(404, "Not found")
+
+    def do_POST(self):
+        if not self._host_allowed():
+            return
+        if self.path.split("?", 1)[0] != "/open-accela":
+            self.send_error(404, "Not found")
+            return
+        self._open_accela()
+
+    def _open_accela(self):
+        """Open an Accela record link in the default browser (see ACCELA_HOST)."""
+        origin = self.headers.get("Origin")
+        if self.headers.get(ACCELA_OPEN_HEADER) != "open" or (
+                origin and not host_is_local(urllib.parse.urlsplit(origin).netloc)):
+            self._send_text(403, "This request was refused.")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if not 0 < length <= 2000:
+            self._send_text(400, "This request was refused.")
+            return
+        try:
+            url = accela_record_url(json.loads(self.rfile.read(length).decode("utf-8")).get("url"))
+        except (ValueError, AttributeError):
+            url = None
+        if not url:
+            self._send_text(400, "That is not an Accela record link.")
+            return
+        try:
+            opened = open_in_default_browser(url)
+        except Exception as exc:  # pylint: disable=broad-except
+            log.warning("Could not open the default browser (%s)", type(exc).__name__)
+            opened = False
+        if not opened:
+            self._send_text(502, "The default browser could not be opened.")
+            return
+        self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
 
     def do_HEAD(self):
         # Monitoring tools often probe with HEAD; answer cheaply instead of 501.

@@ -543,3 +543,95 @@ class BannerTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             sd._print_banner()
         self.assertIn("should open automatically", out.getvalue())
+
+
+class AccelaOpenTests(unittest.TestCase):
+    """6.35: the desktop window hands Accela record links to the default
+    browser through POST /open-accela. Only a checked classic record link
+    may ever be opened, and only from the dashboard page itself."""
+
+    GOOD = ("https://madison-prod-av.accela.com/portlets/cap/capsummary/CapTabSummary.do"
+            "?mode=list&module=Enforcement&serviceProviderCode=MADISON"
+            "&ID1=99XX1&ID2=00000&ID3=00101&clearForm=clearForm")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = sd.ThreadingHTTPServer(("127.0.0.1", 0), sd.DashboardHandler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def _post(self, body, headers=None, path="/open-accela"):
+        hdrs = {"Content-Type": "application/json", "X-Permit-Dashboard": "open"}
+        hdrs.update(headers or {})
+        hdrs = {k: v for k, v in hdrs.items() if v is not None}
+        data = body if isinstance(body, bytes) else sd.json.dumps(body).encode("utf-8")
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request("POST", path, body=data, headers=hdrs)
+            resp = conn.getresponse()
+            return resp.status, resp.read()
+        finally:
+            conn.close()
+
+    def test_record_link_is_accepted_and_rebuilt(self):
+        self.assertEqual(sd.accela_record_url(self.GOOD), self.GOOD)
+
+    def test_anything_else_is_refused(self):
+        bad = [
+            None, 5, "", "javascript:alert(1)", "file:///C:/Windows/system32/calc.exe",
+            self.GOOD.replace("https://", "http://"),
+            self.GOOD.replace("madison-prod-av.accela.com", "evil.example"),
+            self.GOOD.replace("madison-prod-av.accela.com", "madison-prod-av.accela.com.evil.example"),
+            self.GOOD.replace("madison-prod-av.accela.com", "user@madison-prod-av.accela.com"),
+            self.GOOD.replace("madison-prod-av.accela.com", "madison-prod-av.accela.com:8443"),
+            self.GOOD.replace("/portlets/cap/capsummary/CapTabSummary.do", "/portlets/other.do"),
+            self.GOOD + "#x",
+            self.GOOD + "&ID1=other",                      # repeated parameter
+            self.GOOD + "&next=https://evil.example",      # unknown parameter
+            self.GOOD.replace("&ID3=00101", ""),           # missing ID part
+            self.GOOD.replace("ID3=00101", "ID3=00101%22%3E"),
+            self.GOOD.replace("ID3=00101", "ID3=" + "9" * 41),
+            "https://madison-prod-av.accela.com" + "/" * 1000,
+        ]
+        for raw in bad:
+            self.assertIsNone(sd.accela_record_url(raw), repr(raw))
+
+    def test_post_opens_the_checked_link_in_the_default_browser(self):
+        with mock.patch.object(sd, "open_in_default_browser", return_value=True) as opened:
+            status, body = self._post({"url": self.GOOD},
+                                      {"Origin": "http://localhost:%d" % self.port})
+        self.assertEqual((status, body), (200, b"ok"))
+        opened.assert_called_once_with(self.GOOD)
+
+    def test_post_is_refused_without_the_header_or_from_another_site(self):
+        cases = [({"X-Permit-Dashboard": None}, 403),
+                 ({"X-Permit-Dashboard": "yes"}, 403),
+                 ({"Origin": "https://evil.example"}, 403),
+                 ({"Host": "evil.example"}, 403)]
+        for headers, code in cases:
+            with mock.patch.object(sd, "open_in_default_browser") as opened:
+                status, _ = self._post({"url": self.GOOD}, headers)
+            self.assertEqual(status, code, headers)
+            opened.assert_not_called()
+
+    def test_post_refuses_other_links_bodies_and_paths(self):
+        for body in ({"url": "https://evil.example/"}, {"url": None}, [1], b"not json", b"\xff"):
+            with mock.patch.object(sd, "open_in_default_browser") as opened:
+                status, _ = self._post(body)
+            self.assertEqual(status, 400, body)
+            opened.assert_not_called()
+        with mock.patch.object(sd, "open_in_default_browser") as opened:
+            self.assertEqual(self._post({"url": self.GOOD}, path="/ssrs.xml")[0], 404)
+            self.assertEqual(self._post(b"x" * 2001)[0], 400)
+        opened.assert_not_called()
+
+    def test_browser_failure_is_reported_so_the_page_falls_back(self):
+        for effect in (False, OSError("no browser")):
+            kwargs = {"side_effect": effect} if isinstance(effect, Exception) else {"return_value": effect}
+            with mock.patch.object(sd, "open_in_default_browser", **kwargs):
+                self.assertEqual(self._post({"url": self.GOOD})[0], 502)

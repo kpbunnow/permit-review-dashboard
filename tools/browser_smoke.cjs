@@ -1745,6 +1745,34 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
     });
 
+    await scenario("6.35: in the desktop window an Accela link goes to the default browser through the server", async p => {
+      // The Historic report carries Accela ids for TEST-2026-0002 (a link).
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml', body:historicXml}));
+      await p.addInitScript(() => { window.__opened = []; window.open = function(u, n){ window.__opened.push([u, n]); return null; }; });
+      const posts = []; let answer = 200;
+      await p.route('**/open-accela', r => { posts.push({body: JSON.parse(r.request().postData()), header: r.request().headers()['x-permit-dashboard']});
+        return r.fulfill({status: answer, contentType: 'text/plain', body: answer === 200 ? 'ok' : 'no'}); });
+      const link = () => p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid');
+      // The desktop window (?window=app): the server opens it, no window here.
+      await p.goto(origin + '/?window=app'); await count(p, 4);
+      const href = await link().getAttribute('href');
+      assert.match(href, /CapTabSummary\.do\?.*ID1=/);
+      await link().click();
+      for (let i = 0; i < 100 && posts.length < 1; i++) await p.waitForTimeout(20);
+      assert.deepEqual(posts[0], {body: {url: href}, header: 'open'});
+      assert.deepEqual(await p.evaluate(() => window.__opened), []);
+      // The server refuses (an older copy): the link still opens, in a window.
+      answer = 404; await link().click();
+      await p.waitForFunction(() => window.__opened.length >= 1);
+      assert.equal(await p.evaluate(() => window.__opened[0][0]), href);
+      // An ordinary browser tab: one reused Accela tab, as before; no request.
+      await p.goto(origin); await count(p, 4);
+      await link().click();
+      await p.waitForFunction(() => window.__opened.length >= 1);
+      assert.deepEqual(await p.evaluate(() => window.__opened[0]), [href, 'accelaRecord']);
+      assert.equal(posts.length, 2);
+    });
+
     await scenario("6.23 alignment: one line at 1200 px, balance beside the status, capitals, one permit colour", async p => {
       await p.setViewportSize({width:1200, height:900});
       // The Historic report carries Accela ids for TEST-2026-0002 (a link).
