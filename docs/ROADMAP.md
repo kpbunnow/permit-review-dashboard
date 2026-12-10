@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.20**. City results from 2026-12-09 (DEV1 run, S2
+Current runtime: **v6.24** (6.21–6.23 staff-chosen display changes, 6.22/6.24 full-size speed fixes). City results from 2026-12-09 (DEV1 run, S2
 acceptance, the full-load render failure fixed in 6.19) are in
 [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620). Latest review covers PRs #130–#139 plus
 maintenance updates #66/#67: [findings and evidence](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md).
@@ -95,7 +95,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
 | S2 | Site Plan Review read live (ERDBPROD) | **Accepted 2026-12-09 (v6.18)** | Live vs daily copy on the city PC: 479 = 479 rows, 0 column mismatches, 0 task-order changes; only spacing blanks, contact capitals and added contacts differ, all by design. Maintainer confirmed the view shows the information correctly. Falls back to the daily copy, then the report. [Evidence](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620) | — |
 | DEV1 | No-Git SQL development loop | **P0 / city run passed offline, prepare and live check (2026-12-09); preview view checks pending** | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
-| PERF1 | Scalable Assignments and list rendering | **P0 next engineering / measured, design pending** | Preserve all approved active tasks (244,165 on 2026-12-09: 62.7 MB, 78 s server, 4.4 s parse). 6.19 removed the string-length failure when the full list draws; staged loading is still the design work. Measure query/serialization/parse/render costs, separate bounded current-assignment enrichment from explicit full cleanup access, and add honest paging/count/search/print coverage. [Objectives](#perf1--scalable-assignments-and-lists) | DBA plan/index/role evidence; no age cutoff or silent truncation |
+| PERF1 | Scalable Assignments and list rendering | **P0 next engineering / measured; [written proposal](PERF1_PROPOSAL.md) awaiting maintainer choices** | Preserve all approved active tasks (244,165 on 2026-12-09: 62.7 MB, 78 s server, 4.4 s parse). 6.19 removed the string-length failure when the full list draws; 6.22 and 6.24 cut the view switch at full size from 35 s to 5.7 s (synthetic, `tools/scale_audit.cjs`). Refresh redraws once per report (38 s synthetic) and change tracking is off above 20,000 tasks; options A–F in the proposal. Measure query/serialization/parse/render costs, separate bounded current-assignment enrichment from explicit full cleanup access, and add honest paging/count/search/print coverage. [Objectives](#perf1--scalable-assignments-and-lists) | DBA plan/index/role evidence; no age cutoff or silent truncation |
 | DEV2 | SQL authoring and actionable diagnostics | P1 / planned | Author normal SQL constants and generate remote quoting safely; preflight the actual projection, retain typed binding and return safe numeric error/line diagnostics. [Objectives](#dev2--sql-authoring-and-diagnostics) | DEV1; existing fixed-query boundary and privacy tests |
 | Q1 | Source/query contracts and registration | Implemented 6.00; reviewed/corrected 6.02–6.03 | Checked `SOURCE_CONTRACT`, registry and generated manifest; complete parameterized budgets enforced. Existing manifest/client checks pass. New sources add their own drift tests. [Criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Source author; evidence: `test_source_contracts.py`, `source-manifest.test.js` |
 | Q2 | Typed, bound parameter execution | Implemented 6.00; reviewed/corrected 6.02 | HTTP validation, UTF-16 sizes, explicit SqlParameter types, authenticated scoped cursors and private error categories tested. S1 linked execution passed under the maintainer account; other intended roles and future-source execution remain separate acceptance. [Criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; `test_query_parameters.py`, `test_q_review_regressions.py`; Windows disconnected binding CI |
@@ -113,13 +113,14 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
-1. **Finish DEV1's preview checks on the latest main (6.20).** The offline,
+1. **Finish DEV1's preview checks on the latest main (6.24).** The offline,
    prepare and live-check steps passed on 2026-12-09. Remaining: the full load
    draws with no render error (6.19), the Issued view's saved startup, counts,
-   details and metrics (6.17), and Full details opening the window (6.20).
+   details and metrics (6.17), Full details opening the window (6.20), and the
+   6.21–6.24 screen checks listed in [Next session](NEXT_SESSION.md).
 2. **Complete the remaining S1 trial gates.** Second-account access and DBA
    date confirmation when available. S2 is accepted.
-3. **Design PERF1 from measured evidence.** Retain the approved whole task
+3. **Choose PERF1 options from the [proposal](PERF1_PROPOSAL.md).** Retain the approved whole task
    population. Profile the fixed query and data path, then implement isolated
    enrichment/full-list loading and honest coverage with synthetic regressions.
 4. **Harden authoring through DEV2, then add the next mapped source.** Adopt
