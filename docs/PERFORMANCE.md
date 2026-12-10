@@ -350,5 +350,21 @@ is now Building Code → Zoning). Same machine as above.
 At today's size every operation is well under the old full-list numbers
 (first load 11.7 s, Refresh 37.9 s). Change tracking works up to 10,000
 permits (20,000 tasks, `CONFIG.WORK.MAX_SNAPSHOT_TASKS`); at 20,000 permits it
-stops and My work says so. PERF1 options A and E stay approved but held until
-the city run confirms whether they are still needed.
+stops and My work says so. 6.29 shipped PERF1 options A and E (below).
+
+## 6.29: one redraw per Refresh; person-only change tracking
+
+A synthetic refresh probe on the same machine, with each report answering
+after 0.3–1.2 s, counted list redraws and timed the Refresh:
+
+| Refresh | Redraws | Total | Time spent redrawing |
+|---|---:|---:|---:|
+| 1,000 permits, 6.28 | 3 | 1.65 s | 666 ms |
+| 1,000 permits, 6.29 | 1 | 1.74 s | 273 ms |
+| 5,000 permits, 6.28 | 3 | 5.3 s | 3.3 s |
+| 5,000 permits, 6.29 | 1 | 3.3 s | 1.34 s |
+
+At 1,000 permits the total is about the same because the slowest report sets
+it; the page is busy for less of it. With E, My work's saved change history
+holds only the chosen person's tasks instead of every task (about 1 MB per
+1,000 permits before, 4.2 MB at 5,000).

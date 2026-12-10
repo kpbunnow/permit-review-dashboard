@@ -166,7 +166,8 @@ function workLoadSources(sources){
           };
       });
       WORK.sources[id] = { at: s.at, items: items, contract: s.contract ? workClone(s.contract) : null,
-        revision: typeof s.revision === "string" ? s.revision : "", provenance: s.provenance ? workClone(s.provenance) : null };
+        revision: typeof s.revision === "string" ? s.revision : "", provenance: s.provenance ? workClone(s.provenance) : null,
+        person: typeof s.person === "string" ? s.person : null };
     });
 }
 
@@ -356,8 +357,11 @@ function workNext(p, tasks, person){
 }
 // Called only for a successful server snapshot. Baselines are per source so
 // progressive loads, partial failures and downloaded files cannot remove work.
-function workDiff(previous, items, ignored){
+// `elsewhere` (6.29): tasks still reported but no longer the chosen
+// person's, so a reassignment away reads as one, with the new holder.
+function workDiff(previous, items, ignored, elsewhere){
   ignored = ignored || new Set();
+  elsewhere = elsewhere || Object.create(null);
   var changes = [];
   if (!previous) return changes;
   Object.keys(items).forEach(function(key){
@@ -371,7 +375,10 @@ function workDiff(previous, items, ignored){
       changes.push({ record: b.record, text: "Reported change: " + b.label + " — " + b.summary });
   });
   Object.keys(previous).forEach(function(key){
-    if (!ignored.has(key) && !Object.prototype.hasOwnProperty.call(items, key))
+    if (ignored.has(key) || Object.prototype.hasOwnProperty.call(items, key)) return;
+    if (elsewhere[key])
+      changes.push({ record: previous[key].record, text: "No longer yours: " + previous[key].label + " — " + elsewhere[key] });
+    else
       changes.push({
         record: previous[key].record,
         text: "No longer reported: " + previous[key].label + ". This does not confirm completion."
@@ -448,15 +455,36 @@ function observationProvenance(source, items){
   });
   return {sources: sources, usable: usable};
 }
+// Roadmap PERF1 option E (maintainer decision, 2026-12-10): change tracking
+// follows the person chosen in My work: their tasks, and the handoffs on
+// records where they have one. Until 6.29 it followed every task in every
+// report, which at full size filled browser storage (about 1 MB per 1,000
+// permits) and stopped above 20,000 tasks. With nobody chosen nothing is
+// tracked. A new person starts a fresh baseline without change alerts, as a
+// first load does. Watching a record adds only its handoffs (as the My work
+// handoff queue): its tasks would all read as "Newly reported" next load.
+function workObservedTask(p, t){
+  return !!WORK.person && t.rev === WORK.person;
+}
 function observeWork(){
   var changed = false;
   Object.keys(REPORT_SOURCES).forEach(function(source){
     var meta = STATE.reports[source];
     if (!meta || !meta.ok || meta.loading || meta.stale || meta.source !== "server" || !meta.at) return;
     var previous = WORK.sources[source], contract = workObservationContract(source, meta);
-    var items = Object.create(null), legacy = Object.create(null);
+    // Another person's (or the whole team's, before 6.29) baseline is not this
+    // person's: it becomes a new baseline without alerts, keeping first-seen
+    // dates of the tasks both share.
+    var samePerson = !previous || previous.person === WORK.person;
+    var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
     STATE.permits.forEach(function(p){
-      workTasks(p).filter(function(t){ return t.source === source; }).forEach(function(t){
+      var tasks = workTasks(p), observed = tasks.filter(function(t){ return workObservedTask(p, t); });
+      tasks.forEach(function(t){
+        if (t.source === source && observed.indexOf(t) < 0) elsewhere[t.key] = workPersonText(t, "Unassigned") + "; " + (t.status || "Status not reported");
+      });
+      var watched = !!WORK.person && !!(WORK.personal[workPersonalKey(p.record_id)] || {}).watch;
+      if (!observed.length && !watched) return;
+      observed.filter(function(t){ return t.source === source; }).forEach(function(t){
         if (t.legacyKey) legacy[t.key] = t.legacyKey;
         var fields = {status: source, assigned: t.assignment === "known" && !(REVIEW_TRACKS[t.track] || {}).taskList ? "tasks" : source, flags: source};
         items[t.key] = {record: p.record_id, label: t.label,
@@ -464,7 +492,7 @@ function observeWork(){
           signature: JSON.stringify([t.rev || t.lastActor || "", t.status, t.date ? t.date.toISOString() : "", t.active, t.complete, t.completionKnown]),
           evidence: observationEvidence(p, fields, t.keyVerified)};
       });
-      workHandoffs(p, workTasks(p)).filter(function(h){
+      workHandoffs(p, tasks).filter(function(h){
         return (source === "landuse" && h.type === "LM verification") || (source === "issuance" && h.type === "Permit issuance");
       }).forEach(function(h){
         items[JSON.stringify([p.record_id, "handoff", h.type])] = {record: p.record_id, label: h.type + " ready for handoff",
@@ -478,7 +506,7 @@ function observeWork(){
     var provenance = observationProvenance(source, items);
     if (!provenance.usable) return;
     var revision = subjectSignature(provenance), compatible = previous && subjectSignature(previous.contract) === subjectSignature(contract);
-    if (previous && previous.revision === revision && compatible) return;
+    if (previous && previous.revision === revision && compatible && samePerson) return;
     var alias = migrateObservationAliases(migrateWorkKeys(previous, items, legacy), items);
     previous = alias.previous;
     var at = Object.keys(provenance.sources).map(function(id){ return provenance.sources[id].at || ""; }).sort().pop() || meta.at.toISOString();
@@ -486,12 +514,12 @@ function observeWork(){
       items[key].first = (!alias.ignored.has(key) && previous && previous.items[key] && previous.items[key].first) || at;
     });
     // Known format changes establish a baseline, not thousands of changes.
-    var differences = compatible ? workDiff(previous && previous.items, items, alias.ignored) : [];
+    var differences = compatible && samePerson ? workDiff(previous && previous.items, items, alias.ignored, elsewhere) : [];
     if (previous && !compatible) WORK.observationNotice = "Observation format updated; a new baseline was established without change alerts. Personal tracking and prior acknowledgments were retained.";
     if (alias.ignored.size) WORK.observationNotice = "Some task identities are missing or ambiguous; change alerts for those tasks were not inferred. Personal notes were not moved.";
     differences.forEach(function(e, i){ WORK.events.push({id: source + ":" + at + ":" + revision + ":" + i, record: e.record, text: e.text, at: at, seen: false}); });
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
-    WORK.sources[source] = {at: at, items: items, contract: contract, revision: revision, provenance: provenance};
+    WORK.sources[source] = {at: at, items: items, contract: contract, revision: revision, provenance: provenance, person: WORK.person, observed: new Date().toISOString()};
     changed = true;
   });
   if (changed) workPersist();

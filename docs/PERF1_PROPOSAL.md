@@ -93,5 +93,11 @@ D is optional and overlaps with C.
   works again (it stops above 20,000 tasks). If Refresh or My work is still
   slow on the city PC, A and E are implemented as approved, each in its own
   release. Numbers: [PERFORMANCE.md](PERFORMANCE.md#after-626-main-report-scale-december-10-2026).
+- **A and E implemented in 6.29** at the maintainer's direction (December 10,
+  "pick up the development work … then PERF1"), without waiting for the city
+  re-measure. Synthetic refresh probe (each report delayed 0.3–1.2 s): one
+  redraw instead of three; 1,000 permits 1.74 s with 273 ms of redraw (was
+  1.65 s / 666 ms); 5,000 permits 3.3 s / 1.34 s (was 5.3 s / 3.3 s). The city
+  re-measure is still wanted to confirm the Assignments query time.
 - B (staged drawing) and D (cached answers) are not needed at this size.
 - F (DBA review of the query) is optional now.

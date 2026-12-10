@@ -5,9 +5,13 @@ const note = text => ({watch: true, doing: false, followup: '', note: text});
 function domain(values = {}) {
   return load({localStorage: {getItem: k => values[k] || null, setItem: (k, v) => {values[k] = v;}, removeItem: k => {delete values[k];}}});
 }
+// 6.29 (PERF1 E): only the chosen person's tasks are observed, so the
+// fixture task is assigned (live task list) to the person chosen in My work.
 function setup(D, time = new Date(Date.now() - 5 * 60000)) {
   const p = D.makePermit('TEST-OBS'); p.has_plan = true; p.plan_status = 'Assigned for Review'; p.plan_reviewer = 'Pat Reviewer';
-  D.STATE.permits = [p]; D.STATE.reports = {main: {ok: true, source: 'server', at: time, schema: 1}};
+  p.wf_tasks = [D.workflowTaskFromRow({RecordID: 'TEST-OBS', ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N', AssignedTo: 'Pat Reviewer'})];
+  D.WORK.person = 'Pat Reviewer';
+  D.STATE.permits = [p]; D.STATE.reports = {main: {ok: true, source: 'server', at: time, schema: 1}, tasks: {ok: true, source: 'server', at: time, schema: 2}};
   return p;
 }
 test('known observation upgrades preserve notes, first seen and acknowledgments without fake changes', async () => {
@@ -57,13 +61,15 @@ test('assignment-only refresh records the actual field source and its timestamp'
   const D = domain(), p = setup(D), base = Date.now() - 3 * 60000;
   const task = who => D.workflowTaskFromRow({RecordID: p.record_id, ProcessId: '1', StepId: '2', Task: 'Plan Review', Active: 'Y', Complete: 'N', AssignedTo: who});
   p.wf_tasks = [task('Pat Reviewer')]; D.STATE.reports.tasks = {ok: true, source: 'server', schema: 1, at: new Date(base)};
+  D.STATE.reports.main.at = new Date(base);
   D.observeWork(); assert.equal(D.WORK.events.length, 0);
-  p.wf_tasks = [task('Sam Checker')]; D.STATE.reports.tasks.at = new Date(base + 60000); D.observeWork();
-  assert.equal(D.WORK.events.length, 1); assert.match(D.WORK.events[0].text, /Sam Checker/);
   const snapshot = D.WORK.sources.main;
   assert.equal(snapshot.items[key(p.record_id)].evidence.fields.assigned, 'tasks');
   assert.equal(snapshot.provenance.sources.tasks.at, D.STATE.reports.tasks.at.toISOString());
   assert.equal(snapshot.provenance.sources.tasks.sourceAsOf, null);
+  // Reassigned away from the chosen person: reported as no longer theirs (6.29).
+  p.wf_tasks = [task('Sam Checker')]; D.STATE.reports.tasks.at = new Date(base + 60000); D.observeWork();
+  assert.equal(D.WORK.events.length, 1); assert.match(D.WORK.events[0].text, /^No longer yours: .*Sam Checker/);
 });
 test('observation aliases migrate only an unambiguous task and never move personal keys', () => {
   const D = domain(), first = '2026-12-01T09:00:00Z', old = key('TEST-OBS'), next = key('test-obs');
@@ -125,7 +131,8 @@ test('rollback: the frozen v5.90 writer preserves a v2 envelope during a note sa
 });
 test('R7 one/two/one keeps the original verified workflow instance and first observation', () => {
   const D = domain(), base = Date.now() - 5 * 60000;
-  const row = step => ({RecordId: 'LNDUSE-2026-2', Task: 'Planning', TID4: '1', TID5: String(step), IsActive: 'Y', IsComplete: 'N'});
+  const row = step => ({RecordId: 'LNDUSE-2026-2', Task: 'Planning', TID4: '1', TID5: String(step), IsActive: 'Y', IsComplete: 'N', AssignedTo: 'Pat Planner'});
+  D.WORK.person = 'Pat Planner';
   function observe(rows, n) {
     const permits = new Map(); D.mergeLandUseRows(permits, rows); D.STATE.permits = Array.from(permits.values());
     D.STATE.reports = {landuse: {ok: true, source: 'server', schema: 1, at: new Date(base + n * 60000)}};

@@ -68,7 +68,10 @@ function workMergeHistory(local, latest){
       var old = sources[id], c = s && s.contract, prior = old && old.contract;
       var rank = c ? [c.version, c.identity, c.signature].join("/") : "0";
       var oldRank = prior ? [prior.version, prior.identity, prior.signature].join("/") : "0";
-      if (s && (!old || s.at > old.at || (s.at === old.at && (rank > oldRank ||
+      // Same load time: the later observation wins (6.29: choosing a name
+      // re-baselines without a new load, and must not lose to the old copy).
+      var when = s && [s.at, s.observed || ""].join("|"), oldWhen = old && [old.at, old.observed || ""].join("|");
+      if (s && (!old || when > oldWhen || (when === oldWhen && (rank > oldRank ||
           (rank === oldRank && subjectSignature(s) > subjectSignature(old)))))) sources[id] = s;
     });
   });
