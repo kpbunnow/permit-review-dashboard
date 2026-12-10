@@ -335,6 +335,27 @@ is a typed `record` parameter, never pasted into the text. `DATE_INSPECTION`
 is US Central local time, as other Accela dates are; confirm against Accela
 for the example permit.
 
+### Round 3a (2026-12-10): `dbo.B3CONTACT` columns on ERDBPROD
+
+- **Key:** record key + `B1_CONTACT_NBR` (bigint).
+- **Type:** `B1_CONTACT_TYPE` (varchar 255, not null), `B1_CONTACT_TYPE_FLAG`,
+  `B1_RELATION`, `B1_TITLE`.
+- **Name:** `B1_FNAME`, `B1_MNAME`, `B1_LNAME`, `B1_FULL_NAME`,
+  `B1_BUSINESS_NAME`, `B1_TRADE_NAME`.
+- **Reach:** `B1_PHONE1`, `B1_PHONE2`, `B1_PHONE3`, `B1_EMAIL` (varchar 80).
+- **Validity:** `REC_STATUS`, `B1_START_DATE`, `B1_END_DATE`.
+
+**Privacy rule for the build.** The table also holds sensitive personal
+fields: `B1_SOCIAL_SECURITY_NUMBER`, `B1_BIRTH_DATE`, `B1_RACE`, `B1_GENDER`,
+`B1_DRIVER_LICENSE_NBR`, `B1_PASSPORT_NBR`, `B1_STATE_ID_NBR`,
+`B1_DECEASED_DATE` and the `B1_BIRTH_*` columns.
+
+- The contacts query must name its columns explicitly, never `c.*`.
+- It selects only type, name, business name, phone and email.
+- A test must refuse any of those sensitive column names in `report_scripts.py`.
+- An ended contact (`B1_END_DATE` in the past) is left out, alongside
+  `REC_STATUS = 'A'`. Round 3 counts will show whether end dates are used.
+
 ### Round 2 (requested)
 
 1. The columns of `BACTIVITY_COMMENT`, `G6COMMNT` and `V_INSPECTION`.
