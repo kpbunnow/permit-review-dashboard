@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.37
+
+- **Sizing a longer Issued permits list.** New `--diagnose --database` checks, counts only: `db_issued_one_year`, `db_issued_two_years` and `db_issued_five_years` count the permits the Issued permits view would list over 1, 2 and 5 years (the same rule: Building or Zoning, issued, not closed, not void). The list itself still shows 90 days; these numbers decide whether a longer list is practical.
+
 ## 6.36
 
 Issued permits: the Staff column names the assigned person, and Full details leads with inspections (staff request).

@@ -287,7 +287,8 @@ class DatabaseDiagnosticTests(unittest.TestCase):
                "db_issuance_live": 40, "db_issuance_fees_new": 3,
                "db_issuance_no_review": 6, "db_issued_live": 300, "db_history_live": 5000,
                "db_site_plan_live": 60, "db_issued_contacts_live": 450, "db_inspections_live": 9000,
-               "db_issued_assigned": 300, "db_issued_assigned_named": 298}
+               "db_issued_assigned": 300, "db_issued_assigned_named": 298,
+               "db_issued_one_year": 21000, "db_issued_two_years": 40000, "db_issued_five_years": 90000}
 
     def windows(self, stack):
         stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
