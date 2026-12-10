@@ -150,14 +150,6 @@ function othTaskOpen(t){
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
 
-// The live task behind one fixed review task (REVIEW_TRACKS task id: plan,
-// zon, land, hld), or null when the task list does not report one: not
-// loaded, or that review is not active in Accela. With two active
-// instances, the most recently assigned (liveTasksFor gives all of them).
-function liveTaskFor(p, taskId){
-  return liveTasksFor(p, taskId)[0] || null;
-}
-
 // Every active instance of a fixed review task, the current one first
 // (roadmap R10): latest full assignment time, then latest status time, then
 // the higher workflow instance (process, then step) so a true tie is decided

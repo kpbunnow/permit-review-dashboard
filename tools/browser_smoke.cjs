@@ -1977,6 +1977,9 @@ async function scenario(name, run) {
         assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')), true);
       }
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      // Stacked review cells say what they are (6.25): the headings are hidden on a phone.
+      const label = await p.locator('#drawer .rd-table td[data-label="Status date"]').first().evaluate(el => getComputedStyle(el, '::before').content);
+      assert.equal(label, '"Status date: "');
       for (const [width, height] of [[1280, 800], [900, 700], [390, 844]]) {
         await p.setViewportSize({width, height});
         box = await p.locator('#drawer').boundingBox();

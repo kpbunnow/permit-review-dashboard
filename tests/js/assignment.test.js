@@ -48,7 +48,7 @@ test('after reassignment from A to B, open work belongs to B; A stays the last a
   if (row) assert.match(row, /title="Assigned to: Current Owner \(Example Section\)"><span class="visually-hidden">Assigned to: <\/span><span class="trk-name">Current Owner<\/span><\/span>/);
   const drawer = D.drawerHtml(p, 'plan');
   // 6.20: the window's reviews table, "Assigned to" column.
-  assert.match(drawer, /<td>Current Owner <span class="kv-dept">since 12\/01\/2026<\/span><span class="rd-sub">Last action by Previous Actor<\/span>/);
+  assert.match(drawer, /<td data-label="Assigned to">Current Owner <span class="kv-dept">since 12\/01\/2026<\/span><span class="rd-sub">Last action by Previous Actor<\/span>/);
 });
 
 test('unknown assignment stays unknown: shown as last action, never owned', () => {
@@ -65,7 +65,7 @@ test('unknown assignment stays unknown: shown as last action, never owned', () =
   assert.match(next, /You acted last on Building Code Review; its current assignment is not reported/);
   assert.match(D.workNext(p, tasks, 'Someone Else'), /Current assignment is not reported/);
   const drawer = D.drawerHtml(p, 'plan');
-  assert.match(drawer, /<td><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/td>/);
+  assert.match(drawer, /<td data-label="Assigned to"><span class="kv-none">Not reported<\/span> <span class="kv-dept">\(last action by Previous Actor\)<\/span><\/td>/);
 });
 
 test('an approved task without a live assignee uses its approval actor', () => {
@@ -76,7 +76,7 @@ test('an approved task without a live assignee uses its approval actor', () => {
   assert.equal(t.assignment, 'approval');
   assert.equal(t.rev, 'Decider');
   assert.match(D.reviewsTableHtml(p, 'plan'), /Decider[\s\S]*from approval/);
-  assert.match(D.drawerHtml(p, 'plan'), /<td>Decider <span class="kv-dept">\(from approval\)<\/span><\/td>/);
+  assert.match(D.drawerHtml(p, 'plan'), /<td data-label="Assigned to">Decider <span class="kv-dept">\(from approval\)<\/span><\/td>/);
 });
 
 test('a reported task with nobody assigned is unassigned, not unknown', () => {
