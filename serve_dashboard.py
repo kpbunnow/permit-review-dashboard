@@ -227,6 +227,8 @@ ISSUED_SQL = report_scripts.ISSUED_SQL
 # A hard bound, never a silent cut: an answer over it is refused in full.
 # 6.38: 90 days held about 5,400 permits (December 2026), so two years could
 # pass the old 20,000; 60,000 leaves room (the page was timed at that size).
+# 6.39 on a city PC (sql_dev check --live, December 10, 2026): 28,755 permits
+# in 62 s; their inspection summary 21 s; their 54,839 contacts 58 s.
 ISSUED_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
 
 # The contacts on those permits (report_scripts.ISSUED_CONTACTS_SQL, 6.33):
