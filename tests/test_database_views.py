@@ -264,13 +264,13 @@ class IssuanceQueryTests(unittest.TestCase):
         self.assertEqual(used - aliases, set())
 
     def test_no_review_queue_and_diagnostics_share_one_fixed_population(self):
-        shared = report_scripts.ISSUANCE_CANDIDATE_FROM_SQL
+        shared = report_scripts.remote_text(report_scripts.ISSUANCE_CANDIDATE_FROM_SQL)
         self.assertIn(shared, self.SQL)
         for name in ('db_issuance_live', 'db_issuance_fees_new', 'db_issuance_no_review'):
             self.assertIn(shared, dict(report_scripts.DB_PROBES)[name])
         self.assertIn("t.REVIEW_BASIS AS NoReviewReason", self.SQL)
-        self.assertIn("THEN ''no_tasks''", report_scripts.ISSUANCE_REVIEW_BASIS_SQL)
-        self.assertIn("THEN ''not_required''", report_scripts.ISSUANCE_REVIEW_BASIS_SQL)
+        self.assertIn("THEN 'no_tasks'", report_scripts.ISSUANCE_REVIEW_BASIS_SQL)
+        self.assertIn("THEN 'not_required'", report_scripts.ISSUANCE_REVIEW_BASIS_SQL)
 
     def test_the_page_asks_for_a_registered_view_and_waits_longer(self):
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:

@@ -162,28 +162,43 @@ def current(root=ROOT):
     return folder, commit
 
 
+def remote_body(sql):
+    """(text SQL Server runs, quoting ok). A linked-server batch
+    (DECLARE @q ... = N'...'; EXEC (@q) AT <link>) is unquoted to the text the
+    remote server runs; any other query is returned as it is."""
+    match = re.search(r"DECLARE\s+@q\b[^=]*=\s*N'", sql, re.I)
+    if not match:
+        return sql, True
+    i, chars = match.end(), []
+    while i < len(sql):
+        if sql[i:i + 2] == "''":
+            chars.append("'"); i += 2
+        elif sql[i] == "'":
+            break
+        else:
+            chars.append(sql[i]); i += 1
+    ok = i < len(sql) and re.fullmatch(r"\s*;\s*EXEC\s*\(@q[^;]*\)(?:\s+AT\s+\w+)?\s*;?\s*", sql[i + 1:], re.I)
+    return "".join(chars), bool(ok)
+
+
+def _blank(text):
+    """Comments removed and string literals emptied, so keywords and
+    brackets are only the query's own."""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"--[^\n]*", " ", text)
+    return re.sub(r"'(?:''|[^'])*'", "''", text)
+
+
 def sql_problems(sql):
     """Structural checks, not a SQL Server compiler or proof of schema access."""
     errors = []
-    match = re.search(r"DECLARE\s+@q\b[^=]*=\s*N'", sql, re.I)
-    text = sql
-    if match:
-        i, chars = match.end(), []
-        while i < len(sql):
-            if sql[i:i + 2] == "''":
-                chars.append("'"); i += 2
-            elif sql[i] == "'":
-                break
-            else:
-                chars.append(sql[i]); i += 1
-        if i == len(sql) or not re.fullmatch(r"\s*;\s*EXEC\s*\(@q[^;]*\)(?:\s+AT\s+\w+)?\s*;?\s*", sql[i + 1:], re.I):
-            errors.append("remote batch quote/EXEC structure is invalid")
-        text = "".join(chars)
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    text = re.sub(r"--[^\n]*", " ", text)
-    text = re.sub(r"'(?:''|[^'])*'", " ", text)
+    text, ok = remote_body(sql)
+    if not ok:
+        errors.append("remote batch quote/EXEC structure is invalid")
+    if re.search(r"/\*\s*[A-Z][A-Z_]+\s*\*/", text):
+        errors.append("a /* NAME */ splice placeholder was not replaced")
     closed = [False]
-    for token in re.findall(r"\(|\)|;|[A-Za-z_]+", text):
+    for token in re.findall(r"\(|\)|;|[A-Za-z_]+", _blank(text)):
         upper = token.upper()
         if token == "(":
             closed.append(False)
@@ -196,6 +211,93 @@ def sql_problems(sql):
         elif upper in ("JOIN", "APPLY") and closed[-1]:
             errors.append("JOIN/APPLY follows WHERE or a later clause")
     return sorted(set(errors))
+
+
+def _depth0(text, sep):
+    """Split text at `sep` outside brackets."""
+    depth, start, out = 0, 0, []
+    for i, ch in enumerate(text):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == sep and depth == 0:
+            out.append(text[start:i]); start = i + 1
+    out.append(text[start:])
+    return out
+
+
+def _depth0_word(text, word, start=0):
+    depth = 0
+    for m in re.finditer(r"\(|\)|\b" + word + r"\b", text, re.I):
+        if m.group(0) == "(":
+            depth += 1
+        elif m.group(0) == ")":
+            depth -= 1
+        elif depth == 0 and m.start() >= start:
+            return m.start()
+    return -1
+
+
+def projection(sql):
+    """The column names of the query's result set: the last top-level SELECT
+    that is not SELECT ... INTO (staging tables are not the answer). None for
+    an unnamed expression or *; None overall when there is no result SELECT.
+    Roadmap DEV2 (6.27): preflight checks the full SELECT, not its count."""
+    columns = None
+    for statement in _depth0(_blank(remote_body(sql)[0]), ";"):
+        statement = statement.strip()
+        if not re.match(r"(WITH|SELECT)\b", statement, re.I):
+            continue
+        start = _depth0_word(statement, "SELECT")
+        end = _depth0_word(statement, "FROM", start)
+        head = statement[start + 6:end if end >= 0 else len(statement)]
+        if _depth0_word(head, "INTO") >= 0:
+            continue
+        head = re.sub(r"^\s*(DISTINCT\s+)?(TOP\s*\(?\s*\d+\s*\)?\s*)?", "", head, flags=re.I)
+        columns = []
+        for item in _depth0(head, ","):
+            m = (re.search(r"\bAS\s+\[?(\w+)\]?\s*$", item.strip(), re.I)
+                 or re.search(r"(?:^|\.)\[?([A-Za-z_]\w*)\]?\s*$", item.strip()))
+            columns.append(m.group(1) if m else None)
+    return columns
+
+
+def projection_problems(sql, needed=()):
+    """What the result set lacks: no result SELECT, unnamed or repeated
+    columns, or a column the view contract requires."""
+    columns = projection(sql)
+    if columns is None:
+        return ["no result SELECT found"]
+    problems = []
+    if None in columns:
+        problems.append("a result column has no name (add AS <name>)")
+    named = [c for c in columns if c]
+    problems.extend("result column %s appears more than once" % c for c in sorted({c for c in named if named.count(c) > 1}))
+    problems.extend("result lacks contract column %s" % c for c in needed if c not in named)
+    return problems
+
+
+def source_line(folder, query_name, batch_line):
+    """The line of report_scripts.py that SQL Server's batch line came from,
+    or None when it cannot be told apart. Queries are authored as the text
+    the server runs (remote_batch), so a batch line is an authored line."""
+    try:
+        sd = sys.modules["serve_dashboard"]
+        lines = remote_body(getattr(sd, query_name))[0].split("\n")
+        target = lines[batch_line - 1].strip() if 0 < batch_line <= len(lines) else ""
+        source = (Path(folder) / "report_scripts.py").read_text(encoding="utf-8").split("\n")
+    except (KeyError, AttributeError, TypeError, OSError, UnicodeError):
+        return None
+    if not target:
+        return None
+    hits = [i + 1 for i, line in enumerate(source) if line.strip() == target]
+    if len(hits) > 1:
+        start = next((i for i, line in enumerate(source) if line.startswith(query_name + " = ")), None)
+        if start is not None:
+            after = [h for h in hits if h > start]
+            hits = after[:1] if after else hits
+    return hits[0] if len(hits) == 1 else None
 
 
 def inspect_source(sd, view, report=None):
@@ -216,11 +318,16 @@ def inspect_source(sd, view, report=None):
         raise DevError("Parameterized views must use their registered execution route")
     sql = getattr(sd, source["sql"])
     problems = sql_problems(sql)
+    # A view contract names the columns its page reads; a shape-only report
+    # is still checked for a named, unrepeated result.
+    needed = tuple(spec.get("required", ())) + tuple(spec.get("columns", ()))
+    problems.extend(projection_problems(sql, needed))
     if sd.BIND_HOST != "127.0.0.1":
         problems.append("candidate server is not loopback-only")
     return {"ok": not problems, "version": sd.VERSION, "view": view, "report": report,
             "query_sha256": hashlib.sha256(sql.encode("utf-8")).hexdigest(),
-            "schema": spec["schema"], "validation": validation, "problems": problems, "sql_executed": False}
+            "schema": spec["schema"], "validation": validation, "result_columns": len(projection(sql) or ()),
+            "problems": problems, "sql_executed": False}
 
 
 def worker(folder, view, settings):
@@ -266,9 +373,13 @@ def worker(folder, view, settings):
                 "Site Plan answer has missing workflow keys or task",
                 "Site Plan comparison requires complete workflow keys and task"}
             problem = str(exc) if str(exc) in safe else "comparison query/answer failed; inspect the source locally"
-            answer = {"ok": False, "problem": problem}
+            answer = dict({"ok": False, "problem": problem}, **exc.place)
         except sd.SSRSError as exc:
-            answer = {"ok": False, "problem": tool._category(exc)}
+            answer = dict({"ok": False, "problem": tool._category(exc)}, **tool.sql_place(exc))
+        place = answer.get("sql_error")
+        if place and place.get("batch_line"):
+            query = sd._SQL_REPORTS[result["report"]]["sql"]
+            place.update(query=query, source_line=source_line(folder, query, place["batch_line"]))
         result.update({"answer": answer, "ok": answer["ok"], "sql_executed": True})
     return result
 

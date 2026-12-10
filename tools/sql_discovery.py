@@ -107,7 +107,12 @@ def query_for(kind, linked=False):
 
 
 class DiscoveryError(Exception):
-    """A sanitized failure: a category, never upstream text."""
+    """A sanitized failure: a category, never upstream text. `place` holds
+    SQL Server's error number and batch line when it reported them (DEV2)."""
+
+    def __init__(self, message, place=None):
+        super().__init__(message)
+        self.place = place or {}
 
 
 class _Request:
@@ -138,6 +143,16 @@ def _category(exc):
     return _CATEGORY.get(getattr(exc, "http_code", 0), "query failed")
 
 
+def sql_place(exc):
+    """{"sql_error": {"number", "batch_line"}} from a failed database run
+    (roadmap DEV2, 6.27), or {} when SQL Server gave no number. Numbers only:
+    never the message, which can name hosts, logins or values."""
+    number = getattr(exc, "sql_number", None)
+    if number is None:
+        return {}
+    return {"sql_error": {"number": number, "batch_line": getattr(exc, "sql_line", None)}}
+
+
 def run_live(kind, values, linked=False):
     """Rows (list of dicts) from one fixed catalog query through the real
     bridge. Raise DiscoveryError with a category only."""
@@ -156,7 +171,7 @@ def run_live(kind, values, linked=False):
         data = sd._run_sql_report("sql_discovery", request=request,
                                   budget={"max_rows": 5000, "max_bytes": 4 * 1024 * 1024, "max_value_chars": 512})
     except sd.SSRSError as exc:
-        raise DiscoveryError(_category(exc))
+        raise DiscoveryError(_category(exc), sql_place(exc))
     finally:
         sd._SQL_REPORTS.pop("sql_discovery", None)
     import xml.etree.ElementTree as ET  # pylint: disable=import-outside-toplevel
@@ -249,7 +264,7 @@ def answer_report(view_id, data, request=None, elapsed_ms=None):
                                               spec.get("columns", ()), spec.get("payload"))
         seen = sd._report_rows(data, spec["required"])
     except sd.SSRSError as exc:
-        out.update(ok=False, problem=_category(exc))
+        out.update(ok=False, problem=_category(exc), **sql_place(exc))
         return out
     if seen is not None:
         rows, names, _root, _bad, _foreign = seen
@@ -302,8 +317,8 @@ def validate(view_id, answer=None, live=False, params=()):
     try:
         data = sd._fetch_database_view(view_id, request if sd.DATABASE_VIEWS[view_id].get("params") else None)
     except sd.SSRSError as exc:
-        return {"view": view_id, "ok": False, "problem": _category(exc),
-                "ms": int((time.monotonic() - started) * 1000)}
+        return dict({"view": view_id, "ok": False, "problem": _category(exc),
+                     "ms": int((time.monotonic() - started) * 1000)}, **sql_place(exc))
     return answer_report(view_id, data, request, int((time.monotonic() - started) * 1000))
 
 
@@ -440,7 +455,7 @@ def run_compare_site_plan(against="copy"):
         live_data = sd._run_sql_report("land_use_live")
         live_ms = int((time.monotonic() - started) * 1000)
     except sd.SSRSError as exc:
-        raise DiscoveryError(_category(exc))
+        raise DiscoveryError(_category(exc), sql_place(exc))
     finally:
         sd.LAND_USE_LIVE_SQL = saved
     result = compare_site_plan(site_plan_rows(copy_data), site_plan_rows(live_data))

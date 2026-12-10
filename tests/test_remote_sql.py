@@ -1,0 +1,124 @@
+"""Roadmap DEV2 (6.27): SQL authored as plain text, generated remote quoting,
+full-projection preflight and numeric SQL error places. Synthetic only: no
+SQL Server, PowerShell or city system is used."""
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
+import report_scripts as rs  # noqa: E402
+import serve_dashboard as sd  # noqa: E402
+import sql_dev as dev  # noqa: E402
+import sql_discovery as discovery  # noqa: E402
+
+SOURCE = (ROOT / "report_scripts.py").read_text(encoding="utf-8")
+
+
+class GeneratorTests(unittest.TestCase):
+    def test_quotes_are_generated_and_round_trip(self):
+        plain = "\nSELECT 'a' AS A, NULLIF(x,'') AS B -- the applicant's note\nFROM t;\n"
+        batch = rs.remote_batch(plain)
+        self.assertEqual(batch, "\nDECLARE @q nvarchar(max) = N'" + plain.replace("'", "''") + "';\nEXEC (@q) AT ERDBPROD;\n")
+        self.assertEqual(dev.remote_body(batch), (plain, True))
+        # 6.12: a quote in a comment ended the hand-written N'...' early.
+        self.assertEqual(dev.sql_problems(batch), [])
+        self.assertTrue(dev.sql_problems("DECLARE @q nvarchar(max) = N'SELECT 1 -- it's\n';\nEXEC (@q) AT ERDBPROD;"))
+
+    def test_count_probe_shares_the_plain_predicate(self):
+        probe = rs.remote_count("FROM t WHERE s = 'A'")
+        self.assertEqual(probe, "EXEC ('SELECT COUNT_BIG(*) FROM t WHERE s = ''A''') AT ERDBPROD")
+        self.assertEqual(dict(rs.DB_PROBES)["db_tasks_live"], rs.remote_count(rs.TASKS_CANDIDATE_FROM_SQL))
+
+    def test_parameterized_scope_keeps_markers_and_bind_order(self):
+        batch = rs.remote_batch("\nSELECT a AS A FROM t WHERE r = ? AND d >= ?;\n", params=("@p_record", "@p_since"))
+        self.assertTrue(batch.rstrip().endswith("EXEC (@q, @p_record, @p_since) AT ERDBPROD;"))
+        self.assertEqual(sd.binding_problems(batch, ["@p_record", "@p_since"], "ERDBPROD"), [])
+        self.assertTrue(sd.binding_problems(batch, ["@p_since", "@p_record", "@p_extra"], "ERDBPROD"))
+
+    def test_remote_text_is_only_written_by_the_generator(self):
+        # Hand-doubled remote batches are what broke 6.11 and 6.12; every
+        # linked query and probe now goes through remote_batch/remote_count.
+        self.assertEqual(SOURCE.count("DECLARE @q nvarchar(max) = N'"), 1)
+        self.assertEqual(SOURCE.count('"EXEC (' + "'"), 1)   # remote_count's own text alone
+        linked = [spec["sql"] for spec in sd._SQL_REPORTS.values() if spec.get("linked")]
+        self.assertTrue(linked)
+        for name in linked:
+            self.assertRegex(SOURCE, r"\n" + name + r" = remote_batch\(", name)
+
+
+class ProjectionTests(unittest.TestCase):
+    def test_every_registered_query_has_a_named_result_with_its_contract_columns(self):
+        for report, spec in sd._SQL_REPORTS.items():
+            sql = getattr(sd, spec["sql"])
+            contract = sd.DATABASE_VIEWS.get(report, {})
+            needed = tuple(contract.get("required", ())) + tuple(contract.get("columns", ()))
+            self.assertEqual(dev.sql_problems(sql), [], report)
+            self.assertEqual(dev.projection_problems(sql, needed), [], report)
+            self.assertTrue(dev.inspect_source(sd, report)["ok"], report)
+
+    def test_the_result_select_is_the_last_one_not_into_a_staging_table(self):
+        sql = rs.remote_batch("\nSELECT a, b INTO #s FROM t;\nSELECT s.a AS RecordID, COUNT(*) AS N, s.[b]\nFROM #s AS s GROUP BY s.a, s.b;\nDROP TABLE #s;\n")
+        self.assertEqual(dev.projection(sql), ["RecordID", "N", "b"])
+        self.assertEqual(dev.projection("SELECT TOP (5) DISTINCT x.Id FROM x"), ["Id"])
+
+    def test_projection_problems_name_what_is_wrong(self):
+        self.assertEqual(dev.projection_problems("SELECT a AS A, a AS A, b + 1 FROM t", ("A", "Missing")),
+                         ["a result column has no name (add AS <name>)", "result column A appears more than once",
+                          "result lacks contract column Missing"])
+        self.assertEqual(dev.projection_problems("DROP TABLE #x"), ["no result SELECT found"])
+        self.assertIn("a /* NAME */ splice placeholder was not replaced",
+                      dev.sql_problems(rs.remote_batch("SELECT a AS A /* TASK_CANDIDATES */")))
+
+    def test_a_contract_column_removed_from_the_query_is_caught_offline(self):
+        broken = sd.ISSUED_SQL.replace(" AS Balance", " AS Balanse")
+        with mock.patch.object(sd, "ISSUED_SQL", broken):
+            result = dev.inspect_source(sd, "issued")
+        self.assertFalse(result["ok"])
+        self.assertIn("result lacks contract column Balance", result["problems"])
+
+
+def _completed(text):
+    return subprocess.CompletedProcess([], 0, text.encode("utf-8"), b"")
+
+
+class ErrorPlaceTests(unittest.TestCase):
+    def run_failing(self, text, request=None):
+        with mock.patch.object(sd.subprocess, "run", return_value=_completed(text)):
+            with self.assertRaises(sd.SSRSError) as caught:
+                sd._run_sql_report("issued", request=request)
+        return caught.exception
+
+    def test_number_and_batch_line_are_kept_apart_from_the_message(self):
+        exc = self.run_failing("ERR:500:SQL#102@12:Incorrect syntax near 'EXAMPLE'.")
+        self.assertEqual((exc.sql_number, exc.sql_line), (102, 12))
+        self.assertNotIn("SQL#", exc.message)
+        self.assertIn("Incorrect syntax", exc.message)          # staff detail unchanged
+        plain = self.run_failing("ERR:500:no place given")
+        self.assertEqual((plain.sql_number, plain.sql_line), (None, None))
+
+    def test_the_developer_report_has_numbers_and_the_authored_line_never_the_message(self):
+        failure = sd.SSRSError(500, "PRIVATE driver text EXAMPLE-HOST", sql_number=207, sql_line=12)
+        with mock.patch.object(discovery, "validate", side_effect=discovery.DiscoveryError("query failed", discovery.sql_place(failure))):
+            result = dev.worker(ROOT, "issued", {"live": True, "params": []})
+        place = result["answer"]["sql_error"]
+        self.assertEqual((place["number"], place["batch_line"], place["query"]), (207, 12, "ISSUED_SQL"))
+        line = SOURCE.split("\n")[place["source_line"] - 1]
+        self.assertEqual(line.strip(), dev.remote_body(sd.ISSUED_SQL)[0].split("\n")[11].strip())
+        self.assertNotIn("PRIVATE", repr(result))
+        with mock.patch.object(sd, "_run_sql_report", side_effect=failure):
+            shape = dev.worker(ROOT, "land_use_live", {"live": True, "params": []})
+        self.assertEqual(shape["answer"]["sql_error"]["number"], 207)
+        self.assertNotIn("PRIVATE", repr(shape))
+
+    def test_powershell_writes_numbers_only_and_drops_them_for_its_own_refusals(self):
+        script = rs.PS_SQL_SCRIPT
+        self.assertIn('$diag = "SQL#" + [string]$n + "@" + [string]$e.LineNumber + ":"', script)
+        self.assertIn('[Console]::Out.Write("ERR:" + $code + ":" + $diag + $msg)', script)
+        self.assertEqual(script.count('$diag = ""'), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

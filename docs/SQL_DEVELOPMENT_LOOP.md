@@ -41,7 +41,10 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
 
    The report identifies the commit, runtime version, query SHA-256, schema and
    structural problems. It catches the malformed remote-string and JOIN-after-
-   WHERE errors encountered during S1. These checks are not a SQL Server
+   WHERE errors encountered during S1, an unreplaced `/* NAME */` splice, and
+   (6.27) problems in the full result SELECT: an unnamed or repeated column,
+   or a column the view contract requires that the query no longer returns.
+   `result_columns` says how many columns the result has. These checks are not a SQL Server
    compiler, permission check or proof that database columns exist. A registered
    SQL report without a DATABASE_VIEWS contract is explicitly labelled shape
    only; do not treat it as verified key/row mapping.
@@ -56,7 +59,11 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
    This starts a fresh process against that candidate's fixed query, not the
    installed staff server or its caches. It returns counts, bytes, timing and
    contract/error categories, never permit rows, names, raw driver messages or
-   credentials. `--output` writes UTF-8 JSON directly, avoiding Windows
+   credentials. When SQL Server rejects the query, `answer.sql_error` gives
+   its error `number`, the `batch_line` it reported, the `query` constant and
+   the `source_line` in `report_scripts.py` that line came from (6.27): for
+   example number 207 (invalid column name) at a given line. Look the number
+   up locally; the message itself is never included. `--output` writes UTF-8 JSON directly, avoiding Windows
    PowerShell redirection encoding. It overwrites only this tool's own report
    format, never an unrelated existing file. Request parameters use the source's declared typed contract:
    `--param name=value`; values are not included in the report. Query shape,

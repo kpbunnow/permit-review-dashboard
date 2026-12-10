@@ -16,6 +16,8 @@ against the report server or the database takes a new release.
   PS_SQL_SCRIPT      PowerShell that runs a report's query and writes report XML
   DB_PROBES          read-only checks for --diagnose --database (one number each)
   PS_DB_PROBE_SCRIPT PowerShell that runs DB_PROBES, prints name=number lines
+  remote_batch()     wraps ordinary T-SQL as one batch run on a linked server
+  remote_count()     the count-only probe of a shared candidate FROM ... WHERE
   report_server_reason()  the report server's own explanation from an error page
 
 Standard library only. The PowerShell must stay ASCII-only Windows PowerShell
@@ -23,6 +25,36 @@ Standard library only. The PowerShell must stay ASCII-only Windows PowerShell
 """
 
 import re
+
+# The linked server live Accela is read through (EXEC ... AT runs a batch
+# there; OPENQUERY's 8,000-character limit does not apply).
+LIVE_LINK = "ERDBPROD"
+
+
+def remote_text(sql):
+    """Ordinary T-SQL as the body of an N'...' literal: every quote doubled."""
+    return sql.replace("'", "''")
+
+
+def remote_batch(sql, link=LIVE_LINK, params=()):
+    """One fixed batch run on a linked server, written as ordinary T-SQL.
+
+    Roadmap DEV2 (6.27): queries are authored as the text SQL Server runs,
+    and the quoting is generated here. Until 6.26 each remote batch was
+    hand-written inside N'...' with every quote doubled; one undoubled quote
+    in a comment broke the issued query on the city PC (6.12). The output is
+    byte-for-byte what the hand-doubled text was (tests/test_remote_sql.py).
+    `params` names the bound @p_ values a parameterized query passes on, in
+    the order of its "?" markers (serve_dashboard.binding_problems checks it).
+    """
+    args = "".join(", " + name for name in params)
+    return "\nDECLARE @q nvarchar(max) = N'" + remote_text(sql) + "';\nEXEC (@q" + args + ") AT " + link + ";\n"
+
+
+def remote_count(sql, link=LIVE_LINK):
+    """The count-only probe EXEC ('SELECT COUNT_BIG(*) <sql>') AT <link>, for
+    a shared candidate FROM ... WHERE (or any SQL after SELECT COUNT_BIG(*))."""
+    return "EXEC ('SELECT COUNT_BIG(*) " + remote_text(sql) + "') AT " + link
 
 # Based on the report's query from the Land Use Active Workflow Tasks .rdl
 # (dataset ActiveTasks, 2026-11-25). It lives HERE, in code shipped with each
@@ -152,7 +184,7 @@ ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK
 #     STEPORDER is that number as 15 digits, which TRY_CAST(... AS int) in
 #     LAND_USE_SQL turns into NULL, so tasks there came out by name.
 # Same aliases as LAND_USE_SQL, so the page reads both alike. Read-only; no
-# temporary tables. No quote marks in comments inside the batch (6.12).
+# temporary tables. Written as the text SQL Server runs; remote_batch generates the quoting (6.27).
 LAND_USE_LIVE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS G
   ON G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
@@ -162,20 +194,19 @@ OUTER APPLY (SELECT CASE WHEN MIN(x.PARENTTASKNAME) = MAX(x.PARENTTASKNAME) THEN
     WHERE x.SERV_PROV_CODE = G.SERV_PROV_CODE AND x.B1_PER_ID1 = G.B1_PER_ID1
       AND x.B1_PER_ID2 = G.B1_PER_ID2 AND x.B1_PER_ID3 = G.B1_PER_ID3
       AND x.RELATION_SEQ_ID = G.RELATION_SEQ_ID) AS PG
-WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-  AND (A.B1_ALT_ID LIKE ''LNDUSE%'' OR A.B1_ALT_ID LIKE ''LNDMAP%''
-       OR A.B1_ALT_ID LIKE ''LNDMAC%'' OR A.B1_ALT_ID LIKE ''LNDSPR%'')
-  AND ISNULL(A.B1_APPL_STATUS,'''') <> ''Closed''
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND (A.B1_ALT_ID LIKE 'LNDUSE%' OR A.B1_ALT_ID LIKE 'LNDMAP%'
+       OR A.B1_ALT_ID LIKE 'LNDMAC%' OR A.B1_ALT_ID LIKE 'LNDSPR%')
+  AND ISNULL(A.B1_APPL_STATUS,'') <> 'Closed'
   AND A.B1_FILE_DD >= DATEADD(day, -30, CAST(GETDATE() AS date))
-  AND (G.SD_CHK_LV1 = ''Y''
-       OR (PG.PARENT = ''LM Agency Verification''
+  AND (G.SD_CHK_LV1 = 'Y'
+       OR (PG.PARENT = 'LM Agency Verification'
            AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS P
                        WHERE P.SERV_PROV_CODE = A.SERV_PROV_CODE AND P.B1_PER_ID1 = A.B1_PER_ID1
                          AND P.B1_PER_ID2 = A.B1_PER_ID2 AND P.B1_PER_ID3 = A.B1_PER_ID3
-                         AND P.SD_PRO_DES = ''LM Agency Verification'' AND P.SD_CHK_LV1 = ''Y'')))"""
+                         AND P.SD_PRO_DES = 'LM Agency Verification' AND P.SD_CHK_LV1 = 'Y')))"""
 
-LAND_USE_LIVE_SQL = r"""
-DECLARE @q nvarchar(max) = N'
+LAND_USE_LIVE_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
 SELECT T.B1_ALT_ID AS RecordId, T.SERV_PROV_CODE AS AgencyId,
@@ -183,19 +214,19 @@ SELECT T.B1_ALT_ID AS RecordId, T.SERV_PROV_CODE AS AgencyId,
        CONVERT(varchar(30), T.RELATION_SEQ_ID) AS TID4, CONVERT(varchar(30), T.SD_STP_NUM) AS TID5,
        T.B1_APP_TYPE_ALIAS AS RecordType, BW.B1_WORK_DESC AS DetailedDescription,
        T.B1_APPL_STATUS AS RecordStatus, T.B1_FILE_DD AS RecordOpenDate, ad.SiteAddress AS SiteAddress,
-       LTRIM(RTRIM(ISNULL(rp.B1_FNAME,'''') + '' '' + ISNULL(rp.B1_LNAME,''''))) AS RespPartyName,
+       LTRIM(RTRIM(ISNULL(rp.B1_FNAME,'') + ' ' + ISNULL(rp.B1_LNAME,''))) AS RespPartyName,
        rp.B1_BUSINESS_NAME AS RespPartyOrg, rp.B1_EMAIL AS RespPartyEmail,
-       LTRIM(RTRIM(ISNULL(ap.B1_FNAME,'''') + '' '' + ISNULL(ap.B1_LNAME,''''))) AS ApplicantName,
+       LTRIM(RTRIM(ISNULL(ap.B1_FNAME,'') + ' ' + ISNULL(ap.B1_LNAME,''))) AS ApplicantName,
        ap.B1_BUSINESS_NAME AS ApplicantOrg, ap.B1_EMAIL AS ApplicantEmail,
-       CASE WHEN T.PARENT = ''LM Agency Verification'' THEN ''LM Agency Verification Subtask''
-            ELSE ''Other Active Task'' END AS RowSource,
+       CASE WHEN T.PARENT = 'LM Agency Verification' THEN 'LM Agency Verification Subtask'
+            ELSE 'Other Active Task' END AS RowSource,
        T.PARENT AS ParentTask, T.SD_PRO_DES AS Task, T.SD_APP_DES AS TaskStatus,
        T.SD_CHK_LV1 AS IsActive, T.SD_CHK_LV2 AS IsComplete,
-       LTRIM(RTRIM(ISNULL(T.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(T.GA_MNAME,'''') IS NOT NULL
-             THEN T.GA_MNAME + '' '' ELSE '''' END + ISNULL(T.GA_LNAME,''''))) AS ActionBy,
+       LTRIM(RTRIM(ISNULL(T.GA_FNAME,'') + ' ' + CASE WHEN NULLIF(T.GA_MNAME,'') IS NOT NULL
+             THEN T.GA_MNAME + ' ' ELSE '' END + ISNULL(T.GA_LNAME,''))) AS ActionBy,
        D2.R3_DEPTNAME AS ActionByDept,
-       LTRIM(RTRIM(ISNULL(T.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(T.ASGN_MNAME,'''') IS NOT NULL
-             THEN T.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(T.ASGN_LNAME,''''))) AS AssignedTo,
+       LTRIM(RTRIM(ISNULL(T.ASGN_FNAME,'') + ' ' + CASE WHEN NULLIF(T.ASGN_MNAME,'') IS NOT NULL
+             THEN T.ASGN_MNAME + ' ' ELSE '' END + ISNULL(T.ASGN_LNAME,''))) AS AssignedTo,
        D1.R3_DEPTNAME AS AssignedDept,
        T.G6_ASGN_DD AS DateAssigned, T.G6_STAT_DD AS DateStatus, T.SD_COMMENT AS Comments
 FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
@@ -223,41 +254,39 @@ LEFT JOIN dbo.BWORKDES AS BW
  AND BW.B1_PER_ID2 = T.B1_PER_ID2 AND BW.B1_PER_ID3 = T.B1_PER_ID3
 OUTER APPLY (   -- site address, primary first, with city, state and zip (as LAND_USE_SQL)
     SELECT TOP 1 LTRIM(RTRIM(
-        ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)), '''') +
-        (CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START, '''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END) +
-        (CASE WHEN ISNULL(y.B1_STR_DIR, '''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END) +
-        (CASE WHEN ISNULL(y.B1_STR_NAME, '''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END) +
-        (CASE WHEN ISNULL(y.B1_STR_SUFFIX, '''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END) +
-        (CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR, '''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END) +
-        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '''') = '''' AND ISNULL(y.B1_UNIT_START, '''') <> ''''
-              THEN '', #'' + y.B1_UNIT_START ELSE '''' END) +
-        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '''') <> ''''
-              THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START, '''') ELSE '''' END) +
-        (CASE WHEN ISNULL(y.B1_SITUS_CITY, '''')  = '''' THEN '''' ELSE '', '' + y.B1_SITUS_CITY  END) +
-        (CASE WHEN ISNULL(y.B1_SITUS_STATE, '''') = '''' THEN '''' ELSE '', '' + y.B1_SITUS_STATE END) +
-        '' '' + ISNULL(y.B1_SITUS_ZIP, '''')
+        ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)), '') +
+        (CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START, '') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_DIR, '')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_NAME, '')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX, '')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR, '')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '') = '' AND ISNULL(y.B1_UNIT_START, '') <> ''
+              THEN ', #' + y.B1_UNIT_START ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_UNIT_TYPE, '') <> ''
+              THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START, '') ELSE '' END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_CITY, '')  = '' THEN '' ELSE ', ' + y.B1_SITUS_CITY  END) +
+        (CASE WHEN ISNULL(y.B1_SITUS_STATE, '') = '' THEN '' ELSE ', ' + y.B1_SITUS_STATE END) +
+        ' ' + ISNULL(y.B1_SITUS_ZIP, '')
     )) AS SiteAddress
     FROM dbo.B3ADDRES AS y
     WHERE y.SERV_PROV_CODE = T.SERV_PROV_CODE AND y.B1_PER_ID1 = T.B1_PER_ID1
-      AND y.B1_PER_ID2 = T.B1_PER_ID2 AND y.B1_PER_ID3 = T.B1_PER_ID3 AND y.REC_STATUS = ''A''
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG, ''''), ''N'') DESC, y.B1_ADDRESS_NBR
+      AND y.B1_PER_ID2 = T.B1_PER_ID2 AND y.B1_PER_ID3 = T.B1_PER_ID3 AND y.REC_STATUS = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG, ''), 'N') DESC, y.B1_ADDRESS_NBR
 ) AS ad
 OUTER APPLY (SELECT TOP 1 c.B1_FNAME, c.B1_LNAME, c.B1_BUSINESS_NAME, c.B1_EMAIL
     FROM dbo.B3CONTACT AS c
     WHERE c.SERV_PROV_CODE = T.SERV_PROV_CODE AND c.B1_PER_ID1 = T.B1_PER_ID1
       AND c.B1_PER_ID2 = T.B1_PER_ID2 AND c.B1_PER_ID3 = T.B1_PER_ID3
-      AND c.B1_CONTACT_TYPE = ''Applicant'' AND c.REC_STATUS = ''A''
+      AND c.B1_CONTACT_TYPE = 'Applicant' AND c.REC_STATUS = 'A'
     ORDER BY c.B1_CONTACT_NBR) AS ap
 OUTER APPLY (SELECT TOP 1 c.B1_FNAME, c.B1_LNAME, c.B1_BUSINESS_NAME, c.B1_EMAIL
     FROM dbo.B3CONTACT AS c
     WHERE c.SERV_PROV_CODE = T.SERV_PROV_CODE AND c.B1_PER_ID1 = T.B1_PER_ID1
       AND c.B1_PER_ID2 = T.B1_PER_ID2 AND c.B1_PER_ID3 = T.B1_PER_ID3
-      AND c.B1_CONTACT_TYPE = ''Responsible Party'' AND c.REC_STATUS = ''A''
+      AND c.B1_CONTACT_TYPE = 'Responsible Party' AND c.REC_STATUS = 'A'
     ORDER BY c.B1_CONTACT_NBR) AS rp
 ORDER BY T.B1_ALT_ID, T.SD_PRO_ORD, T.PARENT, T.SD_PRO_DES;
-';
-EXEC (@q) AT ERDBPROD;
-""".replace("/* LAND_USE_LIVE_CANDIDATES */", LAND_USE_LIVE_CANDIDATE_FROM_SQL)
+""".replace("/* LAND_USE_LIVE_CANDIDATES */", LAND_USE_LIVE_CANDIDATE_FROM_SQL))
 
 # The active workflow report's own query (Permit_Active_Workflow.rdl, dataset
 # on /AccelaReporting, December 2026), minus its RecordURL column, which the
@@ -307,29 +336,28 @@ SELECT w.[RECORD_ID]
 # Population, as decided with the Historic reviewers (2026-12-07): Landmark
 # Review or Local Historic Review active, OR Permit Issuance active with one of
 # those reviews Approved, at any age. Column names are CONFIG.HISTORIC.NAMED_COLUMNS.
-HISTORIC_SQL = r"""
-DECLARE @q nvarchar(max) = N'
+HISTORIC_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
 -- Step 1: the permits Historic lists, with both review tasks side by side, saved once.
 -- Decided 2026-12-07: keep the approved-awaiting-issuance rule with no age limit (old ones handled manually).
 -- Population: Landmark Review or Local Historic Review is active, OR Permit Issuance is
--- active and one of those reviews is ''Approved''.
+-- active and one of those reviews is 'Approved'.
 WITH Iss AS (
     SELECT DISTINCT P.SERV_PROV_CODE, P.B1_PER_ID1, P.B1_PER_ID2, P.B1_PER_ID3
     FROM dbo.GPROCESS AS P
-    WHERE P.SERV_PROV_CODE = ''MADISON'' AND P.SD_PRO_DES = ''Permit Issuance'' AND P.SD_CHK_LV1 = ''Y''
+    WHERE P.SERV_PROV_CODE = 'MADISON' AND P.SD_PRO_DES = 'Permit Issuance' AND P.SD_CHK_LV1 = 'Y'
 ),
 RT AS (
     SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3,
-           B.SD_PRO_DES AS TASK, ISNULL(NULLIF(B.SD_CHK_LV1,''''),''N'') AS IS_ACTIVE,
-           ISNULL(NULLIF(B.SD_CHK_LV2,''''),''N'') AS IS_DONE,
+           B.SD_PRO_DES AS TASK, ISNULL(NULLIF(B.SD_CHK_LV1,''),'N') AS IS_ACTIVE,
+           ISNULL(NULLIF(B.SD_CHK_LV2,''),'N') AS IS_DONE,
            CASE WHEN iss.B1_PER_ID1 IS NOT NULL THEN 1 ELSE 0 END AS ISS,
-           ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL THEN B.GA_MNAME + '' '' ELSE '''' END
-             + ISNULL(B.GA_LNAME,'''') AS BY_NAME,
+           ISNULL(B.GA_FNAME,'') + ' ' + CASE WHEN NULLIF(B.GA_MNAME,'') IS NOT NULL THEN B.GA_MNAME + ' ' ELSE '' END
+             + ISNULL(B.GA_LNAME,'') AS BY_NAME,
            B.SD_APP_DES AS STATUS, B.SD_COMMENT AS COMMENTS, B.G6_STAT_DD AS DT,
            ROW_NUMBER() OVER (PARTITION BY A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, B.SD_PRO_DES
-                              ORDER BY CASE WHEN B.SD_CHK_LV1 = ''Y'' THEN 0 ELSE 1 END, B.G6_STAT_DD DESC) AS rn
+                              ORDER BY CASE WHEN B.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, B.G6_STAT_DD DESC) AS rn
     FROM dbo.B1PERMIT AS A
     JOIN dbo.GPROCESS AS B
       ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
@@ -337,35 +365,35 @@ RT AS (
     LEFT JOIN Iss AS iss
       ON iss.SERV_PROV_CODE = A.SERV_PROV_CODE AND iss.B1_PER_ID1 = A.B1_PER_ID1
      AND iss.B1_PER_ID2 = A.B1_PER_ID2 AND iss.B1_PER_ID3 = A.B1_PER_ID3
-    WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-      AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
-      AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-      AND (A.B1_APPL_CLASS = ''COMPLETE'' OR NULLIF(A.B1_APPL_CLASS,'''') IS NULL)
-      AND B.SD_PRO_DES IN (''Landmark Review'',''Local Historic Review'')
-      AND (B.SD_CHK_LV1 = ''Y'' OR iss.B1_PER_ID1 IS NOT NULL)
+    WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+      AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
+      AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+      AND (A.B1_APPL_CLASS = 'COMPLETE' OR NULLIF(A.B1_APPL_CLASS,'') IS NULL)
+      AND B.SD_PRO_DES IN ('Landmark Review','Local Historic Review')
+      AND (B.SD_CHK_LV1 = 'Y' OR iss.B1_PER_ID1 IS NOT NULL)
 )
 SELECT SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3,
-       MAX(CASE WHEN TASK = ''Landmark Review''       THEN BY_NAME  END) AS L_BY,
-       MAX(CASE WHEN TASK = ''Landmark Review''       THEN STATUS   END) AS L_ST,
-       MAX(CASE WHEN TASK = ''Landmark Review''       THEN COMMENTS END) AS L_CM,
-       MAX(CASE WHEN TASK = ''Landmark Review''       THEN DT       END) AS L_DT,
-       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN BY_NAME  END) AS H_BY,
-       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN STATUS   END) AS H_ST,
-       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN COMMENTS END) AS H_CM,
-       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN DT       END) AS H_DT,
+       MAX(CASE WHEN TASK = 'Landmark Review'       THEN BY_NAME  END) AS L_BY,
+       MAX(CASE WHEN TASK = 'Landmark Review'       THEN STATUS   END) AS L_ST,
+       MAX(CASE WHEN TASK = 'Landmark Review'       THEN COMMENTS END) AS L_CM,
+       MAX(CASE WHEN TASK = 'Landmark Review'       THEN DT       END) AS L_DT,
+       MAX(CASE WHEN TASK = 'Local Historic Review' THEN BY_NAME  END) AS H_BY,
+       MAX(CASE WHEN TASK = 'Local Historic Review' THEN STATUS   END) AS H_ST,
+       MAX(CASE WHEN TASK = 'Local Historic Review' THEN COMMENTS END) AS H_CM,
+       MAX(CASE WHEN TASK = 'Local Historic Review' THEN DT       END) AS H_DT,
        -- Explicit workflow flags per task (roadmap A2): NULL = the task is not on the
        -- permit (or not listed), Y/N = SD_CHK_LV1 active / SD_CHK_LV2 complete. The page
        -- reads presence from these, never from blank reviewer/status/comments.
-       MAX(CASE WHEN TASK = ''Landmark Review''       THEN IS_ACTIVE END) AS L_ACT,
-       MAX(CASE WHEN TASK = ''Landmark Review''       THEN IS_DONE   END) AS L_DONE,
-       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN IS_ACTIVE END) AS H_ACT,
-       MAX(CASE WHEN TASK = ''Local Historic Review'' THEN IS_DONE   END) AS H_DONE
+       MAX(CASE WHEN TASK = 'Landmark Review'       THEN IS_ACTIVE END) AS L_ACT,
+       MAX(CASE WHEN TASK = 'Landmark Review'       THEN IS_DONE   END) AS L_DONE,
+       MAX(CASE WHEN TASK = 'Local Historic Review' THEN IS_ACTIVE END) AS H_ACT,
+       MAX(CASE WHEN TASK = 'Local Historic Review' THEN IS_DONE   END) AS H_DONE
 INTO #rp
 FROM RT
 WHERE rn = 1
 GROUP BY SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3
-HAVING MAX(CASE WHEN IS_ACTIVE = ''Y'' THEN 1 ELSE 0 END) = 1
-    OR (MAX(ISS) = 1 AND MAX(CASE WHEN STATUS = ''Approved'' THEN 1 ELSE 0 END) = 1);
+HAVING MAX(CASE WHEN IS_ACTIVE = 'Y' THEN 1 ELSE 0 END) = 1
+    OR (MAX(ISS) = 1 AND MAX(CASE WHEN STATUS = 'Approved' THEN 1 ELSE 0 END) = 1);
 
 CREATE CLUSTERED INDEX ix_rp ON #rp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
 
@@ -373,12 +401,12 @@ CREATE CLUSTERED INDEX ix_rp ON #rp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_
 -- the dashboard reads them (CONFIG.HISTORIC.NAMED_COLUMNS). One row per permit.
 WITH ATK AS (   -- every active task on the permit, comma-separated
     SELECT g.SERV_PROV_CODE, g.B1_PER_ID1, g.B1_PER_ID2, g.B1_PER_ID3,
-           STRING_AGG(g.SD_PRO_DES, '', '') WITHIN GROUP (ORDER BY g.SD_PRO_DES) AS TASKS
+           STRING_AGG(g.SD_PRO_DES, ', ') WITHIN GROUP (ORDER BY g.SD_PRO_DES) AS TASKS
     FROM (SELECT DISTINCT b.SERV_PROV_CODE, b.B1_PER_ID1, b.B1_PER_ID2, b.B1_PER_ID3, b.SD_PRO_DES
           FROM dbo.GPROCESS AS b
           JOIN #rp AS k ON k.SERV_PROV_CODE = b.SERV_PROV_CODE AND k.B1_PER_ID1 = b.B1_PER_ID1
                        AND k.B1_PER_ID2 = b.B1_PER_ID2 AND k.B1_PER_ID3 = b.B1_PER_ID3
-          WHERE b.SD_CHK_LV1 = ''Y'') AS g
+          WHERE b.SD_CHK_LV1 = 'Y') AS g
     GROUP BY g.SERV_PROV_CODE, g.B1_PER_ID1, g.B1_PER_ID2, g.B1_PER_ID3
 ),
 INK AS (        -- latest Intake status date
@@ -386,14 +414,14 @@ INK AS (        -- latest Intake status date
     FROM dbo.GPROCESS_HISTORY AS h
     JOIN #rp AS k ON k.SERV_PROV_CODE = h.SERV_PROV_CODE AND k.B1_PER_ID1 = h.B1_PER_ID1
                  AND k.B1_PER_ID2 = h.B1_PER_ID2 AND k.B1_PER_ID3 = h.B1_PER_ID3
-    WHERE h.REC_STATUS = ''A'' AND h.SD_PRO_DES = ''Intake''
+    WHERE h.REC_STATUS = 'A' AND h.SD_PRO_DES = 'Intake'
     GROUP BY h.SERV_PROV_CODE, h.B1_PER_ID1, h.B1_PER_ID2, h.B1_PER_ID3
 ),
 PR AS (         -- licensed professional, primary first
     SELECT c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3,
            c.B1_BUS_NAME AS NM, c.B1_PHONE1 AS PH, c.B1_EMAIL AS EM,
            ROW_NUMBER() OVER (PARTITION BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3
-                              ORDER BY CASE WHEN COALESCE(NULLIF(c.B1_PRINT_FLAG,''''),''N'') = ''Y'' THEN 0 ELSE 1 END,
+                              ORDER BY CASE WHEN COALESCE(NULLIF(c.B1_PRINT_FLAG,''),'N') = 'Y' THEN 0 ELSE 1 END,
                                        c.B1_BUS_NAME) AS rn
     FROM dbo.B3CONTRA AS c
     JOIN #rp AS k ON k.SERV_PROV_CODE = c.SERV_PROV_CODE AND k.B1_PER_ID1 = c.B1_PER_ID1
@@ -401,17 +429,17 @@ PR AS (         -- licensed professional, primary first
 ),
 AC AS (         -- application contact (custom fields; FN_GET_APP_SPEC_INFO is not used)
     SELECT c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3,
-           MAX(CASE WHEN c.B1_CHECKBOX_DESC = ''Contact Person''   THEN c.B1_CHECKLIST_COMMENT END) AS NM,
-           MAX(CASE WHEN c.B1_CHECKBOX_DESC = ''Telephone Number'' THEN c.B1_CHECKLIST_COMMENT END) AS PH,
-           MAX(CASE WHEN c.B1_CHECKBOX_DESC = ''Email''            THEN c.B1_CHECKLIST_COMMENT END) AS EM
+           MAX(CASE WHEN c.B1_CHECKBOX_DESC = 'Contact Person'   THEN c.B1_CHECKLIST_COMMENT END) AS NM,
+           MAX(CASE WHEN c.B1_CHECKBOX_DESC = 'Telephone Number' THEN c.B1_CHECKLIST_COMMENT END) AS PH,
+           MAX(CASE WHEN c.B1_CHECKBOX_DESC = 'Email'            THEN c.B1_CHECKLIST_COMMENT END) AS EM
     FROM dbo.BCHCKBOX AS c
     JOIN #rp AS k ON k.SERV_PROV_CODE = c.SERV_PROV_CODE AND k.B1_PER_ID1 = c.B1_PER_ID1
                  AND k.B1_PER_ID2 = c.B1_PER_ID2 AND k.B1_PER_ID3 = c.B1_PER_ID3
-    WHERE c.REC_STATUS = ''A'' AND c.B1_CHECKBOX_DESC IN (''Contact Person'',''Telephone Number'',''Email'')
+    WHERE c.REC_STATUS = 'A' AND c.B1_CHECKBOX_DESC IN ('Contact Person','Telephone Number','Email')
     GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3
 )
-SELECT A.B1_ALT_ID AS RecordID, ad.AddrLine AS Address, ISNULL(pa.Dist,'''') AS District,
-       CASE pa.LM WHEN ''L'' THEN ''Landmark'' WHEN ''A'' THEN ''Adjacent to Landmark'' ELSE ISNULL(pa.LM,'''') END AS Designation,
+SELECT A.B1_ALT_ID AS RecordID, ad.AddrLine AS Address, ISNULL(pa.Dist,'') AS District,
+       CASE pa.LM WHEN 'L' THEN 'Landmark' WHEN 'A' THEN 'Adjacent to Landmark' ELSE ISNULL(pa.LM,'') END AS Designation,
        BW.B1_WORK_DESC AS Description,
        ac.NM AS DesignerName, ac.PH AS DesignerPhone, ac.EM AS DesignerEmail,
        D.BALANCE AS Balance, atk.TASKS AS Tasks, ink.DT AS IntakeDate,
@@ -441,42 +469,40 @@ LEFT JOIN AC AS ac ON ac.SERV_PROV_CODE = A.SERV_PROV_CODE AND ac.B1_PER_ID1 = A
                   AND ac.B1_PER_ID2 = A.B1_PER_ID2 AND ac.B1_PER_ID3 = A.B1_PER_ID3
 OUTER APPLY (   -- street line, primary address first (replaces FN_GET_ADDRESS_INFO)
     SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
            )) AS AddrLine
     FROM dbo.B3ADDRES AS y
     WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
 ) AS ad
 OUTER APPLY (   -- Local Historic District and Landmark: ADDRESS attributes (Landmark join fixed)
     SELECT TOP 1 a1.L1_ATTRIBUTE_VALUE AS Dist, a2.L1_ATTRIBUTE_VALUE AS LM
     FROM dbo.B3ADDRES AS ba
     JOIN dbo.XPARADDR AS x
-      ON x.L1_ADDRESS_NBR = ba.L1_ADDRESS_NBR AND x.SOURCE_SEQ_NBR = 155 AND x.REC_STATUS = ''A''
+      ON x.L1_ADDRESS_NBR = ba.L1_ADDRESS_NBR AND x.SOURCE_SEQ_NBR = 155 AND x.REC_STATUS = 'A'
     LEFT JOIN dbo.L3APO_ATTRIBUTE AS a1
       ON CAST(x.L1_ADDRESS_NBR AS varchar(24)) = a1.L1_APO_NBR AND x.SOURCE_SEQ_NBR = a1.SOURCE_SEQ_NBR
-     AND a1.L1_APO_TYPE = ''ADDRESS'' AND a1.L1_ATTRIBUTE_NAME = ''LOCAL HISTORIC DISTRICT''
+     AND a1.L1_APO_TYPE = 'ADDRESS' AND a1.L1_ATTRIBUTE_NAME = 'LOCAL HISTORIC DISTRICT'
     LEFT JOIN dbo.L3APO_ATTRIBUTE AS a2
       ON CAST(x.L1_ADDRESS_NBR AS varchar(24)) = a2.L1_APO_NBR AND x.SOURCE_SEQ_NBR = a2.SOURCE_SEQ_NBR
-     AND a2.L1_APO_TYPE = ''ADDRESS'' AND a2.L1_ATTRIBUTE_NAME = ''LANDMARK''
+     AND a2.L1_APO_TYPE = 'ADDRESS' AND a2.L1_ATTRIBUTE_NAME = 'LANDMARK'
     WHERE ba.SERV_PROV_CODE = A.SERV_PROV_CODE AND ba.B1_PER_ID1 = A.B1_PER_ID1
       AND ba.B1_PER_ID2 = A.B1_PER_ID2 AND ba.B1_PER_ID3 = A.B1_PER_ID3
-    ORDER BY ISNULL(NULLIF(ba.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC,
+    ORDER BY ISNULL(NULLIF(ba.B1_PRIMARY_ADDR_FLG,''),'N') DESC,
              CASE WHEN x.L1_PARCEL_NBR IS NULL THEN 1 ELSE 0 END, ba.B1_ADDRESS_NBR
 ) AS pa
 ORDER BY CASE WHEN ink.DT IS NULL THEN 1 ELSE 0 END, ink.DT, A.B1_ALT_ID;
 
 DROP TABLE #rp;
-';
-EXEC (@q) AT ERDBPROD;
-"""
+""")
 
 # Every active workflow task on a Building or Zoning permit, one row per task
 # instance, read LIVE through the ERDBPROD linked server like HISTORIC_SQL
@@ -509,29 +535,28 @@ TASKS_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS B
   ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
  AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
-WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
-  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-  AND (A.B1_APPL_CLASS = ''COMPLETE'' OR NULLIF(A.B1_APPL_CLASS,'''') IS NULL)
-  AND B.SD_CHK_LV1 = ''Y''
-  AND (B.SD_CHK_LV2 <> ''Y'' OR B.SD_CHK_LV2 IS NULL)
-  AND B.SD_PRO_DES IN (''Plan Review'',''Zoning Review'',''Landmark Review'',''Local Historic Review'')"""
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
+  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+  AND (A.B1_APPL_CLASS = 'COMPLETE' OR NULLIF(A.B1_APPL_CLASS,'') IS NULL)
+  AND B.SD_CHK_LV1 = 'Y'
+  AND (B.SD_CHK_LV2 <> 'Y' OR B.SD_CHK_LV2 IS NULL)
+  AND B.SD_PRO_DES IN ('Plan Review','Zoning Review','Landmark Review','Local Historic Review')"""
 
-TASKS_SQL = r"""
-DECLARE @q nvarchar(max) = N'
+TASKS_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
 SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
        B.RELATION_SEQ_ID, B.SD_STP_NUM,
        B.SD_PRO_DES AS TASK, B.SD_APP_DES AS STATUS, B.G6_STAT_DD AS STATUS_DT,
        B.B1_DUE_DD AS DUE_DT, LEFT(B.SD_COMMENT, 1000) AS COMMENTS,
-       NULLIF(B.SD_CHK_LV1,'''') AS IS_ACTIVE,
-       NULLIF(B.SD_CHK_LV2,'''') AS IS_DONE,
-       LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.ASGN_MNAME,'''') IS NOT NULL
-             THEN B.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(B.ASGN_LNAME,''''))) AS ASGN_NAME,
+       NULLIF(B.SD_CHK_LV1,'') AS IS_ACTIVE,
+       NULLIF(B.SD_CHK_LV2,'') AS IS_DONE,
+       LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'') + ' ' + CASE WHEN NULLIF(B.ASGN_MNAME,'') IS NOT NULL
+             THEN B.ASGN_MNAME + ' ' ELSE '' END + ISNULL(B.ASGN_LNAME,''))) AS ASGN_NAME,
        B.G6_ASGN_DD AS ASGN_DT,
-       LTRIM(RTRIM(ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL
-             THEN B.GA_MNAME + '' '' ELSE '''' END + ISNULL(B.GA_LNAME,''''))) AS BY_NAME,
+       LTRIM(RTRIM(ISNULL(B.GA_FNAME,'') + ' ' + CASE WHEN NULLIF(B.GA_MNAME,'') IS NOT NULL
+             THEN B.GA_MNAME + ' ' ELSE '' END + ISNULL(B.GA_LNAME,''))) AS BY_NAME,
        B.ASGN_AGENCY_CODE, B.ASGN_BUREAU_CODE, B.ASGN_DIVISION_CODE, B.ASGN_SECTION_CODE,
        B.ASGN_GROUP_CODE, B.ASGN_OFFICE_CODE,
        B.SD_AGENCY_CODE, B.SD_BUREAU_CODE, B.SD_DIVISION_CODE, B.SD_SECTION_CODE,
@@ -557,19 +582,19 @@ LEFT JOIN dbo.BWORKDES AS BW
  AND BW.B1_PER_ID2 = k.B1_PER_ID2 AND BW.B1_PER_ID3 = k.B1_PER_ID3
 OUTER APPLY (   -- street line, primary address first (as HISTORIC_SQL)
     SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
            )) AS AddrLine
     FROM dbo.B3ADDRES AS y
     WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
 ) AS ad;
 CREATE CLUSTERED INDEX ix_trecords ON #trecords (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
 
@@ -589,8 +614,8 @@ SELECT r.RecordID AS RecordID,
        CONVERT(varchar(20), t.RELATION_SEQ_ID) AS ProcessId, CONVERT(varchar(20), t.SD_STP_NUM) AS StepId,
        t.TASK AS Task, pg.PARENT AS ParentTask, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
        t.DUE_DT AS DueDate, t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
-       NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
-       NULLIF(t.BY_NAME,'''') AS ActionBy, D2.R3_DEPTNAME AS ActionDept,
+       NULLIF(t.ASGN_NAME,'') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
+       NULLIF(t.BY_NAME,'') AS ActionBy, D2.R3_DEPTNAME AS ActionDept,
        t.COMMENTS AS Comments,
        r.Address AS Address, r.Description AS Description,
        t.B1_PER_ID1 AS AccelaID1, t.B1_PER_ID2 AS AccelaID2, t.B1_PER_ID3 AS AccelaID3
@@ -618,9 +643,7 @@ DROP TABLE #tparents;
 DROP TABLE #trecords;
 DROP TABLE #tkeys;
 DROP TABLE #tk;
-';
-EXEC (@q) AT ERDBPROD;
-""".replace("/* TASK_CANDIDATES */", TASKS_CANDIDATE_FROM_SQL)
+""".replace("/* TASK_CANDIDATES */", TASKS_CANDIDATE_FROM_SQL))
 
 # The permit-issuance queue (roadmap C1, 5.72): permits whose ACTIVE workflow
 # task is Permit Issuance, read live through ERDBPROD like TASKS_SQL, with the
@@ -655,40 +678,39 @@ ISSUANCE_REVIEW_BASIS_SQL = r"""CASE
         SELECT 1 FROM dbo.GPROCESS AS r
         WHERE r.SERV_PROV_CODE = A.SERV_PROV_CODE AND r.B1_PER_ID1 = A.B1_PER_ID1
           AND r.B1_PER_ID2 = A.B1_PER_ID2 AND r.B1_PER_ID3 = A.B1_PER_ID3
-          AND r.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')) THEN ''no_tasks''
+          AND r.SD_PRO_DES IN ('Plan Review','Zoning Review')) THEN 'no_tasks'
     WHEN NOT EXISTS (
         SELECT 1 FROM dbo.GPROCESS AS r
         WHERE r.SERV_PROV_CODE = A.SERV_PROV_CODE AND r.B1_PER_ID1 = A.B1_PER_ID1
           AND r.B1_PER_ID2 = A.B1_PER_ID2 AND r.B1_PER_ID3 = A.B1_PER_ID3
-          AND r.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
-          AND (r.SD_APP_DES IS NULL OR UPPER(LTRIM(RTRIM(r.SD_APP_DES))) <> ''NOT REQUIRED''))
-        THEN ''not_required''
+          AND r.SD_PRO_DES IN ('Plan Review','Zoning Review')
+          AND (r.SD_APP_DES IS NULL OR UPPER(LTRIM(RTRIM(r.SD_APP_DES))) <> 'NOT REQUIRED'))
+        THEN 'not_required'
 END"""
 ISSUANCE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS B
   ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
  AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
 CROSS APPLY (SELECT /* REVIEW_BASIS */ AS REVIEW_BASIS) AS nr
-WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-  AND A.B1_PER_GROUP = ''Permitting''
-  AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
-  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
-  AND B.SD_CHK_LV1 = ''Y'' AND B.SD_CHK_LV2 = ''N''
-  AND B.SD_PRO_DES = ''Permit Issuance''""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_PER_GROUP = 'Permitting'
+  AND A.B1_PER_TYPE IN ('Building','Zoning')
+  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+  AND B.SD_CHK_LV1 = 'Y' AND B.SD_CHK_LV2 = 'N'
+  AND B.SD_PRO_DES = 'Permit Issuance'""".replace("/* REVIEW_BASIS */", ISSUANCE_REVIEW_BASIS_SQL)
 
-ISSUANCE_SQL = r"""
-DECLARE @q nvarchar(max) = N'
+ISSUANCE_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
 SELECT B.SERV_PROV_CODE, B.B1_PER_ID1, B.B1_PER_ID2, B.B1_PER_ID3,
        B.RELATION_SEQ_ID, B.SD_STP_NUM,
        B.SD_PRO_DES AS TASK, B.SD_APP_DES AS STATUS, B.G6_STAT_DD AS STATUS_DT,
        B.SD_CHK_LV1 AS IS_ACTIVE, B.SD_CHK_LV2 AS IS_DONE,
-       LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.ASGN_MNAME,'''') IS NOT NULL
-             THEN B.ASGN_MNAME + '' '' ELSE '''' END + ISNULL(B.ASGN_LNAME,''''))) AS ASGN_NAME,
+       LTRIM(RTRIM(ISNULL(B.ASGN_FNAME,'') + ' ' + CASE WHEN NULLIF(B.ASGN_MNAME,'') IS NOT NULL
+             THEN B.ASGN_MNAME + ' ' ELSE '' END + ISNULL(B.ASGN_LNAME,''))) AS ASGN_NAME,
        B.G6_ASGN_DD AS ASGN_DT,
-       LTRIM(RTRIM(ISNULL(B.GA_FNAME,'''') + '' '' + CASE WHEN NULLIF(B.GA_MNAME,'''') IS NOT NULL
-             THEN B.GA_MNAME + '' '' ELSE '''' END + ISNULL(B.GA_LNAME,''''))) AS BY_NAME,
+       LTRIM(RTRIM(ISNULL(B.GA_FNAME,'') + ' ' + CASE WHEN NULLIF(B.GA_MNAME,'') IS NOT NULL
+             THEN B.GA_MNAME + ' ' ELSE '' END + ISNULL(B.GA_LNAME,''))) AS BY_NAME,
        B.ASGN_AGENCY_CODE, B.ASGN_BUREAU_CODE, B.ASGN_DIVISION_CODE, B.ASGN_SECTION_CODE,
        B.ASGN_GROUP_CODE, B.ASGN_OFFICE_CODE, nr.REVIEW_BASIS
 INTO #iss
@@ -698,11 +720,11 @@ CREATE CLUSTERED INDEX ix_iss ON #iss (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B
 
 SELECT f.SERV_PROV_CODE, f.B1_PER_ID1, f.B1_PER_ID2, f.B1_PER_ID3,
        COUNT(*) AS FEE_ITEMS,
-       SUM(CASE WHEN f.GF_ITEM_STATUS_FLAG = ''NEW'' THEN 1 ELSE 0 END) AS FEE_NEW,
-       SUM(CASE WHEN f.GF_ITEM_STATUS_FLAG = ''NEW'' THEN ISNULL(f.GF_FEE,0) ELSE 0 END) AS FEE_NEW_AMT
+       SUM(CASE WHEN f.GF_ITEM_STATUS_FLAG = 'NEW' THEN 1 ELSE 0 END) AS FEE_NEW,
+       SUM(CASE WHEN f.GF_ITEM_STATUS_FLAG = 'NEW' THEN ISNULL(f.GF_FEE,0) ELSE 0 END) AS FEE_NEW_AMT
 INTO #fee
 FROM dbo.F4FEEITEM AS f
-WHERE f.REC_STATUS = ''A''
+WHERE f.REC_STATUS = 'A'
   AND EXISTS (SELECT 1 FROM #iss AS i WHERE i.SERV_PROV_CODE = f.SERV_PROV_CODE
               AND i.B1_PER_ID1 = f.B1_PER_ID1 AND i.B1_PER_ID2 = f.B1_PER_ID2 AND i.B1_PER_ID3 = f.B1_PER_ID3)
 GROUP BY f.SERV_PROV_CODE, f.B1_PER_ID1, f.B1_PER_ID2, f.B1_PER_ID3;
@@ -710,8 +732,8 @@ GROUP BY f.SERV_PROV_CODE, f.B1_PER_ID1, f.B1_PER_ID2, f.B1_PER_ID3;
 SELECT c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3, COUNT(*) AS HOLDS
 INTO #hold
 FROM dbo.B6CONDIT AS c
-WHERE c.REC_STATUS = ''A'' AND c.B1_CON_STATUS = ''Applied''
-  AND c.B1_CON_IMPACT_CODE IN (''Lock'',''Hold'')
+WHERE c.REC_STATUS = 'A' AND c.B1_CON_STATUS = 'Applied'
+  AND c.B1_CON_IMPACT_CODE IN ('Lock','Hold')
   AND EXISTS (SELECT 1 FROM #iss AS i WHERE i.SERV_PROV_CODE = c.SERV_PROV_CODE
               AND i.B1_PER_ID1 = c.B1_PER_ID1 AND i.B1_PER_ID2 = c.B1_PER_ID2 AND i.B1_PER_ID3 = c.B1_PER_ID3)
 GROUP BY c.SERV_PROV_CODE, c.B1_PER_ID1, c.B1_PER_ID2, c.B1_PER_ID3;
@@ -721,8 +743,8 @@ SELECT A.B1_ALT_ID AS RecordID,
        t.TASK AS Task, t.STATUS AS Status, t.STATUS_DT AS StatusDate,
        A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
        t.IS_ACTIVE AS Active, t.IS_DONE AS Complete,
-       NULLIF(t.ASGN_NAME,'''') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
-       NULLIF(t.BY_NAME,'''') AS ActionBy,
+       NULLIF(t.ASGN_NAME,'') AS AssignedTo, t.ASGN_DT AS AssignedDate, D1.R3_DEPTNAME AS AssignedDept,
+       NULLIF(t.BY_NAME,'') AS ActionBy,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
        CONVERT(varchar(30), PD.BALANCE) AS Balance, CONVERT(varchar(30), PD.TOTAL_FEE) AS TotalFee,
        CONVERT(varchar(30), PD.TOTAL_PAY) AS TotalPaid,
@@ -731,7 +753,7 @@ SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(30), ISNULL(fe.FEE_NEW_AMT,0)) AS FeeNewAmount,
        CONVERT(varchar(20), ISNULL(h.HOLDS,0)) AS Holds,
        CONVERT(varchar(20), ISNULL(oo.N,0)) AS OtherOpenCount, op.NAMES AS OtherOpen,
-       CASE WHEN t.REVIEW_BASIS IS NOT NULL THEN ''Y'' END AS NoReview,
+       CASE WHEN t.REVIEW_BASIS IS NOT NULL THEN 'Y' END AS NoReview,
        t.REVIEW_BASIS AS NoReviewReason,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
 FROM #iss AS t
@@ -760,44 +782,42 @@ OUTER APPLY (   -- other open tasks: how many
     FROM dbo.GPROCESS AS g
     WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
       AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
-      AND g.SD_CHK_LV1 = ''Y'' AND g.SD_PRO_DES <> ''Permit Issuance''
-      AND g.SD_PRO_DES NOT LIKE ''%Inspect%'' AND g.SD_PRO_DES NOT LIKE ''%Clos%''
+      AND g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
+      AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%'
 ) AS oo
 OUTER APPLY (   -- and which (names, comma separated)
     SELECT STUFF((
-        SELECT '', '' + g.SD_PRO_DES
+        SELECT ', ' + g.SD_PRO_DES
         FROM dbo.GPROCESS AS g
         WHERE g.SERV_PROV_CODE = t.SERV_PROV_CODE AND g.B1_PER_ID1 = t.B1_PER_ID1
           AND g.B1_PER_ID2 = t.B1_PER_ID2 AND g.B1_PER_ID3 = t.B1_PER_ID3
-          AND g.SD_CHK_LV1 = ''Y'' AND g.SD_PRO_DES <> ''Permit Issuance''
-          AND g.SD_PRO_DES NOT LIKE ''%Inspect%'' AND g.SD_PRO_DES NOT LIKE ''%Clos%''
+          AND g.SD_CHK_LV1 = 'Y' AND g.SD_PRO_DES <> 'Permit Issuance'
+          AND g.SD_PRO_DES NOT LIKE '%Inspect%' AND g.SD_PRO_DES NOT LIKE '%Clos%'
         ORDER BY g.SD_PRO_DES
-        FOR XML PATH(''''), TYPE).value(''.'', ''nvarchar(max)''), 1, 2, '''') AS NAMES
+        FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS NAMES
 ) AS op
 OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
     SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
            )) AS AddrLine
     FROM dbo.B3ADDRES AS y
     WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
 ) AS ad
 ORDER BY A.B1_ALT_ID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
 
 DROP TABLE #hold;
 DROP TABLE #fee;
 DROP TABLE #iss;
-';
-EXEC (@q) AT ERDBPROD;
-""".replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL)
+""".replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL))
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
@@ -840,8 +860,7 @@ EXEC (@q) AT ERDBPROD;
 # table has no GA_FNAME / GA_LNAME (GPROCESS's action-by names; checked in
 # INFORMATION_SCHEMA the same day). REC_FUL_NAM is only the saving login.
 # Read-only: the temporary #hp table is the only thing it creates.
-HISTORY_SQL = r"""
-DECLARE @q nvarchar(max) = N'
+HISTORY_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
 SELECT TOP (40001) H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
@@ -853,11 +872,11 @@ FROM dbo.GPROCESS_HISTORY AS H
 JOIN dbo.B1PERMIT AS A
   ON A.SERV_PROV_CODE = H.SERV_PROV_CODE AND A.B1_PER_ID1 = H.B1_PER_ID1
  AND A.B1_PER_ID2 = H.B1_PER_ID2 AND A.B1_PER_ID3 = H.B1_PER_ID3
-WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
-  AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
+  AND H.SD_PRO_DES IN ('Plan Review','Zoning Review')
   AND H.SD_APP_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))
-  AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
+  AND NULLIF(H.SD_APP_DES,'') IS NOT NULL
 GROUP BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
          H.RELATION_SEQ_ID, H.SD_STP_NUM, H.SD_PRO_DES
 ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
@@ -865,11 +884,11 @@ ORDER BY MAX(H.SD_APP_DD) DESC, H.B1_PER_ID1, H.B1_PER_ID2, H.B1_PER_ID3,
 
 CREATE CLUSTERED INDEX ix_hp ON #hp (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, RELATION_SEQ_ID, SD_STP_NUM);
 
-DECLARE @bounded varchar(1) = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE Rk > 40000) THEN ''Y'' END;
+DECLARE @bounded varchar(1) = CASE WHEN EXISTS (SELECT 1 FROM #hp WHERE Rk > 40000) THEN 'Y' END;
 
 SELECT TOP (100001) s.RecordID, s.ProcessId, s.StepId, s.Task, s.Status, s.StatusDate,
        CONVERT(varchar(20), s.SeqN) AS Seq, s.ActionBy,
-       CASE WHEN s.SeqTotal > 100 THEN ''Y'' END AS Truncated,
+       CASE WHEN s.SeqTotal > 100 THEN 'Y' END AS Truncated,
        @bounded AS Bounded
 FROM (
 SELECT A.B1_ALT_ID AS RecordID,
@@ -879,7 +898,7 @@ SELECT A.B1_ALT_ID AS RecordID,
            H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM ORDER BY H.SD_APP_DD, H.REC_DATE, H.SD_APP_DES) AS SeqN,
        COUNT(*) OVER (PARTITION BY H.SERV_PROV_CODE, H.B1_PER_ID1, H.B1_PER_ID2,
            H.B1_PER_ID3, H.RELATION_SEQ_ID, H.SD_STP_NUM) AS SeqTotal,
-       NULLIF(LTRIM(RTRIM(ISNULL(H.G6_ISS_FNAME,'''') + '' '' + ISNULL(H.G6_ISS_LNAME,''''))),'''') AS ActionBy,
+       NULLIF(LTRIM(RTRIM(ISNULL(H.G6_ISS_FNAME,'') + ' ' + ISNULL(H.G6_ISS_LNAME,''))),'') AS ActionBy,
        H.RELATION_SEQ_ID AS RelSeq, H.SD_STP_NUM AS StepNum, p.Rk AS Rk
 FROM #hp AS p
 JOIN dbo.GPROCESS_HISTORY AS H
@@ -889,16 +908,14 @@ JOIN dbo.GPROCESS_HISTORY AS H
 JOIN dbo.B1PERMIT AS A
   ON A.SERV_PROV_CODE = p.SERV_PROV_CODE AND A.B1_PER_ID1 = p.B1_PER_ID1
  AND A.B1_PER_ID2 = p.B1_PER_ID2 AND A.B1_PER_ID3 = p.B1_PER_ID3
-WHERE H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'')
-  AND H.SD_APP_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'''') IS NOT NULL
+WHERE H.SD_PRO_DES IN ('Plan Review','Zoning Review')
+  AND H.SD_APP_DD IS NOT NULL AND NULLIF(H.SD_APP_DES,'') IS NOT NULL
 ) AS s
 WHERE s.Rk <= 40000 AND s.SeqN <= 100
 ORDER BY s.RecordID, s.RelSeq, s.StepNum, s.SeqN;
 
 DROP TABLE #hp;
-';
-EXEC (@q) AT ERDBPROD;
-"""
+""")
 
 # PowerShell does the actual HTTP request. It authenticates as the account this
 # process runs under, then writes either "OK:<base64-bytes>" or
@@ -1131,8 +1148,12 @@ try {
     $e = $_.Exception
     while ($e -and -not ($e -is [System.Data.SqlClient.SqlException]) -and $e.InnerException) { $e = $e.InnerException }
     $code = 0
+    $diag = ""
     if ($e -is [System.Data.SqlClient.SqlException]) {
         $n = $e.Number
+        # Roadmap DEV2 (6.27): the error number and batch line are numbers,
+        # never names or data, so a failed run says where it failed.
+        $diag = "SQL#" + [string]$n + "@" + [string]$e.LineNumber + ":"
         if ($n -eq 18456 -or $n -eq 18452 -or $n -eq 229 -or $n -eq 230 -or $n -eq 4060 -or $n -eq 916 -or $n -eq 7416 -or $n -eq 15274) { $code = 403 }
         elseif ($n -eq -2) { $code = 504 }
         elseif ($n -eq 53 -or $n -eq -1 -or $n -eq 2 -or $n -eq 10054 -or $n -eq 10060 -or $n -eq 10061 -or $n -eq 11001) { $code = 0 }
@@ -1141,14 +1162,16 @@ try {
     $msg = ($e.Message -replace "[\r\n]+", " ")
     if ($msg -like "*DASHBOARD_PARAMETER*" -or ($_.Exception.Message -like "*DASHBOARD_PARAMETER*")) {
         $code = 500
+        $diag = ""
         $msg = "A request parameter could not be bound with its declared type; the query was not run."
     }
     if ($msg -like "*DASHBOARD_PAYLOAD_LIMIT*") {
         $limited = $true
         $code = 413
+        $diag = ""
         $msg = "Report exceeded the configured safe row, byte or value limit; no partial answer was returned."
     }
-    [Console]::Out.Write("ERR:" + $code + ":" + $msg)
+    [Console]::Out.Write("ERR:" + $code + ":" + $diag + $msg)
 } finally {
     if ($limited -and $cmd) { try { $cmd.Cancel() } catch {} }
     if ($reader) { try { $reader.Close() } catch {} }
@@ -1188,17 +1211,16 @@ CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
     FROM dbo.GPROCESS AS G
     WHERE G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
       AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
-      AND G.SD_PRO_DES = ''Permit Issuance'' AND G.SD_APP_DES = ''Issued''
-      AND G.SD_CHK_LV2 = ''Y'') AS iss
-WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A''
-  AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'')
-  AND (A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'') OR A.B1_APPL_STATUS IS NULL)
+      AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
+      AND G.SD_CHK_LV2 = 'Y') AS iss
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
+  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
   AND iss.IssuedDate >= DATEADD(day, -89, CAST(GETDATE() AS date))
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
-ISSUED_SQL = r"""
-DECLARE @q nvarchar(max) = N'
+ISSUED_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
 -- 6.12: the candidates are a derived table (aliased A, so the joins below
@@ -1224,24 +1246,22 @@ LEFT JOIN dbo.BWORKDES AS BW
  AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
 OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
     SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'''')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'''') <> '''' THEN '' '' + y.B1_HSE_FRAC_NBR_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'''')            <> '''' THEN '' '' + y.B1_STR_DIR            ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'''')           <> '''' THEN '' '' + y.B1_STR_NAME           ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'''')         <> '''' THEN '' '' + y.B1_STR_SUFFIX         ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'''')     <> '''' THEN '' '' + y.B1_STR_SUFFIX_DIR     ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') = '''' AND ISNULL(y.B1_UNIT_START,'''') <> '''' THEN '', #'' + y.B1_UNIT_START ELSE '''' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'''') <> '''' THEN '', '' + y.B1_UNIT_TYPE + '' '' + ISNULL(y.B1_UNIT_START,'''') ELSE '''' END
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
            )) AS AddrLine
     FROM dbo.B3ADDRES AS y
     WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = ''A''
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''''),''N'') DESC, y.B1_ADDRESS_NBR
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
 ) AS ad
 ORDER BY A.IssuedDate DESC, A.B1_ALT_ID;
-';
-EXEC (@q) AT ERDBPROD;
-""".replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL)
+""".replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
 
 # Direct-SQL migration, Phase 1: can this Windows account read each data source
 # the dashboard may read directly, and how current is it? Each probe returns
@@ -1285,44 +1305,44 @@ DB_PROBES = (
      "GROUP BY RECORD_ID, [PARENT_TASK#], TASK "
      "HAVING COUNT(DISTINCT CONCAT(T_ID4, '/', T_ID5)) > 1) AS repeated"),
     ("db_historic_live",
-     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.GPROCESS WHERE SERV_PROV_CODE = ''MADISON'' "
-     "AND SD_PRO_DES IN (''Landmark Review'', ''Local Historic Review'') "
-     "AND SD_CHK_LV1 = ''Y''') AT ERDBPROD"),
+     remote_count("FROM dbo.GPROCESS WHERE SERV_PROV_CODE = 'MADISON' "
+     "AND SD_PRO_DES IN ('Landmark Review', 'Local Historic Review') "
+     "AND SD_CHK_LV1 = 'Y'")),
     # The live workflow-task list (TASKS_SQL), counted the same way: proves the
     # account can read GPROCESS and B1PERMIT through the link, and gives the
     # row count to compare with Accela (5.69).
-    ("db_tasks_live", "EXEC ('SELECT COUNT_BIG(*) " + TASKS_CANDIDATE_FROM_SQL + "') AT ERDBPROD"),
+    ("db_tasks_live", remote_count(TASKS_CANDIDATE_FROM_SQL)),
     # One shared population: diagnostics count distinct permits, not duplicate
     # active task rows. Fee items are counted once via EXISTS.
     ("db_issuance_live",
-     "EXEC ('SELECT COUNT_BIG(*) FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
-     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL + ") AS permits') AT ERDBPROD"),
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
+     "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL + ") AS permits")),
     ("db_issuance_fees_new",
-     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.F4FEEITEM AS F WHERE F.REC_STATUS = ''A'' "
-     "AND F.GF_ITEM_STATUS_FLAG = ''NEW'' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
+     remote_count("FROM dbo.F4FEEITEM AS F WHERE F.REC_STATUS = 'A' "
+     "AND F.GF_ITEM_STATUS_FLAG = 'NEW' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
-     "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)') AT ERDBPROD"),
+     "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)")),
     # Issued-permit summary (S1, 6.10): the same population ISSUED_SQL lists.
     # 6.14: the tasks LAND_USE_LIVE_SQL lists, live; compare with db_site_plan
     # (the daily copy) to see a day of change.
     ("db_site_plan_live",
-     "EXEC ('SELECT COUNT_BIG(*) " + LAND_USE_LIVE_CANDIDATE_FROM_SQL + "') AT ERDBPROD"),
+     remote_count(LAND_USE_LIVE_CANDIDATE_FROM_SQL)),
     ("db_issued_live",
-     "EXEC ('SELECT COUNT_BIG(*) " + ISSUED_CANDIDATE_FROM_SQL + "') AT ERDBPROD"),
+     remote_count(ISSUED_CANDIDATE_FROM_SQL)),
     ("db_issuance_no_review",
-     "EXEC ('SELECT COUNT_BIG(*) FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
+     remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
-     " AND nr.REVIEW_BASIS IS NOT NULL) AS permits') AT ERDBPROD"),
+     " AND nr.REVIEW_BASIS IS NOT NULL) AS permits")),
     # Roadmap D1 (5.75): the review-history statuses HISTORY_SQL starts from
     # (Plan / Zoning Review statuses recorded in the last 180 days).
     ("db_history_live",
-     "EXEC ('SELECT COUNT_BIG(*) FROM dbo.GPROCESS_HISTORY AS H JOIN dbo.B1PERMIT AS A "
+     remote_count("FROM dbo.GPROCESS_HISTORY AS H JOIN dbo.B1PERMIT AS A "
      "ON A.SERV_PROV_CODE = H.SERV_PROV_CODE AND A.B1_PER_ID1 = H.B1_PER_ID1 "
      "AND A.B1_PER_ID2 = H.B1_PER_ID2 AND A.B1_PER_ID3 = H.B1_PER_ID3 "
-     "WHERE A.SERV_PROV_CODE = ''MADISON'' AND A.REC_STATUS = ''A'' "
-     "AND A.B1_PER_GROUP = ''Permitting'' AND A.B1_PER_TYPE IN (''Building'',''Zoning'') "
-     "AND H.SD_PRO_DES IN (''Plan Review'',''Zoning Review'') "
-     "AND H.SD_APP_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))') AT ERDBPROD"),
+     "WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A' "
+     "AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning') "
+     "AND H.SD_PRO_DES IN ('Plan Review','Zoning Review') "
+     "AND H.SD_APP_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))")),
 )
 
 
