@@ -222,6 +222,8 @@ var REVIEW_TYPES = [
   { id: "zon", categoryNames: AT_ISSUANCE_NAMES, label: "Zoning", track: "zon", report: "main", section: "bcr",
     // ZON-prefix permits are signs: they are listed under Sign instead.
     requires: ["haszon"], excludes: ["sign"],
+    // 6.45 (staff request): no At Permit Issuance card here.
+    hideCategories: [CAT_READY],
     approvedLabel: "Approved – Building Review Due" },
   { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
@@ -233,11 +235,16 @@ var REVIEW_TYPES = [
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Has approved tasks",
     templateScope: "hist", groupFilter: true, groupLabel: "District or landmark",
+    // 6.45 (staff request): no Has approved tasks or Permit Ready To Issue
+    // cards; Historic lists unfinished Historic work (6.40).
+    hideCategories: [CAT_REV_DONE, CAT_READY],
     report: "historic", section: "bcr" },
   // A trial until staff checked it against Accela (roadmap C1); accepted
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
   { id: "issue", label: "Ready To Issue", track: "iss", report: "issuance", section: "bcr",
-    requires: ["hasiss"], excludes: [],
+    // 6.45 (staff request): a permit listed under Building Code is worked
+    // there (its At Permit Issuance card), so Ready To Issue leaves it out.
+    requires: ["hasiss"], excludes: ["hasplan"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};

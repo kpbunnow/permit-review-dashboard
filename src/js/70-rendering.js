@@ -78,6 +78,7 @@ function renderAll(data){
     applySavedFilters(readSavedFilters()); // first load opens on saved view
   }
   renderRecordList();
+  tagReviewerViews();
   restoreRecordUi(recordUi,false);
   hideStatusOverlay();
   apply(); // run initial filter/sort/highlight pass
@@ -214,6 +215,38 @@ function buildReviewerOptions(){
   if (_appliedView) syncSectionPills(_appliedView);
 }
 
+// Which views each reviewer name returns something in (6.45, staff request:
+// a name that lists nothing in this view is not offered here). Read from the
+// rendered rows with the filter's own rules (inReviewType, the view's tasks,
+// taskStaff, open tasks where the view counts only those), so a name shown
+// is a name that matches. Tags each pill and "my name" option with
+// data-views; syncSectionPills shows the selected view's.
+function tagReviewerViews(){
+  var views = {};
+  document.querySelectorAll("#list .rec").forEach(function(r){
+    var p = STATE.byId.get(r.getAttribute("data-record-id"));
+    if (!p) return;
+    var tracks = (STATE.tasks.get(p.record_id) || {});
+    REVIEW_TYPES.forEach(function(v){
+      if (!inReviewType(r, v.id) || (v.id === "lu" && !landUseRecordOpen(p))) return;
+      (tracks[v.track] || []).forEach(function(t){
+        if (v.taskTypeFilter && !trackTaskOpen(v.track, t)) return;
+        var who = taskStaff(t);
+        if (!who) return;
+        var seen = views[who] = views[who] || {};
+        seen[v.id] = true;
+      });
+    });
+  });
+  var tag = function(el, name){ el.setAttribute("data-views", Object.keys(views[name] || {}).join(" ")); };
+  document.querySelectorAll("#reviewerList .revpill").forEach(function(label){
+    var box = label.querySelector(".f-rev");
+    if (box && !/\(waiting for report\)$/.test(label.textContent)) tag(label, box.value);
+  });
+  document.querySelectorAll("#myReviewer option[data-sections]").forEach(function(opt){ tag(opt, opt.value); });
+  if (_appliedView) syncSectionPills(_appliedView);
+}
+
 // Every view's group pills (Historic districts, Land Use departments), each
 // tagged with its view; only the selected view's are shown.
 function buildGroupOptions(){
@@ -246,6 +279,8 @@ function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
   document.getElementById("reviewerListLabel").textContent = reviewTypeDef(rt).taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
   var inSection = function(el){
+    // 6.45: by view once the rows have been read (tagReviewerViews).
+    if (el.hasAttribute("data-views")) return el.getAttribute("data-views").split(" ").indexOf(rt) >= 0;
     var s = el.getAttribute("data-sections") || "";
     return !s || s.split(" ").indexOf(section) >= 0;
   };
