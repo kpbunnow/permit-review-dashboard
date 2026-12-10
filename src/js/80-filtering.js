@@ -82,7 +82,10 @@ function readFilters(){
   f.section = sectionOf(f.rt);
   f.revs = checkedVals("f-rev").filter(function(name){
     var pill = document.querySelector('.f-rev[value="' + cssEscape(name) + '"]');
-    var sections = pill ? (pill.closest("label").getAttribute("data-sections") || "") : "";
+    var label = pill ? pill.closest("label") : null;
+    // 6.45: a name this view does not offer (tagReviewerViews) does not filter it.
+    if (label && label.hasAttribute("data-views")) return label.getAttribute("data-views").split(" ").indexOf(f.rt) >= 0;
+    var sections = label ? (label.getAttribute("data-sections") || "") : "";
     return !sections || sections.split(" ").indexOf(f.section) >= 0;
   });
   // "view:<id>" names a queue view (queueOf), not a preset: the view itself

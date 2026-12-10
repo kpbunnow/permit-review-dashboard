@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.45
+
+Filters that fit the view, and Ready To Issue without Building Code permits (staff request).
+
+- **Reviewer names follow the view.** The Reviewer list (and "my name") now offers only the people who have a task in the selected view. A name that would list nothing there is not shown; before, it was any name from the whole Building Code Review section. The names are read from the rows with the filter's own rules, so a name offered is a name that matches. A name ticked in another view does not filter this one.
+- **Zoning** no longer shows the **At Permit Issuance** card.
+- **Historic** no longer shows the **Has approved tasks** or **Permit Ready To Issue** cards.
+- **Ready To Issue leaves out every permit Building Code lists** (including those on its At Permit Issuance card), so a permit is worked in one place. Ready To Issue now holds the permits at Permit Issuance with no Building Code review listed (Zoning-only, Sign and the like). The No review needed queue is unchanged.
+
 ## 6.44
 
 **Issued permits loads faster and waits longer**, and its queues show as chips (staff request after the three-year list timed out in the app).

@@ -432,13 +432,14 @@ async function scenario(name, run) {
 
     await scenario("F1/F5: disputed record keys cannot show issuance ready in rows, filters or details", async p=>{
       const id='BLDRES-2026-0910';
-      const main='<Details RECORD_ID="'+id+'" PlanReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" T_ID1="26CAP" T_ID2="00000" T_ID3="00011" />';
+      // Zoning only: since 6.45 a permit listed under Building Code is left out of Ready To Issue.
+      const main='<Details RECORD_ID="'+id+'" ZoningReview_STATUS="Approved" ACTIVE_WORKFLOW="Permit Issuance" T_ID1="26CAP" T_ID2="00000" T_ID3="00011" />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',main+'</Details_Collection>')}));
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" AccelaID1="26CAP" AccelaID2="00000" AccelaID3="00099" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const rec=p.locator('.rec[data-record-id="'+id+'"]');
-      assert.equal(await rec.getAttribute('data-plan-sub'),'Needs verification');
+      assert.equal(await rec.getAttribute('data-zon-sub'),'Needs verification');
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
       assert.match(await rec.innerText(),/Sources disagree/);
       await (await openDetails(rec)).click();
@@ -446,6 +447,45 @@ async function scenario(name, run) {
       assert.doesNotMatch(await p.locator('#drawer .dr-record').innerText(),/Ready to issue/);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
+    });
+
+    await scenario("6.45: reviewer names and status cards follow the view; Ready To Issue leaves out Building Code permits", async p=>{
+      const main=(id, review)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" '+review+' />';
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',
+        main('BLDRES-2026-0951','PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved"')+main('ZONRES-2026-0952','ZoningReview_STATUS="Approved"')+'</Details_Collection>')}));
+      const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" />';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
+        body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('ZONRES-2026-0952')+'</Details_Collection></Issuance></Report>'}));
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const names=()=>p.locator('#reviewerList .revpill:not(.hidden)').allInnerTexts().then(a=>a.map(t=>t.trim()).sort());
+      const plan=await names();
+      await p.locator('input[name=rt][value=zon]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelector('input[name=rt][value=zon]').checked);
+      const zon=await names();
+      assert.ok(zon.some(n=>!plan.includes(n)) || plan.some(n=>!zon.includes(n)), plan.join('|')+' / '+zon.join('|'));
+      // Every name offered in a view lists something there.
+      await openFilters(p);
+      for (const [view, list] of [['plan', plan], ['zon', zon]]) {
+        await p.locator('input[name=rt][value='+view+']').locator('..').click();
+        for (const n of list) {
+          const pill=p.locator('.f-rev[value="'+n+'"]').locator('..');
+          await pill.click();
+          await p.waitForFunction(()=>!/^0 of/.test(document.getElementById('countbar').textContent));
+          await pill.click();
+        }
+      }
+      // Zoning: no At Permit Issuance card. Historic: no Has approved tasks or Permit Ready To Issue.
+      await p.locator('input[name=rt][value=zon]').locator('..').click();
+      assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"]').isVisible(), false);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      assert.equal(await p.locator('.card[data-cat="Permit Ready To Issue"]').isVisible(), false);
+      assert.equal(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').isVisible(), false);
+      // Ready To Issue: the permit Building Code lists is left out.
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="ZONRES-2026-0952"]:not(.hidden)'));
+      assert.equal(await p.locator('.rec[data-record-id="BLDRES-2026-0951"]').isVisible(), false);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0951"]:not(.hidden)'));
     });
 
     await scenario("R1: other views say Ready to issue only with the Issuance evidence, and lose it with the clock", async p=>{
