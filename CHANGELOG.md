@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.40
+
+- **Historic lists unfinished Historic work.** A permit whose Landmark and Local Historic reviews are all approved or otherwise done no longer appears in Historic merely because it is awaiting Permit Issuance. A permit with another unfinished Historic review stays, including blank active and unknown statuses. Approved review facts remain available in Full details and the Issuance view. Historic counts, filters, saved views and Metrics use the same membership rule.
+
 ## 6.39
 
 **The two-year Issued permits list no longer times out** (6.38 ran past the 120-second limit on a city PC). What you see is unchanged.

@@ -87,6 +87,14 @@ from the update folder as usual.
 
 <a id="focused-correction-retest"></a>
 
+## Historic correction spot checks (6.40)
+
+1. Open Historic with filters cleared. A permit with all Historic/Landmark reviews approved should be absent, including one waiting at Permit Issuance.
+2. A permit with one approved Historic review and another unfinished Historic review should remain. Full details must retain the approved review.
+3. Compare status counts, reviewer filters and Metrics with the visible work. Refresh and save/reopen the Historic view. Blank active or unfamiliar statuses must remain visible for investigation.
+
+These are targeted membership checks, not a repeat of completed source acceptance.
+
 ## Remaining acceptance and development
 
 - S1 remains a trial: another intended staff account and DBA confirmation of

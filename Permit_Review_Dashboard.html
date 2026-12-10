@@ -2690,6 +2690,7 @@ var REVIEW_TYPES = [
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
   { id: "hist", label: "Historic", track: "hist",
+    selector: "historic",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Has approved tasks",
@@ -3888,6 +3889,7 @@ function eligibility(ruleId, p, ctx){
 // instead of adding a branch to rendering or filtering.
 var RECORD_SELECTORS = {
   review: function(records){ return records.filter(recordListed); },
+  historic: function(records){ return records.filter(historicNeedsReview); },
   // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
   // and Zoning Review tasks are absent from the complete workflow query or
   // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
@@ -4980,6 +4982,16 @@ function histTrack(p){
   if (which === "land") return landTrack(p);
   if (which === "hld") return hldTrack(p);
   return [null, null];
+}
+
+// Historic is a review-work list. The source deliberately also supplies
+// approved reviews awaiting issuance; retain those facts for Full details
+// and other views, but do not list an approval-only permit as review work.
+// An unfinished companion, blank active task or unknown status stays visible.
+function historicNeedsReview(p){
+  return [landTrack(p), hldTrack(p)].some(function(category){
+    return category[0] !== null && stageOwner(category[0], category[1], "hist") !== "done";
+  });
 }
 
 // The primary task's own fields (what the age and the reviewer filter use).
@@ -13854,7 +13866,11 @@ function updateDataHealth(data){
   // so Land Use Review does not carry the building reports' notes.
   if (!data) return;
   var section = sectionOf(reviewType());
-  var permits = Array.from(data.permits.values()).filter(function(p){ return permitInSection(p, section); });
+  // Health explains excluded source records too. A work-list selector must
+  // not hide an inactive-only record from its section's quality notes.
+  var permits = Array.from(data.permits.values()).filter(function(p){
+    return recordHome(p) === section || permitInSection(p, section);
+  });
   var skipped = 0;
   reportsInSection(section).forEach(function(id){ skipped += ((data.reports || {})[id] || {}).skipped || 0; });
   if (!data.reports) skipped = data.skipped;

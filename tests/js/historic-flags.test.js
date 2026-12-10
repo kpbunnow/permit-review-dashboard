@@ -24,6 +24,31 @@ function permitFrom(D, attrs) {
 }
 const labels = (D, p) => Array.from(D.reviewTasks(p, 'hist'), t => t.label).sort();
 
+test('Historic work excludes approval-only permits but retains their review context',()=>{
+  const D=domain();
+  const p=permitFrom(D,'Tasks="Permit Issuance" LandmarkStatus="Approved" HistoricStatus="Approved" '+
+    'LandmarkActive="N" LandmarkComplete="Y" HistoricActive="N" HistoricComplete="Y"');
+  assert.equal(D.permitInReviewType(p,'hist'),false);
+  assert.equal(D.selectRecords('historic',[p],D.STATE.today).length,0);
+  assert.deepEqual(labels(D,p),['Landmark Review','Local Historic Review']);
+  assert.match(D.drawerHtml(p,'issue'),/Approved/);
+});
+
+test('Historic keeps unfinished companions and unknown statuses, including blank active tasks',()=>{
+  for(const status of ['Under Review','Additional Info Required','Revision Received','','Unexpected Status']){
+    const D=domain();const p=permitFrom(D,'LandmarkStatus="Approved" LandmarkActive="N" LandmarkComplete="Y" '+
+      'HistoricStatus="'+status+'" HistoricActive="Y" HistoricComplete="N"');
+    assert.equal(D.permitInReviewType(p,'hist'),true,status);
+  }
+});
+
+test('Historic excludes approval-only legacy exports and stale active approval flags',()=>{
+  for(const flags of ['', 'HistoricActive="Y" HistoricComplete="Y"', 'HistoricActive="Y" HistoricComplete="N"']){
+    const D=domain();const p=permitFrom(D,'HistoricStatus="Approved" '+flags);
+    assert.equal(D.permitInReviewType(p,'hist'),false,flags);
+  }
+});
+
 test('blank active Landmark stays beside an approved inactive Local Historic task', () => {
   const D = domain();
   const p = permitFrom(D, 'Tasks="Landmark Review, Permit Issuance" HistoricStatus="Approved" ' +
