@@ -59,10 +59,10 @@ function setup(answers) {
   return {D, calls};
 }
 
-test('the product registers no scoped source and no sourced detail section', () => {
+test('the product registers one scoped source, a permit\'s inspections (6.33), read by one sourced detail section', () => {
   const D = load();
-  assert.deepEqual(Object.keys(D.SCOPED_SOURCES), []);
-  assert.equal(D.DETAIL_SECTIONS.some(s => s.source), false);
+  assert.deepEqual(Object.keys(D.SCOPED_SOURCES), ['inspections']);
+  assert.deepEqual(Array.from(D.DETAIL_SECTIONS.filter(s => s.source), s => s.id + ':' + s.source), ['inspections:inspections']);
 });
 
 test('Q5: the canonical request matches the server (order, defaults, normalizing, encoding)', () => {

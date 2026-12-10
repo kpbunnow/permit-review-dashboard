@@ -21,9 +21,10 @@
 // DETAIL_SECTIONS. Its html(p, view) then receives the rows loaded so far
 // and their coverage. A detail answer is never merged into the list: it
 // cannot add, replace or remove records, sources or membership.
-// Empty in the product: sources arrive with a real dataset (roadmap Q6 proves
-// the path with tests/fixtures/sql_foundation_profile.js, test only).
-var SCOPED_SOURCES = {};
+// The product's sources: a permit's completed inspections (6.33,
+// 59c-inspections.js). Roadmap Q6 proves the path with
+// tests/fixtures/sql_foundation_profile.js (test only).
+var SCOPED_SOURCES = { inspections: INSPECTIONS_SOURCE };
 var SCOPED_CACHE = {entries: new Map(), inflight: new Map(), bytes: 0,
   maxEntries: 40, maxBytes: 8 * 1024 * 1024, ttlMs: 5 * 60 * 1000};
 // A detail list holds page KEYS only, never another copy/reference to rows.

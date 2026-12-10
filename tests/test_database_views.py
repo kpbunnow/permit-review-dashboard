@@ -126,6 +126,7 @@ class RegistryTests(unittest.TestCase):
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
             config = fh.read()
         pages = {"tasks": "58-tasks.js", "issuance": "59-issuance.js", "issued": "59a-issued.js",
+                 "issued_contacts": "59b-issued-contacts.js", "inspections": "59c-inspections.js",
                  "history": "91-history.js"}
         self.assertEqual(set(pages), set(sd.DATABASE_VIEWS))
         for view_id, spec in sd.DATABASE_VIEWS.items():
@@ -134,6 +135,10 @@ class RegistryTests(unittest.TestCase):
             self.assertIn('NAMESPACE: "%s"' % sd._SQL_REPORTS[spec["report"]]["ns"], config)
             with open(os.path.join(ROOT, "src", "js", pages[view_id]), encoding="utf-8") as fh:
                 page = fh.read()
+            if spec["role"] == "detail":
+                # A scoped source declares its row key (parseScopedAnswer refuses rows without it).
+                self.assertIn("required: [%s]" % ", ".join('"%s"' % c for c in spec["required"]), page, view_id)
+                continue
             # The fields the page's parser refuses a row without are part of the key.
             needed = set(re.findall(r"!row\.(\w+)", page))
             self.assertTrue(needed, view_id)
@@ -438,8 +443,8 @@ class FoundationContractTests(unittest.TestCase):
         with open(os.path.join(root, "src", "js", "57-reports.js"), encoding="utf-8") as f:
             page = f.read()
         for view_id, view in sd.DATABASE_VIEWS.items():
-            if view_id == "history":
-                continue    # read by 91-history.js, not a REPORT_SOURCES entry
+            if view["role"] in ("history", "detail"):
+                continue    # read by 91-history.js / SCOPED_SOURCES, not a REPORT_SOURCES entry
             self.assertIn('grain: "%s"' % view["grain"], page, view_id)
             self.assertIn('scope: "%s"' % view["scope"], page, view_id)
 
@@ -457,6 +462,7 @@ class FoundationContractTests(unittest.TestCase):
                   "landuse": sd.REPORT_SCHEMA[sd.LAND_USE_PROXY_PATH],
                   "issuance": sd.DATABASE_VIEWS["issuance"]["schema"],
                   "issued": sd.DATABASE_VIEWS["issued"]["schema"],
+                  "issuedContacts": sd.DATABASE_VIEWS["issued_contacts"]["schema"],
                   "tasks": sd.DATABASE_VIEWS["tasks"]["schema"]}
         self.assertEqual(set(blocks), set(server))
         for name, version in server.items():

@@ -80,7 +80,7 @@ test('a balance left on an issued permit shows on the card and in Full details',
 
 test('record view metrics and details do not invent review ownership and initial loading is isolated',()=>{
  const D=domain(),{permits}=merged(D),p=permits.get('BLD-2099-00101');
- assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued']);
+ assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued','issuedContacts']);  // 6.33: its contacts come with it
  const html=D.drawerHtml(p,'issued');assert.match(html,/Not applicable/);assert.doesNotMatch(html,/Not Yet Assigned/);
  const metrics=D.metricsHtml(D.collectMetrics('isd'),'isd');
  assert.match(metrics,/Each record appears once/);assert.doesNotMatch(metrics,/needs review|review done|holding these|Who is working/i);
@@ -96,4 +96,84 @@ test('issued details qualify downloaded and retained answers instead of claiming
  assert.match(D.issuedDetailHtml(p),/Refresh failed/);assert.doesNotMatch(D.issuedDetailHtml(p),/from live Accela/);
  D.STATE.reports.issued.ok=true;D.STATE.reports.issued.stale=false;
  assert.match(D.issuedDetailHtml(p),/live data/);
+});
+
+// ---- 6.33: contacts and completed inspections ------------------------------
+
+const CONTACTS = fs.readFileSync(path.join(__dirname, '../fixtures/issued_contacts.xml'), 'utf8');
+
+test('6.33: issued permits get their professionals and contacts, once each, without adding permits', () => {
+  const D = domain();
+  D.REPORT_SOURCES.issued.snapshot = D.parseIssuedXml(XML);
+  D.REPORT_SOURCES.issuedContacts.snapshot = D.parseIssuedContactsXml(CONTACTS);
+  assert.equal(D.REPORT_SOURCES.issuedContacts.snapshot.kindSkipped, 1);       // an unknown kind is left out
+  const data = D.combineReports();
+  assert.equal(data.permits.has('ZZZ-2099-00999'), false);                       // never adds a permit
+  assert.equal(data.total, 4);                                                    // contact rows are not list rows
+  const p = data.permits.get('BLD-2099-00101');
+  // The same person as professional and applicant is shown once (the professional).
+  assert.deepEqual(Object.values(p.contacts).map(c => c[0]),
+    ['Example Builders LLC · Pat Example (Contractor)', 'Robin Sample (Owner)']);
+  assert.deepEqual(Object.values(p.designers).map(c => [c[0], c[2]]), [['Lee Placeholder', 'lee@example.com']]);
+  assert.equal(p.contact_labels.contacts, 'Professionals and contacts');
+  const panel = D.renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers));
+  assert.match(panel, /Professionals and contacts[\s\S]*Example Builders LLC · Pat Example \(Contractor\)[\s\S]*Application contact[\s\S]*Lee Placeholder/);
+  assert.match(D.renderOneRecord(p, 'issued'), /Contact \(3\)/);
+  const q = data.permits.get('BLD-2099-00102');
+  assert.deepEqual(Object.values(q.contacts).map(c => c[0]), ['Sample Electric (Electrician)']);
+  assert.throws(() => D.parseIssuedContactsXml(CONTACTS.replace('SortOrder="1"', '')), /unexpected layout/);
+  assert.throws(() => D.parseIssuedContactsXml('<Report xmlns="Other" Name="Other"/>'), /issued-permit contacts/);
+});
+
+test('6.33: a permit a review view also lists keeps its Contractor / Designer headings', () => {
+  const D = domain();
+  const permits = new Map();
+  D.mergeIssuedRows(permits, D.parseIssuedXml(XML));
+  const p = permits.get('BLD-2099-00101');
+  p.has_plan = true;
+  D.mergeIssuedContactRows(permits, D.parseIssuedContactsXml(CONTACTS));
+  assert.equal(p.contact_labels, undefined);
+  assert.ok(Object.keys(p.contacts).length);
+});
+
+test('6.33: the contacts load with the Issued permits view only', () => {
+  const D = domain();
+  assert.deepEqual(Array.from(D.reportCompanions('issued')), ['issuedContacts']);
+  assert.equal(D.reportsInSection('bcr').indexOf('issuedContacts'), -1);
+  assert.equal(D.REPORT_SOURCES.issuedContacts.records, false);
+});
+
+function insp(o) {
+  return Object.assign({RecordID: 'BLD-2099-00101', InspectionId: '1', ResultType: 'APPROVED', InspectionType: 'Example Footing',
+    InspectionDate: '2026-10-22T00:00:00', Inspector: 'Pat Inspector', Result: 'Approved', ResultComment: 'Looks good'}, o);
+}
+
+test('6.33: completed inspections show newest first with date, type, inspector, result and comment', () => {
+  const D = domain(), {permits} = merged(D), p = permits.get('BLD-2099-00101');
+  const rows = [
+    insp({InspectionId: '5', InspectionDate: '2026-09-01T00:00:00', Result: 'No Access', ResultType: 'DENIED', ResultComment: 'Gate locked\nCall first'}),
+    insp({InspectionId: '9'}),
+    insp({InspectionId: '7', InspectionDate: '2026-10-22T00:00:00', Result: 'Partial Approval', InspectionType: 'Example Framing', Inspector: '', ResultComment: ''}),
+    insp({RecordID: 'BLD-2099-00102', InspectionId: '3'})
+  ];
+  const html = D.inspectionsHtml(p, {rows});
+  assert.deepEqual(Array.from(html.matchAll(/data-inspection="(\d+)"/g), m => m[1]), ['9', '7', '5']);   // another permit's row never shows
+  assert.match(html, /<th scope="col">Date<\/th><th scope="col">Inspection<\/th><th scope="col">Inspector<\/th><th scope="col">Result<\/th><th scope="col">Result comment<\/th>/);
+  assert.match(html, /10\/22\/2026/);
+  assert.match(html, /<span class="st-pill st-ok">Approved<\/span>/);
+  assert.match(html, /<span class="st-pill st-ok">Partial Approval<\/span>/);           // the result type decides the tone
+  assert.match(html, /<span class="st-pill st-warn">No Access<\/span>/);
+  assert.match(html, /Gate locked\nCall first/);
+  assert.equal(D.inspectionsHtml(p, {rows: []}), '<p class="rd-note">No completed inspections reported for this permit.</p>');
+  assert.match(D.inspectionsHtml(p, {rows: [insp({Result: '<b>x</b>'})]}), /&lt;b&gt;x&lt;\/b&gt;/);
+});
+
+test('6.33: Inspections is a Full details section of issued permits only, asked for by permit number', () => {
+  const D = domain(), {permits} = merged(D), p = permits.get('BLD-2099-00101');
+  const s = D.DETAIL_SECTIONS.find(x => x.id === 'inspections');
+  assert.equal(s.source, 'inspections');
+  assert.equal(s.applies(p), true);
+  assert.equal(s.applies(D.makePermit('BLD-2099-00999')), false);
+  assert.equal(D.scopedQuery('inspections', s.params(p)), 'record=BLD-2099-00101');
+  assert.equal(D.scopedUrl('inspections', s.params(p)), '/db/inspections.xml?record=BLD-2099-00101');
 });

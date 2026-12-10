@@ -101,6 +101,9 @@ async function scenario(name, run) {
       await page.route("**/db/issuance.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       // The issued-permit summary (6.10) too, unless a scenario provides it.
       await page.route("**/db/issued.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
+      // Its contacts and a permit's inspections (6.33) too.
+      await page.route("**/db/issued_contacts.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
+      await page.route("**/db/inspections.xml*", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       // Review history (5.75) too; it is only asked for when Metrics opens.
       await page.route("**/db/history.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       try {
@@ -282,6 +285,64 @@ async function scenario(name, run) {
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('input[name=rt][value=issued]').isChecked(),true);
       await count(p,1);
+    });
+
+    await scenario("Issued permits (6.33): contacts load with the view; Full details lists completed inspections, with Try again", async p=>{
+      const day=new Date().toISOString().slice(0,10);
+      const row=id=>'<Details RecordID="'+id+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>';
+      const issued='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        row('ISD-2026-0101')+row('ISD-2026-0102')+'</Details_Collection></Issued></Report>';
+      const contacts='<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database"><Contacts><Details_Collection>'+
+        '<Details RecordID="ISD-2026-0101" Kind="professional" ContactType="Contractor" Business="Example Builders LLC" Phone="6085550101" Email="pat@example.com" SortOrder="1"/>'+
+        '<Details RecordID="ISD-2026-0101" Kind="application" ContactType="Application contact" Name="Lee Placeholder" Email="lee@example.com" SortOrder="4"/>'+
+        '</Details_Collection></Contacts></Report>';
+      const insp=(rid,n,date,result,type,comment)=>'<Details RecordID="'+rid+'" InspectionId="'+n+'" InspectionType="Example Footing" InspectionDate="'+date+'" Inspector="Pat Inspector" Result="'+result+'" ResultType="'+type+'"'+(comment?' ResultComment="'+comment+'"':'')+'/>';
+      const answer=(rid,rows)=>'<Report xmlns="DashboardInspections" Name="DashboardInspections" DashboardSource="database" DashboardScope="record='+rid+'" DashboardSchema="1"><Inspections><Details_Collection>'+rows+'</Details_Collection></Inspections></Report>';
+      let contactHits=0;const asked=[];let failFirst=true;
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:issued}));
+      await p.route('**/db/issued_contacts.xml',r=>{contactHits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:contacts});});
+      await p.route('**/db/inspections.xml*',r=>{
+        const rid=new URL(r.request().url()).searchParams.get('record');asked.push(rid);
+        if(rid==='ISD-2026-0102'&&failFirst){failFirst=false;return r.fulfill({status:504,contentType:'text/plain',body:'Timed out'});}
+        const rows=rid==='ISD-2026-0101'?insp(rid,9,'2026-10-22T00:00:00','Approved','APPROVED','Looks good')+insp(rid,5,'2026-09-01T00:00:00','No Access','DENIED','Gate locked'):'';
+        return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:answer(rid,rows)});
+      });
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(contactHits,0);                       // not before the view opens
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,2);
+      assert.equal(contactHits,1);
+      const rec=p.locator('.rec[data-record-id="ISD-2026-0101"]');
+      await rec.locator('.cbtn').waitFor();
+      assert.match(await rec.locator('.cbtn').innerText(),/Contact \(2\)/);
+      await rec.locator('.cbtn').click();
+      const panel=await rec.locator('.cpanel').innerText();
+      assert.match(panel,/Professionals and contacts[\s\S]*Example Builders LLC \(Contractor\)[\s\S]*Application contact[\s\S]*Lee Placeholder/);
+      await rec.locator('.cbtn').click();
+      assert.equal(asked.length,0);                      // inspections wait for Full details
+      await (await openDetails(rec)).click();
+      const sec=p.locator('#drawer [data-section=inspections]');
+      await sec.locator('table.insp-table').waitFor();
+      assert.deepEqual(asked,['ISD-2026-0101']);
+      const text=await sec.innerText();
+      assert.match(text,/Inspections/);
+      assert.match(text,/10\/22\/2026[\s\S]*Example Footing[\s\S]*Pat Inspector[\s\S]*Approved[\s\S]*Looks good/);
+      assert.ok(text.indexOf('Looks good')<text.indexOf('Gate locked'),'newest first');
+      assert.equal(await sec.locator('.st-pill.st-warn').innerText(),'No Access');
+      assert.match(text,/All 2 rows for this permit/);
+      await p.locator('#drawerClose').click();
+      // A failed request says so in its own section and can be tried again.
+      await (await openDetails(p.locator('.rec[data-record-id="ISD-2026-0102"]'))).click();
+      const sec2=p.locator('#drawer [data-section=inspections]');
+      await sec2.locator('[data-scoped-retry]').waitFor();
+      assert.match(await sec2.innerText(),/Inspections could not be loaded/);
+      await sec2.locator('[data-scoped-retry]').click();
+      await p.waitForFunction(()=>/No completed inspections reported for this permit/.test(document.querySelector('#drawer [data-section=inspections]').innerText));
+      assert.deepEqual(asked,['ISD-2026-0101','ISD-2026-0102','ISD-2026-0102']);
+      await p.locator('#drawerClose').click();
+      // Review views do not get the section.
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
+      assert.equal(await p.locator('#drawer [data-section=inspections]').count(),0);
     });
 
     await scenario("issued-only startup avoids Assignments and presents record counts and metrics", async p=>{
@@ -1796,6 +1857,26 @@ async function scenario(name, run) {
       assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
     });
 
+    await scenario("6.33: the reviewer filter finds the person the Staff column shows (last actor, first-name-only assignee)", async p => {
+      // Accela often stores an assignee's first name only ("Terry") while the
+      // person who acted is stored in full; and an unassigned task shows its
+      // last actor in Staff. Filtering by that name must find both.
+      const t = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+        taskRow("TEST-2026-0002", 1, "Plan Review", "Terry").replace('ActionBy="Terry"', 'ActionBy="Terry Example"') +
+        taskRow("TEST-2026-0003", 2, "Plan Review", "").replace('ActionBy=""', 'ActionBy="Terry Example"') +
+        taskRow("TEST-2026-0004", 3, "Zoning Review", "Alex Zoner") + '</Details_Collection></Tasks></Report>';
+      await p.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:t}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      const staff = await p.locator('.rec[data-record-id="TEST-2026-0003"]').innerText();
+      assert.match(staff, /Terry Example/);
+      await openFilters(p);
+      assert.equal(await p.locator('.f-rev[value="Terry"]').count(), 0, 'the first-name-only assignee folds into the full name');
+      await p.locator('.f-rev[value="Terry Example"]').locator('..').click();
+      const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
+      assert.deepEqual(ids, ["TEST-2026-0002", "TEST-2026-0003"]);
+    });
+
     await scenario("filter bar: collapsed extras, removable chips, counts and resets", async p => {
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
       await p.goto(origin); await count(p, 4);
@@ -2458,14 +2539,16 @@ async function scenario(name, run) {
       await openFilters(p);await staff('Finn Example').click();await count(p,0,'completed child assignees do not become ready-parent assignees');
     });
 
-    await scenario("a previous actor is not offered as assigned staff or used to match an open task", async p => {
+    await scenario("a previous actor is offered as the Staff name it shows but never matches another open task", async p => {
       const report='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
         '<Details RecordId="LNDUSE-2026-88000" Task="Planning Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" ActionBy="Previous Actor" ActionByDept="Old Department"/>'+
         '<Details RecordId="LNDUSE-2026-88000" Task="Fire Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" AssignedTo="Actual Assignee"/></Report>';
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:report}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);await openFilters(p);
-      assert.equal(await p.locator('.f-rev[value="Previous Actor"]').count(),0);
+      // 6.33: the filter offers the name the Staff column shows (the last
+      // actor on the unassigned task), so choosing it finds that task.
+      assert.equal(await p.locator('.f-rev[value="Previous Actor"]').count(),1);
       await p.locator('.f-rev[value="Actual Assignee"]').locator('..').click();
       await p.locator('#landTaskType').selectOption('Planning Review');await count(p,0);
       await p.locator('#landTaskType').selectOption('Fire Review');await count(p,1);
@@ -2485,7 +2568,7 @@ async function scenario(name, run) {
       await p.route('**/landuse.xml', r=>r.fulfill({contentType:'application/xml',body}));
       await p.goto(origin); await count(p,4); await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p,1);
-      await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),0);
+      await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),1);   // 6.33: as Staff shows it
       await p.locator('.f-rev[value="Avery Example"]').locator('..').click(); await count(p,1);
       // 6.15: the name only on the line. 6.32: no "(from approval)" anywhere.
       assert.match(await p.locator('.track:visible').innerText(),/Assigned to:\s*Avery Example/);

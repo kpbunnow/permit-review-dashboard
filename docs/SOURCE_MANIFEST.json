@@ -40,6 +40,53 @@
       "schema": 1,
       "scope": "Plan and Zoning review task instances with a status in the last 180 days"
     },
+    "inspections": {
+      "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
+      "bound": [
+        "@p_record"
+      ],
+      "bounds": null,
+      "columns": [
+        "InspectionType",
+        "InspectionDate",
+        "Inspector",
+        "Result",
+        "ResultComment"
+      ],
+      "deprecated": null,
+      "freshness": "live",
+      "grain": "one row per completed inspection on one permit",
+      "linked": "ERDBPROD",
+      "load": "per record",
+      "name": "DashboardInspections",
+      "namespace": "DashboardInspections",
+      "need_rows": false,
+      "paging": null,
+      "params": [
+        {
+          "max_len": 30,
+          "name": "record",
+          "required": true,
+          "type": "record"
+        }
+      ],
+      "path": "/db/inspections.xml",
+      "payload": {
+        "max_bytes": 2097152,
+        "max_rows": 500,
+        "max_value_chars": 4000
+      },
+      "probe": "db_inspections_live",
+      "query": "INSPECTIONS_SQL",
+      "required": [
+        "RecordID",
+        "InspectionId",
+        "ResultType"
+      ],
+      "role": "detail",
+      "schema": 1,
+      "scope": "inspections with a recorded result (approved or denied) on the requested permit, newest first; leaves out cancelled, rescheduled and not yet resulted inspections"
+    },
     "issuance": {
       "acceptance": "SA09 issuance (accepted); no-review population SA17 (trial)",
       "bound": [],
@@ -118,6 +165,44 @@
       "role": "records",
       "schema": 1,
       "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
+    },
+    "issued_contacts": {
+      "acceptance": "none yet (6.33 trial: maintainer spot-check against Accela pending)",
+      "bound": [],
+      "bounds": null,
+      "columns": [
+        "ContactType",
+        "Name",
+        "Business",
+        "Phone",
+        "Email"
+      ],
+      "deprecated": null,
+      "freshness": "live",
+      "grain": "one row per contact on an issued permit",
+      "linked": "ERDBPROD",
+      "load": "on demand",
+      "name": "DashboardIssuedContacts",
+      "namespace": "DashboardIssuedContacts",
+      "need_rows": false,
+      "paging": null,
+      "params": [],
+      "path": "/db/issued_contacts.xml",
+      "payload": {
+        "max_bytes": 16777216,
+        "max_rows": 60000,
+        "max_value_chars": 4000
+      },
+      "probe": "db_issued_contacts_live",
+      "query": "ISSUED_CONTACTS_SQL",
+      "required": [
+        "RecordID",
+        "Kind",
+        "SortOrder"
+      ],
+      "role": "enrichment",
+      "schema": 1,
+      "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits"
     },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",

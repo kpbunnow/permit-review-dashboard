@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.33
+
+Issued permits get contacts and inspections (trial, built from docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), and the Staff filter finds the person the Staff column shows.
+
+- **Contacts on issued permits.** The Issued permits view had no Contact button: its summary carries no contacts, and an issued permit is no longer in the active workflow report. A new live query (`ISSUED_CONTACTS_SQL`, loaded with the view) lists every contact: licensed professionals (the primary one first), active record contacts such as Applicant and Owner, and the application contact. Each shows its type ("Example Builders · Pat Example (Contractor)"); the same person listed twice is shown once. Only the type, name, business, phone and email are read; a test refuses the identity and birth-date columns those tables also hold.
+- **Inspections in Full details.** On an issued permit, Full details now has an Inspections table: date (Accela's Inspection Date), inspection type, inspector, result and result comment, newest first. Only completed inspections (a result was recorded) are listed; cancelled and rescheduled ones are left out. Approved results show green, denied ones (Failed, No Access, Not Ready and the like) amber. It is asked for one permit at a time, only when Full details opens, and a failure says so in that section with Try again.
+- **Staff filter fixed.** Choosing a person in the reviewer filter found nothing when the Staff column showed them as the last actor on an unassigned review (6.32), or when Accela held the assignee's first name only ("Terry") while showing the full name elsewhere ("Terry Smith"). The filter and its list of names now use the name the Staff column shows, and a first name that matches exactly one full name is folded into it. Queues, My work and Metrics still count by the assignee.
+- New `--diagnose --database` checks: `db_issued_contacts_live` and `db_inspections_live` (counts only).
+
 ## 6.32
 
 Staff requests from the 6.30 install, plus display and Metrics fixes found by reviewing every view at 1600 px, 1200 px and phone width, in light and dark.

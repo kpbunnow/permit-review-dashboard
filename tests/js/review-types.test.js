@@ -62,7 +62,7 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.equal(D.sectionOf("hist"), "bcr");
   assert.equal(D.sectionOf("lu"), "lu");
   assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "issuance", "tasks"]);  // 6.10: Issued permits loads only while open
-  assert.deepEqual(Array.from(D.reportsInSection("bcr", "issued")), ["issued"]);  // Record-only startup does not load unrelated task lists
+  assert.deepEqual(Array.from(D.reportsInSection("bcr", "issued")), ["issued", "issuedContacts"]);  // Record-only startup does not load unrelated task lists
   assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse"]);
 });
 

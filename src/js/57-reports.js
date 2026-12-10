@@ -72,6 +72,18 @@ var REPORT_SOURCES = {
       schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59b-issued-contacts.js; 6.33): the contacts on those
+  // permits. Its companion: asked for whenever the Issued permits view asks
+  // for its own report (reportsInSection), and only fills in permits that
+  // report listed, so it alone never paints the page.
+  issuedContacts: { label: "Issued permit contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+    parse: parseIssuedContactsXml, merge: mergeIssuedContactRows, matches: issuedContactsRootMatches,
+    records: false, companionOf: "issued", usedBy: "the Contact button in the Issued permits view",
+    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
+      scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
+      schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 90 days", limit: 60000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task. Until 6.25 it was also
   // the Other reviews view's own report and added the permits that view
@@ -120,17 +132,27 @@ function reportsInSection(section, rt){
   // A record source supplies its own population and facts. Opening it first
   // must not query unrelated review/assignment datasets. Previously requested
   // sources still retain their own refresh lifecycle in sourcesNeeded.
-  if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") return [selected.report || "main"];
+  // Its companions (6.33: the issued permits' contacts) come with it.
+  if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") {
+    return [selected.report || "main"].concat(reportCompanions(selected.report || "main"));
+  }
   viewsInSection(section).forEach(function(t){
     if (t.loadOnOpen && t.id !== current) return;
-    var id = t.report || "main";
-    if (ids.indexOf(id) < 0) ids.push(id);
+    [t.report || "main"].concat(reportCompanions(t.report || "main")).forEach(function(id){
+      if (ids.indexOf(id) < 0) ids.push(id);
+    });
   });
   // Sources that serve a whole section rather than one view (the task list).
   Object.keys(REPORT_SOURCES).forEach(function(id){
     if (REPORT_SOURCES[id].section === section && ids.indexOf(id) < 0) ids.push(id);
   });
   return ids;
+}
+
+// Sources that only enrich one report's records and load with it
+// (companionOf), in REPORT_SOURCES order.
+function reportCompanions(id){
+  return Object.keys(REPORT_SOURCES).filter(function(c){ return REPORT_SOURCES[c].companionOf === id; });
 }
 
 function mergeMainSnapshot(permits, snapshot){
@@ -274,7 +296,7 @@ function combineReports(){
       Object.keys(touched).forEach(function(rid){ var p = data.permits.get(rid); if (p) markSource(p, id); });
       // Totals count the rows of the lists; the task list's own row count is
       // on its line in the support details.
-      if (!provider.section) { data.total += merged.rows; data.skipped += merged.skipped; }
+      if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
     }
   });

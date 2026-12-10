@@ -221,3 +221,29 @@ test('additional active review instances disclose their own approval fallback wi
     assert.doesNotMatch(html, /Prior Actor/);
   }
 });
+
+test('6.33: the reviewer filter matches the name the Staff column shows, and a first-name-only assignee folds into the full name', () => {
+  const D = domain();
+  const shown = withTasks(D, Object.assign(D.makePermit('BLD-2026-0001'), {has_plan: true, plan_status: 'Assigned For Initial Review'}),
+    [{RecordID: 'BLD-2026-0001', ProcessId: '7', StepId: '2', Task: 'Plan Review', Active: 'Y',
+      Status: 'Assigned For Initial Review', ActionBy: 'Terry Example'}]);
+  const assignedShort = Object.assign(D.makePermit('BLD-2026-0002'), {has_plan: true, plan_status: 'Approved'});
+  D.mergeTaskRows(new Map([[assignedShort.record_id, assignedShort]]), D.parseTasksXml(tasksXml([{RecordID: 'BLD-2026-0002',
+    ProcessId: '7', StepId: '2', Task: 'Plan Review', Active: 'Y', Status: 'Approved', AssignedTo: 'Terry', ActionBy: 'Someone Else'}])));
+  const twin = (id, who) => { const p = Object.assign(D.makePermit(id), {has_plan: true, plan_status: 'In Review'});
+    D.mergeTaskRows(new Map([[id, p]]), D.parseTasksXml(tasksXml([{RecordID: id, ProcessId: '7', StepId: '2', Task: 'Plan Review',
+      Active: 'Y', Status: 'In Review', AssignedTo: who}]))); return p; };
+  const all = [shown, assignedShort, twin('BLD-2026-0003', 'Will'), twin('BLD-2026-0004', 'Will One'), twin('BLD-2026-0005', 'Will Two')];
+  assert.equal(plan(D, shown).rev, '');                               // still unassigned
+  assert.equal(D.taskStaff(plan(D, shown)), 'Terry Example');
+  const roster = D.buildReviewerRoster(all).reviewers;
+  assert.ok(roster.includes('Terry Example'));
+  assert.ok(!roster.includes('Terry'), 'the first name alone folds into its only full name');
+  assert.ok(roster.includes('Will') && roster.includes('Will One') && roster.includes('Will Two'), 'ambiguous first names stay');
+  const f = {revs: ['Terry Example'], preset: 'all', taskGroups: [], view: D.reviewTypeDef('plan'), rt: 'plan'};
+  assert.equal(D.filteredTasks(f, shown, D.reviewTasks(shown, 'plan')).length, 1);
+  assert.equal(D.filteredTasks(f, assignedShort, D.reviewTasks(assignedShort, 'plan')).length, 1);
+  assert.equal(D.staffKey('Will'), 'Will');
+  // My review queue still means assigned work, reached by either spelling.
+  assert.equal(D.taskMatchesQueue(plan(D, shown), 'mine', 'Terry Example'), false);
+});

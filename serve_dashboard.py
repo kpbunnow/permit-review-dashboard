@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.32"
+VERSION = "6.33"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -222,6 +222,20 @@ ISSUED_SQL_TIMEOUT = 60
 ISSUED_SQL = report_scripts.ISSUED_SQL
 # A hard bound, never a silent cut: an answer over it is refused in full.
 ISSUED_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 16 * 1024 * 1024, "max_value_chars": 8192}
+
+# The contacts on those permits (report_scripts.ISSUED_CONTACTS_SQL, 6.33):
+# loaded with the Issued permits view. Usually one or two per permit.
+ISSUED_CONTACTS_SQL_TIMEOUT = 60
+ISSUED_CONTACTS_SQL = report_scripts.ISSUED_CONTACTS_SQL
+ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 16 * 1024 * 1024, "max_value_chars": 4000}
+
+# Completed inspections on ONE permit (report_scripts.INSPECTIONS_SQL, 6.33):
+# asked for when Full details opens on an issued permit. The most on one
+# permit in December 2026 was 315; the query returns at most 501 rows so an
+# answer over 500 is refused whole, never cut short.
+INSPECTIONS_SQL_TIMEOUT = 30
+INSPECTIONS_SQL = report_scripts.INSPECTIONS_SQL
+INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 500, "max_bytes": 2 * 1024 * 1024, "max_value_chars": 4000}
 
 # Review history for the Metrics panel (report_scripts.HISTORY_SQL, roadmap
 # D1): fetched only when someone opens Metrics. Up to 180 days of statuses,
@@ -392,6 +406,23 @@ DATABASE_VIEWS = {
                "grain": "one row per issued permit",
                "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
+    "issued_contacts": {"report": "issued_contacts", "freshness": "live", "need_rows": False, "schema": 1,
+                        "role": "enrichment", "load": "on demand", "probe": "db_issued_contacts_live",
+                        "acceptance": "none yet (6.33 trial: maintainer spot-check against Accela pending)",
+                        "required": ("RecordID", "Kind", "SortOrder"),
+                        "columns": ("ContactType", "Name", "Business", "Phone", "Email"),
+                        "grain": "one row per contact on an issued permit",
+                        "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits",
+                        "payload": ISSUED_CONTACTS_PAYLOAD_BUDGET},
+    "inspections": {"report": "inspections", "freshness": "live", "need_rows": False, "schema": 1,
+                    "role": "detail", "load": "per record", "probe": "db_inspections_live",
+                    "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
+                    "required": ("RecordID", "InspectionId", "ResultType"),
+                    "columns": ("InspectionType", "InspectionDate", "Inspector", "Result", "ResultComment"),
+                    "grain": "one row per completed inspection on one permit",
+                    "scope": "inspections with a recorded result (approved or denied) on the requested permit, newest first; leaves out cancelled, rescheduled and not yet resulted inspections",
+                    "params": ({"name": "record", "type": "record", "required": True, "max_len": 30},),
+                    "payload": INSPECTIONS_PAYLOAD_BUDGET},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "role": "history", "load": "on demand", "probe": "db_history_live",
                 "acceptance": "SA14 review history (accepted 2026-12-08)",
@@ -1215,6 +1246,30 @@ _SQL_REPORTS = {
                 "use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "issued_contacts": {
+        "sql": "ISSUED_CONTACTS_SQL", "timeout": "ISSUED_CONTACTS_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardIssuedContacts", "name": "DashboardIssuedContacts", "tablix": "Contacts",
+        "prefix": "", "omit_null": True,
+        "label": "issued-permit contacts", "query_name": "ISSUED_CONTACTS_SQL",
+        "where": "live Accela data for the issued-permit contacts",
+        "why": ("The contacts on issued permits are read only from live Accela data, through the "
+                "reporting database's link to it, which your own account must be allowed to "
+                "use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
+    "inspections": {
+        "sql": "INSPECTIONS_SQL", "timeout": "INSPECTIONS_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardInspections", "name": "DashboardInspections", "tablix": "Inspections",
+        "prefix": "", "omit_null": True,
+        "label": "inspections", "query_name": "INSPECTIONS_SQL",
+        "where": "live Accela data for inspections",
+        "why": ("A permit's inspections are read only from live Accela data, through the "
+                "reporting database's link to it, which your own account must be allowed to "
+                "use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -1438,6 +1493,8 @@ _DB_PROBE_LABELS = {
     "db_issuance_fees_new": "the issuance queue's fee status",
     "db_issuance_no_review": "the no-review permits at Permit Issuance",
     "db_issued_live": "live Accela data for the issued-permit summary",
+    "db_issued_contacts_live": "live Accela data for the issued-permit contacts",
+    "db_inspections_live": "live Accela data for inspections",
     "db_history_live": "live Accela data for the review history",
 }
 
@@ -1454,7 +1511,8 @@ def _db_probe_failure(name, code):
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
         if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
-                    "db_issuance_no_review", "db_issued_live", "db_history_live", "db_site_plan_live"):
+                    "db_issuance_no_review", "db_issued_live", "db_history_live", "db_site_plan_live",
+                    "db_issued_contacts_live", "db_inspections_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1492,6 +1550,8 @@ def _db_probe_success(name, value):
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
                "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
                "db_issued_live": "%d permits issued in the last 90 days and not closed",
+               "db_issued_contacts_live": "%d professionals and contacts on them",
+               "db_inspections_live": "%d completed inspections on them",
                "db_history_live": "%d review statuses in the last 180 days",
                "db_site_plan_live": "%d Site Plan tasks"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)

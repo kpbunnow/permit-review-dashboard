@@ -1230,6 +1230,117 @@ OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
 ORDER BY A.IssuedDate DESC, A.B1_ALT_ID;
 """.replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
 
+# Issued-permit contacts (6.33; docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md).
+# The issued summary carries no contacts, and issued permits are no longer in
+# the active workflow report, so their Contact button was empty. One row per
+# contact on each permit ISSUED_SQL lists (the same candidates), from three
+# places, in this order:
+#   professional  B3CONTRA, licensed professionals of any license type, the
+#                 primary (B1_PRINT_FLAG Y) first
+#   contact       B3CONTACT, record contacts (Applicant, Owner, ...), active
+#                 and not ended
+#   application   BCHCKBOX, the application contact custom fields (Contact
+#                 Person / Telephone Number / Email), as HISTORIC_SQL reads them
+# PRIVACY: every column is named; never c.* or SELECT *. Only the type, name,
+# business, phone and email leave the database. B3CONTACT and B3CONTRA also
+# hold identity numbers, birth dates and similar personal fields that this
+# dashboard must never read (tests/test_issued_contacts.py refuses them here).
+# The candidates are saved once in #c (as HISTORIC_SQL saves #rp), so the
+# three lookups do not each repeat the issued-date scan. Read-only otherwise.
+ISSUED_CONTACTS_SQL = remote_batch(r"""
+SET NOCOUNT ON;
+
+SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID
+INTO #c
+/* ISSUED_CANDIDATES */;
+
+CREATE CLUSTERED INDEX ix_c ON #c (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
+
+SELECT x.RecordID, x.Kind, x.ContactType, x.Name, x.Business, x.Phone, x.Email, x.SortOrder
+FROM (
+    SELECT k.B1_ALT_ID AS RecordID, 'professional' AS Kind,
+           NULLIF(LTRIM(RTRIM(L.B1_LICENSE_TYPE)),'') AS ContactType,
+           NULLIF(LTRIM(RTRIM(ISNULL(L.B1_CAE_FNAME,'') + ' ' + ISNULL(L.B1_CAE_LNAME,''))),'') AS Name,
+           NULLIF(LTRIM(RTRIM(L.B1_BUS_NAME)),'') AS Business,
+           NULLIF(LTRIM(RTRIM(L.B1_PHONE1)),'') AS Phone,
+           NULLIF(LTRIM(RTRIM(L.B1_EMAIL)),'') AS Email,
+           CASE WHEN COALESCE(NULLIF(L.B1_PRINT_FLAG,''),'N') = 'Y' THEN 1 ELSE 2 END AS SortOrder
+    FROM #c AS k
+    JOIN dbo.B3CONTRA AS L
+      ON L.SERV_PROV_CODE = k.SERV_PROV_CODE AND L.B1_PER_ID1 = k.B1_PER_ID1
+     AND L.B1_PER_ID2 = k.B1_PER_ID2 AND L.B1_PER_ID3 = k.B1_PER_ID3
+    WHERE ISNULL(L.REC_STATUS,'A') = 'A'
+    UNION ALL
+    SELECT k.B1_ALT_ID, 'contact',
+           NULLIF(LTRIM(RTRIM(C.B1_CONTACT_TYPE)),''),
+           NULLIF(LTRIM(RTRIM(ISNULL(C.B1_FNAME,'') + ' ' + ISNULL(C.B1_LNAME,''))),''),
+           NULLIF(LTRIM(RTRIM(C.B1_BUSINESS_NAME)),''),
+           NULLIF(LTRIM(RTRIM(C.B1_PHONE1)),''),
+           NULLIF(LTRIM(RTRIM(C.B1_EMAIL)),''),
+           3
+    FROM #c AS k
+    JOIN dbo.B3CONTACT AS C
+      ON C.SERV_PROV_CODE = k.SERV_PROV_CODE AND C.B1_PER_ID1 = k.B1_PER_ID1
+     AND C.B1_PER_ID2 = k.B1_PER_ID2 AND C.B1_PER_ID3 = k.B1_PER_ID3
+    WHERE C.REC_STATUS = 'A'
+      AND (C.B1_END_DATE IS NULL OR C.B1_END_DATE >= CAST(GETDATE() AS date))
+    UNION ALL
+    SELECT k.B1_ALT_ID, 'application', 'Application contact',
+           NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Contact Person'   THEN B.B1_CHECKLIST_COMMENT END))),''),
+           NULL,
+           NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Telephone Number' THEN B.B1_CHECKLIST_COMMENT END))),''),
+           NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Email'            THEN B.B1_CHECKLIST_COMMENT END))),''),
+           4
+    FROM #c AS k
+    JOIN dbo.BCHCKBOX AS B
+      ON B.SERV_PROV_CODE = k.SERV_PROV_CODE AND B.B1_PER_ID1 = k.B1_PER_ID1
+     AND B.B1_PER_ID2 = k.B1_PER_ID2 AND B.B1_PER_ID3 = k.B1_PER_ID3
+    WHERE B.REC_STATUS = 'A' AND B.B1_CHECKBOX_DESC IN ('Contact Person','Telephone Number','Email')
+    GROUP BY k.B1_ALT_ID
+) AS x
+WHERE x.Name IS NOT NULL OR x.Business IS NOT NULL OR x.Phone IS NOT NULL OR x.Email IS NOT NULL
+ORDER BY x.RecordID, x.SortOrder, x.Business, x.Name;
+""".replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
+
+# Completed inspections on ONE issued permit (6.33; Full details of the
+# Issued permits view). Discovery rounds 1-3d, December 2026
+# (docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md):
+#   - G6ACTION holds one row per inspection (key: record + G6_ACT_NUM).
+#   - Completed means a result was recorded: INSP_RESULT_TYPE is APPROVED or
+#     DENIED. Never the disposition: Accela files Failed, Not Approved, No
+#     Access, Not Ready and more under DISPOSITION Insp Cancelled with
+#     RESULT_TYPE DENIED. Cancelled (no result) and Rescheduled are left out
+#     (maintainer decision).
+#   - The date is Accela Inspection Date, G6_COMPL_DD (not the scheduled date).
+#   - The result comment is BACTIVITY_COMMENT type Inspection Result Comment,
+#     one per inspection (38,363 of 38,363); short ones in TEXT, long ones in
+#     CLOBTEXT (longest 1,885 characters). G6COMMNT is unused.
+#   - At most 315 inspections on one permit (average 3.5). TOP (501) bounds
+#     the answer; over 500 the server refuses it rather than cut it short.
+# The permit number is a bound parameter (? / @p_record), never text.
+INSPECTIONS_SQL = remote_batch(r"""
+SET NOCOUNT ON;
+
+SELECT TOP (501) A.B1_ALT_ID AS RecordID, CONVERT(varchar(20), I.G6_ACT_NUM) AS InspectionId,
+       I.G6_ACT_TYP AS InspectionType, I.G6_COMPL_DD AS InspectionDate,
+       NULLIF(LTRIM(RTRIM(ISNULL(I.GA_FNAME,'') + ' ' + ISNULL(I.GA_LNAME,''))),'') AS Inspector,
+       I.G6_STATUS AS Result, I.INSP_RESULT_TYPE AS ResultType,
+       COALESCE(NULLIF(rc.TEXT,''), rc.CLOBTEXT) AS ResultComment
+FROM dbo.B1PERMIT AS A
+JOIN dbo.G6ACTION AS I
+  ON I.SERV_PROV_CODE = A.SERV_PROV_CODE AND I.B1_PER_ID1 = A.B1_PER_ID1
+ AND I.B1_PER_ID2 = A.B1_PER_ID2 AND I.B1_PER_ID3 = A.B1_PER_ID3 AND I.REC_STATUS = 'A'
+LEFT JOIN dbo.BACTIVITY_COMMENT AS rc
+  ON rc.SERV_PROV_CODE = I.SERV_PROV_CODE AND rc.B1_PER_ID1 = I.B1_PER_ID1
+ AND rc.B1_PER_ID2 = I.B1_PER_ID2 AND rc.B1_PER_ID3 = I.B1_PER_ID3
+ AND rc.G6_ACT_NUM = I.G6_ACT_NUM AND rc.COMMENT_TYPE = 'Inspection Result Comment'
+ AND ISNULL(rc.REC_STATUS,'A') = 'A'
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.B1_ALT_ID = ?
+  AND ISNULL(I.INSP_RESULT_TYPE,'') <> ''
+  AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
+ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC;
+""", params=("@p_record",))
+
 # Direct-SQL migration, Phase 1: can this Windows account read each data source
 # the dashboard may read directly, and how current is it? Each probe returns
 # ONE number and nothing else (no rows, no names), so `--diagnose --database`
@@ -1296,6 +1407,21 @@ DB_PROBES = (
      remote_count(LAND_USE_LIVE_CANDIDATE_FROM_SQL)),
     ("db_issued_live",
      remote_count(ISSUED_CANDIDATE_FROM_SQL)),
+    # 6.33: the contacts ISSUED_CONTACTS_SQL reads (licensed professionals and
+    # record contacts on those permits), and the completed inspections on
+    # them, so access to B3CONTRA, B3CONTACT and G6ACTION is checked.
+    ("db_issued_contacts_live",
+     remote_count("FROM (SELECT L.B1_PER_ID1 FROM dbo.B3CONTRA AS L WHERE ISNULL(L.REC_STATUS,'A') = 'A' "
+     "AND EXISTS (SELECT 1 " + ISSUED_CANDIDATE_FROM_SQL + " AND A.SERV_PROV_CODE = L.SERV_PROV_CODE "
+     "AND A.B1_PER_ID1 = L.B1_PER_ID1 AND A.B1_PER_ID2 = L.B1_PER_ID2 AND A.B1_PER_ID3 = L.B1_PER_ID3) "
+     "UNION ALL SELECT C.B1_PER_ID1 FROM dbo.B3CONTACT AS C WHERE C.REC_STATUS = 'A' "
+     "AND EXISTS (SELECT 1 " + ISSUED_CANDIDATE_FROM_SQL + " AND A.SERV_PROV_CODE = C.SERV_PROV_CODE "
+     "AND A.B1_PER_ID1 = C.B1_PER_ID1 AND A.B1_PER_ID2 = C.B1_PER_ID2 AND A.B1_PER_ID3 = C.B1_PER_ID3)) AS contacts")),
+    ("db_inspections_live",
+     remote_count("FROM dbo.G6ACTION AS I WHERE I.REC_STATUS = 'A' AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' "
+     "AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled' "
+     "AND EXISTS (SELECT 1 " + ISSUED_CANDIDATE_FROM_SQL + " AND A.SERV_PROV_CODE = I.SERV_PROV_CODE "
+     "AND A.B1_PER_ID1 = I.B1_PER_ID1 AND A.B1_PER_ID2 = I.B1_PER_ID2 AND A.B1_PER_ID3 = I.B1_PER_ID3)")),
     ("db_issuance_no_review",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +

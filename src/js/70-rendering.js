@@ -184,6 +184,7 @@ function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
   var mine = document.getElementById("myReviewer"), selected = mine.value;
   if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
+  selected = staffKey(selected);
   mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
     return '<option value="' + esc(name) + '" data-sections="' + esc(roster.sections[name].join(" ")) + '">' + esc(name) + '</option>';
   }).join("");
@@ -273,13 +274,23 @@ function buildReviewerRoster(plist){
     var s = t.section || SECTIONS[0].id;
     if (list.indexOf(s) < 0) list.push(s);
   });
+  // Every name the Staff column shows (taskStaff), so a name on screen is a
+  // name that filters (6.33); first-name-only names fold into the one full
+  // name they belong to (staffAliases).
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(t){
-      if (!t.rev) return;
-      var list = names[t.rev] = names[t.rev] || [];
+      var who = taskStaff(t);
+      if (!who) return;
+      var list = names[who] = names[who] || [];
       (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
     });
   }); });
+  STAFF_ALIAS = staffAliases(Object.keys(names));
+  Object.keys(STAFF_ALIAS).forEach(function(short){
+    var into = names[STAFF_ALIAS[short]];
+    names[short].forEach(function(s){ if (into.indexOf(s) < 0) into.push(s); });
+    delete names[short];
+  });
   Object.keys(names).forEach(function(n){ names[n].sort(); });
   return { reviewers: Object.keys(names).sort(), sections: names };
 }

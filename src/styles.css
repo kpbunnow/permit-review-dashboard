@@ -1485,3 +1485,8 @@
   @media print {
     .list-head { display:none; }
   }
+
+  /* Completed inspections in an issued permit's Full details (6.33): the
+     reviews table's look; the comment column takes the spare width. */
+  .insp-table td:first-child { white-space:nowrap; }
+  .insp-table .rd-cmt { max-width:70ch; }
