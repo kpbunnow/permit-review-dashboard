@@ -6982,14 +6982,14 @@ function inspectionTone(row){
   return type === "APPROVED" ? "st-ok" : type === "DENIED" ? "st-warn" : "";
 }
 
-// Newest first by inspection date, then by Accela's inspection number, so
+// Newest first by the full inspection timestamp, then by Accela's inspection number, so
 // the order does not depend on the order the rows arrived in. Rows for
 // another permit are never shown (parseScopedAnswer refuses them too).
 function inspectionRows(p, rows){
   return rows.filter(function(r){ return clean(r.RecordID) === p.record_id; }).map(function(r){
-    return { row: r, date: parseDate(r.InspectionDate), num: Number(r.InspectionId) || 0 };
+    return { row: r, time: workflowTime(r.InspectionDate), num: Number(r.InspectionId) || 0 };
   }).sort(function(a, b){
-    var at = a.date ? a.date.getTime() : -Infinity, bt = b.date ? b.date.getTime() : -Infinity;
+    var at = a.time !== null ? a.time : -Infinity, bt = b.time !== null ? b.time : -Infinity;
     return bt - at || b.num - a.num;
   }).map(function(x){ return x.row; });
 }
@@ -7047,6 +7047,7 @@ function parseIssuedInspectionsXmlContent(text, where){
     }
     rows.push(row);
   }
+  rows.via = doc.documentElement.getAttribute("DashboardSource") || "";
   return rows;
 }
 

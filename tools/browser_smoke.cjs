@@ -306,7 +306,8 @@ async function scenario(name, run) {
       await p.route('**/db/inspections.xml*',r=>{
         const rid=new URL(r.request().url()).searchParams.get('record');asked.push(rid);
         if(rid==='ISD-2026-0102'&&failFirst){failFirst=false;return r.fulfill({status:504,contentType:'text/plain',body:'Timed out'});}
-        const rows=rid==='ISD-2026-0101'?insp(rid,9,'2026-10-22T00:00:00','Approved','APPROVED','Looks good')+insp(rid,5,'2026-09-01T00:00:00','No Access','DENIED','Gate locked'):'';
+        // The newer result has the lower ID: timestamp order must win.
+        const rows=rid==='ISD-2026-0101'?insp(rid,5,'2026-10-22T16:00:00','Approved','APPROVED','Looks good')+insp(rid,9,'2026-10-22T09:00:00','No Access','DENIED','Gate locked'):'';
         return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body:answer(rid,rows)});
       });
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);

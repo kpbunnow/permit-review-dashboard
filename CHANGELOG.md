@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.42
+
+- **Inspection details keep same-day results in the correct order.** Newest-first sorting now preserves the completion timestamp instead of dropping the time and falling back to the inspection ID. Explicit offsets are respected, missing dates sort last, and IDs break true timestamp ties. The displayed date remains unchanged.
+- **Inspection-summary support details identify the database source.** The companion parser now retains its source marker, including empty answers, so a database response is not labelled as coming from the report server.
+
 ## 6.41
 
 - **Assignment and action names stay independent.** When two staff share a first name, the last actor on a task no longer determines which person its ambiguous assignee means, or vice versa. Full and uniquely matched names still normalize, and matching actor fields across sources still provide same-action evidence. This preserves assignment filters, ownership and My work handoffs.

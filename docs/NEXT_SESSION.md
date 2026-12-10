@@ -37,8 +37,9 @@ version and "Error location: none".
 
 Select Issued permits (trial), Save my filters, reopen the tab: it opens on
 Issued without requesting Assignments. Counts are in permits; Metrics shows
-record figures. Full details opens the window directly (6.20) with the reviews
-table; an issued permit shows its type, balance and source with no reviewer.
+record figures. Full details opens the window directly, led by Inspections
+(6.36); issued views omit the Reviews/team tables. Check Assigned to Staff,
+type, balance and source. An unreported staff assignment stays blank.
 
 ## 3. The 6.21–6.29 screen in the preview
 
@@ -55,9 +56,9 @@ All on the city's real data, one item at a time:
   125 % scaling) each record stays on one line with column headings; real
   addresses and statuses fit (long addresses may wrap to two lines).
 - **Balance beside status (6.23):** on a wide window, from about 1366 px.
-- **Capitals and permit colour (6.23):** addresses in capitals; copying one
-  pastes it as reported; every permit number is the same colour, with ↗ on
-  those that open Accela.
+- **Capitals and permit colour (6.23/6.32):** addresses in capitals; copying
+  one pastes it as reported; every permit number is the same colour. The
+  maintainer removed the external-link arrow in 6.32.
 - **Other reviews removed (6.26):** the tab is gone; Building Code, Zoning,
   Sign and Historic still show who has each review now (Assignments chip or
   Support details shows it loaded).
@@ -80,11 +81,6 @@ All on the city's real data, one item at a time:
 - **Keyboard (6.27):** focus Display settings, Enter to open, Escape
   immediately to close; focus stays on the button. Repeat from a control inside.
 
-## 4. Package and install
-
-After 1-3 pass, build the staff package for the latest version and install it
-from the update folder as usual.
-
 <a id="focused-correction-retest"></a>
 
 ## Historic correction spot checks (6.40)
@@ -94,6 +90,39 @@ from the update folder as usual.
 3. Compare status counts, reviewer filters and Metrics with the visible work. Refresh and save/reopen the Historic view. Blank active or unfamiliar statuses must remain visible for investigation.
 
 These are targeted membership checks, not a repeat of completed source acceptance.
+
+## Issued-data delta checks (6.33–6.42)
+
+Use the existing no-Git preview commands above, pinned to the revision being
+tested. Report one case at a time with version/commit and Pass/Fail/Blocked.
+Keep actual records and names on the city workstation.
+
+1. Compare an issued permit's contact roles and Assigned to Staff with Accela.
+   Check missing fields and two staff sharing a first name; the last actor
+   must not determine an ambiguous assignee.
+2. Open Full details for a permit with completed inspections. Compare type,
+   completion date, inspector, result and full comment. If two results share
+   a date, the latest timestamp should be first even when its ID is lower.
+3. Check Needs Inspection (>90 days issued, none completed), Needs Next
+   Inspection (>45 days since latest completed, including scheduled work),
+   Failed Inspection Needs Follow-up (Failed >30 days, none pending) and
+   About To Expire (21–24 calendar months inclusive). Check boundary examples;
+   record No suitable case where needed. Age alone is not legal expiration.
+4. Note issued/contacts/inspection-summary load times, page render and filter
+   p95 at the two-year population. The 6.39 city SQL checks already measured
+   62.2/58/20.8 seconds; page behavior and field/rule acceptance are separate.
+   Confirm the inspection-summary Support line identifies the database and
+   that unavailable summary data is not presented as zero inspections.
+
+These checks belong to I1 in [ROADMAP](ROADMAP.md#i1--issued-data-and-queue-validation).
+S1's second-account/date authority and the Windows/Edge handoff stay separate.
+
+## Package and install after targeted checks
+
+After the applicable preview and correction checks pass, build the latest
+staff package and install it from the update folder as usual. DEV1 is accepted;
+there is no need to reinstall between query/view preview iterations. This does
+not mark S1/I1's separate trial gates complete.
 
 ## Remaining acceptance and development
 
@@ -107,9 +136,11 @@ These are targeted membership checks, not a repeat of completed source acceptanc
   superseded. Record narrowed counts and refresh timing without adding load.
 - N1 SA17/targeted SA09 and prior ready/hold/prerequisite missing cases retain
   their separate outcomes. Old issuance exports missing schema-3 type/stage
-  fields require re-export. Apply the narrow labelled approval-owner rule.
-- Accela navigation #124 is unresolved/skipped; copy-number/manual search is
-  the interim recovery. All My work & team staff checks remain deferred.
+  fields require re-export. Apply the narrow approval-owner rule; the visible label was removed in 6.32.
+- Accela's desktop default-browser handoff shipped in 6.35. Recheck real
+  Windows/Edge sign-in and distinct-record navigation; #124 remains unaccepted
+  until that passes. Copy-number/manual search is the interim recovery.
+  All My work & team staff checks remain deferred.
   When resumed, verify person-only Changes, unread counts and acknowledgments,
   including switching names, no selected name, handoffs, older retained history
   and same-load reloads. These are covered synthetically, not accepted on a city PC.
