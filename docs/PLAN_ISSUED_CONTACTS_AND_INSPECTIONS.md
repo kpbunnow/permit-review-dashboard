@@ -1,6 +1,7 @@
 # Plan: Issued permits contacts and inspection history (not built)
 
-Status: **exploration only, 2026-12-10.** Nothing here is in the product yet.
+Status: **design complete, 2026-12-10; not built.** Nothing here is in the
+product yet. See "Ready-to-build summary" at the end.
 The maintainer asked for two additions to the Issued permits (trial) view:
 
 1. The Contacts button is empty; it should list the permit professional the
@@ -495,3 +496,87 @@ python tools/sql_discovery.py columns dbo BI_PERMIT_INSPECTION --live
 
 A table that is not listed can mean the account may not see it, not that it
 does not exist. Paste the output back; it holds no report data.
+
+## Ready-to-build summary (2026-12-10)
+
+**Contacts per permit (maintainer):** typically one, sometimes two. About
+5,400 issued permits gives roughly 5,000–11,000 short contact rows, so the
+companion source is small. Exact timing is measured in the build's live run.
+Parts 1–4 of the round 3 counts were not needed, so:
+- contact types are not filtered (every active type is listed, labelled);
+- "Rescheduled" is excluded explicitly whether or not it occurs.
+
+### 1. Issued permits contacts (all contacts)
+
+- **New database list view `issued_contacts`** (`report_scripts.ISSUED_CONTACTS_SQL`).
+  - Same candidate scope as `ISSUED_SQL` (`ISSUED_CANDIDATE_FROM_SQL`).
+  - One row per contact, `UNION ALL` of:
+    - licensed professionals (`B3CONTRA`, any type; `B1_PRINT_FLAG = 'Y'`
+      first): business name, contact person, phone 1, email, license type;
+    - record contacts (`B3CONTACT`, `REC_STATUS = 'A'`, not ended): contact
+      type, name or business name, phone 1, email;
+    - the application contact (`BCHCKBOX`: Contact Person, Telephone Number,
+      Email), as `HISTORIC_SQL` reads it.
+  - Columns: `RecordID, Kind (professional|contact|application),
+    ContactType, Name, Business, Phone, Email, SortOrder`.
+  - Explicit columns only. A test refuses the sensitive names listed in rounds
+    3a and 3d.
+- **Server:**
+  - a `DATABASE_VIEWS` entry (`role: records` companion, loads with the Issued
+    view);
+  - a `db_issued_contacts` count probe;
+  - budgets set from the live run.
+- **Page:**
+  - a `REPORT_SOURCES.issuedContacts` descriptor whose merge only adds
+    contacts to permits the issued source listed; it never creates or
+    removes a record;
+  - `addContact` into `p.contacts` (professionals and record contacts, labelled
+    by type) and `p.designers` (application contact);
+  - duplicates (same name and email) collapse;
+  - the Contact button, contact panel, email templates and search work
+    unchanged.
+
+### 2. Inspections in Full details (Issued permits view only)
+
+- **New per-record detail view `inspections`** (`report_scripts.INSPECTIONS_SQL`,
+  the final draft query above).
+  - Reads `G6ACTION` with `BACTIVITY_COMMENT` ("Inspection Result Comment").
+  - Takes a typed `record` parameter.
+  - Resulted only (`INSP_RESULT_TYPE` not blank; failures stay in);
+    "Rescheduled" excluded.
+  - Newest first by Inspection Date (`G6_COMPL_DD`).
+  - Budget: 500 rows, 2 MB, 4,000 characters per value (longest seen: 1,885).
+- **Server:**
+  - a `DATABASE_VIEWS` entry (`role: detail`, `load: per record`);
+  - a `db_inspections` probe;
+  - parameter and answer tests.
+- **Page:**
+  - a `SCOPED_SOURCES.inspections` entry;
+  - a `DETAIL_SECTIONS` entry "Inspections" that applies only when
+    `p.has_isd` and loads when Full details opens;
+  - a pure `inspectionsHtml` in a new `59b-inspections.js`.
+- **Table:** Date | Inspection | Inspector | Result | Result comment.
+  - Result pill: APPROVED green, DENIED amber, anything else plain.
+  - The comment is shown in full; a long one opens in place.
+  - The empty case reads "No completed inspections reported for this permit".
+- **Measured:** 0.1 s per permit. The example permit has 10 resulted
+  inspections, matching Accela.
+
+### Tests and checks
+
+- Synthetic fixtures for both sources (`example.com`, `555-01xx`).
+- Parse, merge and render unit tests.
+- Server view, parameter, budget and privacy tests.
+- Browser scenarios:
+  - the Issued view's Contact button lists every contact;
+  - Full details loads, shows, empties and retries Inspections;
+  - other views show no Inspections section.
+- `docs/SOURCE_MANIFEST.json` regenerated, `VERSION` bumped, and a CHANGELOG
+  entry.
+- **City-PC acceptance:**
+  1. `sql_dev check` for both views.
+  2. A live run of `inspections` for BLDNRC-2025-11725: 10 rows, with dates,
+     inspectors and comments matching Accela.
+  3. `issued_contacts` row count and timing.
+  4. Spot-check 3–5 permits' contacts against Accela.
+
