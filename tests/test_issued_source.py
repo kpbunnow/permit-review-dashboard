@@ -342,17 +342,18 @@ class IssuedInspectionSummaryTests(unittest.TestCase):
         for field in ("GA_FNAME", "GA_LNAME", "BACTIVITY_COMMENT", "CLOBTEXT", "TEXT,"):
             self.assertNotIn(field, rs.ISSUED_INSPECTIONS_SQL)
 
-    def test_waits_up_to_120_seconds_and_the_page_waits_longer(self):
-        self.assertEqual(sd.ISSUED_SQL_TIMEOUT, 120)
-        self.assertEqual(sd.ISSUED_CONTACTS_SQL_TIMEOUT, 120)
-        self.assertEqual(sd.ISSUED_INSPECTIONS_SQL_TIMEOUT, 120)
+    def test_waits_up_to_150_seconds_and_the_page_waits_longer(self):
+        self.assertEqual(sd.ISSUED_SQL_TIMEOUT, 150)
+        self.assertEqual(sd.ISSUED_CONTACTS_SQL_TIMEOUT, 150)
+        self.assertEqual(sd.ISSUED_INSPECTIONS_SQL_TIMEOUT, 150)
         self.assertEqual(sd.DB_PROBE_TIMEOUT, 120)
         with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
             config = fh.read()
         page_ms = int(re.search(r"ISSUED_REPORT_TIMEOUT_MS:\s*(\d+)", config).group(1))
-        self.assertGreater(page_ms, sd.ISSUED_SQL_TIMEOUT * 1000)
-        self.assertGreater(page_ms, sd.ISSUED_CONTACTS_SQL_TIMEOUT * 1000)
-        self.assertGreater(page_ms, sd.ISSUED_INSPECTIONS_SQL_TIMEOUT * 1000)
+        # The server gives a query its timeout plus 30 seconds (_run_sql_report).
+        self.assertGreater(page_ms, (sd.ISSUED_SQL_TIMEOUT + 30) * 1000)
+        self.assertGreater(page_ms, (sd.ISSUED_CONTACTS_SQL_TIMEOUT + 30) * 1000)
+        self.assertGreater(page_ms, (sd.ISSUED_INSPECTIONS_SQL_TIMEOUT + 30) * 1000)
 
 
 class ProbeTimingTests(unittest.TestCase):

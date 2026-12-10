@@ -130,15 +130,14 @@
   .section-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
   .section-opt span:hover { background:rgba(255,255,255,.14); }
   .section-opt input:checked + span:hover { background:#fff; }
-  /* A real gap before the warning sign (6.23): a space character collapsed
-     against the label in some fonts. */
-  .section-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; }
+  /* 6.44 (staff request): no warning sign on the section or view buttons.
+     A source problem is said once, in the source badges and the notice
+     below them; the button keeps the src-warn class and its tooltip. */
   @media (max-width:640px) {
     /* Two equal halves that wrap their words, never wider than the phone. */
     .section-switch { display:flex; width:100%; }
     .section-opt { flex:1 1 0; min-width:0; }
-    /* Block, not flex: the warning sign then flows after the last word
-       instead of dropping onto a line of its own (6.31). */
+    /* Block, not flex (6.31), so a long label wraps inside its half. */
     .section-opt span { display:block; width:100%; box-sizing:border-box; text-align:center; white-space:normal;
       font-size:13px; padding:9px 8px; line-height:1.2; }
   }
@@ -221,8 +220,6 @@
   .src-act:disabled { opacity:.6; cursor:default; }
   .src-details { flex:1 1 100%; font-size:12px; }
   .src-details pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; max-height:12em; overflow:auto; }
-  .seg-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; color:var(--alert-ink); }
-  .seg-opt.src-warn input:checked + span::after { color:inherit; }
   #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
   #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
   #supportDetails { margin:24px 0; }
@@ -502,9 +499,16 @@
   .card-l { display:inline; font-size:12px; font-weight:600;
     margin-left:6px; color:var(--body); }
 
+  .card.card-empty { display:none; }
+  /* The queue chips (6.44): the Queue choices with their counts, above the
+     status cards; the open queue is highlighted. Buttons, not filters. */
+  .queue-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; }
+  .queue-chips-l { font-size:12px; font-weight:600; color:var(--muted); margin-right:2px; }
+  .queue-chip { font:inherit; font-size:12px; }
+  .queue-chip.is-on { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text); }
+  .queue-chip:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
   /* Needs Review sub-chips: a narrower echo of the main chips, shown only
      while Needs Review is selected. */
-  .card.card-empty { display:none; }
   .subchips {
     display:flex; flex-wrap:wrap; gap:8px;
     margin:-6px 0 14px 0; padding-left:2px;

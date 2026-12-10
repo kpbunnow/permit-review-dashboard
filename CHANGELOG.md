@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.44
+
+**Issued permits loads faster and waits longer**, and its queues show as chips (staff request after the three-year list timed out in the app).
+
+- **Rows are written by compiled code.** The time the database answers took grew with the size of the answer (about 0.1 ms per value), which pointed to the step that turns each row into the page's XML. That step was a PowerShell loop; it now runs as a small C# routine that Windows PowerShell compiles when the query starts (nothing to install, no administrator rights). Where a computer does not allow compiling, the old loop still runs, with two fixes: column names and types are read once, and the size limit is checked every 256 rows instead of after every row. Both write the same bytes (a Windows test compares them). Every list read from the database benefits, the issued list, its contacts and its inspection summary most.
+- **Up to 150 seconds** for the issued list, its contacts and its inspection summary (was 120). The page now waits 200 seconds, longer than the server's 150 plus its 30-second margin, so the server, not the page, says what went wrong.
+- **Queue chips.** Issued permits and each of its queues show the six queues as chips above the status cards, each with how many loaded permits it holds. Clicking one opens that queue; clicking the open one returns to all issued permits. Queues chosen by their inspections show "…" until the inspection summary has loaded, never a misleading 0. The Queue list still works.
+- **Names.** "Issued permits (trial)" is now **Issued permits**, and the **Issuance** view is now **Ready To Issue** (its id is unchanged, so saved filters still open it).
+- **No warning sign on the section and view buttons.** A source problem is shown once, in the source badges and the notice under them; the button's tooltip still says what is wrong.
+
 ## 6.43
 
 Issued permits: three years of permits, and two more queues (staff request).

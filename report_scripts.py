@@ -1026,6 +1026,58 @@ function Add-DashboardParams($command, $b64) {
         [void]$command.Parameters.Add($q)
     }
 }
+# The row writer (6.44): the loop below, compiled. Same output, same budget
+# refusals (DASHBOARD_PAYLOAD_LIMIT). C# 5 syntax for .NET Framework's csc.
+$DashboardXmlSource = @'
+using System;
+using System.Data;
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Xml;
+public static class DashboardXmlRows {
+    static readonly Regex Bad = new Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]");
+    public static int Write(IDataReader reader, XmlWriter w, Stream ms, string ns, string prefix,
+                            bool omitNull, int maxRows, long maxBytes, int maxChars) {
+        int count = reader.FieldCount;
+        string[] names = new string[count];
+        bool[] isText = new bool[count];
+        for (int i = 0; i < count; i++) {
+            names[i] = prefix + reader.GetName(i);
+            isText[i] = reader.GetFieldType(i) == typeof(string);
+        }
+        bool sqlReader = reader is System.Data.SqlClient.SqlDataReader;
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        int rows = 0;
+        while (reader.Read()) {
+            rows++;
+            if (maxRows > 0 && rows > maxRows) throw new InvalidOperationException("DASHBOARD_PAYLOAD_LIMIT");
+            w.WriteStartElement("Details", ns);
+            for (int i = 0; i < count; i++) {
+                string v = "";
+                if (reader.IsDBNull(i)) {
+                    if (omitNull) continue;
+                } else {
+                    if (maxChars > 0 && isText[i]) {
+                        long chars = sqlReader ? reader.GetChars(i, 0, null, 0, 0) : reader.GetString(i).Length;
+                        if (chars > maxChars) throw new InvalidOperationException("DASHBOARD_PAYLOAD_LIMIT");
+                    }
+                    object o = reader.GetValue(i);
+                    if (o is DateTime) v = ((DateTime)o).ToString("yyyy-MM-ddTHH:mm:ss", inv);
+                    else v = Bad.Replace(Convert.ToString(o, inv), " ");
+                }
+                w.WriteAttributeString(names[i], v);
+            }
+            w.WriteEndElement();
+            if (maxBytes > 0 && (rows % 256) == 0) {
+                w.Flush();
+                if (ms.Length > maxBytes) throw new InvalidOperationException("DASHBOARD_PAYLOAD_LIMIT");
+            }
+        }
+        return rows;
+    }
+}
+'@
 try {
     $sql = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($env:REPORT_SQL_B64))
     if ($env:REPORT_SQL_SELFTEST -eq "1" -and $env:REPORT_SQL_PARAMS_B64) {
@@ -1081,38 +1133,62 @@ try {
     $maxBytes = [long]$env:REPORT_MAX_BYTES
     $maxChars = [int]$env:REPORT_MAX_VALUE_CHARS
     $rows = 0
-    while ($reader.Read()) {
-        $rows++
-        if ($maxRows -gt 0 -and $rows -gt $maxRows) { throw "DASHBOARD_PAYLOAD_LIMIT" }
-        $w.WriteStartElement("Details", $ns)
-        for ($i = 0; $i -lt $reader.FieldCount; $i++) {
-            $v = ""
-            if ($reader.IsDBNull($i)) {
-                if ($omitNull) { continue }
-            } else {
-                # GetChars(null) reads length without materializing a huge
-                # SQL string. The normal history columns are much smaller.
-                if ($maxChars -gt 0 -and $reader.GetFieldType($i) -eq [string]) {
-                    if ($env:REPORT_SQL_SELFTEST -eq "1") {
-                        # DataTableReader.GetChars expects char[], unlike
-                        # SqlDataReader's SQL string support. Self-test data
-                        # is already a small fixed in-memory table.
-                        $chars = $reader.GetString($i).Length
-                    } else {
-                        $chars = $reader.GetChars($i, 0, $null, 0, 0)
-                    }
-                    if ($chars -gt $maxChars) { throw "DASHBOARD_PAYLOAD_LIMIT" }
-                }
-                $o = $reader.GetValue($i)
-                if ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
-                else { $v = $bad.Replace([System.Convert]::ToString($o, $inv), " ") }
+    # 6.44: the rows are written by DashboardXmlRows (C#, compiled below) when
+    # this computer allows it. The interpreted loop cost about 0.1 ms per
+    # value: 36,821 issued permits of 15 columns took most of 82 seconds just
+    # to write (city PC, December 10, 2026), and the list timed out in the
+    # app. Where compiling is not allowed (or REPORT_XML_WRITER=script, so the
+    # Windows tests run both), the same rules run in the loop below.
+    $fast = $false
+    if ($env:REPORT_XML_WRITER -ne "script") {
+        try {
+            if (-not ("DashboardXmlRows" -as [type])) {
+                Add-Type -TypeDefinition $DashboardXmlSource -ReferencedAssemblies System.Data, System.Xml
             }
-            $w.WriteAttributeString($prefix + $reader.GetName($i), $v)
-        }
-        $w.WriteEndElement()
-        if ($maxBytes -gt 0) {
-            $w.Flush()
-            if ($ms.Length -gt $maxBytes) { throw "DASHBOARD_PAYLOAD_LIMIT" }
+            $fast = $true
+        } catch { $fast = $false }
+    }
+    if ($fast) {
+        $rows = [DashboardXmlRows]::Write($reader, $w, $ms, $ns, $prefix, $omitNull, $maxRows, $maxBytes, $maxChars)
+    } else {
+        $count = $reader.FieldCount
+        $names = @(for ($i = 0; $i -lt $count; $i++) { $prefix + $reader.GetName($i) })
+        $isText = @(for ($i = 0; $i -lt $count; $i++) { $reader.GetFieldType($i) -eq [string] })
+        while ($reader.Read()) {
+            $rows++
+            if ($maxRows -gt 0 -and $rows -gt $maxRows) { throw "DASHBOARD_PAYLOAD_LIMIT" }
+            $w.WriteStartElement("Details", $ns)
+            for ($i = 0; $i -lt $count; $i++) {
+                $v = ""
+                if ($reader.IsDBNull($i)) {
+                    if ($omitNull) { continue }
+                } else {
+                    # GetChars(null) reads length without materializing a huge
+                    # SQL string. The normal history columns are much smaller.
+                    if ($maxChars -gt 0 -and $isText[$i]) {
+                        if ($env:REPORT_SQL_SELFTEST -eq "1") {
+                            # DataTableReader.GetChars expects char[], unlike
+                            # SqlDataReader's SQL string support. Self-test data
+                            # is already a small fixed in-memory table.
+                            $chars = $reader.GetString($i).Length
+                        } else {
+                            $chars = $reader.GetChars($i, 0, $null, 0, 0)
+                        }
+                        if ($chars -gt $maxChars) { throw "DASHBOARD_PAYLOAD_LIMIT" }
+                    }
+                    $o = $reader.GetValue($i)
+                    if ($o -is [datetime]) { $v = $o.ToString("yyyy-MM-ddTHH:mm:ss", $inv) }
+                    else { $v = $bad.Replace([System.Convert]::ToString($o, $inv), " ") }
+                }
+                $w.WriteAttributeString($names[$i], $v)
+            }
+            $w.WriteEndElement()
+            # The byte budget is checked every 256 rows and again at the end
+            # (flushing after every row was itself slow); over it, nothing is sent.
+            if ($maxBytes -gt 0 -and ($rows % 256) -eq 0) {
+                $w.Flush()
+                if ($ms.Length -gt $maxBytes) { throw "DASHBOARD_PAYLOAD_LIMIT" }
+            }
         }
     }
     $reader.Close()

@@ -38,6 +38,30 @@ class ReportScriptsTests(unittest.TestCase):
             self.assertTrue(all(ord(c) < 128 for c in script))
 
 
+class RowWriterTests(unittest.TestCase):
+    """6.44: rows are written by compiled C# where the computer allows it,
+    with the PowerShell loop as the fallback; both keep the budget rules."""
+
+    def test_compiled_writer_with_a_fallback(self):
+        script = report_scripts.PS_SQL_SCRIPT
+        self.assertIn("Add-Type -TypeDefinition $DashboardXmlSource", script)
+        self.assertIn('if ($env:REPORT_XML_WRITER -ne "script")', script)
+        self.assertIn("} catch { $fast = $false }", script)
+        self.assertIn("[DashboardXmlRows]::Write($reader, $w, $ms, $ns, $prefix, $omitNull, $maxRows, $maxBytes, $maxChars)", script)
+        source = script[script.index("$DashboardXmlSource = @'"):script.index("\n'@\n")]
+        # The same refusals and value rules as the loop.
+        self.assertEqual(source.count('throw new InvalidOperationException("DASHBOARD_PAYLOAD_LIMIT")'), 3)
+        self.assertIn('ToString("yyyy-MM-ddTHH:mm:ss", inv)', source)
+        self.assertIn('Bad.Replace(Convert.ToString(o, inv), " ")', source)
+        self.assertIn("if (omitNull) continue;", source)
+        # C# 5 (the .NET Framework compiler): no newer syntax.
+        self.assertNotIn("$\"", source)
+        self.assertNotIn("=>", source)
+        self.assertNotRegex(source, r"\bis \w+ \w+\)")
+        # The final byte check still runs after the last row.
+        self.assertIn('if ($maxBytes -gt 0 -and $ms.Length -gt $maxBytes) { throw "DASHBOARD_PAYLOAD_LIMIT" }', script)
+
+
 class MissingModuleTests(unittest.TestCase):
     def test_a_damaged_copy_explains_itself_instead_of_crashing(self):
         # pythonw has no console: a missing sibling module must become the

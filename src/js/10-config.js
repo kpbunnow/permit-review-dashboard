@@ -54,8 +54,9 @@ var CONFIG = {
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
-  // 6.38: above the server's 120-second limit for the two-year list.
-  ISSUED_REPORT_TIMEOUT_MS: 150000,
+  // 6.38: above the server's limit for the issued list (6.44: 150 seconds,
+  // plus its 30-second margin before it gives up on the query).
+  ISSUED_REPORT_TIMEOUT_MS: 200000,
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",

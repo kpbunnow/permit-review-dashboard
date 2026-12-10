@@ -151,7 +151,7 @@ function issuedCategoryBlurbs(why){
 // the review views' (In Line, Needs Review, ...), not the age cards: the
 // view regroups its tasks (viewTasks) and names the cards. `cards` maps a
 // category to [name, blurb]; categories it leaves out are hidden.
-function issuedQueueView(id, label, why, regroup, cards){
+function issuedQueueView(id, label, why, regroup, cards, byInspections){
   var names = {}, blurbs = {}, hide = [];
   CATEGORY_ORDER.forEach(function(cat){
     if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
@@ -163,6 +163,8 @@ function issuedQueueView(id, label, why, regroup, cards){
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
     regroup: regroup, hideCategories: hide,
+    // A queue picked by its inspections counts only once they have loaded.
+    countsNeed: byInspections ? "issuedInspections" : "",
     categoryNames: names, categoryBlurbs: blurbs };
 }
 // The cards by where a permit's inspections stand. `none`, `since` and
@@ -234,7 +236,7 @@ var REVIEW_TYPES = [
     report: "historic", section: "bcr" },
   // A trial until staff checked it against Accela (roadmap C1); accepted
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
-  { id: "issue", label: "Issuance", track: "iss", report: "issuance", section: "bcr",
+  { id: "issue", label: "Ready To Issue", track: "iss", report: "issuance", section: "bcr",
     requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -280,7 +282,7 @@ var REVIEW_TYPES = [
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
-  { id: "issued", label: "Issued permits (trial)", track: "isd", report: "issued", section: "bcr",
+  { id: "issued", label: "Issued permits", track: "isd", report: "issued", section: "bcr",
     selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 6.36 (staff request): Full details leads with Inspections beside the
@@ -295,13 +297,13 @@ var REVIEW_TYPES = [
   // these ids: saved filters store them.
   issuedQueueView("needinsp", "Needs Inspection",
     "Issued more than 90 days ago with no completed inspection.",
-    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled")),
+    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled"), true),
   issuedQueueView("nextinsp", "Needs Next Inspection",
     "The last completed inspection was more than 45 days ago.",
-    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled")),
+    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled"), true),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
     "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
-    issuedFailedCategory, issuedFailedCards()),
+    issuedFailedCategory, issuedFailedCards(), true),
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
