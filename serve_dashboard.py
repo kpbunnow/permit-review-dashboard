@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.37"
+VERSION = "6.38"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -217,17 +217,22 @@ ISSUANCE_SQL_TIMEOUT = 60
 ISSUANCE_SQL = report_scripts.ISSUANCE_SQL
 
 # Issued-permit summary (report_scripts.ISSUED_SQL, roadmap S1, 6.10 trial):
-# permits issued in the last 90 days and not yet closed, live through ERDBPROD.
-ISSUED_SQL_TIMEOUT = 60
+# permits issued in the last two years (730 days; 90 before 6.38) and not yet
+# closed, with each permit's inspection summary, live through ERDBPROD.
+# 6.38 (staff request): up to 120 seconds for the wider list; the page waits
+# longer than this (CONFIG.ISSUED_REPORT_TIMEOUT_MS).
+ISSUED_SQL_TIMEOUT = 120
 ISSUED_SQL = report_scripts.ISSUED_SQL
 # A hard bound, never a silent cut: an answer over it is refused in full.
-ISSUED_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 16 * 1024 * 1024, "max_value_chars": 8192}
+# 6.38: 90 days held about 5,400 permits (December 2026), so two years could
+# pass the old 20,000; 60,000 leaves room (the page was timed at that size).
+ISSUED_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
 
 # The contacts on those permits (report_scripts.ISSUED_CONTACTS_SQL, 6.33):
 # loaded with the Issued permits view. Usually one or two per permit.
-ISSUED_CONTACTS_SQL_TIMEOUT = 60
+ISSUED_CONTACTS_SQL_TIMEOUT = 120
 ISSUED_CONTACTS_SQL = report_scripts.ISSUED_CONTACTS_SQL
-ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 16 * 1024 * 1024, "max_value_chars": 4000}
+ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 200000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 4000}
 
 # Completed inspections on ONE permit (report_scripts.INSPECTIONS_SQL, 6.33):
 # asked for when Full details opens on an issued permit. The most on one
@@ -413,15 +418,17 @@ DATABASE_VIEWS = {
                  "columns": ("FeeNew", "Holds", "OtherOpenCount"),
                  "grain": "one row per active Permit Issuance task",
                  "scope": "Permitting/Building and Permitting/Zoning permits with an explicitly active, unfinished Permit Issuance task; includes reviewed and no-review workflows; says nothing about other record types or stages"},
-    "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 1,
+    "issued": {"report": "issued", "freshness": "live", "need_rows": False, "schema": 2,
                "role": "records", "load": "on demand", "probe": "db_issued_live",
                "acceptance": "S1 maintainer source acceptance recorded 2026-12-09 on 6.13; trial pending second account and DBA date confirmation",
                "required": ("RecordID", "IssuedDate", "RecordGroup", "RecordType"),
                "columns": ("Status", "StatusDate", "RecordSubType", "RecordCategory", "Address",
                            "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3",
-                           "AssignedStaff"),
+                           "AssignedStaff", "InspectionsDone", "InspectionsPending",
+                           "NextInspectionDate", "LastInspectionDate", "LastInspectionType",
+                           "LastInspectionResult"),
                "grain": "one row per issued permit",
-               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
+               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void, with each permit's inspection counts and latest completed inspection; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
     "issued_contacts": {"report": "issued_contacts", "freshness": "live", "need_rows": False, "schema": 1,
                         "role": "enrichment", "load": "on demand", "probe": "db_issued_contacts_live",
@@ -1486,8 +1493,8 @@ DB_PROBES = report_scripts.DB_PROBES
 _PS_DB_PROBE_SCRIPT = report_scripts.PS_DB_PROBE_SCRIPT
 # Seconds each probe may run. Counting the active workflow view takes as long
 # as the view itself; the live Historic probe goes to the Accela-hosted
-# database and back.
-DB_PROBE_TIMEOUT = 60
+# database and back. 6.38: 120 (staff request), for the two-year issued counts.
+DB_PROBE_TIMEOUT = 120
 # The base tables are a daily copy. A weekend plus a Monday holiday leaves the
 # newest workflow change about 3.5 days old on a Tuesday morning, so only an
 # age beyond that means the copy has stopped.
@@ -1607,7 +1614,7 @@ def _db_probe_success(name, value):
                "db_issuance_live": "%d permits at Permit Issuance",
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
                "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
-               "db_issued_live": "%d permits issued in the last 90 days and not closed",
+               "db_issued_live": "%d permits issued in the last 730 days and not closed",
                "db_issued_one_year": "%d issued in the last year and not closed",
                "db_issued_two_years": "%d issued in the last 2 years and not closed",
                "db_issued_five_years": "%d issued in the last 5 years and not closed",

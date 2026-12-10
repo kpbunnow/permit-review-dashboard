@@ -411,6 +411,19 @@ var RECORD_SELECTORS = {
   // reported, whether or not it also has reviews or an issuance task.
   issued: function(records){
     return records.filter(function(p){ return !!(p.has_isd && p.isd_item); });
+  },
+  // The Issued permits queues (6.38; 59a-issued.js holds the rules).
+  needinsp: function(records, now){
+    return records.filter(function(p){ return issuedNeedsInspection(p, now); });
+  },
+  nextinsp: function(records, now){
+    return records.filter(function(p){ return issuedNeedsNextInspection(p, now); });
+  },
+  failinsp: function(records, now){
+    return records.filter(function(p){ return issuedFailedNeedsFollowUp(p, now); });
+  },
+  expiring: function(records, now){
+    return records.filter(function(p){ return issuedAboutToExpire(p, now); });
   }
 };
 function selectRecords(selectorId, records, now){

@@ -259,7 +259,7 @@ async function scenario(name, run) {
       const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T09:00:00';};
       const row=(id,days,extra)=>'<Details RecordID="'+id+'" IssuedDate="'+ago(days)+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" Address="'+id.slice(-2)+' EXAMPLE ST" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
-        row('ISD-2026-0001',1)+row('ISD-2026-0002',20,'Balance="40.00"')+row('ISD-2026-0003',60)+
+        row('ISD-2026-0001',1)+row('ISD-2026-0002',40,'Balance="40.00"')+row('ISD-2026-0003',60)+
         row('ISD-2026-0004',3,'RecordType="Fire"').replace('RecordType="Building" ','')+'</Details_Collection></Issued></Report>';
       let hits=0;
       await p.route('**/db/issued.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});});
@@ -270,7 +270,7 @@ async function scenario(name, run) {
       assert.equal(hits,1);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),1);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['ISD-2026-0001','ISD-2026-0002','ISD-2026-0003']);
-      assert.match(await p.locator('#cardsArea').innerText(),/Issued in the last 7 days/);
+      assert.match(await p.locator('#cardsArea').innerText(),/Issued in the last 30 days/);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0002"]').innerText(),/Balance due \$40\.00/);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0001"]').innerText(),/Not Yet Assigned/);
       // Issued permits are not review work: they are absent from the review views.
@@ -1549,7 +1549,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);
@@ -1959,6 +1959,48 @@ async function scenario(name, run) {
       const order = await p.locator('#drawer h3').allInnerTexts();
       assert.deepEqual(order.slice(0, 3), ['Inspections', 'Contacts and email', 'Issued'], order.join('|'));
       assert.doesNotMatch(await p.locator('#drawer').innerText(), /Next action and team|Reported team reviews|\nReviews\n/);
+    });
+
+    await scenario("6.38: the Issued permits queues list what their rules say, from the Queue list", async p => {
+      const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0,10) + 'T09:00:00'; };
+      const monthsAgo = (m) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0,10) + 'T09:00:00'; };
+      const row = (id, issued, a) => '<Details RecordID="'+id+'" IssuedDate="'+issued+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" '+
+        Object.entries(a).map(([k,v]) => k+'="'+v+'"').join(' ')+'/>';
+      const issued = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        row('ISD-2026-0301', ago(120), {InspectionsDone:'0', InspectionsPending:'0'})+                                     // Needs Inspection
+        row('ISD-2026-0302', ago(200), {InspectionsDone:'2', InspectionsPending:'0', LastInspectionDate: ago(60),
+            LastInspectionType:'Example Framing', LastInspectionResult:'Approved'})+                                         // Needs Next Inspection
+        row('ISD-2026-0303', ago(300), {InspectionsDone:'3', InspectionsPending:'0', LastInspectionDate: ago(40),
+            LastInspectionResult:'Failed'})+                                                                                // Failed follow-up
+        row('ISD-2026-0304', monthsAgo(22), {InspectionsDone:'1', InspectionsPending:'1', NextInspectionDate: ago(-3),
+            LastInspectionDate: ago(10), LastInspectionResult:'Failed'})+                                                   // About To Expire only
+        row('ISD-2026-0305', ago(5), {InspectionsDone:'0', InspectionsPending:'0'})+                                       // in no queue
+        '</Details_Collection></Issued></Report>';
+      await p.route('**/db/issued.xml', r => r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'2'}, body:issued}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 5);
+      // Two years: the cards split by calendar days since issued.
+      const cards = await p.locator('#cardsArea').innerText();
+      assert.match(cards, /Issued over a year ago/); assert.match(cards, /Issued 91 days to a year ago/);
+      // The queues are choices in this tab's Queue list, not tabs of their own.
+      const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
+      for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-up', 'About To Expire'])
+        assert.ok(labels.includes(l), labels.join('|'));
+      assert.equal(await p.locator('input[name=rt][value=needinsp]').locator('..').isVisible(), false);
+      const shown = () => p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
+      for (const [view, want] of [['needinsp', ['ISD-2026-0301']], ['nextinsp', ['ISD-2026-0302']],
+                                  ['failinsp', ['ISD-2026-0303']], ['expiring', ['ISD-2026-0304']]]) {
+        await p.locator('#queuePreset').selectOption('view:' + view);
+        await p.waitForFunction(v => document.querySelector('input[name=rt][value="'+v+'"]').checked, view);
+        await count(p, want.length);
+        assert.deepEqual(await shown(), want, view);
+        assert.doesNotMatch(await p.locator('body').innerText(), /older or unversioned copy/);
+      }
+      // The row says where its inspections stand.
+      assert.match(await p.locator('.rec[data-record-id="ISD-2026-0304"]').innerText(), /Last inspection .*\(Failed\).*Next scheduled/);
+      await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
+      assert.match(await p.locator('.rec[data-record-id="ISD-2026-0302"]').innerText(), /Last inspection .*\(Approved, Example Framing\)/);
     });
 
     await scenario("filter bar: collapsed extras, removable chips, counts and resets", async p => {

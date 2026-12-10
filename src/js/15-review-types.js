@@ -86,7 +86,7 @@ var REVIEW_TRACKS = {
          statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 90 days and not closed. A record track (F6):
+  // permit, issued in the last 730 days (6.38; 90 before) and not closed. A record track (F6):
   // nobody is assigned an issued permit, so no queue counts it as anyone's
   // work; the cards split the window by how recently it was issued.
   isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
@@ -126,6 +126,37 @@ var SECTIONS = [
 // sub-status says what the issuance evidence shows (roadmap R1, 5.79).
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
+
+// The Issued permits cards (6.38: two years, by calendar days since issued)
+// and their queue views. `why` starts each card's blurb in a queue view.
+function issuedCategoryNames(){
+  var n = {};
+  n[CAT_NEEDS_REV] = "Issued in the last 30 days";
+  n[CAT_ON_APPL] = "Issued 31\u201390 days ago";
+  n[CAT_REV_DONE] = "Issued 91 days to a year ago";
+  n[CAT_READY] = "Issued over a year ago";
+  n[CAT_OTHER] = "Issued date unreadable";
+  return n;
+}
+function issuedCategoryBlurbs(why){
+  var b = {}, lead = why ? why + " " : "";
+  b[CAT_NEEDS_REV] = lead + "Issued today or in the 30 calendar days before, and not closed.";
+  b[CAT_ON_APPL] = lead + "Issued 31 to 90 calendar days ago, and not closed.";
+  b[CAT_REV_DONE] = lead + "Issued 91 to 365 calendar days ago, and not closed.";
+  b[CAT_READY] = lead + "Issued more than a year ago (up to two years), and not closed. Older or closed permits are not listed.";
+  b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
+  return b;
+}
+function issuedQueueView(id, label, why){
+  return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
+    queueOf: "issued", queueLabel: label,
+    selector: id, reportSchema: 2, requires: ["hasisd"], excludes: [], loadOnOpen: true,
+    noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    detailLead: "inspections", detailSkip: ["noreview"],
+    hideCategories: [CAT_IN_LINE],
+    categoryNames: issuedCategoryNames(),
+    categoryBlurbs: issuedCategoryBlurbs(why) };
+}
 
 // The views, in button order. The first is where the dashboard opens and
 // where Reset returns.
@@ -229,23 +260,21 @@ var REVIEW_TYPES = [
     // 6.36 (staff request): Full details leads with Inspections beside the
     // contacts, then the issued facts; no Reviews or team block.
     detailLead: "inspections", detailSkip: ["noreview"],
-    hideCategories: [CAT_IN_LINE, CAT_READY],
-    categoryNames: (function(){
-      var n = {};
-      n[CAT_NEEDS_REV] = "Issued in the last 7 days";
-      n[CAT_ON_APPL] = "Issued 8\u201330 days ago";
-      n[CAT_REV_DONE] = "Issued 31\u201390 days ago";
-      n[CAT_OTHER] = "Issued date unreadable";
-      return n;
-    })(),
-    categoryBlurbs: (function(){
-      var b = {};
-      b[CAT_NEEDS_REV] = "Issued today or in the 7 calendar days before, and not closed.";
-      b[CAT_ON_APPL] = "Issued 8 to 30 calendar days ago, and not closed.";
-      b[CAT_REV_DONE] = "Issued 31 to 90 calendar days ago, and not closed. Older or closed permits are not listed.";
-      b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
-      return b;
-    })() },
+    hideCategories: [CAT_IN_LINE],
+    categoryNames: issuedCategoryNames(),
+    categoryBlurbs: issuedCategoryBlurbs("") },
+  // The Issued permits queues (6.38, staff request December 2026): choices in
+  // the Issued permits tab's Queue list, each its own view (and record
+  // selector, 32-records.js) over the same report and track. Never rename
+  // these ids: saved filters store them.
+  issuedQueueView("needinsp", "Needs Inspection",
+    "Issued more than 90 days ago with no completed inspection."),
+  issuedQueueView("nextinsp", "Needs Next Inspection",
+    "The last completed inspection was more than 45 days ago. The row says if one is already scheduled."),
+  issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
+    "The last inspection failed more than 30 days ago and nothing has been scheduled since."),
+  issuedQueueView("expiring", "About To Expire",
+    "Issued 21 to 24 months ago."),
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true,
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],

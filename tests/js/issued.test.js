@@ -49,14 +49,21 @@ test('each permit is a record with one issued item and an issued fact, never a r
 test('cards split the window by calendar days since issued; an unreadable date is Other', () => {
   const D = domain(), {permits} = merged(D);
   const cat = id => Array.from(D.reviewTasks(permits.get(id), 'isd'))[0].cat;
-  assert.equal(cat('BLD-2099-00101'), 'Needs Review');                          // 2 days
-  assert.equal(cat('BLD-2099-00102'), 'Revisions Needed');                      // 19 days
-  assert.equal(cat('ZON-2099-00103'), 'Approved – Awaiting Other Review');  // 85 days
+  // 6.38: two years, split at 30 / 90 / 365 calendar days.
+  assert.equal(cat('BLD-2099-00101'), 'Needs Review');                      // 2 days
+  assert.equal(cat('BLD-2099-00102'), 'Needs Review');                      // 19 days
+  assert.equal(cat('ZON-2099-00103'), 'Revisions Needed');                  // 85 days
   assert.equal(cat('BLD-2099-00105'), 'Other');
+  const at = (days) => D.issuedCategory({date: new Date(2026, 11, 9 - days)})[0];
+  assert.deepEqual([0, 30, 31, 90, 91, 365, 366, 729].map(at),
+    ['Needs Review', 'Needs Review', 'Revisions Needed', 'Revisions Needed',
+     'Approved – Awaiting Other Review', 'Approved – Awaiting Other Review', 'Permit Ready To Issue', 'Permit Ready To Issue']);
   const view = D.reviewTypeDef('issued');
-  assert.equal(view.categoryNames['Needs Review'], 'Issued in the last 7 days');
-  assert.equal(view.categoryNames['Revisions Needed'], 'Issued 8–30 days ago');
-  assert.equal(view.categoryNames['Approved – Awaiting Other Review'], 'Issued 31–90 days ago');
+  assert.equal(view.categoryNames['Needs Review'], 'Issued in the last 30 days');
+  assert.equal(view.categoryNames['Revisions Needed'], 'Issued 31–90 days ago');
+  assert.equal(view.categoryNames['Approved – Awaiting Other Review'], 'Issued 91 days to a year ago');
+  assert.equal(view.categoryNames['Permit Ready To Issue'], 'Issued over a year ago');
+  assert.deepEqual(Array.from(view.hideCategories), ['In Line For Initial Review']);
   // Nobody's work queue: every card is finished work, not a review to pick up.
   for (const id of ['BLD-2099-00101', 'BLD-2099-00102']) {
     const t = Array.from(D.reviewTasks(permits.get(id), 'isd'))[0];
@@ -209,4 +216,104 @@ test('6.36: Days on an issued permit is calendar days since it was issued', () =
   assert.equal(days('ISD-2099-0011'), 0);
   assert.equal(days('ISD-2099-0012'), 4);    // a Saturday: weekend days count
   assert.equal(days('ISD-2099-0013'), 14);   // across Thanksgiving: holidays count
+});
+
+// 6.38: the Issued permits queues (staff definitions, December 2026), read
+// from the inspection summary each row carries. Today is 2026-12-09.
+function queueRows(D, rows) {
+  const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
+    rows.map(r => '<Details RecordGroup="Permitting" RecordType="Building" Status="Issued" ' +
+      Object.entries(r).map(([k, v]) => k + '="' + v + '"').join(' ') + ' />').join('') +
+    '</Details_Collection></Issued></Report>';
+  const permits = new Map();
+  D.mergeIssuedRows(permits, D.parseIssuedXml(xml));
+  return Array.from(permits.values());
+}
+const NOW = new Date(2026, 11, 9, 15, 0);
+const ids = (D, selector, list) => Array.from(D.selectRecords(selector, list, NOW), p => p.record_id);
+
+test('Needs Inspection: issued more than 90 days ago with no completed inspection', () => {
+  const D = domain();
+  const list = queueRows(D, [
+    {RecordID: 'BLD-2099-00201', IssuedDate: '2026-09-09T08:00:00', InspectionsDone: '0', InspectionsPending: '0'},  // 91 days
+    {RecordID: 'BLD-2099-00202', IssuedDate: '2026-09-10T08:00:00', InspectionsDone: '0', InspectionsPending: '0'},  // 90 days: not yet
+    {RecordID: 'BLD-2099-00203', IssuedDate: '2026-01-05T08:00:00', InspectionsDone: '2', InspectionsPending: '0',
+     LastInspectionDate: '2026-11-30T10:00:00', LastInspectionResult: 'Approved'},
+    {RecordID: 'BLD-2099-00204', IssuedDate: '2026-01-05T08:00:00'},  // no summary reported: never guessed as none
+  ]);
+  assert.deepEqual(ids(D, 'needinsp', list), ['BLD-2099-00201']);
+  assert.equal(list[0].isd_item.comments, 'No completed inspections');
+  assert.equal(list[3].isd_item.insp.known, false);
+});
+
+test('Needs Next Inspection: the last completed inspection is more than 45 days old', () => {
+  const D = domain();
+  const list = queueRows(D, [
+    {RecordID: 'BLD-2099-00211', IssuedDate: '2026-03-01T08:00:00', InspectionsDone: '3', InspectionsPending: '0',
+     LastInspectionDate: '2026-10-24T10:00:00', LastInspectionType: 'Framing', LastInspectionResult: 'Approved'},  // 46 days
+    {RecordID: 'BLD-2099-00212', IssuedDate: '2026-03-01T08:00:00', InspectionsDone: '1', InspectionsPending: '0',
+     LastInspectionDate: '2026-10-25T10:00:00', LastInspectionResult: 'Approved'},  // 45 days: not yet
+    {RecordID: 'BLD-2099-00213', IssuedDate: '2026-03-01T08:00:00', InspectionsDone: '1', InspectionsPending: '1',
+     NextInspectionDate: '2026-12-14T09:00:00', LastInspectionDate: '2026-06-01T10:00:00', LastInspectionResult: 'Partial'},
+    {RecordID: 'BLD-2099-00214', IssuedDate: '2026-03-01T08:00:00', InspectionsDone: '0', InspectionsPending: '0'},
+  ]);
+  // A scheduled next inspection still lists the permit; its row says when.
+  assert.deepEqual(ids(D, 'nextinsp', list), ['BLD-2099-00211', 'BLD-2099-00213']);
+  assert.match(list[0].isd_item.comments, /^Last inspection .*2026 \(Approved, Framing\)$/);
+  assert.match(list[2].isd_item.comments, /Next scheduled .*2026$/);
+});
+
+test('Failed Inspection Needs Follow-up: last result Failed over 30 days ago, nothing scheduled since', () => {
+  const D = domain();
+  const failed = (id, date, extra) => Object.assign({RecordID: id, IssuedDate: '2026-02-01T08:00:00', InspectionsDone: '2',
+    InspectionsPending: '0', LastInspectionDate: date, LastInspectionResult: 'Failed'}, extra || {});
+  const list = queueRows(D, [
+    failed('BLD-2099-00221', '2026-11-08T10:00:00'),                          // 31 days
+    failed('BLD-2099-00222', '2026-11-09T10:00:00'),                          // 30 days: not yet
+    failed('BLD-2099-00223', '2026-10-01T10:00:00', {InspectionsPending: '1'}),   // re-inspection scheduled
+    failed('BLD-2099-00224', '2026-10-01T10:00:00', {LastInspectionResult: 'Not Approved'}),
+    failed('BLD-2099-00225', '2026-10-01T10:00:00', {LastInspectionResult: 'failed'}),
+  ]);
+  assert.deepEqual(ids(D, 'failinsp', list), ['BLD-2099-00221', 'BLD-2099-00225']);
+});
+
+test('About To Expire: issued 21 to 24 calendar months ago, both ends included', () => {
+  const D = domain();
+  const list = queueRows(D, [
+    {RecordID: 'BLD-2099-00231', IssuedDate: '2025-03-09T08:00:00'},  // exactly 21 months
+    {RecordID: 'BLD-2099-00232', IssuedDate: '2025-03-10T08:00:00'},  // a day short of 21 months
+    {RecordID: 'BLD-2099-00233', IssuedDate: '2024-12-09T08:00:00'},  // exactly 24 months
+    {RecordID: 'BLD-2099-00234', IssuedDate: '2024-12-08T08:00:00'},  // past 24 months
+    {RecordID: 'BLD-2099-00235', IssuedDate: '2025-01-15T08:00:00'},  // about 23 months
+    {RecordID: 'BLD-2099-00236', IssuedDate: '2025-06-01T08:00:00'},  // 18 months: not yet
+  ]);
+  assert.deepEqual(ids(D, 'expiring', list), ['BLD-2099-00231', 'BLD-2099-00233', 'BLD-2099-00235']);
+  // A day the month lacks becomes its last day.
+  assert.equal(D.issuedMonthsBefore(new Date(2026, 4, 31), 3).getDate(), 28);
+  assert.equal(D.issuedMonthsBefore(new Date(2026, 1, 15), 24).getFullYear(), 2024);
+});
+
+test('the queues are choices in the Issued permits Queue list, each its own view over the same report', () => {
+  const D = domain();
+  for (const [id, label] of [['needinsp', 'Needs Inspection'], ['nextinsp', 'Needs Next Inspection'],
+      ['failinsp', 'Failed Inspection Needs Follow-up'], ['expiring', 'About To Expire']]) {
+    const v = D.reviewTypeDef(id);
+    assert.equal(v.id, id);
+    assert.equal(v.queueOf, 'issued');
+    assert.equal(v.queueLabel, label);
+    assert.equal(v.selector, id);
+    assert.equal(v.track, 'isd');
+    assert.equal(v.report, 'issued');
+    assert.equal(v.reportSchema, 2);   // an older copy without the inspection summary says so
+    assert.equal(v.detailLead, 'inspections');
+  }
+});
+
+test('Full details shows the inspection counts when the source reports them', () => {
+  const D = domain();
+  const [p] = queueRows(D, [{RecordID: 'BLD-2099-00241', IssuedDate: '2026-02-01T08:00:00', InspectionsDone: '4',
+    InspectionsPending: '1', NextInspectionDate: '2026-12-15T09:00:00'}]);
+  assert.match(D.issuedDetailHtml(p), /<dt>Inspections<\/dt><dd>4 completed, 1 scheduled \(next [^)]*2026\)<\/dd>/);
+  const [old] = queueRows(D, [{RecordID: 'BLD-2099-00242', IssuedDate: '2026-02-01T08:00:00'}]);
+  assert.doesNotMatch(D.issuedDetailHtml(old), /<dt>Inspections/);
 });

@@ -5,7 +5,7 @@
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 90 days and not yet closed, read live from Accela. The maintainer tested
+// 730 days (6.38; 90 before) and not yet closed, read live from Accela. The maintainer tested
 // and accepted this trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
 // DBA authority confirmation is pending. The issued date is
 // the date the Permit Issuance task was completed as "Issued" (US Central;
@@ -62,15 +62,100 @@ function issuedTypeText(row){
 // Staff column; blank when the source does not report it.
 function issuedItemFromRow(row){
   var raw = clean(row.IssuedDate), balance = issuanceNumber(row.Balance);
+  var insp = issuedInspectionSummary(row);
   return {
     id: "isd", key: "isd", task: "Issued permit", parent: "", label: "Issued permit",
     status: clean(row.Status), date: parseDate(raw), rawDate: raw,
     statusDate: parseDate(clean(row.StatusDate)), type: issuedTypeText(row), balance: balance,
     active: true, activityKnown: true, complete: false, completionKnown: true,
     reviewer: clean(row.AssignedStaff), dept: "",
-    // A balance left on an issued permit is worth seeing on the card.
-    comments: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
+    insp: insp,
+    // A balance left on an issued permit is worth seeing on the card, then
+    // where its inspections stand (6.38).
+    comments: [balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : "",
+               issuedInspectionText(insp)].filter(Boolean).join("; ")
   };
+}
+
+// The inspection summary ISSUED_SQL reports with each permit (6.38): the
+// count of completed inspections (a result recorded, as Full details lists
+// them), the latest one, and any still scheduled. known is false when the
+// source did not report the counts (a copy from before 6.38): the queues
+// then list nothing rather than guess "no inspections".
+function issuedInspectionSummary(row){
+  var count = function(v){ v = clean(v); return /^\d+$/.test(v) ? Number(v) : null; };
+  var done = count(row.InspectionsDone), pending = count(row.InspectionsPending);
+  return {
+    known: done !== null,
+    done: done === null ? 0 : done,
+    pending: pending === null ? 0 : pending,
+    nextDate: parseDate(clean(row.NextInspectionDate)),
+    lastDate: parseDate(clean(row.LastInspectionDate)),
+    lastType: clean(row.LastInspectionType),
+    lastResult: clean(row.LastInspectionResult)
+  };
+}
+
+function issuedInspectionText(insp){
+  if (!insp || !insp.known) return "";
+  var parts = [];
+  if (!insp.done) parts.push("No completed inspections");
+  else if (insp.lastDate) parts.push("Last inspection " + fmtDate(insp.lastDate) +
+    (insp.lastResult ? " (" + insp.lastResult + (insp.lastType ? ", " + insp.lastType : "") + ")" : ""));
+  if (insp.pending) parts.push(insp.nextDate ? "Next scheduled " + fmtDate(insp.nextDate) : "Inspection scheduled");
+  return parts.join("; ");
+}
+
+// --- The Issued permits queues (6.38, staff definitions) --------------------
+// Each is a record selector (RECORD_SELECTORS) and a queue view in the Issued
+// permits tab's Queue list (REVIEW_TYPES queueOf "issued"). Ages are whole
+// calendar days (or months) before today, as the Days column counts them.
+
+function issuedQueueItem(p){
+  return p && p.has_isd && p.isd_item && p.isd_item.date ? p.isd_item : null;
+}
+
+// The day `months` calendar months before `now` (start of day). A day that
+// month does not have becomes its last day (May 31 less 3 months = Feb 28).
+function issuedMonthsBefore(now, months){
+  var d = dayStart(now), y = d.getFullYear(), m = d.getMonth() - months;
+  var last = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(d.getDate(), last));
+}
+
+// Needs Inspection: issued more than 90 days ago and no inspection completed.
+function issuedNeedsInspection(p, now){
+  var t = issuedQueueItem(p);
+  return !!t && t.insp.known && t.insp.done === 0 &&
+    calendarDaysBetween(t.date, now) > CONFIG.ISSUED.QUEUES.NO_INSPECTION_AFTER_DAYS;
+}
+
+// Needs Next Inspection: the latest completed inspection is more than 45
+// days old. A permit with one already scheduled is still listed (the staff
+// definition); its row says when.
+function issuedNeedsNextInspection(p, now){
+  var t = issuedQueueItem(p);
+  return !!t && t.insp.known && t.insp.done > 0 && !!t.insp.lastDate &&
+    calendarDaysBetween(t.insp.lastDate, now) > CONFIG.ISSUED.QUEUES.NEXT_INSPECTION_AFTER_DAYS;
+}
+
+// Failed Inspection Needs Follow-up: the last inspection failed, it was
+// completed more than 30 days ago, and nothing is scheduled since (a newer
+// scheduled inspection would be the last one, and it has not failed).
+function issuedFailedNeedsFollowUp(p, now){
+  var t = issuedQueueItem(p), q = CONFIG.ISSUED.QUEUES;
+  return !!t && t.insp.known && t.insp.done > 0 && !t.insp.pending && !!t.insp.lastDate &&
+    collapse(t.insp.lastResult) === collapse(q.FAILED_RESULT) &&
+    calendarDaysBetween(t.insp.lastDate, now) > q.FAILED_FOLLOW_UP_AFTER_DAYS;
+}
+
+// About To Expire: issued between 21 and 24 months ago (both ends included).
+function issuedAboutToExpire(p, now){
+  var t = issuedQueueItem(p), q = CONFIG.ISSUED.QUEUES;
+  if (!t) return false;
+  var day = dayStart(t.date).getTime();
+  return day <= issuedMonthsBefore(now, q.EXPIRE_FROM_MONTHS).getTime() &&
+         day >= issuedMonthsBefore(now, q.EXPIRE_TO_MONTHS).getTime();
 }
 
 // Adds the issued permits to the record map. One row per permit (the
@@ -93,14 +178,16 @@ function mergeIssuedRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
-// The status cards split the 90 days by how recently the permit was issued
-// (calendar days, today = 0). An unreadable date is "Other", never guessed.
+// The status cards split the two years by how recently the permit was
+// issued (calendar days, today = 0; 6.38: 30 / 90 / 365 / older). An
+// unreadable date is "Other", never guessed.
 function issuedCategory(t){
   if (!t.date) return [CAT_OTHER, null];
   var days = calendarDaysBetween(t.date, STATE.today);
   if (days <= CONFIG.ISSUED.RECENT_DAYS) return [CAT_NEEDS_REV, null];
   if (days <= CONFIG.ISSUED.MONTH_DAYS) return [CAT_ON_APPL, null];
-  return [CAT_REV_DONE, null];
+  if (days <= CONFIG.ISSUED.YEAR_DAYS) return [CAT_REV_DONE, null];
+  return [CAT_READY, null];
 }
 
 // Full details: what the source reported about the issuance.
@@ -113,6 +200,8 @@ function issuedDetailHtml(p){
     '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : '<span class="dr-muted">Not reported</span>') + '</dd>' +
     '<dt>Balance</dt><dd>' + (t.balance === null ? '<span class="dr-muted">Not reported</span>' :
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
+    (t.insp && t.insp.known ? '<dt>Inspections</dt><dd>' + esc(t.insp.done + " completed" +
+      (t.insp.pending ? ", " + t.insp.pending + " scheduled" + (t.insp.nextDate ? " (next " + fmtDate(t.insp.nextDate) + ")" : "") : "")) + '</dd>' : '') +
     '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed (trial). Source: ' +
       esc(reportFreshness("issued", (STATE.reports || {}).issued, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }

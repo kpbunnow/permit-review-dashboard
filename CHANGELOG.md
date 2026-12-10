@@ -1,5 +1,19 @@
 # Changelog
 
+## 6.38
+
+Issued permits: two years of permits, and four inspection and expiry queues (staff request).
+
+- **Two years.** Issued permits now lists Building and Zoning permits issued in the last 730 days and not closed (was 90). The status cards split them by calendar days since issued: the last 30 days, 31–90 days, 91 days to a year, and over a year.
+- **Four queues** in the Issued permits tab's Queue list, each its own view (saved filters keep them):
+  - **Needs Inspection**: issued more than 90 days ago with no completed inspection.
+  - **Needs Next Inspection**: the last completed inspection was more than 45 days ago. A permit with an inspection already scheduled still shows, and its row says when.
+  - **Failed Inspection Needs Follow-up**: the last inspection's result is Failed, it was completed more than 30 days ago, and nothing has been scheduled since (a newer scheduled inspection would be the last one, and it has not failed).
+  - **About To Expire**: issued 21 to 24 calendar months ago.
+  The thresholds are in `CONFIG.ISSUED.QUEUES`. "Completed" means what Full details lists: an inspection with a recorded result (Approved, Failed, No Access and the like), not cancelled or rescheduled.
+- **Each row says where its inspections stand** ("Last inspection Oct 24, 2026 (Approved, Framing)", "No completed inspections", "Next scheduled …"), and Full details' Issued section adds the counts. The query reads them with each permit: counts and dates, the latest completed inspection's type and result, and the earliest still-scheduled date (`ISSUED_SQL`, answer format 2). An older copy without them says it cannot confirm the queues.
+- **Up to 120 seconds.** The issued list, its contacts and each `--diagnose --database` check may now run for 120 seconds (was 60); the page waits 150. The answer limits rise to 60,000 permits and 200,000 contacts; a larger answer is still refused, never cut short.
+
 ## 6.37
 
 - **Sizing a longer Issued permits list.** New `--diagnose --database` checks, counts only: `db_issued_one_year`, `db_issued_two_years` and `db_issued_five_years` count the permits the Issued permits view would list over 1, 2 and 5 years (the same rule: Building or Zoning, issued, not closed, not void). The list itself still shows 90 days; these numbers decide whether a longer list is practical.
