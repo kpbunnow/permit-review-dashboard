@@ -1,0 +1,206 @@
+# Plan: Issued permits contacts and inspection history (not built)
+
+Status: **exploration only, 2026-12-10.** Nothing here is in the product yet.
+The maintainer asked for two additions to the Issued permits (trial) view:
+
+1. The Contacts button is empty; it should list the permit professional the
+   same way the other views do.
+2. Full details should list the permit's completed inspections: date,
+   inspector, inspection status (result) and result comment. Example permit
+   to check against Accela: BLDNRC-2025-11725.
+
+## 1. Contacts: why they are empty
+
+Every other view gets contacts from its own query.
+
+- **Building Code, Zoning, Sign and Issuance:** contacts come from the active
+  workflow report (`BI_PERMIT_ACTIVE_WORKFLOW`):
+  - `Prof_Business_Name / Prof_Phone1 / Prof_Email` go to `p.contacts`;
+  - `ASI_CONTACT_PERSON / ASI_TELEPHONE_NUMBER / ASI_EMAIL` go to `p.designers`.
+
+  Both are read by `mergeRow` in `30-permit-model.js`.
+- **Historic:** `HISTORIC_SQL` reads the licensed professional from
+  `B3CONTRA` (primary first) and the application contact from `BCHCKBOX`
+  ("Contact Person", "Telephone Number", "Email"). They come back as
+  `Contractor*` and `Designer*` columns.
+- **Site Plan:** contacts come from `B3CONTACT` (Applicant and Responsible
+  Party).
+
+`ISSUED_SQL` (`report_scripts.py`) returns no contact columns at all. An
+issued permit has finished its active workflow, so it is no longer in the
+active workflow report either. That leaves nothing to fill the panel, which is
+why it is blank. This is a gap in the 6.10 trial, not a display bug.
+
+**Fix (small, low risk):**
+
+1. Add the two contact lookups Historic already uses to `ISSUED_SQL`, as
+   `OUTER APPLY (SELECT TOP 1 ...)` per permit:
+   - `B3CONTRA`, primary (`B1_PRINT_FLAG = 'Y'`) first, then by name, returned
+     as `ContractorName / ContractorPhone / ContractorEmail`;
+   - `BCHCKBOX`, the three custom fields, returned as
+     `DesignerName / DesignerPhone / DesignerEmail`.
+2. Add those columns as optional in the `issued` view registration
+   (`serve_dashboard.DATABASE_VIEWS`) and in the page source contract. Then
+   regenerate `docs/SOURCE_MANIFEST.json`.
+3. `mergeIssuedRows` (`59a-issued.js`) calls `addContact(p.contacts, ...)` and
+   `addContact(p.designers, ...)` with `fmtPhone`, exactly like `mergeRow`.
+   The panel, email templates and search need no change.
+4. Tests:
+   - parse and merge with a synthetic fixture row that has contacts and one
+     that has none;
+   - the SQL text test (fixed text, SELECT-only, no quote marks in comments
+     inside `remote_batch`);
+   - the source contract and manifest tests;
+   - a browser check that the Issued view's Contact button lists the
+     professional.
+5. City-PC check:
+   - time `ISSUED_SQL` with the extra lookups (it was about 5,400 rows on
+     December 9; two keyed lookups per permit should add little, but measure
+     it);
+   - compare 3–5 permits' contacts with Accela.
+
+**Question to confirm:** do staff want both the contractor and the
+application contact (as Historic shows), or the contractor only?
+
+## 2. Inspections in Full details
+
+### How it fits the existing design
+
+The scoped-source foundation built for exactly this (roadmap Q4/Q5) is
+already in the product, but nothing uses it yet:
+
+- **Server:** a registered database view with `role: "detail"` and
+  `load: "per record"`, one typed `record` parameter, a fixed query run
+  through `EXEC (...) AT ERDBPROD` with the value bound (never pasted into the
+  text), its own bounded cache, and row, byte and value budgets
+  (`docs/SQL_SOURCE_RECIPE.md`, "Data read only from the database").
+- **Page:** a `SCOPED_SOURCES` entry plus a `DETAIL_SECTIONS` entry with
+  `source` and `params(p)`. It loads **only when Full details opens for that
+  permit**, caches the answer for 5 minutes, and shows:
+  - coverage ("All N rows" or "Showing the first N");
+  - the fetch time;
+  - errors with **Try again**.
+
+  Its rows never enter the list, counts or filters.
+- **Test-only proof:** `tests/fixtures/sql_foundation_profile.js`
+  (`sqlsyn_events`) already runs an inspection-shaped per-permit section end
+  to end in `tools/browser_smoke.cjs`. The real source follows that pattern.
+
+So inspections add **no cost to start-up or Refresh**: one small query per
+permit, only when someone opens its details.
+
+### The query (candidate tables, all to be verified)
+
+Accela's standard schema keeps inspections in `G6ACTION`, one row per
+inspection on a record, keyed by `SERV_PROV_CODE + B1_PER_ID1-3 + G6_ACT_NUM`.
+Expected columns (each one still **unverified here**):
+
+| Need | Expected column | Check |
+|---|---|---|
+| Inspection id | `G6_ACT_NUM` | unique per record |
+| Inspection type | `G6_ACT_TYP` | the name staff see in Accela |
+| Status / result | `G6_STATUS` | values: Approved, Failed, Partial, Cancelled, Scheduled, ... |
+| Completed date | `G6_COMPL_DD` | empty until resulted; time-of-day, US Central |
+| Scheduled date | `G6_ACT_DD` | only to tell scheduled apart from done |
+| Inspector | `GA_FNAME`, `GA_LNAME` (or `GA_USERID` to a user table) | the resulting inspector, not the scheduler |
+| Active row | `REC_STATUS = 'A'` | deleted rows excluded |
+| Result comment | `BACTIVITY_COMMENT.TEXT` by `G6_ACT_NUM`, `COMMENT_TYPE = 'Inspection Result Comment'` | or a comment column on `G6ACTION` itself; long text, maybe several per inspection |
+
+The daily reporting copy also lists `BI_PERMIT_INSPECTION`
+(`docs/DIRECT_SQL_VIEWS_ROADMAP.md`). It is simpler but a day behind. Prefer
+the live tables if the columns are readable; the copy is a fallback for
+comparison.
+
+Draft shape, to be finalized only after discovery:
+
+```sql
+SELECT I.G6_ACT_NUM AS InspectionId, I.G6_ACT_TYP AS InspectionType,
+       I.G6_STATUS AS Result, I.G6_COMPL_DD AS CompletedDate,
+       LTRIM(RTRIM(ISNULL(I.GA_FNAME,'') + ' ' + ISNULL(I.GA_LNAME,''))) AS Inspector,
+       rc.TEXT AS ResultComment
+FROM dbo.B1PERMIT AS A
+JOIN dbo.G6ACTION AS I ON <record key match> AND I.REC_STATUS = 'A'
+OUTER APPLY (SELECT TOP 1 c.TEXT FROM dbo.BACTIVITY_COMMENT AS c
+             WHERE <same record and G6_ACT_NUM> AND c.COMMENT_TYPE = 'Inspection Result Comment'
+             ORDER BY <latest first>) AS rc
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.B1_ALT_ID = ?      -- bound record number
+  AND I.G6_COMPL_DD IS NOT NULL                              -- completed only
+ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC
+```
+
+### Display
+
+A new "Inspections" section in Full details, after Reviews:
+
+| Date | Inspection | Inspector | Result | Result comment |
+|---|---|---|---|---|
+
+- Newest first.
+- The result is shown as a pill:
+  - green for a pass or approval;
+  - amber for a fail or partial;
+  - plain for anything else.
+
+  These tones are a display mapping only.
+- Long comments show their start and open in place (the reviews table already
+  does this).
+- With no rows, the section says "No completed inspections reported for this
+  permit". It never says that no inspection is required (recipe rule:
+  required, scheduled, attempted and completed are different facts).
+- Budget: about 300 rows, 4,000 characters per comment, paged with
+  "Show more" if a permit exceeds it. Set the real numbers from discovery.
+
+### Build steps (once the source is verified)
+
+1. **Discovery on the city PC** (below): table and column names, keys, and
+   where result comments live.
+2. **Intake:** fill in `docs/SQL_SOURCE_INTAKE_TEMPLATE.md` for "Inspection
+   history".
+3. **Server:**
+   - `INSPECTIONS_SQL` in `report_scripts.py` (fixed text, `remote_batch`);
+   - an `_SQL_REPORTS` entry and a `DATABASE_VIEWS` entry (`role: detail`,
+     `record` param, budgets);
+   - a `db_inspections` count probe for `--diagnose`;
+   - tests in `test_database_views.py` and `test_query_parameters.py`.
+4. **Page:**
+   - a `SCOPED_SOURCES.inspections` entry and an `inspections`
+     `DETAIL_SECTIONS` entry;
+   - `inspectionsHtml` (pure) in a new `59b-inspections.js`;
+   - a synthetic fixture;
+   - `tests/js` coverage and a browser scenario (load, empty, error/retry,
+     long comment).
+5. **Developer loop:** `sql_dev check`, then a live run for
+   BLDNRC-2025-11725. Compare its rows with Accela's Inspections tab (count,
+   dates, inspectors, results, comments).
+6. **Staff acceptance**, then ship.
+
+### Decisions to confirm with the maintainer
+
+1. **Which permits:** Issued view only, or Full details in every view? The
+   section is per-permit, so it costs nothing until opened. Recommended:
+   all Building and Zoning permits.
+2. **"Completed":** only inspections with a result date? Should Cancelled be
+   included? Recommended: resulted only; leave Cancelled out.
+3. **Inspection type column:** recommended. Without it, "Approved" does not
+   say which inspection passed.
+4. **Several result comments on one inspection:** show the latest, or all?
+
+## Discovery commands (city PC, developer kit, metadata only)
+
+Run these from the extracted developer kit folder. They print table and column
+names, types and keys only, never rows. `--linked` runs on ERDBPROD, the route
+the live views use.
+
+```powershell
+python tools/sql_discovery.py search G6 --live --linked
+python tools/sql_discovery.py search INSP --live --linked
+python tools/sql_discovery.py search COMMENT --live --linked
+python tools/sql_discovery.py columns dbo G6ACTION --live --linked
+python tools/sql_discovery.py keys dbo G6ACTION --live --linked
+python tools/sql_discovery.py columns dbo BACTIVITY_COMMENT --live --linked
+python tools/sql_discovery.py columns dbo B3CONTRA --live --linked
+python tools/sql_discovery.py columns dbo BI_PERMIT_INSPECTION --live
+```
+
+A table that is not listed can mean the account may not see it, not that it
+does not exist. Paste the output back; it holds no report data.
