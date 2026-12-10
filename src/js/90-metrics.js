@@ -86,7 +86,7 @@ function metricsHtml(m, activeTrack){
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
   var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
-  var doneLabel = trackName + " Review Done";
+  var doneLabel = trackName + " review done";
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
       'type, so there is nothing to measure.</p>';
@@ -242,7 +242,7 @@ function renderDrill(activeTrack, reviewer, bucket){
       bits.push('<tr class="m-row-' + x.colour + '">' +
         '<td><button type="button" class="m-jump" data-id="' + esc(x.id) + '">' +
           esc(x.id) + '</button></td>' +
-        '<td>' + esc(x.addr) + '</td>' +
+        '<td>' + esc((x.addr || "").toUpperCase()) + '</td>' +
         '<td class="m-desc">' + esc(x.desc) + '</td>' +
         '<td>' + esc(x.stage) + '</td>' +
         '<td class="m-num">' + (x.age < 0 ? "\u2014" : x.age) + '</td>' +
@@ -343,7 +343,9 @@ function _cellWidth(ctx, el, family, size){
   if (el.classList.contains("trk-st")) {
     // The pill: bold, a little smaller, with padding and a border.
     ctx.font = "700 " + (parseFloat(size) * 0.88).toFixed(1) + "px " + family;
-    return ctx.measureText(el.textContent).width + 22;
+    // Only the pill: the balance beside it (6.23) has its own width.
+    var pill = el.querySelector(".st-pill") || el;
+    return ctx.measureText(pill.textContent).width + 22;
   }
   if (el.classList.contains("trk-who")) {
     var hidden = el.querySelector(".visually-hidden");

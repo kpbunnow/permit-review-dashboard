@@ -453,6 +453,7 @@ function renderPermitIdLink(p){
           ' rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
+          '<span class="pid-ext" aria-hidden="true">\u2197</span>' +
         '</a>'
       : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
@@ -516,19 +517,20 @@ function renderOneRecord(p){
     return '<span class="badge hist-grp">' + esc(g) + '</span>';
   }).join("");
 
-  var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
   var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
 
-  var balPill = renderBalancePill(p.balance_due);
-  // The record's own stage and balance: in the status column when the view
-  // has no task line for this record, under the task's status otherwise.
-  var issHtml = (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
+  // The record's own stage and balance, in the status column when the view
+  // has no task line for this record. Otherwise each task carries a copy
+  // beside its status and the stylesheet shows the one on the line (6.23).
+  var issHtml = recordIssHtml(p);
   // Small tags that belong with the description (district, Sign, LM ready).
   var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
 
   var searchBlob = buildSearchBlob(p, contacts, designers);
 
-  var addrHtml = p.address ? esc(p.address) : "No address";
+  // Addresses read in capitals everywhere (6.23, staff request), as Accela
+  // and the city's maps write them; the copied text is left as reported.
+  var addrHtml = p.address ? esc(p.address.toUpperCase()) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
   // One line per record (6.15, staff-approved mockup): record, address,
@@ -582,7 +584,18 @@ function renderTrackBlock(p, b){
   // Building/Zoning pair, not the independent Historic task.
   if (def.readyOverride && p.ready && !status.trim()) return "";
   if (b.cat === null && status.trim()) return "";
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def) + trackCommentsHtml(b.comments) + '</div>';
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def, recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
+}
+
+// The record's stage ("Permit Issuance") and balance due, or "" for neither.
+// Staff asked for the balance on the same line as the status (6.23): it was
+// on a second line under it. Which task is on the line is decided after
+// rendering (markLineTask), so every task gets the pair and the stylesheet
+// shows only the one on the line.
+function recordIssHtml(p){
+  var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
+  var balPill = renderBalancePill(p.balance_due);
+  return (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
 }
 
 function trackOpenTag(p, b, def){
@@ -605,7 +618,7 @@ function trackOpenTag(p, b, def){
 // the lines apart. The task's own date and days are drawn only on a further
 // task's short line; the task on the record's line uses the record's date
 // and age columns (updateHeaderDates).
-function trackRowHtml(b, def){
+function trackRowHtml(b, def, iss){
   var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
@@ -616,7 +629,7 @@ function trackRowHtml(b, def){
   var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
-    '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
+    '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
       '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
       (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>'

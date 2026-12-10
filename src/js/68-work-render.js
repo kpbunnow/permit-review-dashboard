@@ -66,7 +66,7 @@ function workCardHtml(g){
     '"><div class="work-record-head"><h3>' +
     esc(id) +
     " <span>" +
-    esc(g.p.address || "") +
+    esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
     '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' +
     esc(workNext(g.p, g.tasks, WORK.person)) +

@@ -112,7 +112,7 @@ function reviewFlagsHtml(t){
 // What sits beside the number in the window's title line: the address and the
 // description (one line with the number, wrapping when long). Pure.
 function drawerIdentHtml(p){
-  return '<span class="dr-addr">' + (p.address ? esc(p.address) : '<span class="dr-muted">No address</span>') + '</span>' +
+  return '<span class="dr-addr">' + (p.address ? esc(p.address.toUpperCase()) : '<span class="dr-muted">No address</span>') + '</span>' +
     (p.description ? '<span class="dr-desc">' + esc(p.description) + '</span>' : '');
 }
 

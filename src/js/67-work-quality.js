@@ -231,7 +231,7 @@ function renderWorkQuality(groups, search){
           '"><div class="work-record-head"><h3>' +
           esc(r.g.p.record_id) +
           " " +
-          esc(r.g.p.address || "") +
+          esc((r.g.p.address || "").toUpperCase()) +
           '</h3><button type="button" data-work-act="details">Open record / Accela</button></div><ul>' +
           r.issues
             .map(function(i){

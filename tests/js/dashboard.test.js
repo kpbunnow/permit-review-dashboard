@@ -379,7 +379,7 @@ test("details window: every open review with its stage and owner; text escaped; 
   assert.match(html, /Need &lt;setback&gt; plan/);
   // Address and description sit on the title line, escaped (5.47).
   const ident = D.drawerIdentHtml(p);
-  assert.match(ident, /1 &lt;b&gt;Fake&lt;\/b&gt; St/);
+  assert.match(ident, /1 &lt;B&gt;FAKE&lt;\/B&gt; ST/);
   assert.match(ident, /class="dr-desc">Deck &amp; stairs/);
   assert.doesNotMatch(ident + html, /<b>Fake/);
   assert.doesNotMatch(html, /With the City/);                 // removed at staff request (5.47)

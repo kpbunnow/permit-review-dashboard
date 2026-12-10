@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.23
+
+Alignment and styling (staff review, eight changes chosen item by item). No data or behaviour changes.
+
+- **One line per record down to a 1200 px window** (it used to stack below about 1300 px). The record, address, staff, status, date and days columns are narrower at that size and grow back when there is room; the description takes what is left. Narrower windows still stack.
+- **The balance sits beside the status** on the same line instead of under it (in a narrow window it wraps inside the status column).
+- **Addresses in capitals** in the list, Full details, My work & team and Metrics. Copying an address still copies it as reported.
+- **The task's name, where it is not the view's first task, sits under the person** in the Staff column as small grey text, instead of a line of its own under the description.
+- **The Metrics intro paragraph is read to screen readers only.**
+- **Headings in sentence case**: Metrics, Full details and the contact panel ("Who is working on what", "Reviews", "Contacts and email", "Contractor") are bold and a little larger instead of small spaced capitals. Metrics says "Building review done".
+- **A real gap before the ⚠** on a view or section tab whose source needs attention.
+- **Every permit number is the same colour**; the ones that open Accela have a small ↗ after them.
+
 ## 6.22
 
 - **Fix: switching views took about 35 seconds at the full Assignments load** (found by a synthetic scale audit: 44,000 records from 244,000 tasks, switching to Other reviews). Lining up the task columns searched inside each record separately; it now reads the whole list once and measures each distinct text once. The same switch takes about 7 seconds, most of it the browser laying out 44,000 rows (roadmap PERF1). Smaller lists were never affected noticeably.
