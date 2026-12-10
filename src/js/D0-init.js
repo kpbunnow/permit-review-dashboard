@@ -503,7 +503,11 @@ function updateDataHealth(data){
   // so Land Use Review does not carry the building reports' notes.
   if (!data) return;
   var section = sectionOf(reviewType());
-  var permits = Array.from(data.permits.values()).filter(function(p){ return permitInSection(p, section); });
+  // Health explains excluded source records too. A work-list selector must
+  // not hide an inactive-only record from its section's quality notes.
+  var permits = Array.from(data.permits.values()).filter(function(p){
+    return recordHome(p) === section || permitInSection(p, section);
+  });
   var skipped = 0;
   reportsInSection(section).forEach(function(id){ skipped += ((data.reports || {})[id] || {}).skipped || 0; });
   if (!data.reports) skipped = data.skipped;

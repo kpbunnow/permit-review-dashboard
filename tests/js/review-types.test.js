@@ -11,7 +11,8 @@ const assert = require("node:assert/strict");
 const { load } = require("./harness");
 
 const D = load();
-const row = (flags) => ({ getAttribute: (name) => (flags[name.replace(/^data-/, "")] ? "1" : "0") });
+const row = (flags) => ({ getAttribute: (name) => name === 'data-view-membership' ?
+  (flags.hashist ? 'hist' : '') : (flags[name.replace(/^data-/, "")] ? "1" : "0") });
 
 test("every view is complete: unique id and label, known tracks, membership rules", () => {
   const ids = new Set(), labels = new Set();
@@ -67,13 +68,13 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse"]);
 });
 
-test("membership matches the rules it replaced, for every combination of row flags", () => {
+test("membership honors track flags and the Historic selector, for every combination of row flags", () => {
   // The hand-written tests apply() and inReviewType() used before the table.
   const old = {
     plan: f => f.hasplan,
     zon:  f => f.haszon && !f.sign,
     sign: f => f.sign && f.haszon,
-    hist: f => f.hashist,
+    hist: f => f.hashist, // fixture marks these as selected unfinished Historic records
   };
   const names = ["hasplan", "haszon", "sign", "hashist"];
   for (let bits = 0; bits < 16; bits++) {

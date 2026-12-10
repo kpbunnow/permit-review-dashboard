@@ -70,7 +70,7 @@ function reviewTasks(p, track){
   return out;
 }
 
-// A view's own grouping of its track's tasks (REVIEW_TYPES `regroup`, 6.40):
+// A view's own grouping of its track's tasks (REVIEW_TYPES `regroup`, 6.43):
 // the Issued permits queues file the same task under cards that suit the
 // queue (where its inspections stand) instead of the track's age cards. The
 // cached tasks are never changed; the view counts and filters copies.

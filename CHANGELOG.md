@@ -1,6 +1,6 @@
 # Changelog
 
-## 6.40
+## 6.43
 
 Issued permits: three years of permits, and two more queues (staff request).
 
@@ -16,6 +16,19 @@ Issued permits: three years of permits, and two more queues (staff request).
   - About To Expire, Need Renewal Or Final Inspection and Expired Close Permit: **Never inspected** / **Inspected, nothing scheduled** / **Inspection scheduled**.
   - Before the inspection summary arrives, a permit sits under **Inspections not loaded**, never a guess. The Issued permits list itself keeps its age cards. A view's own grouping is the `regroup` entry in `REVIEW_TYPES` (`viewTasks`).
 - **Room for about half again as many permits.** The answer limits rise to 90,000 permits (list and inspection summary) and 300,000 contacts. A larger answer is still refused, never cut short. At two years the queries took 62, 21 and 58 seconds; measured on a city PC before release at three years: the list (36,821 permits) in 82 seconds, the inspection summary in 27 and the contacts (70,137) in 80, all inside the 120-second limit.
+
+## 6.42
+
+- **Inspection details keep same-day results in the correct order.** Newest-first sorting now preserves the completion timestamp instead of dropping the time and falling back to the inspection ID. Explicit offsets are respected, missing dates sort last, and IDs break true timestamp ties. The displayed date remains unchanged.
+- **Inspection-summary support details identify the database source.** The companion parser now retains its source marker, including empty answers, so a database response is not labelled as coming from the report server.
+
+## 6.41
+
+- **Assignment and action names stay independent.** When two staff share a first name, the last actor on a task no longer determines which person its ambiguous assignee means, or vice versa. Full and uniquely matched names still normalize, and matching actor fields across sources still provide same-action evidence. This preserves assignment filters, ownership and My work handoffs.
+
+## 6.40
+
+- **Historic lists unfinished Historic work.** A permit whose Landmark and Local Historic reviews are all approved or otherwise done no longer appears in Historic merely because it is awaiting Permit Issuance. A permit with another unfinished Historic review stays, including blank active and unknown statuses. Approved review facts remain available in Full details and the Issuance view. Historic counts, filters, saved views and Metrics use the same membership rule.
 
 ## 6.39
 

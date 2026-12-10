@@ -16,7 +16,7 @@ import report_scripts as rs
 import serve_dashboard as sd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TSQL_WINDOW = "DATEADD(day, -1096, CAST(GETDATE() AS date))"   # 6.40: three years
+TSQL_WINDOW = "DATEADD(day, -1096, CAST(GETDATE() AS date))"   # 6.43: three years
 
 
 class IssuedQueryTextTests(unittest.TestCase):
@@ -286,7 +286,7 @@ class IssuedSizingProbeTests(unittest.TestCase):
             # Everything else is the issued list's own filter.
             self.assertEqual(rs.remote_text(rs.issued_candidates_since(years)).replace(
                 "DATEADD(year, -%d," % years, "DATEADD(day, -1096,"), rs.remote_text(rs.ISSUED_CANDIDATE_FROM_SQL))
-        self.assertIn("DATEADD(day, -1096,", rs.ISSUED_SQL)   # 6.40: the list itself reads 1,097 days
+        self.assertIn("DATEADD(day, -1096,", rs.ISSUED_SQL)   # 6.43: the list itself reads 1,097 days
 
 
 class IssuedInspectionSummaryTests(unittest.TestCase):

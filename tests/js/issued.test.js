@@ -49,7 +49,7 @@ test('each permit is a record with one issued item and an issued fact, never a r
 test('cards split the window by calendar days since issued; an unreadable date is Other', () => {
   const D = domain(), {permits} = merged(D);
   const cat = id => Array.from(D.reviewTasks(permits.get(id), 'isd'))[0].cat;
-  // 6.38: split at 30 / 90 / 365 calendar days (three years since 6.40).
+  // 6.38: split at 30 / 90 / 365 calendar days (three years since 6.43).
   assert.equal(cat('BLD-2099-00101'), 'Needs Review');                      // 2 days
   assert.equal(cat('BLD-2099-00102'), 'Needs Review');                      // 19 days
   assert.equal(cat('ZON-2099-00103'), 'Revisions Needed');                  // 85 days
@@ -231,6 +231,15 @@ function summaryXml(rows) {
       attrs(r, k => INSPECTION_COLUMNS.includes(k)) + ' />').join('') +
     '</Details_Collection></Inspections></Report>';
 }
+
+test('inspection summary retains database provenance for populated and empty answers', () => {
+  const D = domain();
+  for (const rows of [[], [{RecordID: 'BLD-2099-7202', InspectionsDone: '1', InspectionsPending: '0'}]]) {
+    const xml = summaryXml(rows).replace('<Report ', '<Report DashboardSource="database" ');
+    assert.equal(D.parseIssuedInspectionsXml(xml).via, 'database');
+    assert.equal(D.parseIssuedInspectionsXml(summaryXml(rows)).via, '');
+  }
+});
 function queueRows(D, rows) {
   const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
     rows.map(r => '<Details RecordGroup="Permitting" RecordType="Building" Status="Issued" ' +
@@ -324,7 +333,7 @@ test('Need Renewal Or Final Inspection: past 24 up to 28 months; Expired Close P
   assert.ok(D.calendarDaysBetween(back, new Date(2026, 11, 9)) <= D.CONFIG.ISSUED.WINDOW_DAYS - 1);
 });
 
-test('each queue has its own status cards (6.40), filed from its inspections; the track keeps its age cards', () => {
+test('each queue has its own status cards (6.43), filed from its inspections; the track keeps its age cards', () => {
   const D = domain();
   D.STATE.today = new Date(2026, 11, 9);
   const list = queueRows(D, [

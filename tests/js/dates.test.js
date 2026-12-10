@@ -20,6 +20,23 @@ const D = load();
 // Local date (and optional hour) for readable cases.
 const at = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
 
+test('completed inspections keep their time when sorting same-day results', () => {
+  const p = D.makePermit('BLD-2099-7200');
+  const row = (id, date) => ({RecordID: p.record_id, InspectionId: id, InspectionDate: date});
+  const rows = [row('10', '2026-12-10T09:00:00'), row('5', '2026-12-10T16:00:00'), row('50', '2026-12-09T18:00:00')];
+  for (const list of [rows, rows.slice().reverse()]) {
+    assert.deepEqual(Array.from(D.inspectionRows(p, list), r => r.InspectionId), ['5', '10', '50']);
+  }
+});
+
+test('inspection ordering honors offsets, DST repetition and deterministic missing-date ties', () => {
+  const p = D.makePermit('BLD-2099-7201');
+  const row = (id, date) => ({RecordID: p.record_id, InspectionId: id, InspectionDate: date});
+  const rows = [row('10', '2026-11-01T01:30:00-05:00'), row('5', '2026-11-01T01:30:00-06:00'),
+    row('30', ''), row('40', 'invalid'), row('45', '2026-02-31T09:00:00')];
+  assert.deepEqual(Array.from(D.inspectionRows(p, rows), r => r.InspectionId), ['5', '10', '45', '40', '30']);
+});
+
 test("the pinned time zone really observes DST (guards this file's premise)", () => {
   // Spring forward: 2026-03-08 has 23 hours. Fall back: 2026-11-01 has 25.
   assert.equal((at(2026, 3, 9) - at(2026, 3, 8)) / 3600000, 23);

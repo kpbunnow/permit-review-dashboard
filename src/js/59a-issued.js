@@ -5,7 +5,7 @@
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 1,097 days (6.40; 730 in 6.38, 90 before) and not yet closed, read live from Accela. The maintainer tested
+// 1,097 days (6.43; 730 in 6.38, 90 before) and not yet closed, read live from Accela. The maintainer tested
 // and accepted this trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
 // DBA authority confirmation is pending. The issued date is
 // the date the Permit Issuance task was completed as "Issued" (US Central;
@@ -166,7 +166,7 @@ function issuedAboutToExpire(p, now){
          day >= issuedMonthsBefore(now, q.EXPIRE_TO_MONTHS).getTime();
 }
 
-// The queues' own cards (6.40, staff request: status cards like the review
+// The queues' own cards (6.43, staff request: status cards like the review
 // views'). Every queue but Failed Inspection Needs Follow-up groups by where
 // the permit's inspections stand; that one by how long ago it failed (all of
 // its permits have nothing scheduled). Before the inspection summary arrives
@@ -183,7 +183,7 @@ function issuedFailedCategory(t, p, now){
   return [calendarDaysBetween(insp.lastDate, now) > CONFIG.ISSUED.QUEUES.FAILED_LONG_AGO_DAYS ? CAT_ON_APPL : CAT_NEEDS_REV, null];
 }
 
-// Issued more than `from` and up to `to` calendar months ago (6.40). The
+// Issued more than `from` and up to `to` calendar months ago (6.43). The
 // day exactly `from` months back belongs to the queue before.
 function issuedIssuedBetweenMonths(p, now, from, to){
   var t = issuedQueueItem(p);

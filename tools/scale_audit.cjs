@@ -63,7 +63,7 @@ function tasksXml(records){
   return parts.join('');
 }
 
-// The Issued permits answer (6.40: three years) with inspection summaries spread
+// The Issued permits answer (6.43: three years) with inspection summaries spread
 // over the queues, and three contacts per permit.
 function issuedRow(r){
   const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) + 'T09:00:00'; };

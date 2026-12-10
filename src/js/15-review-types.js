@@ -86,7 +86,7 @@ var REVIEW_TRACKS = {
          statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 1,097 days (6.40; 730 in 6.38, 90 before) and not closed. A record track (F6):
+  // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before) and not closed. A record track (F6):
   // nobody is assigned an issued permit, so no queue counts it as anyone's
   // work; the cards split the window by how recently it was issued.
   isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
@@ -127,7 +127,7 @@ var SECTIONS = [
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
 
-// The Issued permits cards (6.38; three years since 6.40, by calendar days since issued)
+// The Issued permits cards (6.38; three years since 6.43, by calendar days since issued)
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
@@ -147,7 +147,7 @@ function issuedCategoryBlurbs(why){
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }
-// 6.40 (staff request): each queue's cards are statuses that suit it, like
+// 6.43 (staff request): each queue's cards are statuses that suit it, like
 // the review views' (In Line, Needs Review, ...), not the age cards: the
 // view regroups its tasks (viewTasks) and names the cards. `cards` maps a
 // category to [name, blurb]; categories it leaves out are hidden.
@@ -226,6 +226,7 @@ var REVIEW_TYPES = [
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
   { id: "hist", label: "Historic", track: "hist",
+    selector: "historic",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Has approved tasks",
@@ -304,7 +305,7 @@ var REVIEW_TYPES = [
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
-  // 6.40 (staff request).
+  // 6.43 (staff request).
   issuedQueueView("renewal", "Need Renewal Or Final Inspection",
     "Issued more than 24 and up to 28 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),

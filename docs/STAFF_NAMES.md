@@ -75,3 +75,7 @@ python tools/sql_discovery.py search USER --live --linked
 If `GPROCESS` has user IDs for the assignee and the actor, `TASKS_SQL` can
 return them, and the page can group by ID. The rules above would then apply
 only to the active workflow report's partial names.
+
+## Assignment and action roles (6.41 correction)
+
+An assignee and the last actor on a task may be different people. An ambiguous first name must never be resolved using the other role as a hint. The report actor and live-task actor may provide same-action evidence; assignment/actor pairs may not. Synthetic regressions cover workflow, Site Plan and Issuance roles in both directions.

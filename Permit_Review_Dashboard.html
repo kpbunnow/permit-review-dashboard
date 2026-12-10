@@ -1871,7 +1871,7 @@ var CONFIG = {
     // 6.38 (staff request): two years, so the inspection and expiry queues
     // below can see older permits. Cards: last 30 days, 31-90 days, 91 days
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
-    // 6.40 (staff request): three years, for the renewal and close-out
+    // 6.43 (staff request): three years, for the renewal and close-out
     // queues; 1,097 days so the day exactly 36 months back is always listed.
     WINDOW_DAYS: 1097,
     RECENT_DAYS: 30,
@@ -1885,10 +1885,10 @@ var CONFIG = {
       NEXT_INSPECTION_AFTER_DAYS: 45, // Needs Next Inspection: last completed longer ago
       FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-up
       FAILED_RESULT: "Failed",        // Accela's result text for a failed inspection
-      FAILED_LONG_AGO_DAYS: 90,       // its cards (6.40): failed 31-90 days ago, or longer
+      FAILED_LONG_AGO_DAYS: 90,       // its cards (6.43): failed 31-90 days ago, or longer
       EXPIRE_FROM_MONTHS: 21,         // About To Expire: issued 21 to 24 months ago
       EXPIRE_TO_MONTHS: 24,
-      // 6.40 (staff request): past 24 months up to 28 months, then past 28
+      // 6.43 (staff request): past 24 months up to 28 months, then past 28
       // up to 36 (the lower end belongs to the queue before).
       RENEWAL_FROM_MONTHS: 24,        // Need Renewal Or Final Inspection
       RENEWAL_TO_MONTHS: 28,
@@ -2585,7 +2585,7 @@ var REVIEW_TRACKS = {
          statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 1,097 days (6.40; 730 in 6.38, 90 before) and not closed. A record track (F6):
+  // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before) and not closed. A record track (F6):
   // nobody is assigned an issued permit, so no queue counts it as anyone's
   // work; the cards split the window by how recently it was issued.
   isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
@@ -2626,7 +2626,7 @@ var SECTIONS = [
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
 
-// The Issued permits cards (6.38; three years since 6.40, by calendar days since issued)
+// The Issued permits cards (6.38; three years since 6.43, by calendar days since issued)
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
@@ -2646,7 +2646,7 @@ function issuedCategoryBlurbs(why){
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }
-// 6.40 (staff request): each queue's cards are statuses that suit it, like
+// 6.43 (staff request): each queue's cards are statuses that suit it, like
 // the review views' (In Line, Needs Review, ...), not the age cards: the
 // view regroups its tasks (viewTasks) and names the cards. `cards` maps a
 // category to [name, blurb]; categories it leaves out are hidden.
@@ -2725,6 +2725,7 @@ var REVIEW_TYPES = [
     requires: ["haszon", "sign"], excludes: [],
     approvedLabel: "Approved – Building Review Due" },
   { id: "hist", label: "Historic", track: "hist",
+    selector: "historic",
     requires: ["hashist"], excludes: [],
     // Its own approval, not one of a pair: no "other review due" suffix.
     approvedLabel: "Has approved tasks",
@@ -2803,7 +2804,7 @@ var REVIEW_TYPES = [
   issuedQueueView("expiring", "About To Expire",
     "Issued 21 to 24 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
-  // 6.40 (staff request).
+  // 6.43 (staff request).
   issuedQueueView("renewal", "Need Renewal Or Final Inspection",
     "Issued more than 24 and up to 28 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
@@ -3934,6 +3935,7 @@ function eligibility(ruleId, p, ctx){
 // instead of adding a branch to rendering or filtering.
 var RECORD_SELECTORS = {
   review: function(records){ return records.filter(recordListed); },
+  historic: function(records){ return records.filter(historicNeedsReview); },
   // No-review issuance (5.95, trial): permits at Permit Issuance whose Plan
   // and Zoning Review tasks are absent from the complete workflow query or
   // all Not Required (mergeIssuanceRows, p.iss_no_review). They also stay in Issuance.
@@ -4296,7 +4298,10 @@ function combineStaffNames(permits){
     function copy(tasks, a, b){
       return tasks.map(function(t){
         var out = Object.assign({}, t);
-        out[a] = staffName(t[a], [t[b]]); out[b] = staffName(t[b], [t[a]]);
+        // Assignment and the last action can belong to different people.
+        // Only matching actor fields across sources provide same-action
+        // evidence (above); one role cannot disambiguate the other.
+        out[a] = staffName(t[a]); out[b] = staffName(t[b]);
         return out;
       });
     }
@@ -4380,7 +4385,7 @@ function reviewTasks(p, track){
   return out;
 }
 
-// A view's own grouping of its track's tasks (REVIEW_TYPES `regroup`, 6.40):
+// A view's own grouping of its track's tasks (REVIEW_TYPES `regroup`, 6.43):
 // the Issued permits queues file the same task under cards that suit the
 // queue (where its inspections stand) instead of the track's age cards. The
 // cached tasks are never changed; the view counts and filters copies.
@@ -5046,6 +5051,16 @@ function histTrack(p){
   if (which === "land") return landTrack(p);
   if (which === "hld") return hldTrack(p);
   return [null, null];
+}
+
+// Historic is a review-work list. The source deliberately also supplies
+// approved reviews awaiting issuance; retain those facts for Full details
+// and other views, but do not list an approval-only permit as review work.
+// An unfinished companion, blank active task or unknown status stays visible.
+function historicNeedsReview(p){
+  return [landTrack(p), hldTrack(p)].some(function(category){
+    return category[0] !== null && stageOwner(category[0], category[1], "hist") !== "done";
+  });
 }
 
 // The primary task's own fields (what the age and the reviewer filter use).
@@ -6707,7 +6722,7 @@ function issuanceCategory(t, ctx, p){
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 1,097 days (6.40; 730 in 6.38, 90 before) and not yet closed, read live from Accela. The maintainer tested
+// 1,097 days (6.43; 730 in 6.38, 90 before) and not yet closed, read live from Accela. The maintainer tested
 // and accepted this trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
 // DBA authority confirmation is pending. The issued date is
 // the date the Permit Issuance task was completed as "Issued" (US Central;
@@ -6868,7 +6883,7 @@ function issuedAboutToExpire(p, now){
          day >= issuedMonthsBefore(now, q.EXPIRE_TO_MONTHS).getTime();
 }
 
-// The queues' own cards (6.40, staff request: status cards like the review
+// The queues' own cards (6.43, staff request: status cards like the review
 // views'). Every queue but Failed Inspection Needs Follow-up groups by where
 // the permit's inspections stand; that one by how long ago it failed (all of
 // its permits have nothing scheduled). Before the inspection summary arrives
@@ -6885,7 +6900,7 @@ function issuedFailedCategory(t, p, now){
   return [calendarDaysBetween(insp.lastDate, now) > CONFIG.ISSUED.QUEUES.FAILED_LONG_AGO_DAYS ? CAT_ON_APPL : CAT_NEEDS_REV, null];
 }
 
-// Issued more than `from` and up to `to` calendar months ago (6.40). The
+// Issued more than `from` and up to `to` calendar months ago (6.43). The
 // day exactly `from` months back belongs to the queue before.
 function issuedIssuedBetweenMonths(p, now, from, to){
   var t = issuedQueueItem(p);
@@ -7072,14 +7087,14 @@ function inspectionTone(row){
   return type === "APPROVED" ? "st-ok" : type === "DENIED" ? "st-warn" : "";
 }
 
-// Newest first by inspection date, then by Accela's inspection number, so
+// Newest first by the full inspection timestamp, then by Accela's inspection number, so
 // the order does not depend on the order the rows arrived in. Rows for
 // another permit are never shown (parseScopedAnswer refuses them too).
 function inspectionRows(p, rows){
   return rows.filter(function(r){ return clean(r.RecordID) === p.record_id; }).map(function(r){
-    return { row: r, date: parseDate(r.InspectionDate), num: Number(r.InspectionId) || 0 };
+    return { row: r, time: workflowTime(r.InspectionDate), num: Number(r.InspectionId) || 0 };
   }).sort(function(a, b){
-    var at = a.date ? a.date.getTime() : -Infinity, bt = b.date ? b.date.getTime() : -Infinity;
+    var at = a.time !== null ? a.time : -Infinity, bt = b.time !== null ? b.time : -Infinity;
     return bt - at || b.num - a.num;
   }).map(function(x){ return x.row; });
 }
@@ -7137,6 +7152,7 @@ function parseIssuedInspectionsXmlContent(text, where){
     }
     rows.push(row);
   }
+  rows.via = doc.documentElement.getAttribute("DashboardSource") || "";
   return rows;
 }
 
@@ -9669,7 +9685,7 @@ function buildSummaryCards(){
   for (var i = 0; i < CATEGORY_ORDER.length; i++) {
     var c = CATEGORY_ORDER[i];
     // "Other" shows only while something is in it (recountCards); it is
-    // always built since a view's own grouping (6.40 regroup) can fill it.
+    // always built since a view's own grouping (6.43 regroup) can fill it.
     parts.push(
       '<label class="card' + (c === CAT_OTHER && !(counts[c] || 0) ? ' card-empty' : '') + '" data-cat="' + esc(c) + '" title="' +
         esc((CATEGORY_BLURB[c] || "") + " \u2014 click to filter to this") + '">' +
@@ -13966,7 +13982,11 @@ function updateDataHealth(data){
   // so Land Use Review does not carry the building reports' notes.
   if (!data) return;
   var section = sectionOf(reviewType());
-  var permits = Array.from(data.permits.values()).filter(function(p){ return permitInSection(p, section); });
+  // Health explains excluded source records too. A work-list selector must
+  // not hide an inactive-only record from its section's quality notes.
+  var permits = Array.from(data.permits.values()).filter(function(p){
+    return recordHome(p) === section || permitInSection(p, section);
+  });
   var skipped = 0;
   reportsInSection(section).forEach(function(id){ skipped += ((data.reports || {})[id] || {}).skipped || 0; });
   if (!data.reports) skipped = data.skipped;

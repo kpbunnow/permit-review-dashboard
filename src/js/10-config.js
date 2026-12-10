@@ -128,7 +128,7 @@ var CONFIG = {
     // 6.38 (staff request): two years, so the inspection and expiry queues
     // below can see older permits. Cards: last 30 days, 31-90 days, 91 days
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
-    // 6.40 (staff request): three years, for the renewal and close-out
+    // 6.43 (staff request): three years, for the renewal and close-out
     // queues; 1,097 days so the day exactly 36 months back is always listed.
     WINDOW_DAYS: 1097,
     RECENT_DAYS: 30,
@@ -142,10 +142,10 @@ var CONFIG = {
       NEXT_INSPECTION_AFTER_DAYS: 45, // Needs Next Inspection: last completed longer ago
       FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-up
       FAILED_RESULT: "Failed",        // Accela's result text for a failed inspection
-      FAILED_LONG_AGO_DAYS: 90,       // its cards (6.40): failed 31-90 days ago, or longer
+      FAILED_LONG_AGO_DAYS: 90,       // its cards (6.43): failed 31-90 days ago, or longer
       EXPIRE_FROM_MONTHS: 21,         // About To Expire: issued 21 to 24 months ago
       EXPIRE_TO_MONTHS: 24,
-      // 6.40 (staff request): past 24 months up to 28 months, then past 28
+      // 6.43 (staff request): past 24 months up to 28 months, then past 28
       // up to 36 (the lower end belongs to the queue before).
       RENEWAL_FROM_MONTHS: 24,        // Need Renewal Or Final Inspection
       RENEWAL_TO_MONTHS: 28,

@@ -1240,7 +1240,7 @@ ISSUED_WINDOW_START_SQL = "DATEADD(day, -1096, CAST(GETDATE() AS date))"
 
 def issued_candidates_since(years):
     """ISSUED_CANDIDATE_FROM_SQL with the window widened to `years` years
-    (6.37 sizing probes; the issued list itself reads 1,097 days since 6.40)."""
+    (6.37 sizing probes; the issued list itself reads 1,097 days since 6.43)."""
     assert ISSUED_CANDIDATE_FROM_SQL.count(ISSUED_WINDOW_START_SQL) == 1
     return ISSUED_CANDIDATE_FROM_SQL.replace(
         ISSUED_WINDOW_START_SQL, "DATEADD(year, -%d, CAST(GETDATE() AS date))" % int(years))

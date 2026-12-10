@@ -1,17 +1,21 @@
 # Development roadmap
 
-Current runtime: **v6.40** (6.28 DEV2 tooling, 6.29 PERF1 A/E, 6.30 cleanup; 6.31 corrects held-refresh provenance and selected-person history; 6.32 display, Staff and Metrics fixes; 6.33 Issued permits contacts and inspections (trial, city acceptance pending) and the Staff filter fix; 6.34 one name per person across Staff, filters, My work and Metrics, docs/STAFF_NAMES.md; 6.35 Accela links from the desktop window open in the default browser; 6.36 Issued permits Staff from Assigned to Staff and Full details led by Inspections; 6.37 counts-only sizing probes for a 1/2/5-year issued list; 6.38 a two-year issued list with Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up and About To Expire queues, 120-second limits; 6.39 the issued search starts from the date, the inspection summary is its own companion query, and database checks report their time; 6.40 a three-year issued list with Need Renewal Or Final Inspection and Expired Close Permit queues). City results from 2026-12-09 (DEV1 run, S2
-acceptance, the full-load render failure fixed in 6.19) are in
-[RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620). The latest [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md)
-covers #154–#157 and their corrections. The preceding review covers #142–#153:
-[findings and evidence](CODE_REVIEW_2026-12-10_RECENT_PRS.md). The
-[earlier review](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md) covers #130–#141 and #66/#67.
-The [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md) records the maintainer's
-December 9 source acceptance on v6.13 and the explicit second-account/DBA limits.
-The [earlier workstation pass](ACCEPTANCE_V6_03_2026-12-08.md) and
-[foundation review](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) remain historical
-evidence for their scopes. [Next session](NEXT_SESSION.md) starts the new
-no-Git developer workflow; it does not repeat already completed S1 intake.
+Current runtime: **v6.43**. The recent developments include issued-permit
+contacts, completed inspection details, record staff assignment, a three-year
+(1,097-day) issued window, six inspection/age queues with their own status
+cards (6.43) and a separate inspection-summary source (#160–#167, #171). The [current review](CODE_REVIEW_2026-12-10_HISTORIC.md)
+records the Historic membership, staff-role and inspection corrections in
+6.40–6.42. Earlier evidence remains in the [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md),
+[preceding review](CODE_REVIEW_2026-12-10_RECENT_PRS.md) and
+[December 9 review](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md).
+
+The [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md) preserves the December 9
+v6.13 own-account source acceptance and second-account/DBA limits. The
+[release record](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620)
+preserves S2 acceptance and the developer-loop findings. The
+[authorized issued-data plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md) supplies
+mapping decisions for the later scope. Use [Next session](NEXT_SESSION.md)
+for targeted checks through the no-Git kit; completed intake is not repeated.
 
 This document owns each stable item's current status. Linked plans supply
 objectives and instructions; dated reviews supply evidence. The register keeps
@@ -70,18 +74,23 @@ New views reuse source loading, identity, selectors, details and personal tracki
 2. **Accepted behavior stays the baseline.** Source queries, rules, history
    definitions or Site Plan scope changes require targeted staff/DBA re-checks
    recorded in RELEASE_ACCEPTANCE. New data families get separate acceptance.
-3. **Scope boundaries.** S1 covers issued-permit summary discovery and its
-   first integration. Production inspection requirements/scheduling/results,
-   inspection history, expiration rules and empty placeholder tabs remain
-   deferred until separately requested and mapped. N1 remains its own trial.
+3. **Scope boundaries.** S1 owns the issued-permit population. The maintainer
+   subsequently authorized issued contacts, completed inspections and four
+   inspection/age queues (#161/#164/#166/#167); I1 owns their remaining source
+   and GUI acceptance. Do not revert these under older deferral wording.
+   Inspection requirements, new history/scheduling features, legal expiration
+   or extensions still need their own request and verified mappings. N1
+   remains its own trial; do not add empty placeholder tabs.
 4. **Existing decisions stay.** Personal tracking stays on each computer;
    shared messaging is on hold. Keep the approved 30-day Site Plan
    record-open-date window, existing warnings and no formal new deadlines.
    That window does not define S1's scope. All My work & team workstation
-   acceptance is deferred at the maintainer's request. Approved tasks may use
-   their approval actor only when no assignee is reported, visibly labelled
-   “from approval”; explicit assignees win, reopened/unapproved tasks do not
-   inherit actors, and lifecycle/readiness flags remain independent.
+   acceptance is deferred at the maintainer's request. Explicit assignees win;
+   only the existing narrow approved-task rule may supply missing ownership
+   from an approval actor. Other actors may be displayed without becoming
+   owners. The maintainer removed the visible “from approval” label in 6.32.
+   Ambiguous assignee and actor names cannot disambiguate each other (6.41).
+   Lifecycle/readiness flags remain independent.
 5. **Architecture stays.** Standard-library runtime, PowerShell 5.1,
    Python 3.14 minimum, single built HTML, loopback/Host checks, read-only
    business data, fixed release-controlled SQL and Windows integrated sign-in.
@@ -98,7 +107,9 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 | ID | Item | Priority / status | Remaining objective and evidence | Dependencies / owner |
 |---|---|---|---|---|
+| HIST1 | Unfinished Historic work list | Corrected 6.40; targeted city recheck pending | Exclude approval-only Historic permits while retaining mixed unfinished reviews and completed details. Shared selector covers list, filters, counts and Metrics; source SQL remains unchanged. [Review](CODE_REVIEW_2026-12-10_HISTORIC.md) | Maintainer: approved-only and mixed-review examples |
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
+| I1 | Authorized issued contacts, inspections and queue validation | Implemented 6.33–6.39; corrected 6.41–6.42; targeted city acceptance pending | Validate contacts, Assigned to Staff, completed inspections and all four queue boundaries through DEV1. The 6.39 city run measured 28,755 issued/summary rows and 54,839 contact rows in 62.2/20.8/58 s; this establishes execution/timing, not complete field or GUI acceptance. [Instructions](#i1--issued-data-and-queue-validation) | S1 population; source owner/staff; #161/#164/#166/#167 |
 | S2 | Site Plan Review read live (ERDBPROD) | **Accepted 2026-12-09 (v6.18)** | Live vs daily copy on the city PC: 479 = 479 rows, 0 column mismatches, 0 task-order changes; only spacing blanks, contact capitals and added contacts differ, all by design. Maintainer confirmed the view shows the information correctly. Falls back to the daily copy, then the report. [Evidence](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620) | — |
 | DEV1 | No-Git SQL development loop | **Accepted 2026-12-10** (offline, prepare and live check 2026-12-09; maintainer accepted the preview checks 2026-12-10) | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
 | PERF1 | Scalable Assignments and list rendering | **Implemented 6.26/6.29; corrected 6.31; city counts/refresh check pending; personal/team staff acceptance deferred** | Maintainer removed the Other reviews view rather than keep the full 244,165-task list (62.7 MB, 78 s server). 6.26 reads only Plan, Zoning, Landmark and Local Historic Review tasks; synthetic first load at today's size 1.6 s (was 11.7 s). 6.29 implements A (bounded refresh hold) and E (selected-person tracking); 6.31 keeps displayed provenance coherent and scopes history/acknowledgments by person. C is satisfied by the narrower query. [Proposal and decision](PERF1_PROPOSAL.md) | City count and timing of the narrowed Assignments query and a 6.29 Refresh |
@@ -112,27 +123,31 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | N1 | No-review issuance | P1 / trial; population retest and SA17 pending | v6.05 uses authoritative Permitting/Building or Permitting/Zoning metadata and explicitly active, unfinished Permit Issuance; no-review basis remains absent Plan/Zoning tasks or all Not Required. Schema 3 adds required type/stage fields; old exports without them are refused. Preserve reason/fee/hold/open-task evidence. [Retest](NEXT_SESSION.md#focused-correction-retest) | Staff/DBA; #125; no valid BLD no-review example accepted in this pass |
 | X1 | SQL transport encryption | Written risk acceptance, 2026-12-09; revisit trigger remains | Maintainer accepted current internal-network connection and linked hop for the current low-sensitivity scope. No encryption/certificate guarantee is claimed. Revisit new sensitive data/audiences; trusted certificates remain preferred. [Decision](SQL_INTAKE_S1_ISSUED_SUMMARY.md#x1-question-6-decided-option-d) | Maintainer decision; DBA/IT for future transport changes |
 | X2 | Two disabled email templates | P2 / waiting on wording | Approve wording, enable templates and verify Outlook drafts on a city PC. | Maintainer |
-| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. 6.31 corrects held-refresh provenance and personal history ([review](CODE_REVIEW_2026-12-10_5AM.md), [#158](https://github.com/kpbunnow/permit-review-dashboard/pull/158)); narrowed Assignments city timing/population still unverified; Accela navigation #124 unresolved and skipped; ready/hold/prerequisite examples remain blocked. [Evidence](CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
+| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. 6.31 corrects held-refresh provenance and personal history ([review](CODE_REVIEW_2026-12-10_5AM.md), [#158](https://github.com/kpbunnow/permit-review-dashboard/pull/158)); narrowed Assignments city timing/population still unverified; 6.35 desktop Accela handoff needs Windows/Edge retest (#124); ready/hold/prerequisite examples remain blocked. [Evidence](CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
 | A1 | Code audit (dead code, repeated code) | **Done in 6.30** | Removed test-only/unused helpers (`mergeHistoricResult`, `workSave`, per-source `set_*_source`, `fetch_database_view`, two aliases); shared `attributeRow`, `trapTab`, `scopedUrl` and `ADDRESS_LINE_SQL` (all query text hash-identical). Kept on purpose: documented foundation extension points used only by tests, fetch-budget constants, the Site Plan copy query's own address block. Repeat after each large feature. | None |
 | UX1 | Compact display clarity | P2 / suggested, preserve approved layout | Keep the one-line default; consider a small provenance/urgency cue, clear age units and keyboard-accessible full text. New record/subject views must use their own meaningful metrics and applicability rules. | Staff feedback; 24-inch, zoom and keyboard checks; no formal Site Plan deadline change |
-| E1 | Inspection audience | Later / deferred | Discover audience needs and authorization after a separate request. | Maintainer |
+| E1 | Additional inspection audience | Later / deferred | Discover a new audience and its authorization after a separate request; current staff inspection details/queues are I1. | Maintainer |
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
 ## Next actions
 
-1. **Install the latest staff package.** DEV1 was accepted on 2026-12-10, so
-   the update package is no longer held; spot-check the latest changes listed
-   in [Next session](NEXT_SESSION.md) after installing.
-2. **Complete the remaining S1 trial gates.** Second-account access and DBA
-   date confirmation when available. S2 is accepted.
-3. **Re-measure PERF1 on the city PC.** Count the narrowed Assignments rows
-   and time it; options A and E shipped in 6.29, so also time a Refresh ([decision](PERF1_PROPOSAL.md#decision-december-10-2026)).
-4. **Reuse and harden DEV2 through source intake** (`remote_batch`, corrected
-   projection preflight, numbered SQL errors). Its structural checks do not
-   compile T-SQL or establish real column access. Keep optional synthetic SQL
-   Server compilation as future tooling, not a new production view. Inspection,
-   inspection-history and expiration views remain separate future requests;
-   do not add placeholder tabs or invent field meanings now.
+1. **Recheck Historic with the no-Git preview.** All-Historic-approved permits
+   should leave the work list; a mixed approved/unfinished permit stays.
+   Check counts, reviewer filters, Metrics and refresh. Follow the
+   [three targeted checks](NEXT_SESSION.md#historic-correction-spot-checks-640).
+2. **Complete I1's issued-data delta checks.** Compare local Accela examples
+   for contacts, Assigned to Staff and completed inspection details; verify
+   all four queue boundaries and companion loading/failure behavior. Record
+   page render and filter timing at the measured two-year population. Use
+   [the acceptance instructions](#i1--issued-data-and-queue-validation).
+3. **Finish the remaining S1 trial gates.** Obtain second intended-account
+   access and DBA date-authority evidence when available. Preserve the earlier
+   own-account acceptance; S2 and DEV1 remain accepted.
+4. **Close the measured performance and diagnostic gaps.** Count/time narrowed
+   Assignments and a Refresh (PERF1); confirm DEV2's corrected diagnostics on
+   the city workstation. Prioritize query-plan or rendering changes using
+   those measurements. Build a staff package after targeted preview checks
+   and required exact-head CI pass; no package/install is needed per query edit.
 
 Use additional development capacity for the [compute work plan](DEVELOPMENT_COMPUTE_PLAN.md):
 repeatable synthetic scale/recovery checks and GUI compatibility (DEV2 is done). Keep
@@ -225,8 +240,9 @@ implemented. The latest completed Permit Issuance task status of Issued supplies
 the date; the proposed FIRST_ISSUED_DATE field proved obsolete on real data.
 
 **Dependencies:** existing reviewed foundation and the recorded scope: live
-Accela, Permitting/Building or Zoning, last 90 days including today, not closed,
-excluding void. Preserve the written X1 decision; it does not prove encryption.
+Accela, Permitting/Building or Zoning, last 730 days including today, not closed,
+excluding void. The window was expanded by maintainer request in 6.38;
+6.39 preserves the population while optimizing its query. Preserve the written X1 decision; it does not prove encryption.
 
 **Instructions:** use DEV1 for delta tests, not a repeat of completed intake.
 Retest v6.17's exclusive tomorrow bound and record-count/details/metrics/loading
@@ -239,7 +255,46 @@ a future date filter must be typed, bounded and separately validated.
 **Done when:** current delta checks, second-account/date-authority evidence and
 explicit maintainer promotion are recorded. The earlier own-account source
 acceptance remains valid for its documented scope; it does not finish these
-remaining trial gates or authorize inspection/expiration rules.
+remaining trial gates. Later issued-data scope was separately authorized;
+I1 records its outstanding validation, without claiming legal expiration rules.
+
+## I1 — issued-data and queue validation
+
+**Objective:** make the authorized issued contacts, Assigned to Staff,
+completed inspection details and four queues dependable at the two-year scale.
+Keep one authoritative current status in the register above.
+
+**Dependencies:** S1's fixed issued population, Q1–Q6 contracts and DEV1.
+Reuse the [approved mapping plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md).
+Do not add an SSRS report, a separate connection or a staff SQL editor.
+
+**Instructions:** use a pinned no-Git preview and fixed-source live checks on
+an authorized workstation. Compare safe local examples with Accela for contact
+roles, the record's Assigned to Staff, inspection ID/type, completion date,
+inspector, result and full comments. Check multiple same-day results (timestamp
+order, not ID order), absent fields and no completed inspections. Completion
+uses recorded result type: retain Failed/No Access even when Accela's disposition
+says Insp Cancelled; exclude unresulted cancelled and Rescheduled entries. Confirm the four rules: no completed
+inspection after >90 days issued; latest completion >45 days ago (scheduled
+work stays visible); Failed >30 days ago with no pending inspection; and
+21–24 calendar months since issued, inclusive. The last rule is age triage,
+not proof of legal expiration. Test exact boundaries and pending/stale/failed
+inspection-summary loads; an unavailable summary must not become zero history.
+
+Record first load, Refresh, render and filter p95 with counts and revision,
+including contacts and inspection-summary companions. The 6.42 synthetic scale
+run loaded 28,755 issued permits without errors, but queue switches took
+1.8–2.6 seconds on the cloud test machine. Profile bounded row rendering or
+pagination if city measurements confirm this cost; preserve full-population
+counts, search, saved filters, print and keyboard access. Tune a demonstrated
+bottleneck, then repeat the affected cases; do not add indexes or change city
+query permissions automatically. Keep returned evidence to counts/timing/rule
+outcomes, without real rows, names, credentials or deep links.
+
+**Done when:** dated staff/source-owner evidence confirms those mappings,
+queue boundaries, empty/failure semantics and workable page timing; defects
+are corrected with synthetic regressions; and the maintainer explicitly
+accepts this scope. S1's second-account/date gates remain separate.
 
 ## Parallel and later work
 
@@ -257,13 +312,16 @@ new features. Track the [v6.03 workstation findings](ACCEPTANCE_V6_03_2026-12-08
 separately from S1. The guided pass is complete, with the LM filter passed;
 latest population/ownership/support changes still require city retests.
 Assignments has a query-shape correction, not a verified timeout resolution.
-Accela navigation remains unresolved; all personal work/team acceptance is
-explicitly deferred. X2 resumes after wording approval. X1
+Accela desktop navigation has a default-browser handoff in 6.35; its real
+Windows/Edge sign-in and distinct-record retest remains pending. All personal
+work/team acceptance is explicitly deferred. X2 resumes after wording approval. X1
 has a written risk decision; revisit it on a scope/sensitivity change, without
 claiming the connection is encrypted.
 
-**Later, after a separate request and source intake:** inspection requirements,
-scheduling/attempt/results/history, expiration/extensions and E1/E2 audiences.
+**Later, after a separate request and source intake:** additional inspection
+requirements, scheduling/attempt/history features, authoritative expiration/
+extension rules and new E1/E2 audiences. Existing authorized completed-result
+details and the four age/inspection queues are covered by I1, not deferred.
 Each needs its own authoritative fields, relationships, access, freshness and
 rules. Empty results do not prove no inspection is required. Elapsed time since
 issuance does not prove expiration. Wider Site Plan scope and shared messaging

@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.40"
+VERSION = "6.43"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -229,7 +229,7 @@ ISSUED_SQL = report_scripts.ISSUED_SQL
 # pass the old 20,000; 60,000 leaves room (the page was timed at that size).
 # 6.39 on a city PC (sql_dev check --live, December 10, 2026): 28,755 permits
 # in 62 s; their inspection summary 21 s; their 54,839 contacts 58 s.
-# 6.40 (three years): about half again as many, so 90,000 rows of room.
+# 6.43 (three years): about half again as many, so 90,000 rows of room.
 # Measured (sql_dev check --live, December 10, 2026): 36,821 permits in 82 s;
 # their inspection summary 27 s; their 70,137 contacts 80 s.
 ISSUED_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
