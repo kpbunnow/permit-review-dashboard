@@ -232,7 +232,7 @@ function historyMetrics(rows, track, today){
         if (e.kind === "info" && !infoAt) infoAt = e.date;
         if (inWindow(e.date)) {
           m.decisions++; m[e.kind]++;
-          var who = e.by || "Not recorded";
+          var who = staffName(e.by) || "Not recorded";   // one name per person (6.34)
           if (!m.byPerson[who]) m.byPerson[who] = {decisions: 0, approve: 0, info: 0, deny: 0};
           m.byPerson[who].decisions++; m.byPerson[who][e.kind]++;
         }

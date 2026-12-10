@@ -1877,6 +1877,27 @@ async function scenario(name, run) {
       assert.deepEqual(ids, ["TEST-2026-0002", "TEST-2026-0003"]);
     });
 
+    await scenario("6.34: one person written two ways (nickname, formal name) is one Staff name and one filter pill", async p => {
+      // A nickname on one task and the formal name on two others: one person
+      // (the report's first-name-only spellings are in staff-names.test.js).
+      const t = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+        taskRow("TEST-2026-0002", 1, "Plan Review", "Katherine Example") +
+        taskRow("TEST-2026-0004", 3, "Zoning Review", "Katherine Example") +
+        taskRow("TEST-2026-0003", 2, "Plan Review", "Katie Example") + '</Details_Collection></Tasks></Report>';
+      await p.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:t}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      for (const id of ["TEST-2026-0002", "TEST-2026-0003"]) {
+        assert.match(await p.locator('.rec[data-record-id="' + id + '"] .trk-who').first().innerText(), /Katherine Example\s*$/);
+      }
+      await openFilters(p);
+      const pills = await p.locator('.f-rev').evaluateAll(els => els.map(e => e.value));
+      assert.equal(pills.filter(v => /Example/.test(v) && /Kat/.test(v)).length, 1, pills.join("|"));
+      await p.locator('.f-rev[value="Katherine Example"]').locator('..').click();
+      const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
+      assert.deepEqual(ids, ["TEST-2026-0002", "TEST-2026-0003"]);
+    });
+
     await scenario("filter bar: collapsed extras, removable chips, counts and resets", async p => {
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
       await p.goto(origin); await count(p, 4);

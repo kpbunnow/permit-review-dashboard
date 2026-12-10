@@ -2223,17 +2223,16 @@ var CONFIG = {
   // and "Other". Give either its own entry above if it needs one.
   AGE_DEFAULT: { warn: 15, alert: 30 },
 
-  // Display names for reviewers. The report carries the name as it is
-  // recorded in Accela; these are what staff actually call each other.
-  // Applied at ingest, so the filter list, the metrics tables, search and
-  // the record cards all agree - there is never a raw name in one place
-  // and an alias in another.
-  REVIEWER_ALIASES: {
-    "Christina M": "Chrissy",
-    "Donna J":     "Donna",
-    "Kyle P":      "Kyle",
-    "William M":   "William"
-  },
+  // A person's display name, when the automatic choice (the full spelling
+  // Accela uses most often; 33-staff-names.js) is not what staff want. Key:
+  // ANY spelling of the person ("Katie Mooney", "Katherine Mooney",
+  // "Katie"); value: the name to show everywhere for them, e.g.
+  //   "Katherine Mooney": "Katie Mooney"
+  // Until 6.34 this was REVIEWER_ALIASES, which renamed the active workflow
+  // report's partial names ("Christina M" to "Chrissy") at ingest only, so
+  // the same person also appeared under the live list's full name. Those
+  // partial names now resolve to the full name; the table starts empty.
+  STAFF_DISPLAY_NAMES: {},
 
   // Who is holding the ball at each stage. This drives the metrics panel:
   // work marked "ours" is what the office can act on today, and is what
@@ -3273,10 +3272,10 @@ function statusDisplay(raw){
 
 // Map a reviewer's recorded name to the name staff use. Unknown names pass
 // through unchanged, so a new reviewer needs no code change.
+// A person as the source wrote them. One display name per person is decided
+// once the data is combined (combineStaffNames, 33-staff-names.js).
 function reviewerName(raw){
-  var n = clean(raw);
-  var alias = CONFIG.REVIEWER_ALIASES[n];
-  return alias || n;
+  return clean(raw);
 }
 
 // The first source to supply a field keeps it (field authority is the fixed
@@ -3916,6 +3915,261 @@ function detailSectionsHtml(p){
       '<h3 class="dr-sec">' + esc(s.title) + '</h3>' + (s.source ? scopedSectionHtml(s, p) : s.html(p)) + '</section>';
   }).join("");
 }
+// ============================================================================
+// STAFF NAMES — one name per person, everywhere (6.34)
+// ============================================================================
+//
+// Accela does not give one person one name. The dashboard reads people from
+// several places, and each writes them differently (staff report on 6.33,
+// December 2026: "Katie", "Katie Mooney" and "Katherine Mooney" were three
+// pills; the Staff column said "Jordan" while the filter said "Jordan Poole"):
+//   - the active workflow report's _ACTION_BY_NAME_FML gives the first name
+//     and middle initial only ("Jordan", "Christina M", "Kyle P");
+//   - the live task list's assignee (ASGN_*) and last actor (GA_*) are typed
+//     onto each task, so the same person appears with and without a middle
+//     initial, or by nickname ("Katie" / "Katherine", "Steve" / "Steven",
+//     "Mike" / "Michael");
+//   - Historic, Site Plan and issuance each carry their own copies.
+// No source gives a staff ID the page could key on (that needs discovery on
+// the city database; see docs/STAFF_NAMES.md). Until then this file decides,
+// from the names in the loaded data, which spellings are one person, and
+// gives that person ONE display name. combineStaffNames rewrites every name
+// field on the combined records before anything reads them, so the Staff
+// column, Full details, the reviewer filter, queues, My work, Metrics and
+// search all see the same name, and a name on screen is a name that filters.
+//
+// The rules, deliberately conservative (a wrong merge is worse than a pill
+// too many):
+//   1. A full name is first [middle...] last. Two full names are one person
+//      when the last names match, the first names are compatible (equal; one
+//      is the start of the other, at least 3 letters: Steve / Steven; or a
+//      common nickname: Katie / Katherine, Mike / Michael) and any middle
+//      initials agree. A spelling joins a person only if it is compatible
+//      with EVERY spelling already there, so "Chris Smith" can never chain
+//      "Christina Smith" to "Christopher Smith".
+//   2. A partial name (first name, or first name and initial, as the active
+//      workflow report gives it) is the person whose full names fit it, if
+//      exactly one does.
+//   3. When several fit ("Katie": Katie J Bannon and Katie Mooney), the same
+//      task's other names decide: the active workflow report's last actor and
+//      the live list's last actor on the SAME task are the same action. That
+//      evidence also settles the partial everywhere else when at least three
+//      quarters of it points to one person; otherwise the partial stays as
+//      written, since two people really may share it.
+//   4. A person's display name is the full spelling seen most often (ties:
+//      the longer, then alphabetical). CONFIG.STAFF_DISPLAY_NAMES can name
+//      one instead, by any of the person's spellings.
+
+var STAFF_NICKNAMES = {
+  katie: ["katherine", "kathryn", "catherine", "kathleen", "katharine"],
+  kate: ["katherine", "kathryn", "catherine", "kathleen", "katharine"],
+  kathy: ["katherine", "kathryn", "catherine", "kathleen", "katharine"],
+  cathy: ["catherine", "katherine", "kathryn", "kathleen"],
+  mike: ["michael"], mikey: ["michael"],
+  steve: ["steven", "stephen"],
+  chris: ["christina", "christine", "christopher", "kristina", "kristin"],
+  chrissy: ["christina", "christine"], christy: ["christina", "christine"],
+  bill: ["william"], billy: ["william"], will: ["william"], liam: ["william"],
+  bob: ["robert"], bobby: ["robert"], rob: ["robert"], robbie: ["robert"],
+  jim: ["james"], jimmy: ["james"], jamie: ["james"],
+  jen: ["jennifer"], jenny: ["jennifer"], jenn: ["jennifer"],
+  tom: ["thomas"], tommy: ["thomas"],
+  dan: ["daniel"], danny: ["daniel"], dave: ["david"],
+  matt: ["matthew"], sam: ["samuel", "samantha"],
+  alex: ["alexander", "alexandra", "alexis"],
+  liz: ["elizabeth"], beth: ["elizabeth"], betsy: ["elizabeth"],
+  tony: ["anthony"], andy: ["andrew"], drew: ["andrew"],
+  joe: ["joseph"], joey: ["joseph"], nick: ["nicholas"],
+  pat: ["patrick", "patricia"], patty: ["patricia"],
+  rick: ["richard"], rich: ["richard"], dick: ["richard"],
+  ken: ["kenneth"], kenny: ["kenneth"], tim: ["timothy"], greg: ["gregory"],
+  jeff: ["jeffrey", "jeffery"], josh: ["joshua"], ben: ["benjamin"],
+  nate: ["nathan", "nathaniel"], abby: ["abigail"],
+  becky: ["rebecca"], becca: ["rebecca"],
+  deb: ["deborah", "debra"], debbie: ["deborah", "debra"],
+  sue: ["susan", "suzanne"], peggy: ["margaret"], maggie: ["margaret"], meg: ["margaret"],
+  jon: ["jonathan"], don: ["donald"], ron: ["ronald"],
+  ed: ["edward"], eddie: ["edward"], ted: ["edward", "theodore"],
+  fred: ["frederick"], gabby: ["gabriela", "gabrielle"],
+  terry: ["terrence", "terence", "teresa", "theresa"], larry: ["lawrence"],
+  jerry: ["gerald", "jerome"], cindy: ["cynthia"], mandy: ["amanda"], lynn: ["linda"]
+};
+var STAFF_SUFFIXES = ["jr", "sr", "ii", "iii", "iv"];
+
+// The resolved index (staffIndex); empty until data is combined, and then
+// staffName returns its input cleaned.
+var STAFF = null;
+
+// One spelling, parsed: lower-case key, first name, middle initial, last
+// name (empty for a partial name), and the spelling as written.
+function staffParse(raw){
+  var text = clean(raw).replace(/\s+/g, " ");
+  var tokens = text.replace(/[.,]/g, " ").split(/\s+/).filter(function(t){ return !!t; });
+  while (tokens.length > 1 && STAFF_SUFFIXES.indexOf(tokens[tokens.length - 1].toLowerCase()) >= 0) tokens.pop();
+  if (!tokens.length) return null;
+  var low = tokens.map(function(t){ return t.toLowerCase(); });
+  var partial = low.length === 1 || (low.length === 2 && low[1].length === 1);
+  return { key: low.join(" "), text: text, first: low[0],
+    mi: low.length > 1 && (partial || low.length > 2) ? low[1].charAt(0) : "",
+    last: partial ? "" : low[low.length - 1] };
+}
+
+function staffFirstCompatible(a, b){
+  if (a === b) return true;
+  var shorter = a.length < b.length ? a : b, longer = shorter === a ? b : a;
+  if (shorter.length >= 3 && longer.indexOf(shorter) === 0) return true;
+  var fa = [a].concat(STAFF_NICKNAMES[a] || []), fb = [b].concat(STAFF_NICKNAMES[b] || []);
+  return fa.some(function(x){ return fb.indexOf(x) >= 0; });
+}
+function staffInitialCompatible(a, b){ return !a.mi || !b.mi || a.mi === b.mi; }
+// Two full names: the same person by rule 1.
+function staffSamePerson(a, b){
+  return a.last === b.last && staffFirstCompatible(a.first, b.first) && staffInitialCompatible(a, b);
+}
+// A partial name fits a full one (rule 2).
+function staffFits(partial, full){
+  return staffFirstCompatible(partial.first, full.first) && staffInitialCompatible(partial, full);
+}
+
+// Builds the index from every spelling seen (seen: key -> {parsed, count,
+// texts}) and the same-task evidence (pairs: partial key -> {full key: n}).
+function staffIndex(seen, pairs){
+  var keys = Object.keys(seen).sort(function(a, b){ return seen[b].count - seen[a].count || (a < b ? -1 : 1); });
+  var people = [], personOf = Object.create(null);
+  keys.forEach(function(k){
+    var s = seen[k].parsed;
+    if (!s.last) return;
+    var fits = people.filter(function(g){ return g.members.every(function(m){ return staffSamePerson(seen[m].parsed, s); }); });
+    var g = fits[0];
+    if (!g) { g = {id: people.length, members: []}; people.push(g); }
+    g.members.push(k); personOf[k] = g.id;
+  });
+  // Partial names: one fitting person, or the same-task evidence (rule 3).
+  var partialOf = Object.create(null), candidatesOf = Object.create(null);
+  keys.forEach(function(k){
+    var s = seen[k].parsed;
+    if (s.last) return;
+    var cands = people.filter(function(g){ return g.members.some(function(m){ return staffFits(s, seen[m].parsed); }); })
+      .map(function(g){ return g.id; });
+    candidatesOf[k] = cands;
+    if (cands.length === 1) { partialOf[k] = cands[0]; return; }
+    var votes = {}, total = 0;
+    Object.keys(pairs[k] || {}).forEach(function(full){
+      var id = personOf[full];
+      if (id === undefined || cands.indexOf(id) < 0) return;
+      votes[id] = (votes[id] || 0) + pairs[k][full]; total += pairs[k][full];
+    });
+    var best = Object.keys(votes).sort(function(a, b){ return votes[b] - votes[a]; })[0];
+    if (best !== undefined && votes[best] * 4 >= total * 3) partialOf[k] = +best;
+  });
+  // Display names (rule 4).
+  var overrides = Object.create(null);
+  Object.keys(CONFIG.STAFF_DISPLAY_NAMES || {}).forEach(function(n){
+    var s = staffParse(n);
+    if (s) overrides[s.key] = clean(CONFIG.STAFF_DISPLAY_NAMES[n]);
+  });
+  people.forEach(function(g){
+    var named = g.members.filter(function(m){ return overrides[m]; })[0];
+    Object.keys(partialOf).forEach(function(k){ if (!named && partialOf[k] === g.id && overrides[k]) named = k; });
+    var best = g.members.slice().sort(function(a, b){
+      return seen[b].count - seen[a].count || b.length - a.length || (a < b ? -1 : 1);
+    })[0];
+    g.display = named ? overrides[named] : staffSpelling(seen[best]);
+  });
+  return {seen: seen, people: people, personOf: personOf, partialOf: partialOf, candidatesOf: candidatesOf};
+}
+
+// The spelling as written most often; mixed case over ALL CAPS.
+function staffSpelling(entry){
+  var texts = Object.keys(entry.texts).sort(function(a, b){
+    var ca = a === a.toUpperCase(), cb = b === b.toUpperCase();
+    if (ca !== cb) return ca ? 1 : -1;
+    return entry.texts[b] - entry.texts[a] || (a < b ? -1 : 1);
+  });
+  return texts[0];
+}
+
+// The one display name for a spelling. hints: other names on the SAME task,
+// used only to settle a partial name that fits several people (rule 3).
+function staffName(raw, hints){
+  var s = staffParse(raw);
+  if (!s) return "";
+  if (!STAFF) return s.text;
+  var id = STAFF.personOf[s.key];
+  if (id === undefined) id = STAFF.partialOf[s.key];
+  if (id === undefined && !s.last) {
+    var cands = STAFF.candidatesOf[s.key] || [];
+    (hints || []).some(function(h){
+      var hs = staffParse(h);
+      var hid = hs ? STAFF.personOf[hs.key] : undefined;
+      if (hid !== undefined && cands.indexOf(hid) >= 0) { id = hid; return true; }
+      return false;
+    });
+  }
+  if (id !== undefined) return STAFF.people[id].display;
+  return STAFF.seen[s.key] ? staffSpelling(STAFF.seen[s.key]) : s.text;
+}
+
+// The live task the active workflow report's review columns describe (the
+// fixed tracks), for rule 3's same-task evidence.
+var STAFF_FIXED_TASKS = [["plan", "plan"], ["zon", "zon"], ["land", "land"], ["hld", "hist"]];
+
+// Rewrites every person on the combined records (combineReports' own copies:
+// snapshots are never touched) to its one display name. Run once per
+// combined data set, before the views, filters and caches read it.
+function combineStaffNames(permits){
+  var seen = Object.create(null), pairs = Object.create(null);
+  function note(raw){
+    var s = staffParse(raw);
+    if (!s) return;
+    var e = seen[s.key] = seen[s.key] || {parsed: s, count: 0, texts: {}};
+    e.count++; e.texts[s.text] = (e.texts[s.text] || 0) + 1;
+  }
+  function pair(partial, full){
+    var a = staffParse(partial), b = staffParse(full);
+    if (!a || !b || a.last || !b.last || !staffFits(a, b)) return;
+    var m = pairs[a.key] = pairs[a.key] || {};
+    m[b.key] = (m[b.key] || 0) + 1;
+  }
+  var list = [];
+  permits.forEach(function(p){ list.push(p); });
+  list.forEach(function(p){
+    STAFF_FIXED_TASKS.forEach(function(t){
+      var actor = p[t[1] + "_reviewer"];
+      note(actor);
+      var live = p.wf_tasks ? liveTasksFor(p, t[0])[0] : null;
+      // The report's actor and the live list's actor are the same action;
+      // the assignee may be someone else, so it is never evidence.
+      if (actor && live) pair(actor, live.actionBy);
+    });
+    (p.wf_tasks || []).forEach(function(t){ note(t.assignedTo); note(t.actionBy); });
+    (p.lu_tasks || []).concat(p.iss_tasks || []).forEach(function(t){
+      note(t.reviewer); note(t.actionBy);
+    });
+    (p.hist_context || []).forEach(function(c){ note(c.reviewer); });
+  });
+  STAFF = staffIndex(seen, pairs);
+  list.forEach(function(p){
+    STAFF_FIXED_TASKS.forEach(function(t){
+      var field = t[1] + "_reviewer";
+      if (!p[field]) return;
+      var hints = p.wf_tasks ? liveTasksFor(p, t[0]).map(function(x){ return x.actionBy; }) : [];
+      p[field] = staffName(p[field], hints);
+    });
+    function copy(tasks, a, b){
+      return tasks.map(function(t){
+        var out = Object.assign({}, t);
+        out[a] = staffName(t[a], [t[b]]); out[b] = staffName(t[b], [t[a]]);
+        return out;
+      });
+    }
+    if (p.wf_tasks) p.wf_tasks = copy(p.wf_tasks, "assignedTo", "actionBy");
+    if (p.lu_tasks) p.lu_tasks = copy(p.lu_tasks, "reviewer", "actionBy");
+    if (p.iss_tasks) p.iss_tasks = copy(p.iss_tasks, "reviewer", "actionBy");
+    if (p.hist_context) p.hist_context = p.hist_context.map(function(c){ return Object.assign({}, c, {reviewer: staffName(c.reviewer)}); });
+  });
+  return STAFF;
+}
 // Shared domain calculations. Views are projections of tasks, not HTML.
 // A new track declares task fields and policies in REVIEW_TRACKS; its report
 // adapter fills those fields. The selectors below are shared by lists and
@@ -4120,32 +4374,12 @@ function taskStaff(t){
   return clean(t.actionBy);
 }
 
-// Accela fills an ASSIGNED name with the first name only for many staff
-// ("Terry") while the last-action name is the full name ("Terry Smith"), so
-// one person showed as two pills (6.33). A first-name-only name joins the one
-// full name in the current data that starts with it; with two or more
-// ("William": William Fruhling, William M Hutt) or none it stays as it is.
-// Built by buildReviewerRoster; empty until then.
-var STAFF_ALIAS = {};
-function staffKey(name){
-  return Object.prototype.hasOwnProperty.call(STAFF_ALIAS, name) ? STAFF_ALIAS[name] : name;
-}
-function staffAliases(names){
-  var alias = {};
-  names.forEach(function(n){
-    if (!n || /\s/.test(n)) return;
-    var full = names.filter(function(m){ return m.indexOf(n + " ") === 0; });
-    if (full.length === 1) alias[n] = full[0];
-  });
-  return alias;
-}
-
 // Queue predicates always apply to the same task as reviewer/category filters.
 function taskMatchesQueue(task, preset, reviewer){
   var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
-  // The queue list offers folded names (staffKey): "Terry Smith" is also
-  // the task assigned to "Terry".
-  if (preset === "mine") return !!reviewer && !!task.rev && staffKey(task.rev) === staffKey(reviewer) && ours;
+  // Names on tasks are already one per person (33-staff-names.js); a saved
+  // "my name" from before 6.34 is resolved the same way.
+  if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
   if (preset === "unassigned") return !task.rev && ours;
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
@@ -7151,7 +7385,8 @@ function workLoadEvents(events){
 // Change alerts belong to the person whose baseline produced them. Older
 // unscoped events stay stored, never guessed to belong to the current name.
 function workEventsForPerson(){
-  return WORK.person ? WORK.events.filter(function(e){ return e.person === WORK.person; }) : [];
+  // An entry saved under another spelling of the person is theirs (6.34).
+  return WORK.person ? WORK.events.filter(function(e){ return staffName(e.person) === WORK.person; }) : [];
 }
 // One record's tasks across every track, tagged with the report they came
 // from. Cached per record per day: ages change at midnight, report data only
@@ -7441,7 +7676,7 @@ function observeWork(){
     // Another person's (or the whole team's, before 6.29) baseline is not this
     // person's: it becomes a new baseline without alerts, keeping first-seen
     // dates of the tasks both share.
-    var samePerson = !previous || previous.person === WORK.person;
+    var samePerson = !previous || staffName(previous.person) === WORK.person;
     var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
     STATE.permits.forEach(function(p){
       var tasks = workTasks(p), observed = tasks.filter(function(t){ return workObservedTask(p, t); });
@@ -8957,6 +9192,12 @@ function renderAll(data){
   // Every merged record is kept (STATE.records, by identity: F1); the lists
   // show what the views' selectors pick (viewRecords), so a record kept only
   // for its lifecycle facts is never added to a review list (F6).
+  // One display name per person on every record (6.34), before anything
+  // reads a name. A re-render of the same data keeps its index.
+  if (!data.staffNames) data.staffNames = combineStaffNames(data.permits);
+  else STAFF = data.staffNames;
+  // My work's chosen name, saved under another spelling, is the same person.
+  if (typeof WORK !== "undefined" && WORK && WORK.person) WORK.person = staffName(WORK.person);
   STATE.records = Array.from(data.permits.values());
   var selected = selectViewRecords(STATE.records, new Date());
   STATE.permits = selected.records;
@@ -9112,7 +9353,7 @@ function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
   var mine = document.getElementById("myReviewer"), selected = mine.value;
   if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
-  selected = staffKey(selected);
+  selected = staffName(selected);
   mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
     return '<option value="' + esc(name) + '" data-sections="' + esc(roster.sections[name].join(" ")) + '">' + esc(name) + '</option>';
   }).join("");
@@ -9203,8 +9444,8 @@ function buildReviewerRoster(plist){
     if (list.indexOf(s) < 0) list.push(s);
   });
   // Every name the Staff column shows (taskStaff), so a name on screen is a
-  // name that filters (6.33); first-name-only names fold into the one full
-  // name they belong to (staffAliases).
+  // name that filters (6.33). Names are already one per person
+  // (combineStaffNames, 6.34).
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(t){
       var who = taskStaff(t);
@@ -9213,12 +9454,6 @@ function buildReviewerRoster(plist){
       (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
     });
   }); });
-  STAFF_ALIAS = staffAliases(Object.keys(names));
-  Object.keys(STAFF_ALIAS).forEach(function(short){
-    var into = names[STAFF_ALIAS[short]];
-    names[short].forEach(function(s){ if (into.indexOf(s) < 0) into.push(s); });
-    delete names[short];
-  });
   Object.keys(names).forEach(function(n){ names[n].sort(); });
   return { reviewers: Object.keys(names).sort(), sections: names };
 }
@@ -9802,9 +10037,9 @@ function applySavedFilters(snap){
       label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
     });
   }
-  // A name saved before 6.33 as a first name only ("Terry") selects the full
-  // name it now folds into (staffKey).
-  var savedRevs = (snap.revs || []).map(staffKey);
+  // A name saved under another spelling of the person ("Terry", "Katherine
+  // Mooney") selects the one name shown now (staffName, 6.34).
+  var savedRevs = (snap.revs || []).map(function(n){ return staffName(n); });
   document.querySelectorAll(".f-rev").forEach(function(cb){
     cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });
@@ -10453,7 +10688,7 @@ function filteredTasks(f, permit, allTasks){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
     if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
-    return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(staffKey(taskStaff(t))) >= 0) &&
+    return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(taskStaff(t)) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
   });
 }
@@ -11504,7 +11739,7 @@ function historyMetrics(rows, track, today){
         if (e.kind === "info" && !infoAt) infoAt = e.date;
         if (inWindow(e.date)) {
           m.decisions++; m[e.kind]++;
-          var who = e.by || "Not recorded";
+          var who = staffName(e.by) || "Not recorded";   // one name per person (6.34)
           if (!m.byPerson[who]) m.byPerson[who] = {decisions: 0, approve: 0, info: 0, deny: 0};
           m.byPerson[who].decisions++; m.byPerson[who][e.kind]++;
         }

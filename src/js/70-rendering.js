@@ -29,6 +29,12 @@ function renderAll(data){
   // Every merged record is kept (STATE.records, by identity: F1); the lists
   // show what the views' selectors pick (viewRecords), so a record kept only
   // for its lifecycle facts is never added to a review list (F6).
+  // One display name per person on every record (6.34), before anything
+  // reads a name. A re-render of the same data keeps its index.
+  if (!data.staffNames) data.staffNames = combineStaffNames(data.permits);
+  else STAFF = data.staffNames;
+  // My work's chosen name, saved under another spelling, is the same person.
+  if (typeof WORK !== "undefined" && WORK && WORK.person) WORK.person = staffName(WORK.person);
   STATE.records = Array.from(data.permits.values());
   var selected = selectViewRecords(STATE.records, new Date());
   STATE.permits = selected.records;
@@ -184,7 +190,7 @@ function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
   var mine = document.getElementById("myReviewer"), selected = mine.value;
   if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
-  selected = staffKey(selected);
+  selected = staffName(selected);
   mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
     return '<option value="' + esc(name) + '" data-sections="' + esc(roster.sections[name].join(" ")) + '">' + esc(name) + '</option>';
   }).join("");
@@ -275,8 +281,8 @@ function buildReviewerRoster(plist){
     if (list.indexOf(s) < 0) list.push(s);
   });
   // Every name the Staff column shows (taskStaff), so a name on screen is a
-  // name that filters (6.33); first-name-only names fold into the one full
-  // name they belong to (staffAliases).
+  // name that filters (6.33). Names are already one per person
+  // (combineStaffNames, 6.34).
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(t){
       var who = taskStaff(t);
@@ -285,12 +291,6 @@ function buildReviewerRoster(plist){
       (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
     });
   }); });
-  STAFF_ALIAS = staffAliases(Object.keys(names));
-  Object.keys(STAFF_ALIAS).forEach(function(short){
-    var into = names[STAFF_ALIAS[short]];
-    names[short].forEach(function(s){ if (into.indexOf(s) < 0) into.push(s); });
-    delete names[short];
-  });
   Object.keys(names).forEach(function(n){ names[n].sort(); });
   return { reviewers: Object.keys(names).sort(), sections: names };
 }

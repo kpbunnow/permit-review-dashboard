@@ -481,17 +481,16 @@ var CONFIG = {
   // and "Other". Give either its own entry above if it needs one.
   AGE_DEFAULT: { warn: 15, alert: 30 },
 
-  // Display names for reviewers. The report carries the name as it is
-  // recorded in Accela; these are what staff actually call each other.
-  // Applied at ingest, so the filter list, the metrics tables, search and
-  // the record cards all agree - there is never a raw name in one place
-  // and an alias in another.
-  REVIEWER_ALIASES: {
-    "Christina M": "Chrissy",
-    "Donna J":     "Donna",
-    "Kyle P":      "Kyle",
-    "William M":   "William"
-  },
+  // A person's display name, when the automatic choice (the full spelling
+  // Accela uses most often; 33-staff-names.js) is not what staff want. Key:
+  // ANY spelling of the person ("Katie Mooney", "Katherine Mooney",
+  // "Katie"); value: the name to show everywhere for them, e.g.
+  //   "Katherine Mooney": "Katie Mooney"
+  // Until 6.34 this was REVIEWER_ALIASES, which renamed the active workflow
+  // report's partial names ("Christina M" to "Chrissy") at ingest only, so
+  // the same person also appeared under the live list's full name. Those
+  // partial names now resolve to the full name; the table starts empty.
+  STAFF_DISPLAY_NAMES: {},
 
   // Who is holding the ball at each stage. This drives the metrics panel:
   // work marked "ours" is what the office can act on today, and is what

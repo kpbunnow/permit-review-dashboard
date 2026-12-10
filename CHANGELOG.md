@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.34
+
+**One name per person, everywhere.** After 6.33, one person could still show as several reviewer pills ("Katie", "Katie Mooney", "Katherine Mooney"), and the Staff column could show a different spelling from the filter ("Jordan" on the row, "Jordan Poole" in the filter). Accela has no single spelling of a person. The active workflow report gives the first name and middle initial only ("Jordan", "Christina M"). The live task list types full names onto each task, with or without a middle initial, sometimes by nickname. 6.33 merged names only inside the filter list.
+
+- The dashboard now decides once per load which spellings are the same person, and rewrites every name to one display name before anything reads it. The Staff column, Full details, the reviewer filter, queues, My work, Metrics (including review history) and search all agree, so a name on screen is always a name that filters.
+- **Same person:** the same last name with a compatible first name (equal, a shortened form such as Steve/Steven, or a common nickname such as Katie/Katherine or Mike/Michael) and no conflicting middle initial. A first name alone, from the report, becomes the one person it fits. When several people fit ("Katie" Bannon or "Katie" Mooney), the same task's live record decides. Two different people are never merged on a guess: a name that cannot be settled stays as written.
+- **Display name:** the full spelling Accela uses most often. `CONFIG.STAFF_DISPLAY_NAMES` can choose another, for example `"Katherine Mooney": "Katie Mooney"`. The old `REVIEWER_ALIASES` ("Christina M" → "Chrissy", "Kyle P" → "Kyle", and others) renamed the report's spellings only, which added yet another spelling, so it is replaced. Those people now show under their full names.
+- Saved filters, the saved "my name" and My work's chosen name, saved under an older spelling, select the same person. How it works and the follow-up (keying people by Accela user ID) are in `docs/STAFF_NAMES.md`.
+
 ## 6.33
 
 Issued permits get contacts and inspections (trial, built from docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), and the Staff filter finds the person the Staff column shows.
