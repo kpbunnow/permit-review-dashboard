@@ -179,8 +179,10 @@ A new "Inspections" section in Full details, after Reviews:
 1. **Which permits:** Issued view only, or Full details in every view? The
    section is per-permit, so it costs nothing until opened. Recommended:
    all Building and Zoning permits.
-2. **"Completed":** only inspections with a result date? Should Cancelled be
-   included? Recommended: resulted only; leave Cancelled out.
+2. **"Completed":** answered by data (round 2b). Every resulted inspection,
+   passes and fails, has a non-blank `RESULT_TYPE`. Scheduled and truly
+   cancelled rows have none and are left out. Failed inspections stay in,
+   even though Accela files them under "Insp Cancelled".
 3. **Inspection type column:** recommended. Without it, "Approved" does not
    say which inspection passed.
 4. **Several result comments on one inspection:** show the latest, or all?
@@ -237,6 +239,75 @@ selecting only the columns above. Still to confirm:
 3. That the example permit's rows match its Accela Inspections tab.
 4. Whether `COMMENTS_RESULT` holds the full result comment (compare its
    length with Accela for a long one).
+
+### Round 2b (2026-12-10): counts on ERDBPROD
+
+**Speed.** One permit through `V_INSPECTION` takes 0.1 s. The year-wide
+grouping took 1.7 s, and per-permit sizing over all of `G6ACTION` took 1.3 s.
+The view is fast enough for a lookup when Full details opens.
+
+**Example permit BLDNRC-2025-11725:**
+
+| Source | Rows | With inspection or completed date | With result comment |
+|---|---|---|---|
+| `V_INSPECTION` | 12 (12 distinct ids) | 10 | 10 (longest 94 characters) |
+| `G6ACTION`, `REC_STATUS = 'A'` | 14 | 10 | n/a |
+
+- The completed inspections agree: 10 and 10.
+- The view leaves out 2 rows that have no completed date (likely pending
+  requests). That does not affect a completed-only list. Still to do: compare
+  with the Accela Inspections tab.
+
+**Status values on Building and Zoning permits over the last 365 days**
+(the key finding):
+
+| Disposition | Result type | Status (count) |
+|---|---|---|
+| Insp Completed | APPROVED | Approved 27,645; Partial Approval 2,197; Approved with Conditions 2,017; CO Approved Closed 452; Approved Partial 371; Correctly Installed 240; Completed 133; CO Approved Open 91 |
+| **Insp Cancelled** | **DENIED** | Failed 2,996; Not Approved 1,060; No Access 705; Not Ready 395; Permit Expired 12; Incorrect Installation 6; Additional Stop 1 |
+| Insp Cancelled | (blank) | Cancelled 591 (76 dated); Scheduled 1 |
+| Insp Scheduled | (blank) | Scheduled 833 (24 dated) |
+
+- **`DISPOSITION_STATUS` cannot define "completed".** Accela files every
+  failed result under "Insp Cancelled". Filtering on disposition would hide
+  every failed, not-approved, no-access and not-ready inspection.
+- **Every row with a result type has an inspection date** (N =
+  WithInspectionDate for all APPROVED and DENIED rows). Rows with a blank
+  result type are the real scheduled and cancelled ones.
+- **Rule: a completed inspection is a row with a non-blank `RESULT_TYPE`.**
+  This keeps every pass and fail, and drops scheduled and truly cancelled
+  rows. A result type added later will show, not be silently hidden.
+- **Pill tone, display only:** `RESULT_TYPE` APPROVED is green, DENIED is
+  amber, anything else is plain. The status text is shown exactly as Accela
+  reports it.
+- **Result comments:** almost every resulted row has one. "Correctly
+  Installed" has comments on only 109 of 240, so the empty case must show as
+  "—".
+
+**Sizing.** 709,961 records have inspections, on average 3.5. The largest has
+315, and 217 records have more than 100. A single answer of up to 500 rows
+covers every record today, so no paging is needed. If a permit ever exceeds
+500, the section says it shows the first 500 newest (partial coverage, never
+"All"). Comments are at most 4,000 characters each. Budget: 500 rows, 2 MB,
+4,000 characters per value.
+
+### Draft query (not in the product; for `sql_dev check` once built)
+
+```sql
+SELECT v.RECORD_ID AS RecordID, v.INSPECTION_ID AS InspectionId,
+       v.INSPECTION_TYPE AS InspectionType, v.DATE_INSPECTION AS InspectionDate,
+       v.[INSPECTOR_NAME_FML#] AS Inspector, v.STATUS AS Result,
+       v.RESULT_TYPE AS ResultType, v.COMMENTS_RESULT AS ResultComment
+FROM dbo.V_INSPECTION AS v
+WHERE v.AGENCY_ID = 'MADISON' AND v.RECORD_ID = ?          -- bound record number
+  AND ISNULL(v.RESULT_TYPE, '') <> ''                      -- resulted: passes and fails
+ORDER BY v.DATE_INSPECTION DESC, v.INSPECTION_ID DESC
+```
+
+Run through `remote_batch` with `EXEC (...) AT ERDBPROD`. The record number
+is a typed `record` parameter, never pasted into the text. `DATE_INSPECTION`
+is US Central local time, as other Accela dates are; confirm against Accela
+for the example permit.
 
 ### Round 2 (requested)
 
