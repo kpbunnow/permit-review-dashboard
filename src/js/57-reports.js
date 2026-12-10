@@ -286,6 +286,12 @@ var _paintedSnapshots = null;
 function updateReportMetadata(){
   Object.keys(REPORT_SOURCES).forEach(function(id){
     var previous = _lastGoodData.reports[id] || {}, meta = reportMeta(REPORT_SOURCES[id]);
+    // During a held Refresh a provider can have its new answer while the
+    // visible rows still belong to the previous snapshot. Keep their own
+    // provenance and mark them refreshing until the new snapshot is painted.
+    if (_holdPaintSeq && _paintedSnapshots && _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot) {
+      meta = Object.assign({}, previous, {loading: true, requested: true});
+    }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
     _lastGoodData.reports[id] = meta;
   });

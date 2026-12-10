@@ -91,7 +91,7 @@ function renderWorkNavigation(){
   });
   document.getElementById("workTabChanges").textContent =
     "Changes (" +
-    WORK.events.filter(function(e){
+    workEventsForPerson().filter(function(e){
       return !e.seen;
     }).length +
     ")";
