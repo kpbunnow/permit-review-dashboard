@@ -1200,6 +1200,17 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
+ISSUED_WINDOW_START_SQL = "DATEADD(day, -89, CAST(GETDATE() AS date))"
+
+
+def issued_candidates_since(years):
+    """ISSUED_CANDIDATE_FROM_SQL with the window widened to `years` years
+    (6.37 sizing probes only; the issued list itself keeps 90 days)."""
+    assert ISSUED_CANDIDATE_FROM_SQL.count(ISSUED_WINDOW_START_SQL) == 1
+    return ISSUED_CANDIDATE_FROM_SQL.replace(
+        ISSUED_WINDOW_START_SQL, "DATEADD(year, -%d, CAST(GETDATE() AS date))" % int(years))
+
+
 ISSUED_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
@@ -1420,6 +1431,11 @@ DB_PROBES = (
     # 6.36: how many of them have an Assigned to Staff, and how many of those
     # find a name in G3STAFFS (counts only; the Staff column shows the user
     # id when no name is found).
+    # 6.37: sizing for a longer issued list (staff asked about 5 years). The
+    # same population with only the window widened; counts only, never rows.
+    ("db_issued_one_year", remote_count(issued_candidates_since(1))),
+    ("db_issued_two_years", remote_count(issued_candidates_since(2))),
+    ("db_issued_five_years", remote_count(issued_candidates_since(5))),
     ("db_issued_assigned",
      remote_count(ISSUED_CANDIDATE_FROM_SQL + " AND NULLIF(LTRIM(RTRIM(PD.B1_ASGN_STAFF)), '') IS NOT NULL")),
     ("db_issued_assigned_named",

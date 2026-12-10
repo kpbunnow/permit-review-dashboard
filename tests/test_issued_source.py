@@ -233,3 +233,19 @@ class IssuedAssignedStaffTests(unittest.TestCase):
         for name in ("db_issued_assigned", "db_issued_assigned_named"):
             self.assertTrue(probes[name].startswith("EXEC ('SELECT COUNT_BIG(*) "), name)
         self.assertIn("AssignedStaff", sd.DATABASE_VIEWS["issued"]["columns"])
+
+
+class IssuedSizingProbeTests(unittest.TestCase):
+    """6.37: counts of the same issued population over 1, 2 and 5 years."""
+
+    def test_same_population_wider_window_counts_only(self):
+        probes = dict(rs.DB_PROBES)
+        for years in (1, 2, 5):
+            sql = probes["db_issued_" + {1: "one_year", 2: "two_years", 5: "five_years"}[years]]
+            self.assertTrue(sql.startswith("EXEC ('SELECT COUNT_BIG(*) "))
+            self.assertIn("DATEADD(year, -%d, CAST(GETDATE() AS date))" % years, sql)
+            self.assertNotIn("DATEADD(day, -89", sql)
+            # Everything else is the issued list's own filter.
+            self.assertEqual(rs.remote_text(rs.issued_candidates_since(years)).replace(
+                "DATEADD(year, -%d," % years, "DATEADD(day, -89,"), rs.remote_text(rs.ISSUED_CANDIDATE_FROM_SQL))
+        self.assertIn("DATEADD(day, -89,", rs.ISSUED_SQL)   # the list itself still 90 days

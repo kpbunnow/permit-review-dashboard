@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.36"
+VERSION = "6.37"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -1544,6 +1544,9 @@ _DB_PROBE_LABELS = {
     "db_issuance_fees_new": "the issuance queue's fee status",
     "db_issuance_no_review": "the no-review permits at Permit Issuance",
     "db_issued_live": "live Accela data for the issued-permit summary",
+    "db_issued_one_year": "issued permits over 1 year",
+    "db_issued_two_years": "issued permits over 2 years",
+    "db_issued_five_years": "issued permits over 5 years",
     "db_issued_assigned": "the issued permits' Assigned to Staff",
     "db_issued_assigned_named": "the staff names for that Assigned to Staff",
     "db_issued_contacts_live": "live Accela data for the issued-permit contacts",
@@ -1566,7 +1569,8 @@ def _db_probe_failure(name, code):
         if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
                     "db_issuance_no_review", "db_issued_live", "db_history_live", "db_site_plan_live",
                     "db_issued_contacts_live", "db_inspections_live",
-                    "db_issued_assigned", "db_issued_assigned_named"):
+                    "db_issued_assigned", "db_issued_assigned_named",
+                    "db_issued_one_year", "db_issued_two_years", "db_issued_five_years"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1604,6 +1608,9 @@ def _db_probe_success(name, value):
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
                "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
                "db_issued_live": "%d permits issued in the last 90 days and not closed",
+               "db_issued_one_year": "%d issued in the last year and not closed",
+               "db_issued_two_years": "%d issued in the last 2 years and not closed",
+               "db_issued_five_years": "%d issued in the last 5 years and not closed",
                "db_issued_assigned": "%d of them have an Assigned to Staff",
                "db_issued_assigned_named": "%d of those find a name in the staff table",
                "db_issued_contacts_live": "%d professionals and contacts on them",
