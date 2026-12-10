@@ -2,9 +2,13 @@
 
 ## 6.32
 
-Display and Metrics fixes found by reviewing every view at 1600 px, 1200 px and phone width, in light and dark.
+Staff requests from the 6.30 install, plus display and Metrics fixes found by reviewing every view at 1600 px, 1200 px and phone width, in light and dark.
 
-- **Full record numbers no longer run into the address.** A 17-character Accela number (`BLDRPR-2026-90008`) plus its Accela link mark is wider than the old 9.6em record column, so it overlapped the address on the one-line layout. The column now holds the full number; the address, which already wraps, gave up the room.
+- **Staff shows who last acted when nobody is assigned.** A review with no assignee showed a dash in Staff (BLDNCP-2026-28169, where a reviewer had set "Assigned for Initial Review"). It now shows the last person who acted on the task; the hover text says "Last action by … — not yet assigned". In Full details, "Assigned to" leads with that name, marked "Last action; not yet assigned since …", and the team table shows "Name (last action)". Queues, the Unassigned filter and Metrics still count the review as unassigned.
+- **"(from approval)" removed** from Full details and the team table; the approver's name shows alone.
+- **Balance beside its status:** the amount now follows the status chip ("Balance due $355"), before the "Permit Issuance" badge, so it no longer drops to a second line.
+- **No link arrow after permit numbers.** Staff know the number opens the case in Accela.
+- **Full record numbers no longer run into the address.** A 17-character Accela number (`BLDRPR-2026-90008`) with its arrow overlapped the address in the old 9.6em record column. Without the arrow the column is 10.8em, which fits the full number with room to spare.
 - **District and landmark tags stay in their column.** On narrower windows a long district name ran over the Staff column in the Historic view. A tag now shortens with "…" and shows its full name on hover.
 - **Metrics lists unassigned work.** "Who is working on what" has an "Unassigned / not reported" row, after the named reviewers. Its numbers open the list of those permits like anyone else's.
 - **Clearer Metrics heading:** "Building review complete on 9 permits: what is still holding them" (was "…what is still holding these 9").

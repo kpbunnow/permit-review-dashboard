@@ -1698,8 +1698,8 @@ async function scenario(name, run) {
       const addr = p.locator('.rec[data-record-id="TEST-2026-0001"] .addr');
       assert.equal(await addr.innerText(), '100 EXAMPLE ST');
       assert.equal(await addr.getAttribute('data-copy'), '100 Example St');
-      // Accela links carry an arrow; every permit number is the same colour.
-      assert.equal(await p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid .pid-ext').count(), 1);
+      // Every permit number is the same colour, with no link arrow (6.32).
+      assert.equal(await p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid').innerText(), 'TEST-2026-0002');
       const colours = await p.evaluate(() => Array.from(document.querySelectorAll('.rec:not(.hidden) .pid')).map(e => getComputedStyle(e).color));
       assert.equal(new Set(colours).size, 1, colours.join(' / '));
       // The balance sits beside the status, once, when the window has room.
@@ -2471,8 +2471,10 @@ async function scenario(name, run) {
       await p.locator('#landTaskType').selectOption('Fire Review');await count(p,1);
       await p.locator('#clearFilters').click();await p.locator('#queuePreset').selectOption('unassigned');await count(p,1);
       assert.match(await p.locator('.track:visible').innerText(),/Planning Review/);
+      // 6.32: the unassigned task's Staff shows the last actor, said as such.
+      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Last action by: Previous Actor[\s\S]*not yet assigned/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
-      assert.match(await p.locator('#drawerBody').innerText(),/Last action by[\s\S]*Previous Actor/);
+      assert.match(await p.locator('#drawerBody').innerText(),/Previous Actor\s*Last action \(Old Department\); not yet assigned/);
     });
 
     await scenario("approval actors fill missing Site Plan ownership with visible provenance", async p => {
@@ -2485,11 +2487,12 @@ async function scenario(name, run) {
       await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p,1);
       await openFilters(p); assert.equal(await p.locator('.f-rev[value="Previous Example"]').count(),0);
       await p.locator('.f-rev[value="Avery Example"]').locator('..').click(); await count(p,1);
-      // 6.15: the name only on the line; "from approval" is its label read aloud and hover text.
-      assert.match(await p.locator('.track:visible').innerText(),/Assigned from approval:\s*Avery Example/);
-      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Assigned from approval: Avery Example/);
+      // 6.15: the name only on the line. 6.32: no "(from approval)" anywhere.
+      assert.match(await p.locator('.track:visible').innerText(),/Assigned to:\s*Avery Example/);
+      assert.match(await p.locator('.track:visible .trk-who').getAttribute('title'),/^Assigned to: Avery Example/);
       await (await openDetails(p.locator('.rec:not(.hidden)'))).click();
-      assert.match(await p.locator('#drawerBody').innerText(),/Avery Example \(from approval\)/);
+      const drawerText = await p.locator('#drawerBody').innerText();
+      assert.match(drawerText,/Avery Example/); assert.doesNotMatch(drawerText,/from approval/);
     });
 
     await scenario("strict LM readiness is discoverable across sections and clears when a subtask reopens", async p => {

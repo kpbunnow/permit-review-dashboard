@@ -238,11 +238,14 @@ function calculateWorkTasks(p){
   return out;
 }
 // The person part of a task's line in the work panel: the current assignee,
-// or - when the assignment is not reported (A3) - the last actor, said as
-// such, or `none`.
+// or - with nobody assigned or the assignment not reported (A3) - the last
+// person who acted, said as such (6.32: staff want the name, not "Not
+// assigned"), or `none`. "(from approval)" was dropped in 6.32 at staff
+// request; the narrow approval rule itself is unchanged.
 function workPersonText(t, none){
-  if (t.rev) return t.rev + (t.assignment === "approval" ? " (from approval)" : "");
-  if (t.assignment === "unknown" && t.lastActor) return "assignment not reported (last action by " + t.lastActor + ")";
+  if (t.rev) return t.rev;
+  var actor = t.lastActor || t.actionBy;
+  if (actor) return actor + " (last action)";
   return none || "Unassigned / not reported";
 }
 // Whose move it is: "ours", "applicant", "pickup", "done" or "other".

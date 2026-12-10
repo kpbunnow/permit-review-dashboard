@@ -594,9 +594,8 @@
   .pid:hover { color:var(--accent-h); text-decoration:underline; }
   .pid:visited { color:var(--accent); }
   /* Every permit number is the same colour (6.23, staff request: two
-     colours read as two kinds of record); the ones that open Accela carry a
-     small arrow instead. */
-  .pid-ext { font-size:.78em; font-weight:400; margin-left:.2em; opacity:.75; }
+     colours read as two kinds of record). 6.32: no link arrow either; staff
+     know a permit number opens the case in Accela. */
   /* No link possible at all - render as plain text, not a dead link. */
   .pid-nolink {
     color:var(--accent); cursor:default; text-decoration:none;
@@ -1339,9 +1338,10 @@
      columns grow back to their old widths when there is room, before the
      description takes the rest; every row resolves the same widths, so the
      columns still line up. The record column holds a full 17-character
-     Accela number and its link mark (6.31: BLDRPR-2026-90008 ran into the
-     address at 9.6em); the address, which wraps, gave up the room. */
-  .list-wrap { --row-cols: 11.6em minmax(8.6em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
+     Accela number (6.32: BLDRPR-2026-90008 ran into the address at 9.6em
+     with its link arrow; the arrow is gone, and 10.8em leaves Windows fonts a
+     little room past the number). */
+  .list-wrap { --row-cols: 10.8em minmax(9.6em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
   .list-head, .rec {
     display:grid; grid-template-columns:var(--row-cols); column-gap:12px;
     font-size:var(--fs-row);
@@ -4024,7 +4024,7 @@ function trackPresent(p, track){
 // when the live task list says so; otherwise the report's last actor is
 // called exactly that. Nobody at all: "Assigned to: Not reported".
 function assignmentLabel(asg){
-  return asg.basis === "approval" ? "Assigned from approval" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
+  return asg.basis === "approval" ? "Assigned to" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
 }
 
 function renderReviewBlocks(p){
@@ -4038,8 +4038,8 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : (def.kind === "record" && def.reviewerLabel) || "Assigned to",
-          emptyReviewer: def.emptyReviewer,
+          reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned to",
+          emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
           status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
@@ -4054,7 +4054,7 @@ function renderReviewBlocks(p){
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
-        reviewer: asg.name, status: raw, date: date, dateText: date ? fmtDate(date) : "",
+        reviewer: asg.name, lastActor: raw && taskCategory(raw, track)[0] !== null ? asg.actionBy : "", status: raw, date: date, dateText: date ? fmtDate(date) : "",
         comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
         reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",
@@ -6961,11 +6961,14 @@ function calculateWorkTasks(p){
   return out;
 }
 // The person part of a task's line in the work panel: the current assignee,
-// or - when the assignment is not reported (A3) - the last actor, said as
-// such, or `none`.
+// or - with nobody assigned or the assignment not reported (A3) - the last
+// person who acted, said as such (6.32: staff want the name, not "Not
+// assigned"), or `none`. "(from approval)" was dropped in 6.32 at staff
+// request; the narrow approval rule itself is unchanged.
 function workPersonText(t, none){
-  if (t.rev) return t.rev + (t.assignment === "approval" ? " (from approval)" : "");
-  if (t.assignment === "unknown" && t.lastActor) return "assignment not reported (last action by " + t.lastActor + ")";
+  if (t.rev) return t.rev;
+  var actor = t.lastActor || t.actionBy;
+  if (actor) return actor + " (last action)";
   return none || "Unassigned / not reported";
 }
 // Whose move it is: "ours", "applicant", "pickup", "done" or "other".
@@ -9139,7 +9142,6 @@ function renderPermitIdLink(p){
           ' rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
-          '<span class="pid-ext" aria-hidden="true">\u2197</span>' +
         '</a>'
       : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
@@ -9281,7 +9283,9 @@ function renderTrackBlock(p, b){
 function recordIssHtml(p){
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
   var balPill = renderBalancePill(p.balance_due);
-  return (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
+  // 6.32: the amount comes first, beside the status ("Balance due $355"),
+  // instead of after the stage badge on a line of its own.
+  return (taskBadge || balPill) ? '<span class="rec-iss">' + balPill + taskBadge + '</span>' : "";
 }
 
 function trackOpenTag(p, b, def){
@@ -9297,21 +9301,28 @@ function trackOpenTag(p, b, def){
 }
 
 // One task (6.15, staff-approved): the person's name only, then the status,
-// with no "Last action by" / "(from approval)" / department words on the
+// with no "Last action by" / department words on the
 // line; what they said stays in the hover text, for screen readers and in
 // Full details. Nobody reported shows a dash. The task name leads only where
 // a track can hold several tasks (namesTasks), since there it is what tells
 // the lines apart. The task's own date and days are drawn only on a further
 // task's short line; the task on the record's line uses the record's date
 // and age columns (updateHeaderDates).
+// 6.32 (staff request): with nobody assigned, the Staff column shows the
+// last person who acted on the task (BLDNCP-2026-28169 showed a dash while
+// Accela listed the reviewer who set "Assigned for Initial Review"). Only the
+// text changes: queues, filters and Metrics still treat the task as
+// unassigned, and the hover text says it is the last action.
 function trackRowHtml(b, def, iss){
-  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
+  var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
+  var reviewer = assigned || actor, revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
-  var lastAction = reviewer && b.reviewerLabel === "Last action by";
+  var lastAction = !!actor || (reviewer && b.reviewerLabel === "Last action by");
   var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
   var whoTitle = whoLabel + ": " + revTxt + (b.dept ? " (" + b.dept + ")" : "") +
-    (lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
+    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
+      : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
   var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
@@ -9832,14 +9843,21 @@ function reviewPersonHtml(t){
   if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
   } else {
-    html = (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>') +
-      (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
-    if (t.actionBy && t.actionBy !== t.rev) {
+    // 6.32 (staff request): with nobody assigned the last actor's name leads,
+    // marked as the last action; "(from approval)" is no longer shown.
+    if (!t.rev && t.actionBy) {
+      html = esc(t.actionBy) + '<span class="rd-sub">Last action' + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') +
+        '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
+    } else {
+      html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
+        (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
+    }
+    if (t.rev && t.actionBy && t.actionBy !== t.rev) {
       html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
     }
   }
   if (t.others && t.others.length) html += '<span class="rd-sub">Also active: ' + t.others.map(function(o){
-    return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.basis === "approval" ? ' (from approval)' : '') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+    return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
   }).join('; ') + '</span>';
   return html;
 }

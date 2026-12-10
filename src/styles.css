@@ -586,9 +586,8 @@
   .pid:hover { color:var(--accent-h); text-decoration:underline; }
   .pid:visited { color:var(--accent); }
   /* Every permit number is the same colour (6.23, staff request: two
-     colours read as two kinds of record); the ones that open Accela carry a
-     small arrow instead. */
-  .pid-ext { font-size:.78em; font-weight:400; margin-left:.2em; opacity:.75; }
+     colours read as two kinds of record). 6.32: no link arrow either; staff
+     know a permit number opens the case in Accela. */
   /* No link possible at all - render as plain text, not a dead link. */
   .pid-nolink {
     color:var(--accent); cursor:default; text-decoration:none;
@@ -1331,9 +1330,10 @@
      columns grow back to their old widths when there is room, before the
      description takes the rest; every row resolves the same widths, so the
      columns still line up. The record column holds a full 17-character
-     Accela number and its link mark (6.31: BLDRPR-2026-90008 ran into the
-     address at 9.6em); the address, which wraps, gave up the room. */
-  .list-wrap { --row-cols: 11.6em minmax(8.6em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
+     Accela number (6.32: BLDRPR-2026-90008 ran into the address at 9.6em
+     with its link arrow; the arrow is gone, and 10.8em leaves Windows fonts a
+     little room past the number). */
+  .list-wrap { --row-cols: 10.8em minmax(9.6em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
   .list-head, .rec {
     display:grid; grid-template-columns:var(--row-cols); column-gap:12px;
     font-size:var(--fs-row);

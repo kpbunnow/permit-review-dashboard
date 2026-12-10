@@ -75,8 +75,9 @@ test('an approved task without a live assignee uses its approval actor', () => {
   const t = plan(D, p);
   assert.equal(t.assignment, 'approval');
   assert.equal(t.rev, 'Decider');
-  assert.match(D.reviewsTableHtml(p, 'plan'), /Decider[\s\S]*from approval/);
-  assert.match(D.drawerHtml(p, 'plan'), /<td data-label="Assigned to">Decider <span class="kv-dept">\(from approval\)<\/span><\/td>/);
+  // 6.32: the name alone; "(from approval)" is no longer shown (staff request).
+  assert.match(D.drawerHtml(p, 'plan'), /<td data-label="Assigned to">Decider<\/td>/);
+  assert.doesNotMatch(D.reviewsTableHtml(p, 'plan'), /from approval/);
 });
 
 test('a reported task with nobody assigned is unassigned, not unknown', () => {
@@ -87,6 +88,20 @@ test('a reported task with nobody assigned is unassigned, not unknown', () => {
   assert.equal(t.assignment, 'known');
   assert.equal(t.rev, '');
   assert.match(D.workNext(p, Array.from(D.workTasks(p)), 'Previous Actor'), /Review assignment needed/);
+});
+
+test('6.32: with nobody assigned, the Staff column and details name the last actor without making them the owner', () => {
+  const D = domain();
+  const p = withTasks(D, permit(D, {plan_status: 'Assigned For Initial Review', plan_reviewer: 'Report Actor'}),
+    [{RecordID: 'BLD-2026-0001', ProcessId: '7', StepId: '2', Task: 'Plan Review', Active: 'Y',
+      Status: 'Assigned For Initial Review', ActionBy: 'Last Actor', AssignedDate: '2026-12-07T00:00:00'}]);
+  const t = plan(D, p);
+  assert.equal(t.rev, '');                       // still unassigned for queues, filters and Metrics
+  const row = D.renderOneRecord(p);
+  assert.match(row, /<span class="trk-name">Last Actor<\/span>/);
+  assert.match(row, /title="Last action by: Last Actor \u2014 not yet assigned"/);
+  assert.match(D.drawerHtml(p, 'plan'), /<td data-label="Assigned to">Last Actor<span class="rd-sub">Last action; not yet assigned since 12\/07\/2026<\/span>/);
+  assert.equal(D.workPersonText(t, 'none'), 'Last Actor (last action)');
 });
 
 test('join duplicates collapse; two instances of the same task stay separate', () => {
@@ -185,8 +200,9 @@ test('Site Plan approval actor is visible without changing explicit completion a
   const p = permits.get('TEST-APPROVAL'), t = D.reviewTasks(p, 'lu')[0];
   assert.equal(t.rev, 'Avery <Example>'); assert.equal(t.assignment, 'approval');
   assert.equal(t.complete, false); assert.equal(D.landUseTaskOpen(t), true);
-  assert.match(D.renderOneRecord(p), /Avery &lt;Example&gt;[\s\S]*from approval/);
-  assert.match(D.reviewsTableHtml(p, 'lu'), /Avery &lt;Example&gt;[\s\S]*from approval/);
+  assert.match(D.renderOneRecord(p), /Avery &lt;Example&gt;/);
+  assert.match(D.reviewsTableHtml(p, 'lu'), /Avery &lt;Example&gt;/);
+  assert.doesNotMatch(D.renderOneRecord(p) + D.reviewsTableHtml(p, 'lu'), /from approval/);
   assert.equal(Array.from(D.workTasks(p)).find(t => t.track === 'lu').rev, t.rev);
 });
 
@@ -200,7 +216,8 @@ test('additional active review instances disclose their own approval fallback wi
   assert.equal(t.rev, 'Primary Owner'); assert.equal(t.others[0].name, 'Additional Approver');
   assert.equal(t.others[0].basis, 'approval'); assert.equal(t.others[1].name, '');
   for (const html of [D.reviewsTableHtml(p,'plan'), D.drawerHtml(p,'plan')]) {
-    assert.match(html, /Additional Approver[\s\S]*from approval/);
+    assert.match(html, /Also active: Additional Approver/);
+    assert.doesNotMatch(html, /from approval/);
     assert.doesNotMatch(html, /Prior Actor/);
   }
 });
