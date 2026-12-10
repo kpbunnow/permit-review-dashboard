@@ -125,15 +125,7 @@ function hideStatusOverlay(){
 
 function statusKeyboard(ev){
   if (ev.key === "Escape" && _lastGoodData) { ev.preventDefault(); hideStatusOverlay(); return; }
-  if (ev.key !== "Tab") return;
-  var nodes = Array.prototype.slice.call(document.getElementById("statusOverlay")
-    .querySelectorAll('button:not(:disabled), a[href], summary, [tabindex="0"]'))
-    .filter(function(el){ return el.getClientRects().length > 0; });
-  if (!nodes.length) { ev.preventDefault(); return; }
-  var index = nodes.indexOf(document.activeElement);
-  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
-    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
-  }
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("statusOverlay"), 'button:not(:disabled), a[href], summary, [tabindex="0"]');
 }
 
 function showHelp(){

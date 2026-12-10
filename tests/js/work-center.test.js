@@ -33,7 +33,7 @@ test('team summary escapes text and next actions do not invent dependency blocke
 });
 test('storage failure is visible and never claims successful save',()=>{
  const d=load({localStorage:{getItem(){return null;},setItem(){throw Error('quota');}}});
- assert.equal(d.workSave(),false);assert.match(d.WORK.storageError,/not been saved/);
+ assert.equal(d.workCommit(),false);assert.match(d.WORK.storageError,/not been saved/);
 });
 test('corrupt personal preferences do not execute markup or accept invalid dates',()=>{
  const saved={version:1,person:'Alex',personal:{'TEST':{note:'<img>',watch:true,followup:'2026-13-01'}},events:[]};

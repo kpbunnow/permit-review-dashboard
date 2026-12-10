@@ -73,7 +73,7 @@ class ReasonFromPageTests(unittest.TestCase):
     def test_the_reason_is_capped(self):
         page = ("<li>" + "x" * 2000 + " (rsLong)</li>").encode("utf-8")
         reason = sd.report_server_reason(page)
-        self.assertLessEqual(len(reason), sd._REASON_MAX_CHARS)
+        self.assertLessEqual(len(reason), sd.report_scripts.REASON_MAX_CHARS)
         self.assertTrue(reason.endswith("..."))
 
 

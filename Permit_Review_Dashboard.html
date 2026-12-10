@@ -4267,6 +4267,14 @@ function parseReportXml(text, sourceLabel){
   catch (err) { err.stage = "parse"; throw err; }
 }
 
+// One <Details> element's attributes as a plain row object (every report's
+// rows are attribute-only elements).
+function attributeRow(el){
+  var row = {}, attrs = el.attributes;
+  for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+  return row;
+}
+
 // The checks every report needs before its own structure is looked at:
 // not empty, not a web page, well-formed XML. Returns the parsed document.
 function readXmlDocument(text, where){
@@ -4369,13 +4377,7 @@ function ingestDetailsElements(detailsList){
   var skipped = 0;
 
   for (var i = 0; i < detailsList.length; i++) {
-    var el = detailsList[i];
-    // Convert all attributes to a plain row object
-    var row = {};
-    var attrs = el.attributes;
-    for (var a = 0; a < attrs.length; a++) {
-      row[attrs[a].name] = attrs[a].value;
-    }
+    var row = attributeRow(detailsList[i]);
     var rid = cellVal(row, "RECORD_ID");
     if (!rid) { skipped++; continue; }
     var alias = recordNumberKey(rid);
@@ -4648,8 +4650,7 @@ function parseHistoricXmlContent(text, where){
   if (details.length === 0) details = doc.getElementsByTagName("Details");
   var rows = [];
   for (var i = 0; i < details.length; i++) {
-    var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    var row = attributeRow(details[i]);
     if (Object.prototype.hasOwnProperty.call(row, H.NAMED_COLUMNS.RECORD_ID)) {
       var normalized = {};
       Object.keys(H.NAMED_COLUMNS).forEach(function(field){
@@ -4719,23 +4720,6 @@ function mergeHistoricRows(permits, rows){
     mergeHistoricRow(p, row);
   });
   return { rows: rows.length, skipped: skipped };
-}
-
-// Adapter used by isolated parser tests and callers with already-fetched
-// Historic text. The application commits generation-checked results through
-// 57-reports.js; both paths share the same report state.
-function mergeHistoricResult(data, got){
-  var provider = REPORT_SOURCES.historic;
-  try {
-    if (got.error) throw got.error;
-    provider.snapshot = parseHistoricXml(got.text); provider.at = new Date(); provider.error = null;
-  } catch (err) { provider.error = err; }
-  data.historic = reportMeta(provider);
-  if (provider.snapshot) {
-    var kept = mergeHistoricRows(data.permits, provider.snapshot);
-    data.historic.rows = kept.rows;
-  }
-  return data;
 }
 
 // The Historic district / landmark filter: the configured groups, always, in
@@ -5843,8 +5827,7 @@ function parseTasksXmlContent(text, where){
   var details = doc.getElementsByTagNameNS(CONFIG.TASKS.NAMESPACE, "Details");
   var rows = [];
   for (var i = 0; i < details.length; i++) {
-    var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    var row = attributeRow(details[i]);
     if (!row.RecordID || !row.Task) {
       throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
     }
@@ -6004,8 +5987,7 @@ function parseIssuanceXmlContent(text, where){
   var details = doc.getElementsByTagNameNS(CONFIG.ISSUANCE.NAMESPACE, "Details");
   var rows = [];
   for (var i = 0; i < details.length; i++) {
-    var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    var row = attributeRow(details[i]);
     if (!row.RecordID || !row.Task) {
       throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
     }
@@ -6246,8 +6228,7 @@ function parseIssuedXmlContent(text, where){
   var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.NAMESPACE, "Details");
   var rows = [];
   for (var i = 0; i < details.length; i++) {
-    var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    var row = attributeRow(details[i]);
     if (!row.RecordID || !row.IssuedDate || !row.RecordGroup || !row.RecordType) {
       throw new Error(where + " has an unexpected layout: a row has no RecordID, IssuedDate or record type.");
     }
@@ -6914,9 +6895,6 @@ function workLoadEvents(events){
       .slice(-CONFIG.WORK.MAX_EVENTS);
 }
 // Kept as the public name; the merging write lives in 64-work-storage.js.
-function workSave(){
-  return workCommit();
-}
 // One record's tasks across every track, tagged with the report they came
 // from. Cached per record per day: ages change at midnight, report data only
 // changes with a new renderAll (which replaces the record objects).
@@ -10006,9 +9984,13 @@ function drawerKeydown(ev){
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }
-  if (ev.key !== "Tab") return;
-  var nodes = Array.prototype.slice.call(document.getElementById("drawer")
-    .querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]'))
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]');
+}
+
+// Keep Tab and Shift+Tab inside a modal window: past the last visible
+// control back to the first, and the other way round.
+function trapTab(ev, container, selector){
+  var nodes = Array.prototype.slice.call(container.querySelectorAll(selector))
     .filter(function(el){ return el.getClientRects().length > 0; });
   if (!nodes.length) { ev.preventDefault(); return; }
   var index = nodes.indexOf(document.activeElement);
@@ -11617,7 +11599,7 @@ function scopedFetch(sourceId, params){
   if (SCOPED_CACHE.inflight.has(key)) return SCOPED_CACHE.inflight.get(key);
   if (SCOPED_CACHE.inflight.size >= SCOPED_CACHE.maxEntries) return Promise.reject(new Error(def.label + " is busy. Wait for another request to finish, then try again."));
   var started = Date.now();
-  var work = fetchReportText({url: def.url + (query ? "?" + query : ""), label: def.label,
+  var work = fetchReportText({url: scopedUrl(sourceId, params), label: def.label,
                               timeoutMs: def.timeoutMs, maxBytes: def.maxBytes, contract: {schema: def.schema}})
     .then(function(got){
       // An explicit import supersedes a fetch that was already running.
@@ -12506,15 +12488,7 @@ function hideStatusOverlay(){
 
 function statusKeyboard(ev){
   if (ev.key === "Escape" && _lastGoodData) { ev.preventDefault(); hideStatusOverlay(); return; }
-  if (ev.key !== "Tab") return;
-  var nodes = Array.prototype.slice.call(document.getElementById("statusOverlay")
-    .querySelectorAll('button:not(:disabled), a[href], summary, [tabindex="0"]'))
-    .filter(function(el){ return el.getClientRects().length > 0; });
-  if (!nodes.length) { ev.preventDefault(); return; }
-  var index = nodes.indexOf(document.activeElement);
-  if ((ev.shiftKey && index <= 0) || (!ev.shiftKey && (index < 0 || index === nodes.length - 1))) {
-    ev.preventDefault(); nodes[ev.shiftKey ? nodes.length - 1 : 0].focus();
-  }
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("statusOverlay"), 'button:not(:disabled), a[href], summary, [tabindex="0"]');
 }
 
 function showHelp(){

@@ -47,7 +47,7 @@ class SourceTests(unittest.TestCase):
         self.addCleanup(setattr, sd, "ACTIVE_WORKFLOW_SOURCE", saved)
 
     def use(self, source):
-        self.assertTrue(sd.set_active_workflow_source(source))
+        self.assertTrue(sd.set_data_source("active_workflow", source))
 
     def test_the_report_server_stays_the_default(self):
         self.assertEqual(report_scripts.ACTIVE_WORKFLOW_SQL, sd.ACTIVE_WORKFLOW_SQL)
@@ -146,9 +146,9 @@ class SourceTests(unittest.TestCase):
     def test_a_typo_changes_nothing(self):
         self.use("database")
         for bad in ("datbase", "sql", "1"):
-            self.assertFalse(sd.set_active_workflow_source(bad))
+            self.assertFalse(sd.set_data_source("active_workflow", bad))
             self.assertEqual(sd.ACTIVE_WORKFLOW_SOURCE, "database")
-        self.assertTrue(sd.set_active_workflow_source(""))   # blank keeps the current choice
+        self.assertTrue(sd.set_data_source("active_workflow", ""))   # blank keeps the current choice
         self.assertEqual(sd.ACTIVE_WORKFLOW_SOURCE, "database")
 
     def test_the_main_endpoint_goes_through_the_source_setting(self):

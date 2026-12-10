@@ -27,8 +27,7 @@ function parseIssuedXmlContent(text, where){
   var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.NAMESPACE, "Details");
   var rows = [];
   for (var i = 0; i < details.length; i++) {
-    var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    var row = attributeRow(details[i]);
     if (!row.RecordID || !row.IssuedDate || !row.RecordGroup || !row.RecordType) {
       throw new Error(where + " has an unexpected layout: a row has no RecordID, IssuedDate or record type.");
     }

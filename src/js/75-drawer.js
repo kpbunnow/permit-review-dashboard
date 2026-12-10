@@ -262,9 +262,13 @@ function drawerKeydown(ev){
     // window: there is nothing nested here that Escape should close first.
     ev.preventDefault(); closeDrawer(); return;
   }
-  if (ev.key !== "Tab") return;
-  var nodes = Array.prototype.slice.call(document.getElementById("drawer")
-    .querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]'))
+  if (ev.key === "Tab") trapTab(ev, document.getElementById("drawer"), 'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]');
+}
+
+// Keep Tab and Shift+Tab inside a modal window: past the last visible
+// control back to the first, and the other way round.
+function trapTab(ev, container, selector){
+  var nodes = Array.prototype.slice.call(container.querySelectorAll(selector))
     .filter(function(el){ return el.getClientRects().length > 0; });
   if (!nodes.length) { ev.preventDefault(); return; }
   var index = nodes.indexOf(document.activeElement);

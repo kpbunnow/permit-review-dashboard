@@ -16,6 +16,14 @@ function parseReportXml(text, sourceLabel){
   catch (err) { err.stage = "parse"; throw err; }
 }
 
+// One <Details> element's attributes as a plain row object (every report's
+// rows are attribute-only elements).
+function attributeRow(el){
+  var row = {}, attrs = el.attributes;
+  for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+  return row;
+}
+
 // The checks every report needs before its own structure is looked at:
 // not empty, not a web page, well-formed XML. Returns the parsed document.
 function readXmlDocument(text, where){
@@ -118,13 +126,7 @@ function ingestDetailsElements(detailsList){
   var skipped = 0;
 
   for (var i = 0; i < detailsList.length; i++) {
-    var el = detailsList[i];
-    // Convert all attributes to a plain row object
-    var row = {};
-    var attrs = el.attributes;
-    for (var a = 0; a < attrs.length; a++) {
-      row[attrs[a].name] = attrs[a].value;
-    }
+    var row = attributeRow(detailsList[i]);
     var rid = cellVal(row, "RECORD_ID");
     if (!rid) { skipped++; continue; }
     var alias = recordNumberKey(rid);
