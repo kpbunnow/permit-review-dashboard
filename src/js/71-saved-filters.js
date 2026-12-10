@@ -137,9 +137,9 @@ function applySavedFilters(snap){
       label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
     });
   }
-  // A name saved before 6.33 as a first name only ("Terry") selects the full
-  // name it now folds into (staffKey).
-  var savedRevs = (snap.revs || []).map(staffKey);
+  // A name saved under another spelling of the person ("Terry", "Katherine
+  // Mooney") selects the one name shown now (staffName, 6.34).
+  var savedRevs = (snap.revs || []).map(function(n){ return staffName(n); });
   document.querySelectorAll(".f-rev").forEach(function(cb){
     cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });

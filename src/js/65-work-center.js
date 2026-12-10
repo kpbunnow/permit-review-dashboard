@@ -190,7 +190,8 @@ function workLoadEvents(events){
 // Change alerts belong to the person whose baseline produced them. Older
 // unscoped events stay stored, never guessed to belong to the current name.
 function workEventsForPerson(){
-  return WORK.person ? WORK.events.filter(function(e){ return e.person === WORK.person; }) : [];
+  // An entry saved under another spelling of the person is theirs (6.34).
+  return WORK.person ? WORK.events.filter(function(e){ return staffName(e.person) === WORK.person; }) : [];
 }
 // One record's tasks across every track, tagged with the report they came
 // from. Cached per record per day: ages change at midnight, report data only
@@ -480,7 +481,7 @@ function observeWork(){
     // Another person's (or the whole team's, before 6.29) baseline is not this
     // person's: it becomes a new baseline without alerts, keeping first-seen
     // dates of the tasks both share.
-    var samePerson = !previous || previous.person === WORK.person;
+    var samePerson = !previous || staffName(previous.person) === WORK.person;
     var items = Object.create(null), legacy = Object.create(null), elsewhere = Object.create(null);
     STATE.permits.forEach(function(p){
       var tasks = workTasks(p), observed = tasks.filter(function(t){ return workObservedTask(p, t); });

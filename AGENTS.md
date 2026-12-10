@@ -185,6 +185,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Status → category mapping | `10-config.js` — `STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
 | Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween` |
 | Permit model, tracks, categories | `30-permit-model.js` — `mergeRow`, `permitCategories` |
+| Staff names: one display name per person across every source (6.34) | `33-staff-names.js` — `combineStaffNames` (run by `renderAll`), `staffName`; `CONFIG.STAFF_DISPLAY_NAMES`; `docs/STAFF_NAMES.md` |
 | Record identity, membership, lifecycle facts, subjects, eligibility rules, record selectors, extra detail sections (foundation F1–F6) | `32-records.js` — `recordIdentity`, `recordListed`, `recordFact`, `attachSubject`, `ELIGIBILITY_RULES`, `RECORD_SELECTORS`, `DETAIL_SECTIONS`; source contracts in `REPORT_SOURCES[..].contract`; see `docs/FOUNDATION_READINESS.md` |
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
 | XML → permit model | `50-xml-ingest.js` — `parseReportXml`, `ingestDetailsElements` |

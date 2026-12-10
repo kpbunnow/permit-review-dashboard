@@ -202,32 +202,12 @@ function taskStaff(t){
   return clean(t.actionBy);
 }
 
-// Accela fills an ASSIGNED name with the first name only for many staff
-// ("Terry") while the last-action name is the full name ("Terry Smith"), so
-// one person showed as two pills (6.33). A first-name-only name joins the one
-// full name in the current data that starts with it; with two or more
-// ("William": William Fruhling, William M Hutt) or none it stays as it is.
-// Built by buildReviewerRoster; empty until then.
-var STAFF_ALIAS = {};
-function staffKey(name){
-  return Object.prototype.hasOwnProperty.call(STAFF_ALIAS, name) ? STAFF_ALIAS[name] : name;
-}
-function staffAliases(names){
-  var alias = {};
-  names.forEach(function(n){
-    if (!n || /\s/.test(n)) return;
-    var full = names.filter(function(m){ return m.indexOf(n + " ") === 0; });
-    if (full.length === 1) alias[n] = full[0];
-  });
-  return alias;
-}
-
 // Queue predicates always apply to the same task as reviewer/category filters.
 function taskMatchesQueue(task, preset, reviewer){
   var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
-  // The queue list offers folded names (staffKey): "Terry Smith" is also
-  // the task assigned to "Terry".
-  if (preset === "mine") return !!reviewer && !!task.rev && staffKey(task.rev) === staffKey(reviewer) && ours;
+  // Names on tasks are already one per person (33-staff-names.js); a saved
+  // "my name" from before 6.34 is resolved the same way.
+  if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
   if (preset === "unassigned") return !task.rev && ours;
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";

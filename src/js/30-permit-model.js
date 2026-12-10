@@ -77,10 +77,10 @@ function statusDisplay(raw){
 
 // Map a reviewer's recorded name to the name staff use. Unknown names pass
 // through unchanged, so a new reviewer needs no code change.
+// A person as the source wrote them. One display name per person is decided
+// once the data is combined (combineStaffNames, 33-staff-names.js).
 function reviewerName(raw){
-  var n = clean(raw);
-  var alias = CONFIG.REVIEWER_ALIASES[n];
-  return alias || n;
+  return clean(raw);
 }
 
 // The first source to supply a field keeps it (field authority is the fixed
