@@ -230,6 +230,8 @@ ISSUED_SQL = report_scripts.ISSUED_SQL
 # 6.39 on a city PC (sql_dev check --live, December 10, 2026): 28,755 permits
 # in 62 s; their inspection summary 21 s; their 54,839 contacts 58 s.
 # 6.40 (three years): about half again as many, so 90,000 rows of room.
+# Measured (sql_dev check --live, December 10, 2026): 36,821 permits in 82 s;
+# their inspection summary 27 s; their 70,137 contacts 80 s.
 ISSUED_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
 
 # The contacts on those permits (report_scripts.ISSUED_CONTACTS_SQL, 6.33):

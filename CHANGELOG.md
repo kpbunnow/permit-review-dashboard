@@ -15,7 +15,7 @@ Issued permits: three years of permits, and two more queues (staff request).
   - Failed Inspection Needs Follow-up: **Failed 31–90 days ago** / **Failed over 90 days ago**.
   - About To Expire, Need Renewal Or Final Inspection and Expired Close Permit: **Never inspected** / **Inspected, nothing scheduled** / **Inspection scheduled**.
   - Before the inspection summary arrives, a permit sits under **Inspections not loaded**, never a guess. The Issued permits list itself keeps its age cards. A view's own grouping is the `regroup` entry in `REVIEW_TYPES` (`viewTasks`).
-- **Room for about half again as many permits.** The answer limits rise to 90,000 permits (list and inspection summary) and 300,000 contacts. A larger answer is still refused, never cut short. At two years the queries took 62, 21 and 58 seconds; three years should still fit the 120-second limit. Check it on a city PC with `sql_dev check --live`, or with `--diagnose --database` (`db_issued_live` and its time).
+- **Room for about half again as many permits.** The answer limits rise to 90,000 permits (list and inspection summary) and 300,000 contacts. A larger answer is still refused, never cut short. At two years the queries took 62, 21 and 58 seconds; measured on a city PC before release at three years: the list (36,821 permits) in 82 seconds, the inspection summary in 27 and the contacts (70,137) in 80, all inside the 120-second limit.
 
 ## 6.39
 
