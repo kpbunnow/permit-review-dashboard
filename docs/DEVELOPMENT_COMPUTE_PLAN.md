@@ -34,14 +34,16 @@ failures. Do not raise caps or silently truncate to make a test pass.
 
 **Completion evidence:** repeatable counts, no page errors, timings/memory and
 clear limits at each size. Synthetic performance cannot certify SQL speed or
-Windows/Edge behavior. Approved PERF1 A/E stay held until narrowed city timings.
+Windows/Edge behavior. PERF1 A/E shipped in 6.29 at the maintainer's later
+direction; the 6.31 corrections preserve that decision. City counts/refresh
+timings remain pending, and personal/team staff acceptance remains deferred.
 
 ## 2. SQL authoring and full-projection validation (DEV2)
 
 **Objective:** catch bad quotes, JOIN order and projection errors before city tests.
 
-**Instructions:** implement ordinary SQL constants plus a tested wrapper
-generator that produces the current fixed remote execution text. Preserve
+**Instructions:** reuse the implemented DEV2 ordinary SQL constants, wrapper
+generator and corrected preflight/diagnostics; do not rebuild them. Preserve
 typed binding/order, source/probe parity, source IDs, budgets, loopback and
 read-only business access. Exercise quotes in comments/literals, NULLs,
 Unicode, parameters and representative full projections; a count-only probe

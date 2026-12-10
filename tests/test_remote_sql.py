@@ -56,6 +56,19 @@ class GeneratorTests(unittest.TestCase):
 
 
 class ProjectionTests(unittest.TestCase):
+    def test_comment_markers_in_literals_do_not_hide_columns_or_create_placeholders(self):
+        for text in ("-- quoted", "/* PLACEHOLDER */", "it's -- text", "/* a */ -- b"):
+            sql = "SELECT '" + text.replace("'", "''") + "' AS RecordID, 1 AS N FROM t"
+            self.assertEqual(dev.projection(sql), ["RecordID", "N"])
+            self.assertEqual(dev.projection_problems(sql, ("RecordID", "N")), [])
+            self.assertEqual(dev.sql_problems(sql), [])
+
+    def test_set_operation_output_names_come_from_the_first_select(self):
+        for op in ("UNION ALL", "UNION", "INTERSECT", "EXCEPT"):
+            self.assertEqual(dev.projection("SELECT a AS RecordID " + op + " SELECT b AS OtherName FROM t"), ["RecordID"])
+            self.assertIn("result lacks contract column RecordID",
+                          dev.projection_problems("SELECT a AS WrongName " + op + " SELECT b AS RecordID FROM t", ("RecordID",)))
+
     def test_every_registered_query_has_a_named_result_with_its_contract_columns(self):
         for report, spec in sd._SQL_REPORTS.items():
             sql = getattr(sd, spec["sql"])
@@ -91,6 +104,20 @@ def _completed(text):
 
 
 class ErrorPlaceTests(unittest.TestCase):
+    def test_comparison_failure_names_the_copy_query_that_actually_failed(self):
+        failure = sd.SSRSError(500, "PRIVATE driver text", sql_number=207, sql_line=12)
+        with mock.patch.object(sd, "_run_sql_report", side_effect=failure):
+            result = dev.worker(ROOT, "land_use_live", {"live": True, "params": [], "compare": True, "against": "copy"})
+        self.assertEqual(result["answer"]["sql_error"]["query"], "LAND_USE_SQL")
+        self.assertNotIn("PRIVATE", repr(result))
+
+    def test_ambiguous_authored_lines_do_not_report_the_first_match_as_certain(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "report_scripts.py").write_text('TEST_SQL = remote_batch("""\nSELECT x AS X\nFROM t\nUNION ALL\nSELECT x AS X\nFROM t\n""")\n', encoding="utf-8")
+            with mock.patch.object(sd, "TEST_SQL", rs.remote_batch("\nSELECT x AS X\nFROM t\nUNION ALL\nSELECT x AS X\nFROM t\n"), create=True):
+                self.assertIsNone(dev.source_line(folder, "TEST_SQL", 5))
+
     def run_failing(self, text, request=None):
         with mock.patch.object(sd.subprocess, "run", return_value=_completed(text)):
             with self.assertRaises(sd.SSRSError) as caught:

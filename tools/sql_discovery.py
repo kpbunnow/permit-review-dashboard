@@ -446,16 +446,21 @@ def run_compare_site_plan(against="copy"):
         raise DiscoveryError("internal: LAND_USE_LIVE_SQL does not end with %s" % _LIVE_TAIL)
     saved = sd.LAND_USE_LIVE_SQL
     started = time.monotonic()
+    query = "LAND_USE_SQL"
     try:
         copy_data = sd._run_sql_report("land_use")
         copy_ms = int((time.monotonic() - started) * 1000)
         if against == "copy":
             sd.LAND_USE_LIVE_SQL = live_sql.rstrip()[:-len(_LIVE_TAIL)] + "EXEC (@q);"
         started = time.monotonic()
+        query = "LAND_USE_LIVE_SQL"
         live_data = sd._run_sql_report("land_use_live")
         live_ms = int((time.monotonic() - started) * 1000)
     except sd.SSRSError as exc:
-        raise DiscoveryError(_category(exc), sql_place(exc))
+        place = sql_place(exc)
+        if "sql_error" in place:
+            place["sql_error"]["query"] = query
+        raise DiscoveryError(_category(exc), place)
     finally:
         sd.LAND_USE_LIVE_SQL = saved
     result = compare_site_plan(site_plan_rows(copy_data), site_plan_rows(live_data))
