@@ -87,7 +87,7 @@ D is optional and overlaps with C.
   current assignee the other views show. This satisfies C without a second
   query, and the "keep every active task" ground rule above no longer
   applies.
-- **A and E are held until the city re-measures.** With the task list down to
+- **Earlier hold (superseded by the implementation direction below).** With the task list down to
   two or so tasks per listed permit, the synthetic audit at today's size
   (1,000 permits) loads in 1.6 s and refreshes in 5.2 s, and change tracking
   works again (it stops above 20,000 tasks). If Refresh or My work is still

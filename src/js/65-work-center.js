@@ -167,7 +167,8 @@ function workLoadSources(sources){
       });
       WORK.sources[id] = { at: s.at, items: items, contract: s.contract ? workClone(s.contract) : null,
         revision: typeof s.revision === "string" ? s.revision : "", provenance: s.provenance ? workClone(s.provenance) : null,
-        person: typeof s.person === "string" ? s.person : null };
+        person: typeof s.person === "string" ? s.person : null,
+        observed: typeof s.observed === "string" ? s.observed : "" };
     });
 }
 
@@ -186,7 +187,11 @@ function workLoadEvents(events){
       })
       .slice(-CONFIG.WORK.MAX_EVENTS);
 }
-// Kept as the public name; the merging write lives in 64-work-storage.js.
+// Change alerts belong to the person whose baseline produced them. Older
+// unscoped events stay stored, never guessed to belong to the current name.
+function workEventsForPerson(){
+  return WORK.person ? WORK.events.filter(function(e){ return e.person === WORK.person; }) : [];
+}
 // One record's tasks across every track, tagged with the report they came
 // from. Cached per record per day: ages change at midnight, report data only
 // changes with a new renderAll (which replaces the record objects).
@@ -514,7 +519,7 @@ function observeWork(){
     var differences = compatible && samePerson ? workDiff(previous && previous.items, items, alias.ignored, elsewhere) : [];
     if (previous && !compatible) WORK.observationNotice = "Observation format updated; a new baseline was established without change alerts. Personal tracking and prior acknowledgments were retained.";
     if (alias.ignored.size) WORK.observationNotice = "Some task identities are missing or ambiguous; change alerts for those tasks were not inferred. Personal notes were not moved.";
-    differences.forEach(function(e, i){ WORK.events.push({id: source + ":" + at + ":" + revision + ":" + i, record: e.record, text: e.text, at: at, seen: false}); });
+    differences.forEach(function(e, i){ WORK.events.push({id: JSON.stringify([source, at, revision, WORK.person, i]), person: WORK.person, record: e.record, text: e.text, at: at, seen: false}); });
     WORK.events = WORK.events.slice(-CONFIG.WORK.MAX_EVENTS);
     WORK.sources[source] = {at: at, items: items, contract: contract, revision: revision, provenance: provenance, person: WORK.person, observed: new Date().toISOString()};
     changed = true;

@@ -44,7 +44,10 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
    WHERE errors encountered during S1, an unreplaced `/* NAME */` splice, and
    (6.28) problems in the full result SELECT: an unnamed or repeated column,
    or a column the view contract requires that the query no longer returns.
-   `result_columns` says how many columns the result has. These checks are not a SQL Server
+   Quoted comment markers stay literal; set-operation output names come from
+   the first SELECT. `result_columns` says how many columns the result has.
+   These structural checks cover the authored patterns, not every T-SQL
+   grammar form. They are not a SQL Server
    compiler, permission check or proof that database columns exist. A registered
    SQL report without a DATABASE_VIEWS contract is explicitly labelled shape
    only; do not treat it as verified key/row mapping.
