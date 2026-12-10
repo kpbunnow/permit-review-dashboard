@@ -35,12 +35,12 @@ class TaskPopulationTests(unittest.TestCase):
         self.add('Final Inspection')
         self.add('Close Permit')
         self.add('Permit Issuance')
-        predicate = rs.TASKS_CANDIDATE_FROM_SQL.replace("''", "'")
+        predicate = rs.TASKS_CANDIDATE_FROM_SQL
         found = self.db.execute('SELECT B.SD_PRO_DES, NULLIF(B.SD_CHK_LV2,\'\') ' + predicate).fetchall()
         self.assertEqual(sorted(found, key=lambda r: r[0]),
                          [('Landmark Review', None), ('Local Historic Review', 'N'), ('Plan Review', 'N'), ('Zoning Review', None)])
         probe = dict(rs.DB_PROBES)['db_tasks_live']
-        self.assertIn(rs.TASKS_CANDIDATE_FROM_SQL, probe)
+        self.assertIn(rs.remote_text(rs.TASKS_CANDIDATE_FROM_SQL), probe)
         self.assertEqual(self.db.execute('SELECT COUNT(*) ' + predicate).fetchone()[0], 4)
 
     def test_task_names_match_the_page(self):
@@ -50,7 +50,7 @@ class TaskPopulationTests(unittest.TestCase):
         block = config[config.index('TRACK_TASKS: {'):]
         block = block[:block.index('}')]
         page = set(re.findall(r'"([^"]+)"', block))
-        sql = set(re.findall(r"''([^']+)''", rs.TASKS_CANDIDATE_FROM_SQL.split('SD_PRO_DES IN')[1]))
+        sql = set(re.findall(r"'([^']+)'", rs.TASKS_CANDIDATE_FROM_SQL.split('SD_PRO_DES IN')[1]))
         self.assertEqual(page, sql)
 
     def test_record_facts_and_parent_joins_are_materialized_before_final_task_projection(self):

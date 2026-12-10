@@ -39,6 +39,18 @@ the production endpoint into a configurable SQL runner.
    repository.
 2. **Query** (`report_scripts.py`). Use SELECT only, plus the query's own `#temp`
    tables. Return the columns the page reads, with the row key on every row.
+   - **Write the SQL the server runs** (6.28, DEV2). A linked-server query is
+     `NAME = remote_batch(r"""...""")` and its count probe is
+     `remote_count(CANDIDATE_FROM_SQL)`: quotes, comments and apostrophes are
+     written normally and the doubling for `N'...'` is generated. Never write
+     `DECLARE @q` or `EXEC ('...')` by hand (a test refuses it). Share one
+     plain `..._CANDIDATE_FROM_SQL` predicate between the query (spliced in
+     with `.replace("/* NAME */", ...)`) and its probe.
+   - **Preflight:** `python tools/sql_dev.py check <view>` checks the quoting,
+     JOIN/APPLY order, unreplaced `/* NAME */` placeholders and the full result
+     SELECT: every column named, none repeated, and every contract column
+     (`required` and `columns`) present. It is not a SQL Server compiler;
+     schema errors still surface only on a live run, as below.
    - **Order:** if the view is paged, sort by the paging keys and return at
      most `limit + 1` rows. The extra row only proves that a next page exists;
      the server removes it. The request's logical `limit` stays the displayed
@@ -51,7 +63,8 @@ the production endpoint into a configurable SQL runner.
    - **Request values:** bind them; never paste them into the query text.
      - A local query uses `@p_<name>`.
      - A linked-server query keeps `?` markers in its remote text and ends
-       with `EXEC (@q, @p_a, @p_b, ...) AT ERDBPROD;`. Pass one argument per
+       with `EXEC (@q, @p_a, @p_b, ...) AT ERDBPROD;`: write
+       `remote_batch(sql, params=("@p_a", "@p_b"))`. Pass one argument per
        marker, in marker order. A value used twice is passed twice.
    - **Text search:** a `text` value is literal. Compare it with `CHARINDEX`,
      not as a `LIKE` pattern.

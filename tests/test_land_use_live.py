@@ -32,7 +32,7 @@ class QueryTextTests(unittest.TestCase):
     def test_live_read_only_and_fixed(self):
         sql = rs.LAND_USE_LIVE_SQL
         self.assertTrue(sql.rstrip().endswith("EXEC (@q) AT ERDBPROD;"))
-        self.assertIn(rs.LAND_USE_LIVE_CANDIDATE_FROM_SQL, sql)
+        self.assertIn(rs.remote_text(rs.LAND_USE_LIVE_CANDIDATE_FROM_SQL), sql)
         for word in ("INSERT", "UPDATE ", "DELETE", "MERGE", "DROP", "INTO #", "PL_LAND_WORKFLOW", "PL_LNDUSE"):
             self.assertNotIn(word, sql, word)
         self.assertEqual(sd._SQL_REPORTS["land_use_live"]["linked"], "ERDBPROD")
@@ -55,7 +55,7 @@ class QueryTextTests(unittest.TestCase):
                      "ORDER BY T.B1_ALT_ID, T.SD_PRO_ORD, T.PARENT, T.SD_PRO_DES;"):
             self.assertIn(text, sql, text)
         self.assertIn("x.PARENTTASKNAME", cand)
-        self.assertIn("P.SD_PRO_DES = ''LM Agency Verification'' AND P.SD_CHK_LV1 = ''Y''", cand)
+        self.assertIn("P.SD_PRO_DES = 'LM Agency Verification' AND P.SD_CHK_LV1 = 'Y'", cand)
         # The page's client timeout and single-flight wait cover the extra try.
         self.assertEqual(sd.LAND_USE_FETCH_BUDGET_SECONDS,
                          sd.SSRS_TIMEOUT + 30 + sd.LAND_USE_LIVE_SQL_TIMEOUT + 30 + sd.LAND_USE_SQL_TIMEOUT + 30)
@@ -156,7 +156,7 @@ class CandidatePopulationTests(unittest.TestCase):
           CREATE TABLE dbo.GPROCESS_GROUP (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT, B1_PER_ID3 TEXT,
             RELATION_SEQ_ID INT, PARENTTASKNAME TEXT);
         """)
-        shared = rs.LAND_USE_LIVE_CANDIDATE_FROM_SQL.replace("''", "'")
+        shared = rs.LAND_USE_LIVE_CANDIDATE_FROM_SQL
         self.shared = shared
         match = re.search(r"OUTER APPLY \((SELECT CASE[\s\S]*?)\) AS PG\n", shared)
         self.assertIsNotNone(match)

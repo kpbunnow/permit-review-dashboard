@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.28
+
+Developer tooling for writing and checking queries (roadmap DEV2). Nothing staff see changes, and every query the city runs is byte-for-byte the same text as in 6.26.
+
+- **Queries are written as the SQL the server runs.** The live (ERDBPROD) queries and their count checks used to be hand-written inside a quoted block with every quote mark doubled; one missed quote in a comment broke the Issued query in 6.12. Now `remote_batch()` and `remote_count()` in `report_scripts.py` generate that quoting, and a test refuses hand-written remote blocks.
+- **The developer check reads the whole query, not just its count.** `tools/sql_dev.py check` now also finds the query's result columns and reports one that has no name, appears twice, or is required by the view but missing, plus any `/* NAME */` placeholder left unreplaced.
+- **A failed developer run says where it failed.** When SQL Server rejects a query, the developer report gives the SQL error number, the line in the query and the matching line in `report_scripts.py`, never the error message itself. The staff program's own messages are unchanged.
+
 ## 6.27
 
 - **No hidden queue after switching.** Leaving No review needed for My work no longer stores My work as that view's next queue. The parent Issuance queue is remembered correctly, and older saved child queues are normalized while retaining status/staff selections.

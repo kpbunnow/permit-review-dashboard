@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.27"
+VERSION = "6.28"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -953,10 +953,15 @@ def seconds_since_ping():
 class SSRSError(Exception):
     """An error fetching SSRS, carrying the HTTP status to return to the browser."""
 
-    def __init__(self, http_code, message):
+    def __init__(self, http_code, message, sql_number=None, sql_line=None):
         super().__init__(message)
         self.http_code = http_code
         self.message = message
+        # Roadmap DEV2 (6.28): SQL Server's error number and the line in the
+        # batch, when the database said so. Numbers only; the developer kit
+        # reports them, staff messages do not.
+        self.sql_number = sql_number
+        self.sql_line = sql_line
 
 
 # ----------------------------------------------------------------------------
@@ -1308,38 +1313,55 @@ def _run_sql_report(report, selftest=False, request=None, budget=None):
             code = int(parts[0])
         except (ValueError, IndexError):
             code = 0
-        detail = redact(parts[1] if len(parts) > 1 else "(no message)")
-        if request is not None:
-            # Driver messages can contain host/logins and transformed input
-            # that exact-value replacement cannot reliably remove.
-            messages = {
-                403: (403, "Your Windows account cannot read this data source. Ask the maintainer to check access."),
-                504: (504, "This data query timed out. Narrow the request or retry later."),
-                0: (502, "The data source could not be reached. Check the city network or VPN and retry."),
-                413: (413, "This data answer exceeds its safe load limit. Narrow the request or ask the maintainer to review its budget."),
-            }
-            status, hint = messages.get(code, (500, "This data query failed. Ask the maintainer to check the source contract."))
-            raise SSRSError(status, hint)
-        if code == 413:
-            raise SSRSError(413, HISTORY_LIMIT_HINT)
-        if code == 403:
-            raise SSRSError(403, "Database: your Windows account cannot read %s.\n\n%s\n\nDetail: %s"
-                            % (where, spec["why"], detail))
-        if code == 504:
-            raise SSRSError(504, "Database: the %s query timed out. Try Refresh data again "
-                                 "later.\n\nDetail: %s" % (label, detail))
-        if code == 0:
-            raise SSRSError(502, "Database: could not reach the database server for the %s "
-                                 "data. Check the city network or VPN.\n\nDetail: %s" % (label, detail))
-        raise SSRSError(500, "Database: the %s query failed. The query in report_scripts.py "
-                             "(%s) may no longer match the database.\n\nDetail: %s"
-                        % (label, spec["query_name"], detail))
+        detail = parts[1] if len(parts) > 1 else "(no message)"
+        sql_number = sql_line = None
+        where_failed = _SQL_ERROR_PLACE.match(detail)
+        if where_failed:
+            sql_number, sql_line = int(where_failed.group(1)), int(where_failed.group(2))
+            detail = detail[where_failed.end():] or "(no message)"
+        detail = redact(detail)
+        failure = _sql_failure(code, detail, request, spec, label, where)
+        failure.sql_number, failure.sql_line = sql_number, sql_line
+        raise failure
     stderr = result.stderr.decode("utf-8", errors="replace").strip()
     if request is not None:
         raise SSRSError(500, "The data query returned an unexpected answer. Retry or ask the maintainer to check this source.")
     raise SSRSError(500, "Unexpected PowerShell output from the %s query.\n\n"
                          "stdout (first 400 chars):\n%s\n\nstderr:\n%s"
                     % (label, redact(stdout[:400]), redact(stderr) or "(empty)"))
+
+
+# "SQL#<number>@<line>:" ahead of a database error message (PS_SQL_SCRIPT).
+_SQL_ERROR_PLACE = re.compile(r"SQL#(-?\d{1,9})@(\d{1,9}):")
+
+
+def _sql_failure(code, detail, request, spec, label, where):
+    """The staff-facing SSRSError for one failed database query (to raise)."""
+    if request is not None:
+        # Driver messages can contain host/logins and transformed input
+        # that exact-value replacement cannot reliably remove.
+        messages = {
+            403: (403, "Your Windows account cannot read this data source. Ask the maintainer to check access."),
+            504: (504, "This data query timed out. Narrow the request or retry later."),
+            0: (502, "The data source could not be reached. Check the city network or VPN and retry."),
+            413: (413, "This data answer exceeds its safe load limit. Narrow the request or ask the maintainer to review its budget."),
+        }
+        status, hint = messages.get(code, (500, "This data query failed. Ask the maintainer to check the source contract."))
+        return SSRSError(status, hint)
+    if code == 413:
+        return SSRSError(413, HISTORY_LIMIT_HINT)
+    if code == 403:
+        return SSRSError(403, "Database: your Windows account cannot read %s.\n\n%s\n\nDetail: %s"
+                        % (where, spec["why"], detail))
+    if code == 504:
+        return SSRSError(504, "Database: the %s query timed out. Try Refresh data again "
+                             "later.\n\nDetail: %s" % (label, detail))
+    if code == 0:
+        return SSRSError(502, "Database: could not reach the database server for the %s "
+                             "data. Check the city network or VPN.\n\nDetail: %s" % (label, detail))
+    return SSRSError(500, "Database: the %s query failed. The query in report_scripts.py "
+                         "(%s) may no longer match the database.\n\nDetail: %s"
+                    % (label, spec["query_name"], detail))
 
 
 def _run_powershell_sql(selftest=False):

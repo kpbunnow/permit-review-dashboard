@@ -23,8 +23,8 @@ class IssuancePopulationTests(unittest.TestCase):
           CREATE TABLE dbo.F4FEEITEM (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT,
             B1_PER_ID3 TEXT, REC_STATUS TEXT, GF_ITEM_STATUS_FLAG TEXT);
         ''')
-        self.case = rs.ISSUANCE_REVIEW_BASIS_SQL.replace("''", "'")
-        shared = rs.ISSUANCE_CANDIDATE_FROM_SQL.replace("''", "'")
+        self.case = rs.ISSUANCE_REVIEW_BASIS_SQL
+        shared = rs.ISSUANCE_CANDIDATE_FROM_SQL
         # Use the exact CASE and WHERE/JOIN population, substituting only
         # SQLite's missing CROSS APPLY syntax. Correlation keys stay intact.
         a = shared.index('CROSS APPLY')

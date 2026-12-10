@@ -22,7 +22,7 @@ class IssuedQueryTextTests(unittest.TestCase):
     def test_read_only_live_and_fixed(self):
         sql = rs.ISSUED_SQL
         self.assertTrue(sql.rstrip().endswith("EXEC (@q) AT ERDBPROD;"))
-        self.assertIn(rs.ISSUED_CANDIDATE_FROM_SQL, sql)
+        self.assertIn(rs.remote_text(rs.ISSUED_CANDIDATE_FROM_SQL), sql)
         for word in ("INSERT", "UPDATE ", "DELETE", "MERGE", "DROP", "EXEC (@q,", "INTO #"):
             self.assertNotIn(word, sql.upper() if word.isupper() else sql, word)
         self.assertEqual(sd._SQL_REPORTS["issued"]["linked"], "ERDBPROD")
@@ -33,12 +33,12 @@ class IssuedQueryTextTests(unittest.TestCase):
         # BPERMIT_DETAIL.FIRST_ISSUED_DATE (not written on the live server
         # since 2010; 6.10 listed nothing).
         self.assertNotIn("FIRST_ISSUED_DATE", rs.ISSUED_SQL)
-        self.assertIn("G.SD_PRO_DES = ''Permit Issuance'' AND G.SD_APP_DES = ''Issued''", shared)
-        self.assertIn("G.SD_CHK_LV2 = ''Y''", shared)
+        self.assertIn("G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'", shared)
+        self.assertIn("G.SD_CHK_LV2 = 'Y'", shared)
         self.assertIn("iss.IssuedDate >= " + TSQL_WINDOW, shared)
         self.assertIn("PD.B1_CLOSED_DATE IS NULL", shared)
-        self.assertIn("A.B1_PER_TYPE IN (''Building'',''Zoning'')", shared)
-        self.assertIn("A.B1_APPL_STATUS NOT IN (''VOID'',''VOIDED'')", shared)
+        self.assertIn("A.B1_PER_TYPE IN ('Building','Zoning')", shared)
+        self.assertIn("A.B1_APPL_STATUS NOT IN ('VOID','VOIDED')", shared)
         # The page's parser requires exactly the server's key columns.
         for column in sd.DATABASE_VIEWS["issued"]["required"] + sd.DATABASE_VIEWS["issued"]["columns"]:
             self.assertIn(" AS %s" % column, rs.ISSUED_SQL, column)
@@ -120,7 +120,7 @@ class FixedQueryClauseOrderTests(unittest.TestCase):
         self.assertEqual(clause_order_problems(bad), ["JOIN"])
         # The 6.11 shape itself: candidates pasted straight into the SELECT.
         shipped = ("DECLARE @q nvarchar(max) = N'\nSELECT A.B1_ALT_ID AS RecordID\n"
-                   + rs.ISSUED_CANDIDATE_FROM_SQL + "\nLEFT JOIN dbo.BWORKDES AS BW ON BW.x = A.x\n"
+                   + rs.remote_text(rs.ISSUED_CANDIDATE_FROM_SQL) + "\nLEFT JOIN dbo.BWORKDES AS BW ON BW.x = A.x\n"
                    "OUTER APPLY (SELECT TOP 1 y FROM v WHERE v.id = A.id ORDER BY y) AS ad\n"
                    "ORDER BY A.B1_ALT_ID;\n';\nEXEC (@q) AT ERDBPROD;")
         self.assertEqual(clause_order_problems(shipped), ["JOIN", "APPLY"])
@@ -141,7 +141,7 @@ class IssuedPopulationTests(unittest.TestCase):
           CREATE TABLE dbo.GPROCESS (SERV_PROV_CODE TEXT, B1_PER_ID1 TEXT, B1_PER_ID2 TEXT, B1_PER_ID3 TEXT,
             SD_PRO_DES TEXT, SD_APP_DES TEXT, SD_CHK_LV2 TEXT, G6_STAT_DD TEXT);
         """)
-        self.shared = rs.ISSUED_CANDIDATE_FROM_SQL.replace("''", "'")
+        self.shared = rs.ISSUED_CANDIDATE_FROM_SQL
         # SQLite has no CROSS APPLY: the same inner SELECT becomes a
         # correlated scalar subquery (one value per permit either way).
         match = re.search(r"CROSS APPLY \((SELECT MAX\(G\.G6_STAT_DD\) AS IssuedDate[\s\S]*?)\) AS iss\n", self.shared)
