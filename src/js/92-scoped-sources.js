@@ -189,7 +189,7 @@ function scopedFetch(sourceId, params){
   if (SCOPED_CACHE.inflight.has(key)) return SCOPED_CACHE.inflight.get(key);
   if (SCOPED_CACHE.inflight.size >= SCOPED_CACHE.maxEntries) return Promise.reject(new Error(def.label + " is busy. Wait for another request to finish, then try again."));
   var started = Date.now();
-  var work = fetchReportText({url: def.url + (query ? "?" + query : ""), label: def.label,
+  var work = fetchReportText({url: scopedUrl(sourceId, params), label: def.label,
                               timeoutMs: def.timeoutMs, maxBytes: def.maxBytes, contract: {schema: def.schema}})
     .then(function(got){
       // An explicit import supersedes a fetch that was already running.

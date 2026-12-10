@@ -48,6 +48,12 @@ class GeneratorTests(unittest.TestCase):
         for name in linked:
             self.assertRegex(SOURCE, r"\n" + name + r" = remote_batch\(", name)
 
+    def test_live_queries_share_one_street_address_expression(self):
+        # 6.30 audit: the four copies became ADDRESS_LINE_SQL; keep it one.
+        self.assertEqual(SOURCE.count("+ CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'')"), 1)
+        for name in ("HISTORIC_SQL", "TASKS_SQL", "ISSUANCE_SQL", "ISSUED_SQL"):
+            self.assertIn(rs.remote_text(rs.ADDRESS_LINE_SQL), getattr(rs, name), name)
+
 
 class ProjectionTests(unittest.TestCase):
     def test_every_registered_query_has_a_named_result_with_its_contract_columns(self):

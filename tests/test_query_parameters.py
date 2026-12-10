@@ -130,7 +130,7 @@ class RequestTests(unittest.TestCase):
     def test_paging_walks_every_row_once_in_key_order(self):
         seen, query = [], "record=" + PERMIT
         for _ in range(10):
-            data = sd.fetch_database_view("sqlsyn_events", sd.parse_view_request("sqlsyn_events", query))
+            data = sd.fetch_database_view_with_cache("sqlsyn_events", sd.parse_view_request("sqlsyn_events", query))[0]
             root = ET.fromstring(data)
             seen += [el.get("Seq") for el in root.iter("{%s}Details" % syn.NS)]
             cursor = sd.answer_next_cursor(data)
@@ -166,13 +166,13 @@ class RequestTests(unittest.TestCase):
             one = sd.parse_view_request("sqlsyn_issued", "since=2026-11-01")
             same = sd.parse_view_request("sqlsyn_issued", "since=2026-11-01")
             other = sd.parse_view_request("sqlsyn_issued", "since=2026-12-01")
-            a = sd.fetch_database_view("sqlsyn_issued", one)
-            b = sd.fetch_database_view("sqlsyn_issued", same)
-            c = sd.fetch_database_view("sqlsyn_issued", other)
+            a = sd.fetch_database_view_with_cache("sqlsyn_issued", one)[0]
+            b = sd.fetch_database_view_with_cache("sqlsyn_issued", same)[0]
+            c = sd.fetch_database_view_with_cache("sqlsyn_issued", other)[0]
             self.assertIs(a, b)
             self.assertEqual(len(executor.calls), 2)
             self.assertNotEqual(a, c)
-            sd.fetch_database_view("sqlsyn_issued", sd.parse_view_request("sqlsyn_issued", "since=2026-11-20"))
+            sd.fetch_database_view_with_cache("sqlsyn_issued", sd.parse_view_request("sqlsyn_issued", "since=2026-11-20"))[0]
             self.assertEqual(len(caches), 2)                  # bounded: the oldest scope was dropped
 
     def test_scoped_caches_are_bounded_by_bytes(self):
@@ -180,7 +180,7 @@ class RequestTests(unittest.TestCase):
         caches = sd._ScopedCaches(50, 1)
         with mock.patch.object(sd.subprocess, "run", executor), mock.patch.object(sd, "_scoped_caches", caches):
             for since in ("2026-11-01", "2026-11-02", "2026-11-03"):
-                sd.fetch_database_view("sqlsyn_issued", sd.parse_view_request("sqlsyn_issued", "since=" + since))
+                sd.fetch_database_view_with_cache("sqlsyn_issued", sd.parse_view_request("sqlsyn_issued", "since=" + since))[0]
         self.assertEqual(len(caches), 0)  # oversized entries are served but not retained
 
 

@@ -322,6 +322,25 @@ SELECT w.[RECORD_ID]
   FROM dbo.BI_PERMIT_ACTIVE_WORKFLOW AS w;
 """
 
+# The street line of a record's primary address (replaces Accela's
+# FN_GET_ADDRESS_INFO), shared by the linked queries below through their
+# /* ADDRESS_LINE */ placeholder: the body of an OUTER APPLY that reads the
+# record as alias A. Plain SQL, like the candidate fragments.
+ADDRESS_LINE_SQL = """    SELECT TOP 1 UPPER(LTRIM(
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
+           )) AS AddrLine
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR"""
+
 # The Historic view's query (direct-SQL migration Phase 3, December 2026),
 # used only when HISTORIC_SOURCE (serve_dashboard.py) says so. The Historic
 # report reads live Accela data, and the AccelaReporting base tables are a
@@ -468,20 +487,7 @@ LEFT JOIN PR AS pr ON pr.SERV_PROV_CODE = A.SERV_PROV_CODE AND pr.B1_PER_ID1 = A
 LEFT JOIN AC AS ac ON ac.SERV_PROV_CODE = A.SERV_PROV_CODE AND ac.B1_PER_ID1 = A.B1_PER_ID1
                   AND ac.B1_PER_ID2 = A.B1_PER_ID2 AND ac.B1_PER_ID3 = A.B1_PER_ID3
 OUTER APPLY (   -- street line, primary address first (replaces FN_GET_ADDRESS_INFO)
-    SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
-           )) AS AddrLine
-    FROM dbo.B3ADDRES AS y
-    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
+/* ADDRESS_LINE */
 ) AS ad
 OUTER APPLY (   -- Local Historic District and Landmark: ADDRESS attributes (Landmark join fixed)
     SELECT TOP 1 a1.L1_ATTRIBUTE_VALUE AS Dist, a2.L1_ATTRIBUTE_VALUE AS LM
@@ -502,7 +508,7 @@ OUTER APPLY (   -- Local Historic District and Landmark: ADDRESS attributes (Lan
 ORDER BY CASE WHEN ink.DT IS NULL THEN 1 ELSE 0 END, ink.DT, A.B1_ALT_ID;
 
 DROP TABLE #rp;
-""")
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL))
 
 # Every active workflow task on a Building or Zoning permit, one row per task
 # instance, read LIVE through the ERDBPROD linked server like HISTORIC_SQL
@@ -581,20 +587,7 @@ LEFT JOIN dbo.BWORKDES AS BW
   ON BW.SERV_PROV_CODE = k.SERV_PROV_CODE AND BW.B1_PER_ID1 = k.B1_PER_ID1
  AND BW.B1_PER_ID2 = k.B1_PER_ID2 AND BW.B1_PER_ID3 = k.B1_PER_ID3
 OUTER APPLY (   -- street line, primary address first (as HISTORIC_SQL)
-    SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
-           )) AS AddrLine
-    FROM dbo.B3ADDRES AS y
-    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
+/* ADDRESS_LINE */
 ) AS ad;
 CREATE CLUSTERED INDEX ix_trecords ON #trecords (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3);
 
@@ -643,7 +636,7 @@ DROP TABLE #tparents;
 DROP TABLE #trecords;
 DROP TABLE #tkeys;
 DROP TABLE #tk;
-""".replace("/* TASK_CANDIDATES */", TASKS_CANDIDATE_FROM_SQL))
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* TASK_CANDIDATES */", TASKS_CANDIDATE_FROM_SQL))
 
 # The permit-issuance queue (roadmap C1, 5.72): permits whose ACTIVE workflow
 # task is Permit Issuance, read live through ERDBPROD like TASKS_SQL, with the
@@ -797,27 +790,14 @@ OUTER APPLY (   -- and which (names, comma separated)
         FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS NAMES
 ) AS op
 OUTER APPLY (   -- street line, primary address first (as TASKS_SQL)
-    SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
-           )) AS AddrLine
-    FROM dbo.B3ADDRES AS y
-    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
+/* ADDRESS_LINE */
 ) AS ad
 ORDER BY A.B1_ALT_ID, t.RELATION_SEQ_ID, t.SD_STP_NUM;
 
 DROP TABLE #hold;
 DROP TABLE #fee;
 DROP TABLE #iss;
-""".replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL))
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUANCE_CANDIDATES */", ISSUANCE_CANDIDATE_FROM_SQL))
 
 
 # Review history for the Metrics panel (roadmap D1, 5.75): every recorded
@@ -1245,23 +1225,10 @@ LEFT JOIN dbo.BWORKDES AS BW
   ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
  AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
 OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
-    SELECT TOP 1 UPPER(LTRIM(
-             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
-           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
-           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') = '' AND ISNULL(y.B1_UNIT_START,'') <> '' THEN ', #' + y.B1_UNIT_START ELSE '' END
-           + CASE WHEN ISNULL(y.B1_UNIT_TYPE,'') <> '' THEN ', ' + y.B1_UNIT_TYPE + ' ' + ISNULL(y.B1_UNIT_START,'') ELSE '' END
-           )) AS AddrLine
-    FROM dbo.B3ADDRES AS y
-    WHERE y.SERV_PROV_CODE = A.SERV_PROV_CODE AND y.B1_PER_ID1 = A.B1_PER_ID1
-      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
-    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR
+/* ADDRESS_LINE */
 ) AS ad
 ORDER BY A.IssuedDate DESC, A.B1_ALT_ID;
-""".replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* ISSUED_CANDIDATES */", ISSUED_CANDIDATE_FROM_SQL))
 
 # Direct-SQL migration, Phase 1: can this Windows account read each data source
 # the dashboard may read directly, and how current is it? Each probe returns

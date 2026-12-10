@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.29"
+VERSION = "6.30"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -191,7 +191,6 @@ LAND_USE_LIVE_SQL = report_scripts.LAND_USE_LIVE_SQL
 # settings.ini (launch_app.py), or PERMIT_DASH_ACTIVE_SOURCE for the console
 # server, so testing it never means editing an installed file.
 DATA_SOURCES = ("report", "database", "auto")
-ACTIVE_WORKFLOW_SOURCES = DATA_SOURCES
 ACTIVE_WORKFLOW_SOURCE = "auto"
 ACTIVE_WORKFLOW_SQL_TIMEOUT = 60
 ACTIVE_WORKFLOW_SQL = report_scripts.ACTIVE_WORKFLOW_SQL
@@ -250,18 +249,6 @@ def set_data_source(report, value):
         return False
     globals()[SOURCE_SETTINGS[report][0]] = choice
     return True
-
-
-def set_active_workflow_source(value):
-    return set_data_source("active_workflow", value)
-
-
-def set_historic_source(value):
-    return set_data_source("historic", value)
-
-
-def set_land_use_source(value):
-    return set_data_source("land_use", value)
 
 
 # A typo here is reported when the server starts (main), not at import.
@@ -1706,8 +1693,7 @@ def fetch_historic_upstream():
 
 
 # Reading the reason out of a report-server error page lives in
-# report_scripts.py; these names keep the server's callers and tests unchanged.
-_REASON_MAX_CHARS = report_scripts.REASON_MAX_CHARS
+# report_scripts.py; this name keeps the server's callers and tests unchanged.
 report_server_reason = report_scripts.report_server_reason
 
 
@@ -2029,15 +2015,10 @@ for _view_id in list(DATABASE_VIEWS):
     _install_database_view(_view_id)
 
 
-def fetch_database_view(view_id, request=None):
-    """A DATABASE_VIEWS view's XML (cached, single-flight). Raise SSRSError.
-    A parameterized view needs its validated request (parse_view_request)."""
-    data, _cache_used = fetch_database_view_with_cache(view_id, request)
-    return data
-
-
 def fetch_database_view_with_cache(view_id, request=None):
-    """(data, the cache that produced it) - the cache gives provenance."""
+    """A DATABASE_VIEWS view's XML (cached, single-flight) and the cache that
+    produced it (the cache gives provenance). Raise SSRSError. A parameterized
+    view needs its validated request (parse_view_request)."""
     if DATABASE_VIEWS[view_id].get("params"):
         data, from_cache, cache = _scoped_caches.get(request)
     else:

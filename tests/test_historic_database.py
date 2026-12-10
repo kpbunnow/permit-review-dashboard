@@ -42,7 +42,7 @@ class SourceTests(unittest.TestCase):
                                  setattr(sd, "HISTORIC_SOURCE", saved[1])))
 
     def test_the_report_server_stays_the_default(self):
-        self.assertTrue(sd.set_historic_source("report"))
+        self.assertTrue(sd.set_data_source("historic", "report"))
         with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<r/>") as fetch, \
              mock.patch.object(sd, "_run_powershell_historic_sql") as sql:
             self.assertEqual(sd.fetch_historic_upstream(), b"<r/>")
@@ -51,18 +51,18 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(sd._historic_cache.fetcher, "fetch_historic_upstream")
 
     def test_each_report_chooses_independently(self):
-        self.assertTrue(sd.set_historic_source("database"))
-        self.assertTrue(sd.set_active_workflow_source("report"))
+        self.assertTrue(sd.set_data_source("historic", "database"))
+        self.assertTrue(sd.set_data_source("active_workflow", "report"))
         self.assertEqual((sd.ACTIVE_WORKFLOW_SOURCE, sd.HISTORIC_SOURCE), ("report", "database"))
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
              mock.patch.object(sd, "_run_powershell_historic_sql", return_value=b"<db/>"):
             self.assertEqual(sd.fetch_historic_upstream(), b"<db/>")
         fetch.assert_not_called()
-        self.assertFalse(sd.set_historic_source("live"))
+        self.assertFalse(sd.set_data_source("historic", "live"))
         self.assertEqual(sd.HISTORIC_SOURCE, "database")
 
     def test_auto_falls_back_to_the_report(self):
-        self.assertTrue(sd.set_historic_source("auto"))
+        self.assertTrue(sd.set_data_source("historic", "auto"))
         with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
              mock.patch.object(sd, "_run_powershell_historic_sql", side_effect=sd.SSRSError(403, "x")), \
              self.assertLogs("permit_dashboard", "WARNING") as logs:
@@ -74,7 +74,7 @@ class SourceTests(unittest.TestCase):
         # Historic can really be empty; only the active workflow treats empty as broken.
         empty = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits" Name="ActiveLandmarkHistoricReviewPermits" DashboardSource="database">'
                  b'<Tablix1><Details_Collection /></Tablix1></Report>')
-        self.assertTrue(sd.set_historic_source("auto"))
+        self.assertTrue(sd.set_data_source("historic", "auto"))
         with mock.patch.object(sd, "_run_powershell_fetch") as fetch, \
              mock.patch.object(sd, "_run_powershell_historic_sql", return_value=empty):
             self.assertEqual(sd.fetch_historic_upstream(), empty)
@@ -83,7 +83,7 @@ class SourceTests(unittest.TestCase):
     def test_auto_falls_back_when_rows_lack_the_record_column(self):
         bad = (b'<Report xmlns="ActiveLandmarkHistoricReviewPermits" Name="ActiveLandmarkHistoricReviewPermits"><Tablix1><Details_Collection>'
                b'<Details Address="1 EXAMPLE ST" /></Details_Collection></Tablix1></Report>')
-        self.assertTrue(sd.set_historic_source("auto"))
+        self.assertTrue(sd.set_data_source("historic", "auto"))
         with mock.patch.object(sd, "_run_powershell_fetch", return_value=b"<report/>") as fetch, \
              mock.patch.object(sd, "_run_powershell_historic_sql", return_value=bad), \
              self.assertLogs("permit_dashboard", "WARNING") as logs:

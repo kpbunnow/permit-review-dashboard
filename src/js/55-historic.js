@@ -256,8 +256,7 @@ function parseHistoricXmlContent(text, where){
   if (details.length === 0) details = doc.getElementsByTagName("Details");
   var rows = [];
   for (var i = 0; i < details.length; i++) {
-    var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+    var row = attributeRow(details[i]);
     if (Object.prototype.hasOwnProperty.call(row, H.NAMED_COLUMNS.RECORD_ID)) {
       var normalized = {};
       Object.keys(H.NAMED_COLUMNS).forEach(function(field){
@@ -327,23 +326,6 @@ function mergeHistoricRows(permits, rows){
     mergeHistoricRow(p, row);
   });
   return { rows: rows.length, skipped: skipped };
-}
-
-// Adapter used by isolated parser tests and callers with already-fetched
-// Historic text. The application commits generation-checked results through
-// 57-reports.js; both paths share the same report state.
-function mergeHistoricResult(data, got){
-  var provider = REPORT_SOURCES.historic;
-  try {
-    if (got.error) throw got.error;
-    provider.snapshot = parseHistoricXml(got.text); provider.at = new Date(); provider.error = null;
-  } catch (err) { provider.error = err; }
-  data.historic = reportMeta(provider);
-  if (provider.snapshot) {
-    var kept = mergeHistoricRows(data.permits, provider.snapshot);
-    data.historic.rows = kept.rows;
-  }
-  return data;
 }
 
 // The Historic district / landmark filter: the configured groups, always, in

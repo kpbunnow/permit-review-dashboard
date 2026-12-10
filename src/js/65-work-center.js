@@ -187,9 +187,6 @@ function workLoadEvents(events){
       .slice(-CONFIG.WORK.MAX_EVENTS);
 }
 // Kept as the public name; the merging write lives in 64-work-storage.js.
-function workSave(){
-  return workCommit();
-}
 // One record's tasks across every track, tagged with the report they came
 // from. Cached per record per day: ages change at midnight, report data only
 // changes with a new renderAll (which replaces the record objects).

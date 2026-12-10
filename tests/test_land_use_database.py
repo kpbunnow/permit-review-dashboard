@@ -109,9 +109,9 @@ class FallbackTests(unittest.TestCase):
     def test_it_is_a_per_computer_setting_like_the_others(self):
         self.assertEqual(sd.SOURCE_SETTINGS["land_use"],
                          ("LAND_USE_SOURCE", "land_use_source", "PERMIT_DASH_LAND_USE_SOURCE"))
-        self.assertTrue(sd.set_land_use_source("report"))
+        self.assertTrue(sd.set_data_source("land_use", "report"))
         self.assertEqual(sd.LAND_USE_SOURCE, "report")
-        self.assertFalse(sd.set_land_use_source("sql"))
+        self.assertFalse(sd.set_data_source("land_use", "sql"))
         self.assertEqual(sd.LAND_USE_SOURCE, "report")
 
     def test_the_source_setting(self):

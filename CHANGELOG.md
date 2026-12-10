@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.30
+
+Code audit: dead code removed and repeated code shared. Nothing staff see changes, every query the city runs is byte-for-byte the same text, and the rendered list is identical (golden tests unchanged).
+
+- **Removed code nothing used:** the Historic-only `mergeHistoricResult` (the shared report loader replaced it; its test now checks the same promises through `combineReports`), the `workSave` alias, the server's `set_active_workflow_source` / `set_historic_source` / `set_land_use_source` and `fetch_database_view` wrappers (tests call `set_data_source` and `fetch_database_view_with_cache`), and two unused aliases (`ACTIVE_WORKFLOW_SOURCES`, `_REASON_MAX_CHARS`).
+- **Shared instead of repeated:** one `attributeRow` reads a report row in the main, Historic, task, issuance and issued parsers; one `trapTab` keeps Tab inside the details window and the status window; `scopedFetch` builds its address with `scopedUrl`; the four live queries take the street-address expression from one `ADDRESS_LINE_SQL` fragment (query text checked unchanged by hash).
+
 ## 6.29
 
 Refresh and My work at larger sizes (roadmap PERF1, options A and E, approved by the maintainer).
