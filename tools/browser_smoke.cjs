@@ -1551,7 +1551,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);
@@ -1980,6 +1980,9 @@ async function scenario(name, run) {
             LastInspectionResult:'Failed'})+                                                                                // Failed follow-up
         row('ISD-2026-0304', monthsAgo(22), {InspectionsDone:'1', InspectionsPending:'1', NextInspectionDate: ago(-3),
             LastInspectionDate: ago(10), LastInspectionResult:'Failed'})+                                                   // About To Expire only
+        row('ISD-2026-0306', monthsAgo(26), {InspectionsDone:'0', InspectionsPending:'0'})+                               // Need Renewal (and Needs Inspection)
+        row('ISD-2026-0307', monthsAgo(32), {InspectionsDone:'2', InspectionsPending:'1', NextInspectionDate: ago(-3),
+            LastInspectionDate: ago(10), LastInspectionResult:'Approved'})+                                                 // Expired Close Permit only
         row('ISD-2026-0305', ago(5), {InspectionsDone:'0', InspectionsPending:'0'})+                                       // in no queue
         '</Details_Collection></Issued></Report>';
       const summaryXml = '<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections" DashboardSource="database"><Inspections><Details_Collection>'+
@@ -1991,7 +1994,7 @@ async function scenario(name, run) {
         return r.fulfill({contentType:'application/xml', headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'}, body:summaryXml}); });
       await p.goto(origin); await count(p, 4);
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 5);
+      await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 7);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0301"]').innerText(), /No completed inspections/);
       releaseSummary();
       await p.waitForFunction(() => /No completed inspections/.test((document.querySelector('.rec[data-record-id="ISD-2026-0301"]') || {}).innerText || ''));
@@ -2000,18 +2003,31 @@ async function scenario(name, run) {
       assert.match(cards, /Issued over a year ago/); assert.match(cards, /Issued 91 days to a year ago/);
       // The queues are choices in this tab's Queue list, not tabs of their own.
       const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
-      for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-up', 'About To Expire'])
+      for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])
         assert.ok(labels.includes(l), labels.join('|'));
       assert.equal(await p.locator('input[name=rt][value=needinsp]').locator('..').isVisible(), false);
       const shown = () => p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
-      for (const [view, want] of [['needinsp', ['ISD-2026-0301']], ['nextinsp', ['ISD-2026-0302']],
-                                  ['failinsp', ['ISD-2026-0303']], ['expiring', ['ISD-2026-0304']]]) {
+      for (const [view, want] of [['needinsp', ['ISD-2026-0301', 'ISD-2026-0306']], ['nextinsp', ['ISD-2026-0302']],
+                                  ['failinsp', ['ISD-2026-0303']], ['expiring', ['ISD-2026-0304']],
+                                  ['renewal', ['ISD-2026-0306']], ['expired', ['ISD-2026-0307']]]) {
         await p.locator('#queuePreset').selectOption('view:' + view);
         await p.waitForFunction(v => document.querySelector('input[name=rt][value="'+v+'"]').checked, view);
         await count(p, want.length);
         assert.deepEqual(await shown(), want, view);
         assert.doesNotMatch(await p.locator('body').innerText(), /older or unversioned copy/);
       }
+      // 6.40: each queue has its own status cards, and clicking one filters.
+      await p.locator('#queuePreset').selectOption('view:renewal'); await count(p, 1);
+      let qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
+      assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')),
+        ['1Neverinspected', '0Inspected,nothingscheduled', '0Inspectionscheduled'], qcards.join('|'));
+      await p.locator('#queuePreset').selectOption('view:needinsp'); await count(p, 2);
+      qcards = await p.locator('#cardsArea .card:visible').allInnerTexts();
+      assert.deepEqual(qcards.map(t => t.replace(/\s+/g, '')), ['2Notscheduled', '0Inspectionscheduled'], qcards.join('|'));
+      await p.locator('#cardsArea .card[data-cat="Needs Review"]').click(); await count(p, 2);
+      assert.equal(await p.locator('#subChips').isVisible(), false);
+      await p.locator('#cardsArea .card[data-cat="Needs Review"]').click();
+      await p.locator('#queuePreset').selectOption('view:expiring'); await count(p, 1);
       // The row says where its inspections stand.
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0304"]').innerText(), /Last inspection .*\(Failed\).*Next scheduled/);
       await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);

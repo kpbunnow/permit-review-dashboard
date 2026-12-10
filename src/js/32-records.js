@@ -424,6 +424,12 @@ var RECORD_SELECTORS = {
   },
   expiring: function(records, now){
     return records.filter(function(p){ return issuedAboutToExpire(p, now); });
+  },
+  renewal: function(records, now){
+    return records.filter(function(p){ return issuedNeedsRenewal(p, now); });
+  },
+  expired: function(records, now){
+    return records.filter(function(p){ return issuedExpiredToClose(p, now); });
   }
 };
 function selectRecords(selectorId, records, now){

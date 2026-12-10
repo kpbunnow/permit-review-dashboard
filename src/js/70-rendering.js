@@ -146,9 +146,10 @@ function buildSummaryCards(){
   var parts = [];
   for (var i = 0; i < CATEGORY_ORDER.length; i++) {
     var c = CATEGORY_ORDER[i];
-    if (c === CAT_OTHER && (counts[c] || 0) === 0) continue;
+    // "Other" shows only while something is in it (recountCards); it is
+    // always built since a view's own grouping (6.40 regroup) can fill it.
     parts.push(
-      '<label class="card" data-cat="' + esc(c) + '" title="' +
+      '<label class="card' + (c === CAT_OTHER && !(counts[c] || 0) ? ' card-empty' : '') + '" data-cat="' + esc(c) + '" title="' +
         esc((CATEGORY_BLURB[c] || "") + " \u2014 click to filter to this") + '">' +
         '<input type="checkbox" class="f-cat" value="' + esc(c) + '">' +
         '<span class="card-n" data-card-count="' + esc(c) + '">' + (counts[c] || 0) + '</span>' +

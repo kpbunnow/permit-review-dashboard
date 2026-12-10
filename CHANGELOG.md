@@ -1,5 +1,22 @@
 # Changelog
 
+## 6.40
+
+Issued permits: three years of permits, and two more queues (staff request).
+
+- **Three years.** Issued permits now lists Building and Zoning permits issued in the last 1,097 days and not closed (was 730). That is three years plus a day, so the day exactly 36 months back is always included, even when a leap day falls in between. The "Issued over a year ago" card now runs to three years.
+- **Two new queues** in the Issued permits tab's Queue list, each its own view (saved filters keep them):
+  - **Need Renewal Or Final Inspection**: issued more than 24 and up to 28 calendar months ago.
+  - **Expired Close Permit**: issued more than 28 and up to 36 calendar months ago.
+  Each boundary day belongs to one queue only: a permit issued exactly 24 months ago stays in About To Expire, and one issued exactly 28 months ago is in Need Renewal Or Final Inspection. The month limits are in `CONFIG.ISSUED.QUEUES`.
+- **Each queue has its own status cards**, like the review views' (In Line, Needs Review, ...), in place of the issued-age cards. Clicking a card filters to it, as elsewhere.
+  - Needs Inspection: **Not scheduled** / **Inspection scheduled**.
+  - Needs Next Inspection: **Nothing scheduled** / **Next inspection scheduled**.
+  - Failed Inspection Needs Follow-up: **Failed 31–90 days ago** / **Failed over 90 days ago**.
+  - About To Expire, Need Renewal Or Final Inspection and Expired Close Permit: **Never inspected** / **Inspected, nothing scheduled** / **Inspection scheduled**.
+  - Before the inspection summary arrives, a permit sits under **Inspections not loaded**, never a guess. The Issued permits list itself keeps its age cards. A view's own grouping is the `regroup` entry in `REVIEW_TYPES` (`viewTasks`).
+- **Room for about half again as many permits.** The answer limits rise to 90,000 permits (list and inspection summary) and 300,000 contacts. A larger answer is still refused, never cut short. At two years the queries took 62, 21 and 58 seconds; three years should still fit the 120-second limit. Check it on a city PC with `sql_dev check --live`, or with `--diagnose --database` (`db_issued_live` and its time).
+
 ## 6.39
 
 **The two-year Issued permits list no longer times out** (6.38 ran past the 120-second limit on a city PC). What you see is unchanged.

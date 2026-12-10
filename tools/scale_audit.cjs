@@ -63,11 +63,11 @@ function tasksXml(records){
   return parts.join('');
 }
 
-// The Issued permits answer (6.38: two years) with inspection summaries spread
+// The Issued permits answer (6.40: three years) with inspection summaries spread
 // over the queues, and three contacts per permit.
 function issuedRow(r){
   const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) + 'T09:00:00'; };
-  const done = r % 5, age = r % 730;
+  const done = r % 5, age = r % 1097;
   return {id: 'ISD-2025-' + String(r).padStart(6, '0'), day, done, age};
 }
 function issuedXml(records){
@@ -214,7 +214,7 @@ async function main(){
           window.__scale.STATE.reports.issuedInspections && window.__scale.STATE.reports.issuedInspections.ok &&
           !document.getElementById('refreshBtn').disabled);
       });
-      for (const view of ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'issued'])
+      for (const view of ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired', 'issued'])
         await lap('queue_' + view, async () => {
           await p.evaluate(v => { const q = document.getElementById('queuePreset'); q.value = v === 'issued' ? 'all' : 'view:' + v; q.dispatchEvent(new Event('change', {bubbles: true})); }, view);
           await p.waitForFunction(v => document.querySelector('input[name=rt][value="' + v + '"]').checked, view);

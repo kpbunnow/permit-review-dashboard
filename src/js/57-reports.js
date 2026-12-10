@@ -68,9 +68,9 @@ var REPORT_SOURCES = {
   issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
-      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
       schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
-      depends: [], enriches: [], bounds: {window: "permits issued in the last 730 days", limit: 60000, paging: false}},
+      depends: [], enriches: [], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
   // permits. Its companion: asked for whenever the Issued permits view asks
@@ -82,18 +82,18 @@ var REPORT_SOURCES = {
     contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 730 days", limit: 200000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 300000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59d-issued-inspections.js; 6.39): each listed permit's
   // inspection summary, a companion like the contacts. The list never waits
   // for it; the four Issued permits queues list nothing until it arrives.
   issuedInspections: { label: "Issued permit inspections", url: CONFIG.ISSUED_INSPECTIONS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedInspectionsXml, merge: mergeIssuedInspectionRows, matches: issuedInspectionsRootMatches,
-    records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up and About To Expire queues",
+    records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up, About To Expire, Need Renewal Or Final Inspection and Expired Close Permit queues",
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 730 days", limit: 60000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task. Until 6.25 it was also

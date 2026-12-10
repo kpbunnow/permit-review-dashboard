@@ -27,9 +27,9 @@ function setup() {
 
 test('the product registers one record-kind track (issued permits, 6.10); its extra selectors and sections are no-review issuance and issued permits', () => {
   const D = load();
-  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring']);
+  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired']);
   assert.deepEqual(Object.keys(D.REVIEW_TRACKS).filter(k => D.REVIEW_TRACKS[k].kind === 'record'), ['isd']);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring']);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired']);
   assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview', 'issued', 'inspections']);
 });
 

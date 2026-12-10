@@ -86,7 +86,7 @@ var REVIEW_TRACKS = {
          statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 730 days (6.38; 90 before) and not closed. A record track (F6):
+  // permit, issued in the last 1,097 days (6.40; 730 in 6.38, 90 before) and not closed. A record track (F6):
   // nobody is assigned an issued permit, so no queue counts it as anyone's
   // work; the cards split the window by how recently it was issued.
   isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
@@ -127,7 +127,7 @@ var SECTIONS = [
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
 
-// The Issued permits cards (6.38: two years, by calendar days since issued)
+// The Issued permits cards (6.38; three years since 6.40, by calendar days since issued)
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
@@ -143,19 +143,44 @@ function issuedCategoryBlurbs(why){
   b[CAT_NEEDS_REV] = lead + "Issued today or in the 30 calendar days before, and not closed.";
   b[CAT_ON_APPL] = lead + "Issued 31 to 90 calendar days ago, and not closed.";
   b[CAT_REV_DONE] = lead + "Issued 91 to 365 calendar days ago, and not closed.";
-  b[CAT_READY] = lead + "Issued more than a year ago (up to two years), and not closed. Older or closed permits are not listed.";
+  b[CAT_READY] = lead + "Issued more than a year ago (up to three years), and not closed. Older or closed permits are not listed.";
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }
-function issuedQueueView(id, label, why){
+// 6.40 (staff request): each queue's cards are statuses that suit it, like
+// the review views' (In Line, Needs Review, ...), not the age cards: the
+// view regroups its tasks (viewTasks) and names the cards. `cards` maps a
+// category to [name, blurb]; categories it leaves out are hidden.
+function issuedQueueView(id, label, why, regroup, cards){
+  var names = {}, blurbs = {}, hide = [];
+  CATEGORY_ORDER.forEach(function(cat){
+    if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
+    else hide.push(cat);
+  });
   return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
     queueOf: "issued", queueLabel: label,
     selector: id, reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
-    hideCategories: [CAT_IN_LINE],
-    categoryNames: issuedCategoryNames(),
-    categoryBlurbs: issuedCategoryBlurbs(why) };
+    regroup: regroup, hideCategories: hide,
+    categoryNames: names, categoryBlurbs: blurbs };
+}
+// The cards by where a permit's inspections stand. `none`, `since` and
+// `booked` name the three; a queue that cannot hold one passes "".
+function issuedInspectionCards(none, since, booked){
+  var c = {};
+  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled."];
+  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled since."];
+  if (booked) c[CAT_REV_DONE] = [booked, "An inspection is scheduled. The row says when."];
+  c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
+  return c;
+}
+function issuedFailedCards(){
+  var c = {};
+  c[CAT_NEEDS_REV] = ["Failed 31\u201390 days ago", "The failed inspection was 31 to 90 days ago."];
+  c[CAT_ON_APPL] = ["Failed over 90 days ago", "The failed inspection was more than 90 days ago."];
+  c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
+  return c;
 }
 
 // The views, in button order. The first is where the dashboard opens and
@@ -268,13 +293,24 @@ var REVIEW_TYPES = [
   // selector, 32-records.js) over the same report and track. Never rename
   // these ids: saved filters store them.
   issuedQueueView("needinsp", "Needs Inspection",
-    "Issued more than 90 days ago with no completed inspection."),
+    "Issued more than 90 days ago with no completed inspection.",
+    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled")),
   issuedQueueView("nextinsp", "Needs Next Inspection",
-    "The last completed inspection was more than 45 days ago. The row says if one is already scheduled."),
+    "The last completed inspection was more than 45 days ago.",
+    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled")),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago and nothing has been scheduled since."),
+    "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
+    issuedFailedCategory, issuedFailedCards()),
   issuedQueueView("expiring", "About To Expire",
-    "Issued 21 to 24 months ago."),
+    "Issued 21 to 24 months ago.",
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+  // 6.40 (staff request).
+  issuedQueueView("renewal", "Need Renewal Or Final Inspection",
+    "Issued more than 24 and up to 28 months ago.",
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+  issuedQueueView("expired", "Expired Close Permit",
+    "Issued more than 28 and up to 36 months ago.",
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true,
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
