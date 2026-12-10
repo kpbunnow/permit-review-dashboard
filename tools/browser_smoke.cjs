@@ -698,57 +698,20 @@ async function scenario(name, run) {
       assert.doesNotMatch(await p.locator('#mHistory').innerText(),/refresh failed/);
     });
 
-    await scenario("Other reviews: task type, department and staff match the same open task", async p=>{
-      const extra=(id,step,task,who,dept,more)=>'<Details RecordID="'+id+'" ProcessId="7" StepId="'+step+'" Task="'+task+'" Active="Y" Complete="N" AssignedTo="'+who+'" AssignedDept="'+dept+'" Address="'+step+' EXAMPLE ST" '+(more||'')+' />';
-      const body=tasksXml.replace('</Details_Collection>',
-        extra('TEST-2026-0002',11,'Fire Review','Finn Fire','Fire Prevention')+
-        extra('TEST-2026-0002',12,'Plumbing Review','Pia Plumber','Plumbing')+
-        extra('OTH-2026-0003',13,'Fire Review','Other Firefighter','Fire Prevention')+
-        extra('OTH-2026-0004',14,'Electrical Review','','Electrical','Complete="Y"').replace('Complete="N" ','')+'</Details_Collection>');
-      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
+    await scenario("6.26: no Other reviews view; task rows for a permit no report lists add nothing", async p=>{
+      const extra='<Details RecordID="OTH-2026-0003" ProcessId="7" StepId="13" Task="Plan Review" Active="Y" Complete="N" AssignedTo="Other Reviewer" AssignedDept="Building" Address="13 EXAMPLE ST" />';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=other]').locator('..').click();await count(p,2);   // the completed task lists nothing
-      assert.match(await p.locator('.rec[data-record-id="OTH-2026-0003"]').innerText(),/Assigned to:\s*Other Firefighter/);
-      await p.locator('#landTaskType').selectOption('Fire Review');await count(p,2);
-      await openFilters(p);assert.equal(await p.locator('#reviewerListLabel').innerText(),'Assigned staff (open tasks)');
-      // Pia has a Plumbing task on the permit, not a Fire one: no match.
-      await p.locator('.f-rev[value="Pia Plumber"]').locator('..').click();await count(p,0);
-      await p.locator('.f-rev[value="Pia Plumber"]').locator('..').click();
-      await p.locator('#landTaskType').selectOption('');await p.locator('#histGroupList .f-hgrp[value="Plumbing"]').locator('..').click();await count(p,1);
-      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'TEST-2026-0002');
-    });
-
-    await scenario("R2: with every other source down, the task list alone shows Other reviews; Building Code keeps recovery", async p=>{
-      await p.route('**/ssrs.xml',r=>r.fulfill({status:502,contentType:'text/plain',body:'report server unavailable'}));
-      const body='<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>'+
-        '<Details RecordID="OTH-2026-0100" ProcessId="7" StepId="1" Task="Fire Review" Active="Y" Complete="N" AssignedTo="Finn Fire" AssignedDept="Fire Prevention" Address="100 EXAMPLE ST" />'+
-        '</Details_Collection></Tasks></Report>';
-      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
-      await p.goto(origin);
-      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      // Building Code has no data of its own: its badge says so, with recovery.
-      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'),'unavailable');
-      assert.equal(await p.locator('#statusOverlay').isVisible(),false);
-      await p.locator('input[name=rt][value=other]').locator('..').click();await count(p,1);
-      assert.match(await p.locator('.rec[data-record-id="OTH-2026-0100"]').innerText(),/Assigned to:\s*Finn Fire/);
-      await openFilters(p);
-      await p.locator('.f-rev[value="Finn Fire"]').locator('..').click();await count(p,1);
+      assert.equal(await p.locator('input[name=rt][value=other]').count(),0);
+      assert.equal(await p.locator('.rec[data-record-id="OTH-2026-0003"]').count(),0);
       assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
     });
 
-    await scenario("R2: a saved empty task-only queue opens with unrelated failures and retains recovery", async p=>{
+    await scenario("6.26: a saved Other reviews view opens the first view instead", async p=>{
       await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'other'})));
-      for(const path of ['ssrs.xml','historic.xml','landuse.xml','db/issuance.xml']) await p.route('**/'+path,r=>r.fulfill({status:503,body:'Synthetic unrelated outage'}));
-      const body='<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks"><Details_Collection/></Report>';
-      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
-      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(),true);
       assert.equal(await p.locator('#statusOverlay').isVisible(),false);
-      assert.equal(await p.locator('input[name=rt][value=other]').isChecked(),true);
-      await count(p,0);assert.equal(await p.locator('#emptyState').isVisible(),true);
-      assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
-      await p.locator('input[name=rt][value=plan]').locator('..').click();
-      assert.match(await p.locator('#sourceBanner').innerText(),/could not be loaded/);
-      assert.equal(await p.locator('#sourceBanner [data-act=file]').count(),1);
     });
 
     await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
@@ -1406,7 +1369,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Other reviews"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // 8 active historic permits (the Not Required one is inactive).
       await count(p, 8);

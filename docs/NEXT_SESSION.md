@@ -33,7 +33,7 @@ Issued without requesting Assignments. Counts are in permits; Metrics shows
 record figures. Full details opens the window directly (6.20) with the reviews
 table; an issued permit shows its type, balance and source with no reviewer.
 
-## 3. The 6.21–6.24 screen in the preview
+## 3. The 6.21–6.26 screen in the preview
 
 All on the city's real data, one item at a time:
 
@@ -51,10 +51,15 @@ All on the city's real data, one item at a time:
 - **Capitals and permit colour (6.23):** addresses in capitals; copying one
   pastes it as reported; every permit number is the same colour, with ↗ on
   those that open Accela.
-- **Switch time (6.22, 6.24):** with Assignments loaded, switching to Other
-  reviews and back takes seconds, not half a minute. Note the times.
-- **Refresh time:** note how long Refresh data takes with Assignments loaded
-  (the PERF1 proposal expects it to be the slowest step).
+- **Other reviews removed (6.26):** the tab is gone; Building Code, Zoning,
+  Sign and Historic still show who has each review now (Assignments chip or
+  Support details shows it loaded).
+- **Assignments size (6.26):** run the kit's `db_tasks_live` probe (counts
+  only) and note the row count and time; it should be a small fraction of
+  the 244,165 rows of December 9.
+- **Start-up and Refresh time (6.26):** note how long the first load and
+  Refresh data take. If either is still slow, the approved PERF1 options A
+  and E come next.
 
 ## 4. Package and install
 

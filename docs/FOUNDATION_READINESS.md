@@ -37,7 +37,7 @@ business rule; **enabled** = shipped to staff as a feature.
 |---|---|---|---|---|---|
 | Active Plan/Zoning/Sign review lists | current software tested | mapped | accepted (A6, 5.93) | accepted | yes |
 | Historic, Site Plan review lists | current software tested | mapped | accepted (A6, 5.93) | accepted (Site Plan 30-day window kept) | yes |
-| Live task list (current assignment, Other reviews) | yes (R2/R3/R7/R8/R10) | yes | accepted (A6, 5.93) | accepted | yes (5.94) |
+| Live task list (current assignment; Other reviews removed in 6.26) | yes (R2/R3/R7/R8/R10) | yes | accepted (A6, 5.93) | accepted | yes (5.94) |
 | Issuance: ready = stage + $0 + all fees invoiced + no holds | yes (R1, F4 rule `issuance`) | yes | accepted (A6, 5.93) | accepted | yes (5.94) |
 | Review history metrics (D1) | yes (R5/R6), bounded (F7) | yes | accepted (A6, 5.93) | definitions accepted | yes (5.94) |
 | Record without a review (identity, membership, lifecycle facts) | production aliases, whole-key provenance/conflict guards and owned evidence (v5.88); future key-first/cross-agency path conditional | unknown | unknown | n/a | no |

@@ -144,18 +144,18 @@ test('aliased issuance rows keep all distinct task instances', () => {
   assert.equal(data.permits.values().next().value.iss_tasks.length, 2);
 });
 
-test('aliased Site Plan rows keep parent and subtasks, and task-only records keep parallel work', () => {
+test('aliased Site Plan rows keep parent and subtasks; task rows for an unlisted permit add nothing (6.26)', () => {
   const D = load();
   D.REPORT_SOURCES.landuse.snapshot = [
     {RecordId: 'LNDUSE-2026-0115', Task: 'LM Agency Verification', TID4: '1', TID5: '1', IsActive: 'Y', IsComplete: 'N'},
     {RecordId: 'lnduse-2026-0115', Task: 'Agency A', ParentTask: 'LM Agency Verification', TID4: '1', TID5: '2', IsActive: 'N', IsComplete: 'Y'}];
   D.REPORT_SOURCES.tasks.snapshot = [
-    {RecordID: 'BLD-2026-0116', ProcessId: '1', StepId: '1', Task: 'Fire Review', Active: 'Y', Complete: 'N'},
-    {RecordID: 'bld-2026-0116', ProcessId: '1', StepId: '2', Task: 'Engineering Review', Active: 'Y', Complete: 'N'}];
+    {RecordID: 'BLD-2026-0116', ProcessId: '1', StepId: '1', Task: 'Plan Review', Active: 'Y', Complete: 'N'},
+    {RecordID: 'bld-2026-0116', ProcessId: '1', StepId: '2', Task: 'Zoning Review', Active: 'Y', Complete: 'N'}];
   const data = D.combineReports();
-  assert.equal(data.permits.size, 2);
+  assert.equal(data.permits.size, 1);
   assert.equal(data.permits.get('LNDUSE-2026-0115').lu_tasks.length, 2);
-  assert.equal(data.permits.get('BLD-2026-0116').wf_tasks.length, 2);
+  assert.equal(data.permits.has('BLD-2026-0116'), false);
 });
 
 

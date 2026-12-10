@@ -46,8 +46,8 @@ test("every track is complete", () => {
 });
 
 test("the views, their order and labels are what staff see", () => {
-  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "issued", "other", "lu"]);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Other reviews", "Site Plan"]);
+  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "issued", "lu"]);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign", "Historic", "Issuance", "No-review issuance (trial)", "Issued permits (trial)", "Site Plan"]);
   assert.equal(D.reviewTypeDef("nonsense").id, "plan");          // unknown: the first view
   assert.equal(D.trackFor("sign"), "zon");
   assert.equal(D.trackFor("lu"), "lu");
@@ -57,7 +57,7 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.deepEqual(Array.from(D.SECTIONS, s => s.label), ["Building Code Review", "Site Plan Review"]);
   const ids = D.SECTIONS.map(s => s.id);
   for (const v of D.REVIEW_TYPES) assert.ok(ids.includes(v.section), v.id + ": section " + v.section);
-  assert.deepEqual(Array.from(D.viewsInSection("bcr"), v => v.id), ["plan", "zon", "sign", "hist", "issue", "noreview", "issued", "other"]);
+  assert.deepEqual(Array.from(D.viewsInSection("bcr"), v => v.id), ["plan", "zon", "sign", "hist", "issue", "noreview", "issued"]);
   assert.deepEqual(Array.from(D.viewsInSection("lu"), v => v.id), ["lu"]);
   assert.equal(D.sectionOf("hist"), "bcr");
   assert.equal(D.sectionOf("lu"), "lu");

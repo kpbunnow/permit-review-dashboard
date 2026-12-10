@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.26
+
+Maintainer decision (December 10): the Other reviews view is removed, because loading every active task for it cost more than it gave.
+
+- **The Other reviews tab is gone.** A saved filter that opened it now opens Building Code.
+- **Assignments reads only Plan Review, Zoning Review, Landmark Review and Local Historic Review.** These are the tasks whose current assignee the Building Code, Zoning, Sign and Historic views show; that is unchanged. Until 6.25 the query read every active task except inspections and closing (244,165 tasks, 63 MB and 78 s on the server on December 9). The task list no longer adds permits that no report lists.
+- **Start-up is much faster.** In the synthetic audit at about today's size (1,000 permits) the first load takes 1.6 s, where the full task list took 11.7 s. See docs/PERFORMANCE.md.
+- My work & team now covers Plan, Zoning, Historic and Site Plan tasks only.
+- `tools/scale_audit.cjs` (developer check) now generates the main report and its Plan/Zoning tasks at a chosen size.
+
 ## 6.25
 
 - **Full details on a phone labels each review's facts.** On a narrow screen the reviews table stacks and its column headings are hidden, so a review showed a bare dash, a date and a number. Each now says what it is ("Assigned to:", "Department:", "Status date:", "Age:", "Latest comment:"). The wide table is unchanged.

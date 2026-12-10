@@ -270,6 +270,10 @@ is the next performance task. This run does not isolate SQL or certify Windows.
 
 ## Full-size Assignments audit (December 10, 2026; 6.23 → 6.24)
 
+*Historical: 6.26 removed the Other reviews view and the full task list this
+section measured. The audit tool now generates the main report instead; see
+the next section.*
+
 `tools/scale_audit.cjs` loads the city's full Assignments size with
 synthetic data and times every operation that touches the whole list:
 
@@ -308,3 +312,32 @@ updated (see PERF1 proposal).
 switch (35.0 s → 6.7 s). Since the 6.15 one-line grid shares its columns
 across rows, the measured widths themselves were no longer read by anything,
 and 6.24 removes them.
+
+## After 6.26: main-report scale (December 10, 2026)
+
+6.26 removed the Other reviews view and limited Assignments to Plan Review,
+Zoning Review, Landmark Review and Local Historic Review, so the size that
+matters is now the main report's. `tools/scale_audit.cjs` generates a main
+report of `SCALE_RECORDS` permits (default 5,000) with an open Plan Review
+and Zoning Review task each, and times the same operations (the view switch
+is now Building Code → Zoning). Same machine as above.
+
+| Operation (ms) | 1,000 permits (today) | 5,000 | 20,000 |
+|---|---:|---:|---:|
+| First load (all reports) | 1,563 | 3,397 | 22,987 |
+| Switch to Zoning | 265 | 972 | 3,808 |
+| Search | 232 | 434 | 2,135 |
+| Clear the search | 199 | 454 | 1,632 |
+| Back to Building Code | 167 | 680 | 3,332 |
+| Metrics | 149 | 466 | 1,432 |
+| My work & team (first open) | 607 | 2,536 | 10,306 |
+| Print layout | 669 | 4,058 | 45,740 |
+| Refresh data | 5,245 | 8,201 | 26,872 |
+| Memory after load | 37 MB | 97 MB | 199 MB |
+| Assignments answer | 0.5 MB | 2.4 MB | 9.7 MB |
+
+At today's size every operation is well under the old full-list numbers
+(first load 11.7 s, Refresh 37.9 s). Change tracking works up to 10,000
+permits (20,000 tasks, `CONFIG.WORK.MAX_SNAPSHOT_TASKS`); at 20,000 permits it
+stops and My work says so. PERF1 options A and E stay approved but held until
+the city run confirms whether they are still needed.

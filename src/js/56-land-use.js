@@ -291,8 +291,8 @@ function renderLandUseAdvanceAlert(){
     (current ? "Review the current workflow before advancing." : "Data may be out of date; refresh or verify the current workflow before advancing.");
 }
 
-// The task-type choices of a task-list view (taskTypeFilter: Site Plan,
-// Other reviews), from its own track, with how many records have one open.
+// The task-type choices of a task-list view (taskTypeFilter: Site Plan),
+// from its own track, with how many records have one open.
 function buildLandTaskOptions(rt){
   var select = document.getElementById("landTaskType"), selected = select.value, counts = Object.create(null);
   var view = reviewTypeDef(rt || reviewType());

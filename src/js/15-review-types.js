@@ -100,16 +100,6 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
-         ageDefault: { warn: null, alert: null } },
-  // Every other active review task on Building / Zoning permits, from the
-  // live task list (58-tasks.js; roadmap C2/C3): trade, agency and any review
-  // not covered above, grouped by task type and assigned department. No time
-  // limits agreed, so ages are never flagged.
-  oth: { name: "Other review", otherName: "", others: [], present: "has_oth",
-         reviewerLabel: "Assigned to", emptyStatus: "Not started",
-         taskList: function(p){ return p.oth_tasks || []; },
-         categorize: function(t){ return otherReviewCategory(t); },
-         taskOpen: function(t){ return othTaskOpen(t); },
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -158,8 +148,7 @@ var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issua
 //   loadOnOpen  the view's report is fetched only while the view is open
 //              (not with every refresh of its section); 6.10 Issued permits
 //   taskTypeFilter  shows the task-type choice (a task-list track: Site
-//              Plan, Other reviews); staff and type filters then match the
-//              same open task
+//              Plan); staff and type filters then match the same open task
 //   categoryNames  per-view card names for shared categories (Issuance
 //              calls Needs Review "Needs verification")
 //   selector   the RECORD_SELECTORS entry choosing the records it can list
@@ -251,12 +240,6 @@ var REVIEW_TYPES = [
       b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
       return b;
     })() },
-  // Task names and owners checked by staff (roadmap C2/C3); promoted from
-  // trial in 5.94. Never rename the id "other": saved filters store it.
-  { id: "other", label: "Other reviews", track: "oth", report: "tasks", section: "bcr",
-    requires: ["hasoth"], excludes: [], taskTypeFilter: true,
-    approvedLabel: "Review done", hideCategories: [CAT_READY, CAT_REV_DONE],
-    groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; } },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true,
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],

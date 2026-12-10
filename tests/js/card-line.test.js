@@ -61,7 +61,6 @@ test('task names stay only where a view holds several tasks', () => {
   assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.hist, false), false);  // one Historic task: the view names it
   assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.hist, true), true);    // Landmark and Local Historic together
   assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.lu), true);
-  assert.equal(D.trackNamesTasks(D.REVIEW_TRACKS.oth), true);
 });
 
 test('the Full details window lists every review in one table, this view first and marked (6.20)', () => {
