@@ -14,8 +14,10 @@ load, fixed in 6.19. [Evidence](https://github.com/kpbunnow/permit-review-dashbo
 
 ## 1. Preview the latest main
 
-Use the kit already extracted (its `tools/sql_dev.py` must include the #141
-port fix). Stop any running preview with Ctrl+C, then:
+Use the current developer kit. Preparation reports whether its own
+`tools/sql_dev.py` is outdated; replace that tool or extract a fresh kit before
+using the corrected preflight/diagnostics. This is separate from installing
+staff software. Stop any running preview with Ctrl+C, then:
 
 ```powershell
 python tools/sql_dev.py prepare --ref main
@@ -62,9 +64,9 @@ All on the city's real data, one item at a time:
 - **Refresh (6.29):** press Refresh data. The list stays as it was with the
   note "Refreshing… the list updates once every report has answered", then
   redraws once; the note goes away.
-- **What's changed (6.29):** in My work choose your name. The "What's
-  changed" intro names you; with no name it asks you to choose one. After a
-  later Refresh, only your tasks (and handoffs on your records) appear there.
+- **Refresh provenance (6.31):** while another source is still pending, a
+  held list keeps its prior source load time. The new time appears with the
+  replacement rows. If the 20-second hold expires, available data is shown.
 - **Queue transitions (6.27):** under Issuance choose No review needed,
   then My work and your reviewer. Reopen No review needed: it shows that
   queue's saved staff/status filters, with no hidden My work restriction.
@@ -87,13 +89,17 @@ from the update folder as usual.
   source acceptance is recorded; do not repeat the obsolete date-field search.
 - The December 10 decision removed Other reviews and narrowed Assignments to
   the four review tasks. Re-measure that scope; retain every eligible task
-  regardless of age. Approved PERF1 A/E remain held until those results;
-  the old keep-all task requirement is superseded.
+  regardless of age. A/E shipped in 6.29 at the later maintainer direction;
+  6.31 corrects them. The earlier hold and keep-all task instructions are
+  superseded. Record narrowed counts and refresh timing without adding load.
 - N1 SA17/targeted SA09 and prior ready/hold/prerequisite missing cases retain
   their separate outcomes. Old issuance exports missing schema-3 type/stage
   fields require re-export. Apply the narrow labelled approval-owner rule.
 - Accela navigation #124 is unresolved/skipped; copy-number/manual search is
   the interim recovery. All My work & team staff checks remain deferred.
+  When resumed, verify person-only Changes, unread counts and acknowledgments,
+  including switching names, no selected name, handoffs, older retained history
+  and same-load reloads. These are covered synthetically, not accepted on a city PC.
 - X1 is a written risk acceptance, not pending proof of encryption. Revisit it
   if more sensitive data/audiences are added; do not silently claim encryption.
 

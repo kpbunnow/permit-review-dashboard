@@ -6,6 +6,7 @@ by a request/file/CLI argument. The worker uses the candidate's fixed registry.
 """
 
 import argparse
+import ast
 import base64
 import hashlib
 import importlib
@@ -181,12 +182,15 @@ def remote_body(sql):
     return "".join(chars), bool(ok)
 
 
+_SQL_TRIVIA = re.compile(r"'(?:''|[^'])*'|--[^\n]*|/\*.*?\*/", re.S)
+
+
 def _blank(text):
     """Comments removed and string literals emptied, so keywords and
     brackets are only the query's own."""
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    text = re.sub(r"--[^\n]*", " ", text)
-    return re.sub(r"'(?:''|[^'])*'", "''", text)
+    # Scan comments and literals together: -- or /* inside a quoted value
+    # is text, not a comment that can swallow the rest of a result SELECT.
+    return _SQL_TRIVIA.sub(lambda m: "''" if m.group(0).startswith("'") else " ", text)
 
 
 def sql_problems(sql):
@@ -195,7 +199,7 @@ def sql_problems(sql):
     text, ok = remote_body(sql)
     if not ok:
         errors.append("remote batch quote/EXEC structure is invalid")
-    if re.search(r"/\*\s*[A-Z][A-Z_]+\s*\*/", text):
+    if any(re.fullmatch(r"/\*\s*[A-Z][A-Z_]+\s*\*/", m.group(0)) for m in _SQL_TRIVIA.finditer(text)):
         errors.append("a /* NAME */ splice placeholder was not replaced")
     closed = [False]
     for token in re.findall(r"\(|\)|;|[A-Za-z_]+", _blank(text)):
@@ -250,7 +254,12 @@ def projection(sql):
         if not re.match(r"(WITH|SELECT)\b", statement, re.I):
             continue
         start = _depth0_word(statement, "SELECT")
-        end = _depth0_word(statement, "FROM", start)
+        if start < 0:
+            continue
+        # SQL Server names a UNION/INTERSECT/EXCEPT result from its first
+        # SELECT. A later branch's aliases cannot satisfy a missing contract.
+        ends = [_depth0_word(statement, word, start) for word in ("FROM", "UNION", "INTERSECT", "EXCEPT")]
+        end = min((pos for pos in ends if pos >= 0), default=-1)
         head = statement[start + 6:end if end >= 0 else len(statement)]
         if _depth0_word(head, "INTO") >= 0:
             continue
@@ -293,10 +302,17 @@ def source_line(folder, query_name, batch_line):
         return None
     hits = [i + 1 for i, line in enumerate(source) if line.strip() == target]
     if len(hits) > 1:
-        start = next((i for i, line in enumerate(source) if line.startswith(query_name + " = ")), None)
-        if start is not None:
-            after = [h for h in hits if h > start]
-            hits = after[:1] if after else hits
+        # Limit matches to the actual assignment, not every later query in
+        # the file. Repeated lines within it remain ambiguous: keep the
+        # authoritative batch line and return no guessed source line.
+        try:
+            assignment = next((n for n in ast.parse("\n".join(source)).body
+                               if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == query_name for t in n.targets)), None)
+            within = [h for h in hits if assignment and assignment.lineno <= h <= assignment.end_lineno]
+            if within:
+                hits = within
+        except (SyntaxError, ValueError):
+            return None
     return hits[0] if len(hits) == 1 else None
 
 
@@ -378,7 +394,9 @@ def worker(folder, view, settings):
             answer = dict({"ok": False, "problem": tool._category(exc)}, **tool.sql_place(exc))
         place = answer.get("sql_error")
         if place and place.get("batch_line"):
-            query = sd._SQL_REPORTS[result["report"]]["sql"]
+            query = place.get("query")
+            if query not in {s["sql"] for s in sd._SQL_REPORTS.values()}:
+                query = sd._SQL_REPORTS[result["report"]]["sql"]
             place.update(query=query, source_line=source_line(folder, query, place["batch_line"]))
         result.update({"answer": answer, "ok": answer["ok"], "sql_executed": True})
     return result

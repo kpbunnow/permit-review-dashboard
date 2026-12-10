@@ -2,6 +2,7 @@
 
 ## 6.31
 
+- **Developer kit follow-up:** quoted comment markers no longer hide result columns or create false placeholders; set operations validate their first SELECT's output names. Ambiguous authored lines are left unspecified, and Site Plan comparison failures name the query that actually failed. Refresh the kit's own tool when preparation reports it outdated. Staff runtime/query text is unchanged by this tooling correction.
 - Held refreshes keep the displayed snapshot's timestamps and provenance until the replacement rows are painted. A completed source no longer labels old visible rows as newly loaded while another source is pending.
 - Personal change entries, unread counts and acknowledgments follow the selected person. New entries record their owner and use distinct IDs across people; earlier unscoped history and acknowledgments remain stored and are not attributed to a guessed person.
 - Restoring observation history preserves the timestamp used to order same-load person changes. Personal notes and follow-ups are unchanged.
