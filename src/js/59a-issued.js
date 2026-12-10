@@ -57,7 +57,9 @@ function issuedTypeText(row){
 
 // One permit's single item on the record track. The issued date is the
 // item's date, so ages count from it; the status is the record's current
-// status (often "Issued"). No person: nobody is assigned an issued permit.
+// status (often "Issued"). The person is the record's own "Assigned to
+// Staff" in Accela (6.36; AssignedStaff, often the inspector), shown in the
+// Staff column; blank when the source does not report it.
 function issuedItemFromRow(row){
   var raw = clean(row.IssuedDate), balance = issuanceNumber(row.Balance);
   return {
@@ -65,7 +67,7 @@ function issuedItemFromRow(row){
     status: clean(row.Status), date: parseDate(raw), rawDate: raw,
     statusDate: parseDate(clean(row.StatusDate)), type: issuedTypeText(row), balance: balance,
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: "", dept: "",
+    reviewer: clean(row.AssignedStaff), dept: "",
     // A balance left on an issued permit is worth seeing on the card.
     comments: balance !== null && balance > 0 ? "Balance due " + issuanceMoney(balance) : ""
   };

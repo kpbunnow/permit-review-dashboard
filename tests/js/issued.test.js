@@ -81,7 +81,10 @@ test('a balance left on an issued permit shows on the card and in Full details',
 test('record view metrics and details do not invent review ownership and initial loading is isolated',()=>{
  const D=domain(),{permits}=merged(D),p=permits.get('BLD-2099-00101');
  assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued','issuedContacts']);  // 6.33: its contacts come with it
- const html=D.drawerHtml(p,'issued');assert.match(html,/Not applicable/);assert.doesNotMatch(html,/Not Yet Assigned/);
+ const html=D.drawerHtml(p,'issued');assert.doesNotMatch(html,/Not Yet Assigned/);
+ // 6.36: Inspections lead (beside the contacts), Issued facts last; no Reviews or team block.
+ assert.doesNotMatch(html,/>Reviews<|Next action and team|Reported team reviews/);
+ assert.ok(html.indexOf('data-section="inspections"')>0&&html.indexOf('data-section="inspections"')<html.indexOf('Contacts and email')&&html.indexOf('Contacts and email')<html.indexOf('data-section="issued"'));
  const metrics=D.metricsHtml(D.collectMetrics('isd'),'isd');
  assert.match(metrics,/Each record appears once/);assert.doesNotMatch(metrics,/needs review|review done|holding these|Who is working/i);
  assert.doesNotMatch(D.drawerHtml(p,'issued'),/<dt>Assigned to<\/dt>/);
