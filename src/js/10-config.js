@@ -54,7 +54,8 @@ var CONFIG = {
   ISSUANCE_REPORT_TIMEOUT_MS: 110000,
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
-  ISSUED_REPORT_TIMEOUT_MS: 110000,
+  // 6.38: above the server's 120-second limit for the two-year list.
+  ISSUED_REPORT_TIMEOUT_MS: 150000,
   // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
   // loaded with the Issued permits view.
   ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
@@ -98,8 +99,9 @@ var CONFIG = {
     READY_FRESHNESS: ["live"]
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
-  //   WINDOW_DAYS must equal the query's 90 days (a test checks). The status
-  //   cards split it at RECENT_DAYS and MONTH_DAYS (calendar days since issued).
+  //   WINDOW_DAYS must equal the query's window (730 days; a test checks). The
+  //   status cards split it at RECENT_DAYS, MONTH_DAYS and YEAR_DAYS (calendar
+  //   days since issued).
   ISSUED: {
     NAMESPACE: "DashboardIssuedPermits",
     // Its contacts (59b-issued-contacts.js; report_scripts.ISSUED_CONTACTS_SQL).
@@ -115,9 +117,24 @@ var CONFIG = {
       NAMESPACE: "DashboardInspections",
       MAX_ROWS: 500, MAX_BYTES: 2 * 1024 * 1024, MAX_VALUE_CHARS: 4000
     },
-    WINDOW_DAYS: 90,
-    RECENT_DAYS: 7,
-    MONTH_DAYS: 30
+    // 6.38 (staff request): two years, so the inspection and expiry queues
+    // below can see older permits. Cards: last 30 days, 31-90 days, 91 days
+    // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
+    WINDOW_DAYS: 730,
+    RECENT_DAYS: 30,
+    MONTH_DAYS: 90,
+    YEAR_DAYS: 365,
+    // The Issued permits queues (6.38, staff definitions, December 2026).
+    // Ages are calendar days; "completed" is an inspection with a result
+    // (as in Full details: Approved, Failed, No Access, ...).
+    QUEUES: {
+      NO_INSPECTION_AFTER_DAYS: 90,   // Needs Inspection: issued longer ago, nothing completed
+      NEXT_INSPECTION_AFTER_DAYS: 45, // Needs Next Inspection: last completed longer ago
+      FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-up
+      FAILED_RESULT: "Failed",        // Accela's result text for a failed inspection
+      EXPIRE_FROM_MONTHS: 21,         // About To Expire: issued 21 to 24 months ago
+      EXPIRE_TO_MONTHS: 24
+    }
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and accepted in staff testing

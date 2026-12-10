@@ -1163,7 +1163,8 @@ try {
 
 
 # Issued-permit summary (roadmap S1, 6.10; trial). One row per permit
-# issued in the last 90 calendar days and not yet closed, read live from
+# issued in the last two years (730 calendar days; 90 before 6.38, widened at
+# staff request for the inspection and expiry queues) and not yet closed, read live from
 # Accela through ERDBPROD (maintainer decision, 2026-12-09). Verified with the
 # Maintainer-tested trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
 # DBA confirmation of the replacement task date is still outstanding:
@@ -1181,7 +1182,7 @@ try {
 #   - BPERMIT_DETAIL's primary key is B1PERMIT's, so the join cannot repeat a
 #     permit, and the task date is one aggregate per permit (CROSS APPLY
 #     always yields one row; NULL when never issued). BWORKDES is joined as ISSUANCE_SQL does.
-# The window is fixed here (no request parameter): 90 days including today,
+# The window is fixed here (no request parameter): 730 days including today,
 # by the linked server's clock. Read-only; no temporary tables.
 ISSUED_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.BPERMIT_DETAIL AS PD
@@ -1196,16 +1197,16 @@ CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
 WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
   AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
-  AND iss.IssuedDate >= DATEADD(day, -89, CAST(GETDATE() AS date))
+  AND iss.IssuedDate >= DATEADD(day, -729, CAST(GETDATE() AS date))
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
-ISSUED_WINDOW_START_SQL = "DATEADD(day, -89, CAST(GETDATE() AS date))"
+ISSUED_WINDOW_START_SQL = "DATEADD(day, -729, CAST(GETDATE() AS date))"
 
 
 def issued_candidates_since(years):
     """ISSUED_CANDIDATE_FROM_SQL with the window widened to `years` years
-    (6.37 sizing probes only; the issued list itself keeps 90 days)."""
+    (6.37 sizing probes; the issued list itself reads 730 days since 6.38)."""
     assert ISSUED_CANDIDATE_FROM_SQL.count(ISSUED_WINDOW_START_SQL) == 1
     return ISSUED_CANDIDATE_FROM_SQL.replace(
         ISSUED_WINDOW_START_SQL, "DATEADD(year, -%d, CAST(GETDATE() AS date))" % int(years))
@@ -1228,7 +1229,12 @@ SELECT A.B1_ALT_ID AS RecordID,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
        CONVERT(varchar(30), A.BALANCE) AS Balance,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
-       COALESCE(st.StaffName, NULLIF(LTRIM(RTRIM(A.B1_ASGN_STAFF)), '')) AS AssignedStaff
+       COALESCE(st.StaffName, NULLIF(LTRIM(RTRIM(A.B1_ASGN_STAFF)), '')) AS AssignedStaff,
+       CONVERT(varchar(20), ic.Done) AS InspectionsDone,
+       CONVERT(varchar(20), ic.Pending) AS InspectionsPending,
+       ic.NextDate AS NextInspectionDate,
+       il.LastDate AS LastInspectionDate, il.LastType AS LastInspectionType,
+       il.LastResult AS LastInspectionResult
 FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
              A.B1_APPL_STATUS, A.B1_APPL_STATUS_DATE, A.B1_PER_GROUP, A.B1_PER_TYPE,
              A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY, PD.BALANCE, PD.B1_ASGN_STAFF, iss.IssuedDate
@@ -1242,6 +1248,29 @@ OUTER APPLY (   -- 6.36: the record Assigned to Staff (a user id) as a name;
     ORDER BY CASE WHEN S.USER_NAME = A.B1_ASGN_STAFF THEN 0 ELSE 1 END,
              CASE WHEN ISNULL(S.REC_STATUS,'A') = 'A' THEN 0 ELSE 1 END
 ) AS st
+OUTER APPLY (   -- 6.38: the inspection summary the Issued permits queues read.
+                -- Done counts completed inspections as INSPECTIONS_SQL lists
+                -- them (a result recorded, not Rescheduled); Pending counts
+                -- inspections still Scheduled with no result, NextDate the
+                -- earliest of their scheduled dates. Counts and dates only.
+    SELECT SUM(CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') <> ''
+                     AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled' THEN 1 ELSE 0 END) AS Done,
+           SUM(CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') = ''
+                     AND I.G6_STATUS = 'Scheduled' THEN 1 ELSE 0 END) AS Pending,
+           MIN(CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') = ''
+                     AND I.G6_STATUS = 'Scheduled' THEN I.G6_ACT_DD END) AS NextDate
+    FROM dbo.G6ACTION AS I
+    WHERE I.SERV_PROV_CODE = A.SERV_PROV_CODE AND I.B1_PER_ID1 = A.B1_PER_ID1
+      AND I.B1_PER_ID2 = A.B1_PER_ID2 AND I.B1_PER_ID3 = A.B1_PER_ID3 AND I.REC_STATUS = 'A'
+) AS ic
+OUTER APPLY (   -- 6.38: the latest completed inspection, ordered as INSPECTIONS_SQL
+    SELECT TOP 1 I.G6_COMPL_DD AS LastDate, I.G6_ACT_TYP AS LastType, I.G6_STATUS AS LastResult
+    FROM dbo.G6ACTION AS I
+    WHERE I.SERV_PROV_CODE = A.SERV_PROV_CODE AND I.B1_PER_ID1 = A.B1_PER_ID1
+      AND I.B1_PER_ID2 = A.B1_PER_ID2 AND I.B1_PER_ID3 = A.B1_PER_ID3 AND I.REC_STATUS = 'A'
+      AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
+    ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC
+) AS il
 LEFT JOIN dbo.BWORKDES AS BW
   ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
  AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3

@@ -18,6 +18,9 @@
 //
 // SCALE_RECORDS changes the size (SCALE_RECORDS=1000 for today's queues,
 // 20000 for a stress run); SCALE_PDF=1 also renders the print output to a PDF.
+// SCALE_ISSUED=40000 (6.38) also answers the Issued permits list with that
+// many two-year permits, three contacts each, and times opening it and its
+// queues.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), os = require('node:os');
 const {chromium} = require('playwright');
@@ -59,6 +62,33 @@ function tasksXml(records){
   return parts.join('');
 }
 
+// The Issued permits answer (6.38: two years) with inspection summaries spread
+// over the queues, and three contacts per permit.
+function issuedXml(records){
+  const parts = ['<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'];
+  const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) + 'T09:00:00'; };
+  for (let r = 0; r < records; r++) {
+    const done = r % 5, age = r % 730;
+    parts.push('<Details RecordID="ISD-2025-' + String(r).padStart(6, '0') + '" IssuedDate="' + day(age) + '" Status="Issued" RecordGroup="Permitting" RecordType="Building"' +
+      ' RecordSubType="Residential" Address="' + (100 + r) + ' Example Ave" Description="Synthetic issued permit ' + r + '" Balance="0.00"' +
+      ' AssignedStaff="Example Inspector ' + (r % 25) + '" InspectionsDone="' + done + '" InspectionsPending="' + (r % 3 ? 0 : 1) + '"' +
+      (r % 3 ? '' : ' NextInspectionDate="' + day(-3) + '"') +
+      (done ? ' LastInspectionDate="' + day(Math.min(age, r % 90)) + '" LastInspectionType="Example Framing" LastInspectionResult="' + (r % 4 ? 'Approved' : 'Failed') + '"' : '') + ' />');
+  }
+  parts.push('</Details_Collection></Issued></Report>');
+  return parts.join('');
+}
+function issuedContactsXml(records){
+  const parts = ['<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database"><Contacts><Details_Collection>'];
+  for (let r = 0; r < records; r++) {
+    for (let c = 0; c < 3; c++)
+      parts.push('<Details RecordID="ISD-2025-' + String(r).padStart(6, '0') + '" Kind="' + ['professional', 'contact', 'application'][c] + '" SortOrder="' + c +
+        '" ContactType="Applicant" Name="Pat Example ' + (r % 500) + '" Business="Example Builder ' + (r % 300) + '" Phone="608555010' + c + '" Email="pat' + (r % 500) + '@example.com" />');
+  }
+  parts.push('</Details_Collection></Contacts></Report>');
+  return parts.join('');
+}
+
 // The page, with a counter of completed filter passes (the same hook as
 // performance_audit.cjs) so a search is timed to the pass it started.
 function pageHtml(){
@@ -80,14 +110,15 @@ async function main(){
     '/ping': ['ok', 'text/plain'],
     '/ssrs.xml': [mainXml(records), 'application/xml'],
     '/historic.xml': [fixture('historic_report.xml'), 'application/xml'],
-    '/db/issued.xml': [fixture('issued_report.xml'), 'application/xml'],
+    '/db/issued.xml': [process.env.SCALE_ISSUED ? issuedXml(+process.env.SCALE_ISSUED) : fixture('issued_report.xml'), 'application/xml'],
     '/db/tasks.xml': [tasksXml(records), 'application/xml'],
   };
+  if (process.env.SCALE_ISSUED) bodies['/db/issued_contacts.xml'] = [issuedContactsXml(+process.env.SCALE_ISSUED), 'application/xml'];
   const payloadMb = Math.round(Buffer.byteLength(bodies['/db/tasks.xml'][0]) / 1e5) / 10;
   const server = http.createServer((q, r) => {
     const hit = bodies[q.url.split('?')[0]];
     if (!hit) { r.writeHead(404, {'Content-Type': 'text/plain'}); return r.end('synthetic unavailable source'); }
-    r.writeHead(200, {'Content-Type': hit[1], 'X-Dashboard-Freshness': 'live'}); r.end(hit[0]);
+    r.writeHead(200, {'Content-Type': hit[1], 'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': q.url.split('?')[0] === '/db/issued.xml' ? '2' : '1'}); r.end(hit[0]);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + server.address().port + '/';
@@ -156,9 +187,25 @@ async function main(){
     const end = await p.evaluate(() => ({heapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
       listed: document.querySelectorAll('.rec').length, taskLoads: window.__scale.taskLoads}));
     if (end.taskLoads !== taskLoads + 1) throw Error('Refresh must commit exactly one new Assignments answer');
+    if (process.env.SCALE_ISSUED) {
+      const issuedMb = Math.round(Buffer.byteLength(bodies['/db/issued.xml'][0]) / 1e5) / 10;
+      await lap('view_issued', async () => {
+        await p.locator('input[name=rt][value=issued]').locator('..').click();
+        await p.waitForFunction(() => window.__scale.STATE.reports.issued && window.__scale.STATE.reports.issued.ok &&
+          window.__scale.STATE.reports.issuedContacts && window.__scale.STATE.reports.issuedContacts.ok &&
+          !document.getElementById('refreshBtn').disabled);
+      });
+      for (const view of ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'issued'])
+        await lap('queue_' + view, async () => {
+          await p.evaluate(v => { const q = document.getElementById('queuePreset'); q.value = v === 'issued' ? 'all' : 'view:' + v; q.dispatchEvent(new Event('change', {bubbles: true})); }, view);
+          await p.waitForFunction(v => document.querySelector('input[name=rt][value="' + v + '"]').checked, view);
+        });
+      console.log(JSON.stringify({issued: +process.env.SCALE_ISSUED, issuedMb, shown: await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length),
+        heapMb: await p.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null)}));
+    }
     console.log(JSON.stringify({ms, end, errors}));
     if (errors.length) throw Error(errors.join('; '));
   } finally { await browser.close(); server.close(); }
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {mainXml, tasksXml};
+module.exports = {mainXml, tasksXml, issuedXml, issuedContactsXml};

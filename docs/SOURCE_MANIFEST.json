@@ -137,7 +137,13 @@
         "AccelaID1",
         "AccelaID2",
         "AccelaID3",
-        "AssignedStaff"
+        "AssignedStaff",
+        "InspectionsDone",
+        "InspectionsPending",
+        "NextInspectionDate",
+        "LastInspectionDate",
+        "LastInspectionType",
+        "LastInspectionResult"
       ],
       "deprecated": null,
       "freshness": "live",
@@ -151,8 +157,8 @@
       "params": [],
       "path": "/db/issued.xml",
       "payload": {
-        "max_bytes": 16777216,
-        "max_rows": 20000,
+        "max_bytes": 67108864,
+        "max_rows": 60000,
         "max_value_chars": 8192
       },
       "probe": "db_issued_live",
@@ -164,8 +170,8 @@
         "RecordType"
       ],
       "role": "records",
-      "schema": 1,
-      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
+      "schema": 2,
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void, with each permit's inspection counts and latest completed inspection; says nothing about older, closed or unissued permits"
     },
     "issued_contacts": {
       "acceptance": "none yet (6.33 trial: maintainer spot-check against Accela pending)",
@@ -190,8 +196,8 @@
       "params": [],
       "path": "/db/issued_contacts.xml",
       "payload": {
-        "max_bytes": 16777216,
-        "max_rows": 60000,
+        "max_bytes": 67108864,
+        "max_rows": 200000,
         "max_value_chars": 4000
       },
       "probe": "db_issued_contacts_live",
