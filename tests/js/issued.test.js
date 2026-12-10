@@ -231,6 +231,15 @@ function summaryXml(rows) {
       attrs(r, k => INSPECTION_COLUMNS.includes(k)) + ' />').join('') +
     '</Details_Collection></Inspections></Report>';
 }
+
+test('inspection summary retains database provenance for populated and empty answers', () => {
+  const D = domain();
+  for (const rows of [[], [{RecordID: 'BLD-2099-7202', InspectionsDone: '1', InspectionsPending: '0'}]]) {
+    const xml = summaryXml(rows).replace('<Report ', '<Report DashboardSource="database" ');
+    assert.equal(D.parseIssuedInspectionsXml(xml).via, 'database');
+    assert.equal(D.parseIssuedInspectionsXml(summaryXml(rows)).via, '');
+  }
+});
 function queueRows(D, rows) {
   const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
     rows.map(r => '<Details RecordGroup="Permitting" RecordType="Building" Status="Issued" ' +

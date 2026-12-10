@@ -31,6 +31,7 @@ function parseIssuedInspectionsXmlContent(text, where){
     }
     rows.push(row);
   }
+  rows.via = doc.documentElement.getAttribute("DashboardSource") || "";
   return rows;
 }
 
