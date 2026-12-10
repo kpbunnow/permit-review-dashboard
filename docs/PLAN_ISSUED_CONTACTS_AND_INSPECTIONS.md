@@ -436,9 +436,38 @@ ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC
 
 - The `LEFT JOIN` cannot repeat an inspection, because the comment table's key
   allows one row per type.
-- Still to check: whether `G6_COMPL_DD` matches the date Accela shows.
-  Every resulted row had a date in round 2b. Compare the example permit's
-  dates with Accela.
+- **Date (maintainer, 2026-12-10):** the section shows Accela's
+  "Inspection Date" field.
+  - Accela's inspection screen keeps it apart from "Scheduled Date"; in the
+    example both read 10/22/2026, with the inspection time 1:57 PM.
+  - Accela's Inspection Date and Time map to `G6_COMPL_DD` plus
+    `G6_COMPL_T1` / `G6_COMPL_T2`. Scheduled Date is `G6_ACT_DD`; status date is
+    `G6_STATUS_DD`.
+  - The section shows the date only (`fmtDate`), with no time.
+  - Confirm in the build's live run with a counts-only check, for example the
+    example permit's resulted inspections whose `G6_COMPL_DD` falls on the
+    dates Accela shows.
+
+### Round 3d (2026-12-10): `dbo.B3CONTRA` columns on ERDBPROD
+
+- **Key:** record key + `B1_LICENSE_NBR` + `B1_LICENSE_TYPE` (not null) +
+  `B1_SER_DES`.
+- **Name:** `B1_BUS_NAME`, `B1_BUS_NAME2`, contact person `B1_CAE_FNAME`,
+  `B1_CAE_MNAME`, `B1_CAE_LNAME`.
+- **Reach:** `B1_PHONE1`, `B1_PHONE2`, `PHONE3`, `B1_EMAIL` (varchar 70).
+- **Primary flag:** `B1_PRINT_FLAG`, as `HISTORIC_SQL` uses it.
+- **Validity:** `REC_STATUS`, license expiry `B1_LIC_EXPIR_DD`, hold
+  `B1_HOLD_CODE`.
+
+**Privacy rule (extends round 3a).** Never select:
+- `B1_SOCIAL_SECURITY_NBR`
+- `B1_FEDERAL_EMPLOYER_ID_NBR`
+- `B1_EIN_SS`
+- `B1_BIRTH_DATE`
+- `B1_GENDER`
+- `B1_WC_POLICY_NO`
+
+The same test refuses these names in `report_scripts.py`.
 
 ### Round 2 (requested)
 
