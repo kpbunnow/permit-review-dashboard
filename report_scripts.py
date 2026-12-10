@@ -39,7 +39,7 @@ def remote_text(sql):
 def remote_batch(sql, link=LIVE_LINK, params=()):
     """One fixed batch run on a linked server, written as ordinary T-SQL.
 
-    Roadmap DEV2 (6.27): queries are authored as the text SQL Server runs,
+    Roadmap DEV2 (6.28): queries are authored as the text SQL Server runs,
     and the quoting is generated here. Until 6.26 each remote batch was
     hand-written inside N'...' with every quote doubled; one undoubled quote
     in a comment broke the issued query on the city PC (6.12). The output is
@@ -184,7 +184,7 @@ ORDER BY wf.RECORD_ID, TRY_CAST(wf.STEPORDER AS int), wf.[PARENT_TASK#], wf.TASK
 #     STEPORDER is that number as 15 digits, which TRY_CAST(... AS int) in
 #     LAND_USE_SQL turns into NULL, so tasks there came out by name.
 # Same aliases as LAND_USE_SQL, so the page reads both alike. Read-only; no
-# temporary tables. Written as the text SQL Server runs; remote_batch generates the quoting (6.27).
+# temporary tables. Written as the text SQL Server runs; remote_batch generates the quoting (6.28).
 LAND_USE_LIVE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS G
   ON G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
@@ -1151,7 +1151,7 @@ try {
     $diag = ""
     if ($e -is [System.Data.SqlClient.SqlException]) {
         $n = $e.Number
-        # Roadmap DEV2 (6.27): the error number and batch line are numbers,
+        # Roadmap DEV2 (6.28): the error number and batch line are numbers,
         # never names or data, so a failed run says where it failed.
         $diag = "SQL#" + [string]$n + "@" + [string]$e.LineNumber + ":"
         if ($n -eq 18456 -or $n -eq 18452 -or $n -eq 229 -or $n -eq 230 -or $n -eq 4060 -or $n -eq 916 -or $n -eq 7416 -or $n -eq 15274) { $code = 403 }

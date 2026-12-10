@@ -145,7 +145,7 @@ def _category(exc):
 
 def sql_place(exc):
     """{"sql_error": {"number", "batch_line"}} from a failed database run
-    (roadmap DEV2, 6.27), or {} when SQL Server gave no number. Numbers only:
+    (roadmap DEV2, 6.28), or {} when SQL Server gave no number. Numbers only:
     never the message, which can name hosts, logins or values."""
     number = getattr(exc, "sql_number", None)
     if number is None:

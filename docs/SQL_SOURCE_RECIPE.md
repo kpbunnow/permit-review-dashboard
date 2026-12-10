@@ -39,7 +39,7 @@ the production endpoint into a configurable SQL runner.
    repository.
 2. **Query** (`report_scripts.py`). Use SELECT only, plus the query's own `#temp`
    tables. Return the columns the page reads, with the row key on every row.
-   - **Write the SQL the server runs** (6.27, DEV2). A linked-server query is
+   - **Write the SQL the server runs** (6.28, DEV2). A linked-server query is
      `NAME = remote_batch(r"""...""")` and its count probe is
      `remote_count(CANDIDATE_FROM_SQL)`: quotes, comments and apostrophes are
      written normally and the doubling for `N'...'` is generated. Never write

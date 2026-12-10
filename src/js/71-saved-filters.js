@@ -15,6 +15,7 @@ var SAVED_FILTERS_KEY = "permit-dash-saved-filters";
 var VIEW_FILTERS_KEY = "permit-dash-view-filters";
 var _viewFilters = {};
 var _activeFilterView = null;
+var _activeQueuePreset = "all";
 function savedViewMap(){
   try { var value = JSON.parse(localStorage.getItem(VIEW_FILTERS_KEY) || "{}");
     return value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -22,7 +23,9 @@ function savedViewMap(){
 }
 function switchReviewType(){
   var next = reviewType(), previous = _activeFilterView;
-  if (previous) { var snap = currentFilterSnapshot(); snap.rt = previous; _viewFilters[previous] = snap; }
+  // A Queue change has already replaced the control's value. Remember the
+  // queue from the last applied pass, not the destination the user just chose.
+  if (previous) { var snap = currentFilterSnapshot(); snap.rt = previous; snap.preset = _activeQueuePreset; _viewFilters[previous] = snap; }
   applySavedFilters(_viewFilters[next] || readSavedFilters(next) || {rt:next});
   apply();
 }
@@ -43,7 +46,9 @@ function normalizeSavedFilters(snap){
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
-    preset: ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
+    // A queue view is itself the queue; other queue choices return to its
+    // parent. Normalize old snapshots too, so no hidden second queue survives.
+    preset: !reviewTypeDef(snap.rt).queueOf && ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
 function readSavedFilters(rt){

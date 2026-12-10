@@ -216,6 +216,42 @@ async function scenario(name, run) {
       assert.equal(await p.locator('#queuePreset option[value="view:noreview"]').evaluate(o=>o.hidden),true);
     });
 
+    await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
+      const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" />';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'+
+        row('NRI-2099-0001','Example Counter')+row('NRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await openNoReview(p);await count(p,2);
+      await p.locator('#queuePreset').selectOption('mine');
+      await p.locator('#myReviewer').selectOption('Example Counter');await count(p,1);
+      await p.locator('#queuePreset').selectOption('view:noreview');
+      assert.equal(await p.locator('.rec:not(.hidden)').count(),2,'No-review queue must not inherit Mine from the exit action');
+      assert.doesNotMatch(await p.locator('#activeFilterChips').innerText(),/Queue:/);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      assert.equal(await p.locator('#queuePreset').inputValue(),'mine','parent queue survives the child-view transition');
+      await count(p,1);
+      await p.locator('#queuePreset').selectOption('view:noreview');await count(p,2);
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
+      await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'view:noreview');
+    });
+
+    await scenario("display menu closes with Escape on its trigger or controls", async p=>{
+      await p.goto(origin);await count(p,4);
+      await p.locator('#displayBtn').focus();await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#displayMenu').isVisible(),true);
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#displayMenu').isVisible(),false);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
+      await p.keyboard.press('Enter');await p.locator('#themeToggle svg path').click();
+      assert.equal(await p.locator('#displayMenu').isVisible(),true,'theme icon replacement must not count as an outside click');
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#displayMenu').isVisible(),false);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
+    });
+
     await scenario("Issued permits (S1 trial): lists issued permits as records, cards by recency, Full details, saved view reopens", async p=>{
       const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T09:00:00';};
       const row=(id,days,extra)=>'<Details RecordID="'+id+'" IssuedDate="'+ago(days)+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" Address="'+id.slice(-2)+' EXAMPLE ST" '+(extra||'')+' />';

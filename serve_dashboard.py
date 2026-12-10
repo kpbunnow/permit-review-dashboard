@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.27"
+VERSION = "6.28"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -957,7 +957,7 @@ class SSRSError(Exception):
         super().__init__(message)
         self.http_code = http_code
         self.message = message
-        # Roadmap DEV2 (6.27): SQL Server's error number and the line in the
+        # Roadmap DEV2 (6.28): SQL Server's error number and the line in the
         # batch, when the database said so. Numbers only; the developer kit
         # reports them, staff messages do not.
         self.sql_number = sql_number

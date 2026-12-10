@@ -115,6 +115,7 @@ function readFilters(){
 // that follow the filters.
 function syncFilterControls(f, opts){
   _activeFilterView = f.rt;
+  _activeQueuePreset = f.preset;
   document.getElementById("myReviewerLabel").classList.toggle("hidden", f.preset !== "mine");
   document.getElementById("landTaskTypeLabel").classList.toggle("hidden", !f.view.taskTypeFilter);
   var taskHint = document.getElementById("landTaskHint");

@@ -65,7 +65,8 @@ function pageHtml(){
   let html = fs.readFileSync(path.join(root, 'Permit_Review_Dashboard.html'), 'utf8');
   const end = html.lastIndexOf('})();');
   return html.slice(0, end) +
-    'window.__scale={STATE:STATE,PERF:PERF,passes:0};var scaleFilter=perfFilter;perfFilter=function(ms){window.__scale.passes++;return scaleFilter(ms);};' +
+    'window.__scale={STATE:STATE,PERF:PERF,passes:0,taskLoads:0};var scaleFilter=perfFilter;perfFilter=function(ms){window.__scale.passes++;return scaleFilter(ms);};' +
+    'var scaleSource=perfSource;perfSource=function(id,facts){if(id==="tasks")window.__scale.taskLoads++;return scaleSource(id,facts);};' +
     html.slice(end);
 }
 
@@ -142,9 +143,19 @@ async function main(){
         fs.unlinkSync(out);
       });
     }
-    await lap('refresh', async () => { await p.locator('#refreshBtn').click(); await p.waitForFunction(() => document.getElementById('refreshBtn').disabled, null, {timeout: 5000}).catch(() => {}); await idle(); });
+    // Fast refreshes can finish before Playwright observes a disabled button.
+    // Waiting five seconds for that transient state inflated the published
+    // 6.26 refresh timing. Require a NEW task answer and completed refresh.
+    const taskLoads = await p.evaluate(() => window.__scale.taskLoads);
+    await lap('refresh', async () => {
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(before => window.__scale.taskLoads > before &&
+        !document.getElementById('refreshBtn').disabled, taskLoads);
+      await idle();
+    });
     const end = await p.evaluate(() => ({heapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
-      listed: document.querySelectorAll('.rec').length}));
+      listed: document.querySelectorAll('.rec').length, taskLoads: window.__scale.taskLoads}));
+    if (end.taskLoads !== taskLoads + 1) throw Error('Refresh must commit exactly one new Assignments answer');
     console.log(JSON.stringify({ms, end, errors}));
     if (errors.length) throw Error(errors.join('; '));
   } finally { await browser.close(); server.close(); }

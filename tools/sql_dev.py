@@ -243,7 +243,7 @@ def projection(sql):
     """The column names of the query's result set: the last top-level SELECT
     that is not SELECT ... INTO (staging tables are not the answer). None for
     an unnamed expression or *; None overall when there is no result SELECT.
-    Roadmap DEV2 (6.27): preflight checks the full SELECT, not its count."""
+    Roadmap DEV2 (6.28): preflight checks the full SELECT, not its count."""
     columns = None
     for statement in _depth0(_blank(remote_body(sql)[0]), ";"):
         statement = statement.strip()

@@ -1,4 +1,4 @@
-"""Roadmap DEV2 (6.27): SQL authored as plain text, generated remote quoting,
+"""Roadmap DEV2 (6.28): SQL authored as plain text, generated remote quoting,
 full-projection preflight and numeric SQL error places. Synthetic only: no
 SQL Server, PowerShell or city system is used."""
 import subprocess
