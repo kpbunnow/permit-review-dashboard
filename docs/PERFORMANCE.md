@@ -266,3 +266,45 @@ CPU allocation varies (Node reported three host CPUs). Viewport 1536 × 864.
 The 1k render/filter budgets pass on this container. The 10k DOM/render cost
 remains material; city-PC volumes/timings determine whether incremental rendering
 is the next performance task. This run does not isolate SQL or certify Windows.
+
+
+## Full-size Assignments audit (December 10, 2026; 6.23 → 6.24)
+
+`tools/scale_audit.cjs` loads the city's full Assignments size with
+synthetic data and times every operation that touches the whole list:
+
+```bash
+NODE_PATH=tools/browser/node_modules node tools/scale_audit.cjs
+```
+
+The defaults are 100,000 records and 244,000 open tasks (a 59 MB answer,
+the size measured on 2026-12-09), which leaves 44,012 records listed.
+`SCALE_RECORDS` / `SCALE_TASKS` give a quicker run and `SCALE_PDF=1` adds
+printing to a PDF. A local test server answers every request, and nothing
+real is used. Being slow is reported, never a failure; a page error or
+crash fails the run.
+
+Machine: 4-core Intel Xeon 2.1 GHz, 17 GB, Linux, headless Chromium,
+1600 × 900. Not a city PC: treat these as relative numbers.
+
+| Operation | 6.23 (ms) | 6.24 (ms) | Where the time goes |
+|---|---:|---:|---|
+| First load (all reports) | 10,996 | 11,739 | Assignments parse 4.1–4.2 s, render 4.5–4.7 s (1.14 million page elements) |
+| Switch to Other reviews (44,012 rows shown) | 6,934 | 5,696 | 6.24 drops the unused column measuring; the rest is browser layout |
+| Back to Building Code | 4,429 | 3,272 | as above |
+| Search in Other reviews | 3,230 | 2,406 | the dashboard's own filtering is about 150 ms; the rest is debounce and layout |
+| Clear the search | 3,178 | 3,432 | as above |
+| Metrics | 1,799 | 1,983 | |
+| My work & team (first open) | 11,737 | 12,029 | opening it loads the not-yet-loaded reports (Issued here), and new records repaint the list (about 3 s at 40 % size) |
+| Print layout | 838 | 921 | prints the shown rows only (Building Code: 0.3 MB PDF) |
+| Refresh data | 36,628 | 37,869 | **each arriving report repaints the whole list**: about four full redraws instead of one (see PERF1 proposal) |
+
+Memory after load: 269 MB (6.23), 239 MB (6.24). Saved browser data: 8 KB.
+Change tracking stops above `CONFIG.WORK.MAX_SNAPSHOT_TASKS` (20,000 tasks)
+and My work says so. At the full Assignments size it is therefore never
+updated (see PERF1 proposal).
+
+6.22 had already removed the 29 s per-record column search from the view
+switch (35.0 s → 6.7 s). Since the 6.15 one-line grid shares its columns
+across rows, the measured widths themselves were no longer read by anything,
+and 6.24 removes them.
