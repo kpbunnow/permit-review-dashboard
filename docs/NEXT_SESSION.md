@@ -33,9 +33,32 @@ Issued without requesting Assignments. Counts are in permits; Metrics shows
 record figures. Full details opens the window directly (6.20) with the reviews
 table; an issued permit shows its type, balance and source with no reviewer.
 
-## 3. Package and install
+## 3. The 6.21–6.24 screen in the preview
 
-After 1-2 pass, build the staff package for the latest version and install it
+All on the city's real data, one item at a time:
+
+- **Quiet chips (6.21):** while every source is live and current there are no
+  source chips; a failed or old source still shows its chip.
+- **Display button (6.21):** Compact/Comfortable and light/dark are behind
+  the one Display settings button; Load XML and the version are in Support
+  details.
+- **Issuance Queue (6.21):** "No review needed (trial)" is a Queue choice
+  under Issuance, not its own tab.
+- **One line at 1200 px (6.23):** in a 1200–1280 px window (or a laptop at
+  125 % scaling) each record stays on one line with column headings; real
+  addresses and statuses fit (long addresses may wrap to two lines).
+- **Balance beside status (6.23):** on a wide window, from about 1366 px.
+- **Capitals and permit colour (6.23):** addresses in capitals; copying one
+  pastes it as reported; every permit number is the same colour, with ↗ on
+  those that open Accela.
+- **Switch time (6.22, 6.24):** with Assignments loaded, switching to Other
+  reviews and back takes seconds, not half a minute. Note the times.
+- **Refresh time:** note how long Refresh data takes with Assignments loaded
+  (the PERF1 proposal expects it to be the slowest step).
+
+## 4. Package and install
+
+After 1-3 pass, build the staff package for the latest version and install it
 from the update folder as usual.
 
 <a id="focused-correction-retest"></a>
