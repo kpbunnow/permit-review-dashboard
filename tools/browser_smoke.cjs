@@ -950,7 +950,8 @@ async function scenario(name, run) {
       await p.locator('[data-work-ack]').click();assert.match(await p.locator('#workBody').innerText(),/Acknowledged/);
       // Choosing a name starts a quiet baseline: Sam now holds the task.
       await p.locator('#workPerson').selectOption({label:'Sam Planner'});
-      stage=3;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#workBody .work-record').count(),1);
+      // Alex's acknowledged event stays stored, outside Sam's personal list.
+      stage=3;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#workBody .work-record').count(),0);
       stage=2;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#workBody').innerText(),/does not confirm completion/);
       await p.locator('[data-work-act=ack-all]').click();assert.equal(await p.locator('[data-work-ack]').count(),0);
