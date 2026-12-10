@@ -650,7 +650,6 @@
     transition:transform .12s, opacity .12s;
     display:inline-flex; align-items:center; gap:5px;
   }
-  .age-ic { font-size:1.05em; line-height:1; }
   /* States beyond colour: done reads as finished, no-date as unknown. */
   .age.age-done   { background:var(--success-bg); color:var(--success); }
   .age.age-nodate { background:transparent; color:var(--muted); border-color:var(--line); border-style:dashed; }
@@ -721,8 +720,6 @@
   .st-pill.st-ok   { background:var(--success-bg); color:var(--success); }
   @media (forced-colors:active) { .st-pill { border-color:CanvasText; } }
   .kv-none { color:var(--muted); font-style:italic; }
-  .kv { display:inline; }
-  .kv b { color:var(--muted); font-weight:500; }
   /* The two Historic tasks, told apart at a glance by the left edge. */
   .track.t-hist-land { border-left:4px solid var(--accent); }
   .track.t-hist-hld  { border-left:4px solid var(--success); }
@@ -1107,6 +1104,9 @@
     .rd-table thead { display:none; }
     .rd-table tr { display:block; padding:6px 0; border-bottom:1px solid var(--line); }
     .rd-table th, .rd-table td { display:block; border:0; padding:2px 10px; }
+    /* Stacked cells lose their column headings, so each says what it is
+       (6.24: a phone showed a bare dash, a date and a number). */
+    .rd-table td[data-label]::before { content:attr(data-label) ": "; font-weight:600; color:var(--muted); }
   }
   .rec.is-drawer { outline:2px solid var(--accent); outline-offset:1px; }
   .age, .card-n, .rec-date, .src-t { font-variant-numeric:tabular-nums; }
@@ -5975,14 +5975,6 @@ function othTaskOpen(t){
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
 
-// The live task behind one fixed review task (REVIEW_TRACKS task id: plan,
-// zon, land, hld), or null when the task list does not report one: not
-// loaded, or that review is not active in Accela. With two active
-// instances, the most recently assigned (liveTasksFor gives all of them).
-function liveTaskFor(p, taskId){
-  return liveTasksFor(p, taskId)[0] || null;
-}
-
 // Every active instance of a fixed review task, the current one first
 // (roadmap R10): latest full assignment time, then latest status time, then
 // the higher workflow instance (process, then step) so a true tie is decided
@@ -9836,15 +9828,15 @@ function reviewsTableHtml(p, rt){
       '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') + '</th>' +
       '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub), t.cat, t.sub, t.track) +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
-      '<td>' + reviewPersonHtml(t) + '</td>' +
-      '<td>' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
-      '<td>' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td data-label="Assigned to">' + reviewPersonHtml(t) + '</td>' +
+      '<td data-label="Department">' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td data-label="Status date">' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
             // The count only, coloured by state (6.21, staff request); the words
       // ("Overdue · 196 business days") are in the hover text and read aloud.
-      '<td><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + thresholdText(th)) + '">' +
+      '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + thresholdText(th)) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
         '<span class="visually-hidden"> (' + esc(u.text) + ')</span></span></td>' +
-      '<td class="rd-cmt">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
+      '<td class="rd-cmt" data-label="Latest comment">' + (t.comments ? esc(t.comments) : '<span class="kv-none">—</span>') + '</td>' +
     '</tr>';
   }).join("");
   return rows

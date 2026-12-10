@@ -73,7 +73,7 @@ test('the Full details window lists every review in one table, this view first a
   assert.ok(zon > 0 && plan > zon, 'the selected view’s review comes first');
   assert.match(html, /<tr class="rd-this" data-track="zon"><th scope="row">Zoning Review<span class="visually-hidden"> \(this view\)<\/span>/);
   assert.doesNotMatch(html.slice(plan - 40, plan), /rd-this/);
-  assert.match(html, /<td>12\/01\/2026<\/td>/);           // dates live here now
+  assert.match(html, /<td data-label="Status date">12\/01\/2026<\/td>/);           // dates live here now
   assert.match(html, /Waiting on revised &lt;site&gt; plan\./);   // comments escaped, in full
   // Without the live task list the report only knows who acted last, and says so.
   assert.match(html, /Not reported<\/span> <span class="kv-dept">\(last action by Pat Reviewer\)/);

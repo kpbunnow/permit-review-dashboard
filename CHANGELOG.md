@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.25
+
+- **Full details on a phone labels each review's facts.** On a narrow screen the reviews table stacks and its column headings are hidden, so a review showed a bare dash, a date and a number. Each now says what it is ("Assigned to:", "Department:", "Status date:", "Age:", "Latest comment:"). The wide table is unchanged.
+- **Cleanup:** an unused task lookup and two unused styles removed. No change on screen.
+
 ## 6.24
 
 - **Faster view switching at the full Assignments size**: switching to Other reviews 6.9 → 5.7 s and back 4.4 → 3.3 s in the 44,000-record synthetic audit, with about 30 MB less memory. The task columns were still being measured on every switch, but nothing has read those widths since the one-line rows (6.15) shared one grid. The measuring is removed; the screen is unchanged.
