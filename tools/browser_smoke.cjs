@@ -263,7 +263,7 @@ async function scenario(name, run) {
       assert.match(await p.locator('#statusCountScope').innerText(),/each permit appears in one group/);
       assert.match(await p.locator('#genTimeMeta').innerText(),/1 permit\b/);
       await p.locator('#metricsBtn').click();assert.match(await p.locator('#metricsPanel').innerText(),/Each record appears once/);
-      assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/needs review|Review Done|holding these/i);assert.equal(history,0);
+      assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/needs review|review done|holding these/i);assert.equal(history,0);
       await p.locator('#metricsBtn').click();await p.locator('.details-btn').click();
       assert.match(await p.locator('#drawerBody').innerText(),/Not applicable/);await p.keyboard.press('Escape');
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(tasks,0);
@@ -443,7 +443,7 @@ async function scenario(name, run) {
       assert.equal(lifecycleHits,1);
       assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);
       const text=await rec.innerText();
-      assert.match(text,/1 Issued Way/);assert.match(text,/Ivy Inspector/);
+      assert.match(text,/1 ISSUED WAY/);assert.match(text,/Ivy Inspector/);
       // Search and status cards are the shared ones.
       await p.locator('#q').fill('ivy');await count(p,1);
       await p.locator('#q').fill('nobody here');await count(p,0);
@@ -1191,8 +1191,9 @@ async function scenario(name, run) {
       await p.locator('#emptyResetBtn').click(); await count(p, 4);
       assert.equal(await p.locator('#q').evaluate(el => el === document.activeElement), true);
       await p.locator('#metricsBtn').click();
-      assert.equal(await p.locator('#metricsScope').isVisible(), true);
-      assert.match(await p.locator('#metricsScope').innerText(), /filters do not change/);
+      // Read to screen readers, not shown (6.23, staff request).
+      assert.match(await p.locator('#metricsScope').textContent(), /filters do not change/);
+      assert.ok((await p.locator('#metricsScope').evaluate(el => el.getBoundingClientRect().width)) <= 1);
     });
 
     await scenario("card line and Full details: this view's task only; Full details opens the window with every review (6.20)", async p => {
@@ -1602,6 +1603,36 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
     });
 
+    await scenario("6.23 alignment: one line at 1200 px, balance beside the status, capitals, one permit colour", async p => {
+      await p.setViewportSize({width:1200, height:900});
+      // The Historic report carries Accela ids for TEST-2026-0002 (a link).
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml', body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      // The column headings and the one-line layout hold in a 1200 px window.
+      assert.equal(await p.locator('.list-head').evaluate(el => getComputedStyle(el).display), 'grid');
+      const tops = await p.locator('.rec[data-record-id="TEST-2026-0002"]').evaluate(r =>
+        ['.pid', '.addr', '.details-btn', '.track.on-line .st-pill', '.age'].map(s => Math.round(r.querySelector(s).getBoundingClientRect().top)));
+      assert.ok(Math.max(...tops) - Math.min(...tops) < 16, 'one line: ' + tops);
+      // Addresses read in capitals; the copied text is as reported.
+      const addr = p.locator('.rec[data-record-id="TEST-2026-0001"] .addr');
+      assert.equal(await addr.innerText(), '100 EXAMPLE ST');
+      assert.equal(await addr.getAttribute('data-copy'), '100 Example St');
+      // Accela links carry an arrow; every permit number is the same colour.
+      assert.equal(await p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid .pid-ext').count(), 1);
+      const colours = await p.evaluate(() => Array.from(document.querySelectorAll('.rec:not(.hidden) .pid')).map(e => getComputedStyle(e).color));
+      assert.equal(new Set(colours).size, 1, colours.join(' / '));
+      // The balance sits beside the status, once, when the window has room.
+      await p.setViewportSize({width:1440, height:900});
+      const rec = p.locator('.rec[data-record-id="TEST-2026-0001"]');
+      assert.equal(await rec.locator('.balance:visible').count(), 1);
+      const pill = await rec.locator('.track.on-line .st-pill').boundingBox(), bal = await rec.locator('.balance:visible').boundingBox();
+      assert.ok(Math.abs((pill.y + pill.height / 2) - (bal.y + bal.height / 2)) < 4 && bal.x > pill.x + pill.width, 'balance beside status');
+      // Headings are sentence case, not spaced capitals.
+      await rec.locator('.details-btn').click();
+      const sec = p.locator('#drawer .dr-sec').first();
+      assert.equal(await sec.evaluate(el => getComputedStyle(el).textTransform), 'none');
+    });
+
     await scenario("6.21 simpler screen: quiet source chips, display menu, no empty contact button", async p => {
       const live = body => r => r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});
       await p.route('**/ssrs.xml', live(xml)); await p.route('**/db/tasks.xml', live(tasksXml));
@@ -1881,7 +1912,7 @@ async function scenario(name, run) {
       // Number, address and description on one line (5.47), and no "(With the City)".
       const titleBox = await p.locator('#drawerTitle').boundingBox();
       const addrBox = await p.locator('#drawerIdent .dr-addr').boundingBox();
-      assert.match(await p.locator('#drawerIdent').innerText(), /400 Mock Ct/);
+      assert.match(await p.locator('#drawerIdent').innerText(), /400 MOCK CT/);
       assert.ok(Math.abs(addrBox.y + addrBox.height - (titleBox.y + titleBox.height)) < 12 && addrBox.x > titleBox.x + titleBox.width - 1,
         JSON.stringify([titleBox, addrBox]));
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /With the City/);

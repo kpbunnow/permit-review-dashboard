@@ -56,7 +56,7 @@ function workCompactRow(g){
     '"><div><h3>' +
     esc(g.p.record_id) +
     "</h3><p>" +
-    esc(g.p.address || "No address reported") +
+    esc(g.p.address ? g.p.address.toUpperCase() : "No address reported") +
     "</p></div><div><p>" +
     esc(workNext(g.p, tasks, WORK.person)) +
     "</p><p>" +

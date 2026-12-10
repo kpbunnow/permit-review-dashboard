@@ -138,7 +138,9 @@
   .section-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
   .section-opt span:hover { background:rgba(255,255,255,.14); }
   .section-opt input:checked + span:hover { background:#fff; }
-  .section-opt.src-warn span::after { content:" \26a0"; }
+  /* A real gap before the warning sign (6.23): a space character collapsed
+     against the label in some fonts. */
+  .section-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; }
   @media (max-width:640px) {
     /* Two equal halves that wrap their words, never wider than the phone. */
     .section-switch { display:flex; width:100%; }
@@ -225,7 +227,7 @@
   .src-act:disabled { opacity:.6; cursor:default; }
   .src-details { flex:1 1 100%; font-size:12px; }
   .src-details pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; max-height:12em; overflow:auto; }
-  .seg-opt.src-warn span::after { content:" \26a0"; color:var(--alert-ink); }
+  .seg-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; color:var(--alert-ink); }
   .seg-opt.src-warn input:checked + span::after { color:inherit; }
   #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
   #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
@@ -589,12 +591,15 @@
   }
   .pid:hover { color:var(--accent-h); text-decoration:underline; }
   .pid:visited { color:var(--accent); }
+  /* Every permit number is the same colour (6.23, staff request: two
+     colours read as two kinds of record); the ones that open Accela carry a
+     small arrow instead. */
+  .pid-ext { font-size:.78em; font-weight:400; margin-left:.2em; opacity:.75; }
   /* No link possible at all - render as plain text, not a dead link. */
   .pid-nolink {
-    color:var(--ink); cursor:default; text-decoration:none;
-    border-bottom:1px dotted var(--line);
+    color:var(--accent); cursor:default; text-decoration:none;
   }
-  .pid-nolink:hover { color:var(--ink); text-decoration:none; }
+  .pid-nolink:hover { color:var(--accent); text-decoration:none; }
   .pid-menu {
     position:absolute; top:100%; left:0;
     z-index:30; min-width:180px; max-width:250px;
@@ -881,9 +886,11 @@
   }
   button.cp:hover { color:var(--accent); }
   button.cp.copied { color:var(--success); font-weight:600; }
+  /* Headings are sentence case, bold and a little larger, not small spaced
+     capitals (6.23, staff request). */
   .csection {
-    font-size:10px; font-weight:700; text-transform:uppercase;
-    letter-spacing:.08em; color:var(--accent); margin:8px 0 4px;
+    font-size:13px; font-weight:700;
+    color:var(--accent); margin:8px 0 4px;
     padding-top:8px; border-top:1px solid var(--line);
   }
   .csection:first-child { margin-top:0; padding-top:0; border-top:0; }
@@ -960,14 +967,14 @@
   .m-tile.m-alert { border-left-color:var(--alert-bd); }
   .m-n { display:block; font-size:24px; font-weight:700; color:var(--ink);
          line-height:1.1; font-variant-numeric:tabular-nums; }
-  .m-l { display:block; font-size:11px; font-weight:600; color:var(--muted);
-         text-transform:uppercase; letter-spacing:.05em; margin-top:3px; }
-  .m-h { font-size:12px; text-transform:uppercase; letter-spacing:.07em;
-         color:var(--faint); margin:18px 0 6px; }
+  .m-l { display:block; font-size:12.5px; font-weight:600; color:var(--muted);
+         margin-top:3px; }
+  .m-l::first-letter { text-transform:uppercase; }
+  .m-h { font-size:15px; font-weight:700; color:var(--ink); margin:18px 0 6px; }
   .m-table { width:100%; border-collapse:collapse; font-size:13px; }
   .m-table th {
-    text-align:left; font-size:10px; text-transform:uppercase;
-    letter-spacing:.06em; color:var(--faint); font-weight:700;
+    text-align:left; font-size:12px;
+    color:var(--muted); font-weight:700;
     padding:5px 8px; border-bottom:1px solid var(--line);
   }
   .m-table td { padding:6px 8px; border-bottom:1px solid var(--line);
@@ -1092,7 +1099,7 @@
     cursor:pointer; text-decoration:none; white-space:nowrap; }
   .dr-btn:hover { border-color:var(--accent); text-decoration:none; }
   .dr-btn.copied { color:var(--success); }
-  .dr-sec { margin:14px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .dr-sec { margin:16px 0 8px; font-size:15px; font-weight:700; color:var(--ink); }
   .dr-kv { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; }
   .dr-kv dt { font-weight:700; color:var(--muted); }
   .dr-kv dd { margin:0; min-width:0; overflow-wrap:anywhere; }
@@ -1352,9 +1359,14 @@
      across the line; bold only for the record number and address.
      ═══════════════════════════════════════════════════════════════════ */
   .list-wrap { container-type:inline-size; }
-  .list-wrap { --row-cols: 11.4em 12.2em minmax(9em,1fr) 9.2em 7.6em 6.8em 12.4em 6.4em 5.6em; }
+  /* Narrow enough to hold one line in a 1200 px window (6.23, staff
+     request: laptops got the stacked layout). The address, staff and status
+     columns grow back to their old widths when there is room, before the
+     description takes the rest; every row resolves the same widths, so the
+     columns still line up. */
+  .list-wrap { --row-cols: 9.6em minmax(10.8em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
   .list-head, .rec {
-    display:grid; grid-template-columns:var(--row-cols); column-gap:14px;
+    display:grid; grid-template-columns:var(--row-cols); column-gap:12px;
     font-size:var(--fs-row);
   }
   .list-head {
@@ -1385,11 +1397,23 @@
   .rec .cbubble { grid-area:1 / 5; justify-self:start; }
   .rec .details-btn { grid-area:1 / 6; justify-self:start; }
   .track.on-line .trk-st { grid-area:1 / 7; justify-self:start; min-width:0; }
-  .rec.no-line .rec-iss { grid-area:1 / 7; }
-  .rec:not(.no-line) .rec-iss { grid-area:2 / 7; }
+  /* Stage and balance sit beside the status on the same line (6.23, staff
+     request). Each task carries a copy inside its status cell and only the
+     one on the line shows; the record's own copy is for a record with no
+     task line, where it takes the status column. */
+  .rec .trk-st { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
+  .rec .trk-st > .rec-iss { display:none; }
+  .rec .track.on-line .trk-st > .rec-iss { display:flex; }
+  .rec.no-line .rec-right > .rec-iss { grid-area:1 / 7; }
+  .rec:not(.no-line) .rec-right > .rec-iss { display:none; }
   .rec .rec-date { grid-area:1 / 8; }
   .rec .age { grid-area:1 / 9; justify-self:end; }
-  .track.on-line .trk-h { grid-area:2 / 3; font-weight:500; color:var(--muted); font-size:.93em; }
+  /* The task's name, where it is not the view's first task, sits under the
+     person in the Staff column (6.23, staff request). */
+  .track.on-line .trk-h {
+    grid-area:2 / 4; align-self:start; margin-top:-4px; font-weight:400; color:var(--muted); font-size:.86em;
+    min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
   .track.on-line .trk-date, .track.on-line .trk-days { display:none; }
   .track.on-line .trk-c, .track.on-line .task-comments { grid-column:3 / -1; margin:0; }
 
@@ -1453,7 +1477,7 @@
 
   /* Narrow lists: the staff, buttons, status, date and days take a second
      line under the description instead of squeezing it. */
-  @container (max-width:1240px) {
+  @container (max-width:1100px) {
     .list-head { display:none; }
     .rec { grid-template-columns:9.2em 7.6em 6.8em 12.4em minmax(0,1fr) auto; column-gap:12px; }
     .rec .pid-wrap { grid-area:1 / 1 / 2 / 3; }
@@ -1462,11 +1486,10 @@
     .track.on-line .trk-who { grid-area:3 / 1; }
     .rec .cbubble { grid-area:3 / 2; }
     .rec .details-btn { grid-area:3 / 3; }
-    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:3 / 4; }
-    .rec:not(.no-line) .rec-iss { grid-area:4 / 4; }
+    .track.on-line .trk-st, .rec.no-line .rec-right > .rec-iss { grid-area:3 / 4; }
     .rec .rec-date { grid-area:3 / 5; }
     .rec .age { grid-area:3 / 6; }
-    .track.on-line .trk-h { grid-area:4 / 1 / 5 / 4; }
+    .track.on-line .trk-h { grid-area:4 / 1; }
     .track.on-line .trk-c, .track.on-line .task-comments { grid-column:1 / -1; }
     .rec .track:not(.on-line) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
     .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { flex-basis:100%; }
@@ -1481,8 +1504,7 @@
     .rec-dcell { grid-area:3 / 1 / 4 / -1; }
     .track.on-line .trk-who { grid-area:4 / 1; }
     .rec .rec-date { grid-area:4 / 2; }
-    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:5 / 1; }
-    .rec:not(.no-line) .rec-iss { grid-area:5 / 2; }
+    .track.on-line .trk-st, .rec.no-line .rec-right > .rec-iss { grid-area:5 / 1 / 6 / -1; }
     .track.on-line .trk-h { grid-area:6 / 1 / 7 / -1; }
     .rec .cbubble { grid-area:7 / 1; }
     .rec .details-btn { grid-area:7 / 2; }
@@ -1672,7 +1694,7 @@
     <pre id="loadFailureText"></pre>
     <button id="openRecoveryBtn" type="button">Open recovery and file loading</button>
   </details>
-  <p id="metricsScope" class="meta hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals. Headline totals count permits once; reviewer rows count individual review tasks.</p>
+  <p id="metricsScope" class="meta visually-hidden hidden">Metrics include all active permits for the selected review type. Search, status and reviewer filters do not change these totals. Headline totals count permits once; reviewer rows count individual review tasks.</p>
   <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
   <div id="emptyState" class="empty-state hidden" role="status">
     <p id="emptyStateText"></p>
@@ -7462,7 +7484,7 @@ function workCompactRow(g){
     '"><div><h3>' +
     esc(g.p.record_id) +
     "</h3><p>" +
-    esc(g.p.address || "No address reported") +
+    esc(g.p.address ? g.p.address.toUpperCase() : "No address reported") +
     "</p></div><div><p>" +
     esc(workNext(g.p, tasks, WORK.person)) +
     "</p><p>" +
@@ -8024,7 +8046,7 @@ function renderWorkQuality(groups, search){
           '"><div class="work-record-head"><h3>' +
           esc(r.g.p.record_id) +
           " " +
-          esc(r.g.p.address || "") +
+          esc((r.g.p.address || "").toUpperCase()) +
           '</h3><button type="button" data-work-act="details">Open record / Accela</button></div><ul>' +
           r.issues
             .map(function(i){
@@ -8148,7 +8170,7 @@ function workCardHtml(g){
     '"><div class="work-record-head"><h3>' +
     esc(id) +
     " <span>" +
-    esc(g.p.address || "") +
+    esc((g.p.address || "").toUpperCase()) +
     "</span></h3>" +
     '<div><button type="button" data-work-act="copy-summary">Copy coordination summary</button> <button type="button" data-work-act="details">Open full details / Accela</button></div></div><p>' +
     esc(workNext(g.p, g.tasks, WORK.person)) +
@@ -9192,6 +9214,7 @@ function renderPermitIdLink(p){
           ' rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
+          '<span class="pid-ext" aria-hidden="true">\u2197</span>' +
         '</a>'
       : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
@@ -9255,19 +9278,20 @@ function renderOneRecord(p){
     return '<span class="badge hist-grp">' + esc(g) + '</span>';
   }).join("");
 
-  var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
   var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
 
-  var balPill = renderBalancePill(p.balance_due);
-  // The record's own stage and balance: in the status column when the view
-  // has no task line for this record, under the task's status otherwise.
-  var issHtml = (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
+  // The record's own stage and balance, in the status column when the view
+  // has no task line for this record. Otherwise each task carries a copy
+  // beside its status and the stylesheet shows the one on the line (6.23).
+  var issHtml = recordIssHtml(p);
   // Small tags that belong with the description (district, Sign, LM ready).
   var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
 
   var searchBlob = buildSearchBlob(p, contacts, designers);
 
-  var addrHtml = p.address ? esc(p.address) : "No address";
+  // Addresses read in capitals everywhere (6.23, staff request), as Accela
+  // and the city's maps write them; the copied text is left as reported.
+  var addrHtml = p.address ? esc(p.address.toUpperCase()) : "No address";
   var descHtml = p.description ? esc(p.description) : "";
 
   // One line per record (6.15, staff-approved mockup): record, address,
@@ -9321,7 +9345,18 @@ function renderTrackBlock(p, b){
   // Building/Zoning pair, not the independent Historic task.
   if (def.readyOverride && p.ready && !status.trim()) return "";
   if (b.cat === null && status.trim()) return "";
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def) + trackCommentsHtml(b.comments) + '</div>';
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def, recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
+}
+
+// The record's stage ("Permit Issuance") and balance due, or "" for neither.
+// Staff asked for the balance on the same line as the status (6.23): it was
+// on a second line under it. Which task is on the line is decided after
+// rendering (markLineTask), so every task gets the pair and the stylesheet
+// shows only the one on the line.
+function recordIssHtml(p){
+  var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
+  var balPill = renderBalancePill(p.balance_due);
+  return (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
 }
 
 function trackOpenTag(p, b, def){
@@ -9344,7 +9379,7 @@ function trackOpenTag(p, b, def){
 // the lines apart. The task's own date and days are drawn only on a further
 // task's short line; the task on the record's line uses the record's date
 // and age columns (updateHeaderDates).
-function trackRowHtml(b, def){
+function trackRowHtml(b, def, iss){
   var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
@@ -9355,7 +9390,7 @@ function trackRowHtml(b, def){
   var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
-    '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
+    '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + (iss || '') + '</span>' +
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
       '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
       (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>'
@@ -9889,7 +9924,7 @@ function reviewFlagsHtml(t){
 // What sits beside the number in the window's title line: the address and the
 // description (one line with the number, wrapping when long). Pure.
 function drawerIdentHtml(p){
-  return '<span class="dr-addr">' + (p.address ? esc(p.address) : '<span class="dr-muted">No address</span>') + '</span>' +
+  return '<span class="dr-addr">' + (p.address ? esc(p.address.toUpperCase()) : '<span class="dr-muted">No address</span>') + '</span>' +
     (p.description ? '<span class="dr-desc">' + esc(p.description) + '</span>' : '');
 }
 
@@ -10735,7 +10770,7 @@ function metricsHtml(m, activeTrack){
   // is never ambiguous about which of the two it means.
   var trackName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).name;
   var pickup = (REVIEW_TRACKS[activeTrack] || {}).pickup !== false;
-  var doneLabel = trackName + " Review Done";
+  var doneLabel = trackName + " review done";
   if (!m.total) {
     return '<p class="m-empty">Nothing matches the current review ' +
       'type, so there is nothing to measure.</p>';
@@ -10891,7 +10926,7 @@ function renderDrill(activeTrack, reviewer, bucket){
       bits.push('<tr class="m-row-' + x.colour + '">' +
         '<td><button type="button" class="m-jump" data-id="' + esc(x.id) + '">' +
           esc(x.id) + '</button></td>' +
-        '<td>' + esc(x.addr) + '</td>' +
+        '<td>' + esc((x.addr || "").toUpperCase()) + '</td>' +
         '<td class="m-desc">' + esc(x.desc) + '</td>' +
         '<td>' + esc(x.stage) + '</td>' +
         '<td class="m-num">' + (x.age < 0 ? "\u2014" : x.age) + '</td>' +
@@ -10992,7 +11027,9 @@ function _cellWidth(ctx, el, family, size){
   if (el.classList.contains("trk-st")) {
     // The pill: bold, a little smaller, with padding and a border.
     ctx.font = "700 " + (parseFloat(size) * 0.88).toFixed(1) + "px " + family;
-    return ctx.measureText(el.textContent).width + 22;
+    // Only the pill: the balance beside it (6.23) has its own width.
+    var pill = el.querySelector(".st-pill") || el;
+    return ctx.measureText(pill.textContent).width + 22;
   }
   if (el.classList.contains("trk-who")) {
     var hidden = el.querySelector(".visually-hidden");

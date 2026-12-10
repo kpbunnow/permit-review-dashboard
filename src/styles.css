@@ -130,7 +130,9 @@
   .section-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
   .section-opt span:hover { background:rgba(255,255,255,.14); }
   .section-opt input:checked + span:hover { background:#fff; }
-  .section-opt.src-warn span::after { content:" \26a0"; }
+  /* A real gap before the warning sign (6.23): a space character collapsed
+     against the label in some fonts. */
+  .section-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; }
   @media (max-width:640px) {
     /* Two equal halves that wrap their words, never wider than the phone. */
     .section-switch { display:flex; width:100%; }
@@ -217,7 +219,7 @@
   .src-act:disabled { opacity:.6; cursor:default; }
   .src-details { flex:1 1 100%; font-size:12px; }
   .src-details pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 0; max-height:12em; overflow:auto; }
-  .seg-opt.src-warn span::after { content:" \26a0"; color:var(--alert-ink); }
+  .seg-opt.src-warn span::after { content:"\26a0"; margin-left:.4em; color:var(--alert-ink); }
   .seg-opt.src-warn input:checked + span::after { color:inherit; }
   #loadFailureText { white-space:pre-wrap; overflow-wrap:anywhere; }
   #supportSummary, #errorSupportSummary { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
@@ -581,12 +583,15 @@
   }
   .pid:hover { color:var(--accent-h); text-decoration:underline; }
   .pid:visited { color:var(--accent); }
+  /* Every permit number is the same colour (6.23, staff request: two
+     colours read as two kinds of record); the ones that open Accela carry a
+     small arrow instead. */
+  .pid-ext { font-size:.78em; font-weight:400; margin-left:.2em; opacity:.75; }
   /* No link possible at all - render as plain text, not a dead link. */
   .pid-nolink {
-    color:var(--ink); cursor:default; text-decoration:none;
-    border-bottom:1px dotted var(--line);
+    color:var(--accent); cursor:default; text-decoration:none;
   }
-  .pid-nolink:hover { color:var(--ink); text-decoration:none; }
+  .pid-nolink:hover { color:var(--accent); text-decoration:none; }
   .pid-menu {
     position:absolute; top:100%; left:0;
     z-index:30; min-width:180px; max-width:250px;
@@ -873,9 +878,11 @@
   }
   button.cp:hover { color:var(--accent); }
   button.cp.copied { color:var(--success); font-weight:600; }
+  /* Headings are sentence case, bold and a little larger, not small spaced
+     capitals (6.23, staff request). */
   .csection {
-    font-size:10px; font-weight:700; text-transform:uppercase;
-    letter-spacing:.08em; color:var(--accent); margin:8px 0 4px;
+    font-size:13px; font-weight:700;
+    color:var(--accent); margin:8px 0 4px;
     padding-top:8px; border-top:1px solid var(--line);
   }
   .csection:first-child { margin-top:0; padding-top:0; border-top:0; }
@@ -952,14 +959,14 @@
   .m-tile.m-alert { border-left-color:var(--alert-bd); }
   .m-n { display:block; font-size:24px; font-weight:700; color:var(--ink);
          line-height:1.1; font-variant-numeric:tabular-nums; }
-  .m-l { display:block; font-size:11px; font-weight:600; color:var(--muted);
-         text-transform:uppercase; letter-spacing:.05em; margin-top:3px; }
-  .m-h { font-size:12px; text-transform:uppercase; letter-spacing:.07em;
-         color:var(--faint); margin:18px 0 6px; }
+  .m-l { display:block; font-size:12.5px; font-weight:600; color:var(--muted);
+         margin-top:3px; }
+  .m-l::first-letter { text-transform:uppercase; }
+  .m-h { font-size:15px; font-weight:700; color:var(--ink); margin:18px 0 6px; }
   .m-table { width:100%; border-collapse:collapse; font-size:13px; }
   .m-table th {
-    text-align:left; font-size:10px; text-transform:uppercase;
-    letter-spacing:.06em; color:var(--faint); font-weight:700;
+    text-align:left; font-size:12px;
+    color:var(--muted); font-weight:700;
     padding:5px 8px; border-bottom:1px solid var(--line);
   }
   .m-table td { padding:6px 8px; border-bottom:1px solid var(--line);
@@ -1084,7 +1091,7 @@
     cursor:pointer; text-decoration:none; white-space:nowrap; }
   .dr-btn:hover { border-color:var(--accent); text-decoration:none; }
   .dr-btn.copied { color:var(--success); }
-  .dr-sec { margin:14px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .dr-sec { margin:16px 0 8px; font-size:15px; font-weight:700; color:var(--ink); }
   .dr-kv { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; }
   .dr-kv dt { font-weight:700; color:var(--muted); }
   .dr-kv dd { margin:0; min-width:0; overflow-wrap:anywhere; }
@@ -1344,9 +1351,14 @@
      across the line; bold only for the record number and address.
      ═══════════════════════════════════════════════════════════════════ */
   .list-wrap { container-type:inline-size; }
-  .list-wrap { --row-cols: 11.4em 12.2em minmax(9em,1fr) 9.2em 7.6em 6.8em 12.4em 6.4em 5.6em; }
+  /* Narrow enough to hold one line in a 1200 px window (6.23, staff
+     request: laptops got the stacked layout). The address, staff and status
+     columns grow back to their old widths when there is room, before the
+     description takes the rest; every row resolves the same widths, so the
+     columns still line up. */
+  .list-wrap { --row-cols: 9.6em minmax(10.8em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
   .list-head, .rec {
-    display:grid; grid-template-columns:var(--row-cols); column-gap:14px;
+    display:grid; grid-template-columns:var(--row-cols); column-gap:12px;
     font-size:var(--fs-row);
   }
   .list-head {
@@ -1377,11 +1389,23 @@
   .rec .cbubble { grid-area:1 / 5; justify-self:start; }
   .rec .details-btn { grid-area:1 / 6; justify-self:start; }
   .track.on-line .trk-st { grid-area:1 / 7; justify-self:start; min-width:0; }
-  .rec.no-line .rec-iss { grid-area:1 / 7; }
-  .rec:not(.no-line) .rec-iss { grid-area:2 / 7; }
+  /* Stage and balance sit beside the status on the same line (6.23, staff
+     request). Each task carries a copy inside its status cell and only the
+     one on the line shows; the record's own copy is for a record with no
+     task line, where it takes the status column. */
+  .rec .trk-st { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
+  .rec .trk-st > .rec-iss { display:none; }
+  .rec .track.on-line .trk-st > .rec-iss { display:flex; }
+  .rec.no-line .rec-right > .rec-iss { grid-area:1 / 7; }
+  .rec:not(.no-line) .rec-right > .rec-iss { display:none; }
   .rec .rec-date { grid-area:1 / 8; }
   .rec .age { grid-area:1 / 9; justify-self:end; }
-  .track.on-line .trk-h { grid-area:2 / 3; font-weight:500; color:var(--muted); font-size:.93em; }
+  /* The task's name, where it is not the view's first task, sits under the
+     person in the Staff column (6.23, staff request). */
+  .track.on-line .trk-h {
+    grid-area:2 / 4; align-self:start; margin-top:-4px; font-weight:400; color:var(--muted); font-size:.86em;
+    min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
   .track.on-line .trk-date, .track.on-line .trk-days { display:none; }
   .track.on-line .trk-c, .track.on-line .task-comments { grid-column:3 / -1; margin:0; }
 
@@ -1445,7 +1469,7 @@
 
   /* Narrow lists: the staff, buttons, status, date and days take a second
      line under the description instead of squeezing it. */
-  @container (max-width:1240px) {
+  @container (max-width:1100px) {
     .list-head { display:none; }
     .rec { grid-template-columns:9.2em 7.6em 6.8em 12.4em minmax(0,1fr) auto; column-gap:12px; }
     .rec .pid-wrap { grid-area:1 / 1 / 2 / 3; }
@@ -1454,11 +1478,10 @@
     .track.on-line .trk-who { grid-area:3 / 1; }
     .rec .cbubble { grid-area:3 / 2; }
     .rec .details-btn { grid-area:3 / 3; }
-    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:3 / 4; }
-    .rec:not(.no-line) .rec-iss { grid-area:4 / 4; }
+    .track.on-line .trk-st, .rec.no-line .rec-right > .rec-iss { grid-area:3 / 4; }
     .rec .rec-date { grid-area:3 / 5; }
     .rec .age { grid-area:3 / 6; }
-    .track.on-line .trk-h { grid-area:4 / 1 / 5 / 4; }
+    .track.on-line .trk-h { grid-area:4 / 1; }
     .track.on-line .trk-c, .track.on-line .task-comments { grid-column:1 / -1; }
     .rec .track:not(.on-line) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
     .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { flex-basis:100%; }
@@ -1473,8 +1496,7 @@
     .rec-dcell { grid-area:3 / 1 / 4 / -1; }
     .track.on-line .trk-who { grid-area:4 / 1; }
     .rec .rec-date { grid-area:4 / 2; }
-    .track.on-line .trk-st, .rec.no-line .rec-iss { grid-area:5 / 1; }
-    .rec:not(.no-line) .rec-iss { grid-area:5 / 2; }
+    .track.on-line .trk-st, .rec.no-line .rec-right > .rec-iss { grid-area:5 / 1 / 6 / -1; }
     .track.on-line .trk-h { grid-area:6 / 1 / 7 / -1; }
     .rec .cbubble { grid-area:7 / 1; }
     .rec .details-btn { grid-area:7 / 2; }

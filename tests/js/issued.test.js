@@ -83,7 +83,7 @@ test('record view metrics and details do not invent review ownership and initial
  assert.deepEqual(Array.from(D.reportsInSection('bcr','issued')),['issued']);
  const html=D.drawerHtml(p,'issued');assert.match(html,/Not applicable/);assert.doesNotMatch(html,/Not Yet Assigned/);
  const metrics=D.metricsHtml(D.collectMetrics('isd'),'isd');
- assert.match(metrics,/Each record appears once/);assert.doesNotMatch(metrics,/needs review|Review Done|holding these|Who is working/i);
+ assert.match(metrics,/Each record appears once/);assert.doesNotMatch(metrics,/needs review|review done|holding these|Who is working/i);
  assert.doesNotMatch(D.drawerHtml(p,'issued'),/<dt>Assigned to<\/dt>/);
 });
 
