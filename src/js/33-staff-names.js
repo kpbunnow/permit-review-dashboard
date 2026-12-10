@@ -243,7 +243,10 @@ function combineStaffNames(permits){
     function copy(tasks, a, b){
       return tasks.map(function(t){
         var out = Object.assign({}, t);
-        out[a] = staffName(t[a], [t[b]]); out[b] = staffName(t[b], [t[a]]);
+        // Assignment and the last action can belong to different people.
+        // Only matching actor fields across sources provide same-action
+        // evidence (above); one role cannot disambiguate the other.
+        out[a] = staffName(t[a]); out[b] = staffName(t[b]);
         return out;
       });
     }

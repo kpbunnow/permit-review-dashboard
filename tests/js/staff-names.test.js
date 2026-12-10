@@ -32,6 +32,30 @@ function records(D, names, actors) {
 }
 const names = (D, list, actors) => { records(D, list, actors); return list.map(n => D.staffName(n)); };
 
+test('an ambiguous assignee is never resolved from a different person who acted on the task', () => {
+  for (const [list, assignee] of [['wf_tasks', 'assignedTo'], ['lu_tasks', 'reviewer'], ['iss_tasks', 'reviewer']]) {
+    const D = domain();
+    const p = D.makePermit('BLD-2099-7100'), q = D.makePermit('BLD-2099-7101');
+    p[list] = [{task: 'Plan Review', active: true, complete: false, status: 'In Review', [assignee]: 'Alex', actionBy: 'Alex Beta'}];
+    q[list] = [{task: 'Plan Review', active: true, complete: false, status: 'In Review', [assignee]: 'Alex Alpha', actionBy: ''}];
+    const original = p[list][0];
+    D.combineStaffNames(new Map([[p.record_id, p], [q.record_id, q]]));
+    assert.equal(p[list][0][assignee], 'Alex', list + ': ambiguity stays visible');
+    assert.equal(p[list][0].actionBy, 'Alex Beta', list + ': actor stays independent');
+    assert.equal(original[assignee], 'Alex', 'source is untouched');
+  }
+});
+
+test('an ambiguous actor is never resolved from the task assignee', () => {
+  const D = domain();
+  const p = D.makePermit('BLD-2099-7102'), q = D.makePermit('BLD-2099-7103');
+  p.wf_tasks = [{task: 'Plan Review', active: true, complete: false, status: 'In Review', assignedTo: 'Alex Alpha', actionBy: 'Alex'}];
+  q.wf_tasks = [{task: 'Plan Review', active: true, complete: false, status: 'In Review', assignedTo: 'Alex Beta', actionBy: ''}];
+  D.combineStaffNames(new Map([[p.record_id, p], [q.record_id, q]]));
+  assert.equal(p.wf_tasks[0].assignedTo, 'Alex Alpha');
+  assert.equal(p.wf_tasks[0].actionBy, 'Alex');
+});
+
 test('6.34: a middle initial, letter case and a nickname do not make another person', () => {
   const D = domain();
   assert.deepEqual(names(D, ['Casey Q Example', 'Casey Example', 'Casey Example', 'CASEY EXAMPLE']),
