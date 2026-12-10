@@ -279,8 +279,10 @@ The view is fast enough for a lookup when Full details opens.
 
 - The completed inspections agree: 10 and 10.
 - The view leaves out 2 rows that have no completed date (likely pending
-  requests). That does not affect a completed-only list. Still to do: compare
-  with the Accela Inspections tab.
+  requests). That does not affect a completed-only list.
+- **Confirmed by the maintainer (2026-12-10):** Accela's Inspections tab for
+  this permit shows 10 resulted inspections, matching the 10 found by both
+  sources.
 
 **Status values on Building and Zoning permits over the last 365 days**
 (the key finding):
