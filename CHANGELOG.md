@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.22
+
+- **Fix: switching views took about 35 seconds at the full Assignments load** (found by a synthetic scale audit: 44,000 records from 244,000 tasks, switching to Other reviews). Lining up the task columns searched inside each record separately; it now reads the whole list once and measures each distinct text once. The same switch takes about 7 seconds, most of it the browser laying out 44,000 rows (roadmap PERF1). Smaller lists were never affected noticeably.
+
 ## 6.21
 
 A simpler screen (staff review of every display, ten changes chosen item by item). No data is removed; it moves to Full details or Support details, or into hover text and what screen readers say.

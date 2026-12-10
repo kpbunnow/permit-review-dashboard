@@ -11022,14 +11022,18 @@ function fitTrackColumns(){
   var rt = reviewType();
   var max = _fitCache[rt];
   if (!max) {
-    var recs = list.querySelectorAll(".rec");
-    var rows = [];
-    for (var r = 0; r < recs.length; r++) {
-      if (!inReviewType(recs[r], rt)) continue;
-      // Every visible task, not just the first: a permit can show two
-      // (Historic), and the second's heading was never measured.
-      var trackRows = recs[r].querySelectorAll(".track:not(.hidden) .trk-r");
-      for (var tr = 0; tr < trackRows.length; tr++) rows.push(trackRows[tr]);
+    // Every visible task, not just the first: a permit can show two
+    // (Historic), and the second's heading was never measured. One query over
+    // the whole list: a query per record took ~29 s for 44,000 records at
+    // the city's full Assignments load (scale audit, December 2026).
+    var all = list.querySelectorAll(".track:not(.hidden) > .trk-r");
+    var rows = [], inView = new Map();
+    for (var a = 0; a < all.length; a++) {
+      var rec = all[a].closest(".rec");
+      if (!rec) continue;
+      var ok = inView.get(rec);
+      if (ok === undefined) { ok = inReviewType(rec, rt); inView.set(rec, ok); }
+      if (ok) rows.push(all[a]);
     }
     if (!rows.length) return;
 
@@ -11042,11 +11046,19 @@ function fitTrackColumns(){
     var size = window.getComputedStyle(rows[0]).fontSize || "13px";
     max = [0, 0, 0];            // the last column takes what's left
 
+    // The cells are direct children; read them by class instead of a query
+    // per cell, and measure each distinct text once (most rows repeat the
+    // same few statuses and names).
+    var classes = TRACK_COLUMNS.map(function(sel){ return sel.slice(1); }), seen = [{}, {}, {}];
     for (var i = 0; i < rows.length; i++) {
-      for (var c = 0; c < TRACK_COLUMNS.length; c++) {
-        var cell = rows[i].querySelector(":scope > " + TRACK_COLUMNS[c]);
-        if (!cell) continue;
-        var w = _cellWidth(ctx, cell, family, size);
+      var kids = rows[i].children;
+      for (var k = 0; k < kids.length; k++) {
+        var c = classes.indexOf(kids[k].classList[0]);
+        if (c < 0) continue;
+        var key = kids[k].textContent;
+        if (seen[c][key]) continue;
+        seen[c][key] = true;
+        var w = _cellWidth(ctx, kids[k], family, size);
         if (w > max[c]) max[c] = w;
       }
     }
