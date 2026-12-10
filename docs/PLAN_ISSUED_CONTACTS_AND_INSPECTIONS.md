@@ -208,6 +208,36 @@ A new "Inspections" section in Full details, after Reviews:
 - **Contacts:** `B3CONTRA` and `BCHCKBOX` already run live in `HISTORIC_SQL`,
   so the Issued contacts fix needs no further discovery.
 
+### Round 2a (2026-12-10): `dbo.V_INSPECTION` on ERDBPROD
+
+Accela's standard inspection view is readable on the live route. It carries
+every field the section needs, so the comment tables need no reverse
+engineering:
+
+- **Record:** `RECORD_ID` (public number), `T_ID1-3` (internal key),
+  `RECORD_MODULE`, `RECORD_TYPE`, `RECORD_STATUS`.
+- **Inspection:** `INSPECTION_ID` (bigint; expected to equal
+  `G6ACTION.G6_ACT_NUM`), `INSPECTION_TYPE`.
+- **Dates:** `DATE_INSPECTION`, `DATE_SCHEDULED`, `DATE_REQUEST`, plus
+  `TIME_INSPECTION`, `TIME_SCHEDULED`.
+- **Outcome:** `STATUS`, `RESULT_`, `RESULT_TYPE`, `DISPOSITION_STATUS`.
+- **Inspector:** `INSPECTOR_NAME_FML#` (full name), `INSPECTOR_NAME_F/M/L`,
+  `INSPECTOR_USERID`, `INSPECTOR_DEPT`.
+- **Comments:** `COMMENTS_RESULT` and `COMMENTS_SCHEDULE`, varchar(4000) each.
+- **Do not select:** columns ending in `#` other than the name, such as
+  `NEXT_INSP_*#`, `PRIOR_INSP_*#` and `DATE_INSP_OR_SCHE#`. They are probably
+  computed per row and would slow the query. Bracket the names that end in `#`.
+
+**Proposed source:** `V_INSPECTION`, filtered by `RECORD_ID = ?` (bound),
+selecting only the columns above. Still to confirm:
+
+1. Speed through the view for one permit (it may join many tables).
+2. Which column means "completed". Counts by `DISPOSITION_STATUS` / `STATUS` /
+   `RESULT_TYPE` against `DATE_INSPECTION`.
+3. That the example permit's rows match its Accela Inspections tab.
+4. Whether `COMMENTS_RESULT` holds the full result comment (compare its
+   length with Accela for a long one).
+
 ### Round 2 (requested)
 
 1. The columns of `BACTIVITY_COMMENT`, `G6COMMNT` and `V_INSPECTION`.
