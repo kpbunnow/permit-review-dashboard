@@ -137,8 +137,11 @@ function applySavedFilters(snap){
       label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
     });
   }
+  // A name saved before 6.33 as a first name only ("Terry") selects the full
+  // name it now folds into (staffKey).
+  var savedRevs = (snap.revs || []).map(staffKey);
   document.querySelectorAll(".f-rev").forEach(function(cb){
-    cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
+    cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });
   document.querySelectorAll(".f-hgrp").forEach(function(cb){
     cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;

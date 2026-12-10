@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic issued-permit contacts (6.33). Obviously fake names, example.com
+     addresses and 555-01xx phone numbers; never a real export. -->
+<Report xmlns="DashboardIssuedContacts" Name="DashboardIssuedContacts" DashboardSource="database">
+  <Contacts>
+    <Details_Collection>
+      <Details RecordID="BLD-2099-00101" Kind="professional" ContactType="Contractor" Name="Pat Example" Business="Example Builders LLC" Phone="6085550101" Email="pat@example.com" SortOrder="1" />
+      <Details RecordID="BLD-2099-00101" Kind="contact" ContactType="Applicant" Name="Pat Example" Business="Example Builders LLC" Phone="608-555-0101" Email="PAT@example.com" SortOrder="3" />
+      <Details RecordID="BLD-2099-00101" Kind="contact" ContactType="Owner" Name="Robin Sample" Phone="6085550102" SortOrder="3" />
+      <Details RecordID="BLD-2099-00101" Kind="application" ContactType="Application contact" Name="Lee Placeholder" Email="lee@example.com" SortOrder="4" />
+      <Details RecordID="BLD-2099-00102" Kind="professional" ContactType="Electrician" Business="Sample Electric" Phone="6085550103" SortOrder="2" />
+      <Details RecordID="BLD-2099-00102" Kind="mystery" ContactType="Other" Name="Never Shown" SortOrder="5" />
+      <Details RecordID="ZZZ-2099-00999" Kind="contact" ContactType="Applicant" Name="Not Listed" Email="nobody@example.com" SortOrder="3" />
+    </Details_Collection>
+  </Contacts>
+</Report>

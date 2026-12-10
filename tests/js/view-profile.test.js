@@ -30,7 +30,7 @@ test('the product registers one record-kind track (issued permits, 6.10); its ex
   assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'noreview', 'issued']);
   assert.deepEqual(Object.keys(D.REVIEW_TRACKS).filter(k => D.REVIEW_TRACKS[k].kind === 'record'), ['isd']);
   assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['noreview', 'issued']);
-  assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview', 'issued']);
+  assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview', 'issued', 'inspections']);
 });
 
 test('a zero-review record reaches its own view through the shared selection and task code', () => {

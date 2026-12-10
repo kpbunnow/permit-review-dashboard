@@ -1493,6 +1493,11 @@
   @media print {
     .list-head { display:none; }
   }
+
+  /* Completed inspections in an issued permit's Full details (6.33): the
+     reviews table's look; the comment column takes the spare width. */
+  .insp-table td:first-child { white-space:nowrap; }
+  .insp-table .rd-cmt { max-width:70ch; }
 </style>
 </head>
 <body>
@@ -1792,6 +1797,14 @@ var CONFIG = {
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
   ISSUED_REPORT_TIMEOUT_MS: 110000,
+  // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
+  // loaded with the Issued permits view.
+  ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
+  // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
+  // asked for when Full details opens on an issued permit. The server allows
+  // the query 30 s plus 30 s for PowerShell, and its wait 5 s more.
+  INSPECTIONS_PROXY_URL: "/db/inspections.xml",
+  INSPECTIONS_TIMEOUT_MS: 70000,
   // Review history for the Metrics panel (DATABASE_VIEWS "history", 5.75;
   // roadmap D1). Read only when Metrics opens. The server allows the query
   // 90 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -1831,6 +1844,19 @@ var CONFIG = {
   //   cards split it at RECENT_DAYS and MONTH_DAYS (calendar days since issued).
   ISSUED: {
     NAMESPACE: "DashboardIssuedPermits",
+    // Its contacts (59b-issued-contacts.js; report_scripts.ISSUED_CONTACTS_SQL).
+    CONTACTS: {
+      NAMESPACE: "DashboardIssuedContacts",
+      // The Contact panel's two headings for a permit only this view lists.
+      LABELS: { contacts: "Professionals and contacts", designers: "Application contact" }
+    },
+    // Completed inspections (59c-inspections.js; report_scripts.INSPECTIONS_SQL).
+    // A result type of APPROVED shows green, DENIED amber (Accela files
+    // Failed, Not Ready, No Access and the like as DENIED).
+    INSPECTIONS: {
+      NAMESPACE: "DashboardInspections",
+      MAX_ROWS: 500, MAX_BYTES: 2 * 1024 * 1024, MAX_VALUE_CHARS: 4000
+    },
     WINDOW_DAYS: 90,
     RECENT_DAYS: 7,
     MONTH_DAYS: 30
@@ -3863,7 +3889,7 @@ function recordViewAttrs(p){
 // Extra Full details sections: {id, title, applies(p), html(p)}. Each is
 // drawn after Reviews when it applies. A section may instead read a scoped
 // source (roadmap Q4/Q5): {source, params(p), html(p, view)}; it is then
-// loaded lazily for that record only, when details open (92-scoped-sources.js). Empty in the product: a section is
+// loaded lazily for that record only, when details open (92-scoped-sources.js). A section is
 // added with its view, never as a placeholder (FOUNDATION_PLAN F6).
 var DETAIL_SECTIONS = [
   // No-review issuance (5.95): Full details says why the permit has no review
@@ -3876,7 +3902,13 @@ var DETAIL_SECTIONS = [
   // Issued-permit summary (6.10, trial): the issuance facts the source reported.
   { id: "issued", title: "Issued",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
-    html: function(p){ return issuedDetailHtml(p); } }
+    html: function(p){ return issuedDetailHtml(p); } },
+  // Completed inspections (6.33): loaded for this permit only, when Full
+  // details opens on an issued permit (59c-inspections.js).
+  { id: "inspections", title: "Inspections", source: "inspections",
+    applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
+    params: function(p){ return { record: p.record_id }; },
+    html: function(p, view){ return inspectionsHtml(p, view); } }
 ];
 function detailSectionsHtml(p){
   return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){
@@ -4076,10 +4108,44 @@ function extraTrackAttrs(p){
     }).join("");
 }
 
+// The person the Staff column shows for a task (6.32): the assignee, or with
+// nobody assigned the last person who acted on a started task. Record tracks
+// (issuance, issued) name nobody. The reviewer pills and filter use this name
+// too (6.33): a filter that matched only assignees returned nothing for a name
+// the Staff column showed (staff report, Terry Smith on Needs Review).
+// Queues, My work and Metrics still use the assignee alone.
+function taskStaff(t){
+  if (t.rev) return t.rev;
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
+  return clean(t.actionBy);
+}
+
+// Accela fills an ASSIGNED name with the first name only for many staff
+// ("Terry") while the last-action name is the full name ("Terry Smith"), so
+// one person showed as two pills (6.33). A first-name-only name joins the one
+// full name in the current data that starts with it; with two or more
+// ("William": William Fruhling, William M Hutt) or none it stays as it is.
+// Built by buildReviewerRoster; empty until then.
+var STAFF_ALIAS = {};
+function staffKey(name){
+  return Object.prototype.hasOwnProperty.call(STAFF_ALIAS, name) ? STAFF_ALIAS[name] : name;
+}
+function staffAliases(names){
+  var alias = {};
+  names.forEach(function(n){
+    if (!n || /\s/.test(n)) return;
+    var full = names.filter(function(m){ return m.indexOf(n + " ") === 0; });
+    if (full.length === 1) alias[n] = full[0];
+  });
+  return alias;
+}
+
 // Queue predicates always apply to the same task as reviewer/category filters.
 function taskMatchesQueue(task, preset, reviewer){
   var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
-  if (preset === "mine") return !!reviewer && task.rev === reviewer && ours;
+  // The queue list offers folded names (staffKey): "Terry Smith" is also
+  // the task assigned to "Terry".
+  if (preset === "mine") return !!reviewer && !!task.rev && staffKey(task.rev) === staffKey(reviewer) && ours;
   if (preset === "unassigned") return !task.rev && ours;
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
@@ -5163,6 +5229,18 @@ var REPORT_SOURCES = {
       schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59b-issued-contacts.js; 6.33): the contacts on those
+  // permits. Its companion: asked for whenever the Issued permits view asks
+  // for its own report (reportsInSection), and only fills in permits that
+  // report listed, so it alone never paints the page.
+  issuedContacts: { label: "Issued permit contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
+    parse: parseIssuedContactsXml, merge: mergeIssuedContactRows, matches: issuedContactsRootMatches,
+    records: false, companionOf: "issued", usedBy: "the Contact button in the Issued permits view",
+    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
+      scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
+      schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 90 days", limit: 60000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task. Until 6.25 it was also
   // the Other reviews view's own report and added the permits that view
@@ -5211,17 +5289,27 @@ function reportsInSection(section, rt){
   // A record source supplies its own population and facts. Opening it first
   // must not query unrelated review/assignment datasets. Previously requested
   // sources still retain their own refresh lifecycle in sourcesNeeded.
-  if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") return [selected.report || "main"];
+  // Its companions (6.33: the issued permits' contacts) come with it.
+  if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") {
+    return [selected.report || "main"].concat(reportCompanions(selected.report || "main"));
+  }
   viewsInSection(section).forEach(function(t){
     if (t.loadOnOpen && t.id !== current) return;
-    var id = t.report || "main";
-    if (ids.indexOf(id) < 0) ids.push(id);
+    [t.report || "main"].concat(reportCompanions(t.report || "main")).forEach(function(id){
+      if (ids.indexOf(id) < 0) ids.push(id);
+    });
   });
   // Sources that serve a whole section rather than one view (the task list).
   Object.keys(REPORT_SOURCES).forEach(function(id){
     if (REPORT_SOURCES[id].section === section && ids.indexOf(id) < 0) ids.push(id);
   });
   return ids;
+}
+
+// Sources that only enrich one report's records and load with it
+// (companionOf), in REPORT_SOURCES order.
+function reportCompanions(id){
+  return Object.keys(REPORT_SOURCES).filter(function(c){ return REPORT_SOURCES[c].companionOf === id; });
 }
 
 function mergeMainSnapshot(permits, snapshot){
@@ -5365,7 +5453,7 @@ function combineReports(){
       Object.keys(touched).forEach(function(rid){ var p = data.permits.get(rid); if (p) markSource(p, id); });
       // Totals count the rows of the lists; the task list's own row count is
       // on its line in the support details.
-      if (!provider.section) { data.total += merged.rows; data.skipped += merged.skipped; }
+      if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
     }
   });
@@ -6329,6 +6417,156 @@ function issuedDetailHtml(p){
       esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
     '</dl><p class="dr-muted">Issued within the source\'s ' + CONFIG.ISSUED.WINDOW_DAYS + '-day window and not closed (trial). Source: ' +
       esc(reportFreshness("issued", (STATE.reports || {}).issued, new Date()).short) + '. Confirm in Accela before acting.</p>';
+}
+// ============================================================================
+// ISSUED PERMITS — contacts (database-only source, 6.33)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "issued_contacts"
+// (report_scripts.ISSUED_CONTACTS_SQL): one row per contact on each permit
+// the issued-permit summary lists. Until 6.33 the Issued permits view's
+// Contact button was missing: the summary carries no contacts, and an issued
+// permit is no longer in the active workflow report that supplies them for
+// the review views. Rows come in three kinds, in this order:
+//   professional  a licensed professional (any license type), primary first
+//   contact       a record contact (Applicant, Owner, ...), active, not ended
+//   application   the application contact (custom fields), as Historic reads it
+// Staff said a permit usually has one contact, sometimes two. This source
+// only enriches permits the summary listed: it never adds a permit.
+
+var ISSUED_CONTACT_KINDS = ["professional", "contact", "application"];
+
+function parseIssuedContactsXml(text, sourceLabel){
+  try { return parseIssuedContactsXmlContent(text, sourceLabel || "The issued-permit contacts"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseIssuedContactsXmlContent(text, where){
+  var doc = readXmlDocument(text, where);
+  var root = doc.documentElement;
+  if (!issuedContactsRootMatches(root)) {
+    throw new Error(where + " is not the dashboard's issued-permit contacts.");
+  }
+  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.CONTACTS.NAMESPACE, "Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = attributeRow(details[i]);
+    if (!row.RecordID || !row.Kind || !row.SortOrder) {
+      throw new Error(where + " has an unexpected layout: a row has no RecordID, Kind or SortOrder.");
+    }
+    // A kind this page does not know is left out, never shown as something else.
+    if (ISSUED_CONTACT_KINDS.indexOf(row.Kind) < 0) { rows.kindSkipped = (rows.kindSkipped || 0) + 1; continue; }
+    rows.push(row);
+  }
+  rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+
+function issuedContactsRootMatches(root){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === CONFIG.ISSUED.CONTACTS.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUED.CONTACTS.NAMESPACE);
+}
+
+// The name line of one contact: business and person (either may be blank),
+// then its type in brackets, e.g. "Example Builders · Pat Example
+// (Contractor)". The application contact's type is its section heading.
+function issuedContactName(row){
+  var parts = [clean(row.Business), clean(row.Name)].filter(function(v){ return !!v; });
+  if (parts.length === 2 && parts[0].toLowerCase() === parts[1].toLowerCase()) parts.pop();
+  var name = parts.join(" · "), type = clean(row.ContactType);
+  if (row.Kind !== "application" && type) name = name ? name + " (" + type + ")" : type;
+  return name;
+}
+
+// Adds the rows to the permits the issued source listed (has_isd): licensed
+// professionals and record contacts to p.contacts, the application contact
+// to p.designers. The same person reported twice (as a professional and as a
+// record contact, say) is shown once, the first kind winning.
+function mergeIssuedContactRows(permits, rows){
+  var skipped = rows.kindSkipped || 0, seen = Object.create(null);
+  var ordered = rows.slice().sort(function(a, b){ return (Number(a.SortOrder) || 9) - (Number(b.SortOrder) || 9); });
+  ordered.forEach(function(row){
+    var rid = clean(row.RecordID);
+    if (!rid || !permits.has(rid)) return;
+    var p = permits.get(rid);
+    if (!p || !p.has_isd) return;
+    var phone = fmtPhone(clean(row.Phone)), email = clean(row.Email);
+    var who = [clean(row.Business), clean(row.Name)].join("|").toLowerCase();
+    var key = p.record_id + "|" + who + "|" + phoneDigits(phone) + "|" + email.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    addContact(row.Kind === "application" ? p.designers : p.contacts, issuedContactName(row), phone, email);
+    // Headings for a permit only this view lists; a permit a review view
+    // also lists keeps that view's Contractor / Designer headings.
+    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu) p.contact_labels = CONFIG.ISSUED.CONTACTS.LABELS;
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+// ============================================================================
+// INSPECTIONS — completed inspections in an issued permit's Full details (6.33)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "inspections" (report_scripts.INSPECTIONS_SQL):
+// one row per inspection with a recorded result on ONE permit, read live from
+// Accela when Full details opens on a permit the Issued permits view lists
+// (DETAIL_SECTIONS "inspections", 32-records.js). It is a scoped source
+// (92-scoped-sources.js): its answer is cached per permit and never merged
+// into the list. Maintainer decisions (December 2026,
+// docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md): completed only (a result
+// was recorded), cancelled and rescheduled left out, the inspection type
+// shown, every result comment shown, newest first. The date is Accela's
+// Inspection Date (the day it was resulted), not the scheduled date.
+//
+// Registered in SCOPED_SOURCES (92-scoped-sources.js), which is declared
+// after this file; the declaration there uses this object.
+var INSPECTIONS_SOURCE = {
+  id: "inspections", label: "Inspections", url: CONFIG.INSPECTIONS_PROXY_URL,
+  namespace: CONFIG.ISSUED.INSPECTIONS.NAMESPACE, name: CONFIG.ISSUED.INSPECTIONS.NAMESPACE, schema: 1,
+  timeoutMs: CONFIG.INSPECTIONS_TIMEOUT_MS, maxBytes: CONFIG.ISSUED.INSPECTIONS.MAX_BYTES,
+  maxRows: CONFIG.ISSUED.INSPECTIONS.MAX_ROWS, maxValueChars: CONFIG.ISSUED.INSPECTIONS.MAX_VALUE_CHARS,
+  required: ["RecordID", "InspectionId", "ResultType"], scopeColumns: {record: "RecordID"},
+  // Mirrors the server's declared parameters (DATABASE_VIEWS "inspections").
+  params: [{ name: "record", type: "record", required: true, max_len: 30 }]
+};
+
+// The pill tone of a result: Accela's result type, never the result's words
+// (a "Partial Approval" is APPROVED, a "No Access" is DENIED).
+function inspectionTone(row){
+  var type = clean(row.ResultType).toUpperCase();
+  return type === "APPROVED" ? "st-ok" : type === "DENIED" ? "st-warn" : "";
+}
+
+// Newest first by inspection date, then by Accela's inspection number, so
+// the order does not depend on the order the rows arrived in. Rows for
+// another permit are never shown (parseScopedAnswer refuses them too).
+function inspectionRows(p, rows){
+  return rows.filter(function(r){ return clean(r.RecordID) === p.record_id; }).map(function(r){
+    return { row: r, date: parseDate(r.InspectionDate), num: Number(r.InspectionId) || 0 };
+  }).sort(function(a, b){
+    var at = a.date ? a.date.getTime() : -Infinity, bt = b.date ? b.date.getTime() : -Infinity;
+    return bt - at || b.num - a.num;
+  }).map(function(x){ return x.row; });
+}
+
+// Full details: the table of completed inspections (pure; view is what
+// scopedView gives: the rows loaded so far).
+function inspectionsHtml(p, view){
+  var rows = inspectionRows(p, view.rows || []);
+  if (!rows.length) return '<p class="rd-note">No completed inspections reported for this permit.</p>';
+  var none = '<span class="kv-none">—</span>';
+  var body = rows.map(function(r){
+    var date = parseDate(r.InspectionDate), result = clean(r.Result) || clean(r.ResultType), tone = inspectionTone(r);
+    return '<tr data-inspection="' + esc(clean(r.InspectionId)) + '">' +
+      '<td data-label="Date">' + (date ? esc(fmtDate(date)) : none) + '</td>' +
+      '<th scope="row" data-label="Inspection">' + (clean(r.InspectionType) ? esc(clean(r.InspectionType)) : none) + '</th>' +
+      '<td data-label="Inspector">' + (clean(r.Inspector) ? esc(clean(r.Inspector)) : none) + '</td>' +
+      '<td data-label="Result">' + (result ? '<span class="st-pill' + (tone ? " " + tone : "") + '">' + esc(result) + '</span>' : none) + '</td>' +
+      '<td class="rd-cmt" data-label="Result comment">' + (clean(r.ResultComment) ? esc(r.ResultComment.trim()) : none) + '</td>' +
+    '</tr>';
+  }).join("");
+  return '<div class="rd-wrap"><table class="rd-table insp-table"><thead><tr><th scope="col">Date</th>' +
+    '<th scope="col">Inspection</th><th scope="col">Inspector</th><th scope="col">Result</th>' +
+    '<th scope="col">Result comment</th></tr></thead><tbody>' + body + '</tbody></table></div>';
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change
@@ -8874,6 +9112,7 @@ function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
   var mine = document.getElementById("myReviewer"), selected = mine.value;
   if (!selected) { try { selected = localStorage.getItem("permit-dash-my-reviewer") || ""; } catch (e) {} }
+  selected = staffKey(selected);
   mine.innerHTML = '<option value="">Choose your reviewer name</option>' + roster.reviewers.map(function(name){
     return '<option value="' + esc(name) + '" data-sections="' + esc(roster.sections[name].join(" ")) + '">' + esc(name) + '</option>';
   }).join("");
@@ -8963,13 +9202,23 @@ function buildReviewerRoster(plist){
     var s = t.section || SECTIONS[0].id;
     if (list.indexOf(s) < 0) list.push(s);
   });
+  // Every name the Staff column shows (taskStaff), so a name on screen is a
+  // name that filters (6.33); first-name-only names fold into the one full
+  // name they belong to (staffAliases).
   plist.forEach(function(p){ Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(t){
-      if (!t.rev) return;
-      var list = names[t.rev] = names[t.rev] || [];
+      var who = taskStaff(t);
+      if (!who) return;
+      var list = names[who] = names[who] || [];
       (trackSections[track] || []).forEach(function(s){ if (list.indexOf(s) < 0) list.push(s); });
     });
   }); });
+  STAFF_ALIAS = staffAliases(Object.keys(names));
+  Object.keys(STAFF_ALIAS).forEach(function(short){
+    var into = names[STAFF_ALIAS[short]];
+    names[short].forEach(function(s){ if (into.indexOf(s) < 0) into.push(s); });
+    delete names[short];
+  });
   Object.keys(names).forEach(function(n){ names[n].sort(); });
   return { reviewers: Object.keys(names).sort(), sections: names };
 }
@@ -9553,8 +9802,11 @@ function applySavedFilters(snap){
       label.appendChild(input); label.appendChild(text); document.getElementById("reviewerList").appendChild(label);
     });
   }
+  // A name saved before 6.33 as a first name only ("Terry") selects the full
+  // name it now folds into (staffKey).
+  var savedRevs = (snap.revs || []).map(staffKey);
   document.querySelectorAll(".f-rev").forEach(function(cb){
-    cb.checked = (snap.revs || []).indexOf(cb.value) >= 0;
+    cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });
   document.querySelectorAll(".f-hgrp").forEach(function(cb){
     cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
@@ -10201,7 +10453,7 @@ function filteredTasks(f, permit, allTasks){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
     if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
-    return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(t.rev) >= 0) &&
+    return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(staffKey(taskStaff(t))) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
   });
 }
@@ -11479,9 +11731,10 @@ function historyEnsure(track, force){
 // DETAIL_SECTIONS. Its html(p, view) then receives the rows loaded so far
 // and their coverage. A detail answer is never merged into the list: it
 // cannot add, replace or remove records, sources or membership.
-// Empty in the product: sources arrive with a real dataset (roadmap Q6 proves
-// the path with tests/fixtures/sql_foundation_profile.js, test only).
-var SCOPED_SOURCES = {};
+// The product's sources: a permit's completed inspections (6.33,
+// 59c-inspections.js). Roadmap Q6 proves the path with
+// tests/fixtures/sql_foundation_profile.js (test only).
+var SCOPED_SOURCES = { inspections: INSPECTIONS_SOURCE };
 var SCOPED_CACHE = {entries: new Map(), inflight: new Map(), bytes: 0,
   maxEntries: 40, maxBytes: 8 * 1024 * 1024, ttlMs: 5 * 60 * 1000};
 // A detail list holds page KEYS only, never another copy/reference to rows.

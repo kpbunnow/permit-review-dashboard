@@ -1,7 +1,13 @@
-# Plan: Issued permits contacts and inspection history (not built)
+# Plan: Issued permits contacts and inspection history (built in 6.33)
 
-Status: **design complete, 2026-12-10; not built.** Nothing here is in the
-product yet. See "Ready-to-build summary" at the end.
+Status: **built in 6.33 (trial), 2026-12-10; city acceptance pending.** The
+contacts are `ISSUED_CONTACTS_SQL` / `DATABASE_VIEWS["issued_contacts"]` /
+`59b-issued-contacts.js`; the inspections are `INSPECTIONS_SQL` /
+`DATABASE_VIEWS["inspections"]` / `59c-inspections.js` and the
+`DETAIL_SECTIONS` "inspections" entry. Acceptance on a city PC: `sql_dev
+check issued_contacts --live`, `sql_dev check inspections --live --param
+record=BLDNRC-2025-11725` (10 rows expected), and a spot-check of contacts
+against Accela. The design record below is unchanged.
 The maintainer asked for two additions to the Issued permits (trial) view:
 
 1. The Contacts button is empty; it should list the permit professional the

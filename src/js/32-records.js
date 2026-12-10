@@ -461,7 +461,7 @@ function recordViewAttrs(p){
 // Extra Full details sections: {id, title, applies(p), html(p)}. Each is
 // drawn after Reviews when it applies. A section may instead read a scoped
 // source (roadmap Q4/Q5): {source, params(p), html(p, view)}; it is then
-// loaded lazily for that record only, when details open (92-scoped-sources.js). Empty in the product: a section is
+// loaded lazily for that record only, when details open (92-scoped-sources.js). A section is
 // added with its view, never as a placeholder (FOUNDATION_PLAN F6).
 var DETAIL_SECTIONS = [
   // No-review issuance (5.95): Full details says why the permit has no review
@@ -474,7 +474,13 @@ var DETAIL_SECTIONS = [
   // Issued-permit summary (6.10, trial): the issuance facts the source reported.
   { id: "issued", title: "Issued",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
-    html: function(p){ return issuedDetailHtml(p); } }
+    html: function(p){ return issuedDetailHtml(p); } },
+  // Completed inspections (6.33): loaded for this permit only, when Full
+  // details opens on an issued permit (59c-inspections.js).
+  { id: "inspections", title: "Inspections", source: "inspections",
+    applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
+    params: function(p){ return { record: p.record_id }; },
+    html: function(p, view){ return inspectionsHtml(p, view); } }
 ];
 function detailSectionsHtml(p){
   return DETAIL_SECTIONS.filter(function(s){ return s.applies(p); }).map(function(s){

@@ -190,10 +190,44 @@ function extraTrackAttrs(p){
     }).join("");
 }
 
+// The person the Staff column shows for a task (6.32): the assignee, or with
+// nobody assigned the last person who acted on a started task. Record tracks
+// (issuance, issued) name nobody. The reviewer pills and filter use this name
+// too (6.33): a filter that matched only assignees returned nothing for a name
+// the Staff column showed (staff report, Terry Smith on Needs Review).
+// Queues, My work and Metrics still use the assignee alone.
+function taskStaff(t){
+  if (t.rev) return t.rev;
+  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
+  return clean(t.actionBy);
+}
+
+// Accela fills an ASSIGNED name with the first name only for many staff
+// ("Terry") while the last-action name is the full name ("Terry Smith"), so
+// one person showed as two pills (6.33). A first-name-only name joins the one
+// full name in the current data that starts with it; with two or more
+// ("William": William Fruhling, William M Hutt) or none it stays as it is.
+// Built by buildReviewerRoster; empty until then.
+var STAFF_ALIAS = {};
+function staffKey(name){
+  return Object.prototype.hasOwnProperty.call(STAFF_ALIAS, name) ? STAFF_ALIAS[name] : name;
+}
+function staffAliases(names){
+  var alias = {};
+  names.forEach(function(n){
+    if (!n || /\s/.test(n)) return;
+    var full = names.filter(function(m){ return m.indexOf(n + " ") === 0; });
+    if (full.length === 1) alias[n] = full[0];
+  });
+  return alias;
+}
+
 // Queue predicates always apply to the same task as reviewer/category filters.
 function taskMatchesQueue(task, preset, reviewer){
   var ours = stageOwner(task.cat, task.sub, task.track) === "ours";
-  if (preset === "mine") return !!reviewer && task.rev === reviewer && ours;
+  // The queue list offers folded names (staffKey): "Terry Smith" is also
+  // the task assigned to "Terry".
+  if (preset === "mine") return !!reviewer && !!task.rev && staffKey(task.rev) === staffKey(reviewer) && ours;
   if (preset === "unassigned") return !task.rev && ours;
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";

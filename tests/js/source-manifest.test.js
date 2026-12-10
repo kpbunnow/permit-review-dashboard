@@ -34,7 +34,8 @@ test('Q1: every page descriptor of a database view matches its server registrati
 
 test('Q1: every database view the server registers is read by the page', () => {
   const D = load();
-  const pageUrls = Object.values(D.REPORT_SOURCES).map(d => d.url).concat([D.CONFIG.HISTORY_PROXY_URL]);
+  const pageUrls = Object.values(D.REPORT_SOURCES).map(d => d.url).concat([D.CONFIG.HISTORY_PROXY_URL])
+    .concat(Object.values(D.SCOPED_SOURCES).map(d => d.url));
   for (const [id, v] of Object.entries(manifest.database_views)) {
     assert.ok(pageUrls.indexOf(v.path) >= 0, id + ' has no page reader');
   }

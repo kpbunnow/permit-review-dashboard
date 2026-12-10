@@ -55,6 +55,14 @@ var CONFIG = {
   // The issued-permit summary (DATABASE_VIEWS "issued", 6.10; roadmap S1 trial).
   ISSUED_PROXY_URL: "/db/issued.xml",
   ISSUED_REPORT_TIMEOUT_MS: 110000,
+  // The contacts on those permits (DATABASE_VIEWS "issued_contacts", 6.33),
+  // loaded with the Issued permits view.
+  ISSUED_CONTACTS_PROXY_URL: "/db/issued_contacts.xml",
+  // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
+  // asked for when Full details opens on an issued permit. The server allows
+  // the query 30 s plus 30 s for PowerShell, and its wait 5 s more.
+  INSPECTIONS_PROXY_URL: "/db/inspections.xml",
+  INSPECTIONS_TIMEOUT_MS: 70000,
   // Review history for the Metrics panel (DATABASE_VIEWS "history", 5.75;
   // roadmap D1). Read only when Metrics opens. The server allows the query
   // 90 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -94,6 +102,19 @@ var CONFIG = {
   //   cards split it at RECENT_DAYS and MONTH_DAYS (calendar days since issued).
   ISSUED: {
     NAMESPACE: "DashboardIssuedPermits",
+    // Its contacts (59b-issued-contacts.js; report_scripts.ISSUED_CONTACTS_SQL).
+    CONTACTS: {
+      NAMESPACE: "DashboardIssuedContacts",
+      // The Contact panel's two headings for a permit only this view lists.
+      LABELS: { contacts: "Professionals and contacts", designers: "Application contact" }
+    },
+    // Completed inspections (59c-inspections.js; report_scripts.INSPECTIONS_SQL).
+    // A result type of APPROVED shows green, DENIED amber (Accela files
+    // Failed, Not Ready, No Access and the like as DENIED).
+    INSPECTIONS: {
+      NAMESPACE: "DashboardInspections",
+      MAX_ROWS: 500, MAX_BYTES: 2 * 1024 * 1024, MAX_VALUE_CHARS: 4000
+    },
     WINDOW_DAYS: 90,
     RECENT_DAYS: 7,
     MONTH_DAYS: 30
