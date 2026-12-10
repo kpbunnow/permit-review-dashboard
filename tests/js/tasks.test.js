@@ -58,3 +58,15 @@ test('queue shortcuts use task ownership and do not call missing dates overdue',
   t.cat='Revisions Needed'; assert.equal(D.taskMatchesQueue(t,'applicant',''),true);
   assert.equal(D.taskMatchesQueue(t,'unassigned',''),false);
 });
+test('6.31: unassigned work has its own drillable row in the reviewer table, after named reviewers',()=>{
+  const D=domain();const a=D.makePermit('BLDRES-2026-88001'),b=D.makePermit('BLDRES-2026-88002');
+  D.mergeHistoricRow(a,{cell10:'2026-01-02',cell11:'Landmark Reviewer',cell12:'Revision Received'});
+  D.mergeHistoricRow(b,{cell10:'2026-01-02',cell12:'Revision Received'});
+  D.STATE.permits=[a,b];
+  const m=D.collectMetrics('hist');
+  assert.equal(m.byReviewer[''].ours,1);
+  assert.equal(m.byReviewer[''].items.ours[0].id,'BLDRES-2026-88002');
+  const html=D.metricsHtml(m,'hist');
+  assert.ok(html.indexOf('Landmark Reviewer')<html.indexOf('Unassigned / not reported'));
+  assert.match(html,/data-rev="" data-bucket="ours"/);
+});

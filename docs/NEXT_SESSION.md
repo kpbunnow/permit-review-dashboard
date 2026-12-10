@@ -12,6 +12,11 @@ the live Site Plan comparison (479 = 479, no mismatches) passed, and S2 was
 accepted. The first preview found a render failure with the full Assignments
 load, fixed in 6.19. [Evidence](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620)
 
+## Accepted on 2026-12-10
+
+The maintainer accepted the DEV1 preview checks below; they stay as the
+spot-check list after installing a new staff package.
+
 ## 1. Preview the latest main
 
 Use the current developer kit. Preparation reports whether its own

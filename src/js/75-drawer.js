@@ -89,14 +89,21 @@ function reviewPersonHtml(t){
   if (t.assignment === "unknown") {
     html = '<span class="kv-none">Not reported</span>' + (t.actionBy ? ' <span class="kv-dept">(last action by ' + esc(t.actionBy) + ')</span>' : '');
   } else {
-    html = (t.rev ? esc(t.rev) + (t.assignment === "approval" ? ' <span class="kv-dept">(from approval)</span>' : '') : '<span class="kv-none">Not Yet Assigned</span>') +
-      (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
-    if (t.actionBy && t.actionBy !== t.rev) {
+    // 6.32 (staff request): with nobody assigned the last actor's name leads,
+    // marked as the last action; "(from approval)" is no longer shown.
+    if (!t.rev && t.actionBy) {
+      html = esc(t.actionBy) + '<span class="rd-sub">Last action' + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') +
+        '; not yet assigned' + (t.assignedDate ? ' since ' + esc(fmtDate(t.assignedDate)) : '') + '</span>';
+    } else {
+      html = (t.rev ? esc(t.rev) : '<span class="kv-none">Not Yet Assigned</span>') +
+        (t.assignedDate ? ' <span class="kv-dept">since ' + esc(fmtDate(t.assignedDate)) + '</span>' : '');
+    }
+    if (t.rev && t.actionBy && t.actionBy !== t.rev) {
       html += '<span class="rd-sub">Last action by ' + esc(t.actionBy) + (t.actionDept ? ' (' + esc(t.actionDept) + ')' : '') + '</span>';
     }
   }
   if (t.others && t.others.length) html += '<span class="rd-sub">Also active: ' + t.others.map(function(o){
-    return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.basis === "approval" ? ' (from approval)' : '') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
+    return (o.name ? esc(o.name) : 'Not Yet Assigned') + (o.date ? ' since ' + esc(fmtDate(o.date)) : '');
   }).join('; ') + '</span>';
   return html;
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 6.32
+
+Staff requests from the 6.30 install, plus display and Metrics fixes found by reviewing every view at 1600 px, 1200 px and phone width, in light and dark.
+
+- **Staff shows who last acted when nobody is assigned.** A review with no assignee showed a dash in Staff (BLDNCP-2026-28169, where a reviewer had set "Assigned for Initial Review"). It now shows the last person who acted on the task; the hover text says "Last action by … — not yet assigned". In Full details, "Assigned to" leads with that name, marked "Last action; not yet assigned since …", and the team table shows "Name (last action)". Queues, the Unassigned filter and Metrics still count the review as unassigned.
+- **"(from approval)" removed** from Full details and the team table; the approver's name shows alone.
+- **Balance beside its status:** the amount now follows the status chip ("Balance due $355"), before the "Permit Issuance" badge, so it no longer drops to a second line.
+- **No link arrow after permit numbers.** Staff know the number opens the case in Accela.
+- **Full record numbers no longer run into the address.** A 17-character Accela number (`BLDRPR-2026-90008`) with its arrow overlapped the address in the old 9.6em record column. Without the arrow the column is 10.8em, which fits the full number with room to spare.
+- **District and landmark tags stay in their column.** On narrower windows a long district name ran over the Staff column in the Historic view. A tag now shortens with "…" and shows its full name on hover.
+- **Metrics lists unassigned work.** "Who is working on what" has an "Unassigned / not reported" row, after the named reviewers. Its numbers open the list of those permits like anyone else's.
+- **Clearer Metrics heading:** "Building review complete on 9 permits: what is still holding them" (was "…what is still holding these 9").
+- **Phone header:** the warning sign on the section button follows the last word instead of dropping onto a line of its own.
+- **Details window:** the status pill on the highlighted row is outlined so it does not vanish into the highlight.
+
 ## 6.31
 
 - **Developer kit follow-up:** quoted comment markers no longer hide result columns or create false placeholders; set operations validate their first SELECT's output names. Ambiguous authored lines are left unspecified, and Site Plan comparison failures name the query that actually failed. Refresh the kit's own tool when preparation reports it outdated. Staff runtime/query text is unchanged by this tooling correction.

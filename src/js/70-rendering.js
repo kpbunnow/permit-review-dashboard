@@ -452,7 +452,6 @@ function renderPermitIdLink(p){
           ' rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">' +
           esc(p.record_id) +
-          '<span class="pid-ext" aria-hidden="true">\u2197</span>' +
         '</a>'
       : '<span class="pid pid-nolink" tabindex="0" title="No Accela link available for this record">' +
           esc(p.record_id) + '</span>') +
@@ -513,7 +512,7 @@ function renderOneRecord(p){
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
-    return '<span class="badge hist-grp">' + esc(g) + '</span>';
+    return '<span class="badge hist-grp" title="' + esc(g) + '">' + esc(g) + '</span>';
   }).join("");
 
   var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
@@ -594,7 +593,9 @@ function renderTrackBlock(p, b){
 function recordIssHtml(p){
   var taskBadge = p.ready ? '<span class="badge task">Permit Issuance</span>' : "";
   var balPill = renderBalancePill(p.balance_due);
-  return (taskBadge || balPill) ? '<span class="rec-iss">' + taskBadge + balPill + '</span>' : "";
+  // 6.32: the amount comes first, beside the status ("Balance due $355"),
+  // instead of after the stage badge on a line of its own.
+  return (taskBadge || balPill) ? '<span class="rec-iss">' + balPill + taskBadge + '</span>' : "";
 }
 
 function trackOpenTag(p, b, def){
@@ -610,21 +611,28 @@ function trackOpenTag(p, b, def){
 }
 
 // One task (6.15, staff-approved): the person's name only, then the status,
-// with no "Last action by" / "(from approval)" / department words on the
+// with no "Last action by" / department words on the
 // line; what they said stays in the hover text, for screen readers and in
 // Full details. Nobody reported shows a dash. The task name leads only where
 // a track can hold several tasks (namesTasks), since there it is what tells
 // the lines apart. The task's own date and days are drawn only on a further
 // task's short line; the task on the record's line uses the record's date
 // and age columns (updateHeaderDates).
+// 6.32 (staff request): with nobody assigned, the Staff column shows the
+// last person who acted on the task (BLDNCP-2026-28169 showed a dash while
+// Accela listed the reviewer who set "Assigned for Initial Review"). Only the
+// text changes: queues, filters and Metrics still treat the task as
+// unassigned, and the hover text says it is the last action.
 function trackRowHtml(b, def, iss){
-  var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
+  var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
+  var reviewer = assigned || actor, revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
   var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
-  var lastAction = reviewer && b.reviewerLabel === "Last action by";
+  var lastAction = !!actor || (reviewer && b.reviewerLabel === "Last action by");
   var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
   var whoTitle = whoLabel + ": " + revTxt + (b.dept ? " (" + b.dept + ")" : "") +
-    (lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
+    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
+      : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
   var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +

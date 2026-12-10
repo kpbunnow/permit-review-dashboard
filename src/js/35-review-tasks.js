@@ -138,7 +138,7 @@ function trackPresent(p, track){
 // when the live task list says so; otherwise the report's last actor is
 // called exactly that. Nobody at all: "Assigned to: Not reported".
 function assignmentLabel(asg){
-  return asg.basis === "approval" ? "Assigned from approval" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
+  return asg.basis === "approval" ? "Assigned to" : (asg.known || !asg.name ? "Assigned to" : "Last action by");
 }
 
 function renderReviewBlocks(p){
@@ -152,8 +152,8 @@ function renderReviewBlocks(p){
       var lead = list.length > 1 ? (primaryReviewTask(list, track) || {}).id : null;
       return list.map(function(t, i){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
-          reviewerLabel: t.assignment === "approval" ? "Assigned from approval" : (def.kind === "record" && def.reviewerLabel) || "Assigned to",
-          emptyReviewer: def.emptyReviewer,
+          reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned to",
+          emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
           status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
@@ -168,7 +168,7 @@ function renderReviewBlocks(p){
       var tr = taskCategory(raw, track), date = p[prefix + "_status_date"];
       var asg = taskAssignment(p, spec.id, prefix);
       return renderTrackBlock(p, { track: track, label: spec.label || def.name, has: !!p[spec.present],
-        reviewer: asg.name, status: raw, date: date, dateText: date ? fmtDate(date) : "",
+        reviewer: asg.name, lastActor: raw && taskCategory(raw, track)[0] !== null ? asg.actionBy : "", status: raw, date: date, dateText: date ? fmtDate(date) : "",
         comments: clean(p[prefix + "_comments"]), cat: tr[0], sub: tr[1], dept: asg.dept,
         reviewerLabel: assignmentLabel(asg), emptyReviewer: asg.known ? "Not Yet Assigned" : "Not reported",
         reviewerTitle: asg.known ? "" : "Current assignment not reported",

@@ -30,6 +30,11 @@ function stageLabel(cat, sub){
 // Which records belong to the selected Review Type: inReviewType
 // (15-review-types.js), the same test apply() uses.
 
+// The reviewer-table key for tasks nobody is assigned to. Empty, so it can
+// never be a real reviewer's name.
+var UNASSIGNED_KEY = "";
+var UNASSIGNED_LABEL = "Unassigned / not reported";
+
 function collectMetrics(activeTrack){
   var m = { total: 0, ours: 0, applicant: 0, pickup: 0, done: 0, other: 0,
     unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
@@ -53,11 +58,13 @@ function collectMetrics(activeTrack){
       m.doneBlockedBy[key] = (m.doneBlockedBy[key] || 0) + 1;
     }
     tasks.forEach(function(t){
-      if (!t.rev) return;
-      if (!m.byReviewer[t.rev]) m.byReviewer[t.rev] = {
+      // A task with no current reviewer is counted under UNASSIGNED_KEY
+      // (6.31): the pile a supervisor hands out, listed like anyone's work.
+      var who = t.rev || UNASSIGNED_KEY;
+      if (!m.byReviewer[who]) m.byReviewer[who] = {
         ours: 0, applicant: 0, pickup: 0, done: 0, red: 0,
         items: {ours: [], applicant: [], pickup: [], done: [], red: []} };
-      var d = m.byReviewer[t.rev], own = stageOwner(t.cat, t.sub, activeTrack);
+      var d = m.byReviewer[who], own = stageOwner(t.cat, t.sub, activeTrack);
       var item = {id: p.record_id, addr: p.address, desc: p.description,
         stage: stageLabel(t.cat, t.sub), age: t.days === null ? -1 : t.days,
         colour: taskColour(t), comment: t.comments};
@@ -124,6 +131,8 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
     var d = m.byReviewer[n];
     return (d.ours + d.applicant + d.pickup + d.done) > 0;   // hide idle rows
   }).sort(function(a, b){
+    // The unassigned row comes last, after every named reviewer.
+    if ((a === UNASSIGNED_KEY) !== (b === UNASSIGNED_KEY)) return a === UNASSIGNED_KEY ? 1 : -1;
     var diff = m.byReviewer[b].ours - m.byReviewer[a].ours;
     return diff !== 0 ? diff : m.byReviewer[b].red - m.byReviewer[a].red;
   });
@@ -145,8 +154,8 @@ function metricsReviewerTableHtml(m, doneLabel, pickup){
           '<button type="button" class="m-drill" data-rev="' + esc(name) +
           '" data-bucket="' + bucket + '">' + n + '</button></td>';
       };
-      bits.push('<tr>' +
-        '<td>' + esc(name) + '</td>' +
+      bits.push('<tr' + (name === UNASSIGNED_KEY ? ' class="m-unassigned-row"' : '') + '>' +
+        '<td>' + esc(name === UNASSIGNED_KEY ? UNASSIGNED_LABEL : name) + '</td>' +
         cell(d.ours, "ours") +
         cell(d.red, "red", " m-flag") +
         cell(d.applicant, "applicant") +
@@ -168,8 +177,8 @@ function metricsBlockersHtml(m, activeTrack, trackName){
   });
   if (blockKeys.length) {
     var otherName = (REVIEW_TRACKS[activeTrack] || REVIEW_TRACKS.zon).otherName;
-    bits.push('<h3 class="m-h">' + esc(trackName) + ' review complete \u2014 ' +
-      'what is still holding these ' + m.done + '</h3>');
+    bits.push('<h3 class="m-h">' + esc(trackName) + ' review complete on ' + m.done +
+      (m.done === 1 ? ' permit: what is still holding it' : ' permits: what is still holding them') + '</h3>');
     bits.push('<table class="m-table"><thead><tr>' +
       '<th>' + esc(otherName) + ' review status</th>' +
       '<th class="m-num">Permits</th></tr></thead><tbody>');
@@ -227,7 +236,7 @@ function renderDrill(activeTrack, reviewer, bucket){
 
   var unit = CONFIG.COUNT_BUSINESS_DAYS ? "business days" : "days";
   var bits = ['<div class="m-drill-head">' +
-    '<strong>' + esc(reviewer) + '</strong> \u00b7 ' + items.length + ' ' +
+    '<strong>' + esc(reviewer === UNASSIGNED_KEY ? UNASSIGNED_LABEL : reviewer) + '</strong> \u00b7 ' + items.length + ' ' +
     esc(DRILL_LABELS[bucket] || bucket) +
     '<button type="button" class="m-drill-close" aria-label="Close">\u00d7</button></div>'];
 
