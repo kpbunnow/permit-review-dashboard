@@ -52,7 +52,6 @@ function renderAll(data){
   STATE.workTaskCache=new WeakMap();
   STATE.workQualityCache=new WeakMap();
   _appliedView = null;
-  _fitCache = {};               // new rows: column widths must be measured again
 
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
   var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();

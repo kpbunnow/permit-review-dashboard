@@ -237,7 +237,6 @@ function applyViewChange(f){
   syncTemplateChoices(rt);
   updateHeaderDates(rt);
   sortByAge();
-  fitTrackColumns();
   updateCategoryLabels(rt);
   _drillKey = null;          // filters changed; any open drill-down is stale
   renderMetrics(f.track);

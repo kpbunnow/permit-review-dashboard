@@ -1761,30 +1761,30 @@ async function scenario(name, run) {
       assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(), true);
     });
 
-    await scenario("filtering keeps row order and column widths; new data re-measures columns", async p => {
+    await scenario("filtering keeps row order; a very long name stays inside the Staff column", async p => {
       await p.goto(origin); await count(p, 4);
       const order = () => p.$$eval('#list .rec', e => e.map(x => x.getAttribute('data-record-id')).join(','));
-      // Column 3 (--trk-c3) holds the person (5.97: name, status pill, person), so it is the one a longer name must widen.
-      const widths = () => p.locator('#list').evaluate(el => [1, 2, 3].map(i => el.style.getPropertyValue('--trk-c' + i)).join(' '));
-      const reviewerCol = async () => parseFloat((await widths()).split(' ')[2]);
-      const o1 = await order(), w1 = await widths(), r1 = await reviewerCol();
-      assert.ok(/^\d+px \d+px \d+px$/.test(w1), "columns were measured: " + w1);
-      // Several filter changes that do not change ages: same order, same widths.
+      const o1 = await order();
+      // Several filter changes that do not change ages: same order.
       await p.locator('.f-cat[value="Needs Review"]').locator('..').click(); await count(p, 1);
       await p.locator('#clear').click(); await count(p, 4);
       assert.equal(await order(), o1);
-      assert.equal(await widths(), w1);
-      // New data with a much longer reviewer name: widths must be measured again
-      // (a stale cache would keep the old, too-narrow column).
+      // Every row shares one set of column widths (6.15 grid; the old
+      // per-column measuring was removed in 6.24): a much longer name is cut
+      // short inside its column instead of pushing the status along.
       const longName = "Reviewer With An Extraordinarily Long Display Name For Measuring";
-      const wide = xml.replace(/Pat Reviewer/g, longName);
-      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:wide}));
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:xml.replace(/Pat Reviewer/g, longName)}));
       await p.route('**/db/tasks.xml', r => r.fulfill({contentType:'application/xml',body:tasksXml.replace(/Pat Reviewer/g, longName)}));
+      const statusX = () => p.$$eval('#list .rec:not(.hidden) .track.on-line .trk-st', e => e.map(x => Math.round(x.getBoundingClientRect().left)));
+      const before = new Set(await statusX());
       await p.locator('#refreshBtn').click();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
-      const r2 = await reviewerCol();
-      assert.ok(r2 > r1 + 50, "reviewer column should widen for the longer name: " + r1 + " -> " + r2 + "px");
+      const who = p.locator('#list .rec:not(.hidden) .track.on-line .trk-who', {hasText: 'Extraordinarily'}).first();
+      const fit = await who.evaluate(el => ({over: el.scrollWidth > el.clientWidth, right: el.getBoundingClientRect().right,
+        next: el.closest('.rec').querySelector('.cbubble, .details-btn').getBoundingClientRect().left}));
+      assert.ok(fit.over && fit.right <= fit.next, 'long name cut short inside its column: ' + JSON.stringify(fit));
+      assert.deepEqual(new Set(await statusX()), before);
     });
 
     await scenario("superseded Historic responses cannot replace newer fallback data", async p => {

@@ -53,9 +53,6 @@ function setDensity(d, remember){
   document.documentElement.setAttribute("data-density", d);
   document.querySelectorAll('input[name=density]').forEach(function(el){ el.checked = el.value === d; });
   if (remember) { try { localStorage.setItem(DENSITY_KEY, d); } catch (e) {} }
-  // Column widths depend on text size: measure again.
-  _fitCache = {};
-  if (document.querySelector(".rec")) fitTrackColumns();
 }
 function setupDensity(){
   var saved = null;

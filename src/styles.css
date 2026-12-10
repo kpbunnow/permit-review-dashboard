@@ -698,27 +698,9 @@
     font-weight:700; font-size:var(--fs-track); color:var(--ink);
     flex:0 0 auto; margin-right:2px;
   }
-  /* Columns are sized to their widest content across every visible row,
-     like a spreadsheet autofit, so items line up vertically without the
-     dead space fixed widths leave behind. The widths are measured in JS
-     (fitTrackColumns) and written into these variables; the values here
-     are only a sensible fallback for the first paint. */
-  .trk-r {
-    display:grid;
-    grid-template-columns:
-      var(--trk-c2, max-content)
-      var(--trk-c3, max-content)
-      auto;
-    align-items:center; column-gap:18px; row-gap:4px;
-    font-size:var(--fs-track); color:var(--body);
-  }
-  .trk-r.has-h {
-    grid-template-columns:
-      var(--trk-c1, max-content)
-      var(--trk-c2, max-content)
-      var(--trk-c3, max-content)
-      auto;
-  }
+  /* The task's cells sit on the record's grid (display:contents below);
+     they still inherit this size and colour. */
+  .trk-r { font-size:var(--fs-track); color:var(--body); }
   .trk-r > * { min-width:0; overflow-wrap:break-word; }
   .trk-name { color:var(--ink); }
   /* A status as a pill, toned by whose move it is (statusPillHtml). */
@@ -1122,17 +1104,11 @@
   .age, .card-n, .rec-date, .src-t { font-variant-numeric:tabular-nums; }
   .hdr-icon { display:block; width:16px; height:16px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
 
-  /* A drawer reduces the list width without reducing the window width.
-     Viewport-only breakpoints left fixed measured columns overflowing
-     their own review block. Base stacking on the actual available space. */
+  /* Stacking follows the list's own width, not the window's. */
   #list { container-type:inline-size; container-name:permit-list; }
-  @container permit-list (max-width:860px) {
-    .trk-r { grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; }
-  }
   @container permit-list (max-width:640px) {
     .rec-top { grid-template-columns:minmax(0,1fr); }
     .rec-right { justify-content:flex-start; min-width:0; }
-    .trk-r { grid-template-columns:minmax(0,1fr) !important; }
   }
   @media print { .metrics { display:none; } }
 
@@ -1151,10 +1127,6 @@
     .rec-top { grid-template-columns:1fr; padding:12px 14px; }
     .rec-right { justify-content:flex-start; }
   }
-  @media (max-width:860px) {
-    /* Not enough width for four aligned columns; stack them instead. */
-    .trk-r { grid-template-columns:1fr 1fr !important; }
-  }
   @media (max-width:580px) {
     /* The four header buttons need about 560px; on a phone let them drop to a second line instead of pushing the whole page sideways. */
     .hdr-row { flex-wrap:wrap; }
@@ -1171,7 +1143,6 @@
     .seg-opt { flex:1 1 0; }
     .seg-opt span { text-align:center; padding:7px 6px; font-size:12px; }
     .fb-clear { margin-left:0; }
-    .trk-r { grid-template-columns:1fr !important; row-gap:2px; }
     main { padding:12px; }
     header { padding:14px 16px; }
     header h1 { font-size:18px; }

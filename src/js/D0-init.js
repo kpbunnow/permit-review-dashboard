@@ -63,13 +63,6 @@ function init(){
   wireRecoveryButtons();
   wireFileLoading();
 
-  // Column widths depend on the viewport, so re-fit when it changes.
-  var resizeTimer = null;
-  window.addEventListener("resize", function(){
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(fitTrackColumns, 150);
-  });
-
   loadData();
 }
 
