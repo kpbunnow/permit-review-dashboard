@@ -41,7 +41,7 @@ function collectMetrics(activeTrack){
   var rt = reviewType();
   STATE.permits.forEach(function(p){
     if (!permitInReviewType(p, rt)) return;
-    var tasks = tasksFor(p, activeTrack);
+    var tasks = viewTasks(reviewTypeDef(rt), p, tasksFor(p, activeTrack));
     var primary = primaryReviewTask(tasks, activeTrack);
     if (!primary) return;
     m.total++;

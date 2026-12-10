@@ -60,7 +60,8 @@ function applyFilters(opts){
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   applyHighlight(f.term, true);
   recountCards(result.chipCounts);
-  updateSubChips(result.chipCounts, result.subChipCounts, f.cats);
+  // The Needs Review sub-statuses are review stages; a record view has none.
+  updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) applyViewChange(f);
 }
@@ -173,7 +174,7 @@ function filterRecords(f){
   document.querySelectorAll(".rec").forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
-    var allTasks = (STATE.tasks.get(permit.record_id) || {})[f.track] || [];
+    var allTasks = viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []);
     var tasks = recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
     if (tasks.length) {
       countChips(tasks, out);
@@ -572,6 +573,11 @@ function recountCards(counts){
   document.querySelectorAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
     el.textContent = (counts[cat] || 0);
+    // An empty "Other" card is not shown (unless it is a chosen filter).
+    if (cat === CAT_OTHER) {
+      var card = el.closest(".card"), box = card && card.querySelector("input");
+      if (card) card.classList.toggle("card-empty", !counts[cat] && !(box && box.checked));
+    }
   });
 }
 

@@ -102,7 +102,7 @@ var CONFIG = {
     READY_FRESHNESS: ["live"]
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
-  //   WINDOW_DAYS must equal the query's window (730 days; a test checks). The
+  //   WINDOW_DAYS must equal the query's window (1,097 days; a test checks). The
   //   status cards split it at RECENT_DAYS, MONTH_DAYS and YEAR_DAYS (calendar
   //   days since issued).
   ISSUED: {
@@ -128,7 +128,9 @@ var CONFIG = {
     // 6.38 (staff request): two years, so the inspection and expiry queues
     // below can see older permits. Cards: last 30 days, 31-90 days, 91 days
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
-    WINDOW_DAYS: 730,
+    // 6.43 (staff request): three years, for the renewal and close-out
+    // queues; 1,097 days so the day exactly 36 months back is always listed.
+    WINDOW_DAYS: 1097,
     RECENT_DAYS: 30,
     MONTH_DAYS: 90,
     YEAR_DAYS: 365,
@@ -140,8 +142,15 @@ var CONFIG = {
       NEXT_INSPECTION_AFTER_DAYS: 45, // Needs Next Inspection: last completed longer ago
       FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-up
       FAILED_RESULT: "Failed",        // Accela's result text for a failed inspection
+      FAILED_LONG_AGO_DAYS: 90,       // its cards (6.43): failed 31-90 days ago, or longer
       EXPIRE_FROM_MONTHS: 21,         // About To Expire: issued 21 to 24 months ago
-      EXPIRE_TO_MONTHS: 24
+      EXPIRE_TO_MONTHS: 24,
+      // 6.43 (staff request): past 24 months up to 28 months, then past 28
+      // up to 36 (the lower end belongs to the queue before).
+      RENEWAL_FROM_MONTHS: 24,        // Need Renewal Or Final Inspection
+      RENEWAL_TO_MONTHS: 28,
+      EXPIRED_FROM_MONTHS: 28,        // Expired Close Permit
+      EXPIRED_TO_MONTHS: 36
     }
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The

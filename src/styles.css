@@ -504,6 +504,7 @@
 
   /* Needs Review sub-chips: a narrower echo of the main chips, shown only
      while Needs Review is selected. */
+  .card.card-empty { display:none; }
   .subchips {
     display:flex; flex-wrap:wrap; gap:8px;
     margin:-6px 0 14px 0; padding-left:2px;

@@ -1,5 +1,22 @@
 # Changelog
 
+## 6.43
+
+Issued permits: three years of permits, and two more queues (staff request).
+
+- **Three years.** Issued permits now lists Building and Zoning permits issued in the last 1,097 days and not closed (was 730). That is three years plus a day, so the day exactly 36 months back is always included, even when a leap day falls in between. The "Issued over a year ago" card now runs to three years.
+- **Two new queues** in the Issued permits tab's Queue list, each its own view (saved filters keep them):
+  - **Need Renewal Or Final Inspection**: issued more than 24 and up to 28 calendar months ago.
+  - **Expired Close Permit**: issued more than 28 and up to 36 calendar months ago.
+  Each boundary day belongs to one queue only: a permit issued exactly 24 months ago stays in About To Expire, and one issued exactly 28 months ago is in Need Renewal Or Final Inspection. The month limits are in `CONFIG.ISSUED.QUEUES`.
+- **Each queue has its own status cards**, like the review views' (In Line, Needs Review, ...), in place of the issued-age cards. Clicking a card filters to it, as elsewhere.
+  - Needs Inspection: **Not scheduled** / **Inspection scheduled**.
+  - Needs Next Inspection: **Nothing scheduled** / **Next inspection scheduled**.
+  - Failed Inspection Needs Follow-up: **Failed 31–90 days ago** / **Failed over 90 days ago**.
+  - About To Expire, Need Renewal Or Final Inspection and Expired Close Permit: **Never inspected** / **Inspected, nothing scheduled** / **Inspection scheduled**.
+  - Before the inspection summary arrives, a permit sits under **Inspections not loaded**, never a guess. The Issued permits list itself keeps its age cards. A view's own grouping is the `regroup` entry in `REVIEW_TYPES` (`viewTasks`).
+- **Room for about half again as many permits.** The answer limits rise to 90,000 permits (list and inspection summary) and 300,000 contacts. A larger answer is still refused, never cut short. At two years the queries took 62, 21 and 58 seconds; measured on a city PC before release at three years: the list (36,821 permits) in 82 seconds, the inspection summary in 27 and the contacts (70,137) in 80, all inside the 120-second limit.
+
 ## 6.42
 
 - **Inspection details keep same-day results in the correct order.** Newest-first sorting now preserves the completion timestamp instead of dropping the time and falling back to the inspection ID. Explicit offsets are respected, missing dates sort last, and IDs break true timestamp ties. The displayed date remains unchanged.

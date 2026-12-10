@@ -512,6 +512,7 @@
 
   /* Needs Review sub-chips: a narrower echo of the main chips, shown only
      while Needs Review is selected. */
+  .card.card-empty { display:none; }
   .subchips {
     display:flex; flex-wrap:wrap; gap:8px;
     margin:-6px 0 14px 0; padding-left:2px;
@@ -1844,7 +1845,7 @@ var CONFIG = {
     READY_FRESHNESS: ["live"]
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
-  //   WINDOW_DAYS must equal the query's window (730 days; a test checks). The
+  //   WINDOW_DAYS must equal the query's window (1,097 days; a test checks). The
   //   status cards split it at RECENT_DAYS, MONTH_DAYS and YEAR_DAYS (calendar
   //   days since issued).
   ISSUED: {
@@ -1870,7 +1871,9 @@ var CONFIG = {
     // 6.38 (staff request): two years, so the inspection and expiry queues
     // below can see older permits. Cards: last 30 days, 31-90 days, 91 days
     // to a year, over a year. Must match ISSUED_CANDIDATE_FROM_SQL.
-    WINDOW_DAYS: 730,
+    // 6.43 (staff request): three years, for the renewal and close-out
+    // queues; 1,097 days so the day exactly 36 months back is always listed.
+    WINDOW_DAYS: 1097,
     RECENT_DAYS: 30,
     MONTH_DAYS: 90,
     YEAR_DAYS: 365,
@@ -1882,8 +1885,15 @@ var CONFIG = {
       NEXT_INSPECTION_AFTER_DAYS: 45, // Needs Next Inspection: last completed longer ago
       FAILED_FOLLOW_UP_AFTER_DAYS: 30,// Failed Inspection Needs Follow-up
       FAILED_RESULT: "Failed",        // Accela's result text for a failed inspection
+      FAILED_LONG_AGO_DAYS: 90,       // its cards (6.43): failed 31-90 days ago, or longer
       EXPIRE_FROM_MONTHS: 21,         // About To Expire: issued 21 to 24 months ago
-      EXPIRE_TO_MONTHS: 24
+      EXPIRE_TO_MONTHS: 24,
+      // 6.43 (staff request): past 24 months up to 28 months, then past 28
+      // up to 36 (the lower end belongs to the queue before).
+      RENEWAL_FROM_MONTHS: 24,        // Need Renewal Or Final Inspection
+      RENEWAL_TO_MONTHS: 28,
+      EXPIRED_FROM_MONTHS: 28,        // Expired Close Permit
+      EXPIRED_TO_MONTHS: 36
     }
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
@@ -2575,7 +2585,7 @@ var REVIEW_TRACKS = {
          statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 730 days (6.38; 90 before) and not closed. A record track (F6):
+  // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before) and not closed. A record track (F6):
   // nobody is assigned an issued permit, so no queue counts it as anyone's
   // work; the cards split the window by how recently it was issued.
   isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
@@ -2616,7 +2626,7 @@ var SECTIONS = [
 // Display only: saved filters keep the category value.
 var AT_ISSUANCE_NAMES = (function(){ var n = {}; n[CAT_READY] = "At Permit Issuance"; return n; })();
 
-// The Issued permits cards (6.38: two years, by calendar days since issued)
+// The Issued permits cards (6.38; three years since 6.43, by calendar days since issued)
 // and their queue views. `why` starts each card's blurb in a queue view.
 function issuedCategoryNames(){
   var n = {};
@@ -2632,19 +2642,44 @@ function issuedCategoryBlurbs(why){
   b[CAT_NEEDS_REV] = lead + "Issued today or in the 30 calendar days before, and not closed.";
   b[CAT_ON_APPL] = lead + "Issued 31 to 90 calendar days ago, and not closed.";
   b[CAT_REV_DONE] = lead + "Issued 91 to 365 calendar days ago, and not closed.";
-  b[CAT_READY] = lead + "Issued more than a year ago (up to two years), and not closed. Older or closed permits are not listed.";
+  b[CAT_READY] = lead + "Issued more than a year ago (up to three years), and not closed. Older or closed permits are not listed.";
   b[CAT_OTHER] = "The issued date could not be read. A missing issued date is a data error to correct in Accela.";
   return b;
 }
-function issuedQueueView(id, label, why){
+// 6.43 (staff request): each queue's cards are statuses that suit it, like
+// the review views' (In Line, Needs Review, ...), not the age cards: the
+// view regroups its tasks (viewTasks) and names the cards. `cards` maps a
+// category to [name, blurb]; categories it leaves out are hidden.
+function issuedQueueView(id, label, why, regroup, cards){
+  var names = {}, blurbs = {}, hide = [];
+  CATEGORY_ORDER.forEach(function(cat){
+    if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
+    else hide.push(cat);
+  });
   return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
     queueOf: "issued", queueLabel: label,
     selector: id, reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
-    hideCategories: [CAT_IN_LINE],
-    categoryNames: issuedCategoryNames(),
-    categoryBlurbs: issuedCategoryBlurbs(why) };
+    regroup: regroup, hideCategories: hide,
+    categoryNames: names, categoryBlurbs: blurbs };
+}
+// The cards by where a permit's inspections stand. `none`, `since` and
+// `booked` name the three; a queue that cannot hold one passes "".
+function issuedInspectionCards(none, since, booked){
+  var c = {};
+  if (none) c[CAT_NEEDS_REV] = [none, "No inspection completed and none scheduled."];
+  if (since) c[CAT_ON_APPL] = [since, "Inspected before; nothing scheduled since."];
+  if (booked) c[CAT_REV_DONE] = [booked, "An inspection is scheduled. The row says when."];
+  c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
+  return c;
+}
+function issuedFailedCards(){
+  var c = {};
+  c[CAT_NEEDS_REV] = ["Failed 31\u201390 days ago", "The failed inspection was 31 to 90 days ago."];
+  c[CAT_ON_APPL] = ["Failed over 90 days ago", "The failed inspection was more than 90 days ago."];
+  c[CAT_OTHER] = ["Inspections not loaded", "The inspection summary has not loaded (or failed to). See the notice above."];
+  return c;
 }
 
 // The views, in button order. The first is where the dashboard opens and
@@ -2758,13 +2793,24 @@ var REVIEW_TYPES = [
   // selector, 32-records.js) over the same report and track. Never rename
   // these ids: saved filters store them.
   issuedQueueView("needinsp", "Needs Inspection",
-    "Issued more than 90 days ago with no completed inspection."),
+    "Issued more than 90 days ago with no completed inspection.",
+    issuedInspectionCategory, issuedInspectionCards("Not scheduled", "", "Inspection scheduled")),
   issuedQueueView("nextinsp", "Needs Next Inspection",
-    "The last completed inspection was more than 45 days ago. The row says if one is already scheduled."),
+    "The last completed inspection was more than 45 days ago.",
+    issuedInspectionCategory, issuedInspectionCards("", "Nothing scheduled", "Next inspection scheduled")),
   issuedQueueView("failinsp", "Failed Inspection Needs Follow-up",
-    "The last inspection failed more than 30 days ago and nothing has been scheduled since."),
+    "The last inspection failed more than 30 days ago and nothing has been scheduled since.",
+    issuedFailedCategory, issuedFailedCards()),
   issuedQueueView("expiring", "About To Expire",
-    "Issued 21 to 24 months ago."),
+    "Issued 21 to 24 months ago.",
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+  // 6.43 (staff request).
+  issuedQueueView("renewal", "Need Renewal Or Final Inspection",
+    "Issued more than 24 and up to 28 months ago.",
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+  issuedQueueView("expired", "Expired Close Permit",
+    "Issued more than 28 and up to 36 months ago.",
+    issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true,
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
@@ -3913,6 +3959,12 @@ var RECORD_SELECTORS = {
   },
   expiring: function(records, now){
     return records.filter(function(p){ return issuedAboutToExpire(p, now); });
+  },
+  renewal: function(records, now){
+    return records.filter(function(p){ return issuedNeedsRenewal(p, now); });
+  },
+  expired: function(records, now){
+    return records.filter(function(p){ return issuedExpiredToClose(p, now); });
   }
 };
 function selectRecords(selectorId, records, now){
@@ -4331,6 +4383,20 @@ function reviewTasks(p, track){
       days: taskAge(status, date, p.intake_date) });
   });
   return out;
+}
+
+// A view's own grouping of its track's tasks (REVIEW_TYPES `regroup`, 6.43):
+// the Issued permits queues file the same task under cards that suit the
+// queue (where its inspections stand) instead of the track's age cards. The
+// cached tasks are never changed; the view counts and filters copies.
+function viewTasks(view, p, tasks){
+  if (!view || !view.regroup || !tasks.length) return tasks;
+  return tasks.map(function(t){
+    var tr = view.regroup(t, p, STATE.today), copy = {};
+    for (var k in t) if (Object.prototype.hasOwnProperty.call(t, k)) copy[k] = t[k];
+    copy.cat = tr[0]; copy.sub = tr[1] || "";
+    return copy;
+  });
 }
 
 // Only reuse normalized tasks for the exact immutable snapshot and age day.
@@ -5561,9 +5627,9 @@ var REPORT_SOURCES = {
   issued: { label: "Issued permits", url: CONFIG.ISSUED_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
-      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
+      scope: "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
       schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
-      depends: [], enriches: [], bounds: {window: "permits issued in the last 730 days", limit: 60000, paging: false}},
+      depends: [], enriches: [], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
   // permits. Its companion: asked for whenever the Issued permits view asks
@@ -5575,18 +5641,18 @@ var REPORT_SOURCES = {
     contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 730 days", limit: 200000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 300000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59d-issued-inspections.js; 6.39): each listed permit's
   // inspection summary, a companion like the contacts. The list never waits
   // for it; the four Issued permits queues list nothing until it arrives.
   issuedInspections: { label: "Issued permit inspections", url: CONFIG.ISSUED_INSPECTIONS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedInspectionsXml, merge: mergeIssuedInspectionRows, matches: issuedInspectionsRootMatches,
-    records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up and About To Expire queues",
+    records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up, About To Expire, Need Renewal Or Final Inspection and Expired Close Permit queues",
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult"],
-      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 730 days", limit: 60000, paging: false}},
+      depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
   // It tells the fixed-review views who has each task. Until 6.25 it was also
@@ -6656,7 +6722,7 @@ function issuanceCategory(t, ctx, p){
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 730 days (6.38; 90 before) and not yet closed, read live from Accela. The maintainer tested
+// 1,097 days (6.43; 730 in 6.38, 90 before) and not yet closed, read live from Accela. The maintainer tested
 // and accepted this trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
 // DBA authority confirmation is pending. The issued date is
 // the date the Permit Issuance task was completed as "Issued" (US Central;
@@ -6817,6 +6883,45 @@ function issuedAboutToExpire(p, now){
          day >= issuedMonthsBefore(now, q.EXPIRE_TO_MONTHS).getTime();
 }
 
+// The queues' own cards (6.43, staff request: status cards like the review
+// views'). Every queue but Failed Inspection Needs Follow-up groups by where
+// the permit's inspections stand; that one by how long ago it failed (all of
+// its permits have nothing scheduled). Before the inspection summary arrives
+// every permit is "Inspections not loaded", never guessed.
+function issuedInspectionCategory(t, p){
+  var item = issuedQueueItem(p), insp = item && item.insp;
+  if (!insp || !insp.known) return [CAT_OTHER, null];
+  if (insp.pending) return [CAT_REV_DONE, null];
+  return [insp.done ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+}
+function issuedFailedCategory(t, p, now){
+  var item = issuedQueueItem(p), insp = item && item.insp;
+  if (!insp || !insp.known || !insp.lastDate) return [CAT_OTHER, null];
+  return [calendarDaysBetween(insp.lastDate, now) > CONFIG.ISSUED.QUEUES.FAILED_LONG_AGO_DAYS ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+}
+
+// Issued more than `from` and up to `to` calendar months ago (6.43). The
+// day exactly `from` months back belongs to the queue before.
+function issuedIssuedBetweenMonths(p, now, from, to){
+  var t = issuedQueueItem(p);
+  if (!t) return false;
+  var day = dayStart(t.date).getTime();
+  return day < issuedMonthsBefore(now, from).getTime() &&
+         day >= issuedMonthsBefore(now, to).getTime();
+}
+
+// Need Renewal Or Final Inspection: issued more than 24 and up to 28 months ago.
+function issuedNeedsRenewal(p, now){
+  var q = CONFIG.ISSUED.QUEUES;
+  return issuedIssuedBetweenMonths(p, now, q.RENEWAL_FROM_MONTHS, q.RENEWAL_TO_MONTHS);
+}
+
+// Expired Close Permit: issued more than 28 and up to 36 months ago.
+function issuedExpiredToClose(p, now){
+  var q = CONFIG.ISSUED.QUEUES;
+  return issuedIssuedBetweenMonths(p, now, q.EXPIRED_FROM_MONTHS, q.EXPIRED_TO_MONTHS);
+}
+
 // Adds the issued permits to the record map. One row per permit (the
 // source's key); a repeated row keeps the first.
 function mergeIssuedRows(permits, rows){
@@ -6837,7 +6942,7 @@ function mergeIssuedRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
-// The status cards split the two years by how recently the permit was
+// The status cards split the three years by how recently the permit was
 // issued (calendar days, today = 0; 6.38: 30 / 90 / 365 / older). An
 // unreadable date is "Other", never guessed.
 function issuedCategory(t){
@@ -9579,9 +9684,10 @@ function buildSummaryCards(){
   var parts = [];
   for (var i = 0; i < CATEGORY_ORDER.length; i++) {
     var c = CATEGORY_ORDER[i];
-    if (c === CAT_OTHER && (counts[c] || 0) === 0) continue;
+    // "Other" shows only while something is in it (recountCards); it is
+    // always built since a view's own grouping (6.43 regroup) can fill it.
     parts.push(
-      '<label class="card" data-cat="' + esc(c) + '" title="' +
+      '<label class="card' + (c === CAT_OTHER && !(counts[c] || 0) ? ' card-empty' : '') + '" data-cat="' + esc(c) + '" title="' +
         esc((CATEGORY_BLURB[c] || "") + " \u2014 click to filter to this") + '">' +
         '<input type="checkbox" class="f-cat" value="' + esc(c) + '">' +
         '<span class="card-n" data-card-count="' + esc(c) + '">' + (counts[c] || 0) + '</span>' +
@@ -10880,7 +10986,8 @@ function applyFilters(opts){
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   applyHighlight(f.term, true);
   recountCards(result.chipCounts);
-  updateSubChips(result.chipCounts, result.subChipCounts, f.cats);
+  // The Needs Review sub-statuses are review stages; a record view has none.
+  updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) applyViewChange(f);
 }
@@ -10993,7 +11100,7 @@ function filterRecords(f){
   document.querySelectorAll(".rec").forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
-    var allTasks = (STATE.tasks.get(permit.record_id) || {})[f.track] || [];
+    var allTasks = viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []);
     var tasks = recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
     if (tasks.length) {
       countChips(tasks, out);
@@ -11392,6 +11499,11 @@ function recountCards(counts){
   document.querySelectorAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
     el.textContent = (counts[cat] || 0);
+    // An empty "Other" card is not shown (unless it is a chosen filter).
+    if (cat === CAT_OTHER) {
+      var card = el.closest(".card"), box = card && card.querySelector("input");
+      if (card) card.classList.toggle("card-empty", !counts[cat] && !(box && box.checked));
+    }
   });
 }
 
@@ -11439,7 +11551,7 @@ function collectMetrics(activeTrack){
   var rt = reviewType();
   STATE.permits.forEach(function(p){
     if (!permitInReviewType(p, rt)) return;
-    var tasks = tasksFor(p, activeTrack);
+    var tasks = viewTasks(reviewTypeDef(rt), p, tasksFor(p, activeTrack));
     var primary = primaryReviewTask(tasks, activeTrack);
     if (!primary) return;
     m.total++;

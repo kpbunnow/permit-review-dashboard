@@ -49,13 +49,13 @@ test('each permit is a record with one issued item and an issued fact, never a r
 test('cards split the window by calendar days since issued; an unreadable date is Other', () => {
   const D = domain(), {permits} = merged(D);
   const cat = id => Array.from(D.reviewTasks(permits.get(id), 'isd'))[0].cat;
-  // 6.38: two years, split at 30 / 90 / 365 calendar days.
+  // 6.38: split at 30 / 90 / 365 calendar days (three years since 6.43).
   assert.equal(cat('BLD-2099-00101'), 'Needs Review');                      // 2 days
   assert.equal(cat('BLD-2099-00102'), 'Needs Review');                      // 19 days
   assert.equal(cat('ZON-2099-00103'), 'Revisions Needed');                  // 85 days
   assert.equal(cat('BLD-2099-00105'), 'Other');
   const at = (days) => D.issuedCategory({date: new Date(2026, 11, 9 - days)})[0];
-  assert.deepEqual([0, 30, 31, 90, 91, 365, 366, 729].map(at),
+  assert.deepEqual([0, 30, 31, 90, 91, 365, 366, 1096].map(at),
     ['Needs Review', 'Needs Review', 'Revisions Needed', 'Revisions Needed',
      'Approved – Awaiting Other Review', 'Approved – Awaiting Other Review', 'Permit Ready To Issue', 'Permit Ready To Issue']);
   const view = D.reviewTypeDef('issued');
@@ -314,10 +314,65 @@ test('About To Expire: issued 21 to 24 calendar months ago, both ends included',
   assert.equal(D.issuedMonthsBefore(new Date(2026, 1, 15), 24).getFullYear(), 2024);
 });
 
+test('Need Renewal Or Final Inspection: past 24 up to 28 months; Expired Close Permit: past 28 up to 36', () => {
+  const D = domain();
+  const list = queueRows(D, [
+    {RecordID: 'BLD-2099-00241', IssuedDate: '2024-12-09T08:00:00'},  // exactly 24 months: About To Expire
+    {RecordID: 'BLD-2099-00242', IssuedDate: '2024-12-08T08:00:00'},  // a day past 24 months
+    {RecordID: 'BLD-2099-00243', IssuedDate: '2024-08-09T08:00:00'},  // exactly 28 months
+    {RecordID: 'BLD-2099-00244', IssuedDate: '2024-08-08T08:00:00'},  // a day past 28 months
+    {RecordID: 'BLD-2099-00245', IssuedDate: '2023-12-09T08:00:00'},  // exactly 36 months
+    {RecordID: 'BLD-2099-00246', IssuedDate: '2023-12-08T08:00:00'},  // past 36 months
+    {RecordID: 'BLD-2099-00247', IssuedDate: '2024-03-01T08:00:00'},  // about 33 months
+  ]);
+  assert.deepEqual(ids(D, 'expiring', list), ['BLD-2099-00241']);
+  assert.deepEqual(ids(D, 'renewal', list), ['BLD-2099-00242', 'BLD-2099-00243']);
+  assert.deepEqual(ids(D, 'expired', list), ['BLD-2099-00244', 'BLD-2099-00245', 'BLD-2099-00247']);
+  // The window always reaches the day exactly 36 months back (leap years included).
+  const back = D.issuedMonthsBefore(new Date(2026, 11, 9), 36);
+  assert.ok(D.calendarDaysBetween(back, new Date(2026, 11, 9)) <= D.CONFIG.ISSUED.WINDOW_DAYS - 1);
+});
+
+test('each queue has its own status cards (6.43), filed from its inspections; the track keeps its age cards', () => {
+  const D = domain();
+  D.STATE.today = new Date(2026, 11, 9);
+  const list = queueRows(D, [
+    {RecordID: 'BLD-2099-00251', IssuedDate: '2024-10-01T08:00:00', InspectionsDone: '0', InspectionsPending: '0'},
+    {RecordID: 'BLD-2099-00252', IssuedDate: '2024-10-01T08:00:00', InspectionsDone: '2', InspectionsPending: '0',
+     LastInspectionDate: '2026-11-01T10:00:00', LastInspectionResult: 'Approved'},
+    {RecordID: 'BLD-2099-00253', IssuedDate: '2024-10-01T08:00:00', InspectionsDone: '1', InspectionsPending: '1',
+     NextInspectionDate: '2026-12-12T09:00:00', LastInspectionDate: '2026-11-01T10:00:00', LastInspectionResult: 'Failed'},
+    {RecordID: 'BLD-2099-00254', IssuedDate: '2024-10-01T08:00:00'},   // summary not reported
+  ]);
+  const cards = (view, p) => {
+    const v = D.reviewTypeDef(view);
+    return D.viewTasks(v, p, Array.from(D.reviewTasks(p, 'isd'))).map(t => v.categoryNames[t.cat])[0];
+  };
+  assert.deepEqual(list.map(p => cards('renewal', p)),
+    ['Never inspected', 'Inspected, nothing scheduled', 'Inspection scheduled', 'Inspections not loaded']);
+  assert.equal(cards('needinsp', list[0]), 'Not scheduled');
+  assert.equal(cards('nextinsp', list[2]), 'Next inspection scheduled');
+  // The cached task is not changed: Issued permits keeps its age card.
+  assert.equal(Array.from(D.reviewTasks(list[0], 'isd'))[0].cat, 'Permit Ready To Issue');
+  assert.equal(D.reviewTypeDef('issued').regroup, undefined);
+  // A queue never shows a card it cannot hold.
+  assert.ok(D.reviewTypeDef('needinsp').hideCategories.includes('Revisions Needed'));
+  assert.ok(D.reviewTypeDef('nextinsp').hideCategories.includes('Needs Review'));
+  // Failed follow-up: by how long ago it failed.
+  const failed = queueRows(D, [
+    {RecordID: 'BLD-2099-00255', IssuedDate: '2026-01-05T08:00:00', InspectionsDone: '1', InspectionsPending: '0',
+     LastInspectionDate: '2026-10-01T10:00:00', LastInspectionResult: 'Failed'},   // 69 days
+    {RecordID: 'BLD-2099-00256', IssuedDate: '2026-01-05T08:00:00', InspectionsDone: '1', InspectionsPending: '0',
+     LastInspectionDate: '2026-08-01T10:00:00', LastInspectionResult: 'Failed'},   // 130 days
+  ]);
+  assert.deepEqual(failed.map(p => cards('failinsp', p)), ['Failed 31–90 days ago', 'Failed over 90 days ago']);
+});
+
 test('the queues are choices in the Issued permits Queue list, each its own view over the same report', () => {
   const D = domain();
   for (const [id, label] of [['needinsp', 'Needs Inspection'], ['nextinsp', 'Needs Next Inspection'],
-      ['failinsp', 'Failed Inspection Needs Follow-up'], ['expiring', 'About To Expire']]) {
+      ['failinsp', 'Failed Inspection Needs Follow-up'], ['expiring', 'About To Expire'],
+      ['renewal', 'Need Renewal Or Final Inspection'], ['expired', 'Expired Close Permit']]) {
     const v = D.reviewTypeDef(id);
     assert.equal(v.id, id);
     assert.equal(v.queueOf, 'issued');

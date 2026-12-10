@@ -152,7 +152,7 @@
       "path": "/db/issued.xml",
       "payload": {
         "max_bytes": 67108864,
-        "max_rows": 60000,
+        "max_rows": 90000,
         "max_value_chars": 8192
       },
       "probe": "db_issued_live",
@@ -165,7 +165,7 @@
       ],
       "role": "records",
       "schema": 3,
-      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
+      "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
     },
     "issued_contacts": {
       "acceptance": "none yet (6.33 trial: maintainer spot-check against Accela pending)",
@@ -191,7 +191,7 @@
       "path": "/db/issued_contacts.xml",
       "payload": {
         "max_bytes": 67108864,
-        "max_rows": 200000,
+        "max_rows": 300000,
         "max_value_chars": 4000
       },
       "probe": "db_issued_contacts_live",
@@ -228,7 +228,7 @@
       "path": "/db/issued_inspections.xml",
       "payload": {
         "max_bytes": 33554432,
-        "max_rows": 60000,
+        "max_rows": 90000,
         "max_value_chars": 400
       },
       "probe": "db_issued_inspections_live",

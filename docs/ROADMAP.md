@@ -1,9 +1,9 @@
 # Development roadmap
 
-Current runtime: **v6.42**. The recent developments include issued-permit
-contacts, completed inspection details, record staff assignment, a 730-day
-issued window, four inspection/age queues and a separate inspection-summary
-source (#160–#167). The [current review](CODE_REVIEW_2026-12-10_HISTORIC.md)
+Current runtime: **v6.43**. The recent developments include issued-permit
+contacts, completed inspection details, record staff assignment, a three-year
+(1,097-day) issued window, six inspection/age queues with their own status
+cards (6.43) and a separate inspection-summary source (#160–#167, #171). The [current review](CODE_REVIEW_2026-12-10_HISTORIC.md)
 records the Historic membership, staff-role and inspection corrections in
 6.40–6.42. Earlier evidence remains in the [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md),
 [preceding review](CODE_REVIEW_2026-12-10_RECENT_PRS.md) and

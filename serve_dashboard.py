@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.42"
+VERSION = "6.43"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -217,7 +217,7 @@ ISSUANCE_SQL_TIMEOUT = 60
 ISSUANCE_SQL = report_scripts.ISSUANCE_SQL
 
 # Issued-permit summary (report_scripts.ISSUED_SQL, roadmap S1, 6.10 trial):
-# permits issued in the last two years (730 days; 90 before 6.38) and not yet
+# permits issued in the last three years (1,097 days; 730 in 6.38-6.39) and not yet
 # closed, live through ERDBPROD (6.39: their inspection summary is its own
 # companion query, ISSUED_INSPECTIONS_SQL, below).
 # 6.38 (staff request): up to 120 seconds for the wider list; the page waits
@@ -229,20 +229,23 @@ ISSUED_SQL = report_scripts.ISSUED_SQL
 # pass the old 20,000; 60,000 leaves room (the page was timed at that size).
 # 6.39 on a city PC (sql_dev check --live, December 10, 2026): 28,755 permits
 # in 62 s; their inspection summary 21 s; their 54,839 contacts 58 s.
-ISSUED_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
+# 6.43 (three years): about half again as many, so 90,000 rows of room.
+# Measured (sql_dev check --live, December 10, 2026): 36,821 permits in 82 s;
+# their inspection summary 27 s; their 70,137 contacts 80 s.
+ISSUED_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 8192}
 
 # The contacts on those permits (report_scripts.ISSUED_CONTACTS_SQL, 6.33):
 # loaded with the Issued permits view. Usually one or two per permit.
 ISSUED_CONTACTS_SQL_TIMEOUT = 120
 ISSUED_CONTACTS_SQL = report_scripts.ISSUED_CONTACTS_SQL
-ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 200000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 4000}
+ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 300000, "max_bytes": 64 * 1024 * 1024, "max_value_chars": 4000}
 
 # Their inspection summary (report_scripts.ISSUED_INSPECTIONS_SQL, 6.39): one
 # row per issued permit, loaded with the view like the contacts. The four
 # Issued permits queues read it; the list itself does not wait for it.
 ISSUED_INSPECTIONS_SQL_TIMEOUT = 120
 ISSUED_INSPECTIONS_SQL = report_scripts.ISSUED_INSPECTIONS_SQL
-ISSUED_INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 60000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 400}
+ISSUED_INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 400}
 
 # Completed inspections on ONE permit (report_scripts.INSPECTIONS_SQL, 6.33):
 # asked for when Full details opens on an issued permit. The most on one
@@ -436,7 +439,7 @@ DATABASE_VIEWS = {
                            "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3",
                            "AssignedStaff"),
                "grain": "one row per issued permit",
-               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 730 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
+               "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
     "issued_contacts": {"report": "issued_contacts", "freshness": "live", "need_rows": False, "schema": 1,
                         "role": "enrichment", "load": "on demand", "probe": "db_issued_contacts_live",
@@ -1656,7 +1659,7 @@ def _db_probe_success(name, value):
                "db_issuance_live": "%d permits at Permit Issuance",
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
                "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
-               "db_issued_live": "%d permits issued in the last 730 days and not closed",
+               "db_issued_live": "%d permits issued in the last 1097 days and not closed",
                "db_issued_one_year": "%d issued in the last year and not closed",
                "db_issued_two_years": "%d issued in the last 2 years and not closed",
                "db_issued_five_years": "%d issued in the last 5 years and not closed",

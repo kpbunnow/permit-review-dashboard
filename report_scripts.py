@@ -1163,8 +1163,9 @@ try {
 
 
 # Issued-permit summary (roadmap S1, 6.10; trial). One row per permit
-# issued in the last two years (730 calendar days; 90 before 6.38, widened at
-# staff request for the inspection and expiry queues) and not yet closed, read live from
+# issued in the last three years (1,097 calendar days, so the day exactly 36
+# months back is always inside; 90 before 6.38, 730 in 6.38-6.39, widened at
+# staff request for the inspection, expiry and close-out queues) and not yet closed, read live from
 # Accela through ERDBPROD (maintainer decision, 2026-12-09). Verified with the
 # Maintainer-tested trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
 # DBA confirmation of the replacement task date is still outstanding:
@@ -1182,7 +1183,7 @@ try {
 #   - BPERMIT_DETAIL's primary key is B1PERMIT's, so the join cannot repeat a
 #     permit, and the task date is one aggregate per permit (CROSS APPLY
 #     always yields one row; NULL when never issued). BWORKDES is joined as ISSUANCE_SQL does.
-# The window is fixed here (no request parameter): 730 days including today,
+# The window is fixed here (no request parameter): 1,097 days including today,
 # by the linked server's clock. Read-only; no temporary tables.
 # 6.39 (the two-year list timed out): the search starts from the date. Only
 # Permit Issuance tasks completed as Issued inside the window are read and
@@ -1199,7 +1200,7 @@ ISSUED_CANDIDATE_FROM_SQL = r"""FROM (SELECT G.SERV_PROV_CODE, G.B1_PER_ID1, G.B
       WHERE G.SERV_PROV_CODE = 'MADISON'
         AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
         AND G.SD_CHK_LV2 = 'Y'
-        AND G.G6_STAT_DD >= DATEADD(day, -729, CAST(GETDATE() AS date))
+        AND G.G6_STAT_DD >= DATEADD(day, -1096, CAST(GETDATE() AS date))
       GROUP BY G.SERV_PROV_CODE, G.B1_PER_ID1, G.B1_PER_ID2, G.B1_PER_ID3) AS iss
 JOIN dbo.B1PERMIT AS A
   ON A.SERV_PROV_CODE = iss.SERV_PROV_CODE AND A.B1_PER_ID1 = iss.B1_PER_ID1
@@ -1230,16 +1231,16 @@ CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
 WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
   AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
   AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
-  AND iss.IssuedDate >= DATEADD(day, -729, CAST(GETDATE() AS date))
+  AND iss.IssuedDate >= DATEADD(day, -1096, CAST(GETDATE() AS date))
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
-ISSUED_WINDOW_START_SQL = "DATEADD(day, -729, CAST(GETDATE() AS date))"
+ISSUED_WINDOW_START_SQL = "DATEADD(day, -1096, CAST(GETDATE() AS date))"
 
 
 def issued_candidates_since(years):
     """ISSUED_CANDIDATE_FROM_SQL with the window widened to `years` years
-    (6.37 sizing probes; the issued list itself reads 730 days since 6.38)."""
+    (6.37 sizing probes; the issued list itself reads 1,097 days since 6.43)."""
     assert ISSUED_CANDIDATE_FROM_SQL.count(ISSUED_WINDOW_START_SQL) == 1
     return ISSUED_CANDIDATE_FROM_SQL.replace(
         ISSUED_WINDOW_START_SQL, "DATEADD(year, -%d, CAST(GETDATE() AS date))" % int(years))

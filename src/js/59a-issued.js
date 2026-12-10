@@ -5,7 +5,7 @@
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 730 days (6.38; 90 before) and not yet closed, read live from Accela. The maintainer tested
+// 1,097 days (6.43; 730 in 6.38, 90 before) and not yet closed, read live from Accela. The maintainer tested
 // and accepted this trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
 // DBA authority confirmation is pending. The issued date is
 // the date the Permit Issuance task was completed as "Issued" (US Central;
@@ -166,6 +166,45 @@ function issuedAboutToExpire(p, now){
          day >= issuedMonthsBefore(now, q.EXPIRE_TO_MONTHS).getTime();
 }
 
+// The queues' own cards (6.43, staff request: status cards like the review
+// views'). Every queue but Failed Inspection Needs Follow-up groups by where
+// the permit's inspections stand; that one by how long ago it failed (all of
+// its permits have nothing scheduled). Before the inspection summary arrives
+// every permit is "Inspections not loaded", never guessed.
+function issuedInspectionCategory(t, p){
+  var item = issuedQueueItem(p), insp = item && item.insp;
+  if (!insp || !insp.known) return [CAT_OTHER, null];
+  if (insp.pending) return [CAT_REV_DONE, null];
+  return [insp.done ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+}
+function issuedFailedCategory(t, p, now){
+  var item = issuedQueueItem(p), insp = item && item.insp;
+  if (!insp || !insp.known || !insp.lastDate) return [CAT_OTHER, null];
+  return [calendarDaysBetween(insp.lastDate, now) > CONFIG.ISSUED.QUEUES.FAILED_LONG_AGO_DAYS ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+}
+
+// Issued more than `from` and up to `to` calendar months ago (6.43). The
+// day exactly `from` months back belongs to the queue before.
+function issuedIssuedBetweenMonths(p, now, from, to){
+  var t = issuedQueueItem(p);
+  if (!t) return false;
+  var day = dayStart(t.date).getTime();
+  return day < issuedMonthsBefore(now, from).getTime() &&
+         day >= issuedMonthsBefore(now, to).getTime();
+}
+
+// Need Renewal Or Final Inspection: issued more than 24 and up to 28 months ago.
+function issuedNeedsRenewal(p, now){
+  var q = CONFIG.ISSUED.QUEUES;
+  return issuedIssuedBetweenMonths(p, now, q.RENEWAL_FROM_MONTHS, q.RENEWAL_TO_MONTHS);
+}
+
+// Expired Close Permit: issued more than 28 and up to 36 months ago.
+function issuedExpiredToClose(p, now){
+  var q = CONFIG.ISSUED.QUEUES;
+  return issuedIssuedBetweenMonths(p, now, q.EXPIRED_FROM_MONTHS, q.EXPIRED_TO_MONTHS);
+}
+
 // Adds the issued permits to the record map. One row per permit (the
 // source's key); a repeated row keeps the first.
 function mergeIssuedRows(permits, rows){
@@ -186,7 +225,7 @@ function mergeIssuedRows(permits, rows){
   return { rows: rows.length, skipped: skipped };
 }
 
-// The status cards split the two years by how recently the permit was
+// The status cards split the three years by how recently the permit was
 // issued (calendar days, today = 0; 6.38: 30 / 90 / 365 / older). An
 // unreadable date is "Other", never guessed.
 function issuedCategory(t){
