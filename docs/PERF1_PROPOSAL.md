@@ -3,8 +3,9 @@
 **Decided the same day; see [Decision](#decision-december-10-2026) at the end.**
 The proposal below is kept as written. Each option needed the
 maintainer's choice first (roadmap [PERF1](ROADMAP.md#perf1--scalable-assignments-and-lists)).
-The ground rules stand: every approved active task stays available, with no
-age cutoff, no silent truncation and no longer timeout as a substitute.
+The earlier keep-all ground rule below is historical and was superseded by
+the December 10 decision. Within the newly approved four-task scope, preserve
+all eligible assignments, with no age cutoff or silent truncation.
 
 ## What was measured
 

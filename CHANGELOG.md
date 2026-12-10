@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.27
+
+- **No hidden queue after switching.** Leaving No review needed for My work no longer stores My work as that view's next queue. The parent Issuance queue is remembered correctly, and older saved child queues are normalized while retaining status/staff selections.
+- **Display settings closes with Escape immediately after keyboard opening**, as well as from its controls, and focus returns to its button. Replacing the clicked theme icon no longer mistakenly closes the menu as an outside click.
+- **Scale audit refresh timing** waits for a new Assignments answer and completed refresh. The old driver could miss the brief disabled button and add an artificial five-second timeout; its earlier refresh figures are qualified in PERFORMANCE.md.
+- Roadmap and next-session instructions consolidate the December 10 decision to remove Other reviews and narrow Assignments. Extra-compute priorities focus on synthetic scale/recovery/compatibility evidence and SQL authoring, with separate city acceptance.
+
 ## 6.26
 
 Maintainer decision (December 10): the Other reviews view is removed, because loading every active task for it cost more than it gave.

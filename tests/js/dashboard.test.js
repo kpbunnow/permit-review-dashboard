@@ -258,6 +258,16 @@ test('saved filters reject invalid review types and normalize untrusted arrays',
   assert.equal(D.sameFilters({rt:'plan',revs:['B','A']}, {rt:'plan',cats:[],revs:['A','B'],needSubs:[]}), true);
 });
 
+test('a queue view cannot restore a hidden parent queue from older saved filters', () => {
+  for (const preset of ['mine', 'unassigned', 'overdue', 'applicant', 'view:noreview']) {
+    const saved = D.normalizeSavedFilters({rt:'noreview',preset,revs:['Example Counter'],cats:['Needs Review']});
+    assert.equal(saved.preset,'all');
+    assert.deepEqual(Array.from(saved.revs),['Example Counter']);
+    assert.deepEqual(Array.from(saved.cats),['Needs Review']);
+  }
+  assert.equal(D.normalizeSavedFilters({rt:'issue',preset:'mine'}).preset,'mine');
+});
+
 test('Permit Issuance always supersedes underlying review categories', () => {
   const p = D.makePermit('TEST-READY');
   D.mergeRow(p, {ACTIVE_WORKFLOW:'Permit Issuance',PlanReview_STATUS:'Revision Received',ZoningReview_STATUS:'Approved'});

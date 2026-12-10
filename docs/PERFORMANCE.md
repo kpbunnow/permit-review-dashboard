@@ -315,6 +315,17 @@ and 6.24 removes them.
 
 ## After 6.26: main-report scale (December 10, 2026)
 
+**Refresh measurement correction (6.27):** the earlier scale driver waited
+for the button to become disabled *after* clicking. A fast refresh could
+already be complete, causing a caught five-second timeout included in the
+reported result. Historical refresh figures here and above may include that
+delay and must not decide PERF1 A. The corrected driver waits for a new
+Assignments answer plus completion and asserts exactly one new task answer.
+On a 3-CPU AMD EPYC 9V74 / 10 GB Linux container, Node 24.22.1 and Chromium,
+1,000-record runs measured 6,408 ms before and 1,612 ms after the driver fix.
+This is corrected timing, not a runtime speedup or city SQL measurement.
+Use isolated three-repeat runs per size for future comparisons.
+
 6.26 removed the Other reviews view and limited Assignments to Plan Review,
 Zoning Review, Landmark Review and Local Historic Review, so the size that
 matters is now the main report's. `tools/scale_audit.cjs` generates a main

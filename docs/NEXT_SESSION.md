@@ -33,7 +33,7 @@ Issued without requesting Assignments. Counts are in permits; Metrics shows
 record figures. Full details opens the window directly (6.20) with the reviews
 table; an issued permit shows its type, balance and source with no reviewer.
 
-## 3. The 6.21–6.26 screen in the preview
+## 3. The 6.21–6.27 screen in the preview
 
 All on the city's real data, one item at a time:
 
@@ -60,6 +60,13 @@ All on the city's real data, one item at a time:
 - **Start-up and Refresh time (6.26):** note how long the first load and
   Refresh data take. If either is still slow, the approved PERF1 options A
   and E come next.
+- **Queue transitions (6.27):** under Issuance choose No review needed,
+  then My work and your reviewer. Reopen No review needed: it shows that
+  queue's saved staff/status filters, with no hidden My work restriction.
+  Return through the Issuance tab: its My work queue is remembered. Refresh
+  and save/reopen keep the selected view and counts consistent.
+- **Keyboard (6.27):** focus Display settings, Enter to open, Escape
+  immediately to close; focus stays on the button. Repeat from a control inside.
 
 ## 4. Package and install
 
@@ -73,9 +80,10 @@ from the update folder as usual.
 - S1 remains a trial: another intended staff account and DBA confirmation of
   the completed Issued task date remain unverified. Its own-account v6.13
   source acceptance is recorded; do not repeat the obsolete date-field search.
-- All 244,135 active Assignments tasks must remain available, as the maintainer
-  decided. Collect safe query/parse/render timing; PERF1 will improve delivery
-  without dropping old workflows or merely increasing the timeout.
+- The December 10 decision removed Other reviews and narrowed Assignments to
+  the four review tasks. Re-measure that scope; retain every eligible task
+  regardless of age. Approved PERF1 A/E remain held until those results;
+  the old keep-all task requirement is superseded.
 - N1 SA17/targeted SA09 and prior ready/hold/prerequisite missing cases retain
   their separate outcomes. Old issuance exports missing schema-3 type/stage
   fields require re-export. Apply the narrow labelled approval-owner rule.

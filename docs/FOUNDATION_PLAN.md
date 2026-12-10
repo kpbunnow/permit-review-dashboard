@@ -42,7 +42,8 @@ The maintainer is **not requesting these additional production views now**:
 - permits approaching expiration or needing extension/renewal attention.
 
 Use those examples as test shapes and design constraints only. Preserve the
-accepted issuance/Other reviews/history features and current no-review trial,
+accepted issuance/history features and current no-review trial (Other reviews
+was removed by the December 10 maintainer decision),
 but do not add new screens, production queries, disabled menu placeholders or business rules for
 the deferred views. This plan also does not introduce shared tracking, messaging,
 Accela writes, a new backend service or a framework rewrite.
