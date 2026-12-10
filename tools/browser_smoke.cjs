@@ -1909,6 +1909,22 @@ async function scenario(name, run) {
       assert.deepEqual(ids, ["TEST-2026-0002", "TEST-2026-0003"]);
     });
 
+    await scenario("ambiguous assignment stays separate from the last actor in Staff filters", async p => {
+      const t = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+        taskRow("TEST-2026-0002", 1, "Plan Review", "Alex").replace('ActionBy="Alex"', 'ActionBy="Alex Beta"') +
+        taskRow("TEST-2026-0003", 2, "Plan Review", "Alex Alpha") + '</Details_Collection></Tasks></Report>';
+      await p.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:t}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await openFilters(p);
+      await p.locator('.f-rev[value="Alex"]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'), 'TEST-2026-0002');
+      await p.locator('#clearFilters').click();
+      await openFilters(p);
+      await p.locator('.f-rev[value="Alex Alpha"]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'), 'TEST-2026-0003');
+    });
+
     await scenario("6.34: one person written two ways (nickname, formal name) is one Staff name and one filter pill", async p => {
       // A nickname on one task and the formal name on two others: one person
       // (the report's first-name-only spellings are in staff-names.test.js).

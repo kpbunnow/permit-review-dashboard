@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.41
+
+- **Assignment and action names stay independent.** When two staff share a first name, the last actor on a task no longer determines which person its ambiguous assignee means, or vice versa. Full and uniquely matched names still normalize, and matching actor fields across sources still provide same-action evidence. This preserves assignment filters, ownership and My work handoffs.
+
 ## 6.40
 
 - **Historic lists unfinished Historic work.** A permit whose Landmark and Local Historic reviews are all approved or otherwise done no longer appears in Historic merely because it is awaiting Permit Issuance. A permit with another unfinished Historic review stays, including blank active and unknown statuses. Approved review facts remain available in Full details and the Issuance view. Historic counts, filters, saved views and Metrics use the same membership rule.
