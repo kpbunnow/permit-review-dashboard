@@ -356,6 +356,30 @@ fields: `B1_SOCIAL_SECURITY_NUMBER`, `B1_BIRTH_DATE`, `B1_RACE`, `B1_GENDER`,
 - An ended contact (`B1_END_DATE` in the past) is left out, alongside
   `REC_STATUS = 'A'`. Round 3 counts will show whether end dates are used.
 
+### Round 3b (2026-12-10): inspection comment tables on ERDBPROD
+
+- **`dbo.G6COMMNT`**
+  - Key: record key + `G6_ACT_NUM` + `G6_COMMENT_SEQ_NBR` (int).
+  - Type: `G6_COM_TYP` (varchar 30, not null).
+  - Text: `G6_COMMENT` (varchar(max), so no 4,000-character limit).
+  - Also: `REC_DATE`, `REC_FUL_NAM`, `REC_STATUS`.
+  - The sequence number allows **several comments per inspection**. This is
+    the likely source for "show every result comment", in sequence order.
+- **`dbo.BACTIVITY_COMMENT`**
+  - Key: record key + `COMMENT_TYPE` (varchar 30) + `G6_ACT_NUM`.
+  - Text: `TEXT` (varchar 4000), `CLOBTEXT` (varchar(max)), `SYNOPSIS`
+    (varchar 250).
+  - Also: `REC_DATE`, `REC_STATUS`.
+  - No sequence column, so probably one comment per type per inspection.
+    Likely what `V_INSPECTION.COMMENTS_RESULT` (varchar 4000) reads; long text
+    would then be in `CLOBTEXT`.
+
+Round 3c counts will show:
+- the comment type names in each table;
+- how often an inspection has more than one result comment;
+- whether text exceeds 4,000 characters;
+- which table holds the example permit's 10 result comments.
+
 ### Round 2 (requested)
 
 1. The columns of `BACTIVITY_COMMENT`, `G6COMMNT` and `V_INSPECTION`.
