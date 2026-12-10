@@ -196,6 +196,8 @@ A new "Inspections" section in Full details, after Reviews:
    failed inspections stay.
 3. **Include the inspection type column.**
 4. **Show every result comment on an inspection, not just the latest.**
+   Answered by round 3c: Madison keeps exactly one result comment per
+   inspection, so the section shows it in full.
    `V_INSPECTION.COMMENTS_RESULT` holds one value per inspection, so round 3
    must check where several comments live (`BACTIVITY_COMMENT` /
    `G6COMMNT`) and how often an inspection has more than one.
@@ -379,6 +381,64 @@ Round 3c counts will show:
 - how often an inspection has more than one result comment;
 - whether text exceeds 4,000 characters;
 - which table holds the example permit's 10 result comments.
+
+### Round 3c (2026-12-10): comment counts on ERDBPROD
+
+Resulted Building and Zoning inspections over the last 365 days:
+
+- **`G6COMMNT`: no rows at all.** Madison does not use it for these
+  inspections.
+- **`BACTIVITY_COMMENT`:**
+  - "Inspection Result Comment": 38,363 comments on 38,363 inspections.
+  - "Inspection Request Comment": 38,363 on 38,363. This is the scheduling
+    note, which is not requested.
+  - The key (record, `COMMENT_TYPE`, `G6_ACT_NUM`) allows **one result
+    comment per inspection**, and the data has exactly one.
+  - "Show all result comments" therefore means showing that one comment, in
+    full.
+  - Longest result comment: 1,885 characters. `CLOBTEXT` holds the same text
+    (same maximum) on 37,912 rows, so read `TEXT` and fall back to `CLOBTEXT`.
+- **Example permit:** 11 result comments on 11 inspections, against 10
+  resulted inspections. One comment belongs to an inspection without a result,
+  which the list leaves out.
+- **Timing:** 0.1–0.4 s for the year-wide counts. A one-permit query is
+  instant.
+
+**Source choice: base tables, not `V_INSPECTION`.**
+- Use `G6ACTION` with `BACTIVITY_COMMENT`, the same route as every other live
+  query.
+- The view's internal joins are unknown, and its comment column is capped at
+  4,000 characters.
+- Inspector name comes from `GA_FNAME` / `GA_MNAME` / `GA_LNAME`.
+
+### Final draft query (replaces the V_INSPECTION draft above)
+
+```sql
+SELECT A.B1_ALT_ID AS RecordID, I.G6_ACT_NUM AS InspectionId,
+       I.G6_ACT_TYP AS InspectionType, I.G6_COMPL_DD AS InspectionDate,
+       LTRIM(RTRIM(ISNULL(I.GA_FNAME,'') + ' ' + ISNULL(I.GA_LNAME,''))) AS Inspector,
+       I.G6_STATUS AS Result, I.INSP_RESULT_TYPE AS ResultType,
+       COALESCE(NULLIF(rc.TEXT,''), rc.CLOBTEXT) AS ResultComment
+FROM dbo.B1PERMIT AS A
+JOIN dbo.G6ACTION AS I
+  ON I.SERV_PROV_CODE = A.SERV_PROV_CODE AND I.B1_PER_ID1 = A.B1_PER_ID1
+ AND I.B1_PER_ID2 = A.B1_PER_ID2 AND I.B1_PER_ID3 = A.B1_PER_ID3 AND I.REC_STATUS = 'A'
+LEFT JOIN dbo.BACTIVITY_COMMENT AS rc
+  ON rc.SERV_PROV_CODE = I.SERV_PROV_CODE AND rc.B1_PER_ID1 = I.B1_PER_ID1
+ AND rc.B1_PER_ID2 = I.B1_PER_ID2 AND rc.B1_PER_ID3 = I.B1_PER_ID3
+ AND rc.G6_ACT_NUM = I.G6_ACT_NUM AND rc.COMMENT_TYPE = 'Inspection Result Comment'
+ AND ISNULL(rc.REC_STATUS,'A') = 'A'
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.B1_ALT_ID = ?        -- bound record number
+  AND ISNULL(I.INSP_RESULT_TYPE,'') <> ''                    -- resulted: passes and fails
+  AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'                -- maintainer decision 6
+ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC
+```
+
+- The `LEFT JOIN` cannot repeat an inspection, because the comment table's key
+  allows one row per type.
+- Still to check: whether `G6_COMPL_DD` matches the date Accela shows.
+  Every resulted row had a date in round 2b. Compare the example permit's
+  dates with Accela.
 
 ### Round 2 (requested)
 
