@@ -405,7 +405,7 @@ function workUntrackedIds(search){
 }
 
 function workChangesHtml(search){
-  var events = WORK.events
+  var events = workEventsForPerson()
     .filter(function(e){
       return !search || collapse(e.record + " " + e.text).indexOf(search) >= 0;
     })
@@ -416,7 +416,8 @@ function workChangesHtml(search){
     (WORK.person ? "<p>Observed differences in " + esc(WORK.person) + "\u2019s tasks" : "<p><strong>Choose your name above to track changes to your tasks.</strong> Observed differences") +
     " between successful server loads on this computer; not a workflow audit log. Initial loads, and choosing a name, establish a baseline. Downloaded files and failed requests do not update it. Most recent " +
     CONFIG.WORK.MAX_EVENTS +
-    ' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
+    (WORK.events.some(function(e){ return typeof e.person !== "string"; }) ? " changes across all names. Earlier unscoped history remains saved outside this person's list. " : " changes across all names. ") +
+    '</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
     events.slice(0, shown).map(workChangeHtml).join("") +
     (events.length > shown ? '<button type="button" data-work-act="more">Show more changes</button>' : "") +
     (!events.length ? "<p>No observed changes yet.</p>" : "")
@@ -562,7 +563,7 @@ function drillWorkCount(btn){
 }
 
 function acknowledgeWorkChange(id){
-  WORK.events.forEach(function(e){
+  workEventsForPerson().forEach(function(e){
     if (e.id === id) e.seen = true;
   });
   workPersist();
@@ -590,7 +591,7 @@ var WORK_ACTIONS = {
   },
   "clear-personal": clearWorkPersonal,
   "ack-all": function(){
-    WORK.events.forEach(function(e){
+    workEventsForPerson().forEach(function(e){
       e.seen = true;
     });
     workPersist();

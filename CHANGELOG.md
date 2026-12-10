@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.31
+
+- Held refreshes keep the displayed snapshot's timestamps and provenance until the replacement rows are painted. A completed source no longer labels old visible rows as newly loaded while another source is pending.
+- Personal change entries, unread counts and acknowledgments follow the selected person. New entries record their owner and use distinct IDs across people; earlier unscoped history and acknowledgments remain stored and are not attributed to a guessed person.
+- Restoring observation history preserves the timestamp used to order same-load person changes. Personal notes and follow-ups are unchanged.
+
 ## 6.30
 
 Code audit: dead code removed and repeated code shared. Nothing staff see changes, every query the city runs is byte-for-byte the same text, and the rendered list is identical (golden tests unchanged).

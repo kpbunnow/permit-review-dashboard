@@ -2,6 +2,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {load} = require('./harness');
+test('personal changes never relabel another person or legacy events as the chosen person',()=>{
+ const d=load(),at=new Date().toISOString();
+ d.WORK.events=[{id:'a',person:'Example Alice',record:'TEST-A',text:'Alice change',at},
+  {id:'b',person:'Example Bob',record:'TEST-B',text:'Bob change',at},
+  {id:'legacy',record:'TEST-OLD',text:'Legacy change',at,seen:true}];
+ d.WORK.person='Example Alice';let html=d.workChangesHtml('');
+ assert.match(html,/Alice change/);assert.doesNotMatch(html,/Bob change|Legacy change/);
+ d.WORK.person='Example Bob';html=d.workChangesHtml('');
+ assert.match(html,/Bob change/);assert.doesNotMatch(html,/Alice change|Legacy change/);
+ d.WORK.person='';assert.doesNotMatch(d.workChangesHtml(''),/Alice change|Bob change|Legacy change/);
+ assert.equal(d.WORK.events.length,3);assert.equal(d.WORK.events[2].seen,true);
+});
 function task(extra={}) {return {track:'plan',id:'plan',label:'Building',rev:'Alex',cat:'Needs Review',sub:'Under Review',days:2,...extra};}
 test('work tracking dates reject invalid calendar days',()=>{const d=load();assert.equal(d.workDate('2026-02-30'),'');assert.equal(d.workDate('2026-12-02'),'2026-12-02');assert.equal(d.workDate('<svg>'),'');});
 test('changes establish a baseline, preserve removals as unknown, and detect assignment/status changes',()=>{

@@ -950,7 +950,8 @@ async function scenario(name, run) {
       await p.locator('[data-work-ack]').click();assert.match(await p.locator('#workBody').innerText(),/Acknowledged/);
       // Choosing a name starts a quiet baseline: Sam now holds the task.
       await p.locator('#workPerson').selectOption({label:'Sam Planner'});
-      stage=3;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#workBody .work-record').count(),1);
+      // Alex's acknowledged event stays stored, outside Sam's personal list.
+      stage=3;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#workBody .work-record').count(),0);
       stage=2;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#workBody').innerText(),/does not confirm completion/);
       await p.locator('[data-work-act=ack-all]').click();assert.equal(await p.locator('[data-work-ack]').count(),0);
@@ -1168,6 +1169,51 @@ async function scenario(name, run) {
       await p.waitForFunction(() => localStorage.getItem('permit-dash-health-open') === '1');
       await p.reload(); await count(p, 4);
       assert.equal(await p.locator('#dataHealthBox').evaluate(el => el.open), true);   // remembered
+    });
+
+    await scenario("personal change lists and acknowledgments stay with their selected person", async p=>{
+      await p.addInitScript(()=>{
+        const at=new Date().toISOString();
+        localStorage.setItem('permit-dash-work-v1',JSON.stringify({version:1,person:'Pat Reviewer',personal:{}}));
+        localStorage.setItem('permit-dash-history-v1',JSON.stringify({version:2,sources:{},events:[
+          {id:'pat',record:'TEST-2026-0002',text:'Synthetic Pat change',person:'Pat Reviewer',at},
+          {id:'sam',record:'TEST-2026-0003',text:'Synthetic Sam change',person:'Sam Checker',at},
+          {id:'legacy',record:'TEST-2026-0004',text:'Synthetic legacy change',at,seen:true}]}));
+      });
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#workCenterBtn').click();await p.locator('#workTabChanges').click();
+      assert.match(await p.locator('#workBody').innerText(),/Synthetic Pat change/);
+      assert.doesNotMatch(await p.locator('#workBody').innerText(),/Synthetic Sam change|Synthetic legacy change/);
+      const patCount=await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-history-v1')).events.filter(e=>e.person==='Pat Reviewer'&&!e.seen).length);
+      assert.equal(await p.locator('#workTabChanges').innerText(),'Changes ('+patCount+')');
+      await p.locator('#workPerson').selectOption('Sam Checker');
+      assert.match(await p.locator('#workBody').innerText(),/Synthetic Sam change/);
+      assert.doesNotMatch(await p.locator('#workBody').innerText(),/Synthetic Pat change/);
+      await p.locator('[data-work-act=ack-all]').click();
+      await p.waitForFunction(()=>{const h=JSON.parse(localStorage.getItem('permit-dash-history-v1'));return h.events.find(e=>e.id==='sam').seen;});
+      const events=await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-history-v1')).events);
+      assert.equal(!!events.find(e=>e.id==='pat').seen,false);assert.equal(events.find(e=>e.id==='legacy').seen,true);
+      await p.locator('#workPerson').selectOption('');
+      assert.doesNotMatch(await p.locator('#workBody').innerText(),/Synthetic Pat change|Synthetic Sam change/);
+      assert.match(await p.locator('#workTabChanges').innerText(),/\(0\)/);
+    });
+
+    await scenario("held Refresh keeps displayed data timestamps until that snapshot is painted", async p => {
+      const html=fs.readFileSync(path.join(root,'Permit_Review_Dashboard.html'),'utf8').replace(/\}\)\(\);\s*<\/script>/,
+        'window.__reviewRefresh={STATE:STATE,REPORT_SOURCES:REPORT_SOURCES};})();</script>');
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html}));
+      let hold=false,release;const gate=new Promise(r=>{release=r;});
+      const old=new Date(Date.now()-60000).toISOString(),next=new Date(Date.now()-30000).toISOString();
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Fetched-At':hold?next:old},body:xml}));
+      await p.route('**/historic.xml',async r=>{if(hold)await gate;await r.fulfill({status:404});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      hold=true;await p.locator('#refreshBtn').click();
+      await p.waitForFunction(stamp=>{const p=window.__reviewRefresh.REPORT_SOURCES.main;return !p.loading&&p.at.toISOString()===stamp;},next);
+      assert.equal(await p.evaluate(()=>window.__reviewRefresh.STATE.reports.main.at.toISOString()),old);
+      assert.equal(await p.evaluate(()=>window.__reviewRefresh.STATE.reports.main.loading),true);
+      release();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.evaluate(()=>window.__reviewRefresh.STATE.reports.main.at.toISOString()),next);
+      assert.equal(await p.evaluate(()=>window.__reviewRefresh.STATE.reports.main.loading),false);
     });
 
     await scenario("a Refresh keeps the list and says so until every report has answered (6.29)", async p => {

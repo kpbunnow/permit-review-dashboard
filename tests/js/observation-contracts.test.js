@@ -14,6 +14,13 @@ function setup(D, time = new Date(Date.now() - 5 * 60000)) {
   D.STATE.permits = [p]; D.STATE.reports = {main: {ok: true, source: 'server', at: time, schema: 1}, tasks: {ok: true, source: 'server', at: time, schema: 2}};
   return p;
 }
+test('restoring observation history retains its same-load observation ordering stamp',()=>{
+ const at=new Date().toISOString(),observed=new Date(Date.now()+1000).toISOString();
+ const values={'permit-dash-work-v1':JSON.stringify({version:1,personal:{}}),'permit-dash-history-v1':JSON.stringify({version:2,sources:{main:{at,observed,person:'Example Alice',items:{}}},events:[]})};
+ const d=domain(values);d.workLoad();assert.equal(d.WORK.sources.main.observed,observed);
+ const next={...d.WORK.sources.main,person:'Example Bob',observed:new Date(Date.now()+2000).toISOString()};
+ assert.equal(d.workMergeHistory({sources:{main:next}},{sources:d.WORK.sources}).sources.main.person,'Example Bob');
+});
 test('known observation upgrades preserve notes, first seen and acknowledgments without fake changes', async () => {
   const at = new Date(Date.now() - 5 * 60000).toISOString(), first = new Date(Date.now() - 86400000).toISOString();
   const values = {'permit-dash-work-v1': JSON.stringify({version: 1, personal: {'TEST-OBS': note('keep')}}),
