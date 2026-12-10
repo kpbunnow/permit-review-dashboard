@@ -2564,6 +2564,9 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
+         // 6.36 (staff request): Days is calendar days since the permit was
+         // issued, not business days; an issued permit is not waiting on staff.
+         calendarAge: true,
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -4228,7 +4231,8 @@ function reviewTasks(p, track){
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
-        days: taskAge(t.status, t.date || null, p.intake_date) };
+        days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
+          taskAge(t.status, t.date || null, p.intake_date) };
     }).filter(function(t){ return t !== null; });
   }
   var out = [];
@@ -5476,7 +5480,7 @@ var REPORT_SOURCES = {
     parse: parseIssuedXml, merge: mergeIssuedRows, matches: issuedRootMatches,
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits", complete: true,
-      schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"],
+      schema: 1, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 90 days", limit: 20000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those

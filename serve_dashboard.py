@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.35"
+VERSION = "6.36"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -418,7 +418,8 @@ DATABASE_VIEWS = {
                "acceptance": "S1 maintainer source acceptance recorded 2026-12-09 on 6.13; trial pending second account and DBA date confirmation",
                "required": ("RecordID", "IssuedDate", "RecordGroup", "RecordType"),
                "columns": ("Status", "StatusDate", "RecordSubType", "RecordCategory", "Address",
-                           "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3"),
+                           "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3",
+                           "AssignedStaff"),
                "grain": "one row per issued permit",
                "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 90 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits",
                "payload": ISSUED_PAYLOAD_BUDGET},
@@ -1543,6 +1544,8 @@ _DB_PROBE_LABELS = {
     "db_issuance_fees_new": "the issuance queue's fee status",
     "db_issuance_no_review": "the no-review permits at Permit Issuance",
     "db_issued_live": "live Accela data for the issued-permit summary",
+    "db_issued_assigned": "the issued permits' Assigned to Staff",
+    "db_issued_assigned_named": "the staff names for that Assigned to Staff",
     "db_issued_contacts_live": "live Accela data for the issued-permit contacts",
     "db_inspections_live": "live Accela data for inspections",
     "db_history_live": "live Accela data for the review history",
@@ -1562,7 +1565,8 @@ def _db_probe_failure(name, code):
     if code == "!404":
         if name in ("db_historic_live", "db_tasks_live", "db_issuance_live", "db_issuance_fees_new",
                     "db_issuance_no_review", "db_issued_live", "db_history_live", "db_site_plan_live",
-                    "db_issued_contacts_live", "db_inspections_live"):
+                    "db_issued_contacts_live", "db_inspections_live",
+                    "db_issued_assigned", "db_issued_assigned_named"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1600,6 +1604,8 @@ def _db_probe_success(name, value):
                "db_issuance_fees_new": "%d fee items marked NEW (assessed, not invoiced) on them",
                "db_issuance_no_review": "%d with no Plan/Zoning Review tasks or every reported review Not Required",
                "db_issued_live": "%d permits issued in the last 90 days and not closed",
+               "db_issued_assigned": "%d of them have an Assigned to Staff",
+               "db_issued_assigned_named": "%d of those find a name in the staff table",
                "db_issued_contacts_live": "%d professionals and contacts on them",
                "db_inspections_live": "%d completed inspections on them",
                "db_history_live": "%d review statuses in the last 180 days",

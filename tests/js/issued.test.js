@@ -180,3 +180,33 @@ test('6.33: Inspections is a Full details section of issued permits only, asked 
   assert.equal(D.scopedQuery('inspections', s.params(p)), 'record=BLD-2099-00101');
   assert.equal(D.scopedUrl('inspections', s.params(p)), '/db/inspections.xml?record=BLD-2099-00101');
 });
+
+test('6.36: the Assigned to Staff is the Staff name, through the shared name matching', () => {
+  const D = domain();
+  const row = (id, who) => '<Details RecordID="' + id + '" IssuedDate="2026-12-08T00:00:00" RecordGroup="Permitting" RecordType="Building" Status="Issued"' + (who ? ' AssignedStaff="' + who + '"' : '') + '/>';
+  const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
+    row('ISD-2099-0001', 'Robin Q Example') + row('ISD-2099-0002', 'Robin Example') + row('ISD-2099-0003', 'Robin Example') + row('ISD-2099-0004', '') +
+    '</Details_Collection></Issued></Report>';
+  const permits = new Map();
+  D.mergeIssuedRows(permits, D.parseIssuedXml(xml));
+  D.combineStaffNames(permits);
+  const staff = id => D.taskStaff(D.reviewTasks(permits.get(id), 'isd')[0]);
+  // One person, one spelling (the more frequent full spelling wins).
+  assert.equal(staff('ISD-2099-0001'), 'Robin Example');
+  assert.equal(staff('ISD-2099-0002'), 'Robin Example');
+  assert.equal(staff('ISD-2099-0004'), '');
+});
+
+test('6.36: Days on an issued permit is calendar days since it was issued', () => {
+  const D = domain();   // today: Wednesday 2026-12-09
+  const row = (id, date) => '<Details RecordID="' + id + '" IssuedDate="' + date + '" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>';
+  const xml = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' +
+    row('ISD-2099-0011', '2026-12-09T08:00:00') + row('ISD-2099-0012', '2026-12-05T08:00:00') + row('ISD-2099-0013', '2026-11-25T08:00:00') +
+    '</Details_Collection></Issued></Report>';
+  const permits = new Map();
+  D.mergeIssuedRows(permits, D.parseIssuedXml(xml));
+  const days = id => D.reviewTasks(permits.get(id), 'isd')[0].days;
+  assert.equal(days('ISD-2099-0011'), 0);
+  assert.equal(days('ISD-2099-0012'), 4);    // a Saturday: weekend days count
+  assert.equal(days('ISD-2099-0013'), 14);   // across Thanksgiving: holidays count
+});

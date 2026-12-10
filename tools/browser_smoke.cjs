@@ -362,7 +362,8 @@ async function scenario(name, run) {
       await p.locator('#metricsBtn').click();assert.match(await p.locator('#metricsPanel').innerText(),/Each record appears once/);
       assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/needs review|review done|holding these/i);assert.equal(history,0);
       await p.locator('#metricsBtn').click();await p.locator('.details-btn').click();
-      assert.match(await p.locator('#drawerBody').innerText(),/Not applicable/);await p.keyboard.press('Escape');
+      // 6.36: an issued permit's Full details leads with Inspections (no Reviews table).
+      assert.match(await p.locator('#drawerBody').innerText(),/Inspections/);assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/Not applicable/);await p.keyboard.press('Escape');
       await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(tasks,0);
     });
 
@@ -1924,6 +1925,40 @@ async function scenario(name, run) {
       await p.locator('.f-rev[value="Katherine Example"]').locator('..').click();
       const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids, ["TEST-2026-0002", "TEST-2026-0003"]);
+    });
+
+    await scenario("6.36: Issued permits show the Assigned to Staff, filter by it, and Full details leads with Inspections", async p => {
+      const day = new Date().toISOString().slice(0,10);
+      const ten = new Date(); ten.setDate(ten.getDate() - 10); const tenAgo = ten.toISOString().slice(0,10);
+      const row = (id, who) => '<Details RecordID="'+id+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"'+(who?' AssignedStaff="'+who+'"':'')+'/>';
+      const issued = '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        row('ISD-2026-0201','Robin Example')+row('ISD-2026-0202','Robin Q Example')+row('ISD-2026-0203','Casey Sample')+row('ISD-2026-0204','').replace(day, tenAgo)+'</Details_Collection></Issued></Report>';
+      const insp = '<Report xmlns="DashboardInspections" Name="DashboardInspections" DashboardSource="database" DashboardScope="record=ISD-2026-0201" DashboardSchema="1"><Inspections><Details_Collection>'+
+        '<Details RecordID="ISD-2026-0201" InspectionId="1" InspectionType="Example Final" InspectionDate="2026-12-01T00:00:00" Inspector="Robin Example" Result="Approved" ResultType="APPROVED"/></Details_Collection></Inspections></Report>';
+      const live = {'X-Dashboard-Freshness':'live'};
+      await p.route('**/db/issued.xml', r => r.fulfill({contentType:'application/xml', headers:live, body:issued}));
+      await p.route('**/db/inspections.xml*', r => r.fulfill({contentType:'application/xml', headers:{...live,'X-Dashboard-Schema':'1'}, body:insp}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 4);
+      // The Staff column names the assigned person, one spelling per person
+      // (a tie between spellings goes to the fuller one, as in 6.34).
+      for (const id of ['ISD-2026-0201', 'ISD-2026-0202'])
+        assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(), /Robin Q Example/);
+      // Days: calendar days since issued (weekends and holidays count).
+      assert.equal((await p.locator('.rec[data-record-id="ISD-2026-0204"] .age').innerText()).trim().split(/\s+/)[0], '10');
+      await openFilters(p);
+      const pills = await p.locator('.f-rev').evaluateAll(els => els.map(e => e.value));
+      assert.equal(pills.filter(v => /Robin/.test(v)).length, 1, pills.join('|'));
+      await p.locator('.f-rev[value="Robin Q Example"]').locator('..').click();
+      const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
+      assert.deepEqual(ids, ['ISD-2026-0201', 'ISD-2026-0202']);
+      // Full details: Inspections first (beside Contacts and email), Issued last; no Reviews or team block.
+      await p.locator('.rec[data-record-id="ISD-2026-0201"] .details-btn').click();
+      await p.waitForFunction(() => /Example Final/.test(document.getElementById('drawer').innerText));
+      const order = await p.locator('#drawer h3').allInnerTexts();
+      assert.deepEqual(order.slice(0, 3), ['Inspections', 'Contacts and email', 'Issued'], order.join('|'));
+      assert.doesNotMatch(await p.locator('#drawer').innerText(), /Next action and team|Reported team reviews|\nReviews\n/);
     });
 
     await scenario("filter bar: collapsed extras, removable chips, counts and resets", async p => {

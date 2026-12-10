@@ -100,6 +100,9 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
+         // 6.36 (staff request): Days is calendar days since the permit was
+         // issued, not business days; an issued permit is not waiting on staff.
+         calendarAge: true,
          ageDefault: { warn: null, alert: null } }
 };
 

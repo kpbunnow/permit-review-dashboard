@@ -1216,11 +1216,21 @@ SELECT A.B1_ALT_ID AS RecordID,
        A.B1_PER_SUB_TYPE AS RecordSubType, A.B1_PER_CATEGORY AS RecordCategory,
        ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
        CONVERT(varchar(30), A.BALANCE) AS Balance,
-       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
+       COALESCE(st.StaffName, NULLIF(LTRIM(RTRIM(A.B1_ASGN_STAFF)), '')) AS AssignedStaff
 FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
              A.B1_APPL_STATUS, A.B1_APPL_STATUS_DATE, A.B1_PER_GROUP, A.B1_PER_TYPE,
-             A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY, PD.BALANCE, iss.IssuedDate
+             A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY, PD.BALANCE, PD.B1_ASGN_STAFF, iss.IssuedDate
 /* ISSUED_CANDIDATES */) AS A
+OUTER APPLY (   -- 6.36: the record Assigned to Staff (a user id) as a name;
+                -- names only, never the staff table contact or login fields
+    SELECT TOP 1 NULLIF(LTRIM(RTRIM(ISNULL(S.GA_FNAME,'') + ' ' + ISNULL(S.GA_LNAME,''))), '') AS StaffName
+    FROM dbo.G3STAFFS AS S
+    WHERE S.SERV_PROV_CODE = A.SERV_PROV_CODE
+      AND (S.USER_NAME = A.B1_ASGN_STAFF OR S.GA_USER_ID = A.B1_ASGN_STAFF)
+    ORDER BY CASE WHEN S.USER_NAME = A.B1_ASGN_STAFF THEN 0 ELSE 1 END,
+             CASE WHEN ISNULL(S.REC_STATUS,'A') = 'A' THEN 0 ELSE 1 END
+) AS st
 LEFT JOIN dbo.BWORKDES AS BW
   ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
  AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
@@ -1407,6 +1417,14 @@ DB_PROBES = (
      remote_count(LAND_USE_LIVE_CANDIDATE_FROM_SQL)),
     ("db_issued_live",
      remote_count(ISSUED_CANDIDATE_FROM_SQL)),
+    # 6.36: how many of them have an Assigned to Staff, and how many of those
+    # find a name in G3STAFFS (counts only; the Staff column shows the user
+    # id when no name is found).
+    ("db_issued_assigned",
+     remote_count(ISSUED_CANDIDATE_FROM_SQL + " AND NULLIF(LTRIM(RTRIM(PD.B1_ASGN_STAFF)), '') IS NOT NULL")),
+    ("db_issued_assigned_named",
+     remote_count(ISSUED_CANDIDATE_FROM_SQL + " AND EXISTS (SELECT 1 FROM dbo.G3STAFFS AS S "
+     "WHERE S.SERV_PROV_CODE = A.SERV_PROV_CODE AND (S.USER_NAME = PD.B1_ASGN_STAFF OR S.GA_USER_ID = PD.B1_ASGN_STAFF))")),
     # 6.33: the contacts ISSUED_CONTACTS_SQL reads (licensed professionals and
     # record contacts on those permits), and the completed inspections on
     # them, so access to B3CONTRA, B3CONTACT and G6ACTION is checked.

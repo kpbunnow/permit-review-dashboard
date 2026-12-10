@@ -136,7 +136,8 @@
         "Balance",
         "AccelaID1",
         "AccelaID2",
-        "AccelaID3"
+        "AccelaID3",
+        "AssignedStaff"
       ],
       "deprecated": null,
       "freshness": "live",

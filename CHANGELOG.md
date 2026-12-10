@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.36
+
+Issued permits: the Staff column names the assigned person, and Full details leads with inspections (staff request).
+
+- **Staff on issued permits.** The Staff column was blank in Issued permits. It now shows the record's own "Assigned to Staff" from Accela (`BPERMIT_DETAIL.B1_ASGN_STAFF`, the person shown in Accela's record list, often the inspector), as a name from the staff table (`G3STAFFS`, first and last name only). When no name is found, the Accela user ID shows instead; nobody assigned shows a dash. The name goes through the 6.34 name matching, so the Staff filter and search find it like any other.
+- **Full details for an issued permit** now has Inspections at the top, beside Contacts and email, and the Issued facts at the bottom. The Reviews table and the "Next action and team" block (with its "Reported team reviews" table) are left out in this view; other views are unchanged.
+- **Days on an issued permit** is now calendar days since it was issued (weekends and holidays count), not business days. Today's permits show 0.
+- New `--diagnose --database` checks (counts only): `db_issued_assigned`, how many issued permits have an Assigned to Staff, and `db_issued_assigned_named`, how many of those find a name.
+
 ## 6.35
 
 **Accela links from the dashboard window open in your normal browser.** In the desktop app, clicking a permit number in Issued permits or Issuance opened a blank Accela page, while the same link pasted into everyday Edge opened the record. The dashboard window uses its own private browser profile, separate from the one where staff use Accela.
