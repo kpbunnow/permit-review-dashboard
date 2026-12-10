@@ -97,7 +97,6 @@
   }
   header h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; }
   header .meta { margin-top:4px; font-size:13px; color:rgba(255,255,255,.7); font-weight:400; }
-  header #versionMeta { margin-top:2px; font-size:12px; color:rgba(255,255,255,.55); }
   .hdr-row { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
   .hdr-actions { display:flex; flex-wrap:wrap; max-width:100%; align-items:center; gap:8px; flex-shrink:0; margin-top:2px; }
   .hdr-btn, .theme-toggle {
@@ -140,6 +139,12 @@
       font-size:13px; padding:6px 8px; line-height:1.2; }
   }
   .kv-dept { color:var(--muted); }
+  /* Display settings: density and theme in one small menu (6.21). */
+  .display-wrap { position:relative; }
+  .display-menu { position:absolute; right:0; top:calc(100% + 6px); z-index:60; display:flex; gap:8px; align-items:center;
+    padding:8px; border-radius:var(--radius-sm); background:#162340; border:1px solid rgba(255,255,255,.25);
+    box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  .display-menu.hidden { display:none; }
   /* Compact / Comfortable switch in the header. */
   .density {
     display:inline-flex; border:1px solid rgba(255,255,255,.25);
@@ -191,6 +196,7 @@
   .src-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px;
     font-size:12px; color:var(--muted); background:var(--panel); border:1px solid var(--line); }
   .src-badge.is-view { border-color:var(--accent); color:var(--ink); }
+  .src-badge.src-quiet { display:none; }
   .src-badge .src-name { font-weight:700; }
   .src-badge .src-ic { font-weight:700; }
   .src-badge.src-current .src-ic { color:var(--success); }
@@ -222,8 +228,8 @@
   .status-strip .src-badges { margin:0; }
   .status-strip .searchrow { margin:0 0 0 auto; }
   .status-strip .countbar { margin:0; }
-  .status-strip .health { margin:0; }
-  .status-strip .health[open] { flex-basis:100%; order:3; }
+  .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
+  #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
   .health { margin:0 0 10px; font-size:13px; color:var(--muted); }
   .health > summary { display:block; padding:4px 0; list-style:none; }
@@ -386,9 +392,11 @@
   }
   .seg-opt:last-child span { border-right:none; }
   .seg-opt span:hover { color:var(--ink); background:var(--accent-bg); }
-  .seg-opt input:checked + span {
+  .seg-opt input:checked + span, .seg-opt.is-current span {
     background:var(--accent); color:var(--on-accent);
   }
+  /* A queue view (queueOf) is chosen from its parent's Queue list. */
+  .seg-opt.seg-sub { display:none !important; }
   .seg-opt input:focus-visible + span {
     outline:3px solid var(--focus); outline-offset:-3px;
   }
@@ -676,11 +684,6 @@
   /* The review the selected view is about carries an accent edge. (The other
      department's review is in Full details.) */
   .track { border-left:3px solid var(--accent); }
-  .lead-tag {
-    display:inline-block; margin-left:6px; padding:0 7px; border-radius:100px;
-    font-size:.78em; font-weight:700; letter-spacing:.02em; vertical-align:1px;
-    background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent);
-  }
   .track:hover { border-color:var(--accent); }
 
   /* One quiet line per task (5.97): status pill, then person and
@@ -1100,7 +1103,6 @@
   .rd-table tbody th { font-weight:700; color:var(--ink); }
   .rd-table tr.rd-this > * { background:var(--accent-bg); }
   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
-  .rd-tag { font-size:11px; font-weight:700; color:var(--accent-text); white-space:nowrap; }
   .rd-cmt { white-space:pre-wrap; overflow-wrap:anywhere; min-width:18ch; max-width:60ch; }
   .rd-sub { display:block; margin-top:3px; font-size:12px; color:var(--muted); }
   .rd-table .rd-age { display:inline; cursor:default; font-weight:600; white-space:normal; background:none; border:0; padding:0; border-radius:0; box-shadow:none; height:auto; min-height:0; }
@@ -1241,15 +1243,10 @@
      must not replace their white ring with low-contrast light-theme indigo. */
   header :focus-visible { outline-color:#fff !important; }
 
-  .status-count-scope { margin:4px 0 6px; font-size:12px; color:var(--muted); }
-  .task-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-bottom:8px; font-size:var(--fs-meta); color:var(--muted); }
-  .tasks-toggle { font:inherit; font-weight:600; padding:4px 10px; min-height:32px; border:1px solid var(--line); border-radius:var(--radius-sm); color:var(--accent); background:var(--panel); cursor:pointer; }
   .task-folded { display:none !important; }
   .track.is-filter-match { border-color:var(--accent); background:var(--accent-bg); }
   .task-comments summary { color:var(--accent); font-size:var(--fs-meta); font-weight:600; }
-  @media (pointer:coarse), (max-width:640px) { .tasks-toggle { min-height:36px; } }
 
-  .land-task-hint { font-size:12px; color:var(--muted); margin:4px 0 8px; }
   .land-ready-count { margin-left:6px; font-size:12px; font-weight:700; background:var(--success-bg); color:var(--success); padding:2px 6px; border-radius:999px; }
   .section-opt > span { flex-wrap:wrap; }
   .land-ready-badge { display:inline-flex; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
@@ -1386,7 +1383,7 @@
   .rec .age { grid-area:1 / 9; justify-self:end; }
   .track.on-line .trk-h { grid-area:2 / 3; font-weight:500; color:var(--muted); font-size:.93em; }
   .track.on-line .trk-date, .track.on-line .trk-days { display:none; }
-  .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:3 / -1; margin:0; }
+  .track.on-line .trk-c, .track.on-line .task-comments { grid-column:3 / -1; margin:0; }
 
   /* Further tasks: a short line on the same columns. */
   .rec .track:not(.on-line) {
@@ -1462,7 +1459,7 @@
     .rec .rec-date { grid-area:3 / 5; }
     .rec .age { grid-area:3 / 6; }
     .track.on-line .trk-h { grid-area:4 / 1 / 5 / 4; }
-    .track.on-line .trk-c, .track.on-line .task-comments, .rec .task-summary { grid-column:1 / -1; }
+    .track.on-line .trk-c, .track.on-line .task-comments { grid-column:1 / -1; }
     .rec .track:not(.on-line) { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
     .rec .track:not(.on-line) .trk-c, .rec .track:not(.on-line) .task-comments { flex-basis:100%; }
     .rec .track:not(.on-line) .trk-days { margin-left:auto; }

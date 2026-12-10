@@ -296,12 +296,14 @@ function renderWorkHeader(groups){
     }).length;
   document.getElementById("workSummary").textContent = selected
     ? action + " actionable tasks across " + records + " records for " + selected
-    : "Choose your name for personal queues. Team workload and all reported work remain available.";
+    : "";
   renderWorkNavigation();
   document.getElementById("workStorage").textContent = workStorageMessage();
-  // Coverage is stated every time: a missing or stale report is not evidence
-  // that its work is finished.
-  document.getElementById("workFreshness").textContent =
+  // Coverage is stated when a report is missing or not current: that is not
+  // evidence that its work is finished. While every report is current the
+  // explanation is left out (6.21, staff request).
+  var incomplete = workCoverage().indexOf("incomplete") >= 0;
+  document.getElementById("workFreshness").textContent = !incomplete ? "" :
     Object.keys(REPORT_SOURCES)
       .map(function(id){
         return (

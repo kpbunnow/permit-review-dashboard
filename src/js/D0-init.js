@@ -20,11 +20,9 @@ function showServerVersion(){
     .then(function(resp){ return resp.ok ? resp.text() : ""; })
     .then(function(text){
       var v = cleanServerVersion(text);
-      var el = document.getElementById("versionMeta");
-      if (!v || !el) return;
-      el.textContent = "Server v" + v;
+      // Shown in Support details (moved from the header in 6.21).
+      if (!v) return;
       STATE.serverVersion = v;
-      el.classList.remove("hidden");
       updateSupportSummary();
     })
     .catch(function(){ /* informational only */ });
@@ -44,6 +42,7 @@ function startHeartbeat(){
 
 function init(){
   setupTheme();
+  setupDisplayMenu();
   setupDensity();
   showServerVersion();
   startHeartbeat();
@@ -115,7 +114,7 @@ function wireFilterControls(){
     });
   });
 
-  document.getElementById("queuePreset").addEventListener("change", apply);
+  document.getElementById("queuePreset").addEventListener("change", onQueueChange);
   document.getElementById("landTaskType").addEventListener("change", apply);
   document.getElementById("showLandReady").addEventListener("click", function(){
     removeFilter(null);
@@ -495,7 +494,13 @@ function healthNotes(counts, skipped){
   if (counts.suppressed) items.push(counts.suppressed + " zoning-type " + (counts.suppressed === 1 ? "permit" : "permits") + " with only an open Building Code review excluded from active views" + healthIdList(counts.suppressedIds));
   var excluded = counts.noStatus + counts.inactive + counts.suppressed;
   if (excluded) parts.push(excluded + " not shown in any view");
-  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items};
+  // Rows dropped for a missing permit number, and permits whose report row
+  // has no review status, may be work nobody sees: said on the main screen.
+  // The rest (unrecognized statuses are listed under Other; inactive and
+  // zoning-type exclusions are by design) stay in Support details.
+  var hidden = (skipped || 0) + counts.noStatus;
+  var warn = hidden ? "Some report rows could not be listed (" + hidden + "). See Data notes in Support details." : "";
+  return {summary: parts.length ? "Data notes: " + parts.join(" \u00b7 ") : "", items: items, warn: warn};
 }
 
 var HEALTH_OPEN_KEY = "permit-dash-health-open";
@@ -512,6 +517,9 @@ function updateDataHealth(data){
   var notes = healthNotes(healthCounts(permits), skipped);
   var box = document.getElementById("dataHealthBox");
   box.classList.toggle("hidden", !notes.items.length);
+  var warn = document.getElementById("dataWarn");
+  warn.textContent = notes.warn;
+  warn.classList.toggle("hidden", !notes.warn);
   document.getElementById("dataHealthSummary").textContent = notes.summary;
   var list = document.getElementById("dataHealth");
   list.textContent = "";

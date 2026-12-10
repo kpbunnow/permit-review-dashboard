@@ -30,7 +30,7 @@ test('the card line has no labels and no status date; the status is a pill', () 
   assert.doesNotMatch(row, /<b>(Assigned to|Status|Reviewer|Status date):<\/b>/);
   // 6.15: each task carries its date and days, drawn only on a further task's
   // short line (the task on the record's line uses the record's date column).
-  assert.match(plan, /<span class="trk-date">12\/03\/2026<\/span><span class="trk-days">3 days<\/span>/);
+  assert.match(plan, /<span class="trk-date">12\/03\/2026<\/span><span class="trk-days" title="3 business days">3<span class="visually-hidden"> business days<\/span><\/span>/);
   // Whose move it is sets the tone: the applicant's is amber.
   assert.match(trackHtml(row, 'zon'), /st-pill st-warn">Revisions Needed/);
 });
@@ -71,7 +71,7 @@ test('the Full details window lists every review in one table, this view first a
   assert.match(html, /<th scope="col">Age<\/th>/);
   const zon = html.indexOf('>Zoning Review'), plan = html.indexOf('>Building Code Review');
   assert.ok(zon > 0 && plan > zon, 'the selected view’s review comes first');
-  assert.match(html, /<tr class="rd-this" data-track="zon"><th scope="row">Zoning Review <span class="rd-tag">this view<\/span>/);
+  assert.match(html, /<tr class="rd-this" data-track="zon"><th scope="row">Zoning Review<span class="visually-hidden"> \(this view\)<\/span>/);
   assert.doesNotMatch(html.slice(plan - 40, plan), /rd-this/);
   assert.match(html, /<td>12\/01\/2026<\/td>/);           // dates live here now
   assert.match(html, /Waiting on revised &lt;site&gt; plan\./);   // comments escaped, in full

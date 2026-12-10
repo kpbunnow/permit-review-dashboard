@@ -386,7 +386,8 @@ test("details window: every open review with its stage and owner; text escaped; 
   // The selected view's review comes first.
   assert.ok(html.indexOf("Zoning Review") < html.indexOf("Building Code Review"), "zoning first");
   assert.doesNotMatch(html, /Clock|Counts from/);           // the Clock line was removed at staff request
-  assert.match(html, /title="Limit for /);                    // the limit stays on the age badge's tooltip
+  // The age is a bare count (6.21); its words and the limit are the tooltip.
+  assert.match(html, /title="Overdue · \d+ business days\nLimit for [^"]*">\d+<span class="visually-hidden"> \(Overdue/);
   // Facts band, the reviews table (6.20) and the contacts column.
   assert.match(html, /class="dr-top"[\s\S]*class="rd-table"[\s\S]*class="dr-side"/);
   assert.match(html, /With the applicant/);
@@ -406,6 +407,11 @@ test("data notes: a short summary, with the permit numbers only in the full note
   assert.equal(n.items.length, 4);
   assert.match(n.items[1], /1 permit with an unrecognized status \(Other\) \(X-1\)/);
   assert.match(n.items[2], /2 inactive-only permits excluded from active views \(X-2, X-3\)/);
+
+  // 6.21: only rows that may be unseen work are said on the main screen.
+  assert.equal(none.warn, "");
+  assert.match(n.warn, /^Some report rows could not be listed \(1\)\. See Data notes in Support details\.$/);
+  assert.equal(D.healthNotes({ unknown: 3, unknownIds: [], noStatus: 0, noStatusIds: [], inactive: 4, inactiveIds: [], suppressed: 0, suppressedIds: [] }, 0).warn, "");
 });
 
 test("Land Use task and ready filters normalize without changing other views",()=>{
@@ -504,4 +510,21 @@ test("errorLocation names the error type and functions only (6.19)", () => {
   const firefox = new Error("x"); firefox.stack = "presentLoadedData@http://127.0.0.1:8765/:1:1\n@http://127.0.0.1:8765/:2:2";
   assert.equal(errorLocation(firefox), "Error in presentLoadedData");
   assert.equal(errorLocation({ name: "<b>", stack: "" }), "Error");
+});
+
+test("6.21: Issuance says Balance due; other tracks keep the reported status", () => {
+  assert.equal(D.taskStatusText("iss", "Ready", "Balance due"), "Balance due");
+  assert.equal(D.taskStatusText("iss", "Ready", "Ready to issue"), "Ready");
+  assert.equal(D.taskStatusText("iss", "Ready", "Needs verification"), "Ready");
+  assert.equal(D.taskStatusText("zon", "Approved", "Balance due"), "Approved");
+});
+
+test("6.21: a source chip is quiet only when current (or refreshing) and read live", () => {
+  const f = state => ({ state: state, error: state === "stale" || state === "unavailable" });
+  assert.equal(D.sourceIsQuiet(f("current"), { freshness: "live" }), true);
+  assert.equal(D.sourceIsQuiet(f("refreshing"), { freshness: "live" }), true);
+  assert.equal(D.sourceIsQuiet(f("idle"), null), true);
+  assert.equal(D.sourceIsQuiet(f("current"), { freshness: "unknown" }), false);   // copy or report fallback
+  assert.equal(D.sourceIsQuiet(f("current"), { freshness: "" }), false);
+  ["old", "file", "stale", "unavailable", "loading"].forEach(s => assert.equal(D.sourceIsQuiet(f(s), { freshness: "live" }), false, s));
 });

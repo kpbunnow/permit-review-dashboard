@@ -41,6 +41,19 @@ const tasksXml = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflow
   taskRow("TEST-2026-0002", 1, "Plan Review", "Pat Reviewer") + taskRow("TEST-2026-0003", 2, "Plan Review", "Sam Checker") +
   taskRow("TEST-2026-0004", 3, "Zoning Review", "Alex Zoner") + taskRow("ZON-TEST-0005", 4, "Zoning Review", "Sign Reviewer") +
   '</Details_Collection></Tasks></Report>';
+// Density and theme sit behind the Display settings button (6.21).
+const openDisplay = async p => {
+  if (await p.locator('#displayMenu').evaluate(e => e.classList.contains('hidden'))) await p.locator('#displayBtn').click();
+};
+// Load XML reports is in Support details (6.21).
+const openSupport = async p => {
+  if (!(await p.locator('#supportDetails').evaluate(e => e.open))) await p.locator('#supportDetails > summary').click();
+};
+// No-review issuance (6.21) has no tab: it is a Queue choice of Issuance.
+const openNoReview = async p => {
+  if (!(await p.locator('input[name=rt][value=issue]').isChecked())) await p.locator('input[name=rt][value=issue]').locator('..').click();
+  await p.locator('#queuePreset').selectOption('view:noreview');
+};
 // Reviewer and district pills live in the collapsible "Filters" area.
 const openFilters = async p => {
   if (await p.locator('#moreFilters').getAttribute('aria-expanded') !== 'true') await p.locator('#moreFilters').click();
@@ -102,7 +115,7 @@ async function scenario(name, run) {
       await p.route('**/landuse.xml',async r=>{hits.landuse++;await gate;await r.fulfill({contentType:'application/xml',body:landUseXml});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(hits.landuse,0);
-      await p.locator('#supportDetails summary').click();assert.match(await p.locator('#supportSummary').innerText(),/Site Plan: not loaded yet/i);
+      await p.locator('#supportDetails > summary').click();assert.match(await p.locator('#supportSummary').innerText(),/Site Plan: not loaded yet/i);
       // Switching back and forth while it loads shares the one request.
       await p.locator('input[name=section][value=lu]').locator('..').click();
       await p.locator('input[name=section][value=bcr]').locator('..').click();
@@ -117,7 +130,7 @@ async function scenario(name, run) {
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('<Report ', '<Report DashboardSource="database" ')}));
       await p.route('**/landuse.xml',async r=>{await gate; await r.fulfill({contentType:'application/xml',body:landUseXml.replace('<Report ', '<Report DashboardSource="database" ')});});
       await p.goto(origin); await count(p,4); await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('#supportDetails summary').click();
+      await p.locator('#supportDetails > summary').click();
       assert.match(await p.locator('#supportSummary').innerText(), /State: partial/);
       assert.match(await p.locator('#supportSummary').innerText(), /Source: database/);
       await p.locator('input[name=section][value=lu]').locator('..').click();
@@ -154,6 +167,9 @@ async function scenario(name, run) {
       assert.match(await text('ISS-2026-0001'),/Confirm in Accela before issuing/);
       assert.match(await text('ISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
       assert.match(await text('ISS-2026-0003'),/Balance due \$40\.00/);
+      // 6.21: held only by a balance, the status says so (not Accela's "Ready").
+      assert.equal(await p.locator('.rec[data-record-id="ISS-2026-0003"] .track.on-line .st-pill').innerText(),'Balance due');
+      assert.equal(await p.locator('.rec[data-record-id="ISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready');
       assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
       // These records do not occur in the main report: Full details must
       // still use their own issuance evidence, not its missing stage flag.
@@ -175,7 +191,7 @@ async function scenario(name, run) {
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
-      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,2);
+      await openNoReview(p);await count(p,2);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['NRI-2026-0001','NRI-2026-0002']);
       assert.match(await p.locator('.rec[data-record-id="NRI-2026-0001"]').innerText(),/Confirm in Accela before issuing/);
@@ -188,6 +204,16 @@ async function scenario(name, run) {
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('input[name=rt][value=noreview]').isChecked(),true);
       await count(p,1);
+      // 6.21: no tab of its own; Issuance's tab shows selected and the Queue
+      // names it. Choosing another queue returns to Issuance.
+      assert.equal(await p.locator('input[name=rt][value=noreview]').locator('..').isVisible(),false);
+      assert.match(await p.locator('input[name=rt][value=issue]').locator('..').getAttribute('class'),/is-current/);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'view:noreview');
+      await p.locator('#queuePreset').selectOption('all');
+      assert.equal(await p.locator('input[name=rt][value=issue]').isChecked(),true);
+      assert.equal(await p.locator('#queuePreset option[value="view:noreview"]').evaluate(o=>o.hidden),false);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      assert.equal(await p.locator('#queuePreset option[value="view:noreview"]').evaluate(o=>o.hidden),true);
     });
 
     await scenario("Issued permits (S1 trial): lists issued permits as records, cards by recency, Full details, saved view reopens", async p=>{
@@ -252,7 +278,7 @@ async function scenario(name, run) {
         return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':schema,'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+rows+'</Details_Collection></Report>'});
       });
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,3);
+      await openNoReview(p);await count(p,3);
       const none=p.locator('.rec[data-record-id="NRI-NONE"]');await none.locator('.details-btn').click();
       assert.match(await p.locator('#drawerBody').innerText(),/No Plan Review or Zoning Review tasks are reported/);
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/);await p.keyboard.press('Escape');
@@ -277,7 +303,7 @@ async function scenario(name, run) {
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
       assert.deepEqual(await p.locator('.rec:not(.hidden)').evaluateAll(es=>es.map(e=>e.getAttribute('data-record-id')).sort()),['BLD-2099-00100','ZON-2099-00101']);
-      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,1);
+      await openNoReview(p);await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLD-2099-00100');
     });
 
@@ -286,7 +312,7 @@ async function scenario(name, run) {
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic unavailable'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=noreview]').locator('..').click();await count(p,1);
+      await openNoReview(p);await count(p,1);
       const rec=p.locator('.rec[data-record-id="'+id+'"]');
       await (await openDetails(rec)).click();
       assert.match(await p.locator('#drawer [data-section=noreview]').innerText(),/Current live issuance query/);
@@ -743,15 +769,15 @@ async function scenario(name, run) {
       assert.match(await p.locator('#drawer').innerText(),/Not reported\s*\(last action by Pat Reviewer\)/);
     });
 
-    await scenario("late supplemental data preserves task disclosures, contact choices and keyboard focus",async p=>{
+    await scenario("late supplemental data preserves open comments, contact choices and keyboard focus",async p=>{
       let release;const gate=new Promise(resolve=>{release=resolve;});
       await p.route('**/historic.xml',async r=>{await gate;await r.fulfill({body:historicXml,contentType:'application/xml'});});
       await p.route('**/landuse.xml',r=>r.fulfill({body:landUseXml.replace('Det_Comments=""','Det_Comments="'+('Synthetic long comment. '.repeat(15))+'"'),contentType:'application/xml'}));
       await p.goto(origin);await count(p,4);await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
-      const row=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');await row.locator('.tasks-toggle').click();await row.locator('.task-comments summary').click();
+      const row=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');const comments=row.locator('.track:visible .task-comments').first();await comments.locator('summary').click();
       await row.locator('.cbtn').click();await row.locator('.tmpl-toggle').click();await row.locator('.pick').first().check();const email=await row.locator('.pick').first().getAttribute('data-email');
       const template=await row.locator('input[type=radio]:checked').inputValue();release();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.equal(await row.locator('.tasks-toggle').getAttribute('aria-expanded'),'true');assert.equal(await row.locator('.task-comments').evaluate(el=>el.open),true);
+      assert.equal(await comments.evaluate(el=>el.open),true);
       assert.equal(await row.locator('.cpanel').isVisible(),true);assert.equal(await row.locator('.tmpl-body').evaluate(el=>el.classList.contains('open')),true);
       assert.equal(await row.locator('input[type=radio]:checked').inputValue(),template);assert.equal(await row.locator('.pick:checked').getAttribute('data-email'),email);
       assert.equal(await row.locator('.pick:checked').evaluate(el=>el===document.activeElement),true);
@@ -770,7 +796,7 @@ async function scenario(name, run) {
       await p.locator('#q').fill('');await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,1);
       assert.match(await p.locator('#genTimeMeta').innerText(),/1 record/);assert.doesNotMatch(await p.locator('#landTaskType').innerText(),/Closed Type/);
       await p.locator('#metricsBtn').click();assert.doesNotMatch(await p.locator('#metricsPanel').innerText(),/Closed Planner/);
-      await p.locator('#manualLoadBtn').click();assert.match(await p.locator('#openLandUseReportLink').getAttribute('href'),/Land/);
+      await openSupport(p);await p.locator('#manualLoadBtn').click();assert.match(await p.locator('#openLandUseReportLink').getAttribute('href'),/Land/);
     });
 
     await scenario("large reports keep late search matches, old Land Use readiness and full print content",async p=>{
@@ -819,7 +845,7 @@ async function scenario(name, run) {
         });
         assert.equal(layout.overflow,false);assert.ok(Math.abs(layout.left-layout.listLeft)<2);assert.ok(Math.abs(layout.filterLeft-layout.listLeft)<2);
         assert.ok(layout.listWidth<=1681);assert.ok(layout.font>=15);assert.ok(layout.firstBottom<height,'a full record remains visible at '+width);
-        await p.locator('input[name=density][value=compact]').locator('..').click();
+        await openDisplay(p);await p.locator('input[name=density][value=compact]').locator('..').click();
         assert.equal(await p.locator('html').getAttribute('data-density'),'compact');
         await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
         const drawer=await p.locator('#drawer').evaluate(el=>({r:el.getBoundingClientRect().right,b:el.getBoundingClientRect().bottom,w:el.getBoundingClientRect().width,overflow:el.scrollWidth>el.clientWidth}));
@@ -829,7 +855,7 @@ async function scenario(name, run) {
         await p.locator('#workTabTeam').click();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         await p.locator('input[name=section][value=lu]').locator('..').click();
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-        await p.locator('input[name=density][value=comfortable]').locator('..').click();
+        await openDisplay(p);await p.locator('input[name=density][value=comfortable]').locator('..').click();
         await p.locator('#workCenterBtn').click();
         await p.waitForFunction(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).open===false);
       }
@@ -1118,8 +1144,13 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 0);
     });
 
-    await scenario("data notes start as one summary line, open on request, and stay as left", async p => {
+    await scenario("data notes live in Support details, one summary line, open on request, and stay as left", async p => {
       await p.goto(origin); await count(p, 4);
+      // 6.21: a skipped row may be unseen work, so a short warning stays on
+      // screen; the notes themselves are in Support details.
+      assert.match(await p.locator('#dataWarn').innerText(), /^Some report rows could not be listed \(1\)/);
+      assert.equal(await p.locator('#dataHealthBox').isVisible(), false);
+      await openSupport(p);
       const box = p.locator('#dataHealthBox');
       assert.equal(await box.evaluate(el => el.open), false);
       assert.match(await p.locator('#dataHealthSummary').innerText(), /^Data notes: 1 row skipped/);
@@ -1184,7 +1215,7 @@ async function scenario(name, run) {
       assert.equal(await p.locator('#drawerBody .drawer-btn').count(), 0);  // and no second button
       assert.match(await p.locator('#drawerTitle').innerText(), new RegExp(id));
       const heads = await p.locator('#drawerBody .rd-table tbody th').allInnerTexts();
-      assert.match(heads[0], /^Building Code Review\s*this view$/);
+      assert.match(heads[0], /^Building Code Review\s*\(this view\)$/);
       assert.ok(heads.some(h => /^Zoning Review$/.test(h)), heads.join('|'));
       assert.equal(await p.locator('#drawerBody .rd-table thead th').allInnerTexts().then(h => h.join('|')),
         'Review|Status|Assigned to|Department|Status date|Age|Latest comment');
@@ -1197,7 +1228,7 @@ async function scenario(name, run) {
       const zrec = p.locator('#list .rec[data-record-id="' + id + '"]');
       if (await zrec.isVisible()) {
         await zrec.locator('.details-btn').click();
-        assert.match((await p.locator('#drawerBody .rd-table tbody th').allInnerTexts())[0], /^Zoning Review\s*this view$/);
+        assert.match((await p.locator('#drawerBody .rd-table tbody th').allInnerTexts())[0], /^Zoning Review\s*\(this view\)$/);
         await p.keyboard.press('Escape');
       }
     });
@@ -1257,7 +1288,7 @@ async function scenario(name, run) {
 
     await scenario("recovery dialog traps focus and support details omit report data", async p => {
       await p.goto(origin); await count(p, 4);
-      await p.locator('#supportDetails summary').click();
+      await p.locator('#supportDetails > summary').click();
       const support = await p.locator('#supportSummary').innerText();
       assert.match(support, /Report rows: 7/);
       assert.doesNotMatch(support, /TEST-|Example|Pat Reviewer|example\.com|\.xml|http:/);
@@ -1414,16 +1445,14 @@ async function scenario(name, run) {
       // Two tasks: Landmark Review and Local Historic Review, told apart by label.
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 8);
       const rec8 = p.locator('.rec', { hasText: 'BLDRPR-2026-90008' });
-      await rec8.locator(".tasks-toggle").click();
-      const labels8 = (await rec8.locator('.track.t-hist:not(.hidden) .trk-h').allInnerTexts())
-        .map(t => t.replace(/\s*Most urgent$/, ""));
-      assert.deepEqual(labels8, ["Landmark Review", "Local Historic Review"]);      // both have data: both show
-      // With two open tasks, the one that decides status, age and queue is marked
-      // (Local Historic: Revisions Needed outranks Landmark's Approved).
-      assert.equal(await rec8.locator('.track.is-lead .lead-tag').count(), 1);
+      // Both tasks are on the record; the row shows the one that decides
+      // status, age and queue (Local Historic: Revisions Needed outranks
+      // Landmark's Approved). 6.21: no "Most urgent" tag or "Show all";
+      // Full details lists both.
+      assert.deepEqual((await rec8.locator('.track.t-hist').evaluateAll(es => es.map(e => e.getAttribute('data-label')))).sort(), ["Landmark Review", "Local Historic Review"]);
+      assert.deepEqual(await rec8.locator('.track.t-hist:visible .trk-h').allInnerTexts(), ["Local Historic Review"]);
       assert.equal(await rec8.locator('.track.t-hist-hld.is-lead').count(), 1);
-      // A permit with one task has no tag.
-      assert.equal(await p.locator('.rec', { hasText: 'BLDRPR-2026-90007' }).locator('.lead-tag').count(), 0);
+      assert.equal(await rec8.locator('.lead-tag, .tasks-toggle, .task-summary').count(), 0);
       const rec7 = p.locator('.rec', { hasText: 'BLDRPR-2026-90007' });
       // 5.97: one task on the card, so no name (the view button says Historic); Full details names it.
       assert.equal(await rec7.locator('.track.t-hist:not(.hidden)').count(), 1);
@@ -1573,12 +1602,48 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
     });
 
+    await scenario("6.21 simpler screen: quiet source chips, display menu, no empty contact button", async p => {
+      const live = body => r => r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});
+      await p.route('**/ssrs.xml', live(xml)); await p.route('**/db/tasks.xml', live(tasksXml));
+      await p.goto(origin); await count(p, 4); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      // A live, current source has no chip on screen; its facts stay in the
+      // page (hidden) and in Support details.
+      assert.equal(await p.locator('.src-badge[data-report=main]').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=tasks]').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
+      // A source that failed (Historic is unavailable here) still shows.
+      assert.equal(await p.locator('.src-badge[data-report=historic]').isVisible(), true);
+      // An answer not read live (no freshness header) shows its chip.
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:xml}));
+      await p.locator('#refreshBtn').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('.src-badge[data-report=main]').isVisible(), true);
+      // Density and theme are behind one button; Escape closes and returns focus.
+      assert.equal(await p.locator('input[name=density][value=compact]').locator('..').isVisible(), false);
+      await p.locator('#displayBtn').click();
+      assert.equal(await p.locator('#displayBtn').getAttribute('aria-expanded'), 'true');
+      await p.locator('#themeToggle').click();
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#displayMenu').isVisible(), false);
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'displayBtn');
+      await p.locator('#displayBtn').click(); await p.locator('h1').click();
+      assert.equal(await p.locator('#displayMenu').isVisible(), false);           // a click elsewhere closes it
+      // Load XML reports and the server version live in Support details.
+      assert.equal(await p.locator('#manualLoadBtn').isVisible(), false);
+      await openSupport(p); assert.equal(await p.locator('#manualLoadBtn').isVisible(), true);
+      // A record without contacts has no Contact button; the columns stay aligned.
+      const none = p.locator('.rec[data-record-id="TEST-2026-0003"]');
+      assert.equal(await none.locator('.cbtn').count(), 0);
+      assert.equal(await none.locator('.cbubble-none').count(), 1);
+      // Explanations are for screen readers only.
+      assert.equal(await p.locator('#statusCountScope').evaluate(e => e.getBoundingClientRect().width <= 1), true);
+    });
+
     await scenario("rows: urgency in words, clock explained, density remembered", async p => {
       await p.goto(origin); await count(p, 4);
       // 6.15: the line shows the count only, coloured; the words are in the
-      // label read aloud and the hover text.
+      // label read aloud and the hover text; 6.21: a bare number, no "days".
       const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
-      assert.ok(chips.every(t => /^(\d+ days?|\u2014)$/.test(t)), chips.join("|"));
+      assert.ok(chips.every(t => /^(\d+|\u2014)$/.test(t)), chips.join("|"));
       const labels = await p.locator('.rec:not(.hidden) .age').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
       assert.ok(labels.some(t => /^Overdue \u00b7 \d+ business days/.test(t)), labels.join("|"));
       assert.ok(labels.some(t => /^No start date/.test(t)), labels.join("|"));      // TEST-2026-0004 has no date
@@ -1595,7 +1660,7 @@ async function scenario(name, run) {
       // the description after the address; with the staff, buttons, status,
       // date and days on that same line where the list is wide enough (6.15).
       await p.setViewportSize({width:1600,height:900});
-      const lineY = await p.locator('.rec:not(.hidden)').first().evaluate(r => ['.pid','.addr','.rec-desc','.cbtn','.details-btn','.age']
+      const lineY = await p.locator('.rec:not(.hidden)', { has: p.locator('.cbtn') }).first().evaluate(r => ['.pid','.addr','.rec-desc','.cbtn','.details-btn','.age']
         .map(s => { const b = r.querySelector(s).getBoundingClientRect(); return Math.round(b.top + b.height / 2); }));
       assert.ok(Math.max(...lineY) - Math.min(...lineY) <= 6, "one line: " + lineY.join(","));
       const top = await p.locator('.rec:not(.hidden)').first().locator('.pid').boundingBox();
@@ -1606,7 +1671,7 @@ async function scenario(name, run) {
       // Density: Comfortable by default; Compact makes rows shorter and is remembered.
       assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
       const tall = (await p.locator('.rec:not(.hidden)').first().boundingBox()).height;
-      await p.locator('input[name=density][value=compact]').locator('..').click();
+      await openDisplay(p);await p.locator('input[name=density][value=compact]').locator('..').click();
       assert.equal(await p.locator('html').getAttribute('data-density'), "compact");
       const short = (await p.locator('.rec:not(.hidden)').first().boundingBox()).height;
       assert.ok(short < tall - 10, "compact " + short + " vs comfortable " + tall);
@@ -1730,7 +1795,8 @@ async function scenario(name, run) {
       let held, ready; const waiting = new Promise(resolve => { ready = resolve; });
       await p.route('**/historic.xml', r => { held = r; ready(); });
       await p.goto(origin); await waiting; await count(p, 4);
-      const rec = p.locator('.rec:not(.hidden)').first();
+      // A record with contacts (6.21: none, no Contact button).
+      const rec = p.locator('.rec:not(.hidden)', { has: p.locator('.cbtn') }).first();
       await rec.locator('.cbtn').click();
       const panel = await rec.locator('.cpanel').elementHandle();
       await held.fulfill({status:503,body:'synthetic outage'});
@@ -1995,17 +2061,19 @@ async function scenario(name, run) {
       assert.equal(await p.locator('.src-badge[data-report=landuse]').getAttribute('data-state'), 'current');
       // One row per record with each open task: who has it, its department, its status.
       const cu = p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
+      // 6.21: the row shows the main task only; all four stay in the row's
+      // model (search, filters) and Full details.
       assert.equal(await cu.locator('.track:visible').count(), 1);
-      await cu.locator('.tasks-toggle').click();
-      assert.equal(await cu.locator('.track:visible').count(), 4);
-      const cuText = await cu.innerText();
+      assert.equal(await cu.locator('.track').count(), 4);
+      assert.equal(await cu.locator('.tasks-toggle').count(), 0);
+      const cuText = await cu.textContent();
       assert.match(cuText, /101 EXAMPLE ST/);
       assert.match(cuText, /LM Agency Verification \u203a Fire Department/);
       // 6.15: the person's name only on the line; the department is in its hover text.
       assert.match(cuText, /Lee Planner/); assert.doesNotMatch(cuText, /Lee Planner \u00b7 Planning/);
       assert.match(await cu.locator('.track.on-line .trk-who').getAttribute('title'), /Lee Planner \(Planning\)/);
       assert.match(cuText, /Additional Info Required/);
-      assert.equal(await cu.locator('.lead-tag').count(), 1);
+      assert.equal(await cu.locator('.lead-tag').count(), 0);
       assert.equal(await cu.locator('.rec-date').innerText(), '11/04/2026');
       assert.equal(await cu.locator('.rec-date').getAttribute('title'), 'Since status 11/04/2026');
       assert.equal(await p.locator('.rec[data-record-id="LNDMAP-2026-90002"] .rec-date').getAttribute('title'), 'Since opened 11/16/2026');
@@ -2061,7 +2129,7 @@ async function scenario(name, run) {
       await count(p, 4);
       assert.equal(await p.locator('#reviewTypes').isVisible(), true);
       assert.equal(await p.locator('#reviewerList .revpill:not(.hidden)', {hasText: 'Lee Planner'}).count(), 0);
-      assert.match(await p.locator('#dataHealthSummary').innerText(), /1 row skipped/);
+      assert.match(await p.locator('#dataHealthSummary').textContent(), /1 row skipped/);
       assert.doesNotMatch(await p.locator('#genTimeMeta').innerText(), /records/);
     });
 
@@ -2158,21 +2226,19 @@ async function scenario(name, run) {
       assert.doesNotMatch(await p.locator('.rec:not(.hidden)').innerText(),/Earlier Reviewer/);
     });
 
-    await scenario("multi-task records disclose context, keep matching tasks visible and find long comments", async p => {
+    await scenario("multi-task records show the main task, keep matching tasks visible and find long comments", async p => {
       const comment='Review the access route and proposed site layout. '.repeat(5)+'Unique turnaround requirement.';
       await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml.replace('Show fire lane on site plan.',comment)}));
       await p.goto(origin);await count(p,4);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,4);
       const cu=p.locator('.rec[data-record-id="LNDUSE-2026-90001"]');
-      assert.match(await p.locator('#statusCountScope').innerText(),/record can appear in multiple statuses/);
+      assert.match(await p.locator('#statusCountScope').textContent(),/record can appear in multiple statuses/);
+      assert.equal(await p.locator('#statusCountScope').evaluate(e=>e.getBoundingClientRect().width<=1),true);   // 6.21: screen readers only
       assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(),/Has completed tasks/);
-      assert.match(await cu.locator('.task-summary').innerText(),/4 tasks · 3 open · 1 complete/);
+      // 6.21: one line (the main task), no task summary or disclosure.
       assert.equal(await cu.locator('.track:visible').count(),1);
-      await cu.locator('.tasks-toggle').focus();await p.keyboard.press('Enter');
-      assert.equal(await cu.locator('.track:visible').count(),4);
-      assert.equal(await cu.locator('.tasks-toggle').getAttribute('aria-expanded'),'true');
-      await p.keyboard.press('Enter');assert.equal(await cu.locator('.track:visible').count(),1);
+      assert.equal(await cu.locator('.task-summary, .tasks-toggle').count(),0);
       await p.locator('#queuePreset').selectOption('applicant');await count(p,1);
       assert.equal(await cu.locator('.track:visible').count(),1);
       assert.match(await cu.locator('.track:visible').innerText(),/Fire Department/);
@@ -2183,7 +2249,7 @@ async function scenario(name, run) {
       assert.ok(await cu.locator('.task-comments mark:visible').count()>0);
       await p.locator('#q').fill('');
       await p.waitForFunction(()=>!document.querySelector('.task-comments').open);
-      await cu.locator('.tasks-toggle').click();assert.equal(await cu.locator('.track:visible').count(),4);
+      assert.equal(await cu.locator('.track:visible').count(),1);
       assert.equal(await cu.locator('.track.is-filter-match:visible').count(),1);
       await (await openDetails(cu)).click();
       assert.equal(await p.locator('#drawer .rd-table tbody tr').count(),4);

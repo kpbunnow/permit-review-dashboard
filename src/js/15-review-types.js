@@ -81,6 +81,9 @@ var REVIEW_TRACKS = {
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
+         // 6.21 (staff request): a permit held only by a balance says
+         // "Balance due", not Accela's task status ("Ready" in yellow).
+         statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
   // permit, issued in the last 90 days and not closed. A record track (F6):
@@ -205,7 +208,10 @@ var REVIEW_TYPES = [
   // they also stay listed); only the record selector differs, so nothing in
   // loading, filters, counts or details branches on it (F6). Never rename
   // the id "noreview": saved filters store it.
+  // queueOf (6.21, staff request): no tab of its own; it is a choice in the
+  // Issuance tab's Queue list (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+    queueOf: "issue", queueLabel: "No review needed (trial)",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -319,10 +325,23 @@ function buildReviewTypeOptions(){
   var box = document.getElementById("reviewTypes");
   if (!box) return;
   box.innerHTML = REVIEW_TYPES.map(function(t, i){
-    return '<label class="seg-opt" data-section="' + esc(t.section || SECTIONS[0].id) + '">' +
+    // A queueOf view keeps its (never shown) radio, so reviewType() and
+    // saved filters work unchanged; it is chosen from the Queue list.
+    return '<label class="seg-opt' + (t.queueOf ? ' seg-sub' : '') + '" data-section="' + esc(t.section || SECTIONS[0].id) + '"' +
+      (t.queueOf ? ' data-queue-of="' + esc(t.queueOf) + '"' : '') + '>' +
       '<input type="radio" name="rt" value="' + esc(t.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
       '<span>' + esc(t.label) + '</span></label>';
   }).join("");
+  var queue = document.getElementById("queuePreset");
+  if (queue) REVIEW_TYPES.forEach(function(t){
+    if (!t.queueOf) return;
+    var opt = document.createElement("option");
+    opt.value = "view:" + t.id;
+    opt.textContent = t.queueLabel || t.label;
+    opt.setAttribute("data-queue-of", t.queueOf);
+    opt.hidden = true;
+    queue.appendChild(opt);
+  });
   var sw = document.getElementById("sectionSwitch");
   if (sw) sw.innerHTML = SECTIONS.map(function(s, i){
     return '<label class="section-opt">' +
@@ -337,10 +356,14 @@ function syncSectionUi(rt){
   var section = sectionOf(rt);
   var radio = document.querySelector('input[name=section][value="' + section + '"]');
   if (radio) radio.checked = true;
+  var parent = reviewTypeDef(rt).queueOf || "";
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
     label.classList.toggle("hidden", label.getAttribute("data-section") !== section);
+    var input = label.querySelector("input");
+    // A queue view's tab is its parent's: shown selected while it is open.
+    label.classList.toggle("is-current", !!parent && !!input && input.value === parent);
   });
   var wrap = document.getElementById("reviewTypes");
-  if (wrap && wrap.parentNode) wrap.parentNode.classList.toggle("hidden", viewsInSection(section).length < 2);
+  if (wrap && wrap.parentNode) wrap.parentNode.classList.toggle("hidden", viewsInSection(section).filter(function(t){ return !t.queueOf; }).length < 2);
   document.documentElement.setAttribute("data-section", section);
 }

@@ -106,7 +106,7 @@ function renderWorkNavigation(){
   document.getElementById("workDue").innerHTML =
     '<button type="button" data-work-bucket="due">' +
     due +
-    " personal follow-ups due through today</button> — includes tracked records outside loaded reports.";
+    " personal follow-ups due through today</button>";
   document
     .getElementById("workFreshness")
     .setAttribute("data-incomplete", String(workCoverage().indexOf("incomplete") >= 0));

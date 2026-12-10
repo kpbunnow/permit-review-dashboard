@@ -636,12 +636,25 @@ function viewSourceNotice(view, meta){
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
+// A source that needs no attention: not asked for yet, or current (or being
+// refreshed) and read live. Old, downloaded, failed, unavailable or loading
+// sources, and any answer not read live (the copy or report fallback), show.
+function sourceIsQuiet(f, meta){
+  if (f.state === "idle") return true;
+  return (f.state === "current" || f.state === "refreshing") && !f.error && !!meta && meta.freshness === "live";
+}
+
 function renderReportStatus(viewReport){
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
   var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){
     var f = reportFreshness(id, reports[id], now);
-    return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') + '" data-report="' + esc(id) +
+    // 6.21 (staff request): a chip shows only when its source needs
+    // attention; while everything is live and current, the header's
+    // "Loaded" time says it all. Quiet chips stay in the page (hidden) so
+    // Support details and tests read the same facts.
+    return '<span class="src-badge src-' + f.state + (id === viewReport ? ' is-view' : '') +
+      (sourceIsQuiet(f, reports[id]) ? ' src-quiet' : '') + '" data-report="' + esc(id) +
       '" data-state="' + f.state + '" title="' + esc(f.detail) + '" aria-label="' + esc(f.detail) + '">' +
       '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
       '<span class="src-name">' + esc(REPORT_SOURCES[id].label) + '</span> ' +

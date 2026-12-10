@@ -25,6 +25,24 @@ function setupTheme(){
   });
 }
 
+// Display settings (6.21): density and theme sit behind one header button.
+// Escape or a click elsewhere closes the menu; Escape returns focus to it.
+function setupDisplayMenu(){
+  var btn = document.getElementById("displayBtn"), menu = document.getElementById("displayMenu");
+  if (!btn || !menu) return;
+  function show(open){
+    menu.classList.toggle("hidden", !open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  btn.addEventListener("click", function(){ show(menu.classList.contains("hidden")); });
+  document.addEventListener("click", function(ev){
+    if (!menu.classList.contains("hidden") && !menu.contains(ev.target) && !btn.contains(ev.target)) show(false);
+  });
+  menu.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape") { ev.stopPropagation(); show(false); btn.focus(); }
+  });
+}
+
 // Display density: Compact shows more permits; Comfortable has larger text
 // and more room. CSS reads data-density on the root element. Saved in this
 // browser only; a stored value that is not one of the two is ignored.

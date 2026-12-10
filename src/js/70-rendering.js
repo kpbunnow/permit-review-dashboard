@@ -510,9 +510,6 @@ function renderOneRecord(p){
   var trackBlocks = renderReviewBlocks(p);
   var multiple = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).length > 1; });
   var longComments = Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).some(function(t){ return t.comments.length > 160; }); });
-  var taskListId = "tasks-" + encodeURIComponent(p.record_id);
-  var taskSummary = multiple ? '<div class="task-summary hidden"><span class="task-summary-text"></span>' +
-    '<button type="button" class="tasks-toggle" aria-expanded="false" aria-controls="' + esc(taskListId) + '">Show all tasks</button></div>' : "";
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
@@ -563,7 +560,10 @@ function renderOneRecord(p){
         '</div>' +
       '</div>' +
       '<div class="rec-body">' +
-        taskSummary + '<div class="tracks"' + (multiple ? ' id="' + esc(taskListId) + '"' : '') + '>' + trackBlocks + '</div>' +
+        // Only the view's main task shows (or, under a filter, the tasks
+        // it matched); every task is in Full details (6.21, staff request:
+        // the "N tasks" line and "Show all" button repeated that window).
+        '<div class="tracks">' + trackBlocks + '</div>' +
       '</div>' +
     '</div>'
   );
@@ -607,7 +607,7 @@ function trackOpenTag(p, b, def){
 // and age columns (updateHeaderDates).
 function trackRowHtml(b, def){
   var reviewer = clean(b.reviewer), revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
-  var stTxt = taskStatusText(b.track, b.status);
+  var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
   var lastAction = reviewer && b.reviewerLabel === "Last action by";
   var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
@@ -615,10 +615,7 @@ function trackRowHtml(b, def){
     (lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
   var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
-    (named ? '<span class="trk-h">' + esc(b.label) +
-      (b.lead ? ' <span class="lead-tag" title="This task decides the ' + (def.taskList ? 'record' : 'permit') +
-        '’s status, age and queue">Most urgent</span>' : '') +
-      '</span>' : '') +
+    (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
     '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + '</span>' +
     '<span class="trk-who" title="' + esc(whoTitle) + '">' +
       '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
@@ -627,13 +624,13 @@ function trackRowHtml(b, def){
       '</span>' +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
     (days !== null && !isNaN(days) ? '<span class="trk-days' +
-      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '">' + days + shortDayUnit(days) + '</span>' : '') +
+      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '" title="' + days + ageUnit(days) + '">' + days +
+      '<span class="visually-hidden">' + ageUnit(days) + '</span></span>' : '') +
   '</div>';
 }
 
-// "1 day" / "11 days": the row's day column is narrow, so the business-day
-// rule is said in its hover text, not in every count.
-function shortDayUnit(days){ return days === 1 ? " day" : " days"; }
+// Day counts are bare numbers under the Days heading (6.21, staff request);
+// the unit and business-day rule are in the hover text and read aloud.
 
 function trackNamesTasks(def, several){
   if (def.namesTasks === "several") return !!several;
