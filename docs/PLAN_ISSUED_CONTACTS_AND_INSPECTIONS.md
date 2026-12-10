@@ -187,6 +187,30 @@ A new "Inspections" section in Full details, after Reviews:
    say which inspection passed.
 4. **Several result comments on one inspection:** show the latest, or all?
 
+## Maintainer decisions (2026-12-10)
+
+1. **Inspections show in the Issued permits view only.** The Full details
+   section applies only to records on the issued track (`has_isd`).
+2. **Completed only.** Show inspections with a result; leave scheduled and
+   cancelled ones out. Round 2b turned this into the `RESULT_TYPE` rule, so
+   failed inspections stay.
+3. **Include the inspection type column.**
+4. **Show every result comment on an inspection, not just the latest.**
+   `V_INSPECTION.COMMENTS_RESULT` holds one value per inspection, so round 3
+   must check where several comments live (`BACTIVITY_COMMENT` /
+   `G6COMMNT`) and how often an inspection has more than one.
+5. **Issued contacts: all contacts on the permit.** That means every licensed
+   professional (`B3CONTRA`, primary first), every active record contact
+   (`B3CONTACT`, by type), and the application contact (`BCHCKBOX`). A permit
+   can hold several, so they cannot be columns on the one-row-per-permit list
+   without repeating permits. Proposed shape: a companion list source
+   (`issued_contacts`), one row per contact, using the same candidate scope as
+   `ISSUED_SQL`. It loads with the Issued view and is merged through
+   `addContact` into `p.contacts` / `p.designers`, labelled by contact type.
+6. **Leave out inspections with the status "Rescheduled"**, with an explicit
+   `STATUS <> 'Rescheduled'` alongside the result rule. That status did not
+   appear in the last year's counts; round 3 checks all time.
+
 ## Discovery results
 
 ### Round 1 (2026-12-10, ERDBPROD, metadata only)
