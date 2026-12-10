@@ -137,8 +137,10 @@
     /* Two equal halves that wrap their words, never wider than the phone. */
     .section-switch { display:flex; width:100%; }
     .section-opt { flex:1 1 0; min-width:0; }
-    .section-opt span { width:100%; justify-content:center; text-align:center; white-space:normal;
-      font-size:13px; padding:6px 8px; line-height:1.2; }
+    /* Block, not flex: the warning sign then flows after the last word
+       instead of dropping onto a line of its own (6.31). */
+    .section-opt span { display:block; width:100%; box-sizing:border-box; text-align:center; white-space:normal;
+      font-size:13px; padding:9px 8px; line-height:1.2; }
   }
   .kv-dept { color:var(--muted); }
   /* Display settings: density and theme in one small menu (6.21). */
@@ -1089,6 +1091,8 @@
   .rd-table tbody th { font-weight:700; color:var(--ink); }
   .rd-table tr.rd-this > * { background:var(--accent-bg); }
   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
+  /* A status pill toned like the highlight would vanish into it (6.31). */
+  .rd-table tr.rd-this .st-pill.st-city { border-color:var(--accent); }
   .rd-cmt { white-space:pre-wrap; overflow-wrap:anywhere; min-width:18ch; max-width:60ch; }
   .rd-sub { display:block; margin-top:3px; font-size:12px; color:var(--muted); }
   .rd-table .rd-age { display:inline; cursor:default; font-weight:600; white-space:normal; background:none; border:0; padding:0; border-radius:0; box-shadow:none; height:auto; min-height:0; }
@@ -1326,8 +1330,10 @@
      request: laptops got the stacked layout). The address, staff and status
      columns grow back to their old widths when there is room, before the
      description takes the rest; every row resolves the same widths, so the
-     columns still line up. */
-  .list-wrap { --row-cols: 9.6em minmax(10.8em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
+     columns still line up. The record column holds a full 17-character
+     Accela number and its link mark (6.31: BLDRPR-2026-90008 ran into the
+     address at 9.6em); the address, which wraps, gave up the room. */
+  .list-wrap { --row-cols: 11.6em minmax(8.6em,13em) minmax(5.6em,1fr) minmax(8.2em,9.6em) 6.6em 5.8em minmax(11em,14.2em) 6em 2.6em; }
   .list-head, .rec {
     display:grid; grid-template-columns:var(--row-cols); column-gap:12px;
     font-size:var(--fs-row);
@@ -1352,7 +1358,10 @@
     color:var(--body); font-size:inherit; min-width:0;
   }
   .rec .rec-desc:empty { display:none; }
-  .rec-tags { display:flex; flex-wrap:wrap; gap:4px 6px; }
+  .rec-tags { display:flex; flex-wrap:wrap; gap:4px 6px; min-width:0; max-width:100%; }
+  /* A district name wider than a narrow description column is cut with an
+     ellipsis (its full name is the tooltip) instead of running into Staff. */
+  .rec-tags > .badge { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; box-sizing:border-box; }
   /* Hidden district tags leave no gap before the description. */
   .rec-tags:not(:has(> :not(.hist-grp))) { display:none; }
   #list[data-groups="1"] .rec-tags:has(> .hist-grp) { display:flex; }

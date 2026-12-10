@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.31
+
+Display and Metrics fixes found by reviewing every view at 1600 px, 1200 px and phone width, in light and dark.
+
+- **Full record numbers no longer run into the address.** A 17-character Accela number (`BLDRPR-2026-90008`) plus its Accela link mark is wider than the old 9.6em record column, so it overlapped the address on the one-line layout. The column now holds the full number; the address, which already wraps, gave up the room.
+- **District and landmark tags stay in their column.** On narrower windows a long district name ran over the Staff column in the Historic view. A tag now shortens with "…" and shows its full name on hover.
+- **Metrics lists unassigned work.** "Who is working on what" has an "Unassigned / not reported" row, after the named reviewers. Its numbers open the list of those permits like anyone else's.
+- **Clearer Metrics heading:** "Building review complete on 9 permits: what is still holding them" (was "…what is still holding these 9").
+- **Phone header:** the warning sign on the section button follows the last word instead of dropping onto a line of its own.
+- **Details window:** the status pill on the highlighted row is outlined so it does not vanish into the highlight.
+
 ## 6.30
 
 Code audit: dead code removed and repeated code shared. Nothing staff see changes, every query the city runs is byte-for-byte the same text, and the rendered list is identical (golden tests unchanged).

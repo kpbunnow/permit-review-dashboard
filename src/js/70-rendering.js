@@ -513,7 +513,7 @@ function renderOneRecord(p){
   // The district / landmark bubbles in the header. Shown only on a view with
   // groupFilter (CSS keys on #list[data-groups]).
   var groupBadges = f.histGroups.map(function(g){
-    return '<span class="badge hist-grp">' + esc(g) + '</span>';
+    return '<span class="badge hist-grp" title="' + esc(g) + '">' + esc(g) + '</span>';
   }).join("");
 
   var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";

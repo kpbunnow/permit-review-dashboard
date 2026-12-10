@@ -20,8 +20,8 @@ Historical accepted items remain under [Closed items](#closed-items-reference-on
 ## Highest priority: reusable SQL development and scalable access
 
 Preserve F1–F8 and Q1–Q6 as the long-term foundation. The immediate priority
-is **DEV1: finish preview validation in the working no-Git developer kit before staff
-packaging**; nothing else is waiting on development. DEV2 (safer SQL authoring
+was DEV1; the maintainer accepted its preview checks on 2026-12-10, so the
+staff package is released from that hold. DEV2 (safer SQL authoring
 and diagnostics) shipped in 6.28, PERF1 options A and E in 6.29 and a code
 audit in 6.30; PERF1 still needs a city timing of the narrowed Assignments query.
 The December 10 decision supersedes the earlier keep-all task requirement. New views reuse
@@ -98,7 +98,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 |---|---|---|---|---|
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
 | S2 | Site Plan Review read live (ERDBPROD) | **Accepted 2026-12-09 (v6.18)** | Live vs daily copy on the city PC: 479 = 479 rows, 0 column mismatches, 0 task-order changes; only spacing blanks, contact capitals and added contacts differ, all by design. Maintainer confirmed the view shows the information correctly. Falls back to the daily copy, then the report. [Evidence](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620) | — |
-| DEV1 | No-Git SQL development loop | **P0 / city run passed offline, prepare and live check (2026-12-09); preview view checks pending; software complete, only city-PC acceptance remains** | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
+| DEV1 | No-Git SQL development loop | **Accepted 2026-12-10** (offline, prepare and live check 2026-12-09; maintainer accepted the preview checks 2026-12-10) | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
 | PERF1 | Scalable Assignments and list rendering | **Decided 2026-12-10; 6.26 shipped the main change; A and E implemented in 6.29** | Maintainer removed the Other reviews view rather than keep the full 244,165-task list (62.7 MB, 78 s server). 6.26 reads only Plan, Zoning, Landmark and Local Historic Review tasks; synthetic first load at today's size 1.6 s (was 11.7 s). 6.29 implements A (one redraw per refresh, 20-second cap) and E (change tracking only for the person chosen in My work). C is satisfied by the narrower query. [Proposal and decision](PERF1_PROPOSAL.md) | City count and timing of the narrowed Assignments query and a 6.29 Refresh |
 | DEV2 | SQL authoring and actionable diagnostics | **Implemented in 6.28; first real failure on the city PC will confirm the error line** | Linked queries and probes are authored as plain SQL (`remote_batch`/`remote_count`, byte-identical output; hand-written remote blocks refused by a test); `sql_dev check` validates the full result SELECT against the view contract and unreplaced placeholders; a failed live run reports SQL error number, batch line and the `report_scripts.py` line, never the message. Parameterized linked scopes keep `?` markers and bind order. [Objectives](#dev2--sql-authoring-and-diagnostics) | DEV1; a SQL Server compiler in CI remains optional future work |
 | Q1 | Source/query contracts and registration | Implemented 6.00; reviewed/corrected 6.02–6.03 | Checked `SOURCE_CONTRACT`, registry and generated manifest; complete parameterized budgets enforced. Existing manifest/client checks pass. New sources add their own drift tests. [Criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Source author; evidence: `test_source_contracts.py`, `source-manifest.test.js` |
@@ -118,11 +118,9 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
-1. **Finish DEV1's preview checks on the latest main (6.30).** The offline,
-   prepare and live-check steps passed on 2026-12-09. Remaining: the full load
-   draws with no render error (6.19), the Issued view's saved startup, counts,
-   details and metrics (6.17), Full details opening the window (6.20), and the
-   6.21–6.29 screen/queue checks listed in [Next session](NEXT_SESSION.md).
+1. **Install the latest staff package.** DEV1 was accepted on 2026-12-10, so
+   the update package is no longer held; spot-check the latest changes listed
+   in [Next session](NEXT_SESSION.md) after installing.
 2. **Complete the remaining S1 trial gates.** Second-account access and DBA
    date confirmation when available. S2 is accepted.
 3. **Re-measure PERF1 on the city PC.** Count the narrowed Assignments rows
@@ -266,7 +264,7 @@ keep search/count/print semantics honest.
 
 | Owner | Input | Unblocks |
 |---|---|---|
-| Maintainer/staff | Remaining DEV1 preview and 6.27–6.29 screen checks; narrowed Assignments and Refresh timing/counts; S1 delta/second-account checks | Developer-loop acceptance, PERF1 close-out and S1 trial promotion; S2 is accepted |
+| Maintainer/staff | Post-install spot checks; narrowed Assignments and Refresh timing/counts; S1 delta/second-account checks | PERF1 close-out and S1 trial promotion; S2 is accepted |
 | DBA/source owner | Confirm chosen issued-task date; intended-role access; Assignments query plans/indexes | S1 remaining authority gate; PERF1; future datasets |
 | DBA/IT | Future trusted transport/least-privilege changes if scope changes | X1 revisit; current written risk acceptance stands |
 | Staff/DBA | SA17 and targeted SA09 for expanded no-review types | N1 promotion |

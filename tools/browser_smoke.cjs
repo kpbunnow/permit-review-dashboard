@@ -1185,6 +1185,21 @@ async function scenario(name, run) {
       assert.equal(await p.locator('#loadNotice').isHidden(), true);
       await count(p, 4);
     });
+    await scenario("full Accela numbers and district tags stay in their columns at 1200 px (6.31)", async p => {
+      await p.setViewportSize({width:1200, height:900});
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml', body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      await p.waitForFunction(() => document.querySelectorAll('.rec:not(.hidden) .hist-grp').length > 0);
+      const bad = await p.evaluate(() => Array.from(document.querySelectorAll('.rec:not(.hidden)')).flatMap(r => {
+        const pid = r.querySelector('.pid').getBoundingClientRect(), addr = r.querySelector('.addr').getBoundingClientRect();
+        const who = r.querySelector('.track.on-line .trk-who'), out = [];
+        if (pid.right > addr.left) out.push(r.querySelector('.pid').textContent + ' overlaps its address');
+        r.querySelectorAll('.hist-grp').forEach(t => { if (who && t.getBoundingClientRect().right > who.getBoundingClientRect().left + 1) out.push(t.textContent + ' runs into Staff'); });
+        return out;
+      }));
+      assert.deepEqual(bad, []);
+    });
     await scenario("render failure restores the previous successful view", async p => {
       let delay=false,release;const gate=new Promise(resolve=>{release=resolve;});
       for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml','db/issuance.xml','db/history.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
