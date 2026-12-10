@@ -1,9 +1,10 @@
 # Development roadmap
 
-Current runtime: **v6.26** (6.21–6.23 staff-chosen display changes, 6.22/6.24 full-size speed fixes, 6.25 phone labels in Full details, 6.26 Other reviews removed and Assignments limited to the four review tasks). City results from 2026-12-09 (DEV1 run, S2
+Current runtime: **v6.27** (6.21–6.25 staff-chosen display/performance changes, 6.26 Other reviews removed and Assignments limited to four review tasks; 6.27 queue-state and keyboard corrections). City results from 2026-12-09 (DEV1 run, S2
 acceptance, the full-load render failure fixed in 6.19) are in
-[RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620). Latest review covers PRs #130–#139 plus
-maintenance updates #66/#67: [findings and evidence](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md).
+[RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620). Latest review covers PRs #142–#152:
+[findings and evidence](CODE_REVIEW_2026-12-10_RECENT_PRS.md). The
+[earlier review](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md) covers #130–#141 and #66/#67.
 The [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md) records the maintainer's
 December 9 source acceptance on v6.13 and the explicit second-account/DBA limits.
 The [earlier workstation pass](ACCEPTANCE_V6_03_2026-12-08.md) and
@@ -19,9 +20,10 @@ Historical accepted items remain under [Closed items](#closed-items-reference-on
 ## Highest priority: reusable SQL development and scalable access
 
 Preserve F1–F8 and Q1–Q6 as the long-term foundation. The immediate priority
-is **DEV1: validate queries in an isolated no-Git developer kit before staff
-packaging**. The next engineering priority is **PERF1: make the approved full
-Assignments workload practical without losing records**. New views reuse
+is **DEV1: finish preview validation in the working no-Git developer kit before staff
+packaging**. Re-measure the approved narrowed Assignments scope under **PERF1**;
+the next independent engineering priority is **DEV2: safer SQL authoring and diagnostics**.
+The December 10 decision supersedes the earlier keep-all task requirement. New views reuse
 verified facts, shared contracts, selectors and details rather than another
 SSRS report or bespoke connection.
 
@@ -114,11 +116,11 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
-1. **Finish DEV1's preview checks on the latest main (6.26).** The offline,
+1. **Finish DEV1's preview checks on the latest main (6.27).** The offline,
    prepare and live-check steps passed on 2026-12-09. Remaining: the full load
    draws with no render error (6.19), the Issued view's saved startup, counts,
    details and metrics (6.17), Full details opening the window (6.20), and the
-   6.21–6.26 screen checks listed in [Next session](NEXT_SESSION.md).
+   6.21–6.27 screen/queue checks listed in [Next session](NEXT_SESSION.md).
 2. **Complete the remaining S1 trial gates.** Second-account access and DBA
    date confirmation when available. S2 is accepted.
 3. **Re-measure PERF1 on the city PC after 6.26.** Count the narrowed
@@ -128,6 +130,10 @@ software slice; real-source acceptance belongs to S1 or a later source item.
    safe generated remote wrappers and useful sanitized diagnostics. Inspection,
    inspection-history and expiration views remain separate future requests;
    do not add placeholder tabs or invent field meanings now.
+
+Use additional development capacity for the [compute work plan](DEVELOPMENT_COMPUTE_PLAN.md):
+repeatable synthetic scale/recovery checks, GUI compatibility and DEV2. Keep
+live database checks manual on the authorized city workstation.
 
 ## DEV1 — no-Git developer loop
 
@@ -148,36 +154,33 @@ view and CI validation. The staff runtime accepts no arbitrary query input.
 
 **Done when:** extraction/offline/failure/hash tests and CI pass, then the city
 PC demonstrates a small source change through prepare/check/feedback without
-staff installation. The software exists; city GitHub/SQL/preview acceptance is
-still pending and cannot be inferred from mocked tests.
+staff installation. Offline, GitHub preparation and live checks passed on
+December 9; the remaining preview checks are in NEXT_SESSION. Do not repeat
+those accepted steps as though access were unverified.
 
 ## PERF1 — scalable Assignments and lists
 
-**Decision (2026-12-10):** the maintainer removed the Other reviews view
-instead of keeping the whole active task list; 6.26 reads only the four
-review tasks the views show an assignee for. The objective below is kept as
-the record of what was weighed; the keep-all requirement no longer applies.
+**Objective:** keep the approved four-task assignment enrichment fast and
+correct. Other reviews and the all-active-task cleanup population were removed
+by the maintainer on December 10; do not recreate a second full source.
 
-**Objective:** make current staff work quick to inspect while retaining access
-to every approved active workflow, including older cleanup work.
+**Dependencies:** city counts and timings for 6.26 or later. The old
+244,165-task / 62.7 MB / 78-second result describes the removed scope. The
+[decision](PERF1_PROPOSAL.md#decision-december-10-2026) holds approved options
+A and E until re-measurement. No new Site Plan deadline or date cutoff.
 
-**Dependencies:** maintainer's explicit keep-all decision and measured
-244,135 rows / about 64 MB / 68 seconds; DBA plan, waits/index and intended-role
-checks. No new formal Site Plan deadlines or date limits.
+**Instructions:** retain every eligible Plan, Zoning, Landmark and Local
+Historic Review assignment, independent of age. Compare source and count probe,
+current owners and repeated instances; measure query/serialization, transfer,
+parse, render and refresh separately. Use the corrected scale driver: earlier
+refresh timings could include a five-second test timeout. Implement A (one
+redraw) or E (personal change tracking) only if city measurements justify them,
+each with coverage and a focused release. Avoid per-row queries, truncation or
+longer timeouts as substitutes for correct scope and efficient access.
 
-**Instructions:** measure SQL, XML serialization, transfer, browser parse,
-normalization and rendering separately. Design bounded current-assignment
-lookup for the selected records plus a lazy explicit full-workflow cleanup
-source. Use existing typed scopes/caches and stable keys; avoid per-row query
-calls. For large lists, stage rendering or page with honest loaded/full counts,
-search scope, print coverage and refresh behavior. Keep the full population
-available; no age filter, dropped records or increased timeout as a substitute
-for this work. Validate source/probe parity and same-task staff filtering.
-
-**Done when:** representative city measurements improve initial/filter response,
-no approved workflows disappear, partial/complete states stay honest, count and
-selection behavior agrees with Accela, and required maximum/synthetic/browser
-regressions pass. Pick budgets from actual volume rather than arbitrary targets.
+**Done when:** the city confirms narrowed counts/current owners and acceptable
+timings, search/count/print coverage remains exact and existing regressions
+pass. Set future budgets from observed volume. Current status lives in the register.
 
 ## DEV2 — SQL authoring and diagnostics
 
@@ -256,7 +259,7 @@ keep search/count/print semantics honest.
 
 | Owner | Input | Unblocks |
 |---|---|---|
-| Maintainer/staff | DEV1 city run; S1 delta/second-account checks; S2 live/view comparisons | Developer-loop acceptance and trial promotion |
+| Maintainer/staff | Remaining DEV1 preview and 6.27 queue checks; narrowed Assignments timing/counts; S1 delta/second-account checks | Developer-loop acceptance, PERF1 decision and S1 trial promotion; S2 is accepted |
 | DBA/source owner | Confirm chosen issued-task date; intended-role access; Assignments query plans/indexes | S1 remaining authority gate; PERF1; future datasets |
 | DBA/IT | Future trusted transport/least-privilege changes if scope changes | X1 revisit; current written risk acceptance stands |
 | Staff/DBA | SA17 and targeted SA09 for expanded no-review types | N1 promotion |

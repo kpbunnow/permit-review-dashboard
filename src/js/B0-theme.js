@@ -36,10 +36,17 @@ function setupDisplayMenu(){
   }
   btn.addEventListener("click", function(){ show(menu.classList.contains("hidden")); });
   document.addEventListener("click", function(ev){
-    if (!menu.classList.contains("hidden") && !menu.contains(ev.target) && !btn.contains(ev.target)) show(false);
+    // Theme changes replace the clicked SVG before this listener runs.
+    // The event path retains its original ancestors; contains(target) alone
+    // would mistake that detached icon for an outside click and lose focus.
+    var path = ev.composedPath ? ev.composedPath() : [];
+    var inside = path.indexOf(menu) >= 0 || path.indexOf(btn) >= 0 || menu.contains(ev.target) || btn.contains(ev.target);
+    if (!menu.classList.contains("hidden") && !inside) show(false);
   });
-  menu.addEventListener("keydown", function(ev){
-    if (ev.key === "Escape") { ev.stopPropagation(); show(false); btn.focus(); }
+  btn.parentNode.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && !menu.classList.contains("hidden")) {
+      ev.preventDefault(); ev.stopPropagation(); show(false); btn.focus();
+    }
   });
 }
 
