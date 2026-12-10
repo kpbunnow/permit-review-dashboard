@@ -940,11 +940,16 @@ async function scenario(name, run) {
       const report=()=>'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+(stage===2?'':'<Details RecordId="LNDUSE-2026-88777" TID4="1" TID5="1" Task="Agency Task" IsActive="Y" IsComplete="N" AssignedTo="'+(stage===1?'Sam Planner':'Alex Planner')+'" TaskStatus="In Review"/>')+'</Report>';
       await p.route('**/landuse.xml',r=>stage===3?r.fulfill({status:503,body:'offline'}):r.fulfill({contentType:'application/xml',body:report()}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=changes]').click();assert.match(await p.locator('#workBody').innerText(),/No observed changes/);
+      await p.locator('#workCenterBtn').click();
+      // 6.29 (PERF1 E): changes are tracked only for the chosen person.
+      await p.locator('#workPerson').selectOption({label:'Alex Planner'});
+      await p.locator('[data-work-bucket=changes]').click();assert.match(await p.locator('#workBody').innerText(),/No observed changes/);
       stage=1;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.match(await p.locator('#workBody').innerText(),/Sam Planner/);
+      assert.match(await p.locator('#workBody').innerText(),/No longer yours: [^\n]*Sam Planner/);
       await p.locator('#workBody [data-work-act=details]').click();assert.match(await p.locator('#drawerTitle').innerText(),/88777/);await p.locator('#drawerClose').click();
       await p.locator('[data-work-ack]').click();assert.match(await p.locator('#workBody').innerText(),/Acknowledged/);
+      // Choosing a name starts a quiet baseline: Sam now holds the task.
+      await p.locator('#workPerson').selectOption({label:'Sam Planner'});
       stage=3;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);assert.equal(await p.locator('#workBody .work-record').count(),1);
       stage=2;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.match(await p.locator('#workBody').innerText(),/does not confirm completion/);
@@ -1165,6 +1170,21 @@ async function scenario(name, run) {
       assert.equal(await p.locator('#dataHealthBox').evaluate(el => el.open), true);   // remembered
     });
 
+    await scenario("a Refresh keeps the list and says so until every report has answered (6.29)", async p => {
+      let hold=false,release;const gate=new Promise(resolve=>{release=resolve;});
+      await p.route('**/historic.xml',async r=>{if(hold) await gate;await r.fallback();});
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      hold=true;
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>/once every report has answered/.test(document.getElementById('loadNotice').textContent) && !document.getElementById('loadNotice').classList.contains('hidden'));
+      assert.equal(await p.locator('#refreshBtn').isDisabled(), true);
+      await count(p, 4);
+      release();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#loadNotice').isHidden(), true);
+      await count(p, 4);
+    });
     await scenario("render failure restores the previous successful view", async p => {
       let delay=false,release;const gate=new Promise(resolve=>{release=resolve;});
       for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml','db/issuance.xml','db/history.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
@@ -1177,11 +1197,12 @@ async function scenario(name, run) {
         Object.defineProperty(list, 'innerHTML', {configurable:true,set(){delete this.innerHTML;throw new Error('Synthetic rendering error');}});
       });
       await p.locator('#refreshBtn').click();
+      // 6.29 (PERF1 A): a Refresh redraws once every report has answered.
+      release();
       await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
       await count(p, 4);
       assert.match(await p.locator('#loadNotice').innerText(), /Could not display/);
       assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-history-v1')),historyBefore);
-      release();
     });
     await scenario("empty results explain reset and metrics explain their scope", async p => {
       await p.goto(origin); await count(p, 4);

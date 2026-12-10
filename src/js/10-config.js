@@ -9,6 +9,9 @@ var CONFIG = {
   APPROVAL_ASSIGNMENT_STATUSES: ["approved", "approved with conditions"],
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
+  // Longest a Refresh holds the list unchanged waiting for every report
+  // (PERF1 option A, 6.29); then whatever has arrived is drawn.
+  REFRESH_HOLD_MS: 20000,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
   // then SQL while unpublished (300 s budget), and the server's single-flight
   // wait allows 5 s more. Keep 30 seconds over the budget so a slow city PC

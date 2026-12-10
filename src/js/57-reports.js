@@ -414,6 +414,10 @@ function loadReports(seq, only){
       .then(function(){
         if (!current()) return;
         provider.loading = false;
+        // PERF1 A (loadData): during a held Refresh only the last answer redraws.
+        if (_holdPaintSeq === seq && ids.some(function(other){
+          var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
+        })) { updateReportMetadata(); return; }
         paintAvailableReports();
       });
     provider.inFlight = pending;

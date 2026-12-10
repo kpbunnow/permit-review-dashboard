@@ -41,17 +41,22 @@ test('corrupt personal preferences do not execute markup or accept invalid dates
  assert.equal(d.WORK.personal.TEST.note,'<img>');assert.equal(d.WORK.personal.TEST.followup,'');
 });
 test('observation baselines advance only for successful server loads',()=>{
- const d=load();d.STATE.permits=[{record_id:'TEST',has_plan:true,plan_status:'Assigned for Review',plan_reviewer:'Alex'}];
- d.STATE.reports={main:{ok:true,source:'server',at:new Date('2026-11-26T10:00:00Z')}};d.observeWork();assert.equal(d.WORK.events.length,0);
- d.STATE.permits[0].plan_reviewer='Sam';d.STATE.reports.main={ok:false,stale:true,source:'server',at:new Date('2026-11-26T10:00:00Z')};d.observeWork();assert.equal(d.WORK.events.length,0);
+ const d=load();d.WORK.person='Alex';
+ const p={record_id:'TEST',has_plan:true,plan_status:'Assigned for Review',plan_reviewer:'Alex'};
+ const assign=who=>{p.wf_tasks=undefined;d.mergeTaskRows(new Map([['TEST',p]]),[{RecordID:'TEST',ProcessId:'1',StepId:'1',Task:'Plan Review',Active:'Y',Complete:'N',AssignedTo:who}]);};
+ assign('Alex');d.STATE.permits=[p];
+ const live=h=>({ok:true,source:'server',schema:2,at:new Date('2026-11-26T'+h+':00:00Z')});
+ d.STATE.reports={main:{ok:true,source:'server',at:new Date('2026-11-26T10:00:00Z')},tasks:live('10')};d.observeWork();assert.equal(d.WORK.events.length,0);
+ assign('Sam');d.STATE.reports.tasks=live('12');d.STATE.reports.main={ok:false,stale:true,source:'server',at:new Date('2026-11-26T10:00:00Z')};d.observeWork();assert.equal(d.WORK.events.length,0);
  d.STATE.reports.main={ok:true,source:'file',at:new Date('2026-11-26T11:00:00Z')};d.observeWork();assert.equal(d.WORK.events.length,0);
- d.STATE.reports.main={ok:true,source:'server',at:new Date('2026-11-26T12:00:00Z')};d.observeWork();assert.equal(d.WORK.events.length,1);assert.match(d.WORK.events[0].text,/Sam/);
+ d.STATE.reports.main={ok:true,source:'server',at:new Date('2026-11-26T12:00:00Z')};d.observeWork();assert.equal(d.WORK.events.length,1);assert.match(d.WORK.events[0].text,/^No longer yours: .*Sam/);
  d.observeWork();assert.equal(d.WORK.events.length,1);
 });
 test('verified issuance handoff first observation remains stable until readiness disappears',()=>{
  const d=load(),permits=new Map();
  d.mergeIssuanceRows(permits,[{RecordID:'TEST',ProcessId:'1',StepId:'2',Task:'Permit Issuance',Balance:'0',FeeNew:'0',Holds:'0',OtherOpenCount:'0'}]);
  const p=permits.get('TEST'), tasks=p.iss_tasks.slice();d.STATE.permits=[p];
+ d.WORK.person='Alex';d.WORK.personal.TEST={watch:true,doing:false,followup:'',note:''};   // 6.29: the chosen person's watched record
  const base=Date.now()-5*60000;
  const set=n=>{d.STATE.reports={issuance:{ok:true,source:'server',freshness:'live',at:new Date(base+n*60000)}};d.observeWork();};
  set(0);const first=d.workFirstSeen('TEST','Permit issuance');assert.doesNotMatch(first,/Not observed/);
@@ -88,4 +93,29 @@ test('coordination summaries contain report facts and coverage but exclude priva
  const d=load();d.STATE.reports={};d.WORK.personal.TEST={note:'PRIVATE',doing:true,followup:'2026-12-01'};
  const text=d.workCoordinationSummary({record_id:'TEST',has_plan:true,plan_status:'Assigned for Review',plan_reviewer:'Alex'});
  assert.match(text,/Alex/);assert.match(text,/30-day/);assert.match(text,/incomplete/);assert.doesNotMatch(text,/PRIVATE|2026-12-01/);
+});
+test('6.29: change tracking follows only the chosen person, and a new person starts a quiet baseline',()=>{
+ const d=load();
+ const a={record_id:'TEST-A',has_plan:true,plan_status:'Assigned for Review'},b={record_id:'TEST-B',has_plan:true,plan_status:'Assigned for Review'};
+ const assign=(p,who)=>{p.wf_tasks=undefined;d.mergeTaskRows(new Map([[p.record_id,p]]),[{RecordID:p.record_id,ProcessId:'1',StepId:'1',Task:'Plan Review',Active:'Y',Complete:'N',AssignedTo:who}]);};
+ assign(a,'Alex');assign(b,'Sam');d.STATE.permits=[a,b];
+ const at=h=>({main:{ok:true,source:'server',at:new Date('2026-11-26T'+h+':00:00Z')},tasks:{ok:true,source:'server',schema:2,at:new Date('2026-11-26T'+h+':00:00Z')}});
+ d.STATE.reports=at('10');d.observeWork();
+ assert.equal(Object.keys(d.WORK.sources.main.items).length,0);          // nobody chosen: nothing kept
+ d.WORK.person='Alex';d.STATE.reports=at('11');d.observeWork();
+ assert.deepEqual(Object.values(d.WORK.sources.main.items).map(i=>i.record),['TEST-A']);
+ assert.equal(d.WORK.events.length,0);                                    // a baseline, not "Newly reported"
+ b.plan_status='Approved';d.STATE.reports=at('12');d.observeWork();
+ assert.equal(d.WORK.events.length,0);                                    // Sam's work is not Alex's change
+ assign(b,'Alex');d.STATE.reports=at('13');d.observeWork();
+ assert.match(d.WORK.events[0].text,/^Newly reported: /);                 // newly Alex's
+ d.WORK.person='Sam';d.STATE.reports=at('14');d.observeWork();
+ assert.equal(d.WORK.events.length,1);                                    // switching person adds no alerts
+});
+test('6.29: a re-baseline for a new name wins over the stored copy of the same load',()=>{
+ const d=load(),c={version:1,identity:2,signature:3,schema:null},at='2026-12-10T10:00:00.000Z';
+ const stored={sources:{landuse:{at,items:{x:{}},contract:c,person:''}},events:[]};
+ const local={sources:{landuse:{at,items:{},contract:c,person:'Alex',observed:'2026-12-10T10:05:00.000Z'}},events:[]};
+ assert.equal(d.workMergeHistory(local,stored).sources.landuse.person,'Alex');
+ assert.equal(d.workMergeHistory(stored,local).sources.landuse.person,'Alex');
 });

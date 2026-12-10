@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.28** (6.21–6.25 staff-chosen display/performance changes, 6.26 Other reviews removed and Assignments limited to four review tasks; 6.27 queue-state and keyboard corrections; 6.28 developer query authoring and diagnostics, DEV2). City results from 2026-12-09 (DEV1 run, S2
+Current runtime: **v6.29** (6.21–6.25 staff-chosen display/performance changes, 6.26 Other reviews removed and Assignments limited to four review tasks; 6.27 queue-state and keyboard corrections; 6.28 developer query authoring and diagnostics, DEV2; 6.29 one redraw per Refresh and person-only change tracking, PERF1 A and E). City results from 2026-12-09 (DEV1 run, S2
 acceptance, the full-load render failure fixed in 6.19) are in
 [RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620). Latest review covers PRs #142–#152:
 [findings and evidence](CODE_REVIEW_2026-12-10_RECENT_PRS.md). The
@@ -98,7 +98,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
 | S2 | Site Plan Review read live (ERDBPROD) | **Accepted 2026-12-09 (v6.18)** | Live vs daily copy on the city PC: 479 = 479 rows, 0 column mismatches, 0 task-order changes; only spacing blanks, contact capitals and added contacts differ, all by design. Maintainer confirmed the view shows the information correctly. Falls back to the daily copy, then the report. [Evidence](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620) | — |
 | DEV1 | No-Git SQL development loop | **P0 / city run passed offline, prepare and live check (2026-12-09); preview view checks pending** | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
-| PERF1 | Scalable Assignments and list rendering | **Decided 2026-12-10; 6.26 shipped the main change** | Maintainer removed the Other reviews view rather than keep the full 244,165-task list (62.7 MB, 78 s server). 6.26 reads only Plan, Zoning, Landmark and Local Historic Review tasks; synthetic first load at today's size 1.6 s (was 11.7 s). Approved but held until the city re-measures: A (one redraw per refresh) and E (change tracking only for the signed-in person). C is satisfied by the narrower query. [Proposal and decision](PERF1_PROPOSAL.md) | City count and timing of the narrowed Assignments query |
+| PERF1 | Scalable Assignments and list rendering | **Decided 2026-12-10; 6.26 shipped the main change; A and E implemented in 6.29** | Maintainer removed the Other reviews view rather than keep the full 244,165-task list (62.7 MB, 78 s server). 6.26 reads only Plan, Zoning, Landmark and Local Historic Review tasks; synthetic first load at today's size 1.6 s (was 11.7 s). 6.29 implements A (one redraw per refresh, 20-second cap) and E (change tracking only for the person chosen in My work). C is satisfied by the narrower query. [Proposal and decision](PERF1_PROPOSAL.md) | City count and timing of the narrowed Assignments query |
 | DEV2 | SQL authoring and actionable diagnostics | **Implemented in 6.28; first real failure on the city PC will confirm the error line** | Linked queries and probes are authored as plain SQL (`remote_batch`/`remote_count`, byte-identical output; hand-written remote blocks refused by a test); `sql_dev check` validates the full result SELECT against the view contract and unreplaced placeholders; a failed live run reports SQL error number, batch line and the `report_scripts.py` line, never the message. Parameterized linked scopes keep `?` markers and bind order. [Objectives](#dev2--sql-authoring-and-diagnostics) | DEV1; a SQL Server compiler in CI remains optional future work |
 | Q1 | Source/query contracts and registration | Implemented 6.00; reviewed/corrected 6.02–6.03 | Checked `SOURCE_CONTRACT`, registry and generated manifest; complete parameterized budgets enforced. Existing manifest/client checks pass. New sources add their own drift tests. [Criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Source author; evidence: `test_source_contracts.py`, `source-manifest.test.js` |
 | Q2 | Typed, bound parameter execution | Implemented 6.00; reviewed/corrected 6.02 | HTTP validation, UTF-16 sizes, explicit SqlParameter types, authenticated scoped cursors and private error categories tested. S1 linked execution passed under the maintainer account; other intended roles and future-source execution remain separate acceptance. [Criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; `test_query_parameters.py`, `test_q_review_regressions.py`; Windows disconnected binding CI |
@@ -120,12 +120,11 @@ software slice; real-source acceptance belongs to S1 or a later source item.
    prepare and live-check steps passed on 2026-12-09. Remaining: the full load
    draws with no render error (6.19), the Issued view's saved startup, counts,
    details and metrics (6.17), Full details opening the window (6.20), and the
-   6.21–6.27 screen/queue checks listed in [Next session](NEXT_SESSION.md).
+   6.21–6.29 screen/queue checks listed in [Next session](NEXT_SESSION.md).
 2. **Complete the remaining S1 trial gates.** Second-account access and DBA
    date confirmation when available. S2 is accepted.
-3. **Re-measure PERF1 on the city PC after 6.26.** Count the narrowed
-   Assignments rows and time it; implement approved options A and E only if
-   Refresh or My work are still slow at that size ([decision](PERF1_PROPOSAL.md#decision-december-10-2026)).
+3. **Re-measure PERF1 on the city PC.** Count the narrowed Assignments rows
+   and time it; options A and E shipped in 6.29, so also time a Refresh ([decision](PERF1_PROPOSAL.md#decision-december-10-2026)).
 4. **Harden authoring through DEV2, then add the next mapped source.** Adopt
    safe generated remote wrappers and useful sanitized diagnostics. Inspection,
    inspection-history and expiration views remain separate future requests;
@@ -166,8 +165,8 @@ by the maintainer on December 10; do not recreate a second full source.
 
 **Dependencies:** city counts and timings for 6.26 or later. The old
 244,165-task / 62.7 MB / 78-second result describes the removed scope. The
-[decision](PERF1_PROPOSAL.md#decision-december-10-2026) holds approved options
-A and E until re-measurement. No new Site Plan deadline or date cutoff.
+[decision](PERF1_PROPOSAL.md#decision-december-10-2026) approved options A
+and E; both shipped in 6.29. No new Site Plan deadline or date cutoff.
 
 **Instructions:** retain every eligible Plan, Zoning, Landmark and Local
 Historic Review assignment, independent of age. Compare source and count probe,

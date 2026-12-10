@@ -413,7 +413,8 @@ function workChangesHtml(search){
     .reverse();
   var shown = WORK.page * CONFIG.WORK.PAGE_SIZE;
   return (
-    "<p>Observed differences between successful server loads on this computer; not a workflow audit log. Initial loads establish a baseline. Downloaded files and failed requests do not update it. Most recent " +
+    (WORK.person ? "<p>Observed differences in " + esc(WORK.person) + "\u2019s tasks" : "<p><strong>Choose your name above to track changes to your tasks.</strong> Observed differences") +
+    " between successful server loads on this computer; not a workflow audit log. Initial loads, and choosing a name, establish a baseline. Downloaded files and failed requests do not update it. Most recent " +
     CONFIG.WORK.MAX_EVENTS +
     ' changes retained.</p><button type="button" data-work-act="ack-all">Acknowledge all changes</button>' +
     events.slice(0, shown).map(workChangeHtml).join("") +
@@ -503,6 +504,8 @@ function wireWorkCenter(){
   document.getElementById("workPerson").addEventListener("change", function(){
     WORK.person = this.value;
     WORK.page = 1;
+    // A fresh baseline for this person now, so the next load reports changes.
+    if (_lastGoodData) observeWork();
     workPersist();
     renderWorkCenter();
   });

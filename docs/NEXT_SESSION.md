@@ -33,7 +33,7 @@ Issued without requesting Assignments. Counts are in permits; Metrics shows
 record figures. Full details opens the window directly (6.20) with the reviews
 table; an issued permit shows its type, balance and source with no reviewer.
 
-## 3. The 6.21–6.27 screen in the preview
+## 3. The 6.21–6.29 screen in the preview
 
 All on the city's real data, one item at a time:
 
@@ -58,8 +58,13 @@ All on the city's real data, one item at a time:
   only) and note the row count and time; it should be a small fraction of
   the 244,165 rows of December 9.
 - **Start-up and Refresh time (6.26):** note how long the first load and
-  Refresh data take. If either is still slow, the approved PERF1 options A
-  and E come next.
+  Refresh data take.
+- **Refresh (6.29):** press Refresh data. The list stays as it was with the
+  note "Refreshing… the list updates once every report has answered", then
+  redraws once; the note goes away.
+- **What's changed (6.29):** in My work choose your name. The "What's
+  changed" intro names you; with no name it asks you to choose one. After a
+  later Refresh, only your tasks (and handoffs on your records) appear there.
 - **Queue transitions (6.27):** under Issuance choose No review needed,
   then My work and your reviewer. Reopen No review needed: it shows that
   queue's saved staff/status filters, with no hidden My work restriction.

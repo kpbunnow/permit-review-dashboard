@@ -549,12 +549,35 @@ function setRefreshBusy(busy){
   updateSupportSummary();
 }
 
+// Roadmap PERF1 option A (maintainer decision, 2026-12-10): a Refresh
+// redraws the list once, when every report it asked for has answered, not
+// once per report (three to four full redraws until 6.29). The list stays as
+// it was meanwhile, with a note; after CONFIG.REFRESH_HOLD_MS whatever has
+// arrived is shown anyway, so one slow report cannot hold back the rest.
+// The first load still shows each report as it arrives.
+var _holdPaintSeq = 0;
+var REFRESH_NOTE = "Refreshing\u2026 the list updates once every report has answered.";
 function loadData(){
   if (_loadInFlight) return;          // a fetch is already running
   _loadInFlight = true;
   var seq = ++_loadSeq;
   setRefreshBusy(true);
-  showStatusLoading();
+  var refreshing = !!_lastGoodData;
+  showStatusLoading(refreshing ? REFRESH_NOTE : undefined);
+  if (refreshing) {
+    _holdPaintSeq = seq;
+    setTimeout(function(){
+      if (_holdPaintSeq !== seq) return;
+      _holdPaintSeq = 0;
+      try { paintAvailableReports(); }
+      catch (err) {
+        // A display failure is said as on any other load (the list is restored).
+        if (seq !== _loadSeq) return;
+        console.error("Permit dashboard load failed:", err);
+        showStatusError(err);
+      }
+    }, CONFIG.REFRESH_HOLD_MS);
+  }
   loadReports(seq)
     .catch(function(err){
       if (seq !== _loadSeq) return;
@@ -564,6 +587,10 @@ function loadData(){
     .then(function(){
       if (seq === _loadSeq) {
         _loadInFlight = false;
+        if (_holdPaintSeq === seq) _holdPaintSeq = 0;
+        // Only the refresh note: an error said meanwhile stays on screen.
+        var notice = document.getElementById("loadNotice");
+        if (notice.textContent === REFRESH_NOTE) notice.classList.add("hidden");
         setRefreshBusy(false);
       }
     });

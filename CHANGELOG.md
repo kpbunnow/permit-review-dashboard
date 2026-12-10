@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.29
+
+Refresh and My work at larger sizes (roadmap PERF1, options A and E, approved by the maintainer).
+
+- **Refresh redraws the list once.** A Refresh used to redraw the whole list each time one of the four reports answered (three or four full redraws). Now the list stays as it was, with the note "Refreshing… the list updates once every report has answered.", and is redrawn once at the end. If a report is still out after 20 seconds, what has arrived is shown anyway. The first load still shows each report as it arrives. In the synthetic 5,000-permit check a Refresh took 3.3 s instead of 5.3 s.
+- **What's changed follows only your tasks.** My work's change tracking now follows only the person chosen at the top of My work: their tasks, and the handoffs on records they have a task on or watch. A task reassigned away from them reads "No longer yours: … — <new holder>". With no name chosen, nothing is tracked. Choosing a name starts a fresh baseline without alerts, as a first load does. This keeps the browser's saved history small (it held about 1 MB per 1,000 permits for every task in every report).
+
 ## 6.28
 
 Developer tooling for writing and checking queries (roadmap DEV2). Nothing staff see changes, and every query the city runs is byte-for-byte the same text as in 6.26.
