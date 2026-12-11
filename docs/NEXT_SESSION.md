@@ -8,7 +8,7 @@ Report one item at a time: version/commit, Pass/Fail/Blocked and safe findings.
 ## Accela navigation after Workflow
 
 Issue [#124](https://github.com/kpbunnow/permit-review-dashboard/issues/124)
-remains open. See the [dated investigation](ACCELA_NAVIGATION_REVIEW_2026-12-11.md).
+remains open. See the [dated investigation](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ACCELA_NAVIGATION_REVIEW_2026-12-11.md).
 The maintainer reported ordinary Edge A → B → A working, then B going blank
 once A was used to navigate from Summary to Workflow and update status.
 The installed version for that observation was not supplied; it is not 6.48
@@ -20,27 +20,34 @@ The mode-only comparison is complete: `mode=tabSummary` also stayed blank
 on 2026-12-11. Closing only the earlier Workflow tab also left B blank.
 Console showed the record-summary GET returning HTTP 400 Bad Request, alongside
 unload-policy warnings. Do not repeat those comparisons, change the default
-route or disable browser protections on that basis.
+route or disable browser protections on that basis. The supplied Workflow
+source identified native module `Permitting` and record-space focus activation.
+Changing only module from Enforcement to Permitting then opened the intended
+record in the same affected session. Opening the ordinary Edge dashboard with
+`?module=Permitting` then passed **A → Workflow → B → A**, reported 2026-12-11.
+This accepts that account's existing override, not the new 6.48 desktop control.
 
-1. On the blank tab, open F12 → Network and reload. Select the red
-   `CapTabSummary.do` request (400), then Response. Report only generic error
-   wording (header size, invalid characters, session validation, or empty).
-   This diagnostic is **pending**. Do not send Headers, a HAR, cookies, URLs,
-   record keys or case data, and do not clear browser data.
-2. Preview the pinned 6.48 candidate through DEV1. Check Summary A → B → A,
-   then use Workflow during normal authorized work, and open B again.
-   A browser-policy refusal should request a fresh isolated tab instead of
-   retrying the old name. An accepted handoff/request does not prove that
-   Accela rendered the right record. Compare the displayed permit number.
-3. Separately check desktop versus ordinary Edge, closed record tabs,
-   warm sign-in and a cold sign-in. If a handoff fails, confirm that its
-   recovery notice appears and no private-profile Accela tab opens.
+1. In the **6.48 desktop app**, open Support details. Select Permitting under
+   Accela link module, then Apply and reload. Confirm Support details says
+   `Accela default link module: Permitting`. This remembers the choice in
+   this app's private profile; ordinary Edge's setting does not carry over.
+   Use default restores the old setting if that account is denied.
+2. Open A, visit Workflow during normal authorized work, then open B and A
+   again from Ready To Issue. Compare displayed permit numbers. Do not change
+   real status just to test. Verify a correct record after a tab closes too.
+   The 6.48 desktop checks are **pending**; the existing ordinary Edge sequence
+   is already passed. A launch acknowledgement is not a rendered-record pass.
+3. Close/reopen the dashboard and confirm the module persists. Separately
+   verify a cold sign-in and another intended account before proposing a
+   shared default change. Do not grant rights or disable browser protections.
+   Only safe outcome categories and version/commit need to be returned.
 
 Record version/commit, entry path, pass/fail and safe error categories only.
 Do not send full URLs, keys, cookies, HAR exports or record content. Avoid
-navigation away from unsaved work. Default module and classic route remain
-unchanged until a city test supports changing them. Copy-number/manual Accela
-search remains the interim recovery; that is not a completed hyperlink fix.
+navigation away from unsaved work. The shared default and classic route remain
+unchanged; the maintainer's
+confirmed per-profile Permitting setting is the current working configuration.
+Copy-number/manual Accela search remains recovery if a different account fails.
 
 ## Done on 2026-12-09
 
@@ -203,8 +210,8 @@ not mark S1/I1's separate trial gates complete.
   their separate outcomes. Old issuance exports missing schema-3 type/stage
   fields require re-export. Apply the narrow approval-owner rule; the visible label was removed in 6.32.
 - Accela's 6.48 recovery corrections need the [post-Workflow check](#accela-navigation-after-workflow).
-  #124 remains unaccepted; summary-only A/B/A was followed by a blank B after
-  Workflow. Copy-number/manual search is the interim recovery.
+  #124 remains open for desktop/cold-session/other-account checks; the maintainer's
+  ordinary Edge Workflow sequence passed with the Permitting override.
   All My work & team staff checks remain deferred.
   When resumed, verify person-only Changes, unread counts and acknowledgments,
   including switching names, no selected name, handoffs, older retained history

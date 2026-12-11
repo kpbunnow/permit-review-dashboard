@@ -85,6 +85,13 @@ async function scenario(name, run) {
       // CI and release checks always run them all.
       if (process.env.SMOKE_ONLY && !new RegExp(process.env.SMOKE_ONLY, "i").test(name)) return;
       const context = await browser.newContext();
+      // A link-handler regression must never send a native popup to city
+      // Accela. Specific synthetic routes can fulfill fake external pages;
+      // every other off-loopback network request is refused before I/O.
+      await context.route('**/*',r=>{
+        const host=new URL(r.request().url()).hostname;
+        return ['127.0.0.1','localhost','[::1]'].includes(host) ? r.continue() : r.abort('blockedbyclient');
+      });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", err => errors.push(err.message));
@@ -1956,6 +1963,40 @@ async function scenario(name, run) {
       await p.waitForFunction(()=>/Record link copied/.test(document.getElementById('accelaNoticeText').textContent));
       assert.equal(await p.evaluate(()=>window.__copied.at(-1)),href);
       assert.doesNotMatch(await p.locator('#supportSummary').textContent(),/99XX|CapTabSummary|ID1=/);
+    });
+
+    await scenario("Accela module setting: private-app profile keeps its confirmed module, supports custom overrides and resets alone", async p => {
+      await p.route('**/historic.xml',r=>r.fulfill({contentType:'application/xml',body:historicXml}));
+      const posts=[];await p.route('**/open-accela',r=>{posts.push(JSON.parse(r.request().postData()));return r.fulfill({status:200,body:'ok'});});
+      const link=()=>p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid');
+      await p.goto(origin+'/?window=app&email=owa');await count(p,4);
+      await p.evaluate(()=>localStorage.setItem('synthetic-personal-note','Synthetic note'));
+      await openSupport(p);await p.locator('#accelaModuleSetting').selectOption('Permitting');
+      await p.locator('#applyAccelaModule').click();
+      await p.waitForURL(url=>url.searchParams.get('module')==='Permitting');await count(p,4);
+      assert.match(await link().getAttribute('href'),/module=Permitting&/);
+      assert.equal(new URL(p.url()).searchParams.get('window'),'app');
+      assert.equal(new URL(p.url()).searchParams.get('email'),'owa');
+      assert.match(await p.locator('#supportSummary').textContent(),/Accela default link module: Permitting/);
+      await link().click();await p.waitForFunction(()=>/handoff accepted/.test(document.getElementById('supportSummary').textContent));
+      assert.match(posts[0].url,/module=Permitting&/);
+      await p.locator('.rec[data-record-id="TEST-2026-0002"] .details-btn').click();
+      const detailLink=p.locator('#drawer a.pid');assert.equal(await detailLink.getAttribute('href'),posts[0].url);
+      await detailLink.click({button:'middle'});
+      await p.waitForFunction(()=>/handoff accepted/.test(document.getElementById('supportSummary').textContent));
+      assert.equal(posts.length,2);assert.equal(posts[1].url,posts[0].url);
+      await p.locator('#drawerClose').click();
+      // A new app load without the query override retains its own choice.
+      await p.goto(origin+'/?window=app');await count(p,4);
+      assert.match(await link().getAttribute('href'),/module=Permitting&/);
+      // Older per-account overrides not in the common choices remain editable.
+      await p.goto(origin+'/?window=app&module=Contracts');await count(p,4);await openSupport(p);
+      assert.equal(await p.locator('#accelaModuleSetting').inputValue(),'Contracts');
+      await p.locator('#accelaModuleSetting').selectOption('reset');await p.locator('#applyAccelaModule').click();
+      await p.waitForURL(url=>url.searchParams.get('module')==='reset');await count(p,4);
+      assert.match(await link().getAttribute('href'),/module=Enforcement&/);
+      assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-accela-module')),null);
+      assert.equal(await p.evaluate(()=>localStorage.getItem('synthetic-personal-note')),'Synthetic note');
     });
 
     await scenario("Accela browser navigation: a post-workflow reuse refusal opens the intended isolated record", async p => {

@@ -419,6 +419,10 @@ var CONFIG = {
     // applyModuleOverride in 40-accela.js): if Enforcement fails but
     // Licenses works for them, either leave them on ?module=Licenses or
     // move the default to whatever all accounts share.
+    // 2026-12-11: the maintainer's Permitting module passed A -> Workflow
+    // -> B -> A where Enforcement returned HTTP 400. Support details lets
+    // that profile remember its confirmed module without changing everyone's
+    // historically compatible default or granting any new permissions.
     DEFAULT_MODULE: "Enforcement",
     MODULE_BY_PREFIX: {
       // "ZON": "Contracts"

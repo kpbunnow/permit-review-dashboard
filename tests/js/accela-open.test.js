@@ -51,3 +51,19 @@ test('a refused cross-origin navigation never retries the stale window name',()=
   assert.equal(w.opener,null);
   assert.match(D.accelaSupportLine(),/isolated Accela tab requested/);
 });
+test('the confirmed module and exact record key reach list and detail links for every registered view',()=>{
+  const D=load({location:{search:'?module=Permitting',protocol:'http:',href:'http://localhost/?module=Permitting'}});
+  assert.equal(D.applyModuleOverride(),'Permitting');
+  for(const [index,view] of D.REVIEW_TYPES.entries()) {
+    const p=D.makePermit('SYNTH-2099-'+String(index+1).padStart(5,'0'));
+    p.accela_id1='99XX1';p.accela_id2='00000';p.accela_id3=String(index+1).padStart(5,'0');
+    for(const [place,html] of [['list',D.renderOneRecord(p)],['details',D.drawerHtml(p,view.id)]]) {
+      const href=/<a class="pid(?: [^"]*)?" href="([^"]+)"/.exec(html);
+      assert.ok(href,view.id+' '+place+' has a record link');
+      const url=new URL(href[1].replace(/&amp;/g,'&'));
+      assert.equal(url.searchParams.get('module'),'Permitting',view.id+' '+place);
+      assert.equal(url.searchParams.get('mode'),'list');
+      assert.deepEqual(['ID1','ID2','ID3'].map(k=>url.searchParams.get(k)),[p.accela_id1,p.accela_id2,p.accela_id3],view.id+' '+place+' identity');
+    }
+  }
+});

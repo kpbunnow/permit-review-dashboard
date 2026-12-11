@@ -1,11 +1,12 @@
 # Development roadmap
 
 Current runtime: **v6.48**. The [Accela navigation review](ACCELA_NAVIGATION_REVIEW_2026-12-11.md)
-records the post-Workflow blank-page reproduction, a corrected browser-policy
-fallback and pending city-session checks. Ordinary Edge A → B → A alone is
-not acceptance: the next record went blank after using Workflow. The mode-only
-comparison and closing that earlier tab did not recover it; the city document
-request returns HTTP 400, whose generic response reason is still needed.
+records a successful own-account correction: after Workflow, Enforcement links
+returned HTTP 400; changing only to Permitting opened the intended record, and
+A → Workflow → B → A then passed in ordinary Edge. v6.48 exposes the existing
+per-profile choice in Support details for every view and both list/detail
+record links, and corrects browser-policy/handoff fallbacks. Desktop/cold-session/other-account checks remain separate; the
+shared default is retained for historical permission compatibility.
 
 The v6.47 [latency review](CODE_REVIEW_2026-12-11_LATENCY.md)
 covers #171–#174 and corrects reviewer-filter, print and capped-navigation
@@ -136,7 +137,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | N1 | No-review issuance | P1 / trial; population retest and SA17 pending | v6.05 uses authoritative Permitting/Building or Permitting/Zoning metadata and explicitly active, unfinished Permit Issuance; no-review basis remains absent Plan/Zoning tasks or all Not Required. Schema 3 adds required type/stage fields; old exports without them are refused. Preserve reason/fee/hold/open-task evidence. [Retest](NEXT_SESSION.md#focused-correction-retest) | Staff/DBA; #125; no valid BLD no-review example accepted in this pass |
 | X1 | SQL transport encryption | Written risk acceptance, 2026-12-09; revisit trigger remains | Maintainer accepted current internal-network connection and linked hop for the current low-sensitivity scope. No encryption/certificate guarantee is claimed. Revisit new sensitive data/audiences; trusted certificates remain preferred. [Decision](SQL_INTAKE_S1_ISSUED_SUMMARY.md#x1-question-6-decided-option-d) | Maintainer decision; DBA/IT for future transport changes |
 | X2 | Two disabled email templates | P2 / waiting on wording | Approve wording, enable templates and verify Outlook drafts on a city PC. | Maintainer |
-| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. 6.31 corrects held-refresh provenance and personal history ([review](CODE_REVIEW_2026-12-10_5AM.md), [#158](https://github.com/kpbunnow/permit-review-dashboard/pull/158)); narrowed Assignments city timing/population still unverified; 6.48 fixes refused-tab reuse and uncertain desktop handoffs; the maintainer reproduced blank navigation after Accela Workflow in ordinary Edge, so #124 remains open ([review](ACCELA_NAVIGATION_REVIEW_2026-12-11.md)); ready/hold/prerequisite examples remain blocked. [Evidence](CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
+| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. 6.31 corrects held-refresh provenance and personal history ([review](CODE_REVIEW_2026-12-10_5AM.md), [#158](https://github.com/kpbunnow/permit-review-dashboard/pull/158)); narrowed Assignments city timing/population still unverified; 6.48 fixes refused-tab reuse and uncertain desktop handoffs; own-account ordinary Edge A → Workflow → B → A passed with the Permitting override; #124 remains open for the 6.48 desktop control, cold sessions and other accounts ([review](ACCELA_NAVIGATION_REVIEW_2026-12-11.md)); ready/hold/prerequisite examples remain blocked. [Evidence](CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
 | A1 | Code audit (dead code, repeated code) | **Done in 6.30** | Removed test-only/unused helpers (`mergeHistoricResult`, `workSave`, per-source `set_*_source`, `fetch_database_view`, two aliases); shared `attributeRow`, `trapTab`, `scopedUrl` and `ADDRESS_LINE_SQL` (all query text hash-identical). Kept on purpose: documented foundation extension points used only by tests, fetch-budget constants, the Site Plan copy query's own address block. Repeat after each large feature. | None |
 | UX1 | Compact display clarity | P2 / suggested, preserve approved layout | Keep the one-line default; consider a small provenance/urgency cue, clear age units and keyboard-accessible full text. New record/subject views must use their own meaningful metrics and applicability rules. | Staff feedback; 24-inch, zoom and keyboard checks; no formal Site Plan deadline change |
 | E1 | Additional inspection audience | Later / deferred | Discover a new audience and its authorization after a separate request; current staff inspection details/queues are I1. | Maintainer |
@@ -144,10 +145,11 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
-1. **Resolve Accela navigation after Workflow before claiming link acceptance.**
-   Follow [the focused test](NEXT_SESSION.md#accela-navigation-after-workflow).
-   Record the running version and distinguish browser-policy fallback from
-   Accela's own session state. Do not infer a pass from summary-only A/B/A.
+1. **Apply and verify the confirmed Accela module in the desktop profile.**
+   Follow [the focused test](NEXT_SESSION.md#accela-navigation-after-workflow):
+   Support details → Accela link module → Permitting → Apply and reload.
+   Ordinary Edge A → Workflow → B → A is accepted for the maintainer account;
+   the new desktop control, cold sign-in and other accounts remain unaccepted.
 2. **Validate latency and recovery through DEV1.** Preview the pinned latest
    revision without installing a staff package. Compare Ready To Issue and
    Issued loading with the compiled writer, note server/parse/render/filter
@@ -338,10 +340,10 @@ separately from S1. The guided pass is complete, with the LM filter passed;
 latest population/ownership/support changes still require city retests.
 Assignments has a query-shape correction, not a verified timeout resolution.
 Accela navigation has corrected browser-policy recovery and desktop handoff
-handling in 6.48. Its post-Workflow city-session failure remains open; use
-the [focused test](NEXT_SESSION.md#accela-navigation-after-workflow) before
-claiming Windows/Edge acceptance. All personal
-work/team acceptance is explicitly deferred. X2 resumes after wording approval. X1
+handling and an accessible per-profile module control in 6.48. The maintainer's
+ordinary Edge Workflow sequence passed with Permitting; desktop/cold-session/
+other-account acceptance remains open. Use the [focused test](NEXT_SESSION.md#accela-navigation-after-workflow) before
+claiming Windows/Edge acceptance. All personal work/team acceptance is explicitly deferred. X2 resumes after wording approval. X1
 has a written risk decision; revisit it on a scope/sensitivity change, without
 claiming the connection is encrypted.
 

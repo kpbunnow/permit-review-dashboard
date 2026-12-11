@@ -85,6 +85,31 @@ function applyModuleOverride(){
   return saved;
 }
 
+// Reuse the existing remembered URL override from inside the private app
+// profile too. Editing an ordinary Edge dashboard's setting cannot change
+// that profile. Keep all other local query settings, including window=app.
+function wireAccelaModuleSettings(){
+  var select = document.getElementById("accelaModuleSetting");
+  var applyButton = document.getElementById("applyAccelaModule");
+  if (!select || !applyButton) return;
+  var saved = null;
+  try { saved = localStorage.getItem("permit-dash-accela-module"); } catch (e) {}
+  var choices = ["reset", "Permitting", "Enforcement", "Licenses"];
+  if (saved && /^[A-Za-z]{1,40}$/.test(saved) && choices.indexOf(saved) < 0) choices.push(saved);
+  select.innerHTML = choices.map(function(value){
+    var label = value === "reset" ? "Use default (" + (CONFIG.ACCELA._fileModule || CONFIG.ACCELA.DEFAULT_MODULE) + ")" : value;
+    return '<option value="' + esc(value) + '">' + esc(label) + '</option>';
+  }).join("");
+  select.value = saved && choices.indexOf(saved) >= 0 ? saved : "reset";
+  applyButton.addEventListener("click", function(){
+    var value = select.value;
+    if (value !== "reset" && !/^[A-Za-z]{1,40}$/.test(value)) return;
+    var next = new URL(window.location.href);
+    next.searchParams.set("module", value);
+    window.location.assign(next.href);
+  });
+}
+
 // Pick the Accela module for a record from its ID prefix (longest match wins).
 function accelaModule(recordId){
   var up = clean(recordId).toUpperCase();

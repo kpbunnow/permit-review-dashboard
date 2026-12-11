@@ -2,9 +2,10 @@
 
 ## 6.48
 
+- **Choose a confirmed Accela module in Support details.** The maintainer's default Enforcement links returned HTTP 400 after using Workflow; changing only to Permitting restored the correct record and passed A → Workflow → B → A. The existing remembered override is now available inside the desktop profile through an Apply and reload control, and applies to record links across every view and Full details. Other profiles keep their default, and Use default restores it. This changes link context, not account permissions.
 - **Accela tab reuse fails safely.** After an external record tab navigates internally, the browser can refuse further navigation from the dashboard. Retrying its old window name could fail again or leave a blank tab. The dashboard now bypasses that name and requests a fresh isolated tab for subsequent links. It keeps the external page separated from the local dashboard.
 - **Uncertain desktop browser handoffs are visible.** HTTP/network failures no longer silently reopen Accela in the app's private browser profile. A recovery notice offers a copyable record link; repeated pending clicks share one request, and older failures cannot overwrite a newer attempt. Modifier/middle clicks in the app use the same handoff.
-- **Support details distinguish a launch request from a loaded Accela page.** They contain only channel, outcome category and time. Record URL format, module, SQL and launcher defaults are unchanged. The maintainer reproduced a further blank page after using Accela Workflow even in ordinary Edge; that city-session issue remains open pending targeted retest.
+- **Support details distinguish a launch request from a loaded Accela page.** They contain only channel, outcome category and time. Record URL format, module, SQL and launcher defaults are unchanged. Own-account ordinary-Edge Workflow navigation passed with the Permitting override; the new desktop control, cold sign-in and other accounts still need targeted city checks.
 
 ## 6.47
 
