@@ -155,14 +155,23 @@ function reportsInSection(section, rt){
   // must not query unrelated review/assignment datasets. Previously requested
   // sources still retain their own refresh lifecycle in sourcesNeeded.
   // Its companions (6.33: the issued permits' contacts) come with it.
+  // 6.51: alsoLoads adds the reports a view counts without listing them
+  // (Online Permits and its intake queues count each other's records).
+  function withAlso(list, t){
+    (t.alsoLoads || []).forEach(function(id){
+      [id].concat(reportCompanions(id)).forEach(function(x){ if (list.indexOf(x) < 0) list.push(x); });
+    });
+    return list;
+  }
   if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") {
-    return [selected.report || "main"].concat(reportCompanions(selected.report || "main"));
+    return withAlso([selected.report || "main"].concat(reportCompanions(selected.report || "main")), selected);
   }
   viewsInSection(section).forEach(function(t){
     if (t.loadOnOpen && t.id !== current) return;
     [t.report || "main"].concat(reportCompanions(t.report || "main")).forEach(function(id){
       if (ids.indexOf(id) < 0) ids.push(id);
     });
+    if (t.id === current) withAlso(ids, t);
   });
   // Sources that serve a whole section rather than one view (the task list).
   Object.keys(REPORT_SOURCES).forEach(function(id){

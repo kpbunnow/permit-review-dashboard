@@ -79,3 +79,12 @@ test('6.49: a module typed in another case is stored and linked in its known spe
   const E = load({location: {search: '?module=Building', protocol: 'http:', href: 'http://localhost/?module=Building'}});
   assert.equal(E.applyModuleOverride(), 'Building');
 });
+test('6.51: Permitting is the default module when nobody has chosen one', () => {
+  const D = load({location: {search: '', protocol: 'http:', href: 'http://localhost/'}});
+  D.applyModuleOverride();
+  assert.equal(D.CONFIG.ACCELA.DEFAULT_MODULE, 'Permitting');
+  const p = D.makePermit('SYNTH-2099-00002');
+  p.accela_id1 = '99XX1'; p.accela_id2 = '00000'; p.accela_id3 = '00002';
+  const href = /<a class="pid(?: [^"]*)?" href="([^"]+)"/.exec(D.renderOneRecord(p));
+  assert.equal(new URL(href[1].replace(/&amp;/g, '&')).searchParams.get('module'), 'Permitting');
+});

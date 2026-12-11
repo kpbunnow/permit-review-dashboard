@@ -504,6 +504,7 @@
      status cards; the open queue is highlighted. Buttons, not filters. */
   .queue-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; }
   .queue-chips-l { font-size:12px; font-weight:600; color:var(--muted); margin-right:2px; }
+  .queue-chips-more { margin-left:10px; }
   .queue-chip { font:inherit; font-size:12px; }
   .queue-chip.is-on { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text); }
   .queue-chip:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
@@ -1386,6 +1387,13 @@
   .rec .track.on-line .trk-st > .rec-iss { display:flex; }
   .rec.no-line .rec-right > .rec-iss { grid-area:1 / 7; }
   .rec:not(.no-line) .rec-right > .rec-iss { display:none; }
+  /* 6.51 (staff request): the Historic view shows one line per permit,
+     with no task names ("Landmark Review", "Local Historic Review") and no
+     balance due. The task that decides the status is the one on the line;
+     every task, and the balance, stay in Full details. */
+  #list[data-rt="hist"] .t-hist .trk-h { display:none; }
+  #list[data-rt="hist"] .t-hist:not(.on-line) { display:none; }
+  #list[data-rt="hist"] .balance { display:none; }
   .rec .rec-date { grid-area:1 / 8; }
   .rec .age { grid-area:1 / 9; justify-self:end; }
   /* The task's name, where it is not the view's first task, sits under the

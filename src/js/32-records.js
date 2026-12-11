@@ -433,8 +433,16 @@ var RECORD_SELECTORS = {
     return records.filter(function(p){ return issuedExpiredToClose(p, now); });
   },
   // Online intake (6.50, trial): every record the intake source reported.
+  // 6.51: the Online Permits tab's three intake queues split the records
+  // at an open Intake task (intakeQueue, 59e-intake.js).
   intake: function(records){
-    return records.filter(function(p){ return !!(p.has_itk && p.itk_item); });
+    return records.filter(function(p){ return intakeQueue(p) === "intake"; });
+  },
+  needinfo: function(records){
+    return records.filter(function(p){ return intakeQueue(p) === "needinfo"; });
+  },
+  intakeother: function(records){
+    return records.filter(function(p){ return intakeQueue(p) === "other"; });
   }
 };
 function selectRecords(selectorId, records, now){

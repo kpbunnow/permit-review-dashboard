@@ -563,35 +563,47 @@ async function scenario(name, run) {
       assert.equal(hits.issued,2);
     });
 
-    await scenario("6.50: Online intake is a Ready To Issue queue with its own source, two groups, the record status and contacts", async p=>{
+    await scenario("6.51: Online Permits shows Intake, Needs Information and Ready To Issue chips; intake has its own source, the record status and one entry per contact", async p=>{
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
       let hits=0;
       await p.route('**/db/intake.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body});});
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      assert.equal(hits,0,'not loaded with Building Code');
+      const tab=p.locator('input[name=rt][value=issue]').locator('..');
+      assert.equal((await tab.innerText()).trim(),'Online Permits');
+      await tab.click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      assert.equal(hits,0,'not loaded with the section or the Ready To Issue tab');
-      assert.equal(await p.locator('#queuePreset option[value="view:intake"]').textContent(),'Online intake (trial)');
-      await p.locator('#queuePreset').selectOption('view:intake');
-      await count(p,5);
-      assert.equal(hits,1);
-      assert.match(await p.locator('input[name=rt][value=issue]').locator('..').getAttribute('class'),/is-current/);
+      assert.equal(hits,1,'the Online Permits tab loads the intake source for its chips');
+      const chip=id=>p.locator('#queueChips [data-queue-view="'+id+'"]');
+      await p.waitForFunction(()=>/^1\s*Intake/.test((document.querySelector('#queueChips [data-queue-view=intake]')||{}).innerText||''));
+      assert.deepEqual((await p.locator('#queueChips [data-queue-view]').allInnerTexts()).map(t=>t.replace(/^[\d\u2026]+\s*/,'')),
+        ['Intake','Needs Information','Ready To Issue','No review needed (trial)','Left at Intake']);
+      assert.match(await chip('needinfo').innerText(),/^3/);
+      assert.equal(await chip('issue').getAttribute('aria-pressed'),'true');
+      assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
+      await chip('intake').click();await count(p,1);
+      assert.equal(await p.locator('input[name=rt][value=intake]').isChecked(),true);
+      assert.match(await tab.getAttribute('class'),/is-current/);
       const card=cat=>p.locator('.card[data-cat="'+cat+'"]');
-      assert.match(await card('Needs Review').innerText(),/2[\s\S]*New submissions/);
-      assert.match(await card('Revisions Needed').innerText(),/3[\s\S]*Additional information/);
-      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00204"]').innerText(),/Record status Withdrawn/);
-      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]').innerText(),/New submission/);
-      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]').innerText(),/Contact/);
-      await card('Revisions Needed').click();await count(p,3);
-      await card('Revisions Needed').click();await count(p,5);
+      assert.match(await card('Needs Review').innerText(),/1[\s\S]*New submissions/);
+      const r1=p.locator('.rec[data-record-id="BLDRES-2099-00201"]');
+      assert.match(await r1.innerText(),/New submission/);
+      assert.match(await r1.innerText(),/Contact/);
+      await chip('needinfo').click();await count(p,3);
+      assert.match(await card('Revisions Needed').innerText(),/3[\s\S]*Needs Information/);
       await (await openDetails(p.locator('.rec[data-record-id="BLDRES-2099-00202"]'))).click();
       const sec=p.locator('#drawer [data-section=intake]');
       assert.match(await sec.innerText(),/Add'l Info Req'd[\s\S]*Pending Payment[\s\S]*Need site plan/);
       await p.locator('#drawerClose').click();
-      // Back to the issuance queue: the intake records are not listed there.
-      await p.locator('#queuePreset').selectOption('all');
+      await chip('intakeother').click();await count(p,1);
+      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00204"]').innerText(),/Record status Withdrawn/);
+      // Back to Ready To Issue: the intake records are not listed there.
+      await chip('issue').click();
       assert.equal(await p.locator('input[name=rt][value=issue]').isChecked(),true);
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
+      // The Queue list still offers every queue by name.
+      assert.equal(await p.locator('#queuePreset option[value="view:intake"]').textContent(),'Intake');
+      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
@@ -1739,7 +1751,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Ready To Issue", "No-review issuance (trial)", "Online intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Online Permits", "No-review issuance (trial)", "Intake (trial)", "Needs Information (trial)", "Records left at Intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // Seven unfinished Historic permits; Not Required and approval-only are excluded.
       await count(p, 7);
@@ -1785,7 +1797,11 @@ async function scenario(name, run) {
       // Landmark's Approved). 6.21: no "Most urgent" tag or "Show all";
       // Full details lists both.
       assert.deepEqual((await rec8.locator('.track.t-hist').evaluateAll(es => es.map(e => e.getAttribute('data-label')))).sort(), ["Landmark Review", "Local Historic Review"]);
-      assert.deepEqual(await rec8.locator('.track.t-hist:visible .trk-h').allInnerTexts(), ["Local Historic Review"]);
+      // 6.51 (staff request): one line, no task names, no balance in Historic.
+      assert.equal(await rec8.locator('.track.t-hist:visible').count(), 1);
+      assert.equal(await rec8.locator('.track.t-hist:visible').getAttribute('data-label'), "Local Historic Review");
+      assert.equal(await rec8.locator('.trk-h:visible').count(), 0);
+      assert.equal(await p.locator('#list .balance:visible').count(), 0);
       assert.equal(await rec8.locator('.track.t-hist-hld.is-lead').count(), 1);
       assert.equal(await rec8.locator('.lead-tag, .tasks-toggle, .task-summary').count(), 0);
       const rec7 = p.locator('.rec', { hasText: 'BLDRPR-2026-90007' });
@@ -2029,7 +2045,7 @@ async function scenario(name, run) {
       assert.equal(await p.locator('#accelaModuleSetting').inputValue(),'Contracts');
       await p.locator('#accelaModuleSetting').selectOption('reset');await p.locator('#applyAccelaModule').click();
       await p.waitForURL(url=>url.searchParams.get('module')==='reset');await count(p,4);
-      assert.match(await link().getAttribute('href'),/module=Enforcement&/);
+      assert.match(await link().getAttribute('href'),/module=Permitting&/);  // 6.51: the default
       assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-accela-module')),null);
       assert.equal(await p.evaluate(()=>localStorage.getItem('synthetic-personal-note')),'Synthetic note');
     });
