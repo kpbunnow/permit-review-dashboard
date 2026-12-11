@@ -1,7 +1,9 @@
 "use strict";
 // 6.50 (trial): the Online intake queue. BLD records left at an open Intake
 // task, as a queue in the Ready To Issue tab; two groups (New submissions,
-// Additional information); contacts on the row. Synthetic data only.
+// Additional information); contacts on the row. 6.51: the tab is Online
+// Permits, with three queues (Intake, Needs Information, Left at Intake) and
+// one entry per contact. Synthetic data only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -33,19 +35,39 @@ test('parses the queue and keeps only BLD records', () => {
   assert.throws(() => D.parseIntakeXml('<Report xmlns="Other" Name="Other"/>'), /not the dashboard's online intake queue/);
 });
 
-test('the queue sits in the Ready To Issue tab, loads only its own source, and is a record view', () => {
+test('the queues sit in the Online Permits tab, load their own source (and the tab its), and are record views', () => {
   const D = domain();
   const v = D.reviewTypeDef('intake');
-  assert.equal(v.queueOf, 'issue');
-  assert.equal(v.loadOnOpen, true);
+  assert.equal(D.reviewTypeDef('issue').label, 'Online Permits');
+  assert.equal(D.reviewTypeDef('issue').queueSelfLabel, 'Ready To Issue');
+  ['intake', 'needinfo', 'intakeother'].forEach(id => {
+    assert.equal(D.reviewTypeDef(id).queueOf, 'issue');
+    assert.equal(D.reviewTypeDef(id).loadOnOpen, true);
+    assert.equal(D.reviewTypeDef(id).track, 'itk');
+  });
+  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(t => t.queueMain), t => t.queueLabel), ['Intake', 'Needs Information']);
   assert.equal(D.REVIEW_TRACKS[v.track].kind, 'record');
-  assert.deepEqual(Array.from(D.reportsInSection('bcr', 'intake')), ['intake']);
-  // Not loaded with the section: opening Building Code never queries intake.
+  // A queue loads its own source and the issuance list its tab chip counts.
+  assert.deepEqual(Array.from(D.reportsInSection('bcr', 'intake')), ['intake', 'issuance']);
+  // The Online Permits tab loads the intake source too, for its chips.
+  assert.equal(D.reportsInSection('bcr', 'issue').includes('intake'), true);
+  // Not loaded with the rest of the section: opening Building Code never queries intake.
   assert.equal(D.reportsInSection('bcr', 'plan').includes('intake'), false);
   // Its own row family: opening it never builds the issued rows, nor the reverse.
   assert.equal(D.viewFamily('intake'), 'record:itk');
   assert.equal(D.viewFamily('issued'), 'record:isd');
   assert.equal(D.viewFamily('issue'), 'review');
+});
+
+test('three queues: Intake is Online Submittal, Needs Information waits on the applicant, the rest are left at Intake', () => {
+  const D = domain(), {permits} = merged(D);
+  const all = Array.from(permits.values());
+  const ids = sel => Array.from(D.selectRecords(sel, all), p => p.record_id).sort();
+  assert.deepEqual(ids('intake'), ['BLDRES-2099-00201']);
+  assert.deepEqual(ids('needinfo'), ['BLDCOM-2099-00203', 'BLDRES-2099-00202', 'BLDRES-2099-00205']);
+  assert.deepEqual(ids('intakeother'), ['BLDRES-2099-00204']);
+  // Every record at Intake is in exactly one queue.
+  assert.equal(ids('intake').length + ids('needinfo').length + ids('intakeother').length, all.length);
 });
 
 test('every record is an intake item, never a review, listed by its own selector', () => {
@@ -61,15 +83,15 @@ test('every record is an intake item, never a review, listed by its own selector
   assert.equal(D.taskStaff(t), '');
 });
 
-test('two groups: Additional information by Intake status or record status, New submissions otherwise', () => {
+test('two groups: Needs Information by Intake status or record status, New submissions otherwise', () => {
   const D = domain(), {permits} = merged(D);
   const v = D.reviewTypeDef('intake');
   const group = id => v.categoryNames[task(D, permits.get(id)).cat];
   assert.equal(group('BLDRES-2099-00201'), 'New submissions');          // fresh online submittal
-  assert.equal(group('BLDRES-2099-00202'), 'Additional information');   // Add'l Info Req'd
-  assert.equal(group('BLDCOM-2099-00203'), 'Additional information');   // record status Additional Info Required
+  assert.equal(group('BLDRES-2099-00202'), 'Needs Information');   // Add'l Info Req'd
+  assert.equal(group('BLDCOM-2099-00203'), 'Needs Information');   // record status Additional Info Required
   assert.equal(group('BLDRES-2099-00204'), 'New submissions');          // moved on without closing Intake: still listed
-  assert.equal(group('BLDRES-2099-00205'), 'Additional information');   // Application Incomplete
+  assert.equal(group('BLDRES-2099-00205'), 'Needs Information');   // Application Incomplete
   // Spelling and spacing differences do not matter.
   assert.equal(D.intakeNeedsInfo("ADD'L  INFO REQ'D", ''), true);
   assert.equal(D.intakeNeedsInfo('', 'additional info required'), true);
@@ -102,7 +124,8 @@ test('ages are business days: from the date filed while nothing is set, else fro
 test('contacts come with the row: applicant and professional, then the application contact', () => {
   const D = domain(), {permits} = merged(D);
   const p = permits.get('BLDRES-2099-00201');
-  assert.deepEqual(Object.values(p.contacts).map(c => [c[0], c[2]]), [['Pat Example (Applicant)', 'pat@example.com']]);
+  // 6.51: the Applicant who is also the professional is one entry, with both types.
+  assert.deepEqual(Object.values(p.contacts).map(c => [c[0], c[2]]), [['Pat Example (Applicant, GENERAL)', 'pat@example.com']]);
   assert.equal(p.contact_labels.contacts, 'Applicant and professional');
   const q = permits.get('BLDRES-2099-00202');
   assert.deepEqual(Object.values(q.contacts).map(c => c[0]), ['Example Builders (Contractor)']);
@@ -118,4 +141,20 @@ test('Full details says what the source reported about the intake', () => {
   assert.match(html, /Record status<\/dt><dd>Pending Payment/);
   assert.match(html, /Need site plan/);
   assert.match(D.intakeDetailHtml(permits.get('BLDRES-2099-00201')), /None set \(new submission\)/);
+});
+
+test('addContact keeps one entry per person: same email and phone, types combined', () => {
+  const D = domain(), b = {};
+  D.addContact(b, 'FIRESIDE HEARTH HOME · PAT EXAMPLE (Applicant)', '(608) 555-0102', 'fire@example.com');
+  D.addContact(b, 'FIRESIDE HEARTH HOME · PAT EXAMPLE (GENERAL)', '608-555-0102', 'FIRE@example.com');
+  D.addContact(b, 'PAT EXAMPLE (GENERAL)', '608-555-0102', 'fire@example.com');
+  assert.deepEqual(Object.values(b).map(c => c[0]), ['FIRESIDE HEARTH HOME · PAT EXAMPLE (Applicant, GENERAL)']);
+  // No email: the same name and phone is the same person.
+  D.addContact(b, 'SAM EXAMPLE (Applicant)', '', '');
+  D.addContact(b, 'SAM EXAMPLE (Contractor)', '', '');
+  // A different phone (or email) is a different contact.
+  D.addContact(b, 'PAT EXAMPLE (Applicant)', '608-555-0109', 'fire@example.com');
+  D.addContact(b, 'SAM EXAMPLE (Owner)', '608-555-0110', '');
+  assert.deepEqual(Object.values(b).map(c => c[0]), ['FIRESIDE HEARTH HOME · PAT EXAMPLE (Applicant, GENERAL)',
+    'SAM EXAMPLE (Applicant, Contractor)', 'PAT EXAMPLE (Applicant)', 'SAM EXAMPLE (Owner)']);
 });

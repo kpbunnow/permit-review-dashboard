@@ -137,10 +137,41 @@ function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
   p[prefix + "_comments"]    = comments;
 }
 
+// One entry per person. 6.51 (staff report): an online submittal names the
+// same person as its Applicant and as its licensed professional (the
+// Applicant contact and the GENERAL contractor), so the panel showed
+// "FIRESIDE ... (Applicant)" and "FIRESIDE ... (GENERAL)" with the same phone
+// and email. A contact with the same email (or, with no email, the same name
+// before its "(type)") and the same phone is the one already listed: its
+// types are added to that entry, "(Applicant, GENERAL)", and the fuller name
+// is kept.
 function addContact(bucket, name, phone, email){
   if (!name && !phone && !email) return;
   var key = (name || "").toLowerCase() + "|" + phoneDigits(phone) + "|" + (email || "").toLowerCase();
-  if (!bucket[key]) bucket[key] = [name, phone, email];
+  if (bucket[key]) return;
+  var mine = contactNameParts(name), digits = phoneDigits(phone), mail = (email || "").toLowerCase();
+  var same = Object.keys(bucket).filter(function(k){
+    var c = bucket[k];
+    if (phoneDigits(c[1]) !== digits || (c[2] || "").toLowerCase() !== mail) return false;
+    return mail ? true : (!!mine.base && contactNameParts(c[0]).base.toLowerCase() === mine.base.toLowerCase());
+  })[0];
+  if (!same) { bucket[key] = [name, phone, email]; return; }
+  var have = contactNameParts(bucket[same][0]);
+  var base = mine.base.length > have.base.length ? mine.base : have.base;
+  var types = have.types.slice();
+  mine.types.forEach(function(t){
+    if (!types.some(function(x){ return x.toLowerCase() === t.toLowerCase(); })) types.push(t);
+  });
+  bucket[same][0] = types.length ? (base ? base + " (" + types.join(", ") + ")" : types.join(", ")) : base;
+}
+
+// "NAME (Type)" -> { base: "NAME", types: ["Type"] }; "NAME (A, B)" gives
+// both types.
+function contactNameParts(name){
+  var text = String(name || "").trim();
+  var m = text.match(/^(.*?)\s*\(([^()]*)\)$/);
+  if (!m) return { base: text, types: [] };
+  return { base: m[1], types: m[2].split(",").map(function(t){ return t.trim(); }).filter(function(t){ return !!t; }) };
 }
 
 // Merge a single XML row (object of attribute name -> string) into a permit.

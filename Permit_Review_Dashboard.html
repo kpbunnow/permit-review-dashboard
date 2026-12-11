@@ -512,6 +512,7 @@
      status cards; the open queue is highlighted. Buttons, not filters. */
   .queue-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px; }
   .queue-chips-l { font-size:12px; font-weight:600; color:var(--muted); margin-right:2px; }
+  .queue-chips-more { margin-left:10px; }
   .queue-chip { font:inherit; font-size:12px; }
   .queue-chip.is-on { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text); }
   .queue-chip:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
@@ -1394,6 +1395,13 @@
   .rec .track.on-line .trk-st > .rec-iss { display:flex; }
   .rec.no-line .rec-right > .rec-iss { grid-area:1 / 7; }
   .rec:not(.no-line) .rec-right > .rec-iss { display:none; }
+  /* 6.51 (staff request): the Historic view shows one line per permit,
+     with no task names ("Landmark Review", "Local Historic Review") and no
+     balance due. The task that decides the status is the one on the line;
+     every task, and the balance, stay in Full details. */
+  #list[data-rt="hist"] .t-hist .trk-h { display:none; }
+  #list[data-rt="hist"] .t-hist:not(.on-line) { display:none; }
+  #list[data-rt="hist"] .balance { display:none; }
   .rec .rec-date { grid-area:1 / 8; }
   .rec .age { grid-area:1 / 9; justify-self:end; }
   /* The task's name, where it is not the view's first task, sits under the
@@ -2238,7 +2246,11 @@ var CONFIG = {
     // -> B -> A where Enforcement returned HTTP 400. Support details lets
     // that profile remember its confirmed module without changing everyone's
     // historically compatible default or granting any new permissions.
-    DEFAULT_MODULE: "Enforcement",
+    // 6.51 (maintainer request): Permitting is now everyone's default. A
+    // person whose account cannot use it picks another module in Support
+    // details (Enforcement or Licenses, from the table above); a module
+    // someone already chose there is kept.
+    DEFAULT_MODULE: "Permitting",
     MODULE_BY_PREFIX: {
       // "ZON": "Contracts"
       // Land use records use the same module as everything else. If they
@@ -2789,6 +2801,20 @@ function issuedFailedCards(){
   return c;
 }
 
+// The Intake and Needs Information queues' cards (6.51).
+function intakeCardNames(){
+  var n = {};
+  n[CAT_NEEDS_REV] = "New submissions";
+  n[CAT_ON_APPL] = "Needs Information";
+  return n;
+}
+function intakeCardBlurbs(){
+  var b = {};
+  b[CAT_NEEDS_REV] = "Online Submittal at Intake with no request for more information: accept it, or ask for more.";
+  b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
+  return b;
+}
+
 // The views, in button order. The first is where the dashboard opens and
 // where Reset returns.
 //   id         stored in saved filters: never rename one that has shipped
@@ -2809,6 +2835,13 @@ function issuedFailedCards(){
 //   hideCategories  status cards that never apply to this view
 //   queueCards  its queue views (queueOf) show as its status cards (6.46:
 //              Issued permits); in a queue they stay a chip row
+//   queueSelfLabel  the view is itself one of its queue chips, under this
+//              name (6.51: Online Permits shows "Ready To Issue" beside
+//              Intake and Needs Information)
+//   queueMain  a queue view drawn among the main chips (with the parent's
+//              own chip, after them); the others follow under "More"
+//   alsoLoads  reports fetched with the view though no view field names
+//              them (6.51: Online Permits counts its intake queues)
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
@@ -2847,7 +2880,12 @@ var REVIEW_TYPES = [
     report: "historic", section: "bcr" },
   // A trial until staff checked it against Accela (roadmap C1); accepted
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
-  { id: "issue", label: "Ready To Issue", track: "iss", report: "issuance", section: "bcr",
+  // 6.51 (staff request): the tab is Online Permits, the clerks' tab for
+  // online submittals from Intake to issuance. Its three main chips are
+  // Intake, Needs Information and Ready To Issue (this view itself, at
+  // Permit Issuance). Never rename the id "issue": saved filters store it.
+  { id: "issue", label: "Online Permits", track: "iss", report: "issuance", section: "bcr",
+    queueSelfLabel: "Ready To Issue", alsoLoads: ["intake"],
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     requires: ["hasiss"], excludes: ["hasplan"],
@@ -2897,22 +2935,45 @@ var REVIEW_TYPES = [
   // both intake and issuance, so it is a queue in the Ready To Issue tab
   // (queueOf "issue"), not a tab of its own. Its own source, loaded only
   // while it is open. Never rename the id "intake": saved filters store it.
-  { id: "intake", label: "Online intake (trial)", track: "itk", report: "intake", section: "bcr",
-    queueOf: "issue", queueLabel: "Online intake (trial)",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true,
+  // Online intake (6.50 trial). 6.51 (staff request): three queues of
+  // the Online Permits tab. Intake: record status Online Submittal (the id
+  // "intake" is the 6.50 queue, kept for saved filters); Needs Information:
+  // waiting on the applicant; Records left at Intake: every other record
+  // with an open Intake task (In Process, Issued, Withdrawn, ...), the
+  // Intake tasks to close in Accela.
+  { id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Intake", queueMain: true,
+    why: "Record status Online Submittal, at an open Intake task",
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
-    hideCategories: [CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    categoryNames: intakeCardNames(),
+    categoryBlurbs: intakeCardBlurbs() },
+  { id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
+    why: "At Intake, waiting on the applicant for more information",
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    detailLead: "intake",
+    hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    categoryNames: intakeCardNames(),
+    categoryBlurbs: intakeCardBlurbs() },
+  { id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Left at Intake",
+    why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
+    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    detailLead: "intake",
+    hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: (function(){
       var n = {};
-      n[CAT_NEEDS_REV] = "New submissions";
-      n[CAT_ON_APPL] = "Additional information";
+      n[CAT_NEEDS_REV] = "Intake task still open";
       return n;
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "At Intake with no request for more information. The row shows the record status when it is not Online Submittal: a record that moved on is an Intake task to close in Accela.";
-      b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
+      b[CAT_NEEDS_REV] = "The record has moved on (its status is on the row) but its Intake task is still open. Close the task in Accela.";
       return b;
     })() },
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
@@ -3583,10 +3644,41 @@ function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
   p[prefix + "_comments"]    = comments;
 }
 
+// One entry per person. 6.51 (staff report): an online submittal names the
+// same person as its Applicant and as its licensed professional (the
+// Applicant contact and the GENERAL contractor), so the panel showed
+// "FIRESIDE ... (Applicant)" and "FIRESIDE ... (GENERAL)" with the same phone
+// and email. A contact with the same email (or, with no email, the same name
+// before its "(type)") and the same phone is the one already listed: its
+// types are added to that entry, "(Applicant, GENERAL)", and the fuller name
+// is kept.
 function addContact(bucket, name, phone, email){
   if (!name && !phone && !email) return;
   var key = (name || "").toLowerCase() + "|" + phoneDigits(phone) + "|" + (email || "").toLowerCase();
-  if (!bucket[key]) bucket[key] = [name, phone, email];
+  if (bucket[key]) return;
+  var mine = contactNameParts(name), digits = phoneDigits(phone), mail = (email || "").toLowerCase();
+  var same = Object.keys(bucket).filter(function(k){
+    var c = bucket[k];
+    if (phoneDigits(c[1]) !== digits || (c[2] || "").toLowerCase() !== mail) return false;
+    return mail ? true : (!!mine.base && contactNameParts(c[0]).base.toLowerCase() === mine.base.toLowerCase());
+  })[0];
+  if (!same) { bucket[key] = [name, phone, email]; return; }
+  var have = contactNameParts(bucket[same][0]);
+  var base = mine.base.length > have.base.length ? mine.base : have.base;
+  var types = have.types.slice();
+  mine.types.forEach(function(t){
+    if (!types.some(function(x){ return x.toLowerCase() === t.toLowerCase(); })) types.push(t);
+  });
+  bucket[same][0] = types.length ? (base ? base + " (" + types.join(", ") + ")" : types.join(", ")) : base;
+}
+
+// "NAME (Type)" -> { base: "NAME", types: ["Type"] }; "NAME (A, B)" gives
+// both types.
+function contactNameParts(name){
+  var text = String(name || "").trim();
+  var m = text.match(/^(.*?)\s*\(([^()]*)\)$/);
+  if (!m) return { base: text, types: [] };
+  return { base: m[1], types: m[2].split(",").map(function(t){ return t.trim(); }).filter(function(t){ return !!t; }) };
 }
 
 // Merge a single XML row (object of attribute name -> string) into a permit.
@@ -4111,8 +4203,16 @@ var RECORD_SELECTORS = {
     return records.filter(function(p){ return issuedExpiredToClose(p, now); });
   },
   // Online intake (6.50, trial): every record the intake source reported.
+  // 6.51: the Online Permits tab's three intake queues split the records
+  // at an open Intake task (intakeQueue, 59e-intake.js).
   intake: function(records){
-    return records.filter(function(p){ return !!(p.has_itk && p.itk_item); });
+    return records.filter(function(p){ return intakeQueue(p) === "intake"; });
+  },
+  needinfo: function(records){
+    return records.filter(function(p){ return intakeQueue(p) === "needinfo"; });
+  },
+  intakeother: function(records){
+    return records.filter(function(p){ return intakeQueue(p) === "other"; });
   }
 };
 function selectRecords(selectorId, records, now){
@@ -5915,14 +6015,23 @@ function reportsInSection(section, rt){
   // must not query unrelated review/assignment datasets. Previously requested
   // sources still retain their own refresh lifecycle in sourcesNeeded.
   // Its companions (6.33: the issued permits' contacts) come with it.
+  // 6.51: alsoLoads adds the reports a view counts without listing them
+  // (Online Permits and its intake queues count each other's records).
+  function withAlso(list, t){
+    (t.alsoLoads || []).forEach(function(id){
+      [id].concat(reportCompanions(id)).forEach(function(x){ if (list.indexOf(x) < 0) list.push(x); });
+    });
+    return list;
+  }
   if (sectionOf(current) === section && (REVIEW_TRACKS[selected.track] || {}).kind === "record") {
-    return [selected.report || "main"].concat(reportCompanions(selected.report || "main"));
+    return withAlso([selected.report || "main"].concat(reportCompanions(selected.report || "main")), selected);
   }
   viewsInSection(section).forEach(function(t){
     if (t.loadOnOpen && t.id !== current) return;
     [t.report || "main"].concat(reportCompanions(t.report || "main")).forEach(function(id){
       if (ids.indexOf(id) < 0) ids.push(id);
     });
+    if (t.id === current) withAlso(ids, t);
   });
   // Sources that serve a whole section rather than one view (the task list).
   Object.keys(REPORT_SOURCES).forEach(function(id){
@@ -7470,7 +7579,7 @@ function mergeIssuedInspectionRows(permits, rows){
 // per record whose number starts BLD (building, plumbing, electrical, HVAC)
 // and whose Intake workflow task is active and not complete, read live from
 // Accela. The clerical staff who accept online submittals work it; it is a
-// queue in the Ready To Issue tab (REVIEW_TYPES "intake", queueOf "issue"),
+// queue in the Online Permits tab (REVIEW_TYPES "intake", queueOf "issue"),
 // since the same staff handle intake and issuance (maintainer, December 11,
 // 2026).
 //
@@ -7482,6 +7591,9 @@ function mergeIssuedInspectionRows(permits, rows){
 //   - Additional information: the Intake status is Add'l Info Req'd or
 //     Application Incomplete, or the record status is Additional Info
 //     Required (CONFIG.INTAKE). Everything else is a New submission.
+//   - 6.51 (staff request): three queues in the Online Permits tab
+//     (intakeQueue): Intake (record status Online Submittal), Needs
+//     Information (the rule above) and Left at Intake (every other status).
 //   - Nobody is assigned on Intake, so the queue names nobody (a record
 //     track, F6: these are not reviews, and no review queue counts them).
 // Ages are business days, like the review views: from the date filed while
@@ -7585,6 +7697,16 @@ function intakeContactName(business, name, type){
 // a repeated row keeps the first. Contacts arrive on the row: the Applicant
 // and the primary professional under the first heading, the application
 // contact fields under the second.
+// Which Online Permits queue a record at Intake belongs to (6.51): waiting
+// on the applicant is "needinfo"; otherwise record status Online Submittal
+// is "intake" and anything else "other"; "" when it is not at Intake.
+function intakeQueue(p){
+  var t = p && p.has_itk ? p.itk_item : null;
+  if (!t) return "";
+  if (t.needsInfo) return "needinfo";
+  return clean(t.recordStatus).toLowerCase() === CONFIG.INTAKE.ONLINE_STATUS.toLowerCase() ? "intake" : "other";
+}
+
 function mergeIntakeRows(permits, rows){
   var skipped = rows.scopeSkipped || 0;
   rows.forEach(function(row){
@@ -11941,23 +12063,39 @@ function syncQueueChips(rt){
   key += asCards ? "|cards" : "";
   if (key === _queueChipsKey && STATE.permits === box._permits) return;
   _queueChipsKey = key; box._permits = STATE.permits;
-  box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">Queues</span>') + kids.map(function(k){
-    var need = k.countsNeed && !(reports[k.countsNeed] && reports[k.countsNeed].ok);
-    var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
-    var n = need ? "\u2026" : String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+  // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
+  // Intake, Needs Information, then Ready To Issue); the queues not marked
+  // queueMain follow under "More".
+  var parentDef = reviewTypeDef(parent), self = parentDef.queueSelfLabel;
+  var main = self ? kids.filter(function(k){ return k.queueMain; }).concat([parentDef]) : kids;
+  var more = self ? kids.filter(function(k){ return !k.queueMain; }) : [];
+  function chip(k){
+    var isSelf = k.id === parent;
+    var needId = isSelf ? (k.report || "main") : k.countsNeed;
+    var need = needId && !(reports[needId] && reports[needId].ok);
+    var n;
+    if (need) n = "\u2026";
+    else if (isSelf) n = String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
+    else {
+      var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
+      n = String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+    }
     var on = k.id === rt;
-    var title = on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
+    var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
+      on ? "Back to all " + (parentDef.noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
     var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '">' + n + '</span><span class="' + labelCls + '">' + esc(k.queueLabel || k.label) + '</span></button>';
-  }).join("");
+      '<span class="' + numCls + '">' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+  }
+  box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
+    (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
   box.onclick = function(ev){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
     if (!btn) return;
     var queue = document.getElementById("queuePreset"), id = btn.getAttribute("data-queue-view");
-    queue.value = id === reviewType() ? "all" : "view:" + id;
+    queue.value = id === reviewType() || id === parent ? "all" : "view:" + id;
     onQueueChange();
   };
 }

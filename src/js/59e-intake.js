@@ -7,7 +7,7 @@
 // per record whose number starts BLD (building, plumbing, electrical, HVAC)
 // and whose Intake workflow task is active and not complete, read live from
 // Accela. The clerical staff who accept online submittals work it; it is a
-// queue in the Ready To Issue tab (REVIEW_TYPES "intake", queueOf "issue"),
+// queue in the Online Permits tab (REVIEW_TYPES "intake", queueOf "issue"),
 // since the same staff handle intake and issuance (maintainer, December 11,
 // 2026).
 //
@@ -19,6 +19,9 @@
 //   - Additional information: the Intake status is Add'l Info Req'd or
 //     Application Incomplete, or the record status is Additional Info
 //     Required (CONFIG.INTAKE). Everything else is a New submission.
+//   - 6.51 (staff request): three queues in the Online Permits tab
+//     (intakeQueue): Intake (record status Online Submittal), Needs
+//     Information (the rule above) and Left at Intake (every other status).
 //   - Nobody is assigned on Intake, so the queue names nobody (a record
 //     track, F6: these are not reviews, and no review queue counts them).
 // Ages are business days, like the review views: from the date filed while
@@ -122,6 +125,16 @@ function intakeContactName(business, name, type){
 // a repeated row keeps the first. Contacts arrive on the row: the Applicant
 // and the primary professional under the first heading, the application
 // contact fields under the second.
+// Which Online Permits queue a record at Intake belongs to (6.51): waiting
+// on the applicant is "needinfo"; otherwise record status Online Submittal
+// is "intake" and anything else "other"; "" when it is not at Intake.
+function intakeQueue(p){
+  var t = p && p.has_itk ? p.itk_item : null;
+  if (!t) return "";
+  if (t.needsInfo) return "needinfo";
+  return clean(t.recordStatus).toLowerCase() === CONFIG.INTAKE.ONLINE_STATUS.toLowerCase() ? "intake" : "other";
+}
+
 function mergeIntakeRows(permits, rows){
   var skipped = rows.scopeSkipped || 0;
   rows.forEach(function(row){

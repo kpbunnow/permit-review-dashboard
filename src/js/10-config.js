@@ -445,7 +445,11 @@ var CONFIG = {
     // -> B -> A where Enforcement returned HTTP 400. Support details lets
     // that profile remember its confirmed module without changing everyone's
     // historically compatible default or granting any new permissions.
-    DEFAULT_MODULE: "Enforcement",
+    // 6.51 (maintainer request): Permitting is now everyone's default. A
+    // person whose account cannot use it picks another module in Support
+    // details (Enforcement or Licenses, from the table above); a module
+    // someone already chose there is kept.
+    DEFAULT_MODULE: "Permitting",
     MODULE_BY_PREFIX: {
       // "ZON": "Contracts"
       // Land use records use the same module as everything else. If they

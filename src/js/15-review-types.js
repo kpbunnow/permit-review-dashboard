@@ -206,6 +206,20 @@ function issuedFailedCards(){
   return c;
 }
 
+// The Intake and Needs Information queues' cards (6.51).
+function intakeCardNames(){
+  var n = {};
+  n[CAT_NEEDS_REV] = "New submissions";
+  n[CAT_ON_APPL] = "Needs Information";
+  return n;
+}
+function intakeCardBlurbs(){
+  var b = {};
+  b[CAT_NEEDS_REV] = "Online Submittal at Intake with no request for more information: accept it, or ask for more.";
+  b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
+  return b;
+}
+
 // The views, in button order. The first is where the dashboard opens and
 // where Reset returns.
 //   id         stored in saved filters: never rename one that has shipped
@@ -226,6 +240,13 @@ function issuedFailedCards(){
 //   hideCategories  status cards that never apply to this view
 //   queueCards  its queue views (queueOf) show as its status cards (6.46:
 //              Issued permits); in a queue they stay a chip row
+//   queueSelfLabel  the view is itself one of its queue chips, under this
+//              name (6.51: Online Permits shows "Ready To Issue" beside
+//              Intake and Needs Information)
+//   queueMain  a queue view drawn among the main chips (with the parent's
+//              own chip, after them); the others follow under "More"
+//   alsoLoads  reports fetched with the view though no view field names
+//              them (6.51: Online Permits counts its intake queues)
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
@@ -264,7 +285,12 @@ var REVIEW_TYPES = [
     report: "historic", section: "bcr" },
   // A trial until staff checked it against Accela (roadmap C1); accepted
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
-  { id: "issue", label: "Ready To Issue", track: "iss", report: "issuance", section: "bcr",
+  // 6.51 (staff request): the tab is Online Permits, the clerks' tab for
+  // online submittals from Intake to issuance. Its three main chips are
+  // Intake, Needs Information and Ready To Issue (this view itself, at
+  // Permit Issuance). Never rename the id "issue": saved filters store it.
+  { id: "issue", label: "Online Permits", track: "iss", report: "issuance", section: "bcr",
+    queueSelfLabel: "Ready To Issue", alsoLoads: ["intake"],
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     requires: ["hasiss"], excludes: ["hasplan"],
@@ -314,22 +340,45 @@ var REVIEW_TYPES = [
   // both intake and issuance, so it is a queue in the Ready To Issue tab
   // (queueOf "issue"), not a tab of its own. Its own source, loaded only
   // while it is open. Never rename the id "intake": saved filters store it.
-  { id: "intake", label: "Online intake (trial)", track: "itk", report: "intake", section: "bcr",
-    queueOf: "issue", queueLabel: "Online intake (trial)",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true,
+  // Online intake (6.50 trial). 6.51 (staff request): three queues of
+  // the Online Permits tab. Intake: record status Online Submittal (the id
+  // "intake" is the 6.50 queue, kept for saved filters); Needs Information:
+  // waiting on the applicant; Records left at Intake: every other record
+  // with an open Intake task (In Process, Issued, Withdrawn, ...), the
+  // Intake tasks to close in Accela.
+  { id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Intake", queueMain: true,
+    why: "Record status Online Submittal, at an open Intake task",
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
-    hideCategories: [CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    categoryNames: intakeCardNames(),
+    categoryBlurbs: intakeCardBlurbs() },
+  { id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
+    why: "At Intake, waiting on the applicant for more information",
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    detailLead: "intake",
+    hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    categoryNames: intakeCardNames(),
+    categoryBlurbs: intakeCardBlurbs() },
+  { id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Left at Intake",
+    why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
+    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    detailLead: "intake",
+    hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: (function(){
       var n = {};
-      n[CAT_NEEDS_REV] = "New submissions";
-      n[CAT_ON_APPL] = "Additional information";
+      n[CAT_NEEDS_REV] = "Intake task still open";
       return n;
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "At Intake with no request for more information. The row shows the record status when it is not Online Submittal: a record that moved on is an Intake task to close in Accela.";
-      b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
+      b[CAT_NEEDS_REV] = "The record has moved on (its status is on the row) but its Intake task is still open. Close the task in Accela.";
       return b;
     })() },
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the

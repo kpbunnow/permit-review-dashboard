@@ -455,23 +455,39 @@ function syncQueueChips(rt){
   key += asCards ? "|cards" : "";
   if (key === _queueChipsKey && STATE.permits === box._permits) return;
   _queueChipsKey = key; box._permits = STATE.permits;
-  box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">Queues</span>') + kids.map(function(k){
-    var need = k.countsNeed && !(reports[k.countsNeed] && reports[k.countsNeed].ok);
-    var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
-    var n = need ? "\u2026" : String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+  // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
+  // Intake, Needs Information, then Ready To Issue); the queues not marked
+  // queueMain follow under "More".
+  var parentDef = reviewTypeDef(parent), self = parentDef.queueSelfLabel;
+  var main = self ? kids.filter(function(k){ return k.queueMain; }).concat([parentDef]) : kids;
+  var more = self ? kids.filter(function(k){ return !k.queueMain; }) : [];
+  function chip(k){
+    var isSelf = k.id === parent;
+    var needId = isSelf ? (k.report || "main") : k.countsNeed;
+    var need = needId && !(reports[needId] && reports[needId].ok);
+    var n;
+    if (need) n = "\u2026";
+    else if (isSelf) n = String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
+    else {
+      var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
+      n = String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+    }
     var on = k.id === rt;
-    var title = on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
+    var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
+      on ? "Back to all " + (parentDef.noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
     var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
     var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
     return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
       '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
-      '<span class="' + numCls + '">' + n + '</span><span class="' + labelCls + '">' + esc(k.queueLabel || k.label) + '</span></button>';
-  }).join("");
+      '<span class="' + numCls + '">' + n + '</span><span class="' + labelCls + '">' + esc(isSelf ? self : (k.queueLabel || k.label)) + '</span></button>';
+  }
+  box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">' + (self ? "Show" : "Queues") + '</span>') + main.map(chip).join("") +
+    (more.length ? '<span class="queue-chips-l queue-chips-more">More</span>' + more.map(chip).join("") : "");
   box.onclick = function(ev){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
     if (!btn) return;
     var queue = document.getElementById("queuePreset"), id = btn.getAttribute("data-queue-view");
-    queue.value = id === reviewType() ? "all" : "view:" + id;
+    queue.value = id === reviewType() || id === parent ? "all" : "view:" + id;
     onQueueChange();
   };
 }
