@@ -1,0 +1,275 @@
+// Browser scenarios: search, filters, queue presets, saved views and Staff names.
+// Run just these with: node tools/browser_smoke.cjs filters
+"use strict";
+const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+
+module.exports = async function (scenario, origin) {
+    await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
+      const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" />';
+      const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'+
+        row('NRI-2099-0001','Example Counter')+row('NRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await openNoReview(p);await count(p,2);
+      await p.locator('#queuePreset').selectOption('mine');
+      await p.locator('#myReviewer').selectOption('Example Counter');await count(p,1);
+      await p.locator('#queuePreset').selectOption('view:noreview');
+      assert.equal(await p.locator('.rec:not(.hidden)').count(),2,'No-review queue must not inherit Mine from the exit action');
+      assert.doesNotMatch(await p.locator('#activeFilterChips').innerText(),/Queue:/);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      assert.equal(await p.locator('#queuePreset').inputValue(),'mine','parent queue survives the child-view transition');
+      await count(p,1);
+      await p.locator('#queuePreset').selectOption('view:noreview');await count(p,2);
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
+      await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await count(p,2);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'view:noreview');
+    });
+
+    await scenario("latency review: saved staff filters survive row-family changes", async p=>{
+      const day=new Date().toISOString().slice(0,10);
+      const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        ['Alpha','Beta'].map((name,i)=>'<Details RecordID="ISD-2099-710'+i+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" AssignedStaff="Example '+name+'"/>').join('')+'</Details_Collection></Issued></Report>';
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,2);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await openFilters(p);await p.locator('.f-rev[value="Example Alpha"]').locator('..').click();await count(p,1);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('#activeFilters').innerText(),/Example Alpha/);
+      await p.locator('#q').fill('ISD-2099-7100');await count(p,1);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,0); // search is shared across views
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('.rec:not(.hidden) .pid mark').innerText(),/ISD-2099-7100/);
+    });
+
+    await scenario("6.26: no Other reviews view; task rows for a permit no report lists add nothing", async p=>{
+      const extra='<Details RecordID="OTH-2026-0003" ProcessId="7" StepId="13" Task="Plan Review" Active="Y" Complete="N" AssignedTo="Other Reviewer" AssignedDept="Building" Address="13 EXAMPLE ST" />';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=other]').count(),0);
+      assert.equal(await p.locator('.rec[data-record-id="OTH-2026-0003"]').count(),0);
+      assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
+    });
+
+    await scenario("6.26: a saved Other reviews view opens the first view instead", async p=>{
+      await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'other'})));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(),true);
+      assert.equal(await p.locator('#statusOverlay').isVisible(),false);
+    });
+
+    await scenario("current assignment comes from the live task list and says when it is not reported", async p=>{
+      // Reassigned in Accela: the report still names the last actor.
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('AssignedTo="Pat Reviewer"','AssignedTo="Casey Owner"')}));
+      await p.goto(origin);await count(p,4);
+      const rec=p.locator('.rec[data-record-id="TEST-2026-0002"]');
+      assert.match(await rec.innerText(),/Assigned to:\s*Casey Owner/);
+      await p.unroute('**/db/tasks.xml');
+      await p.route('**/db/tasks.xml',r=>r.fulfill({status:502,contentType:'text/plain',body:'database unavailable'}));
+      await p.reload();await count(p,4);
+      const row=p.locator('.rec[data-record-id="TEST-2026-0002"]');
+      // 6.15: the line shows the name only; "Last action by" is the hover text and the label read aloud.
+      assert.match(await row.innerText(),/Last action by:\s*Pat Reviewer/);assert.doesNotMatch(await row.innerText(),/Assigned to:/);
+      assert.match(await row.locator('.track.on-line .trk-who').getAttribute('title'),/^Last action by: Pat Reviewer/);
+      assert.equal(await row.locator('.track.on-line .trk-who .visually-hidden').evaluate(e=>e.getBoundingClientRect().width<=1),true);
+      await row.getByText('Full details').click();
+      assert.match(await p.locator('#drawer').innerText(),/Not reported\s*\(last action by Pat Reviewer\)/);
+    });
+
+    await scenario("load, review types, search and highlighting", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#q').fill('Garage'); await count(p, 1);
+      await p.waitForSelector('mark');
+      assert.match(await p.locator('mark').first().innerText(), /garage/i);
+      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
+      await p.locator('input[name=rt][value=sign]').locator('..').click(); await count(p, 1);
+      assert.match(await p.locator('.rec:not(.hidden)').innerText(), /ZON-TEST/);
+    });
+
+    await scenario("category, subcategory, reviewer, saved view and refresh", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('.f-cat[value="Needs Review"]').locator('..').click(); await count(p, 1);
+      await p.locator('.f-needsub').first().locator('..').click();
+      await openFilters(p); await p.locator('.f-rev[value="Pat Reviewer"]').locator('..').click();
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 1);
+      assert.equal(await p.locator('.f-needsub').first().isChecked(), true);
+      await p.reload(); await count(p, 1);
+      assert.equal(await p.locator('.f-rev[value="Pat Reviewer"]').isChecked(), true);
+      await p.evaluate(() => localStorage.setItem('permit-dash-saved-filters', '{"rt":"\\\"","cats":7,"revs":{}}'));
+      await p.reload(); await count(p, 4);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+    });
+
+    await scenario("department filters and queue presets survive switching and saved reloads", async p => {
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#queuePreset').selectOption('mine'); await count(p, 0);
+      assert.match(await p.locator('#emptyStateText').innerText(), /Choose your reviewer name/);
+      await p.locator('#myReviewer').selectOption('Pat Reviewer'); await count(p, 1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'all');
+      await p.locator('#queuePreset').selectOption('unassigned'); await count(p, 1);
+      await p.locator('#saveFiltersBtn').click();
+      await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'mine');
+      await p.reload(); await count(p, 1);
+      assert.equal(await p.locator('input[name=rt]:checked').inputValue(), 'zon');
+      await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('#queuePreset').inputValue(), 'mine');
+      assert.equal(await p.locator('#myReviewer').inputValue(), 'Pat Reviewer');
+    });
+
+    await scenario("contact controls hydrate once and remain searchable before opening", async p => {
+      await p.goto(origin); await count(p, 4);
+      assert.equal(await p.locator('.cpanel input').count(), 0);
+      await p.locator('#q').fill('builder@example.com'); await count(p, 1);
+      const rec = p.locator('.rec:not(.hidden)');
+      await rec.locator('.cbtn').click();
+      assert.equal(await rec.locator('.cpanel').getAttribute('data-hydrated'), '1');
+      assert.ok(await rec.locator('.cpanel input').count() > 0);
+      assert.ok(await rec.locator('.cpanel mark').count() > 0);
+      const controls = await rec.locator('.cpanel input').count();
+      await rec.locator('.cbtn').click(); await rec.locator('.cbtn').click();
+      assert.equal(await rec.locator('.cpanel input').count(), controls);
+      await p.locator('#clear').click();
+      await p.locator('#q').fill('Deck'); await count(p, 1);
+      const highlighted = await p.locator('.rec:not(.hidden) mark').first().elementHandle();
+      await p.locator('#queuePreset').selectOption('unassigned'); await count(p, 1);
+      assert.equal(await highlighted.evaluate(el => el.isConnected), true);
+    });
+
+    await scenario("6.33: the reviewer filter finds the person the Staff column shows (last actor, first-name-only assignee)", async p => {
+      // Accela often stores an assignee's first name only ("Terry") while the
+      // person who acted is stored in full; and an unassigned task shows its
+      // last actor in Staff. Filtering by that name must find both.
+      const t = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+        taskRow("TEST-2026-0002", 1, "Plan Review", "Terry").replace('ActionBy="Terry"', 'ActionBy="Terry Example"') +
+        taskRow("TEST-2026-0003", 2, "Plan Review", "").replace('ActionBy=""', 'ActionBy="Terry Example"') +
+        taskRow("TEST-2026-0004", 3, "Zoning Review", "Alex Zoner") + '</Details_Collection></Tasks></Report>';
+      await p.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:t}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      const staff = await p.locator('.rec[data-record-id="TEST-2026-0003"]').innerText();
+      assert.match(staff, /Terry Example/);
+      await openFilters(p);
+      assert.equal(await p.locator('.f-rev[value="Terry"]').count(), 0, 'the first-name-only assignee folds into the full name');
+      await p.locator('.f-rev[value="Terry Example"]').locator('..').click();
+      const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
+      assert.deepEqual(ids, ["TEST-2026-0002", "TEST-2026-0003"]);
+    });
+
+    await scenario("ambiguous assignment stays separate from the last actor in Staff filters", async p => {
+      const t = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+        taskRow("TEST-2026-0002", 1, "Plan Review", "Alex").replace('ActionBy="Alex"', 'ActionBy="Alex Beta"') +
+        taskRow("TEST-2026-0003", 2, "Plan Review", "Alex Alpha") + '</Details_Collection></Tasks></Report>';
+      await p.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:t}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await openFilters(p);
+      await p.locator('.f-rev[value="Alex"]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'), 'TEST-2026-0002');
+      await p.locator('#clearFilters').click();
+      await openFilters(p);
+      await p.locator('.f-rev[value="Alex Alpha"]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'), 'TEST-2026-0003');
+    });
+
+    await scenario("6.34: one person written two ways (nickname, formal name) is one Staff name and one filter pill", async p => {
+      // A nickname on one task and the formal name on two others: one person
+      // (the report's first-name-only spellings are in staff-names.test.js).
+      const t = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+        taskRow("TEST-2026-0002", 1, "Plan Review", "Katherine Example") +
+        taskRow("TEST-2026-0004", 3, "Zoning Review", "Katherine Example") +
+        taskRow("TEST-2026-0003", 2, "Plan Review", "Katie Example") + '</Details_Collection></Tasks></Report>';
+      await p.route("**/db/tasks.xml", route => route.fulfill({contentType:"application/xml",body:t}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      for (const id of ["TEST-2026-0002", "TEST-2026-0003"]) {
+        assert.match(await p.locator('.rec[data-record-id="' + id + '"] .trk-who').first().innerText(), /Katherine Example\s*$/);
+      }
+      await openFilters(p);
+      const pills = await p.locator('.f-rev').evaluateAll(els => els.map(e => e.value));
+      assert.equal(pills.filter(v => /Example/.test(v) && /Kat/.test(v)).length, 1, pills.join("|"));
+      await p.locator('.f-rev[value="Katherine Example"]').locator('..').click();
+      const ids = await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.getAttribute('data-record-id')).sort());
+      assert.deepEqual(ids, ["TEST-2026-0002", "TEST-2026-0003"]);
+    });
+
+    await scenario("filter bar: collapsed extras, removable chips, counts and resets", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      // Department, queue and search are visible at once; reviewers are tucked away.
+      assert.equal(await p.locator('#q').isVisible(), true);
+      assert.equal(await p.locator('#queuePreset').isVisible(), true);
+      assert.equal(await p.locator('#reviewerList').isVisible(), false);
+      assert.equal(await p.locator('#moreFilters').getAttribute('aria-expanded'), "false");
+      assert.equal(await p.locator('#activeFilters').isVisible(), false);         // nothing active yet
+      // Pick a reviewer, collapse the area: the toggle counts it and a chip shows it.
+      await openFilters(p);
+      await p.locator('.f-rev[value="Pat Reviewer"]').locator('..').click(); await count(p, 1);
+      await p.locator('#moreFilters').click();
+      assert.equal(await p.locator('#reviewerList').isVisible(), false);
+      assert.equal(await p.locator('#moreFiltersCount').innerText(), "1");
+      assert.match(await p.locator('#moreFilters').getAttribute('aria-label'), /1 active/);
+      // Search, queue and status add chips too.
+      await p.locator('#q').fill('Garage'); await p.waitForTimeout(250);
+      await p.selectOption('#queuePreset', 'overdue'); await p.waitForTimeout(50);
+      const chips = await p.locator('.fchip').allInnerTexts();
+      assert.ok(chips.some(c => /^Search: \u201cGarage\u201d/.test(c)), chips.join("|"));
+      assert.ok(chips.some(c => /^Queue: Overdue/.test(c)), chips.join("|"));
+      assert.ok(chips.some(c => /^Reviewer: Pat Reviewer/.test(c)), chips.join("|"));
+      // Removing a chip by keyboard drops that filter and keeps focus in the chip row.
+      const revChip = p.locator('.fchip', { hasText: 'Reviewer: Pat Reviewer' });
+      assert.equal(await revChip.getAttribute('aria-label'), "Remove filter: Reviewer: Pat Reviewer");
+      await revChip.focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.locator('.f-rev[value="Pat Reviewer"]').isChecked(), false);
+      assert.equal(await p.locator('#moreFiltersCount').isVisible(), false);
+      assert.ok(await p.evaluate(() => document.activeElement.classList.contains("fchip") || document.activeElement.id === "clearFilters"));
+      // "Clear filters" clears every filter but keeps the department.
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      await openFilters(p);
+      await p.locator('.f-hgrp[value="Landmark"]').locator('..').click();
+      assert.ok((await p.locator('.fchip').allInnerTexts()).some(c => /^District: Landmark/.test(c)));
+      await p.locator('#clearFilters').click();
+      assert.equal(await p.locator('input[name=rt][value=hist]').isChecked(), true);
+      assert.equal(await p.locator('#q').inputValue(), "");
+      assert.equal(await p.locator('#queuePreset').inputValue(), "all");
+      assert.equal(await p.locator('#activeFilters').isVisible(), false);
+      await count(p, 7);
+      // Reset still returns to the first view, as before.
+      await p.locator('#clear').click(); await count(p, 4);
+      assert.equal(await p.locator('input[name=rt][value=plan]').isChecked(), true);
+    });
+
+    await scenario("filtering keeps row order; a very long name stays inside the Staff column", async p => {
+      await p.goto(origin); await count(p, 4);
+      const order = () => p.$$eval('#list .rec', e => e.map(x => x.getAttribute('data-record-id')).join(','));
+      const o1 = await order();
+      // Several filter changes that do not change ages: same order.
+      await p.locator('.f-cat[value="Needs Review"]').locator('..').click(); await count(p, 1);
+      await p.locator('#clear').click(); await count(p, 4);
+      assert.equal(await order(), o1);
+      // Every row shares one set of column widths (6.15 grid; the old
+      // per-column measuring was removed in 6.24): a much longer name is cut
+      // short inside its column instead of pushing the status along.
+      const longName = "Reviewer With An Extraordinarily Long Display Name For Measuring";
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:xml.replace(/Pat Reviewer/g, longName)}));
+      await p.route('**/db/tasks.xml', r => r.fulfill({contentType:'application/xml',body:tasksXml.replace(/Pat Reviewer/g, longName)}));
+      const statusX = () => p.$$eval('#list .rec:not(.hidden) .track.on-line .trk-st', e => e.map(x => Math.round(x.getBoundingClientRect().left)));
+      const before = new Set(await statusX());
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 4);
+      const who = p.locator('#list .rec:not(.hidden) .track.on-line .trk-who', {hasText: 'Extraordinarily'}).first();
+      const fit = await who.evaluate(el => ({over: el.scrollWidth > el.clientWidth, right: el.getBoundingClientRect().right,
+        next: el.closest('.rec').querySelector('.cbubble, .details-btn').getBoundingClientRect().left}));
+      assert.ok(fit.over && fit.right <= fit.next, 'long name cut short inside its column: ' + JSON.stringify(fit));
+      assert.deepEqual(new Set(await statusX()), before);
+    });
+};

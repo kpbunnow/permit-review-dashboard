@@ -232,7 +232,7 @@ class BuildTests(unittest.TestCase):
 class RuntimeFilesTests(unittest.TestCase):
 
     def test_runtime_files_present(self):
-        for name in ("serve_dashboard.py", "report_scripts.py", "Permit_Review_Dashboard.html",
+        for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "Permit_Review_Dashboard.html",
                      "Start_Dashboard.bat", "Start_Dashboard.ps1",
                      "Run_Service.bat", "Run_Service.ps1", "launch_app.py",
                      "install_dashboard.py", "Install_Dashboard.bat", "Uninstall_Dashboard.bat",

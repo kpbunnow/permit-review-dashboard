@@ -1,0 +1,291 @@
+// Browser scenarios: the Historic view and its report.
+// Run just these with: node tools/browser_smoke.cjs historic
+"use strict";
+const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+
+module.exports = async function (scenario, origin) {
+    await scenario("Historic reviewer and category must match the same review task", async p => {
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      await openFilters(p); await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);
+      await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 0);
+    });
+
+    await scenario("Historic view: lists, filters and ages like the other three", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      // Labels: "Review" is dropped, a fourth option is added.
+      // (Land Use's button exists but belongs to the other section, so it is hidden.)
+      const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Online Permits", "No-review issuance (trial)", "Intake (trial)", "Needs Information (trial)", "Records left at Intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      // Seven unfinished Historic permits; Not Required and approval-only are excluded.
+      await count(p, 7);
+      // "N of M" counts the permits in THIS review type, not every permit loaded.
+      assert.equal(await p.locator('#countbar').innerText(), "7 of 7 permits shown");
+      const text = await p.locator('.rec:not(.hidden)').allInnerTexts();
+      assert.ok(!text.some(t => /BLDRPR-2026-90003/.test(t)), "approval-only permit is not Historic work");
+      assert.ok(text.some(t => /BLDRPR-2026-90001/.test(t) && /Third Lake Ridge/.test(t)));
+      // A permit that is in both reports shows its Historic review here.
+      assert.ok(text.some(t => /TEST-2026-0002/.test(t) && /Hannah Historian/.test(t) && /Revisions Needed/.test(t)));
+      // District / landmark bubbles in each header, and a filter for the seven groups.
+      const bubbles = await p.locator('.rec:not(.hidden) .badge.hist-grp').allInnerTexts();
+      assert.ok(bubbles.includes("Third Lake Ridge") && bubbles.includes("Landmark") && bubbles.includes("Adjacent to Landmark"));
+      assert.doesNotMatch(text.join(" "), /Task:/);      // the Task line is gone
+      await openFilters(p); const groupPills = await p.locator('#histGroupList .revpill span').allInnerTexts();
+      assert.deepEqual(groupPills, ["Marquette Bungalows", "Third Lake Ridge", "First Settlement", "Mansion Hill", "University Heights", "Landmark", "Adjacent to Landmark"]);
+      await openFilters(p); await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await count(p, 3);        // TEST-2026-0002, -90007, -90008
+      await openFilters(p); await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click(); await count(p, 4);   // either group
+      await openFilters(p); await p.locator('.f-hgrp[value="Landmark"]').locator('..').click(); await openFilters(p); await p.locator('.f-hgrp[value="Adjacent to Landmark"]').locator('..').click();
+      await count(p, 7);
+      // The group row and bubbles belong to this view only.
+      await p.locator('input[name=rt][value=plan]').locator('..').click(); await count(p, 4);
+      assert.equal(await p.locator('#histGroupList').isVisible(), false);
+      assert.equal(await p.locator('.rec:not(.hidden) .badge.hist-grp').first().isVisible(), false);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      // The reviewer filter lists the Historic reviewers, and narrows the list.
+      await openFilters(p); await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
+      await count(p, 3);      // her unfinished records; approval-only is excluded
+      // Reset goes back to the Building tab (as for every view); return to Historic.
+      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      // Status cards work on this view; Approved is labelled plainly.
+      assert.match(await p.locator('.card[data-cat^="Approved"] .card-l').innerText(), /^Has approved tasks$/);
+      await p.locator('.f-cat[value="Revisions Needed"]').locator('..').click(); await count(p, 2);      // TEST-2026-0002 and -90008 (its Historic task wants a resubmit)
+      // The other views never show a Historic-only permit.
+      await p.locator('#clear').click(); await count(p, 4);
+      assert.doesNotMatch(await p.locator('#list').innerText(), /BLDRPR-2026-90001/);
+      // Two tasks: Landmark Review and Local Historic Review, told apart by label.
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      const rec8 = p.locator('.rec', { hasText: 'BLDRPR-2026-90008' });
+      // Both tasks are on the record; the row shows the one that decides
+      // status, age and queue (Local Historic: Revisions Needed outranks
+      // Landmark's Approved). 6.21: no "Most urgent" tag or "Show all";
+      // Full details lists both.
+      assert.deepEqual((await rec8.locator('.track.t-hist').evaluateAll(es => es.map(e => e.getAttribute('data-label')))).sort(), ["Landmark Review", "Local Historic Review"]);
+      // 6.51 (staff request): one line, no task names, no balance in Historic.
+      assert.equal(await rec8.locator('.track.t-hist:visible').count(), 1);
+      assert.equal(await rec8.locator('.track.t-hist:visible').getAttribute('data-label'), "Local Historic Review");
+      assert.equal(await rec8.locator('.trk-h:visible').count(), 0);
+      assert.equal(await p.locator('#list .balance:visible').count(), 0);
+      assert.equal(await rec8.locator('.track.t-hist-hld.is-lead').count(), 1);
+      assert.equal(await rec8.locator('.lead-tag, .tasks-toggle, .task-summary').count(), 0);
+      const rec7 = p.locator('.rec', { hasText: 'BLDRPR-2026-90007' });
+      // 5.97: one task on the card, so no name (the view button says Historic); Full details names it.
+      assert.equal(await rec7.locator('.track.t-hist:not(.hidden)').count(), 1);
+      assert.equal(await rec7.locator('.track.t-hist:not(.hidden) .trk-h').count(), 0);   // only Landmark has data
+      assert.equal(await rec7.locator('.track.t-hist:not(.hidden)').getAttribute('data-label'), "Landmark Review");
+      const rec9 = p.locator('.rec', { hasText: 'BLDRPR-2026-90009' });
+      assert.equal(await rec9.locator('.track.t-hist:not(.hidden)').count(), 1);   // neither: one block
+      assert.equal(await rec9.locator('.track.t-hist:not(.hidden)').getAttribute('data-label'), "Local Historic Review");
+      // A reviewer on either task finds the permit.
+      await openFilters(p); await p.locator('.f-rev[value="Lena Landmark"]').locator('..').click(); await count(p, 2);   // -90007 and -90008
+      await p.locator('#clear').click(); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      // Header line names what was set aside.
+      const health = await p.locator('#dataHealth').textContent();
+      assert.match(health, /1 inactive-only permit excluded from active views \(BLDRPR-2026-90004\)/);
+      assert.match(health, /unrecognized status/);
+    });
+
+    await scenario("Historic view: its own email template, sent by copy-and-paste", async p => {
+      await p.addInitScript(() => {
+        window.__mail = []; window.__clip = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
+      });
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
+      await rec.locator('.cbtn').click();
+      await rec.locator('.tmpl-toggle').click();
+      // Only the Historic template is offered here, and it is the ticked one.
+      const shown = await rec.locator('.tmpl-opt:visible').allInnerTexts();
+      assert.deepEqual(shown.map(s => s.trim()), ["Historic or Landmark Application Instructions"]);
+      assert.equal(await rec.locator('.tmpl-opt:visible input').isChecked(), true);
+      await rec.locator('.pick').first().check();
+      await rec.locator('.emailsel').click();
+      const mail = await p.evaluate(() => window.__mail);
+      const clip = await p.evaluate(() => window.__clip);
+      assert.equal(mail.length, 1);
+      const url = decodeURIComponent(mail[0]);
+      assert.match(url, /windows@example\.com/);
+      assert.match(url, /BLDRPR-2026-90001 - 10 1 EXAMPLE ST - Historic or Landmark Application Instructions/);
+      assert.match(url, /Paste the message here \(Ctrl\+V\)/);
+      assert.ok(mail[0].length <= 1900);
+      assert.equal(clip.length, 1);
+      assert.match(clip[0], /We have received your online application BLDRPR-2026-90001 at 10 1 EXAMPLE ST for:\n\nReplace 3 windows/);
+      assert.match(clip[0], /Illustrated Design Standards \(PDF\)/);
+      assert.match(await rec.locator('.emailsel').innerText(), /Message copied/);
+      // On another view the same permit offers the ordinary templates, not this one.
+      await p.locator('#clear').click(); await count(p, 4);
+      const rec2 = p.locator('.rec', { hasText: 'TEST-2026-0002' });
+      await rec2.locator('.cbtn').click();
+      await rec2.locator('.tmpl-toggle').click();
+      const other = (await rec2.locator('.tmpl-opt:visible').allInnerTexts()).map(s => s.trim());
+      assert.ok(other.length >= 3 && !other.some(s => /Historic or Landmark/.test(s)));
+    });
+
+    await scenario("Historic view: the metrics count each open task under its own reviewer", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      await p.locator('#metricsBtn').click();
+      const rowFor = async name => (await p.locator('#metricsPanel tr', { hasText: name }).first().innerText())
+        .split(/\t/).map(s => s.trim());
+      const head = (await p.locator('#metricsPanel thead tr').first().innerText()).split(/\t/).map(s => s.trim());
+      const done = head.findIndex(h => /review done/i.test(h));
+      assert.ok(done > 0, head.join("|"));
+      // BLDRPR-2026-90008: Lena's Landmark task is approved, Hannah's Local
+      // Historic task wants a resubmit. Lena's approved task now counts for her.
+      assert.equal((await rowFor("Lena Landmark"))[done], "1");
+      // ...and the permit-level totals still count that permit once.
+      assert.match(await p.locator('#metricsPanel').innerText(), /Lena Landmark/);
+    });
+
+    await scenario("Historic view: a long email whose copy fails is not opened as a paste note", async p => {
+      // If the clipboard write is refused, the draft must NOT open saying
+      // "paste" (that would paste whatever was copied before); the full link
+      // is tried instead, with an explanation.
+      await p.addInitScript(() => {
+        window.__mail = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } });
+        document.execCommand = () => false;
+      });
+      const dialogs = [];
+      p.on("dialog", d => { dialogs.push(d.message()); d.accept(); });
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      const rec = p.locator('.rec', { hasText: 'BLDRPR-2026-90001' });
+      await rec.locator('.cbtn').click();
+      await rec.locator('.pick').first().check();
+      await rec.locator('.emailsel').click();
+      await p.waitForFunction(() => window.__mail.length === 1);
+      const url = decodeURIComponent(await p.evaluate(() => window.__mail[0]));
+      assert.doesNotMatch(url, /Paste the message here/);
+      assert.match(url, /Certificate of Approval/);
+      assert.equal(dialogs.length, 1);
+      assert.match(dialogs[0], /could not be copied/);
+    });
+
+    await scenario("Historic view: a failed refresh keeps the last good Historic data", async p => {
+      let historicUp = true;
+      await p.route("**/historic.xml", route => historicUp
+        ? route.fulfill({contentType:"application/xml",body:historicXml})
+        : route.fulfill({status:500,contentType:"text/plain",body:"The report server returned HTTP 500."}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      historicUp = false;
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => /could not be refreshed/.test(document.getElementById("sourceBanner").textContent));
+      await count(p, 7);                                     // still there
+      assert.match(await p.locator('#sourceBanner').innerText(), /Historic report could not be refreshed \(HTTP 500\)\. Showing the copy loaded/);
+      historicUp = true;
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => document.getElementById("sourceBanner").classList.contains("hidden"));
+      await count(p, 7);
+    });
+
+    await scenario("Historic view: when its report fails, the other three keep working and it says why", async p => {
+      // (the default route already answers 404)
+      await p.goto(origin); await count(p, 4);
+      // Working views carry no warning; the Historic badge and button do.
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      assert.match(await p.locator('.src-badge[data-report=historic]').getAttribute('title'), /Unavailable\. HTTP 404/);
+      assert.equal(await p.locator('input[name=rt][value=hist]').locator('..').evaluate(el => el.classList.contains('src-warn')), true);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
+      assert.match(await p.locator('#sourceBanner').innerText(), /Historic report could not be loaded \(HTTP 404\)/);
+      assert.match(await p.locator('#emptyStateText').innerText(), /no permits until the Historic report loads/);
+      assert.doesNotMatch(await p.locator('#dataHealth').textContent(), /Historic/);   // said once, not twice
+      await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
+    });
+
+    await scenario("Historic view: a report with moved columns is refused, not misread", async p => {
+      const moved = historicXml.replace(/cell0=/g, "cellX=").replace(/cell1=/g, "cell0=").replace(/cellX=/g, "cell1=");
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:moved}));
+      await p.goto(origin); await count(p, 4);
+      assert.match(await p.locator('.src-badge[data-report=historic]').getAttribute('title'), /different layout/);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 0);
+    });
+
+    await scenario("superseded Historic responses cannot replace newer fallback data", async p => {
+      let held, calls = 0, ready;
+      const intercepted = new Promise(resolve => { ready = resolve; });
+      await p.route('**/historic.xml', r => {
+        calls++;
+        if (calls === 1) { held = r; ready(); return; }
+        return calls === 2
+          ? r.fulfill({contentType:'application/xml',body:historicXml.replace(/Hannah Historian/g,'New Reviewer')})
+          : r.fulfill({status:503,body:'synthetic outage'});
+      });
+      await p.goto(origin); await intercepted;
+      await p.locator('#fileInput').setInputFiles({name:'manual.xml',mimeType:'application/xml',buffer:Buffer.from(fixture)});
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      const oldResponse = p.waitForResponse('**/historic.xml');
+      await held.fulfill({contentType:'application/xml',body:historicXml.replace(/Hannah Historian/g,'Old Reviewer')});
+      await (await oldResponse).finished(); await p.waitForTimeout(100);
+      await p.locator('#refreshBtn').click();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      assert.match(await p.locator('#list').innerText(), /New Reviewer/);
+      assert.doesNotMatch(await p.locator('#list').innerText(), /Old Reviewer/);
+    });
+
+    await scenario("main data renders while Historic is still pending", async p => {
+      let held, ready; const waiting = new Promise(resolve => { ready = resolve; });
+      await p.route('**/historic.xml', r => { held = r; ready(); });
+      await p.goto(origin); await waiting; await count(p, 4);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      assert.equal(await p.locator('#refreshBtn').isDisabled(), true);
+      await held.fulfill({contentType:'application/xml',body:historicXml});
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+    });
+
+    await scenario("Historic remains usable when the main report fails", async p => {
+      await p.route('**/ssrs.xml', r => r.fulfill({status:503,body:'synthetic main outage'}));
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml',body:historicXml}));
+      await p.goto(origin); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#statusOverlay').isVisible(), false);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+      assert.equal(await p.locator('#sourceBanner').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=historic]').getAttribute('data-state'), 'current');
+      // The main report's failure is not hidden behind the working Historic one.
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'unavailable');
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      assert.match(await p.locator('#sourceBanner').innerText(), /Active workflow report could not be loaded \(HTTP 503\)/);
+    });
+
+    await scenario("Historic from the database: a blank active Landmark task stays beside an approved companion", async p => {
+      // Roadmap A2: presence comes from the explicit workflow flags.
+      const xml = '<Report xmlns="ActiveLandmarkHistoricReviewPermits" Name="ActiveLandmarkHistoricReviewPermits" DashboardSource="database">' +
+        '<Tablix1><Details_Collection><Details RecordID="BLDRES-2026-77001" Address="1 EXAMPLE ST" IntakeDate="2026-11-02T00:00:00" ' +
+        'Tasks="Landmark Review, Permit Issuance" HistoricStatus="Approved" HistoricReviewer="Example Companion" ' +
+        'LandmarkActive="Y" LandmarkComplete="N" HistoricActive="N" HistoricComplete="Y" /></Details_Collection></Tablix1></Report>';
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:xml}));
+      await p.goto(origin); await count(p, 4);
+      await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 1);
+      const rec = p.locator('.rec[data-record-id="BLDRES-2026-77001"]');
+      // One task on the card (5.97: no name; the block is the Landmark one).
+      assert.equal(await rec.locator('.track:visible').getAttribute('data-label'), "Landmark Review");
+      assert.doesNotMatch(await rec.innerText(), /Example Companion/);
+      await (await openDetails(rec)).click();
+      assert.match(await p.locator('.dr-record').innerText(), /Local Historic Review: Approved by Example Companion/);
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 1);
+    });
+};

@@ -76,9 +76,13 @@ Python's `urllib` cannot negotiate without third-party packages. PowerShell
 ships with Windows and authenticates as the current user. The URL is passed
 by environment variable rather than interpolated into the script, and the
 response comes back base64-encoded (`OK:<b64>` / `ERR:<code>:<msg>`) to
-avoid text-encoding corruption. The PowerShell and SQL text itself is in
-`report_scripts.py` (fixed text, shipped with each release; never read from a
-file at run time), so this module holds only the server logic.
+avoid text-encoding corruption. The SQL text itself is in
+`report_scripts.py` and the PowerShell in `report_powershell.py` (fixed text,
+shipped with each release; never read from a file at run time), so this
+module holds only the server logic. Since 6.54 the database views' source
+contracts, typed request parameters and page cursors are in
+`source_requests.py`; it never imports the server (which runs as `__main__`),
+and is handed the registries it checks with `use_registries()`.
 
 Protections against a slow or failing SSRS:
 

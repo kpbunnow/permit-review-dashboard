@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.54
+
+Nothing staff see changes; this release reorganizes the program files so they are easier to maintain.
+
+- **Two new program files ship beside the server.** `source_requests.py` holds the database views' source contracts, typed request parameters and page cursors, which were about 470 lines of `serve_dashboard.py`. `report_powershell.py` holds the three PowerShell scripts (report fetch, SQL query, database probes), which were about 400 lines of `report_scripts.py`. Both are fixed text, never read from the shared folder at run time, and are copied by installs and updates like the other program files. `serve_dashboard.py` and `report_scripts.py` re-export every moved name, so nothing that uses them changes.
+- **Browser tests by area (developers).** The 129 browser scenarios move from one 3,160-line file into nine area files under `tools/smoke/` (sources, filters, screen, work, issuance, foundation, historic, landuse, accela). `node tools/browser_smoke.cjs` still runs them all; `node tools/browser_smoke.cjs historic` runs one area.
+
 ## 6.53
 
 - **Age warnings in the Online Permits intake queues.** Ages are business days. **Intake** turns yellow at 3 and red at 5; **Needs Information** turns yellow at 7 and red at 10 (two weeks). **Left at Intake** is a clean-up list and is never flagged. The limits are in `CONFIG.INTAKE.AGE_LIMITS`.
