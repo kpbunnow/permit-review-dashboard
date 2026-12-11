@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.50
+
+- **Online intake queue (trial).** A new choice in the Ready To Issue tab's Queue list, for the clerical staff who handle both intake and issuance. It lists every BLD record (building, plumbing, electrical, HVAC) whose Intake workflow task is open in Accela, read live and loaded only while the queue is open. Two groups: **New submissions**, and **Additional information** (Intake status Add'l Info Req'd or Application Incomplete, or record status Additional Info Required). Nothing is excluded by record status or age (maintainer decision, December 11, 2026). Records that moved on without Intake being closed (Issued, Withdrawn, In Process, ...) are listed with their record status on the row, so staff can close them in Accela. Ages are business days, from the date filed until a status is set. The applicant, primary professional and application contact come with each row for the Contact button and email. Full details shows the intake facts. A new `--diagnose --database` check (`db_intake_live`) counts the records.
+- **Each record view builds only its own rows.** Opening Online intake never builds the Issued permits rows, and the reverse.
+
 ## 6.49
 
 - **Accela module names are matched whatever the case.** A module set as `?module=permitting` (lowercase) was saved and used exactly as typed. Every record link then carried `module=permitting`, and the Support details choice listed it twice ("Permitting" and "permitting"). A known module (Permitting, Enforcement, Licenses, or one in `MODULE_BY_PREFIX`) is now stored and linked in its proper spelling, and an earlier lowercase choice is corrected on the next load. An unknown name is kept as typed.

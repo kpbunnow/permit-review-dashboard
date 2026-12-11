@@ -47,8 +47,8 @@ test("every track is complete", () => {
 });
 
 test("the views, their order and labels are what staff see", () => {
-  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired", "lu"]);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign", "Historic", "Ready To Issue", "No-review issuance (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Site Plan"]);
+  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired", "lu"]);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign", "Historic", "Ready To Issue", "No-review issuance (trial)", "Online intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Site Plan"]);
   assert.equal(D.reviewTypeDef("nonsense").id, "plan");          // unknown: the first view
   assert.equal(D.trackFor("sign"), "zon");
   assert.equal(D.trackFor("lu"), "lu");
@@ -58,13 +58,14 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.deepEqual(Array.from(D.SECTIONS, s => s.label), ["Building Code Review", "Site Plan Review"]);
   const ids = D.SECTIONS.map(s => s.id);
   for (const v of D.REVIEW_TYPES) assert.ok(ids.includes(v.section), v.id + ": section " + v.section);
-  assert.deepEqual(Array.from(D.viewsInSection("bcr"), v => v.id), ["plan", "zon", "sign", "hist", "issue", "noreview", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]);
+  assert.deepEqual(Array.from(D.viewsInSection("bcr"), v => v.id), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]);
   assert.deepEqual(Array.from(D.viewsInSection("lu"), v => v.id), ["lu"]);
   assert.equal(D.sectionOf("hist"), "bcr");
   assert.equal(D.sectionOf("lu"), "lu");
   assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "issuance", "tasks"]);  // 6.10: Issued permits loads only while open
   assert.deepEqual(Array.from(D.reportsInSection("bcr", "issued")), ["issued", "issuedContacts", "issuedInspections"]);  // Record-only startup does not load unrelated task lists
   assert.deepEqual(Array.from(D.reportsInSection("bcr", "failinsp")), ["issued", "issuedContacts", "issuedInspections"]);  // 6.38: the queues read the same report
+  assert.deepEqual(Array.from(D.reportsInSection("bcr", "intake")), ["intake"]);  // 6.50: Online intake loads only its own source
   assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse"]);
 });
 

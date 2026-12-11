@@ -1861,6 +1861,11 @@ var CONFIG = {
   // Their inspection summary (DATABASE_VIEWS "issued_inspections", 6.39),
   // loaded with the view; the four Issued permits queues read it.
   ISSUED_INSPECTIONS_PROXY_URL: "/db/issued_inspections.xml",
+  // Online intake (DATABASE_VIEWS "intake", 6.50 trial): BLD records left at
+  // an open Intake task, loaded only while its queue is open. The server
+  // allows the query 90 seconds plus its 30-second margin.
+  INTAKE_PROXY_URL: "/db/intake.xml",
+  INTAKE_REPORT_TIMEOUT_MS: 140000,
   // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
   // asked for when Full details opens on an issued permit. The server allows
   // the query 30 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -1951,6 +1956,23 @@ var CONFIG = {
       EXPIRED_FROM_MONTHS: 28,        // Expired Close Permit
       EXPIRED_TO_MONTHS: 36
     }
+  },
+  // Online intake (59e-intake.js; report_scripts.INTAKE_SQL, 6.50 trial).
+  // The maintainer's rules (December 11, 2026): every BLD record whose
+  // Intake task is open is listed; it is Additional information when the
+  // Intake task status or the record status below says so (compared
+  // ignoring case and spacing), and a New submission otherwise. Spellings
+  // are as the December 11 counts showed them in Accela.
+  INTAKE: {
+    NAMESPACE: "DashboardOnlineIntake",
+    ADDITIONAL_INFO_TASK_STATUSES: ["Add'l Info Req'd", "Application Incomplete"],
+    ADDITIONAL_INFO_RECORD_STATUSES: ["Additional Info Required"],
+    // The record status a fresh portal submittal carries. Any other record
+    // status is shown on the row: an Issued or Withdrawn record still at
+    // Intake is a task to close in Accela (the clean-up staff asked for).
+    ONLINE_STATUS: "Online Submittal",
+    // The Contact panel's headings for a record only this queue lists.
+    LABELS: { contacts: "Applicant and professional", designers: "Application contact" }
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and accepted in staff testing
@@ -2665,6 +2687,26 @@ var REVIEW_TRACKS = {
          // issued, not business days; an issued permit is not waiting on staff.
          calendarAge: true,
          ageThresholds: [], // record age is not a review deadline
+         ageDefault: { warn: null, alert: null } },
+  // Online intake (59e-intake.js; 6.50 trial): one item per BLD record left
+  // at an open Intake task. A record track (F6): nobody is assigned on
+  // Intake and it is not a review, so no review queue, My work or review
+  // metric counts it. Ages are business days (from the date filed until a
+  // status is set); no time limit has been agreed, so none is flagged.
+  itk: { kind: "record", name: "Online intake", otherName: "", others: [], present: "has_itk", pickup: false,
+         namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not assigned", emptyStatus: "New submission",
+         taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
+         categorize: function(t){ return intakeCategory(t); },
+         taskOpen: function(){ return true; },
+         // As Issued permits: nobody is assigned, so no work queue or
+         // team count takes an intake task as someone's work.
+         stageOwner: (function(){
+           var o = {};
+           o[CAT_NEEDS_REV] = o[CAT_ON_APPL] = o[CAT_IN_LINE] = o[CAT_REV_DONE] = o[CAT_READY] = "done";
+           o[CAT_OTHER] = "other";
+           return o;
+         })(),
+         ageThresholds: [],
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -2848,6 +2890,29 @@ var REVIEW_TYPES = [
       b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
       b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
+  // Online intake (6.50, trial; maintainer request December 11, 2026): BLD
+  // records left at an open Intake task, for the clerical staff who handle
+  // both intake and issuance, so it is a queue in the Ready To Issue tab
+  // (queueOf "issue"), not a tab of its own. Its own source, loaded only
+  // while it is open. Never rename the id "intake": saved filters store it.
+  { id: "intake", label: "Online intake (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Online intake (trial)",
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true,
+    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    detailLead: "intake",
+    hideCategories: [CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "New submissions";
+      n[CAT_ON_APPL] = "Additional information";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "At Intake with no request for more information. The row shows the record status when it is not Online Submittal: a record that moved on is an Intake task to close in Accela.";
+      b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
       return b;
     })() },
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
@@ -4044,6 +4109,10 @@ var RECORD_SELECTORS = {
   },
   expired: function(records, now){
     return records.filter(function(p){ return issuedExpiredToClose(p, now); });
+  },
+  // Online intake (6.50, trial): every record the intake source reported.
+  intake: function(records){
+    return records.filter(function(p){ return !!(p.has_itk && p.itk_item); });
   }
 };
 function selectRecords(selectorId, records, now){
@@ -4108,6 +4177,10 @@ var DETAIL_SECTIONS = [
   { id: "issued", title: "Issued",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     html: function(p){ return issuedDetailHtml(p); } },
+  // Online intake (6.50, trial): what the source reported about the intake.
+  { id: "intake", title: "Intake",
+    applies: function(p){ return !!(p && p.has_itk && p.itk_item); },
+    html: function(p){ return intakeDetailHtml(p); } },
   // Completed inspections (6.33): loaded for this permit only, when Full
   // details opens on an issued permit (59c-inspections.js).
   { id: "inspections", title: "Inspections", source: "inspections",
@@ -5759,6 +5832,17 @@ var REPORT_SOURCES = {
       schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59e-intake.js; 6.50 trial): BLD records left at an open
+  // Intake task, with their contacts on the row. Records, not reviews: home
+  // null, so only the Online intake queue's own selector lists them.
+  intake: { label: "Online intake", url: CONFIG.INTAKE_PROXY_URL, timeoutMs: CONFIG.INTAKE_REPORT_TIMEOUT_MS,
+    parse: parseIntakeXml, merge: mergeIntakeRows, matches: intakeRootMatches,
+    contract: {grain: "one row per BLD record with an open Intake task", keys: ["RecordID"], home: null,
+      scope: "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake", complete: true,
+      schema: 1, nullable: ["RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "IntakeStatus", "IntakeStatusDate", "IntakeComment", "AccelaID1", "AccelaID2", "AccelaID3",
+        "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail", "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "AppContactName", "AppContactPhone", "AppContactEmail"],
+      depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
   // permits. Its companion: asked for whenever the Issued permits view asks
   // for its own report (reportsInSection), and only fills in permits that
@@ -6213,7 +6297,7 @@ function loadReports(seq, only){
         })) { updateReportMetadata(); return; }
         // Review views keep their immediate delivery; batch only the large
         // record-view joins whose repeated rebuilds dominate loading time.
-        if (viewFamily(reviewType()) === "record") return scheduleReportPaint(seq);
+        if (viewFamily(reviewType()) !== "review") return scheduleReportPaint(seq);
         paintAvailableReports();
       });
     provider.inFlight = pending;
@@ -7376,6 +7460,174 @@ function mergeIssuedInspectionRows(permits, rows){
     p.isd_item.comments = issuedItemComments(p.isd_item);
   });
   return { rows: rows.length, skipped: skipped };
+}
+// ============================================================================
+// ONLINE INTAKE — BLD records left at an open Intake task (database-only
+// source, 6.50 trial)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "intake" (report_scripts.INTAKE_SQL): one row
+// per record whose number starts BLD (building, plumbing, electrical, HVAC)
+// and whose Intake workflow task is active and not complete, read live from
+// Accela. The clerical staff who accept online submittals work it; it is a
+// queue in the Ready To Issue tab (REVIEW_TYPES "intake", queueOf "issue"),
+// since the same staff handle intake and issuance (maintainer, December 11,
+// 2026).
+//
+// The maintainer's rules, from that day's counts:
+//   - Everything left at Intake is listed, whatever the record status. About
+//     a third were Online Submittal; the rest (In Process, Issued, Withdrawn,
+//     ...) are records that moved on without Intake being closed, which staff
+//     will clean up in Accela. The row says the record status for that.
+//   - Additional information: the Intake status is Add'l Info Req'd or
+//     Application Incomplete, or the record status is Additional Info
+//     Required (CONFIG.INTAKE). Everything else is a New submission.
+//   - Nobody is assigned on Intake, so the queue names nobody (a record
+//     track, F6: these are not reviews, and no review queue counts them).
+// Ages are business days, like the review views: from the date filed while
+// nothing has been set, else from the date the status was set.
+
+function parseIntakeXml(text, sourceLabel){
+  try { return parseIntakeXmlContent(text, sourceLabel || "The online intake queue"); }
+  catch (err) { err.stage = "parse"; throw err; }
+}
+
+function parseIntakeXmlContent(text, where){
+  var doc = readXmlDocument(text, where);
+  var root = doc.documentElement;
+  if (!intakeRootMatches(root)) {
+    throw new Error(where + " is not the dashboard's online intake queue.");
+  }
+  var details = doc.getElementsByTagNameNS(CONFIG.INTAKE.NAMESPACE, "Details");
+  var rows = [];
+  for (var i = 0; i < details.length; i++) {
+    var row = attributeRow(details[i]);
+    if (!row.RecordID || !row.FiledDate || !row.RecordType) {
+      throw new Error(where + " has an unexpected layout: a row has no RecordID, FiledDate or record type.");
+    }
+    // The query selects BLD records; anything else is not this queue's.
+    if (clean(row.RecordID).toUpperCase().indexOf("BLD") !== 0) {
+      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
+      continue;
+    }
+    rows.push(row);
+  }
+  rows.via = root.getAttribute("DashboardSource") || "";
+  return rows;
+}
+
+function intakeRootMatches(root){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === CONFIG.INTAKE.NAMESPACE || root.getAttribute("Name") === CONFIG.INTAKE.NAMESPACE);
+}
+
+function intakeListed(list, value){
+  var v = collapse(value);
+  return !!v && list.some(function(s){ return collapse(s) === v; });
+}
+
+// Is the record waiting on more information from the applicant?
+function intakeNeedsInfo(taskStatus, recordStatus){
+  return intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_TASK_STATUSES, taskStatus) ||
+    intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
+}
+
+// One record's single item on the intake track. The status is the Intake
+// task's; with none set and the record marked Additional Info Required, the
+// record status stands in (dated by the record status date), so the row says
+// why it is in that group and its age counts from when it was set.
+function intakeItemFromRow(row){
+  var taskStatus = clean(row.IntakeStatus), recordStatus = clean(row.RecordStatus);
+  var balance = issuanceNumber(row.Balance);
+  var byRecord = !taskStatus && intakeListed(CONFIG.INTAKE.ADDITIONAL_INFO_RECORD_STATUSES, recordStatus);
+  var item = {
+    id: "itk", key: "itk", task: "Intake", parent: "", label: "Intake",
+    status: byRecord ? recordStatus : taskStatus,
+    date: parseDate(clean(byRecord ? row.RecordStatusDate : row.IntakeStatusDate)),
+    filed: parseDate(clean(row.FiledDate)), rawFiled: clean(row.FiledDate),
+    recordStatus: recordStatus, recordStatusDate: parseDate(clean(row.RecordStatusDate)),
+    needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
+    type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
+    active: true, activityKnown: true, complete: false, completionKnown: true,
+    reviewer: "", dept: ""
+  };
+  item.comments = intakeItemComments(item);
+  return item;
+}
+
+// The row's comment: the record status when it is not a fresh online
+// submittal (an Issued or Withdrawn record still at Intake is the clean-up
+// staff asked to see), a balance, then the Intake task's own comment.
+function intakeItemComments(t){
+  var parts = [];
+  if (t.recordStatus && collapse(t.recordStatus) !== collapse(CONFIG.INTAKE.ONLINE_STATUS) &&
+      collapse(t.recordStatus) !== collapse(t.status)) parts.push("Record status " + t.recordStatus);
+  if (t.balance !== null && t.balance > 0) parts.push("Balance due " + issuanceMoney(t.balance));
+  if (t.intakeComment) parts.push(t.intakeComment);
+  return parts.join("; ");
+}
+
+// The two groups (cards): New submissions (staff to act) and Additional
+// information (waiting on the applicant).
+function intakeCategory(t){
+  return [t.needsInfo ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+}
+
+function intakeContactName(business, name, type){
+  var parts = [clean(business), clean(name)].filter(function(v){ return !!v; });
+  if (parts.length === 2 && parts[0].toLowerCase() === parts[1].toLowerCase()) parts.pop();
+  var text = parts.join(" · ");
+  type = clean(type);
+  return type ? (text ? text + " (" + type + ")" : type) : text;
+}
+
+// Adds the records to the record map. One row per record (the source's key);
+// a repeated row keeps the first. Contacts arrive on the row: the Applicant
+// and the primary professional under the first heading, the application
+// contact fields under the second.
+function mergeIntakeRows(permits, rows){
+  var skipped = rows.scopeSkipped || 0;
+  rows.forEach(function(row){
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid);
+    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    if (p.itk_item) return;
+    p.itk_item = intakeItemFromRow(row);
+    p.has_itk = true;
+    if (!p.intake_date && p.itk_item.filed) { p.intake_date = p.itk_item.filed; p.intake_raw = p.itk_item.rawFiled; }
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "intake");
+    var ap = intakeContactName(row.ApplicantBusiness, row.ApplicantName, "Applicant");
+    if (clean(row.ApplicantName) || clean(row.ApplicantBusiness) || clean(row.ApplicantPhone) || clean(row.ApplicantEmail))
+      addContact(p.contacts, ap, fmtPhone(clean(row.ApplicantPhone)), clean(row.ApplicantEmail));
+    if (clean(row.ProfName) || clean(row.ProfBusiness) || clean(row.ProfPhone) || clean(row.ProfEmail))
+      addContact(p.contacts, intakeContactName(row.ProfBusiness, row.ProfName, row.ProfType), fmtPhone(clean(row.ProfPhone)), clean(row.ProfEmail));
+    if (clean(row.AppContactName) || clean(row.AppContactPhone) || clean(row.AppContactEmail))
+      addContact(p.designers, clean(row.AppContactName), fmtPhone(clean(row.AppContactPhone)), clean(row.AppContactEmail));
+    // Headings for a record only this queue lists; one a review view also
+    // lists keeps that view's Contractor / Designer headings.
+    if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
+// Full details: what the source reported about the record's intake.
+function intakeDetailHtml(p){
+  var t = p.itk_item, none = '<span class="dr-muted">Not reported</span>';
+  return '<dl class="dr-kv">' +
+    '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' +
+    '<dt>Intake status</dt><dd>' + (t.status ? esc(t.status) : '<span class="dr-muted">None set (new submission)</span>') +
+      (t.date ? ' <span class="dr-muted">since ' + esc(fmtDate(t.date)) + '</span>' : '') + '</dd>' +
+    '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
+      (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +
+    '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
+    '<dt>Balance</dt><dd>' + (t.balance === null ? none :
+      esc((t.balance < 0 ? "Credit " : "") + issuanceMoney(t.balance))) + '</dd>' +
+    (t.intakeComment ? '<dt>Intake comment</dt><dd>' + esc(t.intakeComment) + '</dd>' : '') +
+    '</dl><p class="dr-muted">Listed because its Intake task is open in Accela (trial). Source: ' +
+      esc(reportFreshness("intake", (STATE.reports || {}).intake, new Date()).short) + '. Confirm in Accela before acting.</p>';
 }
 // ============================================================================
 // STATE — held in module-scoped vars; recomputed on filter change
@@ -10102,7 +10354,13 @@ var RECORD_CHUNK = 2000;
 // three-year issued list loaded, its 37,000 hidden rows made every review
 // view slow. Moving between the families rebuilds the list (syncRowFamily).
 var _rowFamily = null;
-function viewFamily(rt){ return (REVIEW_TRACKS[reviewTypeDef(rt).track] || {}).kind === "record" ? "record" : "review"; }
+// 6.50: each record track is its own family ("record:isd", "record:itk"),
+// so opening Online intake never builds the 37,000 issued rows, nor the
+// reverse.
+function viewFamily(rt){
+  var track = reviewTypeDef(rt).track;
+  return (REVIEW_TRACKS[track] || {}).kind === "record" ? "record:" + track : "review";
+}
 function permitsForFamily(family){
   var sel = STATE.viewSelections;
   if (!sel) return STATE.permits;
@@ -10134,7 +10392,7 @@ function renderRecordList(rt){
   for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
     for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(_rowFamily === "record" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
+      rows.push(_rowFamily !== "review" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }

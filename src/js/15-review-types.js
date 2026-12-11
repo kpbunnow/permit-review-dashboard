@@ -104,6 +104,26 @@ var REVIEW_TRACKS = {
          // issued, not business days; an issued permit is not waiting on staff.
          calendarAge: true,
          ageThresholds: [], // record age is not a review deadline
+         ageDefault: { warn: null, alert: null } },
+  // Online intake (59e-intake.js; 6.50 trial): one item per BLD record left
+  // at an open Intake task. A record track (F6): nobody is assigned on
+  // Intake and it is not a review, so no review queue, My work or review
+  // metric counts it. Ages are business days (from the date filed until a
+  // status is set); no time limit has been agreed, so none is flagged.
+  itk: { kind: "record", name: "Online intake", otherName: "", others: [], present: "has_itk", pickup: false,
+         namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not assigned", emptyStatus: "New submission",
+         taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
+         categorize: function(t){ return intakeCategory(t); },
+         taskOpen: function(){ return true; },
+         // As Issued permits: nobody is assigned, so no work queue or
+         // team count takes an intake task as someone's work.
+         stageOwner: (function(){
+           var o = {};
+           o[CAT_NEEDS_REV] = o[CAT_ON_APPL] = o[CAT_IN_LINE] = o[CAT_REV_DONE] = o[CAT_READY] = "done";
+           o[CAT_OTHER] = "other";
+           return o;
+         })(),
+         ageThresholds: [],
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -287,6 +307,29 @@ var REVIEW_TYPES = [
       b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
       b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
+      return b;
+    })() },
+  // Online intake (6.50, trial; maintainer request December 11, 2026): BLD
+  // records left at an open Intake task, for the clerical staff who handle
+  // both intake and issuance, so it is a queue in the Ready To Issue tab
+  // (queueOf "issue"), not a tab of its own. Its own source, loaded only
+  // while it is open. Never rename the id "intake": saved filters store it.
+  { id: "intake", label: "Online intake (trial)", track: "itk", report: "intake", section: "bcr",
+    queueOf: "issue", queueLabel: "Online intake (trial)",
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true,
+    noun: "records", startLabel: "filed", approvedLabel: "Review done",
+    detailLead: "intake",
+    hideCategories: [CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
+    categoryNames: (function(){
+      var n = {};
+      n[CAT_NEEDS_REV] = "New submissions";
+      n[CAT_ON_APPL] = "Additional information";
+      return n;
+    })(),
+    categoryBlurbs: (function(){
+      var b = {};
+      b[CAT_NEEDS_REV] = "At Intake with no request for more information. The row shows the record status when it is not Online Submittal: a record that moved on is an Intake task to close in Accela.";
+      b[CAT_ON_APPL] = "At Intake, waiting on the applicant: the Intake status is Add'l Info Req'd or Application Incomplete, or the record status is Additional Info Required.";
       return b;
     })() },
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the

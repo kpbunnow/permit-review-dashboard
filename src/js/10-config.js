@@ -68,6 +68,11 @@ var CONFIG = {
   // Their inspection summary (DATABASE_VIEWS "issued_inspections", 6.39),
   // loaded with the view; the four Issued permits queues read it.
   ISSUED_INSPECTIONS_PROXY_URL: "/db/issued_inspections.xml",
+  // Online intake (DATABASE_VIEWS "intake", 6.50 trial): BLD records left at
+  // an open Intake task, loaded only while its queue is open. The server
+  // allows the query 90 seconds plus its 30-second margin.
+  INTAKE_PROXY_URL: "/db/intake.xml",
+  INTAKE_REPORT_TIMEOUT_MS: 140000,
   // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
   // asked for when Full details opens on an issued permit. The server allows
   // the query 30 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -158,6 +163,23 @@ var CONFIG = {
       EXPIRED_FROM_MONTHS: 28,        // Expired Close Permit
       EXPIRED_TO_MONTHS: 36
     }
+  },
+  // Online intake (59e-intake.js; report_scripts.INTAKE_SQL, 6.50 trial).
+  // The maintainer's rules (December 11, 2026): every BLD record whose
+  // Intake task is open is listed; it is Additional information when the
+  // Intake task status or the record status below says so (compared
+  // ignoring case and spacing), and a New submission otherwise. Spellings
+  // are as the December 11 counts showed them in Accela.
+  INTAKE: {
+    NAMESPACE: "DashboardOnlineIntake",
+    ADDITIONAL_INFO_TASK_STATUSES: ["Add'l Info Req'd", "Application Incomplete"],
+    ADDITIONAL_INFO_RECORD_STATUSES: ["Additional Info Required"],
+    // The record status a fresh portal submittal carries. Any other record
+    // status is shown on the row: an Issued or Withdrawn record still at
+    // Intake is a task to close in Accela (the clean-up staff asked for).
+    ONLINE_STATUS: "Online Submittal",
+    // The Contact panel's headings for a record only this queue lists.
+    LABELS: { contacts: "Applicant and professional", designers: "Application contact" }
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and accepted in staff testing
