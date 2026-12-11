@@ -615,7 +615,7 @@ function updateHeaderDates(rt, rows){
     ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
-      (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
+      (trackUsesBusinessDays(trk) && hasDays ? " Weekends and City holidays are not counted." : "") +
       " " + thresholdText(th);
     ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
     ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
@@ -706,8 +706,11 @@ var AGE_STATES = {
   ok:     { cls: "age-ok",     icon: "",        word: "" },
   nodate: { cls: "age-nodate", icon: "?",       word: "No start date" }
 };
-function ageUnit(days){
-  if (CONFIG.COUNT_BUSINESS_DAYS) return days === 1 ? " business day" : " business days";
+function trackUsesBusinessDays(track){
+  return CONFIG.COUNT_BUSINESS_DAYS && !(REVIEW_TRACKS[track] || {}).calendarAge;
+}
+function ageUnit(days, track){
+  if (trackUsesBusinessDays(track)) return days === 1 ? " business day" : " business days";
   return days === 1 ? " day" : " days";
 }
 // days: a number, or null when there is no date to count from.
@@ -720,7 +723,7 @@ function ageUrgency(days, th){
   else if (th && th.warn !== null && th.warn !== undefined && days >= th.warn) state = "warn";
   else state = "ok";
   var s = AGE_STATES[state];
-  var count = state === "nodate" ? "" : days + ageUnit(days);
+  var count = state === "nodate" ? "" : days + ageUnit(days, th && th.track);
   var text = state === "nodate" ? s.word : (s.word ? s.word + " \u00b7 " + count : count);
   return { state: state, cls: s.cls, icon: s.icon, text: text };
 }
@@ -728,7 +731,7 @@ function ageUrgency(days, th){
 function thresholdText(th){
   if (th && th.unlimited) return "No time limit is set for " + ((REVIEW_TRACKS[th.track] || {}).name || "these") + " tasks yet, so this age is never flagged.";
   if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
-  var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
+  var unit = trackUsesBusinessDays(th.track) ? " business days" : " days";
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 

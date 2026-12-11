@@ -40,6 +40,9 @@ in-flight heartbeat code remains; no city service was contacted in this review.
    batch and builds its rows. Saved search highlighting runs after new bodies
    have been materialized.
 
+6. **Issued age tooltips used business-day wording for calendar-day counts.**
+   Wording now follows the track's calendar policy; review wording is retained.
+
 ## Latency improvements
 
 - Issued views retain lightweight filter/search/sort attributes for every
@@ -89,7 +92,7 @@ source-paint coalescing, stale batches and render-error propagation. Existing
 source races, GUI widths, fallback, readiness and foundation checks must pass.
 
 Baseline: 456 Python tests (16 local platform skips), 407 JavaScript tests.
-Final local coverage: 456 Python tests (16 local platform skips), 410
+Final local coverage: 456 Python tests (16 local platform skips), 411
 JavaScript tests and 125 synthetic browser scenarios. Required build freshness, inline
 syntax, pyflakes, manifest, Python and full browser checks run on the changes;
 exact-head Windows/Ubuntu/browser CI must clear before merge. Local Python

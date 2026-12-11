@@ -2112,6 +2112,8 @@ async function scenario(name, run) {
         assert.match(await p.locator('.rec[data-record-id="'+id+'"]').innerText(), /Robin Q Example/);
       // Days: calendar days since issued (weekends and holidays count).
       assert.equal((await p.locator('.rec[data-record-id="ISD-2026-0204"] .age').innerText()).trim().split(/\s+/)[0], '10');
+      const ageTitle=await p.locator('.rec[data-record-id="ISD-2026-0204"] .age').getAttribute('title');
+      assert.match(ageTitle,/10 days/);assert.doesNotMatch(ageTitle,/business|Weekends and City holidays are not counted/);
       await openFilters(p);
       const pills = await p.locator('.f-rev').evaluateAll(els => els.map(e => e.value));
       assert.equal(pills.filter(v => /Robin/.test(v)).length, 1, pills.join('|'));
