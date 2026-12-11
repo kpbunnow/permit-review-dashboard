@@ -4,7 +4,7 @@ Scope: complete the prior ROADMAP next actions 1–4 and reinforce R1, R2 and
 R7. Review/test work uses synthetic input and mocks only. No live city SQL,
 SSRS or Accela endpoint was contacted. Staff/DBA acceptance remains pending.
 The current status for every stable ID lives only in
-[ROADMAP](ROADMAP.md#authoritative-status-register).
+[ROADMAP](../ROADMAP.md#authoritative-status-register).
 
 ## Revision and delivery evidence
 
@@ -55,7 +55,7 @@ false new/gone activity. Unsupported/damaged history is preserved while personal
 notes remain usable. A frozen v5.90 writer fixture proves that release refuses
 the newer separate history envelope rather than overwriting it; arbitrary older
 releases are not certified. See
-[storage/rollback instructions](FOUNDATION_READINESS.md#observation-storage-and-rollback).
+[storage/rollback instructions](../FOUNDATION_READINESS.md#observation-storage-and-rollback).
 
 Unambiguous normalized aliases may preserve observation association. Conflicting
 verified keys and ambiguous/missing task identities never silently move personal
@@ -96,7 +96,7 @@ each size, with expected record/readiness coverage and no page errors:
 The 1k render/filter budgets pass on this container. Large-list rendering and
 DOM cost remain visible around 10k; no production-volume or SQL-time claim
 follows. Repeated container runs vary with allocated CPU. Detailed machine,
-limits and reproduction commands: [PERFORMANCE](PERFORMANCE.md).
+limits and reproduction commands: [PERFORMANCE](../PERFORMANCE.md).
 
 ## Assessment against the roadmap
 

@@ -240,7 +240,7 @@ mapping, source schedules, SQL transport encryption) are separate sign-offs.
 
 Added after the review dated 2026-12-07 America/Chicago (2026-12-08 UTC).
 These are **pending checks**, not completed results. See
-[CODE_REVIEW_V5_75](CODE_REVIEW_V5_75.md) and [ROADMAP](ROADMAP.md).
+[CODE_REVIEW_V5_75](reviews/CODE_REVIEW_V5_75.md) and [ROADMAP](ROADMAP.md).
 Run regressions with synthetic data first; perform real workflow comparisons
 on city PCs only after the related code corrections are available.
 
@@ -308,7 +308,7 @@ Verify query execution/access and plans on SQL Server, counts and examples in
 Accela, and both inclusion reasons. SQLite synthetic predicate tests establish
 semantics/parity, not T-SQL execution or real source completeness. The existing
 X1 trusted-certificate/encryption question remains open; this release does not
-change the connection policy. See [the recent review](CODE_REVIEW_2026-12-08_RECENT_PRS.md).
+change the connection policy. See [the recent review](reviews/CODE_REVIEW_2026-12-08_RECENT_PRS.md).
 
 ## v6.05 issuance population correction: targeted acceptance pending
 
@@ -363,7 +363,7 @@ Personal work/team staff acceptance is still deferred.
 
 ## v6.08 guided-pass handoff: corrected-source retests pending
 
-The [December 8 guided pass](ACCEPTANCE_V6_03_2026-12-08.md) is finished.
+The [December 8 guided pass](reviews/ACCEPTANCE_V6_03_2026-12-08.md) is finished.
 v6.04 LM parent/open-subtask filtering passed. Missing ready-to-advance, hold
 and unfinished-prerequisite examples remain blocked. All My work & team staff
 checks are deferred. Accela navigation remains unresolved (#124), not passed
@@ -374,7 +374,7 @@ v6.08 refreshes Support details after committed lazy-source loads and qualifies
 partial availability and actual source provenance. Retest it along with the
 v6.05–v6.07 population, Assignments and approval-owner changes using
 [NEXT_SESSION](NEXT_SESSION.md). Separate S1 verification begins with
-[SQL_VERIFICATION_SESSION](SQL_VERIFICATION_SESSION.md); the developer kit is
+[SQL_VERIFICATION_SESSION](archive/SQL_VERIFICATION_SESSION.md); the developer kit is
 not included in the staff installer. Original accepted scope remains historical
 evidence. N1 and X1 retain their separate gates in ROADMAP.
 

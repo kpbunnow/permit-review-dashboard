@@ -2,7 +2,7 @@
 // RECORDS, SUBJECTS AND EVIDENCE (foundation F1, F2, F4, F5, F6)
 // ============================================================================
 // The small contracts that let a permit exist, be found and carry facts
-// without a review task (docs/FOUNDATION_PLAN.md). Today's reports still merge
+// without a review task (docs/archive/FOUNDATION_PLAN.md). Today's reports still merge
 // into the permit objects of 30-permit-model.js by public record number (one
 // agency, and the review tracks read those fields); what this section adds:
 //

@@ -2,10 +2,10 @@
 
 Priority adopted 2026-12-07, America/Chicago (2026-12-08 UTC).
 Reviewed 2026-12-08 through v5.94. Staff acceptance of 5.93 passed and the
-readiness gate is closed ([record](FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08));
-requested next actions 1–4 are evidenced in [the action review](CODE_REVIEW_2026-12-08_ACTIONS.md).
-[ROADMAP's status register](ROADMAP.md#authoritative-status-register) owns the
-current status for F1–F8. [FOUNDATION_READINESS](FOUNDATION_READINESS.md) records
+readiness gate is closed ([record](../FOUNDATION_READINESS.md#readiness-gate-closed-2026-12-08));
+requested next actions 1–4 are evidenced in [the action review](../reviews/CODE_REVIEW_2026-12-08_ACTIONS.md).
+[ROADMAP's status register](../ROADMAP.md#authoritative-status-register) owns the
+current status for F1–F8. [FOUNDATION_READINESS](../FOUNDATION_READINESS.md) records
 tested contracts and remaining integration. The target below remains binding;
 helper tests alone do not complete every item. No deferred feature or new
 source access is certified.
@@ -13,9 +13,9 @@ source access is certified.
 ## Current priority and scope of this baseline
 
 F1–F8 is the accepted earlier foundation baseline. The maintainer's new highest
-data-access priority uses the reviewed [Q1–Q6 foundation](SQL_DATA_ACCESS_PLAN.md)
-for S1, the first real issued-permit summary ([checklist](SQL_FIRST_DATASET_CHECKLIST.md)).
-Its [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) reuses source
+data-access priority uses the reviewed [Q1–Q6 foundation](../SQL_DATA_ACCESS_PLAN.md)
+for S1, the first real issued-permit summary ([checklist](../SQL_FIRST_DATASET_CHECKLIST.md)).
+Its [build prompt](../prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md) reuses source
 authoring, typed binding, metadata discovery, scoped caches and synthetic proof
 for data independent of former reports. Do not rebuild the accepted foundation
 or treat its tests as verification of new real source fields/access.
@@ -32,7 +32,7 @@ filter and detail logic.
 This remains the structural baseline for future lifecycle work. Q1–Q6
 extends it; S1 now exercises the highest-priority reusable data-access path
 with a real source intake, before more complex feature scope. Newly verified
-[R1–R10 regressions](ROADMAP.md) remain immediate work and provide part of this foundation. Link shared implementation evidence to
+[R1–R10 regressions](../ROADMAP.md) remain immediate work and provide part of this foundation. Link shared implementation evidence to
 both items rather than doing the same refactor twice.
 
 No-review issuance is now implemented in v5.99 with its separate SA17 gate.
@@ -202,7 +202,7 @@ prove record facts can exist without computing a future eligibility rule.
   record-scoped notes, follow-ups, acknowledgments, saved view IDs and backups;
   migrate legacy keys only when a match is unambiguous.
 - Use the v5.92 observation envelope/contract migration rules in
-  [FOUNDATION_READINESS](FOUNDATION_READINESS.md#observation-storage-and-rollback).
+  [FOUNDATION_READINESS](../FOUNDATION_READINESS.md#observation-storage-and-rollback).
   Actual field-source revisions and provenance belong to decision observations;
   changing the contract must not create false new/gone events. Unsupported
   history is preserved; personal notes/backups retain their v1 contract.
@@ -252,7 +252,7 @@ unsupported sections are not shipped as misleading product placeholders.
 - Separate server fetch, serialization, transfer, parse, merge, synchronous
   filter and user-visible rendering timings. Correct benchmark sampling.
 - Preserve the v5.93 history total row/byte/value guards and maximum-shape
-  audits in [PERFORMANCE](PERFORMANCE.md#current-review-history-load-budgets-v593-f7).
+  audits in [PERFORMANCE](../PERFORMANCE.md#current-review-history-load-budgets-v593-f7).
   Over-budget answers are rejected in full with last-good retention, not
   silently shortened into misleading metrics. Real scope/Windows working-set
   acceptance remains SA10/SA14/SA15.
@@ -322,8 +322,8 @@ enable the deferred views.
 ## Ready versus not yet demonstrated
 
 The current capability matrix and integration gaps are maintained in
-[FOUNDATION_READINESS](FOUNDATION_READINESS.md). The authoritative item status
-and dependencies are in [ROADMAP](ROADMAP.md#authoritative-status-register).
+[FOUNDATION_READINESS](../FOUNDATION_READINESS.md). The authoritative item status
+and dependencies are in [ROADMAP](../ROADMAP.md#authoritative-status-register).
 Use those records instead of superseded planning snapshots. Current adapters
 retain whole-key provenance, eligibility accepts explicit context, view profiles
 have per-view membership and history has explicit bounds. Implemented software

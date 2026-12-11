@@ -1,7 +1,7 @@
 # S1 intake: issued-permit summary
 
 Filled from [the intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) during the
-[SQL verification session](SQL_VERIFICATION_SESSION.md) on 2026-12-09
+[SQL verification session](archive/SQL_VERIFICATION_SESSION.md) on 2026-12-09
 (release 6.09, developer kit `SQL_Verification_v6.09.zip`). Catalog metadata
 and sanitized decisions only; no permit rows, names or raw errors. Facts not
 yet confirmed by the DBA/source owner stay **Unknown**. This is a worksheet,

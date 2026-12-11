@@ -16,7 +16,7 @@ No real reports or credentials were used in development or committed.
 | Empty results and metrics scope | [PR 12](https://github.com/kpbunnow/permit-review-dashboard/pull/12), v5.12: visible guidance and reset; explicitly explain that metrics ignore list filters. |
 | Keyboard and support | PR 12: modal focus containment/return, contact and drill-down Escape/focus behavior, panel associations, copy-control semantics, privacy-safe support summaries and explicit saved-view clearing. |
 | Branch/CI/release maintenance | Main is the default and release branch. The legacy branch still receives push checks for existing checkouts. Only main push runs produce staff artifacts after all tests pass. Packaging tests prohibit developer files in the ZIP and verify Windows line endings. Default-branch synchronization uses a checked PR. |
-| Windows acceptance and rollback | [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md) supplies the repeatable procedure and records the remaining city-machine verification explicitly. |
+| Windows acceptance and rollback | [RELEASE_ACCEPTANCE.md](../RELEASE_ACCEPTANCE.md) supplies the repeatable procedure and records the remaining city-machine verification explicitly. |
 
 ## Verification
 

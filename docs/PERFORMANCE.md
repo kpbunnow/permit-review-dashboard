@@ -73,7 +73,7 @@ benchmark when a view is added that could list far more records.
 ## v5.75 review correction: filter sampling
 
 Reviewed 2026-12-07 America/Chicago (2026-12-08 UTC), commit `646dc90`.
-[Review R9](CODE_REVIEW_V5_75.md#r9--benchmark-p95-sampling-is-not-synchronized-to-filtering)
+[Review R9](reviews/CODE_REVIEW_V5_75.md#r9--benchmark-p95-sampling-is-not-synchronized-to-filtering)
 found that the committed benchmark fills the search field 20 times without
 waiting for the 120 ms debounce. A Chromium reproduction produced **one**
 completed filter pass, so its last-20 array can include earlier startup/view
@@ -142,7 +142,7 @@ timings remain A6.
 ## December 8 corrective-release verification (v5.83)
 
 The committed R9 driver was rerun after the issuance, evidence-contract and
-history fixes. See [the dated review](CODE_REVIEW_2026-12-08.md#validation-and-performance)
+history fixes. See [the dated review](reviews/CODE_REVIEW_2026-12-08.md#validation-and-performance)
 for results: 20 completed samples at each of 1k/5k/10k, correct record/readiness
 coverage and no page errors. Machine: 3 logical CPUs, AMD EPYC 9V74, 10 GB,
 Linux, Node 24.22.1, Chromium 156.0.8078.79, viewport 1536 × 864. At 1k,
@@ -174,7 +174,7 @@ database); they belong to the city-PC timings (D2/A6).
 
 ## December 8 follow-up verification (v5.90)
 
-[Follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md#performance-and-bounded-history-limits)
+[Follow-up review](reviews/CODE_REVIEW_2026-12-08_FOLLOWUP.md#performance-and-bounded-history-limits)
 records the current 1k/5k/10k synthetic run: exactly 20 completed passes each,
 correct coverage and no page errors. At 1k, last render was 327 ms and sync
 filter p95 11 ms; at 10k, render 2,395 ms and filter p95 112 ms, with 425,492

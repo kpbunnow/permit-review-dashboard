@@ -18,7 +18,7 @@ References:
 - serve_dashboard.py:773–800, especially line 786
 - report_scripts.py:454–474
 - tests/test_active_workflow_database.py:87–99
-- docs/CODE_REVIEW_2026-12-07.md, finding 2
+- docs/reviews/CODE_REVIEW_2026-12-07.md, finding 2
 
 The check `b"<Details" in data` matches `<Details_Collection>` as well as an actual `<Details>` row. The SQL serializer always writes the collection wrapper, even when the reader has zero rows.
 
@@ -112,7 +112,7 @@ References:
 - docs/ROADMAP.md:73–100
 - docs/ARCHITECTURE.md, runtime/server description
 - AGENTS.md, project overview
-- docs/CODE_REVIEW_2026-12-07.md, finding 2
+- docs/reviews/CODE_REVIEW_2026-12-07.md, finding 2
 
 The older roadmap still requires SSRS publication for new views, describes named Historic columns as a future dashboard change, and calls the positional export the largest remaining stability risk. The new SQL Historic path already emits named columns; positional risk applies to the SSRS fallback.
 

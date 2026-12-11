@@ -18,6 +18,11 @@
 //     Shared selectors, rendering, search, filters and metrics use them.
 //   * whose data comes from another report: register a REPORT_SOURCES
 //     descriptor in 57-reports.js and a server endpoint (55-historic.js).
+//   * as a queue inside another view's tab (chips above the list): give it
+//     queueOf / queueLabel (and queueMain, why); the parent may set
+//     queueSelfLabel or queueCards. The fields are listed above REVIEW_TYPES
+//     and in docs/FOUNDATION_READINESS.md ("Queues: several views in one
+//     tab"); Issued permits and Online Permits are the worked examples.
 //   * in a new SECTION (the switch in the header): add it to SECTIONS and
 //     give its views that `section`. A section with one view shows no view
 //     buttons. Land Use Review is the worked example: its track (lu) has a
@@ -243,6 +248,12 @@ function intakeCardBlurbs(){
 //              groups of the permit; taskGroup(task): a value per TASK, e.g.
 //              the department a land use task is assigned to)
 //   hideCategories  status cards that never apply to this view
+//   queueOf    the id of the view whose tab this one is a queue of (no
+//              button of its own; a chip and a Queue-list choice there)
+//   queueLabel the queue's chip and Queue-list name (default label)
+//   why        the queue chip's hover text
+//   countsNeed a source the queue's count reads: its chip shows "\u2026"
+//              until that source has loaded
 //   queueCards  its queue views (queueOf) show as its status cards (6.46:
 //              Issued permits); in a queue they stay a chip row
 //   queueSelfLabel  the view is itself one of its queue chips, under this

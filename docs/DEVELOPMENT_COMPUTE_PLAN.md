@@ -2,7 +2,7 @@
 
 ROADMAP owns priorities and status. This work plan describes useful execution
 and evidence; it does not approve deferred production views or city access.
-The [December 10 review](CODE_REVIEW_2026-12-10_RECENT_PRS.md) found queue-state,
+The [December 10 review](reviews/CODE_REVIEW_2026-12-10_RECENT_PRS.md) found queue-state,
 keyboard and benchmark errors despite passing PR checks, so broaden scenarios
 and validate measurements before investing in more interface features.
 

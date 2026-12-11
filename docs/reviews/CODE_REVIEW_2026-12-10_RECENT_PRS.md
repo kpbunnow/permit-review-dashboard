@@ -80,7 +80,7 @@ measurements before selecting another performance intervention.
 
 ## Best use of additional development capacity
 
-Follow [the compute work plan](DEVELOPMENT_COMPUTE_PLAN.md). Prioritize
+Follow [the compute work plan](../DEVELOPMENT_COMPUTE_PLAN.md). Prioritize
 repeatable scale/recovery/maximum-history proof, DEV2's fixed-query wrapper
 and projection validation, and GUI/state compatibility. Use the no-Git kit for
 short manual city feedback; do not add deployment work to every query change.

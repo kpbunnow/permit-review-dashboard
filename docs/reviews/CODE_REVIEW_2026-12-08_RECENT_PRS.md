@@ -10,7 +10,7 @@ service was contacted. All data in automated checks is synthetic.
 ## Acceptance and scope decisions
 
 The maintainer's completed v5.93 user acceptance is recorded in
-[RELEASE_ACCEPTANCE](RELEASE_ACCEPTANCE.md#v593-staff-acceptance-a6-sa01sa16-accepted).
+[RELEASE_ACCEPTANCE](../RELEASE_ACCEPTANCE.md#v593-staff-acceptance-a6-sa01sa16-accepted).
 The accepted Issuance/Other reviews/history features stay accepted. The current
 no-review population is a later change and retains its own SA17 check.
 

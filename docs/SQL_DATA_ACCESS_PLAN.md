@@ -12,7 +12,7 @@ records the real source facts needed later.
 The phase objectives below are retained design/completion criteria, not a
 second current-status register. Q1–Q6 was implemented in v6.00–6.01 and reviewed
 with corrections in v6.02–6.03; see the
-[review](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) for the exact tested slice and
+[review](reviews/CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) for the exact tested slice and
 limits. The next real dataset selected by the maintainer is S1, issued-permit
 summary; follow its [operator checklist](SQL_FIRST_DATASET_CHECKLIST.md).
 Synthetic proof does not establish new city source access or field meanings.

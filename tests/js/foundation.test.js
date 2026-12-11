@@ -1,5 +1,5 @@
 "use strict";
-// Foundation readiness proof (docs/FOUNDATION_PLAN.md F1-F7, 5.80). Every
+// Foundation readiness proof (docs/archive/FOUNDATION_PLAN.md F1-F7, 5.80). Every
 // record, source, subject and rule below that is not part of the product is
 // TEST-ONLY and synthetic: the deferred views (no-review issuance,
 // inspections, inspection history, expiration) are not implemented. These

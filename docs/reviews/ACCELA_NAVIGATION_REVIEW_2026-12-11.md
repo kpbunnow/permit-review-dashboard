@@ -2,7 +2,7 @@
 
 Scope: main v6.47 (`5440cc4a3c5485e9a9082d9c7d101035d31057c0`), with 6.48
 recovery corrections in [#176](https://github.com/kpbunnow/permit-review-dashboard/pull/176). Related issue: [#124](https://github.com/kpbunnow/permit-review-dashboard/issues/124).
-Current status belongs to M1 in [ROADMAP](ROADMAP.md); these are dated findings.
+Current status belongs to M1 in [ROADMAP](../ROADMAP.md); these are dated findings.
 
 ## Workstation evidence
 
@@ -150,7 +150,7 @@ build check, syntax, pyflakes, source-manifest and changed-link checks. Local
 Python is 3.12 and Node is 24; supported Python 3.14, native Windows and Node 22
 CI evidence belongs to the linked pull request. No city acceptance is inferred.
 
-Follow [Next session](NEXT_SESSION.md#accela-navigation-after-workflow) for the
+Follow [Next session](../NEXT_SESSION.md#accela-navigation-after-workflow) for the
 one-at-a-time desktop-profile configuration and candidate retest.
 Do not navigate away from unsaved staff work or change a real status just to
 exercise a link. Cold/warm authentication, profile differences and correct

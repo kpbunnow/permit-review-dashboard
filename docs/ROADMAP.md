@@ -1,64 +1,15 @@
 # Development roadmap
 
-Current runtime: **v6.53** (6.53: intake age warnings, emails and daily counts; 6.52: search matches every word in any order; 6.51: Ready To Issue renamed Online Permits, with Intake, Needs Information and Ready To Issue chips; one contact entry per person; Historic one line per permit without fees; Accela links default to Permitting). The [Accela navigation review](ACCELA_NAVIGATION_REVIEW_2026-12-11.md)
-records a successful own-account correction: after Workflow, Enforcement links
-returned HTTP 400; changing only to Permitting opened the intended record, and
-A → Workflow → B → A then passed in ordinary Edge. v6.48 exposes the existing
-per-profile choice in Support details for every view and both list/detail
-record links, and corrects browser-policy/handoff fallbacks. Desktop/cold-session/other-account checks remain separate; the
-shared default is retained for historical permission compatibility.
+Current runtime: **v6.53**. What each release changed is in the [changelog](../CHANGELOG.md).
 
-The v6.47 [latency review](CODE_REVIEW_2026-12-11_LATENCY.md)
-covers #171–#174 and corrects reviewer-filter, print and capped-navigation
-regressions. Detailed issued-row content is built when drawn, source finishes
-are batched briefly, and filtering reuses snapshot evidence. The earlier
-[Historic review](CODE_REVIEW_2026-12-10_HISTORIC.md) records 6.40–6.42.
+This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 
-The maintainer-authorized current scope includes the three-year (1,097-day)
-issued list, six inspection/age queues, queue-specific cards, Ready To Issue
-excluding Building Code-view records, view-specific reviewer names, the
-compiled/fallback XML writers, 150-second issued-source limits, dropped-fetch
-retry and in-flight heartbeat handling. Preserve those decisions (#171–#174).
-Earlier evidence remains in the [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md),
-[preceding review](CODE_REVIEW_2026-12-10_RECENT_PRS.md) and
-[December 9 review](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md).
+## Working guides
 
-The [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md) preserves the December 9
-v6.13 own-account source acceptance and second-account/DBA limits. The
-[release record](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620)
-preserves S2 acceptance and the developer-loop findings. The
-[authorized issued-data plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md) supplies
-mapping decisions for the later scope. Use [Next session](NEXT_SESSION.md)
-for targeted checks through the no-Git kit; completed intake is not repeated.
-
-This document owns each stable item's current status. Linked plans supply
-objectives and instructions; dated reviews supply evidence. The register keeps
-Q1–Q6 visible as implemented capabilities so future work does not rebuild them.
-Historical accepted items remain under [Closed items](#closed-items-reference-only).
-
-## Highest priority: reusable SQL development and scalable access
-
-Preserve F1–F8 and Q1–Q6 as the long-term foundation. The immediate priority
-was DEV1; the maintainer accepted its preview checks on 2026-12-10, so the
-staff package is released from that hold. DEV2 shipped in 6.28 and is corrected by the
-current developer-tool review; PERF1 A/E shipped in 6.29 and is corrected in 6.31.
-Prioritize verified regressions before extensions. PERF1 still needs city
-counts/timings and a refresh check; personal/team staff acceptance remains deferred.
-The December 10 decision supersedes the earlier keep-all task requirement. New views reuse
-verified facts, shared contracts, selectors and details rather than another
-SSRS report or bespoke connection.
-
-S1 now has a real issued-permit summary and maintainer source acceptance; its
-trial still needs second-account access and DBA confirmation of date authority.
-S2 (live Site Plan) is accepted (2026-12-09). Do not rebuild these as if they
-were unstarted.
-
-- [No-Git SQL development loop](SQL_DEVELOPMENT_LOOP.md)
-- [Next session, one item at a time](NEXT_SESSION.md)
-- [Phase objectives and architecture](SQL_DATA_ACCESS_PLAN.md)
-- [Source registration recipe](SQL_SOURCE_RECIPE.md)
-- [Source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md)
-- [First-dataset acceptance criteria](SQL_FIRST_DATASET_CHECKLIST.md)
+- [No-Git SQL development loop](SQL_DEVELOPMENT_LOOP.md) and [next session, one item at a time](NEXT_SESSION.md)
+- [Phase objectives and architecture](SQL_DATA_ACCESS_PLAN.md), [source registration recipe](SQL_SOURCE_RECIPE.md), [source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md), [first-dataset acceptance criteria](SQL_FIRST_DATASET_CHECKLIST.md)
+- [Foundation readiness and the view recipe](FOUNDATION_READINESS.md), [issued-data plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md), [release acceptance](RELEASE_ACCEPTANCE.md)
+- Dated code reviews and acceptance records: [docs/reviews](reviews/). Finished plans and this roadmap's history: [docs/archive](archive/).
 
 ## Where the project stands
 
@@ -121,35 +72,29 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 | ID | Item | Priority / status | Remaining objective and evidence | Dependencies / owner |
 |---|---|---|---|---|
-| HIST1 | Unfinished Historic work list | Corrected 6.40; targeted city recheck pending | Exclude approval-only Historic permits while retaining mixed unfinished reviews and completed details. Shared selector covers list, filters, counts and Metrics; source SQL remains unchanged. [Review](CODE_REVIEW_2026-12-10_HISTORIC.md) | Maintainer: approved-only and mixed-review examples |
+| OP1 | Online Permits tab (intake and issuance, 6.50–6.53) | Trial; city checks pending | Ready To Issue renamed Online Permits (6.51) with Intake / Needs Information / Ready To Issue chips and Left at Intake for clean-up; age limits Intake 3/5 and Needs Information 7/10 business days and intake emails (6.53). Confirm the three intake counts total the live 1,416 of December 11, the colours on real records and the Outlook drafts. A Needs Information email needs approved wording (X2). | Maintainer/clerical staff |
+| DONE | Finished items: S2, DEV1, Q1–Q6, A1 | Accepted or implemented; see [the history](archive/ROADMAP_HISTORY.md#finished-register-rows) | Q1–Q6 stay the foundation every new source reuses; do not rebuild them. | — |
+| HIST1 | Unfinished Historic work list | Corrected 6.40; targeted city recheck pending | Exclude approval-only Historic permits while retaining mixed unfinished reviews and completed details. Shared selector covers list, filters, counts and Metrics; source SQL remains unchanged. [Review](reviews/CODE_REVIEW_2026-12-10_HISTORIC.md) | Maintainer: approved-only and mixed-review examples |
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
-| I1 | Authorized issued contacts, inspections and queue validation | Implemented 6.33–6.46; corrected 6.41–6.42/6.47; current city delta acceptance pending | Validate current three-year scope, six queue boundaries, contacts/staff/inspection mappings, restored filters, full print and compiled-writer timing through DEV1. 6.43 city execution measured 36,821 issued/summary rows and 70,137 contacts in 82.078/27.350/80.185 s before the compiled writer; this is timing/execution evidence, not full GUI or transport acceptance. [Instructions](#i1--issued-data-and-queue-validation), [review](CODE_REVIEW_2026-12-11_LATENCY.md) | S1 population; source owner/staff; #161/#164/#166/#167/#171–#174 |
-| S2 | Site Plan Review read live (ERDBPROD) | **Accepted 2026-12-09 (v6.18)** | Live vs daily copy on the city PC: 479 = 479 rows, 0 column mismatches, 0 task-order changes; only spacing blanks, contact capitals and added contacts differ, all by design. Maintainer confirmed the view shows the information correctly. Falls back to the daily copy, then the report. [Evidence](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620) | — |
-| DEV1 | No-Git SQL development loop | **Accepted 2026-12-10** (offline, prepare and live check 2026-12-09; maintainer accepted the preview checks 2026-12-10) | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
+| I1 | Authorized issued contacts, inspections and queue validation | Implemented 6.33–6.46; corrected 6.41–6.42/6.47; current city delta acceptance pending | Validate current three-year scope, six queue boundaries, contacts/staff/inspection mappings, restored filters, full print and compiled-writer timing through DEV1. 6.43 city execution measured 36,821 issued/summary rows and 70,137 contacts in 82.078/27.350/80.185 s before the compiled writer; this is timing/execution evidence, not full GUI or transport acceptance. [Instructions](#i1--issued-data-and-queue-validation), [review](reviews/CODE_REVIEW_2026-12-11_LATENCY.md) | S1 population; source owner/staff; #161/#164/#166/#167/#171–#174 |
 | PERF1 | Scalable Assignments and list rendering | **Implemented 6.26/6.29; corrected 6.31; city counts/refresh check pending; personal/team staff acceptance deferred** | Maintainer removed the Other reviews view rather than keep the full 244,165-task list (62.7 MB, 78 s server). 6.26 reads only Plan, Zoning, Landmark and Local Historic Review tasks; synthetic first load at today's size 1.6 s (was 11.7 s). 6.29 implements A (bounded refresh hold) and E (selected-person tracking); 6.31 keeps displayed provenance coherent and scopes history/acknowledgments by person. C is satisfied by the narrower query. [Proposal and decision](PERF1_PROPOSAL.md) | City count and timing of the narrowed Assignments query and a 6.29 Refresh |
-| DEV2 | SQL authoring and actionable diagnostics | **Implemented 6.28; developer preflight/attribution corrected in the 5 a.m. review; city diagnostic confirmation pending** | Linked queries and probes are authored as plain SQL (`remote_batch`/`remote_count`, byte-identical output; hand-written remote blocks refused by a test); `sql_dev check` validates the full result SELECT against the view contract and unreplaced placeholders; a failed live run reports SQL error number, actual query and batch line, with an authored line only when unambiguous, never the driver message. Parameterized linked scopes keep `?` markers and bind order. [Objectives](#dev2--sql-authoring-and-diagnostics) | DEV1; a SQL Server compiler in CI remains optional future work |
-| Q1 | Source/query contracts and registration | Implemented 6.00; reviewed/corrected 6.02–6.03 | Checked `SOURCE_CONTRACT`, registry and generated manifest; complete parameterized budgets enforced. Existing manifest/client checks pass. New sources add their own drift tests. [Criteria](SQL_DATA_ACCESS_PLAN.md#q1--sourcequery-contracts-and-registration) | Source author; evidence: `test_source_contracts.py`, `source-manifest.test.js` |
-| Q2 | Typed, bound parameter execution | Implemented 6.00; reviewed/corrected 6.02 | HTTP validation, UTF-16 sizes, explicit SqlParameter types, authenticated scoped cursors and private error categories tested. S1 linked execution passed under the maintainer account; other intended roles and future-source execution remain separate acceptance. [Criteria](SQL_DATA_ACCESS_PLAN.md#q2--typed-parameters-through-the-real-execution-path) | Q1; `test_query_parameters.py`, `test_q_review_regressions.py`; Windows disconnected binding CI |
-| Q3 | Developer discovery/query validation | Implemented; reviewed/corrected 6.02–6.03 | Fixed metadata queries, fixture dictionary and bounded validation work. Export validation preserves scope/schema; file/metadata errors are sanitized. S1 discovery and row execution are recorded in its intake; each new source needs its own dictionary/role evidence. [Criteria](SQL_DATA_ACCESS_PLAN.md#q3--developer-discovery-and-query-validation) | Q1/Q2; `test_sql_discovery.py`; source owner/DBA for real facts |
-| Q4 | Records/subjects and shared adapters | Implemented 6.01; reviewed | Zero-review issued fixtures feed two independent views; per-record events stay out of list membership. S1 has its production record adapter; future subjects still need verified identity/date/relationship mappings. [Criteria](SQL_DATA_ACCESS_PLAN.md#q4--normalize-new-recordssubjects-for-shared-views) | Q1/Q2; `scoped-sources.test.js`, foundation regressions |
-| Q5 | Scoped caches, coverage and budgets | Implemented 6.00–6.01; corrected 6.02–6.03 | Correct SQL overflow binding, bounded failure/single-flight caches, bounded browser page retention, versioned file checks, import race isolation and partial coverage tested. Live mutable pages have no snapshot guarantee. [Criteria](SQL_DATA_ACCESS_PLAN.md#q5--scoped-caching-coverage-and-bounded-access) | Q1/Q2/Q4; scoped Python/JS regressions and Q6 browser scenarios |
-| Q6 | End-to-end proof and handoff | Implemented 6.01; reviewed slice expanded 6.03 | Actual loopback handler → synthetic executor → XML → shared views/details passes, including cache pressure and import race. This proves the issued-list/events slice; it does not prove future inspection work, real owners/relationships or city access. [Criteria](SQL_DATA_ACCESS_PLAN.md#q6--end-to-end-proof-and-contributor-handoff) | Q1–Q5; `sql_foundation_demo.py`, three Q6 browser scenarios, recipe/intake example |
+| DEV2 | SQL authoring and actionable diagnostics | **Implemented 6.28; developer preflight/attribution corrected in the 5 a.m. review; city diagnostic confirmation pending** | Linked queries and probes are authored as plain SQL (`remote_batch`/`remote_count`, byte-identical output; hand-written remote blocks refused by a test); `sql_dev check` validates the full result SELECT against the view contract and unreplaced placeholders; a failed live run reports SQL error number, actual query and batch line, with an authored line only when unambiguous, never the driver message. Parameterized linked scopes keep `?` markers and bind order. [Objectives](archive/ROADMAP_HISTORY.md#dev2--sql-authoring-and-diagnostics) | DEV1; a SQL Server compiler in CI remains optional future work |
 | N1 | No-review issuance | P1 / trial; population retest and SA17 pending | v6.05 uses authoritative Permitting/Building or Permitting/Zoning metadata and explicitly active, unfinished Permit Issuance; no-review basis remains absent Plan/Zoning tasks or all Not Required. Schema 3 adds required type/stage fields; old exports without them are refused. Preserve reason/fee/hold/open-task evidence. [Retest](NEXT_SESSION.md#focused-correction-retest) | Staff/DBA; #125; no valid BLD no-review example accepted in this pass |
 | X1 | SQL transport encryption | Written risk acceptance, 2026-12-09; revisit trigger remains | Maintainer accepted current internal-network connection and linked hop for the current low-sensitivity scope. No encryption/certificate guarantee is claimed. Revisit new sensitive data/audiences; trusted certificates remain preferred. [Decision](SQL_INTAKE_S1_ISSUED_SUMMARY.md#x1-question-6-decided-option-d) | Maintainer decision; DBA/IT for future transport changes |
-| X2 | Two disabled email templates | P2 / waiting on wording | Approve wording, enable templates and verify Outlook drafts on a city PC. | Maintainer |
-| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. 6.31 corrects held-refresh provenance and personal history ([review](CODE_REVIEW_2026-12-10_5AM.md), [#158](https://github.com/kpbunnow/permit-review-dashboard/pull/158)); narrowed Assignments city timing/population still unverified; 6.48 fixes refused-tab reuse and uncertain desktop handoffs; own-account ordinary Edge A → Workflow → B → A passed with the Permitting override; #124 remains open for the 6.48 desktop control, cold sessions and other accounts ([review](ACCELA_NAVIGATION_REVIEW_2026-12-11.md)); ready/hold/prerequisite examples remain blocked. [Evidence](CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
-| A1 | Code audit (dead code, repeated code) | **Done in 6.30** | Removed test-only/unused helpers (`mergeHistoricResult`, `workSave`, per-source `set_*_source`, `fetch_database_view`, two aliases); shared `attributeRow`, `trapTab`, `scopedUrl` and `ADDRESS_LINE_SQL` (all query text hash-identical). Kept on purpose: documented foundation extension points used only by tests, fetch-budget constants, the Site Plan copy query's own address block. Repeat after each large feature. | None |
+| X2 | Disabled email templates | P2 / waiting on wording | Approve wording for Additional Information Needed and Plans Approved (review views) and a Needs Information email for the intake queues (6.53); enable them and verify Outlook drafts on a city PC. | Maintainer |
+| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. 6.31 corrects held-refresh provenance and personal history ([review](reviews/CODE_REVIEW_2026-12-10_5AM.md), [#158](https://github.com/kpbunnow/permit-review-dashboard/pull/158)); narrowed Assignments city timing/population still unverified; 6.48 fixes refused-tab reuse and uncertain desktop handoffs; own-account ordinary Edge A → Workflow → B → A passed with the Permitting override; #124 remains open for the 6.48 desktop control, cold sessions and other accounts ([review](reviews/ACCELA_NAVIGATION_REVIEW_2026-12-11.md)); ready/hold/prerequisite examples remain blocked. [Evidence](reviews/CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
 | UX1 | Compact display clarity | P2 / suggested, preserve approved layout | Keep the one-line default; consider a small provenance/urgency cue, clear age units and keyboard-accessible full text. New record/subject views must use their own meaningful metrics and applicability rules. | Staff feedback; 24-inch, zoom and keyboard checks; no formal Site Plan deadline change |
 | E1 | Additional inspection audience | Later / deferred | Discover a new audience and its authorization after a separate request; current staff inspection details/queues are I1. | Maintainer |
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
 ## Next actions
 
-1. **Apply and verify the confirmed Accela module in the desktop profile.**
-   Follow [the focused test](NEXT_SESSION.md#accela-navigation-after-workflow):
-   Support details → Accela link module → Permitting → Apply and reload.
-   Ordinary Edge A → Workflow → B → A is accepted for the maintainer account;
-   the new desktop control, cold sign-in and other accounts remain unaccepted.
+1. **Check Online Permits and the Permitting default on a city PC (OP1).**
+   Since 6.51 every record link opens in Permitting. Confirm it opens records
+   from accounts other than the maintainer's, desktop app and cold sign-in
+   included; anyone refused picks Enforcement in Support details. Confirm the
+   Intake, Needs Information and Left at Intake counts total the live
+   population, the 6.53 age colours and the intake Outlook drafts.
 2. **Validate latency and recovery through DEV1.** Preview the pinned latest
    revision without installing a staff package. Compare Ready To Issue and
    Issued loading with the compiled writer, note server/parse/render/filter
@@ -174,29 +119,6 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 Use additional development capacity for the [compute work plan](DEVELOPMENT_COMPUTE_PLAN.md):
 repeatable synthetic scale/recovery checks and GUI compatibility (DEV2 is done). Keep
 live database checks manual on the authorized city workstation.
-
-## DEV1 — no-Git developer loop
-
-**Objective:** remove installer/version-packaging work from each small query
-iteration while testing the same fixed query/bridge used by the program.
-
-**Dependencies:** existing authorized Windows SQL route; developer kit outside
-the installed app. Repository downloads need GitHub access; a fresh kit in a
-new folder is the fallback if city policy blocks it. No Git is required.
-
-**Instructions:** follow [SQL_DEVELOPMENT_LOOP](SQL_DEVELOPMENT_LOOP.md).
-Preparation downloads four files pinned to one commit, checks hashes/syntax,
-and switches only the developer candidate. Check is offline unless --live is
-explicit. Each query runs in a fresh process and reports commit/query hash,
-counts, size/timing and contract/error categories. Preview uses a separate
-loopback port/origin and refuses a busy/staff port. Package only after source,
-view and CI validation. The staff runtime accepts no arbitrary query input.
-
-**Done when:** extraction/offline/failure/hash tests and CI pass, then the city
-PC demonstrates a small source change through prepare/check/feedback without
-staff installation. Offline, GitHub preparation and live checks passed on
-December 9; the remaining preview checks are in NEXT_SESSION. Do not repeat
-those accepted steps as though access were unverified.
 
 ## PERF1 — scalable Assignments and lists
 
@@ -227,32 +149,6 @@ longer timeouts as substitutes for correct scope and efficient access.
 **Done when:** the city confirms narrowed counts/current owners and acceptable
 timings, search/count/print coverage remains exact and existing regressions
 pass. Set future budgets from observed volume. Current status lives in the register.
-
-## DEV2 — SQL authoring and diagnostics
-
-**Objective:** catch projection/wrapper mistakes before a city run and make a
-failed run useful without disclosing data or driver text.
-
-**Evidence:** [#154](https://github.com/kpbunnow/permit-review-dashboard/pull/154)
-implemented the wrapper and preflight. The [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md)
-corrects literal/set-operation parsing and error attribution. Ambiguous authored
-lines return null; query plus batch line remain available. Current status and
-real-source limits live in the register.
-
-**Dependencies:** DEV1 and the fixed-source/typed-binding contracts.
-
-**Instructions:** reuse the tested wrapper generator for ordinary SQL source
-constants so authors do not manually double every quote/comment. Preserve
-parameter markers and bind order, validate the full SELECT rather than only
-its count probe, and report numeric SQL error number/batch line with revision
-and query hash. Do not expose arbitrary SQL/files/connection text in the staff
-server. Consider a synthetic SQL Server test schema for true T-SQL compilation
-when CI infrastructure is available; structural preflight is not that compiler.
-
-**Done when:** the previously encountered comment-quote and JOIN-order cases,
-parameterized scopes, error privacy and representative full projections are
-covered; new-source iterations require only DEV1's small developer loop and
-actual schema errors remain explicit until checked on the city source.
 
 ## S1 — first real issued-permit summary
 
@@ -335,7 +231,7 @@ semantics differ, change the fixed shared population with regression tests,
 then re-check the affected items before promotion.
 
 **Maintenance:** preserve the accepted release and apply urgent fixes before
-new features. Track the [v6.03 workstation findings](ACCEPTANCE_V6_03_2026-12-08.md)
+new features. Track the [v6.03 workstation findings](reviews/ACCEPTANCE_V6_03_2026-12-08.md)
 separately from S1. The guided pass is complete, with the LM filter passed;
 latest population/ownership/support changes still require city retests.
 Assignments has a query-shape correction, not a verified timeout resolution.
@@ -379,45 +275,3 @@ keep search/count/print semantics honest.
    Never mark permissions, SQL semantics or business rules accepted from mocks.
 4. Recheck expected PR head and current base; merge only after all required
    checks pass. Record PR/test evidence here or in the dated review.
-
-<a name="a1--fix-empty-sql-fallback-highest-priority"></a>
-
-## Closed items (reference only)
-
-All verified in CI and accepted in staff testing of 5.93 (A6, 2026-12-08)
-unless noted. Their regression tests must keep passing.
-
-| ID | Closed by |
-|---|---|
-| A6 staff and DBA acceptance pilot (SA01–SA16) | Accepted 2026-12-08; SA15 encryption left as X1 |
-| C1 issuance | #80, #89, #91, #99, #103, #104; promoted from trial in 5.94 |
-| C2/C3 Other reviews (trades and agencies) | #81, #88; promoted from trial in 5.94 |
-| D1/R6 review-history metrics | #83, #86, #93, #98, #100, #105; definitions accepted, promoted in 5.94 |
-| D2/F7 performance and bounded history | #82, #90, #98, #100, #105; accepted at SA14 |
-| A3 current assignment | #78, #87; accepted at SA04 |
-| A4 source freshness | #75, #89, #91; current "fetched at" wording accepted at SA11 |
-| F1/F5 identity and merging | #95, #99, #104; current keys accepted at SA07, verified-key partitioning not needed |
-| F8 foundation readiness record | Gate closed 2026-12-08 |
-| R1 issuance readiness recompute | #89, #91, #99, #103, #104 |
-| R2 independent Other reviews | #88, #103, #104 |
-| R3 task lifecycle rules | #88 |
-| R4 inactive Historic companions | #88 |
-| R5 recoverable history errors | #86 |
-| R7 stable Site Plan task keys | #87, #104 |
-| R8 source/row validation before caching | #87, #92 |
-| R9 benchmark completed passes | #90 |
-| R10 full assignment timestamps | #87 |
-| A1 empty SQL fallback | #73 |
-| A2 every active Historic task | #74, #88 |
-| A5 source policy and recovery | #76, #87, #92 |
-| B1 database-view registry | #77, #87, #92 |
-| B2 task identity and economical loading | #79, #87, #88, #99, #103, #104 |
-| F2 typed subjects and timestamps | v5.80, #92 |
-| F3 versioned source contracts and dependencies | #96, #100, #101, #103 |
-| F4 facts vs. eligibility | #96, #99 |
-| F6 shared selectors and details | #97, #101 (test-only profile; no product view) |
-
-PR numbers refer to this repository. Background documents:
-[FOUNDATION_PLAN](FOUNDATION_PLAN.md), [FOUNDATION_READINESS](FOUNDATION_READINESS.md),
-[DIRECT_SQL_VIEWS_ROADMAP](DIRECT_SQL_VIEWS_ROADMAP.md), [PERFORMANCE](PERFORMANCE.md),
-[STAFF_ACCEPTANCE_V5_75](STAFF_ACCEPTANCE_V5_75.md) and the dated reviews (historical evidence).
