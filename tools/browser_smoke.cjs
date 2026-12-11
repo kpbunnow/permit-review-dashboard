@@ -1739,7 +1739,7 @@ async function scenario(name, run) {
       // Labels: "Review" is dropped, a fourth option is added.
       // (Land Use's button exists but belongs to the other section, so it is hidden.)
       const labels = await p.locator('.seg-opt:not(.hidden) span').allInnerTexts();
-      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Ready To Issue", "No-review issuance (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
+      assert.deepEqual(labels, ["Building Code", "Zoning", "Sign", "Historic", "Ready To Issue", "No-review issuance (trial)", "Online intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit"]);
       await p.locator('input[name=rt][value=hist]').locator('..').click();
       // Seven unfinished Historic permits; Not Required and approval-only are excluded.
       await count(p, 7);
