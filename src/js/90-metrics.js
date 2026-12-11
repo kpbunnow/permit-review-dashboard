@@ -196,7 +196,8 @@ function renderMetrics(activeTrack){
   if (!panel || panel.classList.contains("hidden")) return;
 
   if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") {
-    panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack);
+    var extra = reviewTypeDef(reviewType()).metricsExtra;
+    panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack) + (extra ? extra() : "");
     return;
   }
   panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack) +

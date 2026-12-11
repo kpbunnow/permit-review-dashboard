@@ -110,7 +110,10 @@ function intakeItemComments(t){
 // The two groups (cards): New submissions (staff to act) and Additional
 // information (waiting on the applicant).
 function intakeCategory(t){
-  return [t.needsInfo ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+  if (t.needsInfo) return [CAT_ON_APPL, null];
+  // 6.53: a record whose status moved on is marked, so its (often years
+  // old) age is not flagged as a late acceptance (REVIEW_TRACKS.itk).
+  return [CAT_NEEDS_REV, intakeItemQueue(t) === "other" ? INTAKE_LEFT_SUB : null];
 }
 
 function intakeContactName(business, name, type){
@@ -129,14 +132,15 @@ function intakeContactName(business, name, type){
 // on the applicant is "needinfo"; otherwise record status Online Submittal
 // is "intake" and anything else "other"; "" when it is not at Intake.
 function intakeQueue(p){
-  var t = p && p.has_itk ? p.itk_item : null;
-  if (!t) return "";
+  return p && p.has_itk && p.itk_item ? intakeItemQueue(p.itk_item) : "";
+}
+function intakeItemQueue(t){
   if (t.needsInfo) return "needinfo";
   return clean(t.recordStatus).toLowerCase() === CONFIG.INTAKE.ONLINE_STATUS.toLowerCase() ? "intake" : "other";
 }
 
 function mergeIntakeRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
+  var skipped = rows.scopeSkipped || 0, counts = {};
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
@@ -159,9 +163,72 @@ function mergeIntakeRows(permits, rows){
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
+    var q = intakeItemQueue(p.itk_item);
+    counts[q] = (counts[q] || 0) + 1;
   });
+  noteIntakeTrend(counts, new Date());
   return { rows: rows.length, skipped: skipped };
 }
+
+// ---- The queues' daily counts (6.53) -------------------------------------
+// Staff asked to see Left at Intake shrink as they clean it up. Each load of
+// the intake list notes that day's three counts on this computer (like the
+// saved filters: nothing is shared or sent), the last CONFIG.INTAKE.TREND_DAYS
+// days; the Metrics panel of the intake queues shows them.
+var INTAKE_TREND_KEY = "permit-dash-intake-trend";
+
+function intakeDayKey(d){
+  return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+}
+function readIntakeTrend(){
+  try {
+    var v = JSON.parse(localStorage.getItem(INTAKE_TREND_KEY) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch (e) { return {}; }
+}
+// Pure: the history with today's counts set, and only the latest `keep` days.
+function intakeTrendWith(history, day, counts, keep){
+  var out = {};
+  Object.keys(history || {}).forEach(function(k){ if (/^\d{4}-\d{2}-\d{2}$/.test(k)) out[k] = history[k]; });
+  out[day] = [counts.intake || 0, counts.needinfo || 0, counts.other || 0];
+  var days = Object.keys(out).sort();
+  days.slice(0, Math.max(0, days.length - keep)).forEach(function(k){ delete out[k]; });
+  return out;
+}
+function noteIntakeTrend(counts, now){
+  if (typeof localStorage === "undefined") return;
+  try {
+    var next = intakeTrendWith(readIntakeTrend(), intakeDayKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
+    localStorage.setItem(INTAKE_TREND_KEY, JSON.stringify(next));
+  } catch (e) { /* storage blocked or full: the trend is a convenience */ }
+}
+
+// Pure: the Metrics section. Newest day first, at most `rows` days, with the
+// change since the first day noted.
+function intakeTrendHtml(history, rows){
+  var days = Object.keys(history || {}).filter(function(k){ return Array.isArray(history[k]); }).sort();
+  var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3>';
+  if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
+  var first = history[days[0]], last = history[days[days.length - 1]];
+  function change(i){
+    var d = last[i] - first[i];
+    return days.length < 2 ? "" : " (" + (d > 0 ? "+" : d < 0 ? "\u2212" : "\u00b1") + Math.abs(d) + " since " + fmtTrendDay(days[0]) + ")";
+  }
+  var shown = days.slice(-rows).reverse();
+  return head +
+    '<p class="m-trend-sum">Left at Intake: <strong>' + last[2] + '</strong>' + esc(change(2)) +
+      ' \u00b7 Intake: <strong>' + last[0] + '</strong>' + esc(change(0)) +
+      ' \u00b7 Needs Information: <strong>' + last[1] + '</strong>' + esc(change(1)) + '</p>' +
+    '<table class="m-table m-trend"><thead><tr><th scope="col">Day</th><th scope="col">Intake</th>' +
+      '<th scope="col">Needs Information</th><th scope="col">Left at Intake</th></tr></thead><tbody>' +
+    shown.map(function(k){
+      var c = history[k];
+      return '<tr><th scope="row">' + esc(fmtTrendDay(k)) + '</th><td>' + (+c[0] || 0) + '</td><td>' + (+c[1] || 0) + '</td><td>' + (+c[2] || 0) + '</td></tr>';
+    }).join("") + '</tbody></table></section>';
+}
+function fmtTrendDay(k){ var p = k.split("-"); return p[1] + "/" + p[2] + "/" + p[0]; }
+// The view field metricsExtra (REVIEW_TYPES intake queues).
+function intakeTrendPanel(){ return intakeTrendHtml(readIntakeTrend(), 14); }
 
 // Full details: what the source reported about the record's intake.
 function intakeDetailHtml(p){

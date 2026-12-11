@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.52** (6.52: search matches every word in any order; 6.51: Ready To Issue renamed Online Permits, with Intake, Needs Information and Ready To Issue chips; one contact entry per person; Historic one line per permit without fees; Accela links default to Permitting). The [Accela navigation review](ACCELA_NAVIGATION_REVIEW_2026-12-11.md)
+Current runtime: **v6.53** (6.53: intake age warnings, emails and daily counts; 6.52: search matches every word in any order; 6.51: Ready To Issue renamed Online Permits, with Intake, Needs Information and Ready To Issue chips; one contact entry per person; Historic one line per permit without fees; Accela links default to Permitting). The [Accela navigation review](ACCELA_NAVIGATION_REVIEW_2026-12-11.md)
 records a successful own-account correction: after Workflow, Enforcement links
 returned HTTP 400; changing only to Permitting opened the intended record, and
 A → Workflow → B → A then passed in ordinary Edge. v6.48 exposes the existing
