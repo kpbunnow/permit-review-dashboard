@@ -109,7 +109,8 @@ var REVIEW_TRACKS = {
   // at an open Intake task. A record track (F6): nobody is assigned on
   // Intake and it is not a review, so no review queue, My work or review
   // metric counts it. Ages are business days (from the date filed until a
-  // status is set); no time limit has been agreed, so none is flagged.
+  // status is set). 6.53: limits from CONFIG.INTAKE.AGE_LIMITS; Left at
+  // Intake (sub INTAKE_LEFT_SUB) is never flagged.
   itk: { kind: "record", name: "Online intake", otherName: "", others: [], present: "has_itk", pickup: false,
          namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not assigned", emptyStatus: "New submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
@@ -123,7 +124,11 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
-         ageThresholds: [],
+         ageThresholds: [
+           { cat: CAT_NEEDS_REV, sub: INTAKE_LEFT_SUB, warn: null, alert: null },
+           { cat: CAT_NEEDS_REV, warn: CONFIG.INTAKE.AGE_LIMITS.INTAKE.warn, alert: CONFIG.INTAKE.AGE_LIMITS.INTAKE.alert },
+           { cat: CAT_ON_APPL, warn: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.warn, alert: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.alert }
+         ],
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -247,6 +252,8 @@ function intakeCardBlurbs(){
 //              own chip, after them); the others follow under "More"
 //   alsoLoads  reports fetched with the view though no view field names
 //              them (6.51: Online Permits counts its intake queues)
+//   metricsExtra  a function returning more HTML for the view's Metrics
+//              panel (6.53: the intake queues' daily counts)
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
@@ -350,6 +357,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
     selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -359,6 +367,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
     selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -368,6 +377,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],

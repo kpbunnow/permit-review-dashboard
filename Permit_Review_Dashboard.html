@@ -969,6 +969,9 @@
   .m-table td { padding:6px 8px; border-bottom:1px solid var(--line);
                 color:var(--body); }
   .m-table tr:last-child td { border-bottom:none; }
+  .m-intake-trend { margin-top:16px; }
+  .m-intake-trend h3 { font-size:14px; margin:0 0 6px; }
+  .m-trend-sum { margin:0 0 8px; font-size:13px; }
   .m-num { text-align:right; font-variant-numeric:tabular-nums; width:1%;
            white-space:nowrap; }
   .m-flag { color:var(--alert-ink); font-weight:700; }
@@ -1979,6 +1982,18 @@ var CONFIG = {
     // status is shown on the row: an Issued or Withdrawn record still at
     // Intake is a task to close in Accela (the clean-up staff asked for).
     ONLINE_STATUS: "Online Submittal",
+    // Age limits in business days (6.53, maintainer, December 11, 2026):
+    // the row turns yellow at `warn` and red at `alert`. Intake: an online
+    // submittal not yet accepted. Needs Information: waiting on the
+    // applicant ("2 weeks" is 10 business days). Left at Intake (records
+    // that moved on) is a clean-up list and is never flagged.
+    AGE_LIMITS: {
+      INTAKE: { warn: 3, alert: 5 },
+      NEEDS_INFO: { warn: 7, alert: 10 }
+    },
+    // The Metrics panel's daily counts of the three queues, kept on each
+    // computer (6.53): this many days.
+    TREND_DAYS: 120,
     // The Contact panel's headings for a record only this queue lists.
     LABELS: { contacts: "Applicant and professional", designers: "Application contact" }
   },
@@ -2427,6 +2442,9 @@ var CAT_ON_APPL   = "Revisions Needed";
 var CAT_REV_DONE  = "Approved \u2013 Awaiting Other Review";
 var CAT_READY     = "Permit Ready To Issue";
 var CAT_OTHER     = "Other";
+// The sub-status of a record left at Intake after its status moved on
+// (6.53): a clean-up item, never flagged as late (59e-intake.js).
+var INTAKE_LEFT_SUB = "Left at Intake";
 var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 
@@ -2468,12 +2486,9 @@ CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
 // `scope` says which Review Type offers a template: "hist" for the Historic
 // view only, "lu" for Land Use Review; leave it off for the Building Code,
 // Zoning and Sign views.
-var EMAIL_TEMPLATES = [
-  {
-    id: "in_line",
-    label: "In Line For Review",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
-    body: function(p){
+// The office's approved acceptance email (In Line For Review), offered in
+// the review views and, since 6.53, in the Online Permits intake queues.
+function inLineForReviewBody(p){
       var addr = p.address || "[ADDRESS]";
       var rid  = p.record_id || "[RECORD_ID]";
       var bal  = formatBalance(p.balance_due) || "[BALANCE]";
@@ -2486,7 +2501,14 @@ var EMAIL_TEMPLATES = [
         "    Cost: " + bal + "\n\n" +
         "Once all the items above have been approved and completed, your permit will be emailed to you and work can begin."
       );
-    }
+}
+
+var EMAIL_TEMPLATES = [
+  {
+    id: "in_line",
+    label: "In Line For Review",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
+    body: inLineForReviewBody
   },
   {
     id: "addl_info",
@@ -2575,6 +2597,23 @@ var EMAIL_TEMPLATES = [
     scope: "lu",
     subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
     body: function(){ return ""; }
+  },
+  // The Online Permits intake queues (6.53): the approved acceptance email,
+  // and a plain draft for a request for more information until that wording
+  // is approved.
+  {
+    id: "intake_in_line",
+    label: "In Line For Review",
+    scope: "intake",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
+    body: inLineForReviewBody
+  },
+  {
+    id: "intake_blank",
+    label: "Blank email",
+    scope: "intake",
+    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
+    body: function(){ return ""; }
   }
 ];
 
@@ -2586,7 +2625,8 @@ function templateScope(t){ return t.scope || "main"; }
 // A scoped template is only built into the records it can apply to.
 var TEMPLATE_SCOPE_APPLIES = {
   hist: function(p){ return p.has_hist; },
-  lu: function(p){ return p.has_lu; }
+  lu: function(p){ return p.has_lu; },
+  intake: function(p){ return p.has_itk; }
 };
 function templateOfferedFor(t, p){
   var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];
@@ -2704,7 +2744,8 @@ var REVIEW_TRACKS = {
   // at an open Intake task. A record track (F6): nobody is assigned on
   // Intake and it is not a review, so no review queue, My work or review
   // metric counts it. Ages are business days (from the date filed until a
-  // status is set); no time limit has been agreed, so none is flagged.
+  // status is set). 6.53: limits from CONFIG.INTAKE.AGE_LIMITS; Left at
+  // Intake (sub INTAKE_LEFT_SUB) is never flagged.
   itk: { kind: "record", name: "Online intake", otherName: "", others: [], present: "has_itk", pickup: false,
          namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not assigned", emptyStatus: "New submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
@@ -2718,7 +2759,11 @@ var REVIEW_TRACKS = {
            o[CAT_OTHER] = "other";
            return o;
          })(),
-         ageThresholds: [],
+         ageThresholds: [
+           { cat: CAT_NEEDS_REV, sub: INTAKE_LEFT_SUB, warn: null, alert: null },
+           { cat: CAT_NEEDS_REV, warn: CONFIG.INTAKE.AGE_LIMITS.INTAKE.warn, alert: CONFIG.INTAKE.AGE_LIMITS.INTAKE.alert },
+           { cat: CAT_ON_APPL, warn: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.warn, alert: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.alert }
+         ],
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -2842,6 +2887,8 @@ function intakeCardBlurbs(){
 //              own chip, after them); the others follow under "More"
 //   alsoLoads  reports fetched with the view though no view field names
 //              them (6.51: Online Permits counts its intake queues)
+//   metricsExtra  a function returning more HTML for the view's Metrics
+//              panel (6.53: the intake queues' daily counts)
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
@@ -2945,6 +2992,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
     selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -2954,6 +3002,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
     selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -2963,6 +3012,7 @@ var REVIEW_TYPES = [
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -7703,7 +7753,10 @@ function intakeItemComments(t){
 // The two groups (cards): New submissions (staff to act) and Additional
 // information (waiting on the applicant).
 function intakeCategory(t){
-  return [t.needsInfo ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+  if (t.needsInfo) return [CAT_ON_APPL, null];
+  // 6.53: a record whose status moved on is marked, so its (often years
+  // old) age is not flagged as a late acceptance (REVIEW_TRACKS.itk).
+  return [CAT_NEEDS_REV, intakeItemQueue(t) === "other" ? INTAKE_LEFT_SUB : null];
 }
 
 function intakeContactName(business, name, type){
@@ -7722,14 +7775,15 @@ function intakeContactName(business, name, type){
 // on the applicant is "needinfo"; otherwise record status Online Submittal
 // is "intake" and anything else "other"; "" when it is not at Intake.
 function intakeQueue(p){
-  var t = p && p.has_itk ? p.itk_item : null;
-  if (!t) return "";
+  return p && p.has_itk && p.itk_item ? intakeItemQueue(p.itk_item) : "";
+}
+function intakeItemQueue(t){
   if (t.needsInfo) return "needinfo";
   return clean(t.recordStatus).toLowerCase() === CONFIG.INTAKE.ONLINE_STATUS.toLowerCase() ? "intake" : "other";
 }
 
 function mergeIntakeRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0;
+  var skipped = rows.scopeSkipped || 0, counts = {};
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
@@ -7752,9 +7806,72 @@ function mergeIntakeRows(permits, rows){
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
+    var q = intakeItemQueue(p.itk_item);
+    counts[q] = (counts[q] || 0) + 1;
   });
+  noteIntakeTrend(counts, new Date());
   return { rows: rows.length, skipped: skipped };
 }
+
+// ---- The queues' daily counts (6.53) -------------------------------------
+// Staff asked to see Left at Intake shrink as they clean it up. Each load of
+// the intake list notes that day's three counts on this computer (like the
+// saved filters: nothing is shared or sent), the last CONFIG.INTAKE.TREND_DAYS
+// days; the Metrics panel of the intake queues shows them.
+var INTAKE_TREND_KEY = "permit-dash-intake-trend";
+
+function intakeDayKey(d){
+  return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+}
+function readIntakeTrend(){
+  try {
+    var v = JSON.parse(localStorage.getItem(INTAKE_TREND_KEY) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch (e) { return {}; }
+}
+// Pure: the history with today's counts set, and only the latest `keep` days.
+function intakeTrendWith(history, day, counts, keep){
+  var out = {};
+  Object.keys(history || {}).forEach(function(k){ if (/^\d{4}-\d{2}-\d{2}$/.test(k)) out[k] = history[k]; });
+  out[day] = [counts.intake || 0, counts.needinfo || 0, counts.other || 0];
+  var days = Object.keys(out).sort();
+  days.slice(0, Math.max(0, days.length - keep)).forEach(function(k){ delete out[k]; });
+  return out;
+}
+function noteIntakeTrend(counts, now){
+  if (typeof localStorage === "undefined") return;
+  try {
+    var next = intakeTrendWith(readIntakeTrend(), intakeDayKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
+    localStorage.setItem(INTAKE_TREND_KEY, JSON.stringify(next));
+  } catch (e) { /* storage blocked or full: the trend is a convenience */ }
+}
+
+// Pure: the Metrics section. Newest day first, at most `rows` days, with the
+// change since the first day noted.
+function intakeTrendHtml(history, rows){
+  var days = Object.keys(history || {}).filter(function(k){ return Array.isArray(history[k]); }).sort();
+  var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3>';
+  if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
+  var first = history[days[0]], last = history[days[days.length - 1]];
+  function change(i){
+    var d = last[i] - first[i];
+    return days.length < 2 ? "" : " (" + (d > 0 ? "+" : d < 0 ? "\u2212" : "\u00b1") + Math.abs(d) + " since " + fmtTrendDay(days[0]) + ")";
+  }
+  var shown = days.slice(-rows).reverse();
+  return head +
+    '<p class="m-trend-sum">Left at Intake: <strong>' + last[2] + '</strong>' + esc(change(2)) +
+      ' \u00b7 Intake: <strong>' + last[0] + '</strong>' + esc(change(0)) +
+      ' \u00b7 Needs Information: <strong>' + last[1] + '</strong>' + esc(change(1)) + '</p>' +
+    '<table class="m-table m-trend"><thead><tr><th scope="col">Day</th><th scope="col">Intake</th>' +
+      '<th scope="col">Needs Information</th><th scope="col">Left at Intake</th></tr></thead><tbody>' +
+    shown.map(function(k){
+      var c = history[k];
+      return '<tr><th scope="row">' + esc(fmtTrendDay(k)) + '</th><td>' + (+c[0] || 0) + '</td><td>' + (+c[1] || 0) + '</td><td>' + (+c[2] || 0) + '</td></tr>';
+    }).join("") + '</tbody></table></section>';
+}
+function fmtTrendDay(k){ var p = k.split("-"); return p[1] + "/" + p[2] + "/" + p[0]; }
+// The view field metricsExtra (REVIEW_TYPES intake queues).
+function intakeTrendPanel(){ return intakeTrendHtml(readIntakeTrend(), 14); }
 
 // Full details: what the source reported about the record's intake.
 function intakeDetailHtml(p){
@@ -12635,7 +12752,8 @@ function renderMetrics(activeTrack){
   if (!panel || panel.classList.contains("hidden")) return;
 
   if ((REVIEW_TRACKS[activeTrack] || {}).kind === "record") {
-    panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack);
+    var extra = reviewTypeDef(reviewType()).metricsExtra;
+    panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack) + (extra ? extra() : "");
     return;
   }
   panel.innerHTML = metricsHtml(collectMetrics(activeTrack), activeTrack) +

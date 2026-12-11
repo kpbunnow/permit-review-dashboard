@@ -589,6 +589,14 @@ async function scenario(name, run) {
       const r1=p.locator('.rec[data-record-id="BLDRES-2099-00201"]');
       assert.match(await r1.innerText(),/New submission/);
       assert.match(await r1.innerText(),/Contact/);
+      // 6.53: the intake emails, and the daily counts in Metrics.
+      await r1.locator('.cbtn').click();await r1.locator('.tmpl-toggle').click();
+      assert.deepEqual((await r1.locator('.tmpl-opt:visible').allInnerTexts()).map(s=>s.trim()),['In Line For Review','Blank email']);
+      await r1.locator('.cbtn').click();
+      await p.locator('#metricsBtn').click();
+      assert.match(await p.locator('#metricsPanel').innerText(),/Daily counts on this computer[\s\S]*Left at Intake: 1/);
+      assert.deepEqual(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('permit-dash-intake-trend')))),[[1,3,1]]);
+      await p.locator('#metricsBtn').click();
       await chip('needinfo').click();await count(p,3);
       assert.match(await card('Revisions Needed').innerText(),/3[\s\S]*Needs Information/);
       await (await openDetails(p.locator('.rec[data-record-id="BLDRES-2099-00202"]'))).click();

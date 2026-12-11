@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.53
+
+- **Age warnings in the Online Permits intake queues.** Ages are business days. **Intake** turns yellow at 3 and red at 5; **Needs Information** turns yellow at 7 and red at 10 (two weeks). **Left at Intake** is a clean-up list and is never flagged. The limits are in `CONFIG.INTAKE.AGE_LIMITS`.
+- **Emails from the intake queues.** The office's approved **In Line For Review** email (the acceptance message) and a **Blank email** are offered for intake records. A Needs Information email waits for approved wording.
+- **Daily counts in Metrics.** Each time the intake list loads, this computer notes that day's Intake, Needs Information and Left at Intake counts (kept 120 days, never shared or sent). The Metrics panel of the intake queues shows the last two weeks, newest first, and how much each count has changed since the first day noted, so the Left at Intake clean-up can be seen going down.
+
 ## 6.52
 
 - **Search matches every word, in any order.** The search box looked for exactly what was typed, letters together, so "service ele" found nothing even though many BLDELE permits say "service". Each word typed (separated by spaces) is now looked for on its own, anywhere in the record (permit number, address, description, people, statuses, contacts), and a record is listed when it has all of them. Each word is highlighted where it appears.

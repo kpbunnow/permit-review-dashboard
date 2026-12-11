@@ -961,6 +961,9 @@
   .m-table td { padding:6px 8px; border-bottom:1px solid var(--line);
                 color:var(--body); }
   .m-table tr:last-child td { border-bottom:none; }
+  .m-intake-trend { margin-top:16px; }
+  .m-intake-trend h3 { font-size:14px; margin:0 0 6px; }
+  .m-trend-sum { margin:0 0 8px; font-size:13px; }
   .m-num { text-align:right; font-variant-numeric:tabular-nums; width:1%;
            white-space:nowrap; }
   .m-flag { color:var(--alert-ink); font-weight:700; }

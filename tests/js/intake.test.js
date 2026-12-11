@@ -158,3 +158,41 @@ test('addContact keeps one entry per person: same email and phone, types combine
   assert.deepEqual(Object.values(b).map(c => c[0]), ['FIRESIDE HEARTH HOME · PAT EXAMPLE (Applicant, GENERAL)',
     'SAM EXAMPLE (Applicant, Contractor)', 'PAT EXAMPLE (Applicant)', 'SAM EXAMPLE (Owner)']);
 });
+
+test('6.53: age limits: Intake yellow at 3 and red at 5 business days, Needs Information 7 and 10, Left at Intake never', () => {
+  const D = domain(), {permits} = merged(D);
+  const colour = (id, days) => D.taskColour(Object.assign({}, task(D, permits.get(id)), {days}));
+  assert.deepEqual([2, 3, 4, 5].map(d => colour('BLDRES-2099-00201', d)), ['green', 'yellow', 'yellow', 'red']);
+  assert.deepEqual([6, 7, 9, 10].map(d => colour('BLDRES-2099-00202', d)), ['green', 'yellow', 'yellow', 'red']);
+  assert.equal(task(D, permits.get('BLDRES-2099-00204')).sub, 'Left at Intake');
+  assert.equal(colour('BLDRES-2099-00204', 1500), 'green');
+  assert.deepEqual({...D.CONFIG.INTAKE.AGE_LIMITS.INTAKE}, {warn: 3, alert: 5});
+  assert.deepEqual({...D.CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO}, {warn: 7, alert: 10});
+});
+
+test('6.53: the intake queues offer the acceptance email and a blank one, only for intake records', () => {
+  const D = domain(), {permits} = merged(D);
+  assert.equal(D.reviewTypeDef('intake').templateScope, 'intake');
+  assert.equal(D.reviewTypeDef('needinfo').templateScope, 'intake');
+  const mine = D.EMAIL_TEMPLATES.filter(t => t.scope === 'intake');
+  assert.deepEqual(Array.from(mine, t => t.label), ['In Line For Review', 'Blank email']);
+  const p = permits.get('BLDRES-2099-00201');
+  assert.match(mine[0].body(p), /has been accepted and is in line for review/);
+  assert.equal(mine[0].body(p), D.EMAIL_TEMPLATES.find(t => t.id === 'in_line').body(p));   // the same approved wording
+  assert.equal(D.templateOfferedFor(mine[0], p), true);
+  assert.equal(D.templateOfferedFor(mine[0], D.makePermit('BLD-2099-1')), false);
+});
+
+test('6.53: daily counts: one entry per day, the latest kept, shown newest first with the change', () => {
+  const D = domain();
+  let h = D.intakeTrendWith({}, '2026-12-10', {intake: 450, needinfo: 120, other: 980}, 3);
+  h = D.intakeTrendWith(h, '2026-12-11', {intake: 446, needinfo: 118, other: 970}, 3);
+  h = D.intakeTrendWith(h, '2026-12-11', {intake: 440, needinfo: 118, other: 960}, 3);     // same day: replaced
+  assert.deepEqual(Object.keys(h), ['2026-12-10', '2026-12-11']);
+  h = D.intakeTrendWith(h, '2026-12-12', {}, 3); h = D.intakeTrendWith(h, '2026-12-13', {other: 900}, 3);
+  assert.deepEqual(Object.keys(h).sort(), ['2026-12-11', '2026-12-12', '2026-12-13']);   // oldest dropped
+  const html = D.intakeTrendHtml({'2026-12-10': [450, 120, 980], '2026-12-11': [440, 118, 960]}, 14);
+  assert.match(html, /Left at Intake: <strong>960<\/strong> \(−20 since 12\/10\/2026\)/);
+  assert.ok(html.indexOf('12/11/2026') < html.lastIndexOf('12/10/2026'));
+  assert.match(D.intakeTrendHtml({}, 14), /No counts yet/);
+});

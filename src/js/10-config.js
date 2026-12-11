@@ -178,6 +178,18 @@ var CONFIG = {
     // status is shown on the row: an Issued or Withdrawn record still at
     // Intake is a task to close in Accela (the clean-up staff asked for).
     ONLINE_STATUS: "Online Submittal",
+    // Age limits in business days (6.53, maintainer, December 11, 2026):
+    // the row turns yellow at `warn` and red at `alert`. Intake: an online
+    // submittal not yet accepted. Needs Information: waiting on the
+    // applicant ("2 weeks" is 10 business days). Left at Intake (records
+    // that moved on) is a clean-up list and is never flagged.
+    AGE_LIMITS: {
+      INTAKE: { warn: 3, alert: 5 },
+      NEEDS_INFO: { warn: 7, alert: 10 }
+    },
+    // The Metrics panel's daily counts of the three queues, kept on each
+    // computer (6.53): this many days.
+    TREND_DAYS: 120,
     // The Contact panel's headings for a record only this queue lists.
     LABELS: { contacts: "Applicant and professional", designers: "Application contact" }
   },
@@ -626,6 +638,9 @@ var CAT_ON_APPL   = "Revisions Needed";
 var CAT_REV_DONE  = "Approved \u2013 Awaiting Other Review";
 var CAT_READY     = "Permit Ready To Issue";
 var CAT_OTHER     = "Other";
+// The sub-status of a record left at Intake after its status moved on
+// (6.53): a clean-up item, never flagged as late (59e-intake.js).
+var INTAKE_LEFT_SUB = "Left at Intake";
 var CATEGORY_ORDER = [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL,
                       CAT_REV_DONE, CAT_READY, CAT_OTHER];
 
@@ -667,12 +682,9 @@ CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
 // `scope` says which Review Type offers a template: "hist" for the Historic
 // view only, "lu" for Land Use Review; leave it off for the Building Code,
 // Zoning and Sign views.
-var EMAIL_TEMPLATES = [
-  {
-    id: "in_line",
-    label: "In Line For Review",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
-    body: function(p){
+// The office's approved acceptance email (In Line For Review), offered in
+// the review views and, since 6.53, in the Online Permits intake queues.
+function inLineForReviewBody(p){
       var addr = p.address || "[ADDRESS]";
       var rid  = p.record_id || "[RECORD_ID]";
       var bal  = formatBalance(p.balance_due) || "[BALANCE]";
@@ -685,7 +697,14 @@ var EMAIL_TEMPLATES = [
         "    Cost: " + bal + "\n\n" +
         "Once all the items above have been approved and completed, your permit will be emailed to you and work can begin."
       );
-    }
+}
+
+var EMAIL_TEMPLATES = [
+  {
+    id: "in_line",
+    label: "In Line For Review",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
+    body: inLineForReviewBody
   },
   {
     id: "addl_info",
@@ -774,6 +793,23 @@ var EMAIL_TEMPLATES = [
     scope: "lu",
     subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
     body: function(){ return ""; }
+  },
+  // The Online Permits intake queues (6.53): the approved acceptance email,
+  // and a plain draft for a request for more information until that wording
+  // is approved.
+  {
+    id: "intake_in_line",
+    label: "In Line For Review",
+    scope: "intake",
+    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
+    body: inLineForReviewBody
+  },
+  {
+    id: "intake_blank",
+    label: "Blank email",
+    scope: "intake",
+    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
+    body: function(){ return ""; }
   }
 ];
 
@@ -785,7 +821,8 @@ function templateScope(t){ return t.scope || "main"; }
 // A scoped template is only built into the records it can apply to.
 var TEMPLATE_SCOPE_APPLIES = {
   hist: function(p){ return p.has_hist; },
-  lu: function(p){ return p.has_lu; }
+  lu: function(p){ return p.has_lu; },
+  intake: function(p){ return p.has_itk; }
 };
 function templateOfferedFor(t, p){
   var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];
