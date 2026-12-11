@@ -5,6 +5,50 @@ Use the no-Git developer kit. **No staff installation is needed to start.**
 preserves the maintainer's completed source acceptance and written X1 decision.
 Report one item at a time: version/commit, Pass/Fail/Blocked and safe findings.
 
+## Accela navigation after Workflow
+
+Issue [#124](https://github.com/kpbunnow/permit-review-dashboard/issues/124)
+remains open. See the [dated investigation](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ACCELA_NAVIGATION_REVIEW_2026-12-11.md).
+The maintainer reported ordinary Edge A → B → A working, then B going blank
+once A was used to navigate from Summary to Workflow and update status.
+The installed version for that observation was not supplied; it is not 6.48
+acceptance. Do not repeat changes to actual case status solely to test links.
+
+Test one step at a time, using the same affected session:
+
+The mode-only comparison is complete: `mode=tabSummary` also stayed blank
+on 2026-12-11. Closing only the earlier Workflow tab also left B blank.
+Console showed the record-summary GET returning HTTP 400 Bad Request, alongside
+unload-policy warnings. Do not repeat those comparisons, change the default
+route or disable browser protections on that basis. The supplied Workflow
+source identified native module `Permitting` and record-space focus activation.
+Changing only module from Enforcement to Permitting then opened the intended
+record in the same affected session. Opening the ordinary Edge dashboard with
+`?module=Permitting` then passed **A → Workflow → B → A**, reported 2026-12-11.
+This accepts that account's existing override, not the new 6.48 desktop control.
+
+1. In the **6.48 desktop app**, open Support details. Select Permitting under
+   Accela link module, then Apply and reload. Confirm Support details says
+   `Accela default link module: Permitting`. This remembers the choice in
+   this app's private profile; ordinary Edge's setting does not carry over.
+   Use default restores the old setting if that account is denied.
+2. Open A, visit Workflow during normal authorized work, then open B and A
+   again from Ready To Issue. Compare displayed permit numbers. Do not change
+   real status just to test. Verify a correct record after a tab closes too.
+   The 6.48 desktop checks are **pending**; the existing ordinary Edge sequence
+   is already passed. A launch acknowledgement is not a rendered-record pass.
+3. Close/reopen the dashboard and confirm the module persists. Separately
+   verify a cold sign-in and another intended account before proposing a
+   shared default change. Do not grant rights or disable browser protections.
+   Only safe outcome categories and version/commit need to be returned.
+
+Record version/commit, entry path, pass/fail and safe error categories only.
+Do not send full URLs, keys, cookies, HAR exports or record content. Avoid
+navigation away from unsaved work. The shared default and classic route remain
+unchanged; the maintainer's
+confirmed per-profile Permitting setting is the current working configuration.
+Copy-number/manual Accela search remains recovery if a different account fails.
+
 ## Done on 2026-12-09
 
 Kit offline check, `prepare` from GitHub, the live Issued check (5,437 rows) and
@@ -165,9 +209,9 @@ not mark S1/I1's separate trial gates complete.
 - N1 SA17/targeted SA09 and prior ready/hold/prerequisite missing cases retain
   their separate outcomes. Old issuance exports missing schema-3 type/stage
   fields require re-export. Apply the narrow approval-owner rule; the visible label was removed in 6.32.
-- Accela's desktop default-browser handoff shipped in 6.35. Recheck real
-  Windows/Edge sign-in and distinct-record navigation; #124 remains unaccepted
-  until that passes. Copy-number/manual search is the interim recovery.
+- Accela's 6.48 recovery corrections need the [post-Workflow check](#accela-navigation-after-workflow).
+  #124 remains open for desktop/cold-session/other-account checks; the maintainer's
+  ordinary Edge Workflow sequence passed with the Permitting override.
   All My work & team staff checks remain deferred.
   When resumed, verify person-only Changes, unread counts and acknowledgments,
   including switching names, no selected name, handoffs, older retained history

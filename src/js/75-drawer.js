@@ -298,6 +298,10 @@ function cssEscape(s){
 function wireDrawer(){
   var drawer = document.getElementById("drawer");
   drawer.addEventListener("click", recordClick);
+  drawer.addEventListener("auxclick", function(ev){
+    var link = ev.target.closest("a.pid");
+    if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
+  });
   drawer.addEventListener("keydown", drawerKeydown);
   document.getElementById("drawerClose").addEventListener("click", closeDrawer);
   document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);

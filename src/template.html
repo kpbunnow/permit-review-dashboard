@@ -184,6 +184,11 @@
     <button id="showLandReady" class="src-act" type="button" title="Show all ready records in loaded data; clears search and other list filters">Show ready records</button>
   </div>
   <div id="sourceBanner" class="src-banner hidden" role="status" tabindex="-1"></div>
+  <div id="accelaNotice" class="accela-notice hidden" role="alert">
+    <span id="accelaNoticeText"></span>
+    <button id="accelaCopyLink" type="button" class="src-act">Copy record link</button>
+    <button id="accelaDismiss" type="button" class="src-act">Dismiss</button>
+  </div>
   <p id="loadNotice" class="load-notice hidden" role="status"></p>
   <details id="loadFailure" class="hidden">
     <summary>Load error and recovery</summary>
@@ -237,6 +242,12 @@
          report (moved from the header in 6.21; the source banner offers it
          too whenever a report fails). -->
     <button id="manualLoadBtn" type="button">Load XML reports</button>
+    <div class="accela-settings">
+      <label for="accelaModuleSetting">Accela link module</label>
+      <select id="accelaModuleSetting" aria-describedby="accelaModuleHelp"></select>
+      <button id="applyAccelaModule" type="button">Apply and reload</button>
+      <p id="accelaModuleHelp">Choose the module confirmed for your Accela account. This remembers the choice in this dashboard profile and reloads the page. It does not change your Accela permissions.</p>
+    </div>
     <button id="clearSavedViewBtn" type="button">Clear saved view</button>
   </details>
 </main>

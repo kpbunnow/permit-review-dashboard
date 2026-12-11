@@ -48,6 +48,7 @@ function init(){
   startHeartbeat();
 
   applyMachineOverrides();
+  wireAccelaModuleSettings();
 
   // Wire all delegated record/reviewer handlers exactly once.
   wireRecordHandlers();
@@ -294,6 +295,8 @@ function updateSupportSummary(){
       (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));
   });
   lines = lines.concat(perfSummaryLines());
+  lines.push("Accela default link module: " + CONFIG.ACCELA.DEFAULT_MODULE);
+  lines.push(accelaSupportLine());
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.textContent = lines.join("\n");

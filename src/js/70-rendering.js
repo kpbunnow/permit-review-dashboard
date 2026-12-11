@@ -544,21 +544,12 @@ function renderPermitIdLink(p){
   var accela = accelaLinkFor(p);
   return '<span class="pid-wrap">' +
     (accela.url
-      // Accela's classic portlets keep one "current record" in the
-      // server-side session, shared by every tab in the browser.
-      // Opening a new tab per permit makes those tabs compete for
-      // that single slot, which is what produced the reported
-      // behaviour: the first click landing on the home screen,
-      // the same link working on a second click, and a different
-      // permit then showing the previous one. There must only ever
-      // be one Accela tab.
-      //
-      // target="accelaRecord" rel="noopener" did NOT achieve that:
-      // noopener makes the browser ignore the window name and open
-      // a fresh tab every time, which is the multiple-tab problem
-      // again. openAccela() below reuses one window explicitly and
-      // severs the opener itself; this href stays for middle-click,
-      // "copy link", and the no-JavaScript case.
+      // Earlier wrong-record incidents motivated a single-tab policy (#124).
+      // Browser policy can refuse reuse after an isolated tab navigates, so
+      // openAccela() now falls back to a fresh isolated tab when necessary.
+      // Keep a real href and noopener for copy-link, native browser modifier
+      // clicks and the no-JavaScript case. Every view uses this shared builder;
+      // Full details uses the same accelaLinkFor and delegated open handler.
       ? '<a class="pid" href="' + esc(accela.url) + '" target="_blank"' +
           ' rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">' +
