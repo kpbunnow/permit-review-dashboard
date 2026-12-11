@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.46** (6.46: Issued permits queues as its cards, lost connections retried and logged; 6.45: reviewer names per view, Zoning/Historic cards trimmed, Ready To Issue without Building Code permits; 6.44: compiled row writer for database answers, 150-second issued limits, queue chips, Ready To Issue). The recent developments include issued-permit
+Current runtime: **v6.46** (6.46: Issued permits queues as its cards, faster with the issued list loaded, lost connections retried and logged; 6.45: reviewer names per view, Zoning/Historic cards trimmed, Ready To Issue without Building Code permits; 6.44: compiled row writer for database answers, 150-second issued limits, queue chips, Ready To Issue). The recent developments include issued-permit
 contacts, completed inspection details, record staff assignment, a three-year
 (1,097-day) issued window, six inspection/age queues with their own status
 cards (6.43) and a separate inspection-summary source (#160–#167, #171). The [current review](CODE_REVIEW_2026-12-10_HISTORIC.md)

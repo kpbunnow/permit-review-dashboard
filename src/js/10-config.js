@@ -7,6 +7,9 @@ var CONFIG = {
   // Staff-approved fallback (2026-12-08): only an approval actor may stand
   // in for a missing assignee. Reopened and other statuses never qualify.
   APPROVAL_ASSIGNMENT_STATUSES: ["approved", "approved with conditions"],
+  // 6.46: the most matching rows drawn at once; "Show more" adds this many
+  // again. Only the Issued permits list (about 37,000) comes near it.
+  LIST_PAGE_ROWS: 1000,
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Longest a Refresh holds the list unchanged waiting for every report

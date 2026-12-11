@@ -3,7 +3,7 @@
 // ============================================================================
 
 function reviewType(){
-  var el = document.querySelector('input[name=rt]:checked');
+  var el = barOne('input[name=rt]:checked');
   return el ? el.value : REVIEW_TYPES[0].id;
 }
 
@@ -13,26 +13,69 @@ function reviewType(){
 // sees selected is what Generate Template sends. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
-function syncTemplateChoices(rt, force){
-  if (rt === _tmplRt && !force) return;
-  _tmplRt = rt;
+// The template choices live only in contact panels that have been opened
+// (hydrateContactPanel) and in the drawer, so only those are looked at
+// (6.46: a search of the whole page for them cost most of a second with the
+// Issued permits list loaded). `root` limits it to one new panel.
+var _tmplRoots = [];
+function noteTemplateRoot(el){ if (el && _tmplRoots.indexOf(el) < 0) _tmplRoots.push(el); }
+function syncTemplateChoices(rt, force, root){
+  if (!root && rt === _tmplRt && !force) return;
+  if (!root) _tmplRt = rt;
   var scope = templateScopeFor(rt);
-  document.querySelectorAll(".tmpl-opt").forEach(function(opt){
-    opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
-  });
-  document.querySelectorAll(".tmpl-body").forEach(function(body){
-    var first = null, ok = false;
-    Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
-      if ((radio.getAttribute("data-scope") || "main") !== scope) return;
-      if (!first) first = radio;
-      if (radio.checked) ok = true;
+  _tmplRoots = _tmplRoots.filter(function(el){ return el.isConnected; });
+  (root ? [root] : _tmplRoots).forEach(function(box){
+    box.querySelectorAll(".tmpl-opt").forEach(function(opt){
+      opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
     });
-    if (!ok && first) first.checked = true;
+    box.querySelectorAll(".tmpl-body").forEach(function(body){
+      var first = null, ok = false;
+      Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
+        if ((radio.getAttribute("data-scope") || "main") !== scope) return;
+        if (!first) first = radio;
+        if (radio.checked) ok = true;
+      });
+      if (!ok && first) first.checked = true;
+    });
   });
 }
 
+// The filter controls all sit in the filter bar. Looking for them there,
+// not in the whole page, matters at scale (6.46): with the Issued permits
+// list loaded the page holds over a million elements, and each
+// document-wide search walked all of them, a dozen or more times per pass.
+var _filterBar = null;
+function filterBarRoot(){
+  if (!_filterBar || !_filterBar.isConnected) {
+    var bar = document.querySelector(".filterbar");
+    _filterBar = bar && typeof bar.querySelectorAll === "function" ? bar : null;
+  }
+  return _filterBar || document;
+}
+function barAll(sel){ return filterBarRoot().querySelectorAll(sel); }
+function barOne(sel){ return filterBarRoot().querySelector(sel); }
+
+// Every permit row, in list order. The rows are the list's own children, so
+// this reads them directly instead of searching the whole page (6.46).
+// Kept until the list is rebuilt or re-sorted (forgetListRows), since one
+// filter pass reads it about ten times. Callers must not change the array.
+var _listRows = null, _listRowsOf = null;
+function listRows(){
+  var list = document.getElementById("list");
+  if (!list) return [];
+  if (_listRows && _listRowsOf === list && list.childElementCount === _listRows.length + _listRowsOther) return _listRows;
+  var out = [], other = 0;
+  for (var el = list.firstElementChild; el; el = el.nextElementSibling) {
+    if (el.classList.contains("rec")) out.push(el); else other++;
+  }
+  _listRows = out; _listRowsOf = list; _listRowsOther = other;
+  return out;
+}
+var _listRowsOther = 0;
+function forgetListRows(){ _listRows = null; }
+
 function checkedVals(cls){
-  return Array.prototype.slice.call(document.querySelectorAll("." + cls + ":checked"))
+  return Array.prototype.slice.call(barAll("." + cls + ":checked"))
     .map(function(e){ return e.value; });
 }
 
@@ -52,19 +95,52 @@ function apply(opts){
 
 function applyFilters(opts){
   var f = readFilters();
+  if (syncRowFamily(f.rt)) { _appliedView = null; opts = null; }
   syncFilterControls(f, opts);
   var result = filterRecords(f);
   document.getElementById("countbar").textContent =
     result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
   renderEmptyState(f, result.shown);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
+  if (_appliedView !== f.rt) _rowLimit = CONFIG.LIST_PAGE_ROWS || 0;
+  capRows(result.shown, f.view.noun || "permits");
   applyHighlight(f.term, true);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
-  if (_appliedView !== f.rt) applyViewChange(f);
+  if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
+}
+
+// 6.46 (staff request, speed): drawing tens of thousands of matching rows at
+// once is what made Issued permits slow, so at most _rowLimit are drawn, in
+// list order; "Show more" draws the next batch. Every row still counts and
+// filters; only drawing is held back. A new view starts again at one batch.
+var _rowLimit = 0;
+function capRows(shown, noun){
+  var limit = _rowLimit, n = 0, capped = 0;
+  listRows().forEach(function(r){
+    var over = false;
+    if (!r.classList.contains("hidden")) { n++; over = limit > 0 && n > limit; }
+    if (over) capped++;
+    if (over !== r.classList.contains("rec-capped")) r.classList.toggle("rec-capped", over);
+  });
+  var box = document.getElementById("listMore");
+  if (!box) return;
+  box.classList.toggle("hidden", !capped);
+  if (!capped) return;
+  document.getElementById("listMoreText").textContent = "Showing the first " + fmtCount(shown - capped) + " of " +
+    fmtCount(shown) + " matching " + noun + ". Search, pick a queue or a card to narrow them, or show more.";
+  document.getElementById("listMoreBtn").textContent = "Show " + fmtCount(Math.min(capped, CONFIG.LIST_PAGE_ROWS)) + " more";
+}
+function fmtCount(n){ return Number(n).toLocaleString("en-US"); }
+function showMoreRows(all){
+  _rowLimit = all ? 0 : _rowLimit + (CONFIG.LIST_PAGE_ROWS || 0);
+  var f = readFilters(), shown = 0;
+  listRows().forEach(function(r){ if (!r.classList.contains("hidden")) shown++; });
+  capRows(shown, f.view.noun || "permits");
+  applyHighlight(f.term, true);
 }
 
 // Everything the filter pass needs, read once from the controls.
@@ -85,7 +161,7 @@ function readFilters(){
   // the other section's list must not filter this one.
   f.section = sectionOf(f.rt);
   f.revs = checkedVals("f-rev").filter(function(name){
-    var pill = document.querySelector('.f-rev[value="' + cssEscape(name) + '"]');
+    var pill = barOne('.f-rev[value="' + cssEscape(name) + '"]');
     var label = pill ? pill.closest("label") : null;
     // 6.45: a name this view does not offer (tagReviewerViews) does not filter it.
     if (label && label.hasAttribute("data-views")) return label.getAttribute("data-views").split(" ").indexOf(f.rt) >= 0;
@@ -179,7 +255,7 @@ function recordPasses(f, r, permit){
 // very thing the reader wants to know.
 function filterRecords(f){
   var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
-  document.querySelectorAll(".rec").forEach(function(r){
+  listRows().forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
     var allTasks = viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []);
@@ -350,7 +426,7 @@ function onQueueChange(){
   var current = reviewTypeDef(reviewType());
   var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
   if (!target) { apply(); return; }
-  var radio = document.querySelector('input[name=rt][value="' + cssEscape(target) + '"]');
+  var radio = barOne('input[name=rt][value="' + cssEscape(target) + '"]');
   if (!radio) { apply(); return; }
   radio.checked = true;
   switchReviewType();
@@ -373,8 +449,12 @@ function onSearchInput(){
 // details" replaced (it shows every review at once).
 function layoutTracks(rt){
   var view = reviewTypeDef(rt);
-  var recs = document.querySelectorAll(".rec");
+  var recs = listRows();
   recs.forEach(function(r){
+    // 6.46: already laid out for this track. Only adaptive rows have their
+    // tasks narrowed by a filter pass (syncTaskRows), so they are always redone.
+    if (r._layoutTrack === view.track && !r.hasAttribute("data-adaptive-tasks")) return;
+    r._layoutTrack = view.track;
     var primaries = Array.prototype.slice.call(r.querySelectorAll(".t-" + view.track));
     r.querySelectorAll(".track").forEach(function(t){ t.classList.add("hidden"); });
     primaries.forEach(function(t){ t.classList.remove("hidden"); });
@@ -421,8 +501,14 @@ function thresholdsFor(cat, sub, track){
 }
 
 function updateHeaderDates(rt){
-  var recs = document.querySelectorAll(".rec");
+  var recs = listRows();
+  // 6.46: a row's dates depend only on the view's track and start label
+  // (and its own data, fixed until the rows are rebuilt), so moving between
+  // views that share them (Issued permits and its six queues) redoes none.
+  var memo = trackFor(rt) + "|" + (reviewTypeDef(rt).startLabel || "intake");
   recs.forEach(function(r){
+    if (r._datesKey === memo) return;
+    r._datesKey = memo;
     var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
     var intakeTxt  = r.getAttribute("data-intake-txt") || "";
     // The review being looked at decides which clock runs: its own status
@@ -539,7 +625,7 @@ function removeFilter(kind, value){
   if (!kind || kind === "queue") document.getElementById("queuePreset").value = "all";
   Object.keys(FILTER_INPUT_CLASS).forEach(function(k){
     if (kind && kind !== k) return;
-    document.querySelectorAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
+    barAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
       if (!kind || el.value === value) el.checked = false;
     });
   });
@@ -589,7 +675,7 @@ function thresholdText(th){
 
 function sortByAge(){
   var list = document.getElementById("list");
-  var recs = Array.prototype.slice.call(list.querySelectorAll(".rec"));
+  var recs = listRows().slice();
   var before = recs.slice();
   recs.sort(function(a, b){
     var x = a.getAttribute("data-age"), y = b.getAttribute("data-age");
@@ -610,6 +696,7 @@ function sortByAge(){
   }
   if (!moved) return;
   recs.forEach(function(r){ list.appendChild(r); });
+  forgetListRows();
 }
 
 // The sub-chips are only meaningful while Needs Review is selected. When it
@@ -621,16 +708,16 @@ function updateSubChips(chipCounts, subCounts, cats){
   var show = cats.indexOf(CAT_NEEDS_REV) >= 0;
   box.classList.toggle("hidden", !show);
   if (!show) {
-    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
+    barAll(".f-needsub").forEach(function(e){ e.checked = false; });
     return;
   }
-  document.querySelectorAll("[data-subchip-count]").forEach(function(el){
+  barAll("[data-subchip-count]").forEach(function(el){
     el.textContent = (subCounts[el.getAttribute("data-subchip-count")] || 0);
   });
 }
 
 function recountCards(counts){
-  document.querySelectorAll("[data-card-count]").forEach(function(el){
+  barAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
     el.textContent = (counts[cat] || 0);
     // An empty "Other" card is not shown (unless it is a chosen filter).

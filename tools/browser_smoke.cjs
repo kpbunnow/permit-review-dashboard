@@ -456,6 +456,42 @@ async function scenario(name, run) {
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
     });
 
+    await scenario("6.46: issued rows only in the Issued views; Refresh and My work leave the issued queries alone; Show more", async p=>{
+      const day=new Date().toISOString().slice(0,10);
+      const rows=[];for(let i=0;i<1005;i++)rows.push('<Details RecordID="ISD-2026-'+String(5000+i)+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>');
+      const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+rows.join('')+'</Details_Collection></Issued></Report>';
+      const hits={issued:0,contacts:0,insp:0};
+      await p.route('**/db/issued.xml',r=>{hits.issued++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body});});
+      await p.route('**/db/issued_contacts.xml',r=>{hits.contacts++;return r.fulfill({status:404,body:'no'});});
+      await p.route('**/db/issued_inspections.xml',r=>{hits.insp++;return r.fulfill({status:404,body:'no'});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // My work follows review tasks: opening it does not fetch the issued list.
+      await p.locator('#workCenterBtn').click();await p.waitForSelector('#workCenter:not(.hidden)');
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits.issued,0);
+      await p.locator('#workCenterBtn').click();
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
+      assert.equal(hits.issued,1);
+      // At most 1,000 rows are drawn; the rest wait behind Show more.
+      assert.match(await p.locator('#listMore').innerText(),/first 1,000 of 1,005/);
+      await p.locator('#listMoreBtn').click();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1005);
+      assert.equal(await p.locator('#listMore').isVisible(),false);
+      // Back in Building Code the issued rows are not on the page at all, and
+      // a Refresh leaves the issued queries alone...
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      await p.waitForFunction(()=>!document.querySelector('.rec[data-record-id^="ISD-2026-5"]'));
+      await p.locator('#refreshBtn').click();await p.waitForTimeout(300);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits.issued,1);
+      // ...until Issued permits is opened again, which reloads it.
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits.issued,2);
+    });
+
     await scenario("6.45: reviewer names and status cards follow the view; Ready To Issue leaves out Building Code permits", async p=>{
       const main=(id, review)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" '+review+' />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',

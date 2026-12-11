@@ -1506,6 +1506,15 @@
      reviews table's look; the comment column takes the spare width. */
   .insp-table td:first-child { white-space:nowrap; }
   .insp-table .rd-cmt { max-width:70ch; }
+
+/* 6.46: rows past the drawn batch (capRows), and the "Show more" bar. */
+#list > .rec.rec-capped { display:none; }
+.list-more { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:14px 0 6px;
+  padding:12px 14px; border:1px dashed var(--line); border-radius:var(--radius-sm); color:var(--body); font-size:13px; }
+.list-more.hidden { display:none; }
+.list-more-btn { font:inherit; font-size:13px; font-weight:600; padding:6px 14px; border-radius:var(--radius-sm);
+  border:1px solid var(--accent); background:var(--accent-bg); color:var(--accent-text); cursor:pointer; }
+.list-more-btn:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
 </style>
 </head>
 <body>
@@ -1718,6 +1727,12 @@
   <div class="list-wrap">
     <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span>Date</span><span class="lh-r">Days</span></div>
     <div id="list" aria-label="Permit list"></div>
+    <!-- 6.46: shown when more rows match than are drawn (capRows). -->
+    <div id="listMore" class="list-more hidden" role="status">
+      <span id="listMoreText"></span>
+      <button id="listMoreBtn" class="list-more-btn" type="button">Show more</button>
+      <button id="listAllBtn" class="fb-link" type="button">Show all</button>
+    </div>
   </div>
   <details id="supportDetails">
     <summary>Support details</summary>
@@ -1759,6 +1774,9 @@ var CONFIG = {
   // Staff-approved fallback (2026-12-08): only an approval actor may stand
   // in for a missing assignee. Reopened and other statuses never qualify.
   APPROVAL_ASSIGNMENT_STATUSES: ["approved", "approved with conditions"],
+  // 6.46: the most matching rows drawn at once; "Show more" adds this many
+  // again. Only the Issued permits list (about 37,000) comes near it.
+  LIST_PAGE_ROWS: 1000,
   WORK: {LARGE_REPORT: 1000, BACKUP_BYTES: 16000000, PAGE_SIZE: 30, MAX_EVENTS: 500, MAX_PERSONAL: 2000, MAX_SNAPSHOT_TASKS: 20000, NOTE_LENGTH: 2000},
   REPORT_TIMEOUT_MS: 160000,
   // Longest a Refresh holds the list unchanged waiting for every report
@@ -5990,16 +6008,36 @@ function paintAvailableReports(source, filename){
 function sourcesNeeded(){
   var ids = Object.keys(REPORT_SOURCES);
   if (typeof WORK !== "undefined" && WORK && WORK.open) {
-    var all = sourceLoadPlan(ids); return all.ids.concat(Object.keys(all.errors));
+    // My work follows review tasks. A report only views marked loadOnOpen
+    // read (6.46: the Issued permits list, its contacts and inspection
+    // summary, about 37,000 permits) holds none, so opening My work does not
+    // fetch it; once a view has asked for it, it stays current as before.
+    var openNow = reportsInSection(sectionOf(reviewType()), reviewType());
+    var forWork = ids.filter(function(id){ return !onlyLoadedOnOpen(id) || openNow.indexOf(id) >= 0; });
+    var all = sourceLoadPlan(forWork); return all.ids.concat(Object.keys(all.errors));
   }
   // Before the first render the page still shows its default view; the
   // view it will open on is the saved one.
   var saved = _lastGoodData ? null : readSavedFilters();
   var view = saved ? saved.rt : reviewType(), section = sectionOf(view);
   var wanted = reportsInSection(section, view);
-  var roots = ids.filter(function(id){ return wanted.indexOf(id) >= 0 || REPORT_SOURCES[id].requested; });
+  // A report asked for before stays current on refresh, except one only
+  // loadOnOpen views read (6.46: the Issued permits list and its companions,
+  // three long queries): it is refreshed when its view is open, and marked
+  // to reload when that view is next opened (loadReports, ensureSources).
+  var roots = ids.filter(function(id){
+    return wanted.indexOf(id) >= 0 || (REPORT_SOURCES[id].requested && !onlyLoadedOnOpen(id));
+  });
   var plan = sourceLoadPlan(roots);
   return plan.ids.concat(Object.keys(plan.errors));
+}
+
+// True when every view that reads this report (or the report it is a
+// companion of) loads it only while open (loadOnOpen).
+function onlyLoadedOnOpen(id){
+  var root = REPORT_SOURCES[id].companionOf || id;
+  var users = REVIEW_TYPES.filter(function(t){ return (t.report || "main") === root; });
+  return users.length > 0 && users.every(function(t){ return t.loadOnOpen; });
 }
 
 // Fetch the needed reports that were never asked for (a section switch,
@@ -6007,7 +6045,8 @@ function sourcesNeeded(){
 function ensureSources(){
   if (!_loadSeq) return;               // the first load has not started yet
   var ids = sourcesNeeded().filter(function(id){
-    return !REPORT_SOURCES[id].requested && !REPORT_SOURCES[id].loading;
+    var p = REPORT_SOURCES[id];
+    return (!p.requested || p.reloadOnOpen) && !p.loading;
   });
   if (!ids.length) return;
   loadReports(_loadSeq, ids).catch(function(err){
@@ -6018,6 +6057,13 @@ function ensureSources(){
 
 function loadReports(seq, only){
   var roots = only || sourcesNeeded(), plan = sourceLoadPlan(roots);
+  // A full refresh that leaves out a report already loaded (onlyLoadedOnOpen)
+  // has it reload when its view is next opened.
+  if (!only) Object.keys(REPORT_SOURCES).forEach(function(id){
+    var p = REPORT_SOURCES[id];
+    if (p.requested && plan.ids.indexOf(id) < 0) p.reloadOnOpen = true;
+  });
+  plan.ids.forEach(function(id){ REPORT_SOURCES[id].reloadOnOpen = false; });
   Object.keys(plan.errors).forEach(function(id){
     var p = REPORT_SOURCES[id];
     if (!p) return;
@@ -7256,7 +7302,7 @@ var STATE = {
 // selector that will find the same control in the rebuilt row.
 function captureRecordUi(){
   var saved = { rows: new Map(), focus: null, y: window.scrollY };
-  document.querySelectorAll("#list .rec").forEach(function(row){
+  listRows().forEach(function(row){
     var panel = row.querySelector(".cpanel"),
       hydrated = panel && panel.getAttribute("data-hydrated") === "1";
     // Comments are keyed by track and task label, not position: the new
@@ -9601,7 +9647,7 @@ function saveWorkPersonal(ev){
 // unchecked, and nothing put them back. One representation, used by both
 // paths, is what stops that class of gap reappearing.
 function captureFilterState(){
-  if (!document.querySelector(".f-cat")) return null;
+  if (!barOne(".f-cat")) return null;
   return currentFilterSnapshot();
 }
 
@@ -9719,10 +9765,10 @@ function updateCategoryLabels(rt){
     : "Counts show " + noun +
     " with matching tasks; a " + singular + " can appear in multiple statuses.";
   var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
-  document.querySelectorAll("[data-cat-label]").forEach(function(el){
+  barAll("[data-cat-label]").forEach(function(el){
     el.textContent = categoryLabel(el.getAttribute("data-cat-label"), rt);
   });
-  document.querySelectorAll(".card[data-cat]").forEach(function(el){
+  barAll(".card[data-cat]").forEach(function(el){
     var cat = el.getAttribute("data-cat");
     el.title = blurbs[cat] || CATEGORY_BLURB[cat] || "";
     // A card that can never apply to this view (Land Use has no "Permit
@@ -9812,7 +9858,7 @@ function buildReviewerOptions(){
 // data-views; syncSectionPills shows the selected view's.
 function tagReviewerViews(){
   var views = {};
-  document.querySelectorAll("#list .rec").forEach(function(r){
+  listRows().forEach(function(r){
     var p = STATE.byId.get(r.getAttribute("data-record-id"));
     if (!p) return;
     var tracks = (STATE.tasks.get(p.record_id) || {});
@@ -9930,17 +9976,50 @@ function buildReviewerRoster(plist){
 // in: the page kept the previous screen and said "Could not display the
 // report". RECORD_CHUNK rows per string stays far below that limit.
 var RECORD_CHUNK = 2000;
-function renderRecordList(){
+// 6.46 (speed): the rows of the open view's family only. A review view
+// ("review") cannot list a permit that only the Issued permits views
+// ("record") select, and the reverse, so those rows are not built: with the
+// three-year issued list loaded, its 37,000 hidden rows made every review
+// view slow. Moving between the families rebuilds the list (syncRowFamily).
+var _rowFamily = null;
+function viewFamily(rt){ return (REVIEW_TRACKS[reviewTypeDef(rt).track] || {}).kind === "record" ? "record" : "review"; }
+function permitsForFamily(family){
+  var sel = STATE.viewSelections;
+  if (!sel) return STATE.permits;
+  var sets = [];
+  REVIEW_TYPES.forEach(function(v){
+    if (viewFamily(v.id) !== family) return;
+    var set = sel.get(v.selector || "review");
+    if (set && sets.indexOf(set) < 0) sets.push(set);
+  });
+  return STATE.permits.filter(function(p){ return sets.some(function(set){ return set.has(p); }); });
+}
+// Rebuild the rows when the open view is of the other family. Returns true
+// when it did (the caller's filter pass then sees the new rows).
+function syncRowFamily(rt){
+  if (!STATE.permits || _rowFamily === null || viewFamily(rt) === _rowFamily) return false;
+  var recordUi = captureRecordUi();
+  renderRecordList(rt);
+  tagReviewerViews();
+  restoreRecordUi(recordUi, false);
+  return true;
+}
+
+function renderRecordList(rt){
   var list = document.getElementById("list");
-  list.classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
+  _rowFamily = viewFamily(rt || reviewType());
+  var permits = permitsForFamily(_rowFamily);
+  list.classList.toggle("large-report",permits.length>=CONFIG.WORK.LARGE_REPORT);
   list.innerHTML = "";
-  for (var start = 0; start < STATE.permits.length; start += RECORD_CHUNK) {
+  forgetListRows();
+  for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
-    for (var i = start; i < Math.min(start + RECORD_CHUNK, STATE.permits.length); i++) {
-      rows.push(renderOneRecord(STATE.permits[i]));
+    for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
+      rows.push(renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }
+  forgetListRows();
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
@@ -10442,16 +10521,16 @@ function writeSavedFilters(obj){
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
   var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
-  document.querySelectorAll(".f-cat").forEach(function(e){
+  barAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
   });
-  document.querySelectorAll(".f-needsub").forEach(function(e){
+  barAll(".f-needsub").forEach(function(e){
     if (e.checked) snap.needSubs.push(e.value);
   });
-  document.querySelectorAll(".f-rev").forEach(function(e){
+  barAll(".f-rev").forEach(function(e){
     if (e.checked) snap.revs.push(e.value);
   });
-  document.querySelectorAll(".f-hgrp").forEach(function(e){
+  barAll(".f-hgrp").forEach(function(e){
     if (e.checked) snap.groups.push(e.value);
   });
   return snap;
@@ -10468,19 +10547,19 @@ function sameFilters(a, b){
 function applySavedFilters(snap){
   snap = normalizeSavedFilters(snap);
   if (!snap) return false;
-  var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
+  var radio = barOne('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
   document.getElementById("queuePreset").value = snap.preset;
   buildLandTaskOptions(snap.rt);       // that view's task types, then its choice
   restoreLandTaskType(snap.taskType);
   if (snap.cats) {
-    document.querySelectorAll(".f-cat").forEach(function(e){
+    barAll(".f-cat").forEach(function(e){
       e.checked = snap.cats.indexOf(e.value) >= 0;
     });
     // No guard needed for an empty set: with no chip selected the category
     // filter is simply off and every record shows.
   }
-  document.querySelectorAll(".f-needsub").forEach(function(e){
+  barAll(".f-needsub").forEach(function(e){
     e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
   });
   // Independently loaded reports may not have supplied this person's name
@@ -10491,7 +10570,7 @@ function applySavedFilters(snap){
   // Loading, or not asked for yet (another section's report, 5.71).
   if (meta && (meta.loading || meta.requested === false)) {
     (snap.revs || []).forEach(function(name){
-      if (Array.prototype.some.call(document.querySelectorAll(".f-rev"), function(cb){ return cb.value === name; })) return;
+      if (Array.prototype.some.call(barAll(".f-rev"), function(cb){ return cb.value === name; })) return;
       var label = document.createElement("label"); label.className = "revpill";
       label.setAttribute("data-sections", sectionOf(snap.rt));
       var input = document.createElement("input"); input.type = "checkbox"; input.className = "f-rev"; input.value = name;
@@ -10502,10 +10581,10 @@ function applySavedFilters(snap){
   // A name saved under another spelling of the person ("Terry", "Katherine
   // Mooney") selects the one name shown now (staffName, 6.34).
   var savedRevs = (snap.revs || []).map(function(n){ return staffName(n); });
-  document.querySelectorAll(".f-rev").forEach(function(cb){
+  barAll(".f-rev").forEach(function(cb){
     cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });
-  document.querySelectorAll(".f-hgrp").forEach(function(cb){
+  barAll(".f-hgrp").forEach(function(cb){
     cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
   });
   return true;
@@ -10563,7 +10642,8 @@ function hydrateContactPanel(panel){
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
     '<button class="emailsel" type="button">Generate Template</button>';
   panel.setAttribute("data-hydrated", "1");
-  syncTemplateChoices(reviewType(), true);
+  noteTemplateRoot(panel);
+  syncTemplateChoices(reviewType(), true, panel);
 }
 
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate
@@ -10930,7 +11010,8 @@ function fillDrawer(){
   body.innerHTML = p ? drawerHtml(p, reviewType())
     : '<p class="dr-muted">This permit is no longer in the report.</p>';
   hydrateScopedSections(body);
-  syncTemplateChoices(reviewType(), true);
+  noteTemplateRoot(body);
+  syncTemplateChoices(reviewType(), true, body);
   if (hadFocus) document.getElementById("drawerTitle").focus();
 }
 
@@ -11015,7 +11096,7 @@ function wireDrawer(){
 // ============================================================================
 
 function reviewType(){
-  var el = document.querySelector('input[name=rt]:checked');
+  var el = barOne('input[name=rt]:checked');
   return el ? el.value : REVIEW_TYPES[0].id;
 }
 
@@ -11025,26 +11106,69 @@ function reviewType(){
 // sees selected is what Generate Template sends. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
-function syncTemplateChoices(rt, force){
-  if (rt === _tmplRt && !force) return;
-  _tmplRt = rt;
+// The template choices live only in contact panels that have been opened
+// (hydrateContactPanel) and in the drawer, so only those are looked at
+// (6.46: a search of the whole page for them cost most of a second with the
+// Issued permits list loaded). `root` limits it to one new panel.
+var _tmplRoots = [];
+function noteTemplateRoot(el){ if (el && _tmplRoots.indexOf(el) < 0) _tmplRoots.push(el); }
+function syncTemplateChoices(rt, force, root){
+  if (!root && rt === _tmplRt && !force) return;
+  if (!root) _tmplRt = rt;
   var scope = templateScopeFor(rt);
-  document.querySelectorAll(".tmpl-opt").forEach(function(opt){
-    opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
-  });
-  document.querySelectorAll(".tmpl-body").forEach(function(body){
-    var first = null, ok = false;
-    Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
-      if ((radio.getAttribute("data-scope") || "main") !== scope) return;
-      if (!first) first = radio;
-      if (radio.checked) ok = true;
+  _tmplRoots = _tmplRoots.filter(function(el){ return el.isConnected; });
+  (root ? [root] : _tmplRoots).forEach(function(box){
+    box.querySelectorAll(".tmpl-opt").forEach(function(opt){
+      opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
     });
-    if (!ok && first) first.checked = true;
+    box.querySelectorAll(".tmpl-body").forEach(function(body){
+      var first = null, ok = false;
+      Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
+        if ((radio.getAttribute("data-scope") || "main") !== scope) return;
+        if (!first) first = radio;
+        if (radio.checked) ok = true;
+      });
+      if (!ok && first) first.checked = true;
+    });
   });
 }
 
+// The filter controls all sit in the filter bar. Looking for them there,
+// not in the whole page, matters at scale (6.46): with the Issued permits
+// list loaded the page holds over a million elements, and each
+// document-wide search walked all of them, a dozen or more times per pass.
+var _filterBar = null;
+function filterBarRoot(){
+  if (!_filterBar || !_filterBar.isConnected) {
+    var bar = document.querySelector(".filterbar");
+    _filterBar = bar && typeof bar.querySelectorAll === "function" ? bar : null;
+  }
+  return _filterBar || document;
+}
+function barAll(sel){ return filterBarRoot().querySelectorAll(sel); }
+function barOne(sel){ return filterBarRoot().querySelector(sel); }
+
+// Every permit row, in list order. The rows are the list's own children, so
+// this reads them directly instead of searching the whole page (6.46).
+// Kept until the list is rebuilt or re-sorted (forgetListRows), since one
+// filter pass reads it about ten times. Callers must not change the array.
+var _listRows = null, _listRowsOf = null;
+function listRows(){
+  var list = document.getElementById("list");
+  if (!list) return [];
+  if (_listRows && _listRowsOf === list && list.childElementCount === _listRows.length + _listRowsOther) return _listRows;
+  var out = [], other = 0;
+  for (var el = list.firstElementChild; el; el = el.nextElementSibling) {
+    if (el.classList.contains("rec")) out.push(el); else other++;
+  }
+  _listRows = out; _listRowsOf = list; _listRowsOther = other;
+  return out;
+}
+var _listRowsOther = 0;
+function forgetListRows(){ _listRows = null; }
+
 function checkedVals(cls){
-  return Array.prototype.slice.call(document.querySelectorAll("." + cls + ":checked"))
+  return Array.prototype.slice.call(barAll("." + cls + ":checked"))
     .map(function(e){ return e.value; });
 }
 
@@ -11064,19 +11188,52 @@ function apply(opts){
 
 function applyFilters(opts){
   var f = readFilters();
+  if (syncRowFamily(f.rt)) { _appliedView = null; opts = null; }
   syncFilterControls(f, opts);
   var result = filterRecords(f);
   document.getElementById("countbar").textContent =
     result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
   renderEmptyState(f, result.shown);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
+  if (_appliedView !== f.rt) _rowLimit = CONFIG.LIST_PAGE_ROWS || 0;
+  capRows(result.shown, f.view.noun || "permits");
   applyHighlight(f.term, true);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
-  if (_appliedView !== f.rt) applyViewChange(f);
+  if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
+}
+
+// 6.46 (staff request, speed): drawing tens of thousands of matching rows at
+// once is what made Issued permits slow, so at most _rowLimit are drawn, in
+// list order; "Show more" draws the next batch. Every row still counts and
+// filters; only drawing is held back. A new view starts again at one batch.
+var _rowLimit = 0;
+function capRows(shown, noun){
+  var limit = _rowLimit, n = 0, capped = 0;
+  listRows().forEach(function(r){
+    var over = false;
+    if (!r.classList.contains("hidden")) { n++; over = limit > 0 && n > limit; }
+    if (over) capped++;
+    if (over !== r.classList.contains("rec-capped")) r.classList.toggle("rec-capped", over);
+  });
+  var box = document.getElementById("listMore");
+  if (!box) return;
+  box.classList.toggle("hidden", !capped);
+  if (!capped) return;
+  document.getElementById("listMoreText").textContent = "Showing the first " + fmtCount(shown - capped) + " of " +
+    fmtCount(shown) + " matching " + noun + ". Search, pick a queue or a card to narrow them, or show more.";
+  document.getElementById("listMoreBtn").textContent = "Show " + fmtCount(Math.min(capped, CONFIG.LIST_PAGE_ROWS)) + " more";
+}
+function fmtCount(n){ return Number(n).toLocaleString("en-US"); }
+function showMoreRows(all){
+  _rowLimit = all ? 0 : _rowLimit + (CONFIG.LIST_PAGE_ROWS || 0);
+  var f = readFilters(), shown = 0;
+  listRows().forEach(function(r){ if (!r.classList.contains("hidden")) shown++; });
+  capRows(shown, f.view.noun || "permits");
+  applyHighlight(f.term, true);
 }
 
 // Everything the filter pass needs, read once from the controls.
@@ -11097,7 +11254,7 @@ function readFilters(){
   // the other section's list must not filter this one.
   f.section = sectionOf(f.rt);
   f.revs = checkedVals("f-rev").filter(function(name){
-    var pill = document.querySelector('.f-rev[value="' + cssEscape(name) + '"]');
+    var pill = barOne('.f-rev[value="' + cssEscape(name) + '"]');
     var label = pill ? pill.closest("label") : null;
     // 6.45: a name this view does not offer (tagReviewerViews) does not filter it.
     if (label && label.hasAttribute("data-views")) return label.getAttribute("data-views").split(" ").indexOf(f.rt) >= 0;
@@ -11191,7 +11348,7 @@ function recordPasses(f, r, permit){
 // very thing the reader wants to know.
 function filterRecords(f){
   var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
-  document.querySelectorAll(".rec").forEach(function(r){
+  listRows().forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
     if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
     var allTasks = viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []);
@@ -11362,7 +11519,7 @@ function onQueueChange(){
   var current = reviewTypeDef(reviewType());
   var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
   if (!target) { apply(); return; }
-  var radio = document.querySelector('input[name=rt][value="' + cssEscape(target) + '"]');
+  var radio = barOne('input[name=rt][value="' + cssEscape(target) + '"]');
   if (!radio) { apply(); return; }
   radio.checked = true;
   switchReviewType();
@@ -11385,8 +11542,12 @@ function onSearchInput(){
 // details" replaced (it shows every review at once).
 function layoutTracks(rt){
   var view = reviewTypeDef(rt);
-  var recs = document.querySelectorAll(".rec");
+  var recs = listRows();
   recs.forEach(function(r){
+    // 6.46: already laid out for this track. Only adaptive rows have their
+    // tasks narrowed by a filter pass (syncTaskRows), so they are always redone.
+    if (r._layoutTrack === view.track && !r.hasAttribute("data-adaptive-tasks")) return;
+    r._layoutTrack = view.track;
     var primaries = Array.prototype.slice.call(r.querySelectorAll(".t-" + view.track));
     r.querySelectorAll(".track").forEach(function(t){ t.classList.add("hidden"); });
     primaries.forEach(function(t){ t.classList.remove("hidden"); });
@@ -11433,8 +11594,14 @@ function thresholdsFor(cat, sub, track){
 }
 
 function updateHeaderDates(rt){
-  var recs = document.querySelectorAll(".rec");
+  var recs = listRows();
+  // 6.46: a row's dates depend only on the view's track and start label
+  // (and its own data, fixed until the rows are rebuilt), so moving between
+  // views that share them (Issued permits and its six queues) redoes none.
+  var memo = trackFor(rt) + "|" + (reviewTypeDef(rt).startLabel || "intake");
   recs.forEach(function(r){
+    if (r._datesKey === memo) return;
+    r._datesKey = memo;
     var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
     var intakeTxt  = r.getAttribute("data-intake-txt") || "";
     // The review being looked at decides which clock runs: its own status
@@ -11551,7 +11718,7 @@ function removeFilter(kind, value){
   if (!kind || kind === "queue") document.getElementById("queuePreset").value = "all";
   Object.keys(FILTER_INPUT_CLASS).forEach(function(k){
     if (kind && kind !== k) return;
-    document.querySelectorAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
+    barAll("." + FILTER_INPUT_CLASS[k]).forEach(function(el){
       if (!kind || el.value === value) el.checked = false;
     });
   });
@@ -11601,7 +11768,7 @@ function thresholdText(th){
 
 function sortByAge(){
   var list = document.getElementById("list");
-  var recs = Array.prototype.slice.call(list.querySelectorAll(".rec"));
+  var recs = listRows().slice();
   var before = recs.slice();
   recs.sort(function(a, b){
     var x = a.getAttribute("data-age"), y = b.getAttribute("data-age");
@@ -11622,6 +11789,7 @@ function sortByAge(){
   }
   if (!moved) return;
   recs.forEach(function(r){ list.appendChild(r); });
+  forgetListRows();
 }
 
 // The sub-chips are only meaningful while Needs Review is selected. When it
@@ -11633,16 +11801,16 @@ function updateSubChips(chipCounts, subCounts, cats){
   var show = cats.indexOf(CAT_NEEDS_REV) >= 0;
   box.classList.toggle("hidden", !show);
   if (!show) {
-    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
+    barAll(".f-needsub").forEach(function(e){ e.checked = false; });
     return;
   }
-  document.querySelectorAll("[data-subchip-count]").forEach(function(el){
+  barAll("[data-subchip-count]").forEach(function(el){
     el.textContent = (subCounts[el.getAttribute("data-subchip-count")] || 0);
   });
 }
 
 function recountCards(counts){
-  document.querySelectorAll("[data-card-count]").forEach(function(el){
+  barAll("[data-card-count]").forEach(function(el){
     var cat = el.getAttribute("data-card-count");
     el.textContent = (counts[cat] || 0);
     // An empty "Other" card is not shown (unless it is a chosen filter).
@@ -11940,7 +12108,7 @@ function closeDrill(){
 // Jump from a drill-down row to the permit itself.
 function jumpToRecord(id){
   var target = null;
-  document.querySelectorAll(".rec").forEach(function(r){
+  listRows().forEach(function(r){
     if (r.getAttribute("data-record-id") === id) target = r;
   });
   if (!target) return;
@@ -12019,12 +12187,12 @@ function highlightIn(el, regex){
 }
 
 function applyHighlight(term, incremental){
-  var recs = document.querySelectorAll(".rec");
+  var recs = listRows();
   var key = reviewType() + "|" + term;
   var regex = term ? new RegExp(escapeRe(term), "gi") : null;
   for (var j = 0; j < recs.length; j++) {
     var rec = recs[j];
-    if (rec.classList.contains("hidden")) continue;
+    if (rec.classList.contains("hidden") || rec.classList.contains("rec-capped")) continue;
     if (incremental && rec._highlightKey === key) continue;
     if (rec.querySelector("mark")) clearHighlight(rec);
     rec._highlightKey = key;
@@ -13755,10 +13923,10 @@ function wireResetButton(){
     _viewFilters = {};
     // Deselect every chip: with none selected the category filter is off
     // and all records show, which is where the dashboard starts.
-    document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
-    document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
+    barAll(".f-cat").forEach(function(e){ e.checked = false; });
+    barAll(".f-needsub").forEach(function(e){ e.checked = false; });
+    barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    barAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
     // Back to the first view of the section you are in: Reset in Land Use
     // Review stays in Land Use Review.
     var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
@@ -13840,6 +14008,8 @@ function wireRecoveryButtons(){
     else loadData();
   });
   document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
+  document.getElementById("listMoreBtn").addEventListener("click", function(){ showMoreRows(false); });
+  document.getElementById("listAllBtn").addEventListener("click", function(){ showMoreRows(true); });
   document.getElementById("emptyResetBtn").addEventListener("click", function(){
     document.getElementById("clear").click();
     document.getElementById("q").focus();

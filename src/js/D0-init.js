@@ -130,10 +130,10 @@ function wireResetButton(){
     _viewFilters = {};
     // Deselect every chip: with none selected the category filter is off
     // and all records show, which is where the dashboard starts.
-    document.querySelectorAll(".f-cat").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-needsub").forEach(function(e){ e.checked = false; });
-    document.querySelectorAll(".f-rev").forEach(function(cb){ cb.checked = false; });
-    document.querySelectorAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
+    barAll(".f-cat").forEach(function(e){ e.checked = false; });
+    barAll(".f-needsub").forEach(function(e){ e.checked = false; });
+    barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    barAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
     // Back to the first view of the section you are in: Reset in Land Use
     // Review stays in Land Use Review.
     var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
@@ -215,6 +215,8 @@ function wireRecoveryButtons(){
     else loadData();
   });
   document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
+  document.getElementById("listMoreBtn").addEventListener("click", function(){ showMoreRows(false); });
+  document.getElementById("listAllBtn").addEventListener("click", function(){ showMoreRows(true); });
   document.getElementById("emptyResetBtn").addEventListener("click", function(){
     document.getElementById("clear").click();
     document.getElementById("q").focus();

@@ -1498,3 +1498,12 @@
      reviews table's look; the comment column takes the spare width. */
   .insp-table td:first-child { white-space:nowrap; }
   .insp-table .rd-cmt { max-width:70ch; }
+
+/* 6.46: rows past the drawn batch (capRows), and the "Show more" bar. */
+#list > .rec.rec-capped { display:none; }
+.list-more { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:14px 0 6px;
+  padding:12px 14px; border:1px dashed var(--line); border-radius:var(--radius-sm); color:var(--body); font-size:13px; }
+.list-more.hidden { display:none; }
+.list-more-btn { font:inherit; font-size:13px; font-weight:600; padding:6px 14px; border-radius:var(--radius-sm);
+  border:1px solid var(--accent); background:var(--accent-bg); color:var(--accent-text); cursor:pointer; }
+.list-more-btn:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }

@@ -284,7 +284,7 @@ function closeDrill(){
 // Jump from a drill-down row to the permit itself.
 function jumpToRecord(id){
   var target = null;
-  document.querySelectorAll(".rec").forEach(function(r){
+  listRows().forEach(function(r){
     if (r.getAttribute("data-record-id") === id) target = r;
   });
   if (!target) return;
@@ -363,12 +363,12 @@ function highlightIn(el, regex){
 }
 
 function applyHighlight(term, incremental){
-  var recs = document.querySelectorAll(".rec");
+  var recs = listRows();
   var key = reviewType() + "|" + term;
   var regex = term ? new RegExp(escapeRe(term), "gi") : null;
   for (var j = 0; j < recs.length; j++) {
     var rec = recs[j];
-    if (rec.classList.contains("hidden")) continue;
+    if (rec.classList.contains("hidden") || rec.classList.contains("rec-capped")) continue;
     if (incremental && rec._highlightKey === key) continue;
     if (rec.querySelector("mark")) clearHighlight(rec);
     rec._highlightKey = key;
