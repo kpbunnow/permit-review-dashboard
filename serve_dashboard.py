@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.49"
+VERSION = "6.50"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -248,6 +248,14 @@ ISSUED_CONTACTS_PAYLOAD_BUDGET = {"max_rows": 300000, "max_bytes": 64 * 1024 * 1
 ISSUED_INSPECTIONS_SQL_TIMEOUT = 150
 ISSUED_INSPECTIONS_SQL = report_scripts.ISSUED_INSPECTIONS_SQL
 ISSUED_INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 400}
+
+# Online intake (report_scripts.INTAKE_SQL, 6.50 trial): every BLD record left
+# at an open Intake task, with its applicant and professional, live through
+# ERDBPROD. About 1,600 records (December 2026); loaded only while the queue
+# is open. 20,000 leaves room without letting a broken query flood the page.
+INTAKE_SQL_TIMEOUT = 90
+INTAKE_SQL = report_scripts.INTAKE_SQL
+INTAKE_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 8192}
 
 # Completed inspections on ONE permit (report_scripts.INSPECTIONS_SQL, 6.33):
 # asked for when Full details opens on an issued permit. The most on one
@@ -460,6 +468,19 @@ DATABASE_VIEWS = {
                            "grain": "one row per issued permit",
                            "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits",
                            "payload": ISSUED_INSPECTIONS_PAYLOAD_BUDGET},
+    "intake": {"report": "intake", "freshness": "live", "need_rows": False, "schema": 1,
+               "role": "records", "load": "on demand", "probe": "db_intake_live",
+               "acceptance": "none yet (6.50 trial: maintainer spot-check against Accela pending)",
+               "required": ("RecordID", "FiledDate", "RecordType"),
+               "columns": ("RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType",
+                           "RecordCategory", "Address", "Description", "Balance", "IntakeStatus",
+                           "IntakeStatusDate", "IntakeComment", "AccelaID1", "AccelaID2", "AccelaID3",
+                           "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
+                           "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail",
+                           "AppContactName", "AppContactPhone", "AppContactEmail"),
+               "grain": "one row per BLD record with an open Intake task",
+               "scope": "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake",
+               "payload": INTAKE_PAYLOAD_BUDGET},
     "inspections": {"report": "inspections", "freshness": "live", "need_rows": False, "schema": 1,
                     "role": "detail", "load": "per record", "probe": "db_inspections_live",
                     "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
@@ -1376,6 +1397,18 @@ _SQL_REPORTS = {
                 "allowed to use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "intake": {
+        "sql": "INTAKE_SQL", "timeout": "INTAKE_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardOnlineIntake", "name": "DashboardOnlineIntake", "tablix": "Intake",
+        "prefix": "", "omit_null": True,
+        "label": "online intake", "query_name": "INTAKE_SQL",
+        "where": "live Accela data for the online intake queue",
+        "why": ("The online intake queue (records left at an open Intake task) is read only "
+                "from live Accela data, through the reporting database's link to it, which "
+                "your own account must be allowed to use. Ask the database administrator for "
+                "that access. The rest of the dashboard keeps working without it."),
+    },
     "inspections": {
         "sql": "INSPECTIONS_SQL", "timeout": "INSPECTIONS_SQL_TIMEOUT",
         "linked": "ERDBPROD",
@@ -1631,6 +1664,7 @@ _DB_PROBE_LABELS = {
     "db_issued_inspections_live": "live Accela data for the issued permits' inspection summary",
     "db_issued_old_form": "the issued permits found the 6.38 way (timing comparison)",
     "db_history_live": "live Accela data for the review history",
+    "db_intake_live": "live Accela data for the online intake queue",
 }
 
 
@@ -1650,7 +1684,7 @@ def _db_probe_failure(name, code):
                     "db_issued_contacts_live", "db_inspections_live",
                     "db_issued_assigned", "db_issued_assigned_named",
                     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
-                    "db_issued_inspections_live", "db_issued_old_form"):
+                    "db_issued_inspections_live", "db_issued_old_form", "db_intake_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1698,6 +1732,7 @@ def _db_probe_success(name, value):
                "db_issued_inspections_live": "%d of the issued permits have a completed inspection",
                "db_issued_old_form": "%d permits, which should equal the issued-permit count",
                "db_history_live": "%d review statuses in the last 180 days",
+               "db_intake_live": "%d BLD records at an open Intake task",
                "db_site_plan_live": "%d Site Plan tasks"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 

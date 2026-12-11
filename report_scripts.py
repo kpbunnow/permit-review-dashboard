@@ -11,6 +11,7 @@ against the report server or the database takes a new release.
   HISTORIC_SQL       the Historic view's live query (HISTORIC_SOURCE)
   TASKS_SQL          the live workflow-task list (/db/tasks.xml)
   ISSUANCE_SQL       the live permit-issuance queue (/db/issuance.xml)
+  INTAKE_SQL         BLD records left at an open Intake task (/db/intake.xml, 6.50)
   HISTORY_SQL        review history for the Metrics panel (/db/history.xml)
   PS_FETCH_SCRIPT    PowerShell that fetches a report as the signed-in user
   PS_SQL_SCRIPT      PowerShell that runs a report's query and writes report XML
@@ -1534,6 +1535,117 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.B1_ALT_ID = ?
 ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC;
 """, params=("@p_record",))
 
+# Online intake (6.50, trial; maintainer scope December 11, 2026). One row per
+# BLD record (building, plumbing, electrical and HVAC permits: every record
+# number starting BLD) whose Intake workflow task is active and not complete,
+# read live through ERDBPROD. The clerical staff who accept online
+# submittals work this list; it sits in the Ready To Issue tab as a queue.
+# What the maintainer's counts showed (AccelaReporting, December 11, 2026):
+#   - 1,582 BLD records had an active Intake task; 456 of them in record
+#     status Online Submittal (filed 2019 onward), about 700 In Process and
+#     the rest Issued, Closed, Withdrawn, Void or Expired. The maintainer
+#     chose to list every one of them: anything left at Intake belongs here,
+#     and the old ones are to be cleaned up by hand in Accela. No record
+#     status, date or type is excluded.
+#   - An open Intake task is almost always blank; Add'l Info Req'd and
+#     Application Incomplete are the statuses set while it is open. Completed
+#     Intake tasks end as No Zoning or Plan Review, Package Submitted and
+#     the like (never listed here).
+#   - Nobody is assigned on Intake, so no assignee is read.
+#   - One record had two open Intake tasks: the latest one (by status date)
+#     is read, so a record is listed once.
+# Contacts come with each row (at most one of each kind): the record Applicant
+# (B3CONTACT), the primary licensed professional (B3CONTRA) and the application
+# contact custom fields (BCHCKBOX, as HISTORIC_SQL reads them). PRIVACY: named
+# columns only, never c.* (tests/test_intake_source.py checks); only type,
+# name, business, phone and email leave the database. Read-only.
+INTAKE_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_ALT_ID LIKE 'BLD%'
+  AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS G
+              WHERE G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
+                AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
+                AND G.SD_PRO_DES = 'Intake' AND G.SD_CHK_LV1 = 'Y'
+                AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y')"""
+
+INTAKE_SQL = remote_batch(r"""
+SET NOCOUNT ON;
+
+SELECT A.B1_ALT_ID AS RecordID,
+       A.B1_FILE_DD AS FiledDate,
+       A.B1_APPL_STATUS AS RecordStatus, A.B1_APPL_STATUS_DATE AS RecordStatusDate,
+       A.B1_PER_GROUP AS RecordGroup, A.B1_PER_TYPE AS RecordType,
+       A.B1_PER_SUB_TYPE AS RecordSubType, A.B1_PER_CATEGORY AS RecordCategory,
+       ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
+       CONVERT(varchar(30), PD.BALANCE) AS Balance,
+       it.SD_APP_DES AS IntakeStatus, it.G6_STAT_DD AS IntakeStatusDate,
+       it.SD_COMMENT AS IntakeComment,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
+       ap.Name AS ApplicantName, ap.Business AS ApplicantBusiness,
+       ap.Phone AS ApplicantPhone, ap.Email AS ApplicantEmail,
+       pr.ContactType AS ProfType, pr.Name AS ProfName, pr.Business AS ProfBusiness,
+       pr.Phone AS ProfPhone, pr.Email AS ProfEmail,
+       ac.Name AS AppContactName, ac.Phone AS AppContactPhone, ac.Email AS AppContactEmail
+FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
+             A.B1_FILE_DD, A.B1_APPL_STATUS, A.B1_APPL_STATUS_DATE, A.B1_PER_GROUP,
+             A.B1_PER_TYPE, A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY
+/* INTAKE_CANDIDATES */) AS A
+CROSS APPLY (   -- the open Intake task, the latest by status date
+    SELECT TOP 1 G.SD_APP_DES, G.G6_STAT_DD, G.SD_COMMENT
+    FROM dbo.GPROCESS AS G
+    WHERE G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
+      AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
+      AND G.SD_PRO_DES = 'Intake' AND G.SD_CHK_LV1 = 'Y'
+      AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
+    ORDER BY G.G6_STAT_DD DESC, G.SD_STP_NUM DESC
+) AS it
+LEFT JOIN dbo.BPERMIT_DETAIL AS PD
+  ON PD.SERV_PROV_CODE = A.SERV_PROV_CODE AND PD.B1_PER_ID1 = A.B1_PER_ID1
+ AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
+LEFT JOIN dbo.BWORKDES AS BW
+  ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
+ AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
+OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
+/* ADDRESS_LINE */
+) AS ad
+OUTER APPLY (   -- the record Applicant, active and not ended
+    SELECT TOP 1
+           NULLIF(LTRIM(RTRIM(ISNULL(C.B1_FNAME,'') + ' ' + ISNULL(C.B1_LNAME,''))),'') AS Name,
+           NULLIF(LTRIM(RTRIM(C.B1_BUSINESS_NAME)),'') AS Business,
+           NULLIF(LTRIM(RTRIM(C.B1_PHONE1)),'') AS Phone,
+           NULLIF(LTRIM(RTRIM(C.B1_EMAIL)),'') AS Email
+    FROM dbo.B3CONTACT AS C
+    WHERE C.SERV_PROV_CODE = A.SERV_PROV_CODE AND C.B1_PER_ID1 = A.B1_PER_ID1
+      AND C.B1_PER_ID2 = A.B1_PER_ID2 AND C.B1_PER_ID3 = A.B1_PER_ID3
+      AND C.REC_STATUS = 'A' AND C.B1_CONTACT_TYPE = 'Applicant'
+      AND (C.B1_END_DATE IS NULL OR C.B1_END_DATE >= CAST(GETDATE() AS date))
+    ORDER BY C.B1_CONTACT_NBR
+) AS ap
+OUTER APPLY (   -- the licensed professional, primary first
+    SELECT TOP 1
+           NULLIF(LTRIM(RTRIM(L.B1_LICENSE_TYPE)),'') AS ContactType,
+           NULLIF(LTRIM(RTRIM(ISNULL(L.B1_CAE_FNAME,'') + ' ' + ISNULL(L.B1_CAE_LNAME,''))),'') AS Name,
+           NULLIF(LTRIM(RTRIM(L.B1_BUS_NAME)),'') AS Business,
+           NULLIF(LTRIM(RTRIM(L.B1_PHONE1)),'') AS Phone,
+           NULLIF(LTRIM(RTRIM(L.B1_EMAIL)),'') AS Email
+    FROM dbo.B3CONTRA AS L
+    WHERE L.SERV_PROV_CODE = A.SERV_PROV_CODE AND L.B1_PER_ID1 = A.B1_PER_ID1
+      AND L.B1_PER_ID2 = A.B1_PER_ID2 AND L.B1_PER_ID3 = A.B1_PER_ID3
+      AND ISNULL(L.REC_STATUS,'A') = 'A'
+    ORDER BY CASE WHEN COALESCE(NULLIF(L.B1_PRINT_FLAG,''),'N') = 'Y' THEN 0 ELSE 1 END, L.B1_BUS_NAME
+) AS pr
+OUTER APPLY (   -- the application contact custom fields
+    SELECT NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Contact Person'   THEN B.B1_CHECKLIST_COMMENT END))),'') AS Name,
+           NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Telephone Number' THEN B.B1_CHECKLIST_COMMENT END))),'') AS Phone,
+           NULLIF(LTRIM(RTRIM(MAX(CASE WHEN B.B1_CHECKBOX_DESC = 'Email'            THEN B.B1_CHECKLIST_COMMENT END))),'') AS Email
+    FROM dbo.BCHCKBOX AS B
+    WHERE B.SERV_PROV_CODE = A.SERV_PROV_CODE AND B.B1_PER_ID1 = A.B1_PER_ID1
+      AND B.B1_PER_ID2 = A.B1_PER_ID2 AND B.B1_PER_ID3 = A.B1_PER_ID3
+      AND B.REC_STATUS = 'A' AND B.B1_CHECKBOX_DESC IN ('Contact Person','Telephone Number','Email')
+) AS ac
+ORDER BY A.B1_FILE_DD, A.B1_ALT_ID;
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* INTAKE_CANDIDATES */", INTAKE_CANDIDATE_FROM_SQL))
+
 # Direct-SQL migration, Phase 1: can this Windows account read each data source
 # the dashboard may read directly, and how current is it? Each probe returns
 # ONE number and nothing else (no rows, no names), so `--diagnose --database`
@@ -1639,6 +1751,9 @@ DB_PROBES = (
     # (every permit's latest Issued date first, then the window). Its time
     # beside db_issued_live's shows what starting from the date saved.
     ("db_issued_old_form", remote_count(ISSUED_CANDIDATE_PER_PERMIT_SQL)),
+    # 6.50: the records the Online intake queue lists (INTAKE_SQL); the
+    # maintainer's count on December 11, 2026 was 1,582 (daily copy).
+    ("db_intake_live", remote_count(INTAKE_CANDIDATE_FROM_SQL)),
     ("db_issuance_no_review",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +

@@ -358,7 +358,13 @@ var RECORD_CHUNK = 2000;
 // three-year issued list loaded, its 37,000 hidden rows made every review
 // view slow. Moving between the families rebuilds the list (syncRowFamily).
 var _rowFamily = null;
-function viewFamily(rt){ return (REVIEW_TRACKS[reviewTypeDef(rt).track] || {}).kind === "record" ? "record" : "review"; }
+// 6.50: each record track is its own family ("record:isd", "record:itk"),
+// so opening Online intake never builds the 37,000 issued rows, nor the
+// reverse.
+function viewFamily(rt){
+  var track = reviewTypeDef(rt).track;
+  return (REVIEW_TRACKS[track] || {}).kind === "record" ? "record:" + track : "review";
+}
 function permitsForFamily(family){
   var sel = STATE.viewSelections;
   if (!sel) return STATE.permits;
@@ -390,7 +396,7 @@ function renderRecordList(rt){
   for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
     for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(_rowFamily === "record" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
+      rows.push(_rowFamily !== "review" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }

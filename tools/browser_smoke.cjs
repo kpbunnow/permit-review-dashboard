@@ -113,6 +113,8 @@ async function scenario(name, run) {
       // Their inspection summary (6.39) too.
       await page.route("**/db/issued_inspections.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       await page.route("**/db/inspections.xml*", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
+      // Online intake (6.50) too, unless a scenario provides it.
+      await page.route("**/db/intake.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       // Review history (5.75) too; it is only asked for when Metrics opens.
       await page.route("**/db/history.xml", route => route.fulfill({status:404,contentType:"text/plain",body:"not available"}));
       try {
@@ -559,6 +561,39 @@ async function scenario(name, run) {
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(hits.issued,2);
+    });
+
+    await scenario("6.50: Online intake is a Ready To Issue queue with its own source, two groups, the record status and contacts", async p=>{
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
+      let hits=0;
+      await p.route('**/db/intake.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits,0,'not loaded with the section or the Ready To Issue tab');
+      assert.equal(await p.locator('#queuePreset option[value="view:intake"]').textContent(),'Online intake (trial)');
+      await p.locator('#queuePreset').selectOption('view:intake');
+      await count(p,5);
+      assert.equal(hits,1);
+      assert.match(await p.locator('input[name=rt][value=issue]').locator('..').getAttribute('class'),/is-current/);
+      const card=cat=>p.locator('.card[data-cat="'+cat+'"]');
+      assert.match(await card('Needs Review').innerText(),/2[\s\S]*New submissions/);
+      assert.match(await card('Revisions Needed').innerText(),/3[\s\S]*Additional information/);
+      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00204"]').innerText(),/Record status Withdrawn/);
+      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]').innerText(),/New submission/);
+      assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]').innerText(),/Contact/);
+      await card('Revisions Needed').click();await count(p,3);
+      await card('Revisions Needed').click();await count(p,5);
+      await (await openDetails(p.locator('.rec[data-record-id="BLDRES-2099-00202"]'))).click();
+      const sec=p.locator('#drawer [data-section=intake]');
+      assert.match(await sec.innerText(),/Add'l Info Req'd[\s\S]*Pending Payment[\s\S]*Need site plan/);
+      await p.locator('#drawerClose').click();
+      // Back to the issuance queue: the intake records are not listed there.
+      await p.locator('#queuePreset').selectOption('all');
+      assert.equal(await p.locator('input[name=rt][value=issue]').isChecked(),true);
+      assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
+      assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
 
     await scenario("6.45: reviewer names and status cards follow the view; Ready To Issue leaves out Building Code permits", async p=>{

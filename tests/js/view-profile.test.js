@@ -27,10 +27,10 @@ function setup() {
 
 test('the product registers its Historic work selector and the issued record views', () => {
   const D = load();
-  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'historic', 'noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired']);
-  assert.deepEqual(Object.keys(D.REVIEW_TRACKS).filter(k => D.REVIEW_TRACKS[k].kind === 'record'), ['isd']);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['hist', 'noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired']);
-  assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview', 'issued', 'inspections']);
+  assert.deepEqual(Object.keys(D.RECORD_SELECTORS), ['review', 'historic', 'noreview', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired', 'intake']);
+  assert.deepEqual(Object.keys(D.REVIEW_TRACKS).filter(k => D.REVIEW_TRACKS[k].kind === 'record'), ['isd', 'itk']);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(v => v.selector && v.selector !== 'review'), v => v.id), ['hist', 'noreview', 'intake', 'issued', 'needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired']);
+  assert.deepEqual(Array.from(D.DETAIL_SECTIONS, s => s.id), ['noreview', 'issued', 'intake', 'inspections']);
 });
 
 test('a zero-review record reaches its own view through the shared selection and task code', () => {

@@ -431,6 +431,10 @@ var RECORD_SELECTORS = {
   },
   expired: function(records, now){
     return records.filter(function(p){ return issuedExpiredToClose(p, now); });
+  },
+  // Online intake (6.50, trial): every record the intake source reported.
+  intake: function(records){
+    return records.filter(function(p){ return !!(p.has_itk && p.itk_item); });
   }
 };
 function selectRecords(selectorId, records, now){
@@ -495,6 +499,10 @@ var DETAIL_SECTIONS = [
   { id: "issued", title: "Issued",
     applies: function(p){ return !!(p && p.has_isd && p.isd_item); },
     html: function(p){ return issuedDetailHtml(p); } },
+  // Online intake (6.50, trial): what the source reported about the intake.
+  { id: "intake", title: "Intake",
+    applies: function(p){ return !!(p && p.has_itk && p.itk_item); },
+    html: function(p){ return intakeDetailHtml(p); } },
   // Completed inspections (6.33): loaded for this permit only, when Full
   // details opens on an issued permit (59c-inspections.js).
   { id: "inspections", title: "Inspections", source: "inspections",

@@ -72,6 +72,17 @@ var REPORT_SOURCES = {
       schema: 3, nullable: ["Status", "StatusDate", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "AccelaID1", "AccelaID2", "AccelaID3", "AssignedStaff"],
       depends: [], enriches: [], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
+  // Database only (59e-intake.js; 6.50 trial): BLD records left at an open
+  // Intake task, with their contacts on the row. Records, not reviews: home
+  // null, so only the Online intake queue's own selector lists them.
+  intake: { label: "Online intake", url: CONFIG.INTAKE_PROXY_URL, timeoutMs: CONFIG.INTAKE_REPORT_TIMEOUT_MS,
+    parse: parseIntakeXml, merge: mergeIntakeRows, matches: intakeRootMatches,
+    contract: {grain: "one row per BLD record with an open Intake task", keys: ["RecordID"], home: null,
+      scope: "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake", complete: true,
+      schema: 1, nullable: ["RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType", "RecordCategory", "Address", "Description", "Balance", "IntakeStatus", "IntakeStatusDate", "IntakeComment", "AccelaID1", "AccelaID2", "AccelaID3",
+        "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail", "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail", "AppContactName", "AppContactPhone", "AppContactEmail"],
+      depends: [], enriches: [], bounds: {window: null, limit: 20000, paging: false}},
+    snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59b-issued-contacts.js; 6.33): the contacts on those
   // permits. Its companion: asked for whenever the Issued permits view asks
   // for its own report (reportsInSection), and only fills in permits that
@@ -526,7 +537,7 @@ function loadReports(seq, only){
         })) { updateReportMetadata(); return; }
         // Review views keep their immediate delivery; batch only the large
         // record-view joins whose repeated rebuilds dominate loading time.
-        if (viewFamily(reviewType()) === "record") return scheduleReportPaint(seq);
+        if (viewFamily(reviewType()) !== "review") return scheduleReportPaint(seq);
         paintAvailableReports();
       });
     provider.inFlight = pending;
