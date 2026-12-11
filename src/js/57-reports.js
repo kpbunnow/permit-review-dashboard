@@ -452,6 +452,22 @@ function ensureSources(){
   });
 }
 
+// Near-simultaneous answers share one render. Rebuilding the entire joined
+// model once per answer was especially costly for issued contacts/summary.
+// Each batch has its original load sequence: a newer Refresh/file load wins.
+var _reportPaintBatches = new Map();
+function scheduleReportPaint(seq){
+  if (_reportPaintBatches.has(seq)) return _reportPaintBatches.get(seq);
+  var pending = new Promise(function(resolve, reject){
+    setTimeout(function(){
+      _reportPaintBatches.delete(seq);
+      try { if (seq === _loadSeq) paintAvailableReports(); resolve(); }
+      catch (err) { reject(err); }
+    }, CONFIG.SOURCE_PAINT_BATCH_MS);
+  });
+  _reportPaintBatches.set(seq, pending);
+  return pending;
+}
 function loadReports(seq, only){
   var roots = only || sourcesNeeded(), plan = sourceLoadPlan(roots);
   // A full refresh that leaves out a report already loaded (onlyLoadedOnOpen)
@@ -508,6 +524,9 @@ function loadReports(seq, only){
         if (_holdPaintSeq === seq && ids.some(function(other){
           var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
         })) { updateReportMetadata(); return; }
+        // Review views keep their immediate delivery; batch only the large
+        // record-view joins whose repeated rebuilds dominate loading time.
+        if (viewFamily(reviewType()) === "record") return scheduleReportPaint(seq);
         paintAvailableReports();
       });
     provider.inFlight = pending;

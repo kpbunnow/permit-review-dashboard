@@ -100,11 +100,21 @@ function permitInSection(p, section){
 }
 
 // "Loaded <time> CT · N permits": N counts the section on screen.
+var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {};
 function updateLoadedMeta(rt){
   var metaEl = document.getElementById("genTimeMeta");
   if (!metaEl || !STATE.loadedText) return;
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  var n = (STATE.permits || []).filter(function(p){ return (REVIEW_TRACKS[view.track] || {}).kind === "record" ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
+  var day = STATE.today && STATE.today.getTime();
+  if (_loadedMetaRecords !== STATE.permits || _loadedMetaDay !== day) {
+    _loadedMetaRecords = STATE.permits; _loadedMetaDay = day; _loadedMetaCounts = {};
+  }
+  var recordView = (REVIEW_TRACKS[view.track] || {}).kind === "record";
+  var key = recordView ? "view:" + rt : "section:" + section;
+  if (_loadedMetaCounts[key] === undefined) {
+    _loadedMetaCounts[key] = (STATE.permits || []).filter(function(p){ return recordView ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
+  }
+  var n = _loadedMetaCounts[key];
   var moduleNote = metaEl.getAttribute("data-module-note");
   metaEl.textContent = STATE.loadedText + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
     (moduleNote ? " \u00b7 " + moduleNote : "");
@@ -217,18 +227,19 @@ function buildReviewerOptions(){
 
 // Which views each reviewer name returns something in (6.45, staff request:
 // a name that lists nothing in this view is not offered here). Read from the
-// rendered rows with the filter's own rules (inReviewType, the view's tasks,
+// complete model with the filter's own rules (inReviewType, the view's tasks,
 // taskStaff, open tasks where the view counts only those), so a name shown
 // is a name that matches. Tags each pill and "my name" option with
 // data-views; syncSectionPills shows the selected view's.
 function tagReviewerViews(){
-  var views = {};
-  listRows().forEach(function(r){
-    var p = STATE.byId.get(r.getAttribute("data-record-id"));
-    if (!p) return;
-    var tracks = (STATE.tasks.get(p.record_id) || {});
-    REVIEW_TYPES.forEach(function(v){
-      if (!inReviewType(r, v.id) || (v.id === "lu" && !landUseRecordOpen(p))) return;
+  var views = {}, rows = new Map();
+  REVIEW_TYPES.forEach(function(v){
+    var selected = STATE.viewSelections && STATE.viewSelections.get(v.selector || "review");
+    (selected || STATE.permits).forEach(function(p){
+      var tracks = (STATE.tasks.get(p.record_id) || {});
+      if (!rows.has(p)) rows.set(p, permitMembershipRow(p));
+      var row = rows.get(p);
+      if (!inReviewType(row, v.id) || (v.id === "lu" && !landUseRecordOpen(p))) return;
       (tracks[v.track] || []).forEach(function(t){
         if (v.taskTypeFilter && !trackTaskOpen(v.track, t)) return;
         var who = taskStaff(t);
@@ -365,7 +376,6 @@ function syncRowFamily(rt){
   if (!STATE.permits || _rowFamily === null || viewFamily(rt) === _rowFamily) return false;
   var recordUi = captureRecordUi();
   renderRecordList(rt);
-  tagReviewerViews();
   restoreRecordUi(recordUi, false);
   return true;
 }
@@ -380,7 +390,7 @@ function renderRecordList(rt){
   for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
     for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(renderOneRecord(permits[i]));
+      rows.push(_rowFamily === "record" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }
@@ -389,6 +399,27 @@ function renderRecordList(rt){
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
   // live on #list and document, not on the per-record elements.
+}
+
+// Keep filter/search/sort evidence for every record, without constructing
+// thousands of invisible contact, task and detail controls. A drawn row
+// uses the unchanged full renderer; its outer element/identity stays put.
+function renderRecordPlaceholder(p){
+  return '<div class="rec rec-shell"' + recordDataAttrs(p, recordFilterState(p), recordAgeState(p),
+    buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers))) + '></div>';
+}
+function hydrateRecordRow(row){
+  if (!row.classList.contains("rec-shell")) return false;
+  var p = STATE.byId.get(row.getAttribute("data-record-id"));
+  if (!p) return false;
+  var template = document.createElement("template");
+  template.innerHTML = renderOneRecord(p);
+  var full = template.content.firstElementChild;
+  row.innerHTML = full.innerHTML;
+  if (full.hasAttribute("data-adaptive-tasks")) row.setAttribute("data-adaptive-tasks", "1");
+  row.classList.remove("rec-shell");
+  row._layoutTrack = null; row._datesKey = null;
+  return true;
 }
 
 // ---------------------------------------------------------------------------

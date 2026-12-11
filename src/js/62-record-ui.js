@@ -77,10 +77,15 @@ function captureRecordUi(){
 // A record that left the report simply has no row, and is skipped.
 function restoreRecordUi(saved, focus){
   if (!saved) return;
+  if (!focus && saved.focus) {
+    var focusedRow = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    if (focusedRow) hydrateRecordRow(focusedRow);
+  }
   if (!focus)
     saved.rows.forEach(function(state, id){
       var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(id) + '"]');
       if (!row) return;
+      hydrateRecordRow(row);
       state.comments.forEach(function(key){
         var d = row.querySelector(
           '.track[data-trk="' +
@@ -116,6 +121,7 @@ function restoreRecordUi(saved, focus){
     });
   if (focus && saved.focus) {
     var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    drawThroughRecord(row);
     var target = row && saved.focus.selector && row.querySelector(saved.focus.selector);
     // The control is gone or now filtered out: put focus somewhere sensible
     // rather than leaving it on the removed element (which reads as lost).

@@ -17,6 +17,16 @@ const { load } = require("./harness");
 
 const D = load();
 
+test('issued age descriptions use calendar days while review descriptions retain business days', () => {
+  const issued = D.ageUrgency(5, D.thresholdsFor('Needs Review', '', 'isd'));
+  assert.equal(issued.state, 'ok', 'issued record age is not a review deadline');
+  assert.match(issued.text, /5 days/);
+  assert.doesNotMatch(issued.text, /business/);
+  assert.equal(D.ageUrgency(900, D.thresholdsFor('Needs Review', '', 'isd')).state, 'ok');
+  const review = D.ageUrgency(5, D.thresholdsFor('Needs Review', '', 'plan'));
+  assert.match(review.text, /5 business days/);
+});
+
 // Local date (and optional hour) for readable cases.
 const at = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
 

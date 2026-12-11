@@ -217,6 +217,11 @@ function wireRecoveryButtons(){
   document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
   document.getElementById("listMoreBtn").addEventListener("click", function(){ showMoreRows(false); });
   document.getElementById("listAllBtn").addEventListener("click", function(){ showMoreRows(true); });
+  window.addEventListener("beforeprint", beginListPrint);
+  window.addEventListener("afterprint", endListPrint);
+  window.matchMedia("print").addEventListener("change", function(ev){
+    if (ev.matches) beginListPrint(); else endListPrint();
+  });
   document.getElementById("emptyResetBtn").addEventListener("click", function(){
     document.getElementById("clear").click();
     document.getElementById("q").focus();

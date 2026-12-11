@@ -1509,6 +1509,11 @@
 
 /* 6.46: rows past the drawn batch (capRows), and the "Show more" bar. */
 #list > .rec.rec-capped { display:none; }
+#list > .rec.rec-shell { display:none; }
+@media print {
+  #list > .rec.rec-capped:not(.hidden):not(.rec-shell) { display:block; }
+  .list-more { display:none !important; }
+}
 .list-more { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:14px 0 6px;
   padding:12px 14px; border:1px dashed var(--line); border-radius:var(--radius-sm); color:var(--body); font-size:13px; }
 .list-more.hidden { display:none; }
@@ -1782,6 +1787,8 @@ var CONFIG = {
   // Longest a Refresh holds the list unchanged waiting for every report
   // (PERF1 option A, 6.29); then whatever has arrived is drawn.
   REFRESH_HOLD_MS: 20000,
+  // Coalesce sources finishing together; never wait for a slow companion.
+  SOURCE_PAINT_BATCH_MS: 40,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
   // then SQL while unpublished (300 s budget), and the server's single-flight
   // wait allows 5 s more. Keep 30 seconds over the budget so a slow city PC
@@ -2630,6 +2637,7 @@ var REVIEW_TRACKS = {
          // 6.36 (staff request): Days is calendar days since the permit was
          // issued, not business days; an issued permit is not waiting on staff.
          calendarAge: true,
+         ageThresholds: [], // record age is not a review deadline
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -4479,13 +4487,20 @@ function taskColour(task){
   return "green";
 }
 
-function permitInReviewType(p, rt, records, now){
-  return inReviewType({getAttribute: function(name){
-    if (name === "data-view-membership") return recordViewMembership(p, records, now);
+function permitMembershipRow(p, records, now){
+  var membership;
+  return {getAttribute: function(name){
+    if (name === "data-view-membership") {
+      if (membership === undefined) membership = recordViewMembership(p, records, now);
+      return membership;
+    }
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
     var match = name.match(/^data-has(.+)$/);
     return match && tasksFor(p, match[1]).length ? "1" : "0";
-  }}, rt);
+  }};
+}
+function permitInReviewType(p, rt, records, now){
+  return inReviewType(permitMembershipRow(p, records, now), rt);
 }
 
 function blockingReviews(p, track){
@@ -6055,6 +6070,22 @@ function ensureSources(){
   });
 }
 
+// Near-simultaneous answers share one render. Rebuilding the entire joined
+// model once per answer was especially costly for issued contacts/summary.
+// Each batch has its original load sequence: a newer Refresh/file load wins.
+var _reportPaintBatches = new Map();
+function scheduleReportPaint(seq){
+  if (_reportPaintBatches.has(seq)) return _reportPaintBatches.get(seq);
+  var pending = new Promise(function(resolve, reject){
+    setTimeout(function(){
+      _reportPaintBatches.delete(seq);
+      try { if (seq === _loadSeq) paintAvailableReports(); resolve(); }
+      catch (err) { reject(err); }
+    }, CONFIG.SOURCE_PAINT_BATCH_MS);
+  });
+  _reportPaintBatches.set(seq, pending);
+  return pending;
+}
 function loadReports(seq, only){
   var roots = only || sourcesNeeded(), plan = sourceLoadPlan(roots);
   // A full refresh that leaves out a report already loaded (onlyLoadedOnOpen)
@@ -6111,6 +6142,9 @@ function loadReports(seq, only){
         if (_holdPaintSeq === seq && ids.some(function(other){
           var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
         })) { updateReportMetadata(); return; }
+        // Review views keep their immediate delivery; batch only the large
+        // record-view joins whose repeated rebuilds dominate loading time.
+        if (viewFamily(reviewType()) === "record") return scheduleReportPaint(seq);
         paintAvailableReports();
       });
     provider.inFlight = pending;
@@ -7364,10 +7398,15 @@ function captureRecordUi(){
 // A record that left the report simply has no row, and is skipped.
 function restoreRecordUi(saved, focus){
   if (!saved) return;
+  if (!focus && saved.focus) {
+    var focusedRow = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    if (focusedRow) hydrateRecordRow(focusedRow);
+  }
   if (!focus)
     saved.rows.forEach(function(state, id){
       var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(id) + '"]');
       if (!row) return;
+      hydrateRecordRow(row);
       state.comments.forEach(function(key){
         var d = row.querySelector(
           '.track[data-trk="' +
@@ -7403,6 +7442,7 @@ function restoreRecordUi(saved, focus){
     });
   if (focus && saved.focus) {
     var row = document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.focus.record) + '"]');
+    drawThroughRecord(row);
     var target = row && saved.focus.selector && row.querySelector(saved.focus.selector);
     // The control is gone or now filtered out: put focus somewhere sensible
     // rather than leaving it on the removed element (which reads as lost).
@@ -9735,11 +9775,21 @@ function permitInSection(p, section){
 }
 
 // "Loaded <time> CT · N permits": N counts the section on screen.
+var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {};
 function updateLoadedMeta(rt){
   var metaEl = document.getElementById("genTimeMeta");
   if (!metaEl || !STATE.loadedText) return;
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  var n = (STATE.permits || []).filter(function(p){ return (REVIEW_TRACKS[view.track] || {}).kind === "record" ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
+  var day = STATE.today && STATE.today.getTime();
+  if (_loadedMetaRecords !== STATE.permits || _loadedMetaDay !== day) {
+    _loadedMetaRecords = STATE.permits; _loadedMetaDay = day; _loadedMetaCounts = {};
+  }
+  var recordView = (REVIEW_TRACKS[view.track] || {}).kind === "record";
+  var key = recordView ? "view:" + rt : "section:" + section;
+  if (_loadedMetaCounts[key] === undefined) {
+    _loadedMetaCounts[key] = (STATE.permits || []).filter(function(p){ return recordView ? permitInReviewType(p, rt) : permitInSection(p, section); }).length;
+  }
+  var n = _loadedMetaCounts[key];
   var moduleNote = metaEl.getAttribute("data-module-note");
   metaEl.textContent = STATE.loadedText + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
     (moduleNote ? " \u00b7 " + moduleNote : "");
@@ -9852,18 +9902,19 @@ function buildReviewerOptions(){
 
 // Which views each reviewer name returns something in (6.45, staff request:
 // a name that lists nothing in this view is not offered here). Read from the
-// rendered rows with the filter's own rules (inReviewType, the view's tasks,
+// complete model with the filter's own rules (inReviewType, the view's tasks,
 // taskStaff, open tasks where the view counts only those), so a name shown
 // is a name that matches. Tags each pill and "my name" option with
 // data-views; syncSectionPills shows the selected view's.
 function tagReviewerViews(){
-  var views = {};
-  listRows().forEach(function(r){
-    var p = STATE.byId.get(r.getAttribute("data-record-id"));
-    if (!p) return;
-    var tracks = (STATE.tasks.get(p.record_id) || {});
-    REVIEW_TYPES.forEach(function(v){
-      if (!inReviewType(r, v.id) || (v.id === "lu" && !landUseRecordOpen(p))) return;
+  var views = {}, rows = new Map();
+  REVIEW_TYPES.forEach(function(v){
+    var selected = STATE.viewSelections && STATE.viewSelections.get(v.selector || "review");
+    (selected || STATE.permits).forEach(function(p){
+      var tracks = (STATE.tasks.get(p.record_id) || {});
+      if (!rows.has(p)) rows.set(p, permitMembershipRow(p));
+      var row = rows.get(p);
+      if (!inReviewType(row, v.id) || (v.id === "lu" && !landUseRecordOpen(p))) return;
       (tracks[v.track] || []).forEach(function(t){
         if (v.taskTypeFilter && !trackTaskOpen(v.track, t)) return;
         var who = taskStaff(t);
@@ -10000,7 +10051,6 @@ function syncRowFamily(rt){
   if (!STATE.permits || _rowFamily === null || viewFamily(rt) === _rowFamily) return false;
   var recordUi = captureRecordUi();
   renderRecordList(rt);
-  tagReviewerViews();
   restoreRecordUi(recordUi, false);
   return true;
 }
@@ -10015,7 +10065,7 @@ function renderRecordList(rt){
   for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
     for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(renderOneRecord(permits[i]));
+      rows.push(_rowFamily === "record" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }
@@ -10024,6 +10074,27 @@ function renderRecordList(rt){
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they
   // live on #list and document, not on the per-record elements.
+}
+
+// Keep filter/search/sort evidence for every record, without constructing
+// thousands of invisible contact, task and detail controls. A drawn row
+// uses the unchanged full renderer; its outer element/identity stays put.
+function renderRecordPlaceholder(p){
+  return '<div class="rec rec-shell"' + recordDataAttrs(p, recordFilterState(p), recordAgeState(p),
+    buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers))) + '></div>';
+}
+function hydrateRecordRow(row){
+  if (!row.classList.contains("rec-shell")) return false;
+  var p = STATE.byId.get(row.getAttribute("data-record-id"));
+  if (!p) return false;
+  var template = document.createElement("template");
+  template.innerHTML = renderOneRecord(p);
+  var full = template.content.firstElementChild;
+  row.innerHTML = full.innerHTML;
+  if (full.hasAttribute("data-adaptive-tasks")) row.setAttribute("data-adaptive-tasks", "1");
+  row.classList.remove("rec-shell");
+  row._layoutTrack = null; row._datesKey = null;
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -11196,14 +11267,14 @@ function applyFilters(opts){
   renderEmptyState(f, result.shown);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   if (_appliedView !== f.rt) _rowLimit = CONFIG.LIST_PAGE_ROWS || 0;
-  capRows(result.shown, f.view.noun || "permits");
-  applyHighlight(f.term, true);
+  capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
+  applyHighlight(f.term, true);
 }
 
 // 6.46 (staff request, speed): drawing tens of thousands of matching rows at
@@ -11211,14 +11282,27 @@ function applyFilters(opts){
 // list order; "Show more" draws the next batch. Every row still counts and
 // filters; only drawing is held back. A new view starts again at one batch.
 var _rowLimit = 0;
-function capRows(shown, noun){
-  var limit = _rowLimit, n = 0, capped = 0;
+function capRows(shown, noun, deferBody){
+  var limit = _rowLimit, n = 0, capped = 0, drawn = [];
   listRows().forEach(function(r){
     var over = false;
     if (!r.classList.contains("hidden")) { n++; over = limit > 0 && n > limit; }
     if (over) capped++;
     if (over !== r.classList.contains("rec-capped")) r.classList.toggle("rec-capped", over);
+    if (!deferBody && !over && !r.classList.contains("hidden") && hydrateRecordRow(r)) drawn.push(r);
   });
+  if (drawn.length) {
+    layoutTracks(reviewType(), drawn);
+    updateHeaderDates(reviewType(), drawn);
+    var f = readFilters();
+    drawn.forEach(function(r){
+      if (!r.hasAttribute("data-adaptive-tasks")) return;
+      var p = STATE.byId.get(r.getAttribute("data-record-id"));
+      var all = viewTasks(f.view, p, (STATE.tasks.get(p.record_id) || {})[f.track] || []);
+      var matches = filteredTasks(f, p, all).filter(function(t){ return taskCategoryMatches(f, t); });
+      syncTaskRows(r, f.track, all, matches, f.narrowsTasks, f.term);
+    });
+  }
   var box = document.getElementById("listMore");
   if (!box) return;
   box.classList.toggle("hidden", !capped);
@@ -11234,6 +11318,45 @@ function showMoreRows(all){
   listRows().forEach(function(r){ if (!r.classList.contains("hidden")) shown++; });
   capRows(shown, f.view.noun || "permits");
   applyHighlight(f.term, true);
+}
+function drawThroughRecord(target){
+  if (!target || !target.classList.contains("rec-capped") || target.classList.contains("hidden")) return;
+  var matched = 0;
+  listRows().some(function(r){
+    if (!r.classList.contains("hidden")) matched++;
+    return r === target;
+  });
+  _rowLimit = Math.max(_rowLimit, matched);
+  var f = readFilters();
+  capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
+}
+
+// A printed list contains every matching record, including unopened batches.
+// Restore the screen limit afterwards; print-media emulation and native print
+// events can both fire, so entering/leaving is idempotent.
+var _printRowLimit = null;
+var _printShells = [];
+function beginListPrint(){
+  if (_printRowLimit !== null) return;
+  _printRowLimit = _rowLimit;
+  _printShells = listRows().filter(function(r){ return r.classList.contains("rec-shell"); });
+  showMoreRows(true);
+}
+function endListPrint(){
+  if (_printRowLimit === null) return;
+  _rowLimit = _printRowLimit; _printRowLimit = null;
+  var f = readFilters(), shown = listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length;
+  capRows(shown, f.view.noun || "permits");
+  // Printing a large list must not leave every printed body in memory.
+  // Keep anything staff had already opened before print, and the current
+  // screen batch; only discard bodies constructed solely for paper.
+  _printShells.forEach(function(r){
+    if (!r.classList.contains("rec-capped") && !r.classList.contains("hidden")) return;
+    r.innerHTML = ""; r.classList.add("rec-shell");
+    r.removeAttribute("data-adaptive-tasks");
+    r._layoutTrack = null; r._datesKey = null;
+  });
+  _printShells = [];
 }
 
 // Everything the filter pass needs, read once from the controls.
@@ -11335,6 +11458,10 @@ function recordPasses(f, r, permit){
   }
   return true;
 }
+function taskCategoryMatches(f, t){
+  return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
+    (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0);
+}
 
 // Show or hide every row. Returns the counts the header needs.
 //
@@ -11350,16 +11477,16 @@ function filterRecords(f){
   var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
   listRows().forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
-    var allTasks = viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []);
-    var tasks = recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
+    var inType = inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit));
+    if (inType) out.inType++;
+    var allTasks = inType ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
+    var tasks = inType && recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
     if (tasks.length) {
       countChips(tasks, out);
-      tasks = tasks.filter(function(t){ return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
-        (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0); });
+      tasks = tasks.filter(function(t){ return taskCategoryMatches(f, t); });
     }
     var ok = tasks.length > 0;
-    r.classList.toggle("hidden", !ok);
+    if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
     if (!ok) return;
     out.shown++;
     if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, f.track, allTasks, tasks, f.narrowsTasks, f.term);
@@ -11481,7 +11608,7 @@ function syncQueueChips(rt){
   }
   var reports = STATE.reports || {};
   var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
-    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : ""); })).join("|");
+    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : "") + ":" + !!(reports[k] && reports[k].ok); })).join("|");
   // 6.46: on the parent view (queueCards) the queues ARE its status cards:
   // drawn like them, in their place; its own cards are all hidden then
   // (bar a non-empty "Other", a data error worth seeing).
@@ -11494,7 +11621,8 @@ function syncQueueChips(rt){
   _queueChipsKey = key; box._permits = STATE.permits;
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">Queues</span>') + kids.map(function(k){
     var need = k.countsNeed && !(reports[k.countsNeed] && reports[k.countsNeed].ok);
-    var n = need ? "\u2026" : String(selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+    var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
+    var n = need ? "\u2026" : String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
     var on = k.id === rt;
     var title = on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
     var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
@@ -11540,10 +11668,11 @@ function onSearchInput(){
 // show. Every other review hides; the other department's review used to sit
 // behind a "Zoning Details" / "Building Details" expander, which "Full
 // details" replaced (it shows every review at once).
-function layoutTracks(rt){
+function layoutTracks(rt, rows){
   var view = reviewTypeDef(rt);
-  var recs = listRows();
+  var recs = rows || listRows();
   recs.forEach(function(r){
+    if (r.classList.contains("rec-shell")) return;
     // 6.46: already laid out for this track. Only adaptive rows have their
     // tasks narrowed by a filter pass (syncTaskRows), so they are always redone.
     if (r._layoutTrack === view.track && !r.hasAttribute("data-adaptive-tasks")) return;
@@ -11584,6 +11713,7 @@ function thresholdsFor(cat, sub, track){
     // finished and its age is not a problem to solve.
     return { warn: r.warn, alert: r.alert,
              none: (r.warn === null && r.alert === null),
+             track: track,
              label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
   }
   // A track may set its own default; {warn: null, alert: null} means a stage
@@ -11593,8 +11723,8 @@ function thresholdsFor(cat, sub, track){
            track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
 }
 
-function updateHeaderDates(rt){
-  var recs = listRows();
+function updateHeaderDates(rt, rows){
+  var recs = rows || listRows();
   // 6.46: a row's dates depend only on the view's track and start label
   // (and its own data, fixed until the rows are rebuilt), so moving between
   // views that share them (Issued permits and its six queues) redoes none.
@@ -11638,6 +11768,7 @@ function updateHeaderDates(rt){
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);
 
     var ageBadge = r.querySelector(".age");
+    if (!ageBadge) return; // unbuilt body; age/sort evidence above is complete
     var hasDays = days !== null && !isNaN(days);
     var urgency = ageUrgency(hasDays ? days : null, th);
     var ageCls = urgency.cls;
@@ -11649,7 +11780,7 @@ function updateHeaderDates(rt){
     ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
-      (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
+      (trackUsesBusinessDays(trk) && hasDays ? " Weekends and City holidays are not counted." : "") +
       " " + thresholdText(th);
     ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
     ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
@@ -11740,8 +11871,11 @@ var AGE_STATES = {
   ok:     { cls: "age-ok",     icon: "",        word: "" },
   nodate: { cls: "age-nodate", icon: "?",       word: "No start date" }
 };
-function ageUnit(days){
-  if (CONFIG.COUNT_BUSINESS_DAYS) return days === 1 ? " business day" : " business days";
+function trackUsesBusinessDays(track){
+  return CONFIG.COUNT_BUSINESS_DAYS && !(REVIEW_TRACKS[track] || {}).calendarAge;
+}
+function ageUnit(days, track){
+  if (trackUsesBusinessDays(track)) return days === 1 ? " business day" : " business days";
   return days === 1 ? " day" : " days";
 }
 // days: a number, or null when there is no date to count from.
@@ -11754,7 +11888,7 @@ function ageUrgency(days, th){
   else if (th && th.warn !== null && th.warn !== undefined && days >= th.warn) state = "warn";
   else state = "ok";
   var s = AGE_STATES[state];
-  var count = state === "nodate" ? "" : days + ageUnit(days);
+  var count = state === "nodate" ? "" : days + ageUnit(days, th && th.track);
   var text = state === "nodate" ? s.word : (s.word ? s.word + " \u00b7 " + count : count);
   return { state: state, cls: s.cls, icon: s.icon, text: text };
 }
@@ -11762,7 +11896,7 @@ function ageUrgency(days, th){
 function thresholdText(th){
   if (th && th.unlimited) return "No time limit is set for " + ((REVIEW_TRACKS[th.track] || {}).name || "these") + " tasks yet, so this age is never flagged.";
   if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
-  var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
+  var unit = trackUsesBusinessDays(th.track) ? " business days" : " days";
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 
@@ -12126,6 +12260,7 @@ function jumpToRecord(id){
   // the metrics panel's own scoping should already have prevented. Leave
   // the view alone rather than switching it under the user.
   if (target.classList.contains("hidden")) return;
+  drawThroughRecord(target);
   if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
   target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
@@ -13246,6 +13381,9 @@ function toggleAgeSort(btn, ev){
   ev.preventDefault();
   STATE.ageDir = -STATE.ageDir;
   sortByAge();
+  var f = readFilters();
+  capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
+  applyHighlight(f.term, true);
 }
 
 // Phone: copy the digits to dial (never the extension; see phoneDialDigits).
@@ -14010,6 +14148,11 @@ function wireRecoveryButtons(){
   document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
   document.getElementById("listMoreBtn").addEventListener("click", function(){ showMoreRows(false); });
   document.getElementById("listAllBtn").addEventListener("click", function(){ showMoreRows(true); });
+  window.addEventListener("beforeprint", beginListPrint);
+  window.addEventListener("afterprint", endListPrint);
+  window.matchMedia("print").addEventListener("change", function(ev){
+    if (ev.matches) beginListPrint(); else endListPrint();
+  });
   document.getElementById("emptyResetBtn").addEventListener("click", function(){
     document.getElementById("clear").click();
     document.getElementById("q").focus();

@@ -207,6 +207,9 @@ function toggleAgeSort(btn, ev){
   ev.preventDefault();
   STATE.ageDir = -STATE.ageDir;
   sortByAge();
+  var f = readFilters();
+  capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
+  applyHighlight(f.term, true);
 }
 
 // Phone: copy the digits to dial (never the extension; see phoneDialDigits).

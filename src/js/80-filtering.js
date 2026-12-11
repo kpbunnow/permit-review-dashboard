@@ -103,14 +103,14 @@ function applyFilters(opts){
   renderEmptyState(f, result.shown);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
   if (_appliedView !== f.rt) _rowLimit = CONFIG.LIST_PAGE_ROWS || 0;
-  capRows(result.shown, f.view.noun || "permits");
-  applyHighlight(f.term, true);
+  capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
+  applyHighlight(f.term, true);
 }
 
 // 6.46 (staff request, speed): drawing tens of thousands of matching rows at
@@ -118,14 +118,27 @@ function applyFilters(opts){
 // list order; "Show more" draws the next batch. Every row still counts and
 // filters; only drawing is held back. A new view starts again at one batch.
 var _rowLimit = 0;
-function capRows(shown, noun){
-  var limit = _rowLimit, n = 0, capped = 0;
+function capRows(shown, noun, deferBody){
+  var limit = _rowLimit, n = 0, capped = 0, drawn = [];
   listRows().forEach(function(r){
     var over = false;
     if (!r.classList.contains("hidden")) { n++; over = limit > 0 && n > limit; }
     if (over) capped++;
     if (over !== r.classList.contains("rec-capped")) r.classList.toggle("rec-capped", over);
+    if (!deferBody && !over && !r.classList.contains("hidden") && hydrateRecordRow(r)) drawn.push(r);
   });
+  if (drawn.length) {
+    layoutTracks(reviewType(), drawn);
+    updateHeaderDates(reviewType(), drawn);
+    var f = readFilters();
+    drawn.forEach(function(r){
+      if (!r.hasAttribute("data-adaptive-tasks")) return;
+      var p = STATE.byId.get(r.getAttribute("data-record-id"));
+      var all = viewTasks(f.view, p, (STATE.tasks.get(p.record_id) || {})[f.track] || []);
+      var matches = filteredTasks(f, p, all).filter(function(t){ return taskCategoryMatches(f, t); });
+      syncTaskRows(r, f.track, all, matches, f.narrowsTasks, f.term);
+    });
+  }
   var box = document.getElementById("listMore");
   if (!box) return;
   box.classList.toggle("hidden", !capped);
@@ -141,6 +154,45 @@ function showMoreRows(all){
   listRows().forEach(function(r){ if (!r.classList.contains("hidden")) shown++; });
   capRows(shown, f.view.noun || "permits");
   applyHighlight(f.term, true);
+}
+function drawThroughRecord(target){
+  if (!target || !target.classList.contains("rec-capped") || target.classList.contains("hidden")) return;
+  var matched = 0;
+  listRows().some(function(r){
+    if (!r.classList.contains("hidden")) matched++;
+    return r === target;
+  });
+  _rowLimit = Math.max(_rowLimit, matched);
+  var f = readFilters();
+  capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
+}
+
+// A printed list contains every matching record, including unopened batches.
+// Restore the screen limit afterwards; print-media emulation and native print
+// events can both fire, so entering/leaving is idempotent.
+var _printRowLimit = null;
+var _printShells = [];
+function beginListPrint(){
+  if (_printRowLimit !== null) return;
+  _printRowLimit = _rowLimit;
+  _printShells = listRows().filter(function(r){ return r.classList.contains("rec-shell"); });
+  showMoreRows(true);
+}
+function endListPrint(){
+  if (_printRowLimit === null) return;
+  _rowLimit = _printRowLimit; _printRowLimit = null;
+  var f = readFilters(), shown = listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length;
+  capRows(shown, f.view.noun || "permits");
+  // Printing a large list must not leave every printed body in memory.
+  // Keep anything staff had already opened before print, and the current
+  // screen batch; only discard bodies constructed solely for paper.
+  _printShells.forEach(function(r){
+    if (!r.classList.contains("rec-capped") && !r.classList.contains("hidden")) return;
+    r.innerHTML = ""; r.classList.add("rec-shell");
+    r.removeAttribute("data-adaptive-tasks");
+    r._layoutTrack = null; r._datesKey = null;
+  });
+  _printShells = [];
 }
 
 // Everything the filter pass needs, read once from the controls.
@@ -242,6 +294,10 @@ function recordPasses(f, r, permit){
   }
   return true;
 }
+function taskCategoryMatches(f, t){
+  return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
+    (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0);
+}
 
 // Show or hide every row. Returns the counts the header needs.
 //
@@ -257,16 +313,16 @@ function filterRecords(f){
   var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
   listRows().forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    if (inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit))) out.inType++;
-    var allTasks = viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []);
-    var tasks = recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
+    var inType = inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit));
+    if (inType) out.inType++;
+    var allTasks = inType ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
+    var tasks = inType && recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
     if (tasks.length) {
       countChips(tasks, out);
-      tasks = tasks.filter(function(t){ return (!f.cats.length || f.cats.indexOf(t.cat) >= 0) &&
-        (!(f.needSubs.length && t.cat === CAT_NEEDS_REV) || f.needSubs.indexOf(t.sub) >= 0); });
+      tasks = tasks.filter(function(t){ return taskCategoryMatches(f, t); });
     }
     var ok = tasks.length > 0;
-    r.classList.toggle("hidden", !ok);
+    if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
     if (!ok) return;
     out.shown++;
     if (r.hasAttribute("data-adaptive-tasks")) syncTaskRows(r, f.track, allTasks, tasks, f.narrowsTasks, f.term);
@@ -388,7 +444,7 @@ function syncQueueChips(rt){
   }
   var reports = STATE.reports || {};
   var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
-    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : ""); })).join("|");
+    Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : "") + ":" + !!(reports[k] && reports[k].ok); })).join("|");
   // 6.46: on the parent view (queueCards) the queues ARE its status cards:
   // drawn like them, in their place; its own cards are all hidden then
   // (bar a non-empty "Other", a data error worth seeing).
@@ -401,7 +457,8 @@ function syncQueueChips(rt){
   _queueChipsKey = key; box._permits = STATE.permits;
   box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">Queues</span>') + kids.map(function(k){
     var need = k.countsNeed && !(reports[k.countsNeed] && reports[k.countsNeed].ok);
-    var n = need ? "\u2026" : String(selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+    var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
+    var n = need ? "\u2026" : String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
     var on = k.id === rt;
     var title = on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
     var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
@@ -447,10 +504,11 @@ function onSearchInput(){
 // show. Every other review hides; the other department's review used to sit
 // behind a "Zoning Details" / "Building Details" expander, which "Full
 // details" replaced (it shows every review at once).
-function layoutTracks(rt){
+function layoutTracks(rt, rows){
   var view = reviewTypeDef(rt);
-  var recs = listRows();
+  var recs = rows || listRows();
   recs.forEach(function(r){
+    if (r.classList.contains("rec-shell")) return;
     // 6.46: already laid out for this track. Only adaptive rows have their
     // tasks narrowed by a filter pass (syncTaskRows), so they are always redone.
     if (r._layoutTrack === view.track && !r.hasAttribute("data-adaptive-tasks")) return;
@@ -491,6 +549,7 @@ function thresholdsFor(cat, sub, track){
     // finished and its age is not a problem to solve.
     return { warn: r.warn, alert: r.alert,
              none: (r.warn === null && r.alert === null),
+             track: track,
              label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
   }
   // A track may set its own default; {warn: null, alert: null} means a stage
@@ -500,8 +559,8 @@ function thresholdsFor(cat, sub, track){
            track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
 }
 
-function updateHeaderDates(rt){
-  var recs = listRows();
+function updateHeaderDates(rt, rows){
+  var recs = rows || listRows();
   // 6.46: a row's dates depend only on the view's track and start label
   // (and its own data, fixed until the rows are rebuilt), so moving between
   // views that share them (Issued permits and its six queues) redoes none.
@@ -545,6 +604,7 @@ function updateHeaderDates(rt){
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);
 
     var ageBadge = r.querySelector(".age");
+    if (!ageBadge) return; // unbuilt body; age/sort evidence above is complete
     var hasDays = days !== null && !isNaN(days);
     var urgency = ageUrgency(hasDays ? days : null, th);
     var ageCls = urgency.cls;
@@ -556,7 +616,7 @@ function updateHeaderDates(rt){
     ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
-      (CONFIG.COUNT_BUSINESS_DAYS && hasDays ? " Weekends and City holidays are not counted." : "") +
+      (trackUsesBusinessDays(trk) && hasDays ? " Weekends and City holidays are not counted." : "") +
       " " + thresholdText(th);
     ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
     ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
@@ -647,8 +707,11 @@ var AGE_STATES = {
   ok:     { cls: "age-ok",     icon: "",        word: "" },
   nodate: { cls: "age-nodate", icon: "?",       word: "No start date" }
 };
-function ageUnit(days){
-  if (CONFIG.COUNT_BUSINESS_DAYS) return days === 1 ? " business day" : " business days";
+function trackUsesBusinessDays(track){
+  return CONFIG.COUNT_BUSINESS_DAYS && !(REVIEW_TRACKS[track] || {}).calendarAge;
+}
+function ageUnit(days, track){
+  if (trackUsesBusinessDays(track)) return days === 1 ? " business day" : " business days";
   return days === 1 ? " day" : " days";
 }
 // days: a number, or null when there is no date to count from.
@@ -661,7 +724,7 @@ function ageUrgency(days, th){
   else if (th && th.warn !== null && th.warn !== undefined && days >= th.warn) state = "warn";
   else state = "ok";
   var s = AGE_STATES[state];
-  var count = state === "nodate" ? "" : days + ageUnit(days);
+  var count = state === "nodate" ? "" : days + ageUnit(days, th && th.track);
   var text = state === "nodate" ? s.word : (s.word ? s.word + " \u00b7 " + count : count);
   return { state: state, cls: s.cls, icon: s.icon, text: text };
 }
@@ -669,7 +732,7 @@ function ageUrgency(days, th){
 function thresholdText(th){
   if (th && th.unlimited) return "No time limit is set for " + ((REVIEW_TRACKS[th.track] || {}).name || "these") + " tasks yet, so this age is never flagged.";
   if (!th || th.none) return "This stage never becomes overdue (the review is done; the permit waits on another review or on payment).";
-  var unit = CONFIG.COUNT_BUSINESS_DAYS ? " business days" : " days";
+  var unit = trackUsesBusinessDays(th.track) ? " business days" : " days";
   return "Limit for " + th.label + ": due soon at " + th.warn + ", overdue at " + th.alert + unit + ".";
 }
 

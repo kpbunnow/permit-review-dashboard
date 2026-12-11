@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.47
+
+- **Build only visible row details.** Issued views retain every record's filter, search and sort evidence, while building task/contact/detail controls for the drawn batch. Show more, search, queue changes and printing build the needed rows. Print includes every matching permit and restores the screen limit and memory afterwards.
+- **Saved reviewer filters survive a switch between Issued and review views.** Reviewer availability now comes from the whole loaded model, rather than the currently constructed row family.
+- **Nearby source answers paint together in issued views.** A 40 ms batch combines near-simultaneous completions without waiting for a slow companion; superseded loads cannot repaint over a newer refresh.
+- **Less work per filter.** Queue regrouping skips records outside that queue, unchanged visibility is retained, queue totals reuse the selector snapshot, and header counts are cached for that snapshot/day. A failed inspection summary invalidates its queue-count state.
+- **Sorting refreshes the drawn batch.** Reversing age order now draws the new first batch. Search highlights also apply to rows built after a view change.
+- **Issued age tooltips use calendar days.** Their wording agrees with the calendar-day count, and the issued track honors its existing no-deadline policy instead of inheriting review warnings. Review policies are retained.
+- **Metrics jumps reach later batches.** A requested capped row is drawn before scrolling and focusing it. Source SQL, readiness rules and timeouts are unchanged.
+
 ## 6.46
 
 Issued permits shows its six queues as its cards, the dashboard is faster with the issued list loaded, and lost connections are retried and logged (staff requests).
