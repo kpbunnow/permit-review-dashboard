@@ -15,7 +15,7 @@
 // selector that will find the same control in the rebuilt row.
 function captureRecordUi(){
   var saved = { rows: new Map(), focus: null, y: window.scrollY };
-  document.querySelectorAll("#list .rec").forEach(function(row){
+  listRows().forEach(function(row){
     var panel = row.querySelector(".cpanel"),
       hydrated = panel && panel.getAttribute("data-hydrated") === "1";
     // Comments are keyed by track and task label, not position: the new

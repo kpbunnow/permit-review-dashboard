@@ -29,7 +29,8 @@ function hydrateContactPanel(panel){
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
     '<button class="emailsel" type="button">Generate Template</button>';
   panel.setAttribute("data-hydrated", "1");
-  syncTemplateChoices(reviewType(), true);
+  noteTemplateRoot(panel);
+  syncTemplateChoices(reviewType(), true, panel);
 }
 
 // nameSuffix keeps the drawer's template radios (75-drawer.js) a separate

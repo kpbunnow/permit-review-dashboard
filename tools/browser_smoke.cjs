@@ -169,7 +169,8 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
       assert.match(await p.locator('.src-badge[data-report=issuance]').innerText(),/Updated/);
       const text=async id=>p.locator('.rec[data-record-id="'+id+'"]').innerText();
-      assert.match(await text('ISS-2026-0001'),/Confirm in Accela before issuing/);
+      // 6.46 (staff request): a ready permit's row carries no readiness sentence.
+      assert.doesNotMatch(await text('ISS-2026-0001'),/every fee invoiced|Confirm in Accela before issuing/);
       assert.match(await text('ISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
       assert.match(await text('ISS-2026-0003'),/Balance due \$40\.00/);
       // 6.21: held only by a balance, the status says so (not Accela's "Ready").
@@ -199,7 +200,7 @@ async function scenario(name, run) {
       await openNoReview(p);await count(p,2);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['NRI-2026-0001','NRI-2026-0002']);
-      assert.match(await p.locator('.rec[data-record-id="NRI-2026-0001"]').innerText(),/Confirm in Accela before issuing/);
+      assert.doesNotMatch(await p.locator('.rec[data-record-id="NRI-2026-0001"]').innerText(),/every fee invoiced/);
       assert.match(await p.locator('.rec[data-record-id="NRI-2026-0002"]').innerText(),/Balance due \$15\.00/);
       await (await openDetails(p.locator('.rec[data-record-id="NRI-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/No plan review needed/);
@@ -272,7 +273,11 @@ async function scenario(name, run) {
       assert.equal(hits,1);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),1);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['ISD-2026-0001','ISD-2026-0002','ISD-2026-0003']);
-      assert.match(await p.locator('#cardsArea').innerText(),/Issued in the last 30 days/);
+      // 6.46: the six queues are the view's cards; the age cards are gone.
+      assert.equal(await p.locator('#queueChips .queue-card').count(),6);
+      assert.match(await p.locator('#queueChips').innerText(),/About To Expire/);
+      assert.equal(await p.locator('#cardsArea').isVisible(),false);
+      assert.doesNotMatch(await p.locator('body').innerText(),/Issued in the last 30 days/);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0002"]').innerText(),/Balance due \$40\.00/);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0001"]').innerText(),/Not Yet Assigned/);
       // Issued permits are not review work: they are absent from the review views.
@@ -282,11 +287,13 @@ async function scenario(name, run) {
       await (await openDetails(p.locator('.rec[data-record-id="ISD-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/Building \/ Residential/);
       await p.locator('#drawerClose').click();
-      await p.locator('.f-cat[value="Needs Review"]').locator('..').click();await count(p,1);
+      // A card the view hides never filters, even when a saved choice ticks it.
+      await p.locator('.f-cat[value="Needs Review"]').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}));});
+      await count(p,3);
       await p.locator('#saveFiltersBtn').click();
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('input[name=rt][value=issued]').isChecked(),true);
-      await count(p,1);
+      await count(p,3);
     });
 
     await scenario("Issued permits (6.33): contacts load with the view; Full details lists completed inspections, with Try again", async p=>{
@@ -447,6 +454,42 @@ async function scenario(name, run) {
       assert.doesNotMatch(await p.locator('#drawer .dr-record').innerText(),/Ready to issue/);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
+    });
+
+    await scenario("6.46: issued rows only in the Issued views; Refresh and My work leave the issued queries alone; Show more", async p=>{
+      const day=new Date().toISOString().slice(0,10);
+      const rows=[];for(let i=0;i<1005;i++)rows.push('<Details RecordID="ISD-2026-'+String(5000+i)+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>');
+      const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+rows.join('')+'</Details_Collection></Issued></Report>';
+      const hits={issued:0,contacts:0,insp:0};
+      await p.route('**/db/issued.xml',r=>{hits.issued++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body});});
+      await p.route('**/db/issued_contacts.xml',r=>{hits.contacts++;return r.fulfill({status:404,body:'no'});});
+      await p.route('**/db/issued_inspections.xml',r=>{hits.insp++;return r.fulfill({status:404,body:'no'});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      // My work follows review tasks: opening it does not fetch the issued list.
+      await p.locator('#workCenterBtn').click();await p.waitForSelector('#workCenter:not(.hidden)');
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits.issued,0);
+      await p.locator('#workCenterBtn').click();
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
+      assert.equal(hits.issued,1);
+      // At most 1,000 rows are drawn; the rest wait behind Show more.
+      assert.match(await p.locator('#listMore').innerText(),/first 1,000 of 1,005/);
+      await p.locator('#listMoreBtn').click();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1005);
+      assert.equal(await p.locator('#listMore').isVisible(),false);
+      // Back in Building Code the issued rows are not on the page at all, and
+      // a Refresh leaves the issued queries alone...
+      await p.locator('input[name=rt][value=plan]').locator('..').click();
+      await p.waitForFunction(()=>!document.querySelector('.rec[data-record-id^="ISD-2026-5"]'));
+      await p.locator('#refreshBtn').click();await p.waitForTimeout(300);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits.issued,1);
+      // ...until Issued permits is opened again, which reloads it.
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits.issued,2);
     });
 
     await scenario("6.45: reviewer names and status cards follow the view; Ready To Issue leaves out Building Code permits", async p=>{
@@ -2055,25 +2098,32 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 7);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0301"]').innerText(), /No completed inspections/);
       // 6.44: the queue chips; an inspection queue waits for its summary.
-      const chipText = () => p.locator('#queueChips .queue-chip').allInnerTexts().then(a => a.map(t => t.replace(/\s+/g, ' ').trim()));
+      // 6.46: on the main view the queues are its cards (.queue-card).
+      const chipText = () => p.locator('#queueChips button').evaluateAll(els => els.map(e =>
+        e.firstChild.textContent + ' ' + e.lastChild.textContent));
       assert.deepEqual(await chipText(), ['\u2026 Needs Inspection', '\u2026 Needs Next Inspection', '\u2026 Failed Inspection Needs Follow-up',
         '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
       releaseSummary();
       await p.waitForFunction(() => /No completed inspections/.test((document.querySelector('.rec[data-record-id="ISD-2026-0301"]') || {}).innerText || ''));
-      await p.waitForFunction(() => /^2/.test((document.querySelector('#queueChips .queue-chip') || {}).innerText || ''));
+      await p.waitForFunction(() => /^2/.test((document.querySelector('#queueChips button') || {}).innerText || ''));
       assert.deepEqual(await chipText(), ['2 Needs Inspection', '1 Needs Next Inspection', '1 Failed Inspection Needs Follow-up',
         '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
-      // A chip opens its queue; the open one is marked and takes you back.
+      assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
+      assert.equal(await p.locator('#queueChips .queue-chips-l').count(), 0);
+      // A card opens its queue; there the queues are chips, the open one
+      // marked, and clicking it takes you back.
       await p.locator('#queueChips [data-queue-view=expired]').click();
       await p.waitForFunction(() => document.querySelector('input[name=rt][value="expired"]').checked); await count(p, 1);
+      assert.equal(await p.locator('#queueChips .queue-chip').count(), 6);
+      assert.equal(await p.locator('#cardsArea').isVisible(), true);
       assert.equal(await p.locator('#queueChips [data-queue-view=expired]').getAttribute('aria-pressed'), 'true');
       await p.locator('#queueChips [data-queue-view=expired]').click();
       await p.waitForFunction(() => document.querySelector('input[name=rt][value="issued"]').checked); await count(p, 7);
       // No warning sign on the view buttons (6.44); the class stays for the tooltip.
       assert.equal(await p.locator('input[name=rt][value=issued]').locator('..').locator('span').evaluate(el => getComputedStyle(el, '::after').content), 'none');
-      // Two years: the cards split by calendar days since issued.
-      const cards = await p.locator('#cardsArea').innerText();
-      assert.match(cards, /Issued over a year ago/); assert.match(cards, /Issued 91 days to a year ago/);
+      // 6.46: no age cards on the main view.
+      assert.equal(await p.locator('#cardsArea').isVisible(), false);
+      assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
       // The queues are choices in this tab's Queue list, not tabs of their own.
       const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
       for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])

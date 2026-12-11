@@ -227,7 +227,8 @@ function fillDrawer(){
   body.innerHTML = p ? drawerHtml(p, reviewType())
     : '<p class="dr-muted">This permit is no longer in the report.</p>';
   hydrateScopedSections(body);
-  syncTemplateChoices(reviewType(), true);
+  noteTemplateRoot(body);
+  syncTemplateChoices(reviewType(), true, body);
   if (hadFocus) document.getElementById("drawerTitle").focus();
 }
 

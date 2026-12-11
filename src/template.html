@@ -219,6 +219,12 @@
   <div class="list-wrap">
     <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span>Date</span><span class="lh-r">Days</span></div>
     <div id="list" aria-label="Permit list"></div>
+    <!-- 6.46: shown when more rows match than are drawn (capRows). -->
+    <div id="listMore" class="list-more hidden" role="status">
+      <span id="listMoreText"></span>
+      <button id="listMoreBtn" class="list-more-btn" type="button">Show more</button>
+      <button id="listAllBtn" class="fb-link" type="button">Show all</button>
+    </div>
   </div>
   <details id="supportDetails">
     <summary>Support details</summary>

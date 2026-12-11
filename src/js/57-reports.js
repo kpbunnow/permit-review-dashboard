@@ -237,7 +237,27 @@ function readReportBody(response, limit){
 // serve_dashboard.REPORT_PROVENANCE; roadmap A4). An older server sends
 // neither: fetchedAt is then null (the receive time is used) and the
 // freshness unknown.
+// 6.46: a connection the server closed with no answer (the browser's bare
+// "Failed to fetch") is tried once more after a short pause; a second one
+// says what to do rather than repeating the browser's words.
+var REPORT_RETRY_MS = 3000;
 function fetchReportText(provider){
+  return fetchReportTextOnce(provider).catch(function(err){
+    if (!err.network) throw err;
+    return new Promise(function(resolve){ setTimeout(resolve, REPORT_RETRY_MS); })
+      .then(function(){ return fetchReportTextOnce(provider); })
+      .catch(function(again){
+        if (!again.network) throw again;
+        var e = new Error("the dashboard server closed the connection without an answer, twice. " +
+          "Retry; if it happens again, close every dashboard window, open the dashboard again, " +
+          "and send support the newest file in its logs folder");
+        e.stage = "fetch"; e.network = true;
+        throw e;
+      });
+  });
+}
+
+function fetchReportTextOnce(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
   return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal})
@@ -263,6 +283,9 @@ function fetchReportText(provider){
               sourceAsOf: asOf && !isNaN(asOf.getTime()) ? asOf : null};
     }); }).catch(function(err){
       if (err.name === "AbortError") err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report.");
+      // fetch() and a body read reject with a TypeError when the connection
+      // fails; everything else here is an Error with an HTTP status.
+      else if (err.name === "TypeError" && !err.stage) err.network = true;
       if (!err.stage) err.stage = "fetch";
       throw err;
     }).then(function(got){ clearTimeout(timer); return got; }, function(err){ clearTimeout(timer); throw err; });
@@ -382,16 +405,36 @@ function paintAvailableReports(source, filename){
 function sourcesNeeded(){
   var ids = Object.keys(REPORT_SOURCES);
   if (typeof WORK !== "undefined" && WORK && WORK.open) {
-    var all = sourceLoadPlan(ids); return all.ids.concat(Object.keys(all.errors));
+    // My work follows review tasks. A report only views marked loadOnOpen
+    // read (6.46: the Issued permits list, its contacts and inspection
+    // summary, about 37,000 permits) holds none, so opening My work does not
+    // fetch it; once a view has asked for it, it stays current as before.
+    var openNow = reportsInSection(sectionOf(reviewType()), reviewType());
+    var forWork = ids.filter(function(id){ return !onlyLoadedOnOpen(id) || openNow.indexOf(id) >= 0; });
+    var all = sourceLoadPlan(forWork); return all.ids.concat(Object.keys(all.errors));
   }
   // Before the first render the page still shows its default view; the
   // view it will open on is the saved one.
   var saved = _lastGoodData ? null : readSavedFilters();
   var view = saved ? saved.rt : reviewType(), section = sectionOf(view);
   var wanted = reportsInSection(section, view);
-  var roots = ids.filter(function(id){ return wanted.indexOf(id) >= 0 || REPORT_SOURCES[id].requested; });
+  // A report asked for before stays current on refresh, except one only
+  // loadOnOpen views read (6.46: the Issued permits list and its companions,
+  // three long queries): it is refreshed when its view is open, and marked
+  // to reload when that view is next opened (loadReports, ensureSources).
+  var roots = ids.filter(function(id){
+    return wanted.indexOf(id) >= 0 || (REPORT_SOURCES[id].requested && !onlyLoadedOnOpen(id));
+  });
   var plan = sourceLoadPlan(roots);
   return plan.ids.concat(Object.keys(plan.errors));
+}
+
+// True when every view that reads this report (or the report it is a
+// companion of) loads it only while open (loadOnOpen).
+function onlyLoadedOnOpen(id){
+  var root = REPORT_SOURCES[id].companionOf || id;
+  var users = REVIEW_TYPES.filter(function(t){ return (t.report || "main") === root; });
+  return users.length > 0 && users.every(function(t){ return t.loadOnOpen; });
 }
 
 // Fetch the needed reports that were never asked for (a section switch,
@@ -399,7 +442,8 @@ function sourcesNeeded(){
 function ensureSources(){
   if (!_loadSeq) return;               // the first load has not started yet
   var ids = sourcesNeeded().filter(function(id){
-    return !REPORT_SOURCES[id].requested && !REPORT_SOURCES[id].loading;
+    var p = REPORT_SOURCES[id];
+    return (!p.requested || p.reloadOnOpen) && !p.loading;
   });
   if (!ids.length) return;
   loadReports(_loadSeq, ids).catch(function(err){
@@ -410,6 +454,13 @@ function ensureSources(){
 
 function loadReports(seq, only){
   var roots = only || sourcesNeeded(), plan = sourceLoadPlan(roots);
+  // A full refresh that leaves out a report already loaded (onlyLoadedOnOpen)
+  // has it reload when its view is next opened.
+  if (!only) Object.keys(REPORT_SOURCES).forEach(function(id){
+    var p = REPORT_SOURCES[id];
+    if (p.requested && plan.ids.indexOf(id) < 0) p.reloadOnOpen = true;
+  });
+  plan.ids.forEach(function(id){ REPORT_SOURCES[id].reloadOnOpen = false; });
   Object.keys(plan.errors).forEach(function(id){
     var p = REPORT_SOURCES[id];
     if (!p) return;

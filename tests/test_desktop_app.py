@@ -502,6 +502,62 @@ class ServerAdditionTests(unittest.TestCase):
         sd.reset_ping_clock()
         self.assertEqual(sd.ping_count(), before + 1)           # reset is not a ping
 
+    def test_a_request_being_answered_counts_as_the_page_being_open(self):
+        # 6.46: pings can queue behind long report reads in the browser; the
+        # launcher must not stop the server under a window that is waiting.
+        sd.reset_ping_clock()
+        with mock.patch.object(sd.time, "monotonic", return_value=time.monotonic() + 10000):
+            self.assertGreater(sd.seconds_since_ping(), 9000)
+            sd._request_began()
+            try:
+                self.assertEqual(sd.requests_in_flight(), 1)
+                self.assertEqual(sd.seconds_since_ping(), 0.0)
+            finally:
+                sd._request_ended()
+            self.assertGreater(sd.seconds_since_ping(), 9000)
+        self.assertEqual(sd.requests_in_flight(), 0)
+
+    def test_heartbeat_watch_waits_while_a_request_is_in_flight(self):
+        calls = {"n": 0}
+
+        def in_flight():
+            calls["n"] += 1
+            return 1 if calls["n"] < 3 else 0
+        with mock.patch.object(sd, "ping_count", return_value=0), \
+                mock.patch.object(sd, "requests_in_flight", side_effect=in_flight), \
+                mock.patch.object(sd, "seconds_since_ping", return_value=0.0):
+            # No ping ever arrives; while requests are open it keeps waiting,
+            # then gives up as before.
+            self.assertFalse(la.watch_heartbeat(600, 0, poll=0.001))
+        self.assertGreaterEqual(calls["n"], 3)
+
+    def test_an_unexpected_request_failure_is_logged_not_lost(self):
+        # Under pythonw there is no console: socketserver's own report of a
+        # failed request vanished and the page saw only "Failed to fetch".
+        port = free_port()
+        with mock.patch.object(sd, "PORT", port):
+            server = sd.create_server()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            import http.client
+            with mock.patch.object(sd.DashboardHandler, "_serve_dashboard", side_effect=RuntimeError("boom")), \
+                    mock.patch.object(sd.log, "error") as error:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("GET", "/")
+                with self.assertRaises((http.client.HTTPException, OSError)):
+                    conn.getresponse().read()
+                conn.close()
+                deadline = time.monotonic() + 5
+                while not error.called and time.monotonic() < deadline:
+                    time.sleep(0.02)
+            self.assertTrue(error.called)
+            text = error.call_args[0][0] % error.call_args[0][1:]
+            self.assertIn("RuntimeError", text)
+            self.assertNotIn("boom", text)
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_a_second_server_cannot_share_a_port_that_is_in_use(self):
         # On Windows SO_REUSEADDR would let this succeed, putting two servers
         # on one port; the launcher's "already running" detection (and the

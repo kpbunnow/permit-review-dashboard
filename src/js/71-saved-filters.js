@@ -80,16 +80,16 @@ function writeSavedFilters(obj){
 // Snapshot of the filter controls, in a form that survives a data refresh.
 function currentFilterSnapshot(){
   var snap = { rt: reviewType(), cats: [], needSubs: [], revs: [], groups: [], taskType: document.getElementById("landTaskType").value, preset: document.getElementById("queuePreset").value };
-  document.querySelectorAll(".f-cat").forEach(function(e){
+  barAll(".f-cat").forEach(function(e){
     if (e.checked) snap.cats.push(e.value);
   });
-  document.querySelectorAll(".f-needsub").forEach(function(e){
+  barAll(".f-needsub").forEach(function(e){
     if (e.checked) snap.needSubs.push(e.value);
   });
-  document.querySelectorAll(".f-rev").forEach(function(e){
+  barAll(".f-rev").forEach(function(e){
     if (e.checked) snap.revs.push(e.value);
   });
-  document.querySelectorAll(".f-hgrp").forEach(function(e){
+  barAll(".f-hgrp").forEach(function(e){
     if (e.checked) snap.groups.push(e.value);
   });
   return snap;
@@ -106,19 +106,19 @@ function sameFilters(a, b){
 function applySavedFilters(snap){
   snap = normalizeSavedFilters(snap);
   if (!snap) return false;
-  var radio = document.querySelector('input[name=rt][value="' + snap.rt + '"]');
+  var radio = barOne('input[name=rt][value="' + snap.rt + '"]');
   if (radio) radio.checked = true;
   document.getElementById("queuePreset").value = snap.preset;
   buildLandTaskOptions(snap.rt);       // that view's task types, then its choice
   restoreLandTaskType(snap.taskType);
   if (snap.cats) {
-    document.querySelectorAll(".f-cat").forEach(function(e){
+    barAll(".f-cat").forEach(function(e){
       e.checked = snap.cats.indexOf(e.value) >= 0;
     });
     // No guard needed for an empty set: with no chip selected the category
     // filter is simply off and every record shows.
   }
-  document.querySelectorAll(".f-needsub").forEach(function(e){
+  barAll(".f-needsub").forEach(function(e){
     e.checked = (snap.needSubs || []).indexOf(e.value) >= 0;
   });
   // Independently loaded reports may not have supplied this person's name
@@ -129,7 +129,7 @@ function applySavedFilters(snap){
   // Loading, or not asked for yet (another section's report, 5.71).
   if (meta && (meta.loading || meta.requested === false)) {
     (snap.revs || []).forEach(function(name){
-      if (Array.prototype.some.call(document.querySelectorAll(".f-rev"), function(cb){ return cb.value === name; })) return;
+      if (Array.prototype.some.call(barAll(".f-rev"), function(cb){ return cb.value === name; })) return;
       var label = document.createElement("label"); label.className = "revpill";
       label.setAttribute("data-sections", sectionOf(snap.rt));
       var input = document.createElement("input"); input.type = "checkbox"; input.className = "f-rev"; input.value = name;
@@ -140,10 +140,10 @@ function applySavedFilters(snap){
   // A name saved under another spelling of the person ("Terry", "Katherine
   // Mooney") selects the one name shown now (staffName, 6.34).
   var savedRevs = (snap.revs || []).map(function(n){ return staffName(n); });
-  document.querySelectorAll(".f-rev").forEach(function(cb){
+  barAll(".f-rev").forEach(function(cb){
     cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });
-  document.querySelectorAll(".f-hgrp").forEach(function(cb){
+  barAll(".f-hgrp").forEach(function(cb){
     cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
   });
   return true;

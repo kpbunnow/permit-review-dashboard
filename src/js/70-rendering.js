@@ -12,7 +12,7 @@
 // unchecked, and nothing put them back. One representation, used by both
 // paths, is what stops that class of gap reappearing.
 function captureFilterState(){
-  if (!document.querySelector(".f-cat")) return null;
+  if (!barOne(".f-cat")) return null;
   return currentFilterSnapshot();
 }
 
@@ -130,10 +130,10 @@ function updateCategoryLabels(rt){
     : "Counts show " + noun +
     " with matching tasks; a " + singular + " can appear in multiple statuses.";
   var blurbs = view.categoryBlurbs || CATEGORY_BLURB;
-  document.querySelectorAll("[data-cat-label]").forEach(function(el){
+  barAll("[data-cat-label]").forEach(function(el){
     el.textContent = categoryLabel(el.getAttribute("data-cat-label"), rt);
   });
-  document.querySelectorAll(".card[data-cat]").forEach(function(el){
+  barAll(".card[data-cat]").forEach(function(el){
     var cat = el.getAttribute("data-cat");
     el.title = blurbs[cat] || CATEGORY_BLURB[cat] || "";
     // A card that can never apply to this view (Land Use has no "Permit
@@ -223,7 +223,7 @@ function buildReviewerOptions(){
 // data-views; syncSectionPills shows the selected view's.
 function tagReviewerViews(){
   var views = {};
-  document.querySelectorAll("#list .rec").forEach(function(r){
+  listRows().forEach(function(r){
     var p = STATE.byId.get(r.getAttribute("data-record-id"));
     if (!p) return;
     var tracks = (STATE.tasks.get(p.record_id) || {});
@@ -341,17 +341,50 @@ function buildReviewerRoster(plist){
 // in: the page kept the previous screen and said "Could not display the
 // report". RECORD_CHUNK rows per string stays far below that limit.
 var RECORD_CHUNK = 2000;
-function renderRecordList(){
+// 6.46 (speed): the rows of the open view's family only. A review view
+// ("review") cannot list a permit that only the Issued permits views
+// ("record") select, and the reverse, so those rows are not built: with the
+// three-year issued list loaded, its 37,000 hidden rows made every review
+// view slow. Moving between the families rebuilds the list (syncRowFamily).
+var _rowFamily = null;
+function viewFamily(rt){ return (REVIEW_TRACKS[reviewTypeDef(rt).track] || {}).kind === "record" ? "record" : "review"; }
+function permitsForFamily(family){
+  var sel = STATE.viewSelections;
+  if (!sel) return STATE.permits;
+  var sets = [];
+  REVIEW_TYPES.forEach(function(v){
+    if (viewFamily(v.id) !== family) return;
+    var set = sel.get(v.selector || "review");
+    if (set && sets.indexOf(set) < 0) sets.push(set);
+  });
+  return STATE.permits.filter(function(p){ return sets.some(function(set){ return set.has(p); }); });
+}
+// Rebuild the rows when the open view is of the other family. Returns true
+// when it did (the caller's filter pass then sees the new rows).
+function syncRowFamily(rt){
+  if (!STATE.permits || _rowFamily === null || viewFamily(rt) === _rowFamily) return false;
+  var recordUi = captureRecordUi();
+  renderRecordList(rt);
+  tagReviewerViews();
+  restoreRecordUi(recordUi, false);
+  return true;
+}
+
+function renderRecordList(rt){
   var list = document.getElementById("list");
-  list.classList.toggle("large-report",STATE.permits.length>=CONFIG.WORK.LARGE_REPORT);
+  _rowFamily = viewFamily(rt || reviewType());
+  var permits = permitsForFamily(_rowFamily);
+  list.classList.toggle("large-report",permits.length>=CONFIG.WORK.LARGE_REPORT);
   list.innerHTML = "";
-  for (var start = 0; start < STATE.permits.length; start += RECORD_CHUNK) {
+  forgetListRows();
+  for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
-    for (var i = start; i < Math.min(start + RECORD_CHUNK, STATE.permits.length); i++) {
-      rows.push(renderOneRecord(STATE.permits[i]));
+    for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
+      rows.push(renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }
+  forgetListRows();
   _tmplRt = null;               // new radios: the template choices must be synced again
   // Note: click handlers are delegated and wired ONCE in init() via
   // wireRecordHandlers(); they survive innerHTML replacement because they

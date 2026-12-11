@@ -70,7 +70,7 @@ import report_scripts
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.45"
+VERSION = "6.46"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -1007,7 +1007,33 @@ def ping_count():
 
 
 def seconds_since_ping():
+    """Seconds since the page was last heard from. A request still being
+    answered counts as hearing from it (6.46): while the window waits on
+    slow reports, the browser can hold every connection it allows to this
+    server, so its pings queue behind them and arrive late."""
+    if requests_in_flight():
+        return 0.0
     return time.monotonic() - _last_ping
+
+
+_in_flight = [0]
+_in_flight_lock = threading.Lock()
+
+
+def requests_in_flight():
+    """How many requests the server is answering right now."""
+    with _in_flight_lock:
+        return _in_flight[0]
+
+
+def _request_began():
+    with _in_flight_lock:
+        _in_flight[0] += 1
+
+
+def _request_ended():
+    with _in_flight_lock:
+        _in_flight[0] = max(0, _in_flight[0] - 1)
 
 
 # ----------------------------------------------------------------------------
@@ -2256,6 +2282,13 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
     # thread indefinitely.
     timeout = 60
 
+    def handle(self):
+        _request_began()
+        try:
+            http.server.BaseHTTPRequestHandler.handle(self)
+        finally:
+            _request_ended()
+
     def _host_allowed(self):
         """Refuse requests not addressed to this computer (see LOCAL_HOSTNAMES)."""
         host = self.headers.get("Host")
@@ -2408,6 +2441,11 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             # Browser closed the connection mid-response. Harmless.
             pass
+        except TimeoutError:
+            # The browser stopped reading for `timeout` seconds part-way
+            # through a large answer (6.46: logged; it used to vanish).
+            log.warning("The browser stopped reading a %d-byte answer; the "
+                        "connection was closed", len(body))
 
     def _send_text(self, code, message):
         self._send_bytes(code, "text/plain; charset=utf-8", message.encode("utf-8"))
@@ -2526,6 +2564,21 @@ class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
             # The worker thread never started, so nothing else will release.
             self._slots.release()
             raise
+
+    def handle_error(self, request, client_address):
+        """An unexpected failure while answering a request. socketserver's own
+        handler prints it to the console, which the desktop app does not have
+        (pythonw: sys.stderr is None), so it vanished and the page saw only a
+        closed connection ("Failed to fetch"). 6.46: it goes to the log, by
+        type and place only (no request content)."""
+        exc = sys.exc_info()[1]
+        tb = sys.exc_info()[2]
+        where = ""
+        while tb is not None:
+            where = "%s:%d" % (os.path.basename(tb.tb_frame.f_code.co_filename), tb.tb_lineno)
+            tb = tb.tb_next
+        log.error("A request failed before it was answered (%s at %s); the "
+                  "connection was closed", type(exc).__name__ if exc else "unknown", where or "?")
 
     def process_request_thread(self, request, client_address):
         try:
