@@ -557,3 +557,15 @@ test("6.21: a source chip is quiet only when current (or refreshing) and read li
   assert.equal(D.sourceIsQuiet(f("current"), { freshness: "" }), false);
   ["old", "file", "stale", "unavailable", "loading"].forEach(s => assert.equal(D.sourceIsQuiet(f(s), { freshness: "live" }), false, s));
 });
+
+test("6.52: the search matches every word typed, in any order", () => {
+  const blob = "bldele-2023-19688 5321 fairway dr upgrade 100 amp overhead service to 200 amp";
+  assert.equal(D.textHasTerm(blob, "service"), true);
+  assert.equal(D.textHasTerm(blob, "service ele"), true);       // not next to each other
+  assert.equal(D.textHasTerm(blob, "ele   service"), true);     // any order, any spacing
+  assert.equal(D.textHasTerm(blob, "service roof"), false);     // every word must appear
+  assert.equal(D.textHasTerm(blob, ""), true);
+  assert.deepEqual([...D.searchWords(" a  b ")], ["a", "b"]);
+  assert.equal(D.textHasAnyWord("final inspection", "roof final"), true);
+  assert.equal(D.textHasAnyWord("final inspection", "roof"), false);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.52
+
+- **Search matches every word, in any order.** The search box looked for exactly what was typed, letters together, so "service ele" found nothing even though many BLDELE permits say "service". Each word typed (separated by spaces) is now looked for on its own, anywhere in the record (permit number, address, description, people, statuses, contacts), and a record is listed when it has all of them. Each word is highlighted where it appears.
+
 ## 6.51
 
 - **Ready To Issue is now Online Permits.** The tab the clerical staff work, from Intake to issuance, has three main choices as chips above the list, each with its count: **Intake** (record status Online Submittal at an open Intake task), **Needs Information** (waiting on the applicant: Intake status Add'l Info Req'd or Application Incomplete, or record status Additional Info Required) and **Ready To Issue** (the permits at Permit Issuance, as before). Under **More**: No review needed (trial) and **Left at Intake**, the records whose status has moved on (In Process, Issued, Withdrawn, ...) with the Intake task still open, to close in Accela. Saved filters keep working: the tab's id is unchanged, and a saved Online intake view opens Intake.

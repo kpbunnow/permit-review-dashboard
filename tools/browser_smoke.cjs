@@ -746,6 +746,11 @@ async function scenario(name, run) {
       assert.match(text,/1 ISSUED WAY/);assert.match(text,/Ivy Inspector/);
       // Search and status cards are the shared ones.
       await p.locator('#q').fill('ivy');await count(p,1);
+      // 6.52: every word, in any order, need not be next to each other.
+      await p.locator('#q').fill('inspector issued ivy');
+      await p.waitForFunction(()=>{const r=document.querySelector('.rec:not(.hidden)');return r&&/issued/i.test(Array.from(r.querySelectorAll('mark'),m=>m.textContent).join(' '))&&/ivy/i.test(Array.from(r.querySelectorAll('mark'),m=>m.textContent).join(' '));});
+      await count(p,1);
+      await p.locator('#q').fill('ivy nobody');await count(p,0);
       await p.locator('#q').fill('nobody here');await count(p,0);
       assert.equal(await p.locator('#emptyState').isVisible(),true);
       await p.locator('#q').fill('');await count(p,1);

@@ -366,7 +366,10 @@ function highlightIn(el, regex){
 function applyHighlight(term, incremental){
   var recs = listRows();
   var key = reviewType() + "|" + term;
-  var regex = term ? new RegExp(escapeRe(term), "gi") : null;
+  // 6.52: each word is marked wherever it appears (longest first, so
+  // "service" is not cut short by a shorter word inside it).
+  var words = searchWords(term).sort(function(a, b){ return b.length - a.length; });
+  var regex = words.length ? new RegExp(words.map(escapeRe).join("|"), "gi") : null;
   for (var j = 0; j < recs.length; j++) {
     var rec = recs[j];
     if (rec.classList.contains("hidden") || rec.classList.contains("rec-capped")) continue;

@@ -377,3 +377,24 @@ function centralTimestamp(value){
 function landUseWindowNote(){
   return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Site Plan: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
 }
+
+// The search box (6.52, staff request): every word typed must appear, in
+// any order and anywhere in the record. "service ele" found nothing before,
+// because it looked for those nine characters together; now it lists every
+// record with both "service" and "ele" (BLDELE permits whose description
+// says service). `term` is already lowercased.
+function searchWords(term){
+  return String(term || "").split(/\s+/).filter(function(w){ return !!w; });
+}
+function textHasTerm(text, term){
+  var words = searchWords(term);
+  if (!words.length) return true;
+  text = String(text || "");
+  for (var i = 0; i < words.length; i++) if (text.indexOf(words[i]) < 0) return false;
+  return true;
+}
+// Any one word appears: which tasks or comments a search touched.
+function textHasAnyWord(text, term){
+  text = String(text || "");
+  return searchWords(term).some(function(w){ return text.indexOf(w) >= 0; });
+}
