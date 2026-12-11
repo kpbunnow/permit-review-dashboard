@@ -35,7 +35,7 @@ test('ready only with $0, every fee invoiced, no holds, nothing else open and cu
   const t = task(domain(), READY);
   assert.equal(t.cat, 'Permit Ready To Issue');
   assert.equal(t.sub, 'Ready to issue');
-  assert.match(t.comments, /Confirm in Accela/);
+  assert.equal(t.comments, "");  // 6.46: no readiness sentence on a ready row
   assert.equal(t.rev, 'Counter Staff');
 });
 

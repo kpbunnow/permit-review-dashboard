@@ -169,7 +169,8 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
       assert.match(await p.locator('.src-badge[data-report=issuance]').innerText(),/Updated/);
       const text=async id=>p.locator('.rec[data-record-id="'+id+'"]').innerText();
-      assert.match(await text('ISS-2026-0001'),/Confirm in Accela before issuing/);
+      // 6.46 (staff request): a ready permit's row carries no readiness sentence.
+      assert.doesNotMatch(await text('ISS-2026-0001'),/every fee invoiced|Confirm in Accela before issuing/);
       assert.match(await text('ISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
       assert.match(await text('ISS-2026-0003'),/Balance due \$40\.00/);
       // 6.21: held only by a balance, the status says so (not Accela's "Ready").
@@ -199,7 +200,7 @@ async function scenario(name, run) {
       await openNoReview(p);await count(p,2);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['NRI-2026-0001','NRI-2026-0002']);
-      assert.match(await p.locator('.rec[data-record-id="NRI-2026-0001"]').innerText(),/Confirm in Accela before issuing/);
+      assert.doesNotMatch(await p.locator('.rec[data-record-id="NRI-2026-0001"]').innerText(),/every fee invoiced/);
       assert.match(await p.locator('.rec[data-record-id="NRI-2026-0002"]').innerText(),/Balance due \$15\.00/);
       await (await openDetails(p.locator('.rec[data-record-id="NRI-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/No plan review needed/);

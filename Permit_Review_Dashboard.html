@@ -6745,7 +6745,7 @@ function issuanceVerdict(p, ctx){
   if (!t) return {sub: SUB_ISS_UNVERIFIED, text: "At Permit Issuance; readiness not verified (no current issuance evidence)."};
   var copy = Object.assign({}, t);
   var c = issuanceCategory(copy, ctx, p);
-  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue: " + copy.comments};
+  if (c[1] === SUB_ISS_READY) return {sub: SUB_ISS_READY, text: "Ready to issue" + (copy.comments ? ": " + copy.comments : ".")};
   return {sub: c[1], text: "At Permit Issuance; " + c[1].toLowerCase() + ": " + copy.comments};
 }
 
@@ -6759,7 +6759,9 @@ function issuanceCategory(t, ctx, p){
   if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
   t.comments = reasons.length
     ? reasons.map(function(r){ return r.text; }).join("; ") + "."
-    : "Balance $0.00, every fee invoiced, no holds and no other open tasks. Confirm in Accela before issuing.";
+    // 6.46 (staff request): a ready permit's row carries no sentence; the
+    // card and its tooltip already say what "ready" checked.
+    : "";
   if (!reasons.length) return [CAT_READY, SUB_ISS_READY];
   if (reasons.every(function(r){ return r.kind === "applicant"; })) return [CAT_ON_APPL, SUB_ISS_BALANCE];
   return [CAT_NEEDS_REV, SUB_ISS_VERIFY];
