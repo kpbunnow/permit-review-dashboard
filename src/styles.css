@@ -507,6 +507,9 @@
   .queue-chip { font:inherit; font-size:12px; }
   .queue-chip.is-on { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-text); }
   .queue-chip:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+  /* 6.46: on Issued permits the queues are the status cards themselves. */
+  .queue-chips.queue-chips-cards { gap:10px; margin:0 0 14px; }
+  .queue-card:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
   /* Needs Review sub-chips: a narrower echo of the main chips, shown only
      while Needs Review is selected. */
   .subchips {

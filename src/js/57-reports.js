@@ -237,7 +237,27 @@ function readReportBody(response, limit){
 // serve_dashboard.REPORT_PROVENANCE; roadmap A4). An older server sends
 // neither: fetchedAt is then null (the receive time is used) and the
 // freshness unknown.
+// 6.46: a connection the server closed with no answer (the browser's bare
+// "Failed to fetch") is tried once more after a short pause; a second one
+// says what to do rather than repeating the browser's words.
+var REPORT_RETRY_MS = 3000;
 function fetchReportText(provider){
+  return fetchReportTextOnce(provider).catch(function(err){
+    if (!err.network) throw err;
+    return new Promise(function(resolve){ setTimeout(resolve, REPORT_RETRY_MS); })
+      .then(function(){ return fetchReportTextOnce(provider); })
+      .catch(function(again){
+        if (!again.network) throw again;
+        var e = new Error("the dashboard server closed the connection without an answer, twice. " +
+          "Retry; if it happens again, close every dashboard window, open the dashboard again, " +
+          "and send support the newest file in its logs folder");
+        e.stage = "fetch"; e.network = true;
+        throw e;
+      });
+  });
+}
+
+function fetchReportTextOnce(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
   return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal})
@@ -263,6 +283,9 @@ function fetchReportText(provider){
               sourceAsOf: asOf && !isNaN(asOf.getTime()) ? asOf : null};
     }); }).catch(function(err){
       if (err.name === "AbortError") err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report.");
+      // fetch() and a body read reject with a TypeError when the connection
+      // fails; everything else here is an Error with an HTTP status.
+      else if (err.name === "TypeError" && !err.stage) err.network = true;
       if (!err.stage) err.stage = "fetch";
       throw err;
     }).then(function(got){ clearTimeout(timer); return got; }, function(err){ clearTimeout(timer); throw err; });

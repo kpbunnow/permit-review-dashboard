@@ -158,7 +158,7 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections){
     else hide.push(cat);
   });
   return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
-    queueOf: "issued", queueLabel: label,
+    queueOf: "issued", queueLabel: label, why: why,
     selector: id, reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     detailLead: "inspections", detailSkip: ["noreview"],
@@ -203,6 +203,8 @@ function issuedFailedCards(){
 //              groups of the permit; taskGroup(task): a value per TASK, e.g.
 //              the department a land use task is assigned to)
 //   hideCategories  status cards that never apply to this view
+//   queueCards  its queue views (queueOf) show as its status cards (6.46:
+//              Issued permits); in a queue they stay a chip row
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
@@ -295,7 +297,12 @@ var REVIEW_TYPES = [
     // 6.36 (staff request): Full details leads with Inspections beside the
     // contacts, then the issued facts; no Reviews or team block.
     detailLead: "inspections", detailSkip: ["noreview"],
-    hideCategories: [CAT_IN_LINE],
+    // 6.46 (staff request): the age cards ("Issued in the last 30 days"
+    // and so on) did not help; the six queues stand in their place as the
+    // view's cards (queueCards, syncQueueChips). Only "Issued date
+    // unreadable" can still show, as it is a data error to correct.
+    hideCategories: [CAT_IN_LINE, CAT_NEEDS_REV, CAT_ON_APPL, CAT_REV_DONE, CAT_READY],
+    queueCards: true,
     categoryNames: issuedCategoryNames(),
     categoryBlurbs: issuedCategoryBlurbs("") },
   // The Issued permits queues (6.38, staff request December 2026): choices in

@@ -272,7 +272,11 @@ async function scenario(name, run) {
       assert.equal(hits,1);assert.equal(await p.locator('.src-badge[data-report=issued]').count(),1);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
       assert.deepEqual(ids,['ISD-2026-0001','ISD-2026-0002','ISD-2026-0003']);
-      assert.match(await p.locator('#cardsArea').innerText(),/Issued in the last 30 days/);
+      // 6.46: the six queues are the view's cards; the age cards are gone.
+      assert.equal(await p.locator('#queueChips .queue-card').count(),6);
+      assert.match(await p.locator('#queueChips').innerText(),/About To Expire/);
+      assert.equal(await p.locator('#cardsArea').isVisible(),false);
+      assert.doesNotMatch(await p.locator('body').innerText(),/Issued in the last 30 days/);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0002"]').innerText(),/Balance due \$40\.00/);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0001"]').innerText(),/Not Yet Assigned/);
       // Issued permits are not review work: they are absent from the review views.
@@ -282,11 +286,13 @@ async function scenario(name, run) {
       await (await openDetails(p.locator('.rec[data-record-id="ISD-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/Building \/ Residential/);
       await p.locator('#drawerClose').click();
-      await p.locator('.f-cat[value="Needs Review"]').locator('..').click();await count(p,1);
+      // A card the view hides never filters, even when a saved choice ticks it.
+      await p.locator('.f-cat[value="Needs Review"]').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}));});
+      await count(p,3);
       await p.locator('#saveFiltersBtn').click();
       await p.reload();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('input[name=rt][value=issued]').isChecked(),true);
-      await count(p,1);
+      await count(p,3);
     });
 
     await scenario("Issued permits (6.33): contacts load with the view; Full details lists completed inspections, with Try again", async p=>{
@@ -2055,25 +2061,32 @@ async function scenario(name, run) {
       await p.locator('input[name=rt][value=issued]').locator('..').click(); await count(p, 7);
       assert.doesNotMatch(await p.locator('.rec[data-record-id="ISD-2026-0301"]').innerText(), /No completed inspections/);
       // 6.44: the queue chips; an inspection queue waits for its summary.
-      const chipText = () => p.locator('#queueChips .queue-chip').allInnerTexts().then(a => a.map(t => t.replace(/\s+/g, ' ').trim()));
+      // 6.46: on the main view the queues are its cards (.queue-card).
+      const chipText = () => p.locator('#queueChips button').evaluateAll(els => els.map(e =>
+        e.firstChild.textContent + ' ' + e.lastChild.textContent));
       assert.deepEqual(await chipText(), ['\u2026 Needs Inspection', '\u2026 Needs Next Inspection', '\u2026 Failed Inspection Needs Follow-up',
         '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
       releaseSummary();
       await p.waitForFunction(() => /No completed inspections/.test((document.querySelector('.rec[data-record-id="ISD-2026-0301"]') || {}).innerText || ''));
-      await p.waitForFunction(() => /^2/.test((document.querySelector('#queueChips .queue-chip') || {}).innerText || ''));
+      await p.waitForFunction(() => /^2/.test((document.querySelector('#queueChips button') || {}).innerText || ''));
       assert.deepEqual(await chipText(), ['2 Needs Inspection', '1 Needs Next Inspection', '1 Failed Inspection Needs Follow-up',
         '1 About To Expire', '1 Need Renewal Or Final Inspection', '1 Expired Close Permit']);
-      // A chip opens its queue; the open one is marked and takes you back.
+      assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
+      assert.equal(await p.locator('#queueChips .queue-chips-l').count(), 0);
+      // A card opens its queue; there the queues are chips, the open one
+      // marked, and clicking it takes you back.
       await p.locator('#queueChips [data-queue-view=expired]').click();
       await p.waitForFunction(() => document.querySelector('input[name=rt][value="expired"]').checked); await count(p, 1);
+      assert.equal(await p.locator('#queueChips .queue-chip').count(), 6);
+      assert.equal(await p.locator('#cardsArea').isVisible(), true);
       assert.equal(await p.locator('#queueChips [data-queue-view=expired]').getAttribute('aria-pressed'), 'true');
       await p.locator('#queueChips [data-queue-view=expired]').click();
       await p.waitForFunction(() => document.querySelector('input[name=rt][value="issued"]').checked); await count(p, 7);
       // No warning sign on the view buttons (6.44); the class stays for the tooltip.
       assert.equal(await p.locator('input[name=rt][value=issued]').locator('..').locator('span').evaluate(el => getComputedStyle(el, '::after').content), 'none');
-      // Two years: the cards split by calendar days since issued.
-      const cards = await p.locator('#cardsArea').innerText();
-      assert.match(cards, /Issued over a year ago/); assert.match(cards, /Issued 91 days to a year ago/);
+      // 6.46: no age cards on the main view.
+      assert.equal(await p.locator('#cardsArea').isVisible(), false);
+      assert.equal(await p.locator('#queueChips .queue-card').count(), 6);
       // The queues are choices in this tab's Queue list, not tabs of their own.
       const labels = await p.locator('#queuePreset option:not([hidden])').allInnerTexts();
       for (const l of ['Needs Inspection', 'Needs Next Inspection', 'Failed Inspection Needs Follow-up', 'About To Expire', 'Need Renewal Or Final Inspection', 'Expired Close Permit'])

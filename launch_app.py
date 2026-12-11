@@ -542,7 +542,7 @@ def watch_heartbeat(idle_seconds, first_ping_seconds, poll=None, baseline=0):
     while True:
         time.sleep(poll)
         quiet = sd.seconds_since_ping()
-        if sd.ping_count() - baseline == 0:
+        if sd.ping_count() - baseline == 0 and not sd.requests_in_flight():
             if time.monotonic() - started > first_ping_seconds:
                 return False
         elif quiet > idle_seconds:

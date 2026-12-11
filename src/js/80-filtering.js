@@ -71,7 +71,11 @@ function applyFilters(opts){
 function readFilters(){
   var f = {};
   f.term = document.getElementById("q").value.trim().toLowerCase();
-  f.cats = checkedVals("f-cat");
+  // A card the view hides cannot be seen to be selected, so it never
+  // filters (6.46: a saved choice of an Issued permits age card would
+  // otherwise empty the list with nothing on screen to say why).
+  var hiddenCats = reviewTypeDef(reviewType()).hideCategories || [];
+  f.cats = checkedVals("f-cat").filter(function(c){ return hiddenCats.indexOf(c) < 0; });
   // Sub-chips only bite while their parent chip is selected. Without this
   // test a stale sub-selection would keep filtering for one pass after
   // Needs Review was switched off, quietly dropping a record.
@@ -300,20 +304,35 @@ function syncQueueChips(rt){
   if (!box) return;
   var view = reviewTypeDef(rt), parent = view.queueOf || rt;
   var kids = REVIEW_TYPES.filter(function(t){ return t.queueOf === parent; });
-  if (kids.length < 2) { box.classList.add("hidden"); _queueChipsKey = null; return; }
+  var cardsBox = document.getElementById("cardsArea");
+  if (kids.length < 2) {
+    box.classList.add("hidden"); _queueChipsKey = null;
+    if (cardsBox) cardsBox.classList.remove("hidden");
+    return;
+  }
   var reports = STATE.reports || {};
   var key = [rt, STATE.permits && STATE.permits.length, STATE.today && STATE.today.getTime()].concat(
     Object.keys(reports).map(function(k){ return k + ":" + (reports[k] && reports[k].at ? reports[k].at : ""); })).join("|");
+  // 6.46: on the parent view (queueCards) the queues ARE its status cards:
+  // drawn like them, in their place; its own cards are all hidden then
+  // (bar a non-empty "Other", a data error worth seeing).
+  var asCards = !!view.queueCards;
   box.classList.remove("hidden");
+  box.classList.toggle("queue-chips-cards", asCards);
+  if (cardsBox) cardsBox.classList.toggle("hidden", asCards && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)"));
+  key += asCards ? "|cards" : "";
   if (key === _queueChipsKey && STATE.permits === box._permits) return;
   _queueChipsKey = key; box._permits = STATE.permits;
-  box.innerHTML = '<span class="queue-chips-l">Queues</span>' + kids.map(function(k){
+  box.innerHTML = (asCards ? "" : '<span class="queue-chips-l">Queues</span>') + kids.map(function(k){
     var need = k.countsNeed && !(reports[k.countsNeed] && reports[k.countsNeed].ok);
     var n = need ? "\u2026" : String(selectRecords(k.selector, STATE.permits || [], STATE.today).length);
     var on = k.id === rt;
-    return '<button type="button" class="subchip queue-chip' + (on ? ' is-on' : '') + '" data-queue-view="' + esc(k.id) +
-      '" aria-pressed="' + on + '" title="' + esc(on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : "Open this queue") + '">' +
-      '<span class="subchip-n">' + n + '</span><span class="subchip-l">' + esc(k.queueLabel || k.label) + '</span></button>';
+    var title = on ? "Back to all " + (reviewTypeDef(parent).noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
+    var cls = asCards ? "card queue-card" : "subchip queue-chip" + (on ? " is-on" : "");
+    var numCls = asCards ? "card-n" : "subchip-n", labelCls = asCards ? "card-l" : "subchip-l";
+    return '<button type="button" class="' + cls + '" data-queue-view="' + esc(k.id) +
+      '" aria-pressed="' + on + '" title="' + esc(title) + '">' +
+      '<span class="' + numCls + '">' + n + '</span><span class="' + labelCls + '">' + esc(k.queueLabel || k.label) + '</span></button>';
   }).join("");
   box.onclick = function(ev){
     var btn = ev.target.closest ? ev.target.closest("[data-queue-view]") : null;
