@@ -3505,6 +3505,27 @@ function centralTimestamp(value){
 function landUseWindowNote(){
   return clean(CONFIG.LAND_USE.WINDOW_NOTE) ? "Site Plan: "+clean(CONFIG.LAND_USE.WINDOW_NOTE)+"." : "";
 }
+
+// The search box (6.52, staff request): every word typed must appear, in
+// any order and anywhere in the record. "service ele" found nothing before,
+// because it looked for those nine characters together; now it lists every
+// record with both "service" and "ele" (BLDELE permits whose description
+// says service). `term` is already lowercased.
+function searchWords(term){
+  return String(term || "").split(/\s+/).filter(function(w){ return !!w; });
+}
+function textHasTerm(text, term){
+  var words = searchWords(term);
+  if (!words.length) return true;
+  text = String(text || "");
+  for (var i = 0; i < words.length; i++) if (text.indexOf(words[i]) < 0) return false;
+  return true;
+}
+// Any one word appears: which tasks or comments a search touched.
+function textHasAnyWord(text, term){
+  text = String(text || "");
+  return searchWords(term).some(function(w){ return text.indexOf(w) >= 0; });
+}
 // ============================================================================
 // PERMIT MODEL — originally ported from the v2 Python generator (docs/archive/)
 // ============================================================================
@@ -11895,7 +11916,7 @@ function filteredTasks(f, permit, allTasks){
 // Does the record pass the record-level filters (view, search, groups)?
 function recordPasses(f, r, permit){
   if (!inReviewType(r, f.rt) || (f.rt === "lu" && !landUseRecordOpen(permit))) return false;
-  if (f.term && r.getAttribute("data-search").indexOf(f.term) < 0) return false;
+  if (f.term && !textHasTerm(r.getAttribute("data-search"), f.term)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
     if (!f.recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) return false;
@@ -11999,7 +12020,7 @@ function applyViewChange(f){
 function syncTaskRows(rec, track, all, matches, filtered, term){
   var primary = primaryReviewTask(all, track);
   var textMatches = term ? matches.filter(function(t){
-    return [t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase().indexOf(term) >= 0;
+    return textHasAnyWord([t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase(), term);
   }) : [];
   var relevant = filtered ? matches : textMatches.length ? textMatches : primary ? [primary] : [];
   var ids = relevant.map(function(t){ return t.id; });
@@ -12011,7 +12032,7 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
     block.classList.toggle("is-filter-match", current && (filtered || textMatches.length > 0) && match);
     var comments = block.querySelector(".task-comments");
     if (comments) {
-      var commentMatch = !!term && comments.textContent.toLowerCase().indexOf(term) >= 0;
+      var commentMatch = !!term && textHasAnyWord(comments.textContent.toLowerCase(), term);
       if (commentMatch && !comments.open) { comments.open = true; comments._searchOpened = true; }
       else if (!commentMatch && comments._searchOpened) { comments.open = false; comments._searchOpened = false; }
     }
@@ -12784,7 +12805,10 @@ function highlightIn(el, regex){
 function applyHighlight(term, incremental){
   var recs = listRows();
   var key = reviewType() + "|" + term;
-  var regex = term ? new RegExp(escapeRe(term), "gi") : null;
+  // 6.52: each word is marked wherever it appears (longest first, so
+  // "service" is not cut short by a shorter word inside it).
+  var words = searchWords(term).sort(function(a, b){ return b.length - a.length; });
+  var regex = words.length ? new RegExp(words.map(escapeRe).join("|"), "gi") : null;
   for (var j = 0; j < recs.length; j++) {
     var rec = recs[j];
     if (rec.classList.contains("hidden") || rec.classList.contains("rec-capped")) continue;

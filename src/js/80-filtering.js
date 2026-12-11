@@ -287,7 +287,7 @@ function filteredTasks(f, permit, allTasks){
 // Does the record pass the record-level filters (view, search, groups)?
 function recordPasses(f, r, permit){
   if (!inReviewType(r, f.rt) || (f.rt === "lu" && !landUseRecordOpen(permit))) return false;
-  if (f.term && r.getAttribute("data-search").indexOf(f.term) < 0) return false;
+  if (f.term && !textHasTerm(r.getAttribute("data-search"), f.term)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
     if (!f.recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) return false;
@@ -391,7 +391,7 @@ function applyViewChange(f){
 function syncTaskRows(rec, track, all, matches, filtered, term){
   var primary = primaryReviewTask(all, track);
   var textMatches = term ? matches.filter(function(t){
-    return [t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase().indexOf(term) >= 0;
+    return textHasAnyWord([t.label,t.rev,t.status,t.comments,t.dept].join(" ").toLowerCase(), term);
   }) : [];
   var relevant = filtered ? matches : textMatches.length ? textMatches : primary ? [primary] : [];
   var ids = relevant.map(function(t){ return t.id; });
@@ -403,7 +403,7 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
     block.classList.toggle("is-filter-match", current && (filtered || textMatches.length > 0) && match);
     var comments = block.querySelector(".task-comments");
     if (comments) {
-      var commentMatch = !!term && comments.textContent.toLowerCase().indexOf(term) >= 0;
+      var commentMatch = !!term && textHasAnyWord(comments.textContent.toLowerCase(), term);
       if (commentMatch && !comments.open) { comments.open = true; comments._searchOpened = true; }
       else if (!commentMatch && comments._searchOpened) { comments.open = false; comments._searchOpened = false; }
     }
