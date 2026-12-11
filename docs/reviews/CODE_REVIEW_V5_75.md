@@ -16,7 +16,7 @@ section loading, issuance/other-review trials and on-demand history are present.
 The roadmap is **substantially implemented, but not fully complete**.
 The new edge cases below require correction. The maintainer confirmed that
 real-workstation acceptance still needs to be completed; the new views/history
-remain trials. The itemized [staff acceptance checklist](STAFF_ACCEPTANCE_V5_75.md)
+remain trials. The itemized [staff acceptance checklist](../STAFF_ACCEPTANCE_V5_75.md)
 provides roles, steps, expected results and a result template for that work.
 A count of passing tests or ten synthetic hand-counted histories is not
 acceptance against ten real Accela records.
@@ -242,7 +242,7 @@ The earlier filter-p95 table cannot certify the stated 20-search workload.
 
 An audit-only corrected driver cleared the sample and waited for each pass.
 At 1k/5k/10k it collected exactly 20 completed passes with no page errors.
-Results and machine details are in [PERFORMANCE](PERFORMANCE.md). This did not
+Results and machine details are in [PERFORMANCE](../PERFORMANCE.md). This did not
 modify the committed benchmark or application.
 
 Fix direction: synchronize the benchmark to completed passes, assert sample

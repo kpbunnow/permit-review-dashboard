@@ -55,7 +55,7 @@ were updated only where the new behavior or accurate serializer shape requires i
 | R9 | #90 corrected driver; repeated at all three standard sizes with exactly 20 passes | Busy-time city-PC and isolated server-stage timings D2/A6 |
 | R10 | #87; full timestamps, true ties, missing dates and concurrent instances tested | Real staff/instance mapping SA04 |
 
-This is dated assessment evidence. [ROADMAP](ROADMAP.md#authoritative-status-register)
+This is dated assessment evidence. [ROADMAP](../ROADMAP.md#authoritative-status-register)
 contains each item's authoritative current status.
 
 ## Foundation gaps and instructions
@@ -84,7 +84,7 @@ contains each item's authoritative current status.
    requests. Use measured large-list costs before choosing incremental rendering.
 5. **F8 honest gates:** keep contract proof, discovered schema, verified access,
    accepted staff rules and enabled features separate. The updated
-   [readiness record](FOUNDATION_READINESS.md) and contributor recipe identify
+   [readiness record](../FOUNDATION_READINESS.md) and contributor recipe identify
    current integration limitations instead of claiming all F criteria complete.
 
 ## Validation and performance
@@ -151,7 +151,7 @@ Staff/DBA acceptance is still pending, including two-account actual-query access
 Accela parity, fee/hold/prerequisite rules, history definitions, key semantics,
 source freshness/watermarks, SQL encryption and multi-day/display/performance
 checks. Record dated sanitized results using
-[SA01–SA16](STAFF_ACCEPTANCE_V5_75.md); do not commit real exports or identifiers.
+[SA01–SA16](../STAFF_ACCEPTANCE_V5_75.md); do not commit real exports or identifiers.
 Personal tracking, the approved 30-day Site Plan window and existing warning
 thresholds remain. No new formal Site Plan deadlines, shared messaging,
 no-plan-review issuance, inspection/history or expiration views were added.

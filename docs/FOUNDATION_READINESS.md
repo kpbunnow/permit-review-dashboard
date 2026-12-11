@@ -2,7 +2,7 @@
 
 What "foundation ready" means for this dashboard, the evidence for it, how to
 repeat the proof, and what is still unknown. Companion to
-[FOUNDATION_PLAN.md](FOUNDATION_PLAN.md) (the plan) and
+[FOUNDATION_PLAN.md](archive/FOUNDATION_PLAN.md) (the plan) and
 [ROADMAP.md](ROADMAP.md) (R1–R10 corrections).
 
 Updated 2026-12-08 through v5.94: staff acceptance of 5.93 passed and the
@@ -16,12 +16,12 @@ evidence that a source exists, that staff may read it, or that a rule is agreed.
 ## New highest-priority data-access initiative
 
 The earlier readiness gate stays closed for its accepted scope. The
-[Q1–Q6 review](CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) assesses the new
+[Q1–Q6 review](reviews/CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md) assesses the new
 source/query contracts, typed binding, discovery, scoped caches and full-path
 synthetic proof, corrected through v6.03. Use the reviewed software for S1,
 the maintainer-selected issued-permit summary, following the
 [first-dataset checklist](SQL_FIRST_DATASET_CHECKLIST.md),
-[separate manual SQL session](SQL_VERIFICATION_SESSION.md) and
+[separate manual SQL session](archive/SQL_VERIFICATION_SESSION.md) and
 [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md). Current item status
 lives only in ROADMAP. Software proof does not verify new table permissions,
 authoritative issued fields or production inspection relationships.
@@ -73,7 +73,7 @@ December 8 corrections: [#91](https://github.com/kpbunnow/permit-review-dashboar
 (owned nested evidence, lifecycle booleans/conflicts, safe IDs/dates and XML identity),
 [#93](https://github.com/kpbunnow/permit-review-dashboard/pull/93)
 (resubmissions after terminal/final statuses). See the
-[dated review](CODE_REVIEW_2026-12-08.md) for test results.
+[dated review](reviews/CODE_REVIEW_2026-12-08.md) for test results.
 
 ## Repeating the proof
 
@@ -128,6 +128,8 @@ not a claim that registering a selector alone completes the current pipeline.
    view's selector constrains its membership independently, even with a shared
    track. Selectors run once over the full rendered snapshot; cached membership
    is reused by rows, section counts and metrics.
+   To group several views under one tab, see "Queues: several views in one
+   tab" below.
 7. **Tests.** Synthetic fixture under `tests/fixtures/`, contract tests like
    `foundation.test.js`, a browser scenario, and a benchmark run if the
    source can list many records.
@@ -135,6 +137,33 @@ not a claim that registering a selector alone completes the current pipeline.
    identity/signature/schema changes require the versioned rules below and
    upgrade/unsupported/rollback fixtures. Migrate only unambiguous matches;
    partial or disputed keys cannot infer activity transitions.
+
+### Queues: several views in one tab
+
+A tab can hold several views that staff switch between with chips above the
+list. Each is still an ordinary `REVIEW_TYPES` entry with its own id (saved
+filters store it), selector, cards and source. These fields join them:
+
+| Field | On | Effect | Worked example |
+|---|---|---|---|
+| `queueOf: "<parent id>"` | each queue | Hides the view's own button; lists it in the parent tab's Queue choice (`view:<id>`) and as a chip (`syncQueueChips`); the parent tab stays highlighted | Issued permits' six queues; Online Permits' Intake, Needs Information, Left at Intake, No review needed |
+| `queueLabel` | each queue | The chip and Queue-list name (default `label`) | `"Needs Information"` |
+| `why` | each queue | The chip's hover text | Intake: "Record status Online Submittal, at an open Intake task" |
+| `queueCards: true` | parent | The chips replace the parent's own status cards (drawn like cards) | Issued permits (6.46) |
+| `queueSelfLabel` | parent | The parent is itself a chip, under this name, after the main ones | Online Permits shows "Ready To Issue" (6.51) |
+| `queueMain: true` | a queue | Drawn among the main chips; queues without it follow under "More" | Intake and Needs Information |
+| `countsNeed: "<source>"` | a queue | Its chip shows "…" until that source has loaded, never a misleading 0 | Issued queues that read the inspection summary |
+| `alsoLoads: [...]` | any view | Extra reports fetched with the view, for chip counts (`reportsInSection`) | Online Permits loads `intake`; the intake queues load `issuance` |
+| `loadOnOpen: true` | any view | Its report is fetched only while one of its views is open | Issued permits; the intake queues |
+| `metricsExtra: fn` | a record view | More HTML for its Metrics panel | The intake queues' daily counts (6.53) |
+| `templateScope` | any view | Which `EMAIL_TEMPLATES` (by `scope`) it offers; add a `TEMPLATE_SCOPE_APPLIES` test for the records it fits | `"intake"` (6.53) |
+
+Split one population into queues with selectors that partition it (each
+record in exactly one: `intakeQueue` in `59e-intake.js`, with a test that the
+counts add up), not with branches on the view id. Age limits belong to the
+track (`ageThresholds`, keyed by category and optional sub-status), so a
+queue with no deadline gives its records a sub-status with a
+`warn: null, alert: null` rule (Left at Intake, `INTAKE_LEFT_SUB`).
 
 ## Remaining integration proof
 
@@ -185,11 +214,11 @@ not a claim that registering a selector alone completes the current pipeline.
 
 Corrections/development: [#99](https://github.com/kpbunnow/permit-review-dashboard/pull/99),
 [#100](https://github.com/kpbunnow/permit-review-dashboard/pull/100), [#101](https://github.com/kpbunnow/permit-review-dashboard/pull/101).
-See the [follow-up review](CODE_REVIEW_2026-12-08_FOLLOWUP.md) for reproductions,
+See the [follow-up review](reviews/CODE_REVIEW_2026-12-08_FOLLOWUP.md) for reproductions,
 exact heads and validation. Next-actions work: [#103](https://github.com/kpbunnow/permit-review-dashboard/pull/103),
 [#104](https://github.com/kpbunnow/permit-review-dashboard/pull/104),
 [#105](https://github.com/kpbunnow/permit-review-dashboard/pull/105), with
-[dated evidence](CODE_REVIEW_2026-12-08_ACTIONS.md). ROADMAP owns each item's current status.
+[dated evidence](reviews/CODE_REVIEW_2026-12-08_ACTIONS.md). ROADMAP owns each item's current status.
 
 ## Observation storage and rollback
 
@@ -233,7 +262,7 @@ The test fixture simulates rollback; city-PC installation/rollback remains SA03.
 
 ## Readiness gate (closed 2026-12-08)
 
-The foundation readiness gate in [FOUNDATION_PLAN](FOUNDATION_PLAN.md) is
+The foundation readiness gate in [FOUNDATION_PLAN](archive/FOUNDATION_PLAN.md) is
 closed:
 
 - the software-foundation proof (F1–F7) passes in CI with synthetic data and

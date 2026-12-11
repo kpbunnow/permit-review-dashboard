@@ -106,7 +106,7 @@ proof exist. Do not widen queries or stress live systems to obtain that proof.
 
 ## Roadmap assessment and next development
 
-The authoritative [roadmap register](ROADMAP.md#authoritative-status-register)
+The authoritative [roadmap register](../ROADMAP.md#authoritative-status-register)
 credits #95–#98 and the follow-up fixes while removing stale instructions to
 rebuild features already delivered. Foundation F1–F8 remains the top long-term
 track. Objectives and acceptance criteria stay in the foundation plan;
@@ -125,7 +125,7 @@ partial keys, no-complete-period history and schema/ranking evidence. Two staff
 accounts, actual-query access, Accela parity, fee/hold/prerequisite rules,
 history definitions/event identity, real cap volumes, source freshness,
 encryption, workstation display/performance and multi-day closeout all remain
-pending in [SA01–SA16](STAFF_ACCEPTANCE_V5_75.md).
+pending in [SA01–SA16](../STAFF_ACCEPTANCE_V5_75.md).
 
 Personal tracking, the approved 30-day Site Plan window and existing warnings
 remain; no new formal Site Plan deadlines, shared messaging, no-plan-review

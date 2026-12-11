@@ -4,8 +4,8 @@ Reviewed current main `8102582736a1937cc0d04985d801f262bb1d0bda` (v6.01),
 including PRs [#115](https://github.com/kpbunnow/permit-review-dashboard/pull/115),
 [#116](https://github.com/kpbunnow/permit-review-dashboard/pull/116) and
 [#117](https://github.com/kpbunnow/permit-review-dashboard/pull/117), against
-[the phase criteria](SQL_DATA_ACCESS_PLAN.md). Existing local work was preserved.
-This is dated review evidence; [ROADMAP](ROADMAP.md#authoritative-status-register)
+[the phase criteria](../SQL_DATA_ACCESS_PLAN.md). Existing local work was preserved.
+This is dated review evidence; [ROADMAP](../ROADMAP.md#authoritative-status-register)
 is the only current status register.
 
 ## Assessment
@@ -94,8 +94,8 @@ pass establishes city-workstation acceptance.
 ## Next real dataset
 
 The maintainer selected **issued-permit summary**. S1 now leads the roadmap;
-[SQL_FIRST_DATASET_CHECKLIST](SQL_FIRST_DATASET_CHECKLIST.md) supplies itemized
-instructions, while the [build prompt](prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
+[SQL_FIRST_DATASET_CHECKLIST](../SQL_FIRST_DATASET_CHECKLIST.md) supplies itemized
+instructions, while the [build prompt](../prompts/SQL_DATA_ACCESS_BUILD_PROMPT.md)
 reuses the implemented foundation. The old instruction to implement Q1–Q6
 again was removed from current guidance.
 

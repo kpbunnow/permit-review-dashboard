@@ -36,7 +36,7 @@ class VerificationKitTests(unittest.TestCase):
                 self.assertIn("docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md", archive.namelist())
                 self.assertIn("python tools/sql_dev.py check issued", archive.read("START_HERE.md").decode("utf-8"))
                 self.assertNotIn("Install_Dashboard.bat", archive.namelist())
-                self.assertIn("docs/SQL_VERIFICATION_SESSION.md", archive.namelist())
+                self.assertIn("docs/archive/SQL_VERIFICATION_SESSION.md", archive.namelist())
                 archive.extractall(os.path.join(temp, "kit"))
             result = subprocess.run(
                 [sys.executable, "tools/sql_discovery.py", "search", "SYNTHETIC", "--fixture",

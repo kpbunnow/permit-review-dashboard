@@ -17,7 +17,7 @@ FILES = (
     "serve_dashboard.py", "report_scripts.py", "tools/sql_discovery.py", "tools/sql_dev.py",
     "Permit_Review_Dashboard.html", "docs/SQL_DEVELOPMENT_LOOP.md",
     "docs/NEXT_SESSION.md", "docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md",
-    "docs/SQL_VERIFICATION_SESSION.md", "docs/SQL_FIRST_DATASET_CHECKLIST.md",
+    "docs/archive/SQL_VERIFICATION_SESSION.md", "docs/SQL_FIRST_DATASET_CHECKLIST.md",
     "docs/SQL_SOURCE_INTAKE_TEMPLATE.md", "docs/SQL_SOURCE_RECIPE.md",
     "docs/ACCEPTANCE_RECORD_TEMPLATE.md", "docs/SOURCE_MANIFEST.json",
     "tests/fixtures/sql_metadata.json",

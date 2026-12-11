@@ -11,7 +11,7 @@ The earlier reviews (2026-11-27 and 2026-11-28) cover the unchanged code line by
 The [independent review](INDEPENDENT_REVIEW_2026-12-07.md) reproduced an empty
 SQL response using the serializer's actual `Details_Collection` wrapper.
 Finding 2 below is **reopened**: v5.64's substring check also matches that
-wrapper and does not invoke fallback. [Roadmap item A1](ROADMAP.md#a1--fix-empty-sql-fallback-highest-priority)
+wrapper and does not invoke fallback. [Roadmap item A1](../archive/ROADMAP_HISTORY.md#a1--fix-empty-sql-fallback-highest-priority)
 tracks the remaining fix. The roadmap also tracks Historic task presence,
 assignment evidence, freshness and source-policy gaps; this document is the
 original migration review, not the current completion checklist.

@@ -7,7 +7,7 @@ filter correction. Existing work was preserved in isolated review copies.
 Current main and expected PR heads/trees are checked before delivery; no city
 SQL, SSRS or Accela service was contacted in automated verification.
 
-[ROADMAP](ROADMAP.md) owns current item status. The consolidated
+[ROADMAP](../ROADMAP.md) owns current item status. The consolidated
 [guided-pass record](ACCEPTANCE_V6_03_2026-12-08.md) owns reported workstation
 outcomes. This document records defects, software corrections and test evidence,
 not new city-source acceptance.
@@ -154,8 +154,8 @@ the old staff-checklist blanket “all pending” header while preserving histor
 accepted scope and stable IDs/anchors. No production issued/inspection/history/
 expiration view is added.
 
-[NEXT_SESSION](NEXT_SESSION.md) begins with the final version check and targeted
-correction retests. [SQL_VERIFICATION_SESSION](SQL_VERIFICATION_SESSION.md) then
+[NEXT_SESSION](../NEXT_SESSION.md) begins with the final version check and targeted
+correction retests. [SQL_VERIFICATION_SESSION](../archive/SQL_VERIFICATION_SESSION.md) then
 starts the separate developer process with an offline kit check, known-source
 validation, fixed metadata discovery, source-owner meanings and scope choices.
 Every step states its objective, expected evidence and stopping condition.

@@ -104,10 +104,10 @@ The pull request records final check evidence. SQL and payload contracts are
 unchanged; no live city SQL, SSRS or Accela calls, credentials or real data
 were used or committed.
 
-Use the [latency checklist](NEXT_SESSION.md#latency-correction-spot-checks-647)
+Use the [latency checklist](../NEXT_SESSION.md#latency-correction-spot-checks-647)
 through the accepted no-Git preview loop. Prioritize city compiled-writer and
 browser timing, then six queue boundaries, exact source mappings, printing,
-filters and connection recovery. [ROADMAP](ROADMAP.md) alone owns current
+filters and connection recovery. [ROADMAP](../ROADMAP.md) alone owns current
 status. DEV1/S2 remain accepted; S1, I1, N1, Historic and Windows/Edge retain
 separate external acceptance limits. My work/team staff acceptance remains
 deferred, personal tracking stays local, and Site Plan keeps its approved

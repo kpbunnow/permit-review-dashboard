@@ -18,7 +18,7 @@ meanings. Do not rewrite the shared foundation or add an SSRS report.
 
 The reviewed baseline is v6.03, with defects corrected in PRs #118/#119.
 Resolve current main and inspect local work first; preserve concurrent changes.
-Read AGENTS.md, docs/ROADMAP.md, docs/CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md,
+Read AGENTS.md, docs/ROADMAP.md, docs/reviews/CODE_REVIEW_2026-12-09_SQL_FOUNDATION.md,
 docs/SQL_FIRST_DATASET_CHECKLIST.md, docs/SQL_SOURCE_RECIPE.md,
 docs/SQL_SOURCE_INTAKE_TEMPLATE.md, docs/SQL_DATA_ACCESS_PLAN.md,
 docs/FOUNDATION_READINESS.md, docs/DIRECT_SQL_VIEWS_ROADMAP.md,

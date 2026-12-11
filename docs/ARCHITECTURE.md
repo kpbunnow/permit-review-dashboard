@@ -8,7 +8,7 @@
 [source intake/data dictionary](SQL_SOURCE_INTAKE_TEMPLATE.md).
 [ROADMAP](ROADMAP.md) owns status and sequencing.
 
-F1–F8 in [FOUNDATION_PLAN](FOUNDATION_PLAN.md) is the accepted earlier baseline,
+F1–F8 in [FOUNDATION_PLAN](archive/FOUNDATION_PLAN.md) is the accepted earlier baseline,
 not an unimplemented rewrite. v5.99 already has fixed SQL, source registries,
 independent loading/coverage, records/typed subject contracts, selectors,
 composable details and no-review issuance. Further issued-permit/inspection/

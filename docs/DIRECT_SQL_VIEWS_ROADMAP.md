@@ -18,7 +18,7 @@ future inspection/expiration mappings remain unverified; existing source access 
 ## Start here
 
 1. Reuse the reviewed Q1–Q6 software and accepted
-   [F1–F8](FOUNDATION_PLAN.md) behavior. Complete S1 intake before its
+   [F1–F8](archive/FOUNDATION_PLAN.md) behavior. Complete S1 intake before its
    production mapping; preserve immediate regression fixes.
 2. Separate dataset contracts and parameterized access from view selection.
    A new source is not required to match an old report's population or fields.

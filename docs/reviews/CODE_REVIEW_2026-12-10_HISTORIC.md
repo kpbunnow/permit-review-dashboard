@@ -53,9 +53,9 @@ file/anchor checks pass. Python is 3.12 locally; required CI uses supported
   no city acceptance is inferred from those tests.
 
 The maintainer should check one real approval-only permit and one mixed
-Historic case using [Next session](NEXT_SESSION.md#historic-correction-spot-checks-640).
+Historic case using [Next session](../NEXT_SESSION.md#historic-correction-spot-checks-640).
 Approved tasks may still be present as context on a permit whose other Historic
-review is unfinished. The [issued-data checks](ROADMAP.md#i1--issued-data-and-queue-validation)
+review is unfinished. The [issued-data checks](../ROADMAP.md#i1--issued-data-and-queue-validation)
 validate the authorized newer inspection/contacts/queue scope without repeating
 completed source intake. The 6.39 city SQL measurements (28,755 issued and summary
 rows, 54,839 contacts; 62.2/20.8/58 seconds) prove that recorded run, not every

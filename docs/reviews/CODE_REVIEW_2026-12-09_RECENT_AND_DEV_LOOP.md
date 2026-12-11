@@ -4,7 +4,7 @@ Reviewed current main `afe0d27320f9e216cc5a296722b710c082e9aeb7` (v6.16),
 covering #130–#138 since the last reviewed v6.09 revision. Preserved existing
 work and reconstructed all 190 tracked files against that revision before
 editing. Read AGENTS, roadmap, S1 intake/results, prior findings and acceptance
-handoffs. Current status belongs only to [ROADMAP](ROADMAP.md).
+handoffs. Current status belongs only to [ROADMAP](../ROADMAP.md).
 
 New dated evidence changes the earlier assessment: S1 is implemented and the
 maintainer accepted its own-account source test on v6.13 (5,421 permits), with
@@ -52,7 +52,7 @@ package audit as proof of SQL transport encryption or intended-role access.
 ## Faster SQL iteration without Git
 
 The maintainer confirmed Git is unavailable on the city workstation. Implemented
-[SQL_DEVELOPMENT_LOOP](SQL_DEVELOPMENT_LOOP.md) and `tools/sql_dev.py`:
+[SQL_DEVELOPMENT_LOOP](../SQL_DEVELOPMENT_LOOP.md) and `tools/sql_dev.py`:
 
 1. Extract the developer kit once, outside the installed app.
 2. Prepare a branch/commit: resolve one immutable revision and download four

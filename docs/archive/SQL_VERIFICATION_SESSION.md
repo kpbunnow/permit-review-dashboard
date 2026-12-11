@@ -1,15 +1,15 @@
 # Original S1 SQL-source verification worksheet
 
-S1 items 1–6 now have [dated intake/results](SQL_INTAKE_S1_ISSUED_SUMMARY.md).
-For the current no-Git loop use [NEXT_SESSION](NEXT_SESSION.md) and
-[SQL_DEVELOPMENT_LOOP](SQL_DEVELOPMENT_LOOP.md); do not restart completed intake.
+S1 items 1–6 now have [dated intake/results](../SQL_INTAKE_S1_ISSUED_SUMMARY.md).
+For the current no-Git loop use [NEXT_SESSION](../NEXT_SESSION.md) and
+[SQL_DEVELOPMENT_LOOP](../SQL_DEVELOPMENT_LOOP.md); do not restart completed intake.
 The procedure below is retained as the original acceptance worksheet.
 
 This is a manual city-workstation session, separate from dashboard GUI
 acceptance. **Nothing in this document has been run against city services by
 this review.** Execute one item, report its sanitized outcome, then continue.
-Full criteria: [first-dataset checklist](SQL_FIRST_DATASET_CHECKLIST.md).
-Use the [intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) for verified facts.
+Full criteria: [first-dataset checklist](../SQL_FIRST_DATASET_CHECKLIST.md).
+Use the [intake template](../SQL_SOURCE_INTAKE_TEMPLATE.md) for verified facts.
 Some reference-document links require the full repository checkout; the small
 verification kit contains only the selected worksheets and discovery tool.
 
@@ -105,7 +105,7 @@ expiration or new lifecycle policies as a shortcut.
 
 Only after verified mappings/scope, implement the fixed bounded query, count
 probe, typed parameters, source contract/manifest and shared record adapter.
-Follow [SQL_SOURCE_RECIPE](SQL_SOURCE_RECIPE.md); use synthetic fixtures and
+Follow [SQL_SOURCE_RECIPE](../SQL_SOURCE_RECIPE.md); use synthetic fixtures and
 required CI before merge. Start with a narrow complete summary or explicitly
 qualified partial coverage, never page-one counts presented as all workload.
 
