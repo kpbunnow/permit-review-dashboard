@@ -2,6 +2,18 @@
 const test=require('node:test');const assert=require('node:assert/strict');const fs=require('fs');const path=require('path');const {load}=require('./harness');
 const main=fs.readFileSync(path.join(__dirname,'../fixtures/sample_report.xml'),'utf8');
 const hist=fs.readFileSync(path.join(__dirname,'../fixtures/historic_report.xml'),'utf8');
+test('near-simultaneous source completions share a bounded paint and await it',async()=>{
+ const timers=[];const D=load({setTimeout:(fn,ms)=>{timers.push({fn,ms});return 1;}},'_loadSeq=7; STATE.testPaints=0; paintAvailableReports=function(){STATE.testPaints++;};');
+ const a=D.scheduleReportPaint(7),b=D.scheduleReportPaint(7);
+ assert.equal(a,b);assert.equal(timers.length,1);assert.equal(timers[0].ms,D.CONFIG.SOURCE_PAINT_BATCH_MS);
+ assert.equal(D.STATE.testPaints,0);timers.shift().fn();await Promise.all([a,b]);assert.equal(D.STATE.testPaints,1);
+ const c=D.scheduleReportPaint(7);assert.notEqual(c,a);timers.shift().fn();await c;assert.equal(D.STATE.testPaints,2);
+});
+test('a superseded paint is skipped and a current paint failure reaches the loader',async()=>{
+ const timers=[];const D=load({setTimeout:fn=>{timers.push(fn);return 1;}},'_loadSeq=8; paintAvailableReports=function(){throw new Error("Synthetic render failure");};');
+ const stale=D.scheduleReportPaint(7);timers.shift()();await stale;
+ const current=D.scheduleReportPaint(8);const refused=assert.rejects(current,/Synthetic render failure/);timers.shift()();await refused;
+});
 test('combining sources never mutates the retained main snapshot',()=>{
  const D=load();D.REPORT_SOURCES.main.snapshot=D.parseReportXml(main);
  D.REPORT_SOURCES.historic.snapshot=D.parseHistoricXml(hist);

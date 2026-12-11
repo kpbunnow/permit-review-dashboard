@@ -15,6 +15,8 @@ var CONFIG = {
   // Longest a Refresh holds the list unchanged waiting for every report
   // (PERF1 option A, 6.29); then whatever has arrived is drawn.
   REFRESH_HOLD_MS: 20000,
+  // Coalesce sources finishing together; never wait for a slow companion.
+  SOURCE_PAINT_BATCH_MS: 40,
   // Land Use may run two bounded 150-second processes in sequence: SSRS,
   // then SQL while unpublished (300 s budget), and the server's single-flight
   // wait allows 5 s more. Keep 30 seconds over the budget so a slow city PC

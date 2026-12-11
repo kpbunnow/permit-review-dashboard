@@ -15,6 +15,25 @@ const { load } = require("./harness");
 
 const D = load();
 
+test('model membership rows share selection evidence across views without building HTML', () => {
+  const p = D.makePermit('BLD-2099-7100');
+  D.mergeHistoricRow(p, {cell16:'Assigned for Review'});
+  const select = D.RECORD_SELECTORS.historic; let calls = 0;
+  D.RECORD_SELECTORS.historic = records => { calls++; return select(records); };
+  try {
+    const row = D.permitMembershipRow(p);
+    assert.equal(row.getAttribute('data-hashist'), '1');
+    assert.equal(row.getAttribute('data-hasplan'), '0');
+    assert.equal(D.inReviewType(row, 'hist'), true);
+    assert.equal(D.inReviewType(row, 'hist'), true);
+    assert.equal(calls, 1, 'one selector calculation for the snapshot membership row');
+    const html = D.renderRecordPlaceholder(p);
+    assert.match(html, /class="rec rec-shell"/);
+    assert.match(html, /data-search="[^"]*bld-2099-7100/);
+    assert.doesNotMatch(html, /details-btn|class="tracks"/);
+  } finally { D.RECORD_SELECTORS.historic = select; }
+});
+
 // Compare calendar dates by local components (TZ-independent).
 function ymd(d) {
   return d && [d.getFullYear(), d.getMonth() + 1, d.getDate()];

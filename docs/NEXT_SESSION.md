@@ -83,6 +83,32 @@ All on the city's real data, one item at a time:
 
 <a id="focused-correction-retest"></a>
 
+## Latency correction spot checks (6.47)
+
+Use the pinned no-Git preview above; check one item at a time and report
+version/commit, Pass/Fail/Blocked and safe timing/count outcomes.
+
+1. Open Ready To Issue and Issued permits. Wait for their sources, then note
+   server, parse, render and filter p95 from Support details. Compare the
+   compiled-writer revision against the previous timing; automatic fallback
+   may be used where city policy disallows Add-Type. The three-year source
+   population was measured before compilation at 36,821 issued/summary and
+   70,137 contact rows; no new city writer timing is recorded by this review.
+2. Select a staff name in Issued, switch to Building Code, then return. The
+   same staff filter must still apply on the first pass. Repeat in reverse.
+3. With over 1,000 matches, search for a permit in a later batch. Its full row
+   and details must appear. Clear search, Show more, and confirm full counts
+   and queue totals. Metrics navigation must reveal a capped review record.
+4. Print a filtered list containing over 1,000 matches. Preview must include
+   every matching row and exclude filtered-out records. Cancel/finish print:
+   the screen returns to its previous batch, preserving prior opened controls.
+   Printing a very large list deliberately builds all matched bodies for paper.
+5. Refresh from Building Code after visiting Issued. The issued queries
+   should remain deferred until reopening their view. If an inspection-summary
+   refresh fails, its dependent counters must show unknown, not a cached current
+   number. Record any recurring dropped connection from the local logs; do
+   not infer that automated checks established the city root cause.
+
 ## Historic correction spot checks (6.40)
 
 1. Open Historic with filters cleared. A permit with all Historic/Landmark reviews approved should be absent, including one waiting at Permit Issuance.
@@ -91,7 +117,7 @@ All on the city's real data, one item at a time:
 
 These are targeted membership checks, not a repeat of completed source acceptance.
 
-## Issued-data delta checks (6.33–6.42)
+## Issued-data delta checks (6.33–6.47)
 
 Use the existing no-Git preview commands above, pinned to the revision being
 tested. Report one case at a time with version/commit and Pass/Fail/Blocked.
@@ -106,11 +132,13 @@ Keep actual records and names on the city workstation.
 3. Check Needs Inspection (>90 days issued, none completed), Needs Next
    Inspection (>45 days since latest completed, including scheduled work),
    Failed Inspection Needs Follow-up (Failed >30 days, none pending) and
-   About To Expire (21–24 calendar months inclusive). Check boundary examples;
+   About To Expire (21–24 calendar months inclusive), renewal/final inspection
+   (>24 through 28 months) and close-out (>28 through 36 months). Check boundary examples;
    record No suitable case where needed. Age alone is not legal expiration.
 4. Note issued/contacts/inspection-summary load times, page render and filter
-   p95 at the two-year population. The 6.39 city SQL checks already measured
-   62.2/58/20.8 seconds; page behavior and field/rule acceptance are separate.
+   p95 at the three-year population. The pre-compiled-writer 6.43 city SQL
+   checks measured 82.078/80.185/27.350 seconds; page behavior and field/rule
+   acceptance remain separate.
    Confirm the inspection-summary Support line identifies the database and
    that unavailable summary data is not presented as zero inspections.
 

@@ -1501,6 +1501,11 @@
 
 /* 6.46: rows past the drawn batch (capRows), and the "Show more" bar. */
 #list > .rec.rec-capped { display:none; }
+#list > .rec.rec-shell { display:none; }
+@media print {
+  #list > .rec.rec-capped:not(.hidden):not(.rec-shell) { display:block; }
+  .list-more { display:none !important; }
+}
 .list-more { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:14px 0 6px;
   padding:12px 14px; border:1px dashed var(--line); border-radius:var(--radius-sm); color:var(--body); font-size:13px; }
 .list-more.hidden { display:none; }

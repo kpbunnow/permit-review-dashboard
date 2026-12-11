@@ -1,11 +1,17 @@
 # Development roadmap
 
-Current runtime: **v6.46** (6.46: Issued permits queues as its cards, faster with the issued list loaded, lost connections retried and logged; 6.45: reviewer names per view, Zoning/Historic cards trimmed, Ready To Issue without Building Code permits; 6.44: compiled row writer for database answers, 150-second issued limits, queue chips, Ready To Issue). The recent developments include issued-permit
-contacts, completed inspection details, record staff assignment, a three-year
-(1,097-day) issued window, six inspection/age queues with their own status
-cards (6.43) and a separate inspection-summary source (#160–#167, #171). The [current review](CODE_REVIEW_2026-12-10_HISTORIC.md)
-records the Historic membership, staff-role and inspection corrections in
-6.40–6.42. Earlier evidence remains in the [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md),
+Current runtime: **v6.47**. The [latency review](CODE_REVIEW_2026-12-11_LATENCY.md)
+covers #171–#174 and corrects reviewer-filter, print and capped-navigation
+regressions. Detailed issued-row content is built when drawn, source finishes
+are batched briefly, and filtering reuses snapshot evidence. The earlier
+[Historic review](CODE_REVIEW_2026-12-10_HISTORIC.md) records 6.40–6.42.
+
+The maintainer-authorized current scope includes the three-year (1,097-day)
+issued list, six inspection/age queues, queue-specific cards, Ready To Issue
+excluding Building Code-view records, view-specific reviewer names, the
+compiled/fallback XML writers, 150-second issued-source limits, dropped-fetch
+retry and in-flight heartbeat handling. Preserve those decisions (#171–#174).
+Earlier evidence remains in the [5 a.m. review](CODE_REVIEW_2026-12-10_5AM.md),
 [preceding review](CODE_REVIEW_2026-12-10_RECENT_PRS.md) and
 [December 9 review](CODE_REVIEW_2026-12-09_RECENT_AND_DEV_LOOP.md).
 
@@ -75,8 +81,8 @@ New views reuse source loading, identity, selectors, details and personal tracki
    definitions or Site Plan scope changes require targeted staff/DBA re-checks
    recorded in RELEASE_ACCEPTANCE. New data families get separate acceptance.
 3. **Scope boundaries.** S1 owns the issued-permit population. The maintainer
-   subsequently authorized issued contacts, completed inspections and four
-   inspection/age queues (#161/#164/#166/#167); I1 owns their remaining source
+   subsequently authorized issued contacts, completed inspections and six
+   inspection/age queues (#161/#164/#166/#167/#171–#174); I1 owns their remaining source
    and GUI acceptance. Do not revert these under older deferral wording.
    Inspection requirements, new history/scheduling features, legal expiration
    or extensions still need their own request and verified mappings. N1
@@ -109,7 +115,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 |---|---|---|---|---|
 | HIST1 | Unfinished Historic work list | Corrected 6.40; targeted city recheck pending | Exclude approval-only Historic permits while retaining mixed unfinished reviews and completed details. Shared selector covers list, filters, counts and Metrics; source SQL remains unchanged. [Review](CODE_REVIEW_2026-12-10_HISTORIC.md) | Maintainer: approved-only and mixed-review examples |
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
-| I1 | Authorized issued contacts, inspections and queue validation | Implemented 6.33–6.39; corrected 6.41–6.42; targeted city acceptance pending | Validate contacts, Assigned to Staff, completed inspections and all four queue boundaries through DEV1. The 6.39 city run measured 28,755 issued/summary rows and 54,839 contact rows in 62.2/20.8/58 s; this establishes execution/timing, not complete field or GUI acceptance. [Instructions](#i1--issued-data-and-queue-validation) | S1 population; source owner/staff; #161/#164/#166/#167 |
+| I1 | Authorized issued contacts, inspections and queue validation | Implemented 6.33–6.46; corrected 6.41–6.42/6.47; current city delta acceptance pending | Validate current three-year scope, six queue boundaries, contacts/staff/inspection mappings, restored filters, full print and compiled-writer timing through DEV1. 6.43 city execution measured 36,821 issued/summary rows and 70,137 contacts in 82.078/27.350/80.185 s before the compiled writer; this is timing/execution evidence, not full GUI or transport acceptance. [Instructions](#i1--issued-data-and-queue-validation), [review](CODE_REVIEW_2026-12-11_LATENCY.md) | S1 population; source owner/staff; #161/#164/#166/#167/#171–#174 |
 | S2 | Site Plan Review read live (ERDBPROD) | **Accepted 2026-12-09 (v6.18)** | Live vs daily copy on the city PC: 479 = 479 rows, 0 column mismatches, 0 task-order changes; only spacing blanks, contact capitals and added contacts differ, all by design. Maintainer confirmed the view shows the information correctly. Falls back to the daily copy, then the report. [Evidence](RELEASE_ACCEPTANCE.md#2026-12-09-dev1-city-run-s2-acceptance-and-v619v620) | — |
 | DEV1 | No-Git SQL development loop | **Accepted 2026-12-10** (offline, prepare and live check 2026-12-09; maintainer accepted the preview checks 2026-12-10) | Prepare a pinned revision, offline preflight, run one fixed source with explicit --live, return counts/timing/hash JSON; optional separate loopback preview. No staff installation between query iterations. The first preview run found the full-load render failure fixed in 6.19. [Instructions](SQL_DEVELOPMENT_LOOP.md) | Existing Windows SQL route; GitHub access on city PC (works); no new credentials |
 | PERF1 | Scalable Assignments and list rendering | **Implemented 6.26/6.29; corrected 6.31; city counts/refresh check pending; personal/team staff acceptance deferred** | Maintainer removed the Other reviews view rather than keep the full 244,165-task list (62.7 MB, 78 s server). 6.26 reads only Plan, Zoning, Landmark and Local Historic Review tasks; synthetic first load at today's size 1.6 s (was 11.7 s). 6.29 implements A (bounded refresh hold) and E (selected-person tracking); 6.31 keeps displayed provenance coherent and scopes history/acknowledgments by person. C is satisfied by the narrower query. [Proposal and decision](PERF1_PROPOSAL.md) | City count and timing of the narrowed Assignments query and a 6.29 Refresh |
@@ -131,23 +137,26 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 ## Next actions
 
-1. **Recheck Historic with the no-Git preview.** All-Historic-approved permits
-   should leave the work list; a mixed approved/unfinished permit stays.
-   Check counts, reviewer filters, Metrics and refresh. Follow the
-   [three targeted checks](NEXT_SESSION.md#historic-correction-spot-checks-640).
-2. **Complete I1's issued-data delta checks.** Compare local Accela examples
-   for contacts, Assigned to Staff and completed inspection details; verify
-   all four queue boundaries and companion loading/failure behavior. Record
-   page render and filter timing at the measured two-year population. Use
-   [the acceptance instructions](#i1--issued-data-and-queue-validation).
-3. **Finish the remaining S1 trial gates.** Obtain second intended-account
-   access and DBA date-authority evidence when available. Preserve the earlier
-   own-account acceptance; S2 and DEV1 remain accepted.
-4. **Close the measured performance and diagnostic gaps.** Count/time narrowed
-   Assignments and a Refresh (PERF1); confirm DEV2's corrected diagnostics on
-   the city workstation. Prioritize query-plan or rendering changes using
-   those measurements. Build a staff package after targeted preview checks
-   and required exact-head CI pass; no package/install is needed per query edit.
+1. **Validate latency and recovery through DEV1.** Preview the pinned latest
+   revision without installing a staff package. Compare Ready To Issue and
+   Issued loading with the compiled writer, note server/parse/render/filter
+   timings, then switch repeatedly between families and queues. Check saved
+   staff filters, later-batch search, Show more, complete filtered printing
+   and focus. Follow [the targeted checklist](NEXT_SESSION.md#latency-correction-spot-checks-647).
+2. **Complete I1's current source and rule checks.** Confirm all six queues
+   and their exact boundary days at the three-year scope; compare contacts,
+   Assigned to Staff and completed inspection details with Accela. Distinguish
+   missing inspection coverage from zero inspections and age triage from a
+   legal expiration decision. Keep prior accepted source evidence.
+3. **Finish remaining acceptance separately.** S1 second-account/date authority,
+   N1 SA17/targeted SA09, the Historic delta and Windows/Edge handoff retain
+   their own pending cases. S2 and DEV1 remain accepted; My work/team staff
+   acceptance remains deferred.
+4. **Tune the measured remaining bottleneck.** Complete PERF1's narrowed
+   Assignments/Refresh measurements and DEV2 diagnostics. If city SQL remains
+   slow after the compiled writer, obtain source/query-plan evidence before
+   changing fixed queries or indexes. If browser time dominates, profile the
+   model/parse and retained filter metadata before another view expansion.
 
 Use additional development capacity for the [compute work plan](DEVELOPMENT_COMPUTE_PLAN.md):
 repeatable synthetic scale/recovery checks and GUI compatibility (DEV2 is done). Keep
@@ -240,9 +249,10 @@ implemented. The latest completed Permit Issuance task status of Issued supplies
 the date; the proposed FIRST_ISSUED_DATE field proved obsolete on real data.
 
 **Dependencies:** existing reviewed foundation and the recorded scope: live
-Accela, Permitting/Building or Zoning, last 730 days including today, not closed,
-excluding void. The window was expanded by maintainer request in 6.38;
-6.39 preserves the population while optimizing its query. Preserve the written X1 decision; it does not prove encryption.
+Accela, Permitting/Building or Zoning, last 1,097 days including today, not closed,
+excluding void. The window expanded to 730 days in 6.38 and to 1,097 in 6.43;
+6.39 optimized the candidate query. Preserve those later authorized scopes
+and the written X1 decision; the latter does not prove encryption.
 
 **Instructions:** use DEV1 for delta tests, not a repeat of completed intake.
 Retest v6.17's exclusive tomorrow bound and record-count/details/metrics/loading
@@ -261,7 +271,7 @@ I1 records its outstanding validation, without claiming legal expiration rules.
 ## I1 — issued-data and queue validation
 
 **Objective:** make the authorized issued contacts, Assigned to Staff,
-completed inspection details and four queues dependable at the two-year scale.
+completed inspection details and six queues dependable at the three-year scale.
 Keep one authoritative current status in the register above.
 
 **Dependencies:** S1's fixed issued population, Q1–Q6 contracts and DEV1.
@@ -274,22 +284,26 @@ roles, the record's Assigned to Staff, inspection ID/type, completion date,
 inspector, result and full comments. Check multiple same-day results (timestamp
 order, not ID order), absent fields and no completed inspections. Completion
 uses recorded result type: retain Failed/No Access even when Accela's disposition
-says Insp Cancelled; exclude unresulted cancelled and Rescheduled entries. Confirm the four rules: no completed
-inspection after >90 days issued; latest completion >45 days ago (scheduled
-work stays visible); Failed >30 days ago with no pending inspection; and
-21–24 calendar months since issued, inclusive. The last rule is age triage,
+says Insp Cancelled; exclude unresulted cancelled and Rescheduled entries.
+Confirm the six rules: no completed inspection after >90 days issued; latest
+completion >45 days ago (scheduled work stays visible); Failed >30 days ago
+with no pending inspection; 21–24 calendar months since issued, inclusive;
+renewal/final inspection strictly over 24 through 28 months; and close-out
+strictly over 28 through
+36 months. Every boundary day belongs to one age queue. Age is triage,
 not proof of legal expiration. Test exact boundaries and pending/stale/failed
 inspection-summary loads; an unavailable summary must not become zero history.
 
 Record first load, Refresh, render and filter p95 with counts and revision,
-including contacts and inspection-summary companions. The 6.42 synthetic scale
-run loaded 28,755 issued permits without errors, but queue switches took
-1.8–2.6 seconds on the cloud test machine. Profile bounded row rendering or
-pagination if city measurements confirm this cost; preserve full-population
-counts, search, saved filters, print and keyboard access. Tune a demonstrated
-bottleneck, then repeat the affected cases; do not add indexes or change city
-query permissions automatically. Keep returned evidence to counts/timing/rule
-outcomes, without real rows, names, credentials or deep links.
+including contacts and inspection-summary companions. The latest synthetic
+37,000-issued run reduced view opening from 12.3 to 7.4 seconds and queue
+switches from 0.9–1.4 to 0.7–1.1 seconds on the same cloud runner; these are
+browser/mock timings, not city SQL results or a staff SLA. 6.47 retains all
+records' filter evidence and builds detailed bodies only when needed. Verify
+counts, search, print, keyboard access and source failure behavior before
+promotion. Do not add city indexes or change permissions automatically. Keep
+returned evidence to counts/timing/rule outcomes, without real rows, names,
+credentials or deep links.
 
 **Done when:** dated staff/source-owner evidence confirms those mappings,
 queue boundaries, empty/failure semantics and workable page timing; defects
@@ -321,7 +335,7 @@ claiming the connection is encrypted.
 **Later, after a separate request and source intake:** additional inspection
 requirements, scheduling/attempt/history features, authoritative expiration/
 extension rules and new E1/E2 audiences. Existing authorized completed-result
-details and the four age/inspection queues are covered by I1, not deferred.
+details and the six age/inspection queues are covered by I1, not deferred.
 Each needs its own authoritative fields, relationships, access, freshness and
 rules. Empty results do not prove no inspection is required. Elapsed time since
 issuance does not prove expiration. Wider Site Plan scope and shared messaging

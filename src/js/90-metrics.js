@@ -302,6 +302,7 @@ function jumpToRecord(id){
   // the metrics panel's own scoping should already have prevented. Leave
   // the view alone rather than switching it under the user.
   if (target.classList.contains("hidden")) return;
+  drawThroughRecord(target);
   if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
   target.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });

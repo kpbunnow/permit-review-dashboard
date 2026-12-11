@@ -456,9 +456,54 @@ async function scenario(name, run) {
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,0);
     });
 
+    await scenario("latency review: Metrics jumps draw a capped review record", async p=>{
+      const rows=[];for(let i=0;i<1005;i++) rows.push('<Details RECORD_ID="BLD-2099-'+(7100+i)+'" PlanReview_STATUS="Assigned for Review" PlanReview_ACTION_BY_NAME_FML="Example Reviewer"/>');
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:'<Report xmlns="Permit_Active_Workflow" Name="Permit_Active_Workflow"><Tablix1><Details_Collection>'+rows.join('')+'</Details_Collection></Tablix1></Report>'}));
+      await p.goto(origin);await count(p,1005);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const id=await p.locator('#list > .rec.rec-capped').last().getAttribute('data-record-id');
+      await p.locator('#metricsBtn').click();
+      await p.locator('.m-drill[data-rev="Example Reviewer"][data-bucket="ours"]').click();
+      await p.locator('.m-jump[data-id="'+id+'"]').click();
+      const row=p.locator('.rec[data-record-id="'+id+'"]');
+      assert.equal(await row.isVisible(),true);
+      assert.equal(await row.evaluate(r=>document.activeElement===r),true);
+    });
+
+    await scenario("latency review: saved staff filters survive row-family changes", async p=>{
+      const day=new Date().toISOString().slice(0,10);
+      const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        ['Alpha','Beta'].map((name,i)=>'<Details RecordID="ISD-2099-710'+i+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued" AssignedStaff="Example '+name+'"/>').join('')+'</Details_Collection></Issued></Report>';
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,2);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await openFilters(p);await p.locator('.f-rev[value="Example Alpha"]').locator('..').click();await count(p,1);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('#activeFilters').innerText(),/Example Alpha/);
+      await p.locator('#q').fill('ISD-2099-7100');await count(p,1);
+      await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,0); // search is shared across views
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('.rec:not(.hidden) .pid mark').innerText(),/ISD-2099-7100/);
+    });
+
+    await scenario("latency review: queue counts invalidate after the summary fails without new rows", async p=>{
+      const day=new Date().toISOString().slice(0,10);let fail=false;
+      const root=(name,rows)=>'<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database"><Details_Collection>'+rows+'</Details_Collection></Report>';
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',body:root('DashboardIssuedPermits','<Details RecordID="ISD-2099-7300" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>')}));
+      await p.route('**/db/issued_inspections.xml',r=>r.fulfill(fail?{status:503,body:'Synthetic failure'}:{contentType:'application/xml',body:root('DashboardIssuedInspections','<Details RecordID="ISD-2099-7300" InspectionsDone="0" InspectionsPending="0"/>')}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('[data-queue-view=needinsp] .card-n').innerText(),'0');
+      fail=true;await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('[data-queue-view=needinsp] .card-n').innerText(),'…');
+    });
+
     await scenario("6.46: issued rows only in the Issued views; Refresh and My work leave the issued queries alone; Show more", async p=>{
       const day=new Date().toISOString().slice(0,10);
-      const rows=[];for(let i=0;i<1005;i++)rows.push('<Details RecordID="ISD-2026-'+String(5000+i)+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>');
+      const rows=[];for(let i=0;i<1005;i++){const date=new Date(day);date.setUTCDate(date.getUTCDate()-i);rows.push('<Details RecordID="ISD-2026-'+String(5000+i)+'" IssuedDate="'+date.toISOString().slice(0,10)+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>');}
       const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+rows.join('')+'</Details_Collection></Issued></Report>';
       const hits={issued:0,contacts:0,insp:0};
       await p.route('**/db/issued.xml',r=>{hits.issued++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body});});
@@ -475,6 +520,23 @@ async function scenario(name, run) {
       assert.equal(hits.issued,1);
       // At most 1,000 rows are drawn; the rest wait behind Show more.
       assert.match(await p.locator('#listMore').innerText(),/first 1,000 of 1,005/);
+      assert.equal(await p.locator('#list .rec-shell').count(),5,'unopened row bodies have not been constructed');
+      const laterId=await p.locator('#list .rec.rec-capped').last().getAttribute('data-record-id');
+      await p.locator('#q').fill(laterId);await count(p,1);
+      assert.equal(await p.locator('.rec[data-record-id="'+laterId+'"] .details-btn').isVisible(),true,'search reaches an unopened batch');
+      await p.emulateMedia({media:'print'});
+      await p.waitForFunction(()=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').length===1);
+      await p.emulateMedia({media:'screen'});
+      await p.locator('#q').fill('');await count(p,1005);
+      await p.emulateMedia({media:'print'});
+      await p.waitForFunction(()=>Array.from(document.querySelectorAll('#list > .rec')).filter(r=>getComputedStyle(r).display!=='none').length===1005);
+      assert.equal(await p.locator('#listMore').isVisible(),false);
+      await p.emulateMedia({media:'screen'});
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1000);
+      assert.equal(await p.locator('#list .rec-shell').count(),4,'print-only bodies are released; the searched row stays built');
+      const cappedId=await p.locator('#list .rec.rec-capped').last().getAttribute('data-record-id');
+      await p.locator('.rec:not(.hidden):not(.rec-capped) .age').first().click();
+      assert.equal(await p.locator('.rec[data-record-id="'+cappedId+'"] .details-btn').isVisible(),true,'sorting draws the first batch in its new order');
       await p.locator('#listMoreBtn').click();
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1005);
       assert.equal(await p.locator('#listMore').isVisible(),false);
