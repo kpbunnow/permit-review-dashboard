@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.48
+
+- **Accela tab reuse fails safely.** After an external record tab navigates internally, the browser can refuse further navigation from the dashboard. Retrying its old window name could fail again or leave a blank tab. The dashboard now bypasses that name and requests a fresh isolated tab for subsequent links. It keeps the external page separated from the local dashboard.
+- **Uncertain desktop browser handoffs are visible.** HTTP/network failures no longer silently reopen Accela in the app's private browser profile. A recovery notice offers a copyable record link; repeated pending clicks share one request, and older failures cannot overwrite a newer attempt. Modifier/middle clicks in the app use the same handoff.
+- **Support details distinguish a launch request from a loaded Accela page.** They contain only channel, outcome category and time. Record URL format, module, SQL and launcher defaults are unchanged. The maintainer reproduced a further blank page after using Accela Workflow even in ordinary Edge; that city-session issue remains open pending targeted retest.
+
 ## 6.47
 
 - **Build only visible row details.** Issued views retain every record's filter, search and sort evidence, while building task/contact/detail controls for the drawn batch. Show more, search, queue changes and printing build the needed rows. Print includes every matching permit and restores the screen limit and memory afterwards.

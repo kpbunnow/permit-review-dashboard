@@ -359,12 +359,14 @@ var CONFIG = {
     HOST: "https://madison-prod-av.accela.com",
     AGENCY: "madison",
 
-    // All permit links open in this one named browser tab rather than a
-    // new tab each time. Accela's classic portlets track a single "current
-    // record" per SESSION, not per tab, so several open Accela tabs
-    // overwrite each other's context and the wrong record appears. One
-    // reused tab keeps the session and the screen in agreement.
-    // Set to "_blank" to go back to a new tab per permit.
+    // In normal-browser mode, try this tab while browser policy permits.
+    // A refused reuse switches to fresh isolated tabs for this session.
+    // The desktop app's private profile uses an OS handoff, which cannot
+    // reuse this reference.
+    // Staff could open A -> B -> A in normal Edge, but another record
+    // went blank after navigating to Workflow. Reuse is not a proven fix
+    // for that Accela session/context failure (issue #124).
+    // "_blank" explicitly requests independent tabs in browser mode.
     WINDOW_NAME: "accelaRecord",
     SERVICE_PROVIDER_CODE: "MADISON",
 

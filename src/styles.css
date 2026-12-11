@@ -1509,6 +1509,11 @@
 .list-more { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:14px 0 6px;
   padding:12px 14px; border:1px dashed var(--line); border-radius:var(--radius-sm); color:var(--body); font-size:13px; }
 .list-more.hidden { display:none; }
+.accela-notice { margin:10px 0; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-sm);
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px; color:var(--body); background:var(--track-bg); }
+.accela-notice > span { flex:1 1 28em; }
+.accela-notice.hidden { display:none; }
+@media print { .accela-notice { display:none; } }
 .list-more-btn { font:inherit; font-size:13px; font-weight:600; padding:6px 14px; border-radius:var(--radius-sm);
   border:1px solid var(--accent); background:var(--accent-bg); color:var(--accent-text); cursor:pointer; }
 .list-more-btn:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }

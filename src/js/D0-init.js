@@ -294,6 +294,7 @@ function updateSupportSummary(){
       (state.source !== "file" ? ", freshness " + (state.freshness || "unknown") : ""));
   });
   lines = lines.concat(perfSummaryLines());
+  lines.push(accelaSupportLine());
   ["supportSummary", "errorSupportSummary"].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.textContent = lines.join("\n");

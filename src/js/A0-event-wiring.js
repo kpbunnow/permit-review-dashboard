@@ -2,14 +2,49 @@
 // EVENT WIRING
 // ============================================================================
 
-// Open a record in the single reused Accela tab.
+// Browser mode tries to reuse an Accela tab. The private desktop app instead
+// hands URLs to the usual browser through the local server.
 //
-// Kept as an explicit navigation rather than a named link target: with
-// rel="noopener" the browser discards the name and opens a new tab every
-// time, and dropping rel would hand the Accela page a live handle to this
-// dashboard. Holding the window reference here gives both - one tab, and
-// no opener - and lets a closed tab be reopened cleanly.
+// Try the retained reference, but a cross-origin page with its opener
+// removed can become impossible to navigate after an internal transition.
+// Reopening its old name can fail again or leave a blank tab. Once that
+// happens, use fresh isolated tabs for this session. Never restore opener:
+// the external page must not gain access to the local dashboard.
 var _accelaWin = null;
+var _accelaFreshOnly = false;
+var _accelaPending = null, _accelaAttempt = 0;
+
+function accelaLaunchStatus(channel, status){
+  // Deliberately no URLs, keys, permit numbers, cookies or response bodies.
+  STATE.accelaLaunch = {channel: channel, status: status, at: new Date().toISOString()};
+  if (typeof updateSupportSummary === "function") updateSupportSummary();
+}
+function accelaSupportLine(){
+  var s = STATE.accelaLaunch;
+  return "Accela navigation: " + (s ? s.channel + ", " + s.status + ", " + s.at +
+    "; Accela page content is not verified" : "not used this session");
+}
+function dismissAccelaNotice(){
+  var box = document.getElementById("accelaNotice");
+  if (box) box.classList.add("hidden");
+}
+function accelaLaunchFailure(url, status){
+  accelaLaunchStatus("default browser", status);
+  var box = document.getElementById("accelaNotice");
+  if (!box) return;
+  document.getElementById("accelaNoticeText").textContent =
+    "Could not confirm that Accela opened in your usual browser. If a tab already opened, use it. " +
+    "Otherwise copy the record link and paste it into your signed-in Edge window.";
+  document.getElementById("accelaCopyLink").onclick = function(){
+    copyText(url, function(ok){
+      document.getElementById("accelaNoticeText").textContent = ok ?
+        "Record link copied. Paste it into your signed-in Edge window." :
+        "The link could not be copied. Copy the permit number and use Accela's search.";
+    });
+  };
+  document.getElementById("accelaDismiss").onclick = dismissAccelaNotice;
+  box.classList.remove("hidden");
+}
 
 // 6.35: true in the desktop app's window (launch_app.py opens it with
 // ?window=app). That window uses its own private browser profile. From it,
@@ -28,42 +63,73 @@ function openAccela(url){
   // Only ever navigate this window to the configured Accela host.
   var host = String(CONFIG.ACCELA.HOST || "");
   if (!host || url.slice(0, host.length + 1) !== host + "/") {
-    console.warn("Refusing to open a non-Accela URL:", url);
+    console.warn("Refusing to open a non-Accela URL");
     return;
   }
-  if (inAppWindow() && typeof fetch === "function") {
-    fetch("/open-accela", {
+  if (inAppWindow()) {
+    if (typeof fetch !== "function") {
+      accelaLaunchFailure(url, "browser handoff unavailable");
+      return;
+    }
+    if (_accelaPending && _accelaPending.url === url) return _accelaPending.promise;
+    var attempt = ++_accelaAttempt, pending = {url: url, promise: null};
+    _accelaPending = pending;
+    dismissAccelaNotice();
+    accelaLaunchStatus("default browser", "handoff requested");
+    pending.promise = Promise.resolve().then(function(){ return fetch("/open-accela", {
       method: "POST",
       headers: {"Content-Type": "application/json", "X-Permit-Dashboard": "open"},
       body: JSON.stringify({url: url})
-    }).then(function(r){
-      if (!r.ok) openAccelaWindow(url);   // an older server, or a refused link
-    }, function(){ openAccelaWindow(url); });
-    return;
+    }); }).then(function(r){
+      if (attempt !== _accelaAttempt) return;
+      if (r.ok) accelaLaunchStatus("default browser", "handoff accepted");
+      else accelaLaunchFailure(url, "handoff not confirmed (HTTP " + Number(r.status) + ")");
+    }, function(){
+      if (attempt === _accelaAttempt) accelaLaunchFailure(url, "handoff not confirmed (network error)");
+    }).then(function(){ if (_accelaPending === pending) _accelaPending = null; });
+    // A failed acknowledgement does not prove that the OS launch failed.
+    // Never silently reopen in this private, separately authenticated profile.
+    return pending.promise;
   }
+  dismissAccelaNotice();
   openAccelaWindow(url);
 }
 
-// Open (or reuse) the one Accela tab from this page.
+// Reuse only while the browser permits it; otherwise request an isolated tab.
 function openAccelaWindow(url){
+  if (_accelaFreshOnly || CONFIG.ACCELA.WINDOW_NAME === "_blank") {
+    window.open(url, "_blank", "noopener");
+    accelaLaunchStatus("dashboard browser", "isolated Accela tab requested");
+    return;
+  }
   try {
     if (_accelaWin && !_accelaWin.closed) {
-      _accelaWin.location.href = url;    // allowed cross-origin
+      _accelaWin.location.href = url;
       _accelaWin.focus();
+      accelaLaunchStatus("dashboard browser", "existing Accela tab navigated");
       return;
     }
   } catch (e) {
-    _accelaWin = null;                   // handle no longer usable; reopen
+    _accelaWin = null;
+    _accelaFreshOnly = true;
+    // Do not retry the stale window name: that repeats the same browser
+    // permission failure. An OS handoff is not involved in this path.
+    window.open(url, "_blank", "noopener");
+    accelaLaunchStatus("dashboard browser", "isolated tab requested after reuse refused");
+    return;
   }
   var w = null;
   try { w = window.open(url, CONFIG.ACCELA.WINDOW_NAME || "accelaRecord"); }
   catch (e) { w = null; }
   if (!w) {                              // popup blocked - one-off tab instead
+    _accelaFreshOnly = true;
     window.open(url, "_blank", "noopener");
+    accelaLaunchStatus("dashboard browser", "one-off navigation requested");
     return;
   }
   try { w.opener = null; } catch (e) {}  // cross-origin browsers may refuse
   _accelaWin = w;
+  accelaLaunchStatus("dashboard browser", "Accela tab requested");
   try { w.focus(); } catch (e) {}
 }
 
@@ -162,10 +228,13 @@ var RECORD_ACTIONS = [
 function openPermitLink(link, ev){
   var rec = link.closest("[data-record-id]");
   if (rec) syncCopy(rec.getAttribute("data-record-id") || "");
-  // Ctrl/Cmd/Shift-click and middle-click mean "I want my own tab" -
-  // leave those to the browser.
-  if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+  // In the desktop window, native modifier/middle-click would bypass the
+  // handoff and open Accela in the wrong private profile. Ordinary browser
+  // tabs retain the browser's normal modifier behavior.
+  if (!inAppWindow() && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0)) return;
+  if (ev.button > 1) return;
   ev.preventDefault();
+  if (ev.detail > 1) return; // the second click of a double-click is not a second launch
   openAccela(link.getAttribute("href"));
 }
 
@@ -260,6 +329,10 @@ function wireRecordHandlers(){
   var list = document.getElementById("list");
 
   list.addEventListener("click", recordClick);
+  list.addEventListener("auxclick", function(ev){
+    var link = ev.target.closest("a.pid");
+    if (link && ev.button === 1 && inAppWindow()) openPermitLink(link, ev);
+  });
 
   list.addEventListener("keydown", function(ev){
     if (ev.key !== "Escape") return;
