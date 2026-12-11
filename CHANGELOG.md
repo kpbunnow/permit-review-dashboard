@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.49
+
+- **Accela module names are matched whatever the case.** A module set as `?module=permitting` (lowercase) was saved and used exactly as typed. Every record link then carried `module=permitting`, and the Support details choice listed it twice ("Permitting" and "permitting"). A known module (Permitting, Enforcement, Licenses, or one in `MODULE_BY_PREFIX`) is now stored and linked in its proper spelling, and an earlier lowercase choice is corrected on the next load. An unknown name is kept as typed.
+
 ## 6.48
 
 - **Choose a confirmed Accela module in Support details.** The maintainer's default Enforcement links returned HTTP 400 after using Workflow; changing only to Permitting restored the correct record and passed A → Workflow → B → A. The existing remembered override is now available inside the desktop profile through an Apply and reload control, and applies to record links across every view and Full details. Other profiles keep their default, and Use default restores it. This changes link context, not account permissions.

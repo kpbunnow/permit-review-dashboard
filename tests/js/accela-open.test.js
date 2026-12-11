@@ -67,3 +67,15 @@ test('the confirmed module and exact record key reach list and detail links for 
     }
   }
 });
+test('6.49: a module typed in another case is stored and linked in its known spelling', () => {
+  const D = load({location: {search: '?module=permitting', protocol: 'http:', href: 'http://localhost/?module=permitting'}});
+  assert.equal(D.applyModuleOverride(), 'Permitting');
+  assert.equal(D.CONFIG.ACCELA.DEFAULT_MODULE, 'Permitting');
+  const p = D.makePermit('SYNTH-2099-00001');
+  p.accela_id1 = '99XX1'; p.accela_id2 = '00000'; p.accela_id3 = '00001';
+  const href = /<a class="pid(?: [^"]*)?" href="([^"]+)"/.exec(D.renderOneRecord(p));
+  assert.equal(new URL(href[1].replace(/&amp;/g, '&')).searchParams.get('module'), 'Permitting');
+  // An unknown module keeps the spelling typed.
+  const E = load({location: {search: '?module=Building', protocol: 'http:', href: 'http://localhost/?module=Building'}});
+  assert.equal(E.applyModuleOverride(), 'Building');
+});
