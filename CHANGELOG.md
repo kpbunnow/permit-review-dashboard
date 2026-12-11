@@ -7,7 +7,7 @@
 - **Nearby source answers paint together in issued views.** A 40 ms batch combines near-simultaneous completions without waiting for a slow companion; superseded loads cannot repaint over a newer refresh.
 - **Less work per filter.** Queue regrouping skips records outside that queue, unchanged visibility is retained, queue totals reuse the selector snapshot, and header counts are cached for that snapshot/day. A failed inspection summary invalidates its queue-count state.
 - **Sorting refreshes the drawn batch.** Reversing age order now draws the new first batch. Search highlights also apply to rows built after a view change.
-- **Issued age tooltips use calendar days.** Their wording now agrees with the displayed calendar-day count; review tracks retain business-day wording.
+- **Issued age tooltips use calendar days.** Their wording agrees with the calendar-day count, and the issued track honors its existing no-deadline policy instead of inheriting review warnings. Review policies are retained.
 - **Metrics jumps reach later batches.** A requested capped row is drawn before scrolling and focusing it. Source SQL, readiness rules and timeouts are unchanged.
 
 ## 6.46

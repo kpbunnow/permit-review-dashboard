@@ -549,6 +549,7 @@ function thresholdsFor(cat, sub, track){
     // finished and its age is not a problem to solve.
     return { warn: r.warn, alert: r.alert,
              none: (r.warn === null && r.alert === null),
+             track: track,
              label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
   }
   // A track may set its own default; {warn: null, alert: null} means a stage

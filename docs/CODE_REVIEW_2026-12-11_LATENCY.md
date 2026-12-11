@@ -41,7 +41,10 @@ in-flight heartbeat code remains; no city service was contacted in this review.
    have been materialized.
 
 6. **Issued age tooltips used business-day wording for calendar-day counts.**
-   Wording now follows the track's calendar policy; review wording is retained.
+   Wording now follows the track's calendar policy. Recent issued records also
+   inherited review warning limits despite their declared unlimited age policy;
+   an explicit empty issued threshold list honors that existing no-deadline
+   policy. Review and Site Plan warning policies are retained.
 
 ## Latency improvements
 

@@ -103,6 +103,7 @@ var REVIEW_TRACKS = {
          // 6.36 (staff request): Days is calendar days since the permit was
          // issued, not business days; an issued permit is not waiting on staff.
          calendarAge: true,
+         ageThresholds: [], // record age is not a review deadline
          ageDefault: { warn: null, alert: null } }
 };
 
