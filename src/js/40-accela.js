@@ -59,6 +59,20 @@ function applyEmailModeOverride(){
 //   http://localhost:8765/?module=reset           back to the default
 //
 // Runs before anything else so the setting applies to the first render.
+// A module typed in any case is stored as the known spelling (6.49:
+// ?module=permitting kept "permitting", which then went into every record
+// link and listed twice in Support details). Unknown names are kept as typed.
+var ACCELA_KNOWN_MODULES = ["Permitting", "Enforcement", "Licenses"];
+function canonicalModule(val){
+  var known = ACCELA_KNOWN_MODULES.concat(Object.keys(CONFIG.ACCELA.MODULE_BY_PREFIX || {}).map(function(k){
+    return CONFIG.ACCELA.MODULE_BY_PREFIX[k];
+  }), [CONFIG.ACCELA._fileModule || CONFIG.ACCELA.DEFAULT_MODULE]);
+  for (var i = 0; i < known.length; i++) {
+    if (known[i] && String(known[i]).toLowerCase() === String(val).toLowerCase()) return known[i];
+  }
+  return val;
+}
+
 function applyModuleOverride(){
   var KEY = "permit-dash-accela-module";
   // Remember the value shipped in this file, so "reset" can restore it
@@ -68,6 +82,7 @@ function applyModuleOverride(){
   }
   var saved = null;
   try { saved = localStorage.getItem(KEY); } catch (e) {}
+  if (saved) saved = canonicalModule(saved);   // an older lowercase choice
 
   var m = /[?&]module=([^&#]+)/.exec(window.location.search);
   var decoded = m ? safeDecode(m[1]) : null;
@@ -77,6 +92,7 @@ function applyModuleOverride(){
       try { localStorage.removeItem(KEY); } catch (e) {}
       saved = null;
     } else if (/^[A-Za-z]{1,40}$/.test(val)) {   // module names are plain words
+      val = canonicalModule(val);
       try { localStorage.setItem(KEY, val); } catch (e) {}
       saved = val;
     }
@@ -94,7 +110,8 @@ function wireAccelaModuleSettings(){
   if (!select || !applyButton) return;
   var saved = null;
   try { saved = localStorage.getItem("permit-dash-accela-module"); } catch (e) {}
-  var choices = ["reset", "Permitting", "Enforcement", "Licenses"];
+  if (saved) saved = canonicalModule(saved);
+  var choices = ["reset"].concat(ACCELA_KNOWN_MODULES);
   if (saved && /^[A-Za-z]{1,40}$/.test(saved) && choices.indexOf(saved) < 0) choices.push(saved);
   select.innerHTML = choices.map(function(value){
     var label = value === "reset" ? "Use default (" + (CONFIG.ACCELA._fileModule || CONFIG.ACCELA.DEFAULT_MODULE) + ")" : value;
