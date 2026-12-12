@@ -149,6 +149,24 @@ class UpdatePackageTests(unittest.TestCase):
         self.assertIn("## %s" % version, readme)                  # what is new
         self.assertEqual(readme.count("\n"), readme.count("\r\n"))   # Notepad-friendly
 
+    def test_support_email_goes_into_the_package_only(self):
+        # The repository is public, so the office's problem-report address is
+        # written into a package at build time, never committed.
+        path, version = make_update_package.build(make_update_package.TARGETS["production"],
+                                                  "production", out_dir=self.out,
+                                                  support_email="support-desk@example.com")
+        top = "PermitDashboard_PRODUCTION_UPDATE_%s/" % version
+        with zipfile.ZipFile(path) as zf:
+            for ini in (zf.read(top + version + "/launcher_settings.ini"),
+                        zf.read(top + "Install/launcher_settings.ini")):
+                self.assertIn(b"\r\nsupport_email = support-desk@example.com\r\n", ini)
+        with open(os.path.join(ROOT, "launcher_settings.ini"), "rb") as fh:
+            self.assertIn(b"\nsupport_email =\n", fh.read())          # the repository stays blank
+        for bad in ("not-an-address", "a@b.com\nBcc: x@y.com", "a@b.com, c@d.com"):
+            with self.assertRaises(SystemExit):
+                make_update_package.build(make_update_package.TARGETS["production"], "production",
+                                          out_dir=self.out, support_email=bad)
+
     def test_test_target_and_since(self):
         path, version = make_update_package.build(make_update_package.TARGETS["test"], "test",
                                                   since="5.20", out_dir=self.out)
