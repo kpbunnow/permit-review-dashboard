@@ -726,8 +726,9 @@ calculation order or permanent view IDs.
   inspector, original position, status, projection/window and fallback reasons.
   No formal deadline or legal expiration is inferred.
 - **R-UI-14.** Once enabled, independently load the bounded derived route source
-  after the primary view's initial render (LOAD_AT_START true). It cannot block
-  other sources. A header/search action checks today's inspections and finds
+  after the primary view's initial settlement/paint or a bounded startup delay
+  (LOAD_AT_START true). A failed or slow primary source must not prevent that
+  request, and arrivals must not block other sources. A header/search action checks today's inspections and finds
   route-only permits; do not add them to unrelated work lists. An opt-out profile
   gets an explicit on-demand check, not an implied no-match.
 - **R-UI-15.** Preserve InspectorId for grouping/model lookup. Extend the name
@@ -833,6 +834,11 @@ successful dependency/coverage summary from the service. Missing upstream/model
 coverage can never become a ready/current projection. Status metadata alone
 contains no stop data; a compatible route response can show rows without times
 when the model fails.
+
+IA1 implements this same envelope in route-only mode, with model state
+`not_enabled` and null predictions. IA2b adds validated packs/calculation to that
+contract; do not build a disposable raw-only board adapter or expose a broken
+projection tab while the engine is unfinished.
 
 Cache predictions by (date, raw schema/query hash, route snapshot hash, pack
 hash, engine/normalization contract), never by date/model label alone. Acquire
