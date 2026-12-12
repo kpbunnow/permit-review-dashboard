@@ -500,6 +500,52 @@ var REVIEW_TYPES = [
     })() }
 ];
 
+// A section with a `layout` (6.66; the Inspections section's "routes") has
+// no REVIEW_TYPES views: it is a panel of its own, shown in place of the
+// filter bar, the status cards and the permit list (CSS on
+// html[data-layout]). The current view stays chosen underneath, so leaving
+// the section returns to it with every filter as it was, and saved filters
+// never store a layout section. registerLayoutSection adds one at run time
+// (it exists only when its source is available); onOpen / onClose are its
+// hooks.
+var _layoutSection = "";
+
+function sectionDef(id){
+  for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].id === id) return SECTIONS[i];
+  return null;
+}
+
+function registerLayoutSection(def){
+  if (sectionDef(def.id)) return;
+  SECTIONS.push(def);
+  var sw = document.getElementById("sectionSwitch");
+  if (!sw) return;
+  var label = document.createElement("label");
+  label.className = "section-opt";
+  label.innerHTML = '<input type="radio" name="section" value="' + esc(def.id) + '"><span>' + esc(def.label) + '</span>';
+  sw.appendChild(label);
+  label.querySelector("input").addEventListener("change", function(){ openLayoutSection(def.id); });
+}
+
+function openLayoutSection(id){
+  var def = sectionDef(id);
+  if (!def || !def.layout || _layoutSection === id) return;
+  closeLayoutSection();
+  _layoutSection = id;
+  document.documentElement.setAttribute("data-layout", def.layout);
+  var radio = document.querySelector('input[name=section][value="' + id + '"]');
+  if (radio) radio.checked = true;
+  if (def.onOpen) def.onOpen();
+}
+
+function closeLayoutSection(){
+  if (!_layoutSection) return;
+  var def = sectionDef(_layoutSection);
+  _layoutSection = "";
+  document.documentElement.removeAttribute("data-layout");
+  if (def && def.onClose) def.onClose();
+}
+
 function sectionOf(rt){ return reviewTypeDef(rt).section || SECTIONS[0].id; }
 function viewsInSection(section){
   return REVIEW_TYPES.filter(function(t){ return (t.section || SECTIONS[0].id) === section; });
@@ -580,7 +626,8 @@ function buildReviewTypeOptions(){
 // view buttons (none at all when the section has a single view).
 function syncSectionUi(rt){
   var section = sectionOf(rt);
-  var radio = document.querySelector('input[name=section][value="' + section + '"]');
+  // While a layout section is open, its switch position stays chosen.
+  var radio = document.querySelector('input[name=section][value="' + (_layoutSection || section) + '"]');
   if (radio) radio.checked = true;
   var parent = reviewTypeDef(rt).queueOf || "";
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){

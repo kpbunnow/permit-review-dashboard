@@ -16,7 +16,7 @@ const http = require("node:http");
 const { chromium } = require("playwright");
 const {assert, root, version, xml, tasksXml} = require("./smoke/common.cjs");
 // Every area, in the order they run. A new area file must be listed here.
-const AREAS = ["sources", "filters", "screen", "work", "issuance", "foundation", "historic", "landuse", "accela"];
+const AREAS = ["sources", "filters", "screen", "work", "issuance", "foundation", "historic", "landuse", "accela", "inspections"];
 
 async function main() {
   const chosen = process.argv.slice(2);

@@ -679,6 +679,15 @@ Python dict.get defaults must not manufacture a match or count.
   and detail integration. The routes layout projects **stops**, not one permit
   card per stop. Declare separate stop key, parent key and stop selection state.
 
+*Synthetic groundwork (development note, not acceptance):* the routes layout
+is built as a section-level panel (`SECTIONS` entry with `layout: "routes"`,
+registered at run time by `registerLayoutSection`) so the record list,
+filters and saved filters stay untouched underneath. The section is added
+only when `/arrival_status.json` reports a route source other than the
+`not_verified` placeholder, or `CONFIG.ARRIVALS.ENABLED`. R-UI-3–R-UI-5 (the
+`arr` record track, typed subjects, badges and the Today's inspection detail
+section) need the verified parent identity from IA0/IA1 and are not built.
+
 ### 10.2 Board and controls
 
 - **R-UI-6.** One group per assigned InspectorId, with display name, complete

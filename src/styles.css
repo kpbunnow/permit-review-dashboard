@@ -1600,3 +1600,37 @@
   .arr-group { box-shadow:none; break-inside:avoid-page; }
   .arr-done { opacity:1; }
 }
+/* The Inspections section's panel (6.66): a "routes" layout section shows
+   only this panel; every other section shows everything but it. */
+.arr-panel { margin: 0 0 18px; }
+html:not([data-layout="routes"]) .arr-panel { display: none; }
+html[data-layout="routes"] .filterbar, html[data-layout="routes"] .status-strip,
+html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
+html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
+html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #metricsBtn,
+html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
+.arr-panel h2 { margin: 4px 0 2px; font-size: 18px; color: var(--ink); }
+.arr-fresh { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+.arr-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
+.arr-controls input[type=search] { min-width: 240px; }
+.arr-pick { position: relative; }
+.arr-pick summary { cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--ink); font-size: 13px; }
+.arr-pick summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.arr-pick[open] > div { position: absolute; z-index: 20; min-width: 240px; max-height: 320px; overflow: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);
+  padding: 6px 10px; margin-top: 4px; }
+.arr-pick label { display: block; padding: 3px 0; font-size: 13px; color: var(--body); }
+.arr-check { font-size: 13px; color: var(--body); }
+.arr-notice { margin: 0 0 8px; font-size: 13px; color: var(--accent-text); }
+.arr-notice:empty { display: none; }
+.arr-synthetic .arr-trust { border-style: dashed; border-color: var(--warn-bd); }
+@media (max-width: 860px) {
+  .arr-controls input[type=search] { min-width: 0; width: 100%; }
+}
+@media print {
+  html[data-layout="routes"] .hdr-actions, html[data-layout="routes"] .section-switch,
+  .arr-controls { display: none !important; }
+}
+.arr-scope { display: none; }
+@media print { .arr-scope { display: block; font-size: 12px; margin: 0 0 8px; } }
