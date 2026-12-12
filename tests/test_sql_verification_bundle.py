@@ -3,6 +3,8 @@
 import hashlib
 import json
 import os
+import posixpath
+import re
 import shutil
 import signal
 import socket
@@ -34,6 +36,14 @@ class VerificationKitTests(unittest.TestCase):
                 self.assertIn("Permit_Review_Dashboard.html", archive.namelist())
                 self.assertIn("tools/sql_dev.py", archive.namelist())
                 self.assertIn("docs/NEXT_SESSION.md", archive.namelist())
+                guide = archive.read("docs/NEXT_SESSION.md").decode("utf-8")
+                for link in re.findall(r"\]\(([^\s)]+)\)", guide):
+                    if re.match(r"^[a-z][a-z0-9+.-]*:", link) or link.startswith("#"):
+                        continue
+                    local = link.split("#", 1)[0]
+                    if local:
+                        self.assertIn(posixpath.normpath(posixpath.join("docs", local)), archive.namelist(),
+                                      "The standalone next-session guide has a missing local target: " + link)
                 self.assertIn("docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md", archive.namelist())
                 self.assertIn("python tools/sql_dev.py check issued", archive.read("START_HERE.md").decode("utf-8"))
                 self.assertNotIn("Install_Dashboard.bat", archive.namelist())

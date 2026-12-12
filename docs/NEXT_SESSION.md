@@ -13,7 +13,7 @@ The maintainer confirmed the v6.49 desktop correction on 2026-12-11 after
 selecting **Permitting → Apply and reload**. The ordinary Edge
 A → Workflow → B → A sequence also passed. Those own-account checks are
 complete; do not repeat the failed mode-only or close-Workflow-tab experiments.
-See the [dated acceptance](RELEASE_ACCEPTANCE.md#2026-12-11-accela-module-own-account).
+See the [dated acceptance](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/RELEASE_ACCEPTANCE.md#2026-12-11-accela-module-own-account).
 
 Since 6.51, Permitting is the shared default. An explicitly saved module
 still takes precedence; an account that needs Enforcement or Licenses can
@@ -171,7 +171,7 @@ Keep actual records and names on the city workstation.
    Confirm the inspection-summary Support line identifies the database and
    that unavailable summary data is not presented as zero inspections.
 
-These checks belong to I1 in [ROADMAP](ROADMAP.md#i1--issued-data-and-queue-validation).
+These checks belong to I1 in [ROADMAP](https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ROADMAP.md#i1--issued-data-and-queue-validation).
 S1's second-account/date authority and the Windows/Edge handoff stay separate.
 
 ## Package and install after targeted checks
