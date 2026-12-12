@@ -1,0 +1,57 @@
+"""The staff user manual (docs/manual/) builds, and its pictures are complete.
+
+tools/build_manual.py turns docs/manual/manual.md and the screenshots in
+docs/manual/images/ (taken from synthetic data by tools/manual/capture.cjs)
+into one self-contained HTML file. These checks keep the source buildable:
+every picture it names exists, every picture is used, every internal link
+lands on a section.
+"""
+
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import build_manual  # noqa: E402
+
+
+class ManualTests(unittest.TestCase):
+    def setUp(self):
+        with open(build_manual.SOURCE, encoding="utf-8") as fh:
+            self.text = fh.read()
+
+    def test_source_has_no_problems(self):
+        title, _, chapters, problems, _ = build_manual.parse(self.text)
+        self.assertEqual(problems, [])
+        self.assertTrue(title)
+        self.assertGreaterEqual(len(chapters), 10)
+
+    def test_pictures_are_png(self):
+        for name in os.listdir(build_manual.IMAGES):
+            with open(os.path.join(build_manual.IMAGES, name), "rb") as fh:
+                self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n", name)
+
+    def test_builds_one_self_contained_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "manual.html")
+            self.assertEqual(build_manual.main(["--out", out]), 0)
+            with open(out, encoding="utf-8") as fh:
+                page = fh.read()
+        self.assertIn('id="q"', page)                 # the search box
+        self.assertNotIn('src="images/', page)        # every picture embedded
+        self.assertFalse(re.search(r'<(script|link)[^>]+(src|href)="https?:', page))  # works offline
+
+    def test_sample_data_only(self):
+        # Hard rule 7: the manual describes synthetic data; no real-looking
+        # email domains or phone numbers in its text.
+        for m in re.finditer(r"[\w.+-]+@([\w-]+\.)+\w+", self.text):
+            self.assertTrue(m.group(0).endswith("example.com"), m.group(0))
+        self.assertIsNone(re.search(r"\b\d{3}[-.]\d{3}[-.]\d{4}\b", self.text))
+
+
+if __name__ == "__main__":
+    unittest.main()

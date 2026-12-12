@@ -75,6 +75,14 @@ takes new artwork (it removes a white background), then rewrites
 belongs in `src/template.html` (then rebuild the HTML). Tests fail if the
 artwork, the `.ico` and the page favicon disagree.
 
+Staff user manual (only when its text or a pictured screen changes): edit
+`docs/manual/manual.md`; retake pictures with `node tools/manual/capture.cjs
+[names]` (synthetic data in `tools/manual/manual_data.cjs`, never real
+exports); `python tools/build_manual.py` writes
+`dist/Permit_Dashboard_User_Manual.html` (`tests/test_manual.py` checks the
+source and pictures). After a visible UI change, check whether a picture or
+its description is now wrong.
+
 Build the staff deployment zip (not needed for normal tasks):
 
 ```bash
