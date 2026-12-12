@@ -26,6 +26,15 @@ it updates itself. See **[docs/DESKTOP_APP.md](docs/DESKTOP_APP.md)** (for
 whoever publishes releases) and **[INSTALL_SERVICE.md](INSTALL_SERVICE.md)**
 (the older console launcher, `Start_Dashboard.bat`, which still works).
 
+## User manual
+
+A searchable staff manual with screenshots (written for staff who know the
+review process but are new to the dashboard) is built from
+`docs/manual/manual.md`: `python tools/build_manual.py` writes one
+self-contained file, `dist/Permit_Dashboard_User_Manual.html`, to share or
+print. The screenshots use synthetic data only; retake them after a visible
+change with `node tools/manual/capture.cjs` (Playwright, developers only).
+
 ## Daily work
 
 Open **My work & team** for queues across all reports, teammate status, personal
