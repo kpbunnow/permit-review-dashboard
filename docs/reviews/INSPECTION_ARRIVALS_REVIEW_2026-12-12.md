@@ -23,6 +23,8 @@ current implementation status.
 
 ## Verified corrections (6.68)
 
+Fix and planning PR: [#208](https://github.com/kpbunnow/permit-review-dashboard/pull/208).
+
 | Finding | Consequence and correction | Regression evidence |
 |---|---|---|
 | Encoded-response cache omitted read freshness and model origin/failure category | Unchanged rows/model could retain an old read timestamp or hide a share outage/recovery. Include response-affecting provenance in cache identity. | `RuntimeTests.test_unchanged_routes_refresh_provenance_and_model_fallback` |
