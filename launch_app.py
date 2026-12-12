@@ -174,6 +174,8 @@ def read_settings(root, version_dir):
         "active_workflow_source": str(section.get("active_workflow_source", "")).strip().strip('"'),
         "historic_source": str(section.get("historic_source", "")).strip().strip('"'),
         "land_use_source": str(section.get("land_use_source", "")).strip().strip('"'),
+        # 6.57: "Report a problem" drafts go here (sd.set_support_email).
+        "support_email": str(section.get("support_email", "")).strip().strip('"'),
     }
 
 
@@ -675,3 +677,6 @@ def apply_data_sources(settings):
                         key, value, ", ".join(sd.DATA_SOURCES))
     log.info("Data sources: active workflow %s, Historic %s, Site Plan %s",
              sd.ACTIVE_WORKFLOW_SOURCE, sd.HISTORIC_SOURCE, sd.LAND_USE_SOURCE)
+    if not os.environ.get("PERMIT_DASH_SUPPORT_EMAIL", "").strip() and \
+            not sd.set_support_email(settings.get("support_email", "")):
+        log.warning("support_email is not one email address; it was ignored")

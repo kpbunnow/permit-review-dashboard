@@ -162,6 +162,28 @@
   .density-opt input:checked + span { background:rgba(255,255,255,.18); color:#fff; }
   .density-opt input:focus-visible + span { outline:3px solid #fff; outline-offset:-3px; }
 
+  /* Report a problem (6.57) */
+  .problem-dialog {
+    width:min(720px, calc(100vw - 32px)); max-height:calc(100vh - 48px); overflow:auto;
+    background:var(--panel); color:var(--body); border:1px solid var(--line);
+    border-radius:var(--radius); padding:24px; box-shadow:var(--shadow-md);
+  }
+  .problem-dialog::backdrop { background:rgba(10,37,64,.45); }
+  .problem-dialog h2 { margin:0 0 12px; font-size:18px; color:var(--ink); }
+  .problem-dialog label { display:block; margin-bottom:6px; }
+  .problem-dialog textarea {
+    width:100%; box-sizing:border-box; font:inherit; color:var(--ink);
+    background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px;
+  }
+  .problem-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
+  .problem-actions button:disabled { opacity:.6; cursor:progress; }
+  .problem-status { min-height:1.2em; margin:6px 0; color:var(--ink); }
+  .problem-to, .problem-note { margin:4px 0; color:var(--muted); font-size:13px; }
+  .problem-preview {
+    white-space:pre-wrap; word-break:break-word; font-size:12px; max-height:40vh; overflow:auto;
+    background:var(--track-bg); border:1px solid var(--line); border-radius:6px; padding:10px; margin:6px 0 0;
+  }
+
   /* Loading / status overlay */
   .status-overlay {
     position:fixed; inset:0; background:var(--bg);
@@ -253,19 +275,19 @@
   .status-card .actions {
     margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;
   }
-  .status-card button {
+  .status-card button, .problem-actions button {
     background:var(--accent); color:var(--on-accent);
     border:none; border-radius:var(--radius-xs);
     padding:9px 18px; font:inherit; font-size:14px;
     font-weight:600; cursor:pointer;
     transition:background .15s;
   }
-  .status-card button:hover { background:var(--accent-d); }
-  .status-card button.secondary {
+  .status-card button:hover, .problem-actions button:hover { background:var(--accent-d); }
+  .status-card button.secondary, .problem-actions button.secondary {
     background:var(--panel); color:var(--accent);
     border:1px solid var(--line);
   }
-  .status-card button.secondary:hover {
+  .status-card button.secondary:hover, .problem-actions button.secondary:hover {
     border-color:var(--accent); background:var(--accent-bg);
   }
   /* Manual load (download-then-drop) panel */
