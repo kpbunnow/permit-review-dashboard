@@ -603,10 +603,33 @@ permit or contact information.
 3. Optionally click **Run connection checks** to add a quick check of each
    report connection.
 4. Click **Create email**. An email to your support contact opens in Outlook
-   with your description and the technical details. Check it and send it.
+   with your description and the technical details (see
+   [Who receives the report](#who-receives-the-report)). Check it and send it.
    (Or click **Copy text** to paste it somewhere else.)
 
 The automatic details leave out permit records and file paths.
+
+### Who receives the report
+
+The recipient of every report is your office's dashboard support contact, set once for
+everyone. You never choose or type the address yourself unless it is missing.
+
+- Above the preview, the **To:** line shows where the email will go, for
+  example *To: dashboard-support@example.com*. The same address is filled in
+  when the Outlook draft opens.
+- If the line instead says *No support address is set on this computer*, the
+  draft opens with an empty **To** box. Type your support contact's address
+  into it before sending. If you don't know who that is, ask your supervisor.
+- You can add other people (for example your supervisor) in Outlook before
+  sending, like any email.
+- Nothing is sent until you click **Send** in Outlook. Closing the draft
+  without sending sends nothing.
+
+> **Note:** The address is part of the dashboard's settings, which the person
+> who publishes dashboard updates looks after (the `support_email` setting in
+> `launcher_settings.ini`). If the address is wrong or missing for everyone,
+> tell them rather than changing your own copy; the next update would bring the
+> office setting back.
 
 ## Frequently asked questions
 
