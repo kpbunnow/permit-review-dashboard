@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.59
+
+Nothing staff see changes. This release reorganizes the program so it is easier to maintain.
+
+- **Two new program files ship beside the server.** `sql_workers.py` holds the PowerShells kept running for database queries (6.56). `report_cache.py` holds the short cache in front of each report. Both used to be in `serve_dashboard.py`. Installs and updates copy them like the other program files, and the server re-exports every moved name.
+- **One way to start PowerShell.** The report fetch, the database queries and the database checks used to repeat the same start-up and failure handling. All three now go through one function, so each failure gives the same advice, and a new test checks that every program the app starts runs without a window.
+- **Shorter, simpler functions.** The checks on a database view's parameters, the reading of a request's values and page position, the reading of a database answer, the connection checks and the server start-up are split into small named steps. Their behaviour and every message are unchanged.
+
 ## 6.58
 
 - **Copy list.** A **Copy list** link beside the permit count copies every permit the list matches as a table. That includes the rows not drawn yet behind **Show more**, in the order shown. Each permit has its number, address, description, staff, status, date and days, the same as on screen. It pastes into Excel as columns and into an Outlook message as a table. Contact names, phone numbers and emails are never included. A value Excel would treat as a formula (starting with = + - or @) is pasted as text.

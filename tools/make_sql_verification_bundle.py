@@ -14,7 +14,7 @@ import zipfile
 from make_release import ROOT, read_version
 
 FILES = (
-    "serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "tools/sql_discovery.py", "tools/sql_dev.py",
+    "serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "tools/sql_discovery.py", "tools/sql_dev.py",
     "Permit_Review_Dashboard.html", "docs/SQL_DEVELOPMENT_LOOP.md",
     "docs/NEXT_SESSION.md", "docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md",
     "docs/archive/SQL_VERIFICATION_SESSION.md", "docs/SQL_FIRST_DATASET_CHECKLIST.md",

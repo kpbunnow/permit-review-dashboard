@@ -183,68 +183,118 @@ def _param_defs(spec):
     return tuple(spec.get("params", ()))
 
 
+def _bounded_int(value):
+    """A real int (not a bool, which Python counts as one)."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _length_problem(d):
+    if not (isinstance(d.get("max_len"), int) and 1 <= d["max_len"] <= 200):
+        return "needs max_len (1-200)"
+    return None
+
+
+def _enum_problem(d):
+    values = d.get("values")
+    if not (isinstance(values, tuple) and values
+            and all(isinstance(v, str) and v and _utf16_length(v) <= 60 for v in values)):
+        return "needs a tuple of values"
+    return None
+
+
+def _int_problem(d):
+    if not (_bounded_int(d.get("min")) and _bounded_int(d.get("max")) and d["min"] <= d["max"]):
+        return "needs min and max"
+    return None
+
+
+def _date_problem(d):
+    try:
+        low = datetime.date.fromisoformat(d.get("min", "1900-01-01"))
+        high = datetime.date.fromisoformat(d.get("max", "2100-12-31"))
+        if low > high:
+            raise ValueError("reversed dates")
+    except (ValueError, TypeError):
+        return "needs real, ordered date bounds"
+    return None
+
+
+def _cursor_problem(d):
+    if d.get("required") or "default" in d:
+        return "(a page position) cannot be required or have a default"
+    return None
+
+
+# The bounds each parameter type must declare. Each check returns the end of
+# the problem sentence ("parameter <name> ...") or None. The cursor check runs
+# after the default check, as it always has, so problem lists keep their order.
+_TYPE_BOUND_CHECKS = {
+    "record": _length_problem, "text": _length_problem,
+    "enum": _enum_problem, "int": _int_problem, "date": _date_problem,
+}
+
+
+def _definition_problems(d, names):
+    """Problems with one parameter definition. Adds its name to names (to
+    catch a name declared twice) once the name itself is acceptable."""
+    if not isinstance(d, dict) or not set(d) <= QUERY_PARAMETER_FIELDS:
+        return ["a parameter definition has unknown fields"]
+    problems = []
+    name, kind = d.get("name"), d.get("type")
+    if "required" in d and not isinstance(d["required"], bool):
+        problems.append("parameter required must be True or False")
+    if not isinstance(name, str) or not _PARAM_NAME.match(name):
+        return problems + ["parameter names must be lower-case letters, digits and _"]
+    if name in names:
+        problems.append("parameter %s is declared twice" % name)
+    names.append(name)
+    if kind not in QUERY_PARAMETER_TYPES:
+        return problems + ["parameter %s has an unknown type" % name]
+    check = _TYPE_BOUND_CHECKS.get(kind)
+    problem = check(d) if check else None
+    if problem:
+        problems.append("parameter %s %s" % (name, problem))
+    if "default" in d and d["default"] is not None:
+        try:
+            _normalize_param(d, str(d["default"]))
+        except ParameterError:
+            problems.append("parameter %s has an invalid default" % name)
+    if kind == "cursor" and _cursor_problem(d):
+        problems.append("parameter %s %s" % (name, _cursor_problem(d)))
+    return problems
+
+
+def _paging_problems(spec, params):
+    """Problems with a view's paging: its keys, its one cursor and its limit."""
+    paging = spec.get("paging")
+    cursors = [d["name"] for d in params if isinstance(d, dict) and d.get("type") == "cursor"]
+    if paging is None:
+        return ["a cursor parameter needs a paging definition"] if cursors else []
+    problems = []
+    keys, cursor, limit = paging.get("keys"), paging.get("cursor"), paging.get("limit")
+    if set(paging) != {"keys", "cursor", "limit"} or not (isinstance(keys, tuple) and keys
+                                                            and all(k in spec.get("required", ()) for k in keys)):
+        problems.append("paging needs keys (part of the row key), cursor and limit")
+    if cursors != [cursor]:
+        problems.append("paging's cursor must be the view's one cursor parameter")
+    if not any(isinstance(d, dict) and d.get("name") == limit and d.get("type") == "int" for d in params):
+        problems.append("paging's limit must be a declared int parameter")
+    return problems
+
+
 def query_parameter_problems(view_id, spec):
     """Problems with a view's declared parameters, paging and query binding."""
     problems = []
     params = _param_defs(spec)
     names = []
     for d in params:
-        if not isinstance(d, dict) or not set(d) <= QUERY_PARAMETER_FIELDS:
-            problems.append("a parameter definition has unknown fields")
-            continue
-        name, kind = d.get("name"), d.get("type")
-        if "required" in d and not isinstance(d["required"], bool):
-            problems.append("parameter required must be True or False")
-        if not isinstance(name, str) or not _PARAM_NAME.match(name):
-            problems.append("parameter names must be lower-case letters, digits and _")
-            continue
-        if name in names:
-            problems.append("parameter %s is declared twice" % name)
-        names.append(name)
-        if kind not in QUERY_PARAMETER_TYPES:
-            problems.append("parameter %s has an unknown type" % name)
-            continue
-        if kind in ("record", "text") and not (isinstance(d.get("max_len"), int) and 1 <= d["max_len"] <= 200):
-            problems.append("parameter %s needs max_len (1-200)" % name)
-        if kind == "enum" and not (isinstance(d.get("values"), tuple) and d["values"]
-                                   and all(isinstance(v, str) and v and _utf16_length(v) <= 60 for v in d["values"])):
-            problems.append("parameter %s needs a tuple of values" % name)
-        if kind == "int" and not (isinstance(d.get("min"), int) and not isinstance(d.get("min"), bool)
-                                  and isinstance(d.get("max"), int) and not isinstance(d.get("max"), bool)
-                                  and d["min"] <= d["max"]):
-            problems.append("parameter %s needs min and max" % name)
-        if kind == "date":
-            try:
-                low = datetime.date.fromisoformat(d.get("min", "1900-01-01"))
-                high = datetime.date.fromisoformat(d.get("max", "2100-12-31"))
-                if low > high:
-                    raise ValueError("reversed dates")
-            except (ValueError, TypeError):
-                problems.append("parameter %s needs real, ordered date bounds" % name)
-        if "default" in d and d["default"] is not None:
-            try:
-                _normalize_param(d, str(d["default"]))
-            except ParameterError:
-                problems.append("parameter %s has an invalid default" % name)
-        if kind == "cursor" and (d.get("required") or "default" in d):
-            problems.append("parameter %s (a page position) cannot be required or have a default" % name)
+        problems.extend(_definition_problems(d, names))
     if len(names) > QUERY_PARAMETERS_MAX:
         problems.append("a view may declare at most %d parameters" % QUERY_PARAMETERS_MAX)
-    paging = spec.get("paging")
-    cursors = [d["name"] for d in params if isinstance(d, dict) and d.get("type") == "cursor"]
-    if paging is not None:
-        keys, cursor, limit = paging.get("keys"), paging.get("cursor"), paging.get("limit")
-        if set(paging) != {"keys", "cursor", "limit"} or not (isinstance(keys, tuple) and keys
-                                                                and all(k in spec.get("required", ()) for k in keys)):
-            problems.append("paging needs keys (part of the row key), cursor and limit")
-        if cursors != [cursor]:
-            problems.append("paging's cursor must be the view's one cursor parameter")
-        if not any(isinstance(d, dict) and d.get("name") == limit and d.get("type") == "int" for d in params):
-            problems.append("paging's limit must be a declared int parameter")
-    elif cursors:
-        problems.append("a cursor parameter needs a paging definition")
+    problems.extend(_paging_problems(spec, params))
     if params and set(spec.get("payload") or {}) != {"max_rows", "max_bytes", "max_value_chars"}:
         problems.append("a parameterized view needs a complete payload budget (max_rows, max_bytes, max_value_chars)")
+    paging = spec.get("paging")
     if paging and not problems:
         page_limit = next(d for d in params if d["name"] == paging["limit"])
         if page_limit["min"] < 1 or page_limit["max"] + 1 > spec["payload"]["max_rows"]:
@@ -322,52 +372,74 @@ def _utf16_length(value):
         raise ParameterError("text contains an invalid Unicode character")
 
 
+def _normal_record(d, raw):
+    v = raw.strip().upper()
+    if not v or len(v) > d["max_len"] or not _RECORD_VALUE.match(v):
+        raise ParameterError("%s is not a permit or record number" % d["name"])
+    return v
+
+
+def _normal_text(d, raw):
+    v = unicodedata.normalize("NFC", raw).strip()
+    if not v or _CONTROL_CHARS.search(v):
+        raise ParameterError("%s is empty or holds control characters" % d["name"])
+    if _utf16_length(v) > d["max_len"]:
+        raise ParameterError("%s is longer than %d characters" % (d["name"], d["max_len"]))
+    return v
+
+
+def _normal_enum(d, raw):
+    if raw not in d["values"]:
+        raise ParameterError("%s is not one of its allowed values" % d["name"])
+    return raw
+
+
+def _normal_date(d, raw):
+    name = d["name"]
+    if not _DATE_VALUE.match(raw):
+        raise ParameterError("%s is not a date (YYYY-MM-DD)" % name)
+    try:
+        day = datetime.date.fromisoformat(raw)
+    except ValueError:
+        raise ParameterError("%s is not a real calendar date" % name)
+    low = datetime.date.fromisoformat(d.get("min", "1900-01-01"))
+    high = datetime.date.fromisoformat(d.get("max", "2100-12-31"))
+    if not low <= day <= high:
+        raise ParameterError("%s is outside its allowed dates" % name)
+    return day.isoformat()
+
+
+def _normal_int(d, raw):
+    name = d["name"]
+    if not _INT_VALUE.match(raw):
+        raise ParameterError("%s is not a whole number" % name)
+    n = int(raw)
+    if not d["min"] <= n <= d["max"]:
+        raise ParameterError("%s is outside %d-%d" % (name, d["min"], d["max"]))
+    return str(n)
+
+
+def _normal_cursor(d, raw):
+    if len(raw) > CURSOR_MAX_CHARS or not re.match(r"^[A-Za-z0-9_-]+$", raw):
+        raise ParameterError("%s is not a page position this dashboard issued" % d["name"])
+    return raw
+
+
+_NORMALIZERS = {
+    "record": _normal_record, "text": _normal_text, "enum": _normal_enum,
+    "date": _normal_date, "int": _normal_int, "cursor": _normal_cursor,
+}
+
+
 def _normalize_param(d, raw):
     """One value, checked and normalized for its declared type (a string, or
     raise ParameterError). Never echoes the value."""
-    name, kind = d["name"], d["type"]
     if raw == "":
-        raise ParameterError("%s has no value" % name)
-    if kind == "record":
-        v = raw.strip().upper()
-        if not v or len(v) > d["max_len"] or not _RECORD_VALUE.match(v):
-            raise ParameterError("%s is not a permit or record number" % name)
-        return v
-    if kind == "text":
-        v = unicodedata.normalize("NFC", raw).strip()
-        if not v or _CONTROL_CHARS.search(v):
-            raise ParameterError("%s is empty or holds control characters" % name)
-        if _utf16_length(v) > d["max_len"]:
-            raise ParameterError("%s is longer than %d characters" % (name, d["max_len"]))
-        return v
-    if kind == "enum":
-        if raw not in d["values"]:
-            raise ParameterError("%s is not one of its allowed values" % name)
-        return raw
-    if kind == "date":
-        if not _DATE_VALUE.match(raw):
-            raise ParameterError("%s is not a date (YYYY-MM-DD)" % name)
-        try:
-            day = datetime.date.fromisoformat(raw)
-        except ValueError:
-            raise ParameterError("%s is not a real calendar date" % name)
-        low = datetime.date.fromisoformat(d.get("min", "1900-01-01"))
-        high = datetime.date.fromisoformat(d.get("max", "2100-12-31"))
-        if not low <= day <= high:
-            raise ParameterError("%s is outside its allowed dates" % name)
-        return day.isoformat()
-    if kind == "int":
-        if not _INT_VALUE.match(raw):
-            raise ParameterError("%s is not a whole number" % name)
-        n = int(raw)
-        if not d["min"] <= n <= d["max"]:
-            raise ParameterError("%s is outside %d-%d" % (name, d["min"], d["max"]))
-        return str(n)
-    if kind == "cursor":
-        if len(raw) > CURSOR_MAX_CHARS or not re.match(r"^[A-Za-z0-9_-]+$", raw):
-            raise ParameterError("%s is not a page position this dashboard issued" % name)
-        return raw
-    raise ParameterError("%s has an unknown type" % name)
+        raise ParameterError("%s has no value" % d["name"])
+    normal = _NORMALIZERS.get(d["type"])
+    if normal is None:
+        raise ParameterError("%s has an unknown type" % d["name"])
+    return normal(d, raw)
 
 
 class ViewRequest:
@@ -457,11 +529,9 @@ def make_cursor(request, keyset):
     return token
 
 
-def parse_view_request(view_id, query):
-    """Validate a request's query string for a registered view and return its
-    ViewRequest, or raise ParameterError (before anything runs)."""
-    spec = _views[view_id]
-    defs = _param_defs(spec)
+def _given_values(defs, query):
+    """The request's name=value pairs as a dict, refusing unknown and repeated
+    names (before any value is looked at)."""
     if len(query) > QUERY_STRING_MAX_CHARS:
         raise ParameterError("the request is too long")
     try:
@@ -478,6 +548,35 @@ def parse_view_request(view_id, query):
         if name in given:
             raise ParameterError("%s was given more than once" % name)
         given[name] = raw
+    return given
+
+
+def _cursor_keyset(view_id, spec, request, cursor_raw):
+    """The key values a page position carries, once it is proven to be one
+    this server issued for this same list (its digest and signature)."""
+    keys = spec["paging"]["keys"]
+    try:
+        padded = cursor_raw + "=" * (-len(cursor_raw) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("ascii"))
+    except (ValueError, UnicodeDecodeError, binascii.Error):
+        raise ParameterError("%s is not a page position this dashboard issued" % spec["paging"]["cursor"])
+    if (not isinstance(data, dict) or data.get("s") != _cursor_digest(view_id, request.list_scope())
+            or not isinstance(data.get("k"), list) or len(data["k"]) != len(keys)
+            or not all(isinstance(k, str) and 0 < len(k) <= 400 for k in data["k"])):
+        raise ParameterError("the page position belongs to a different list or version; start again from the first page")
+    raw = json.dumps({"s": data["s"], "k": data["k"]}, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    expected = hmac.new(_CURSOR_SECRET, raw, hashlib.sha256).hexdigest()
+    if not isinstance(data.get("m"), str) or not hmac.compare_digest(data["m"], expected):
+        raise ParameterError("the page position is invalid or belongs to an earlier session; start again from the first page")
+    return data["k"]
+
+
+def parse_view_request(view_id, query):
+    """Validate a request's query string for a registered view and return its
+    ViewRequest, or raise ParameterError (before anything runs)."""
+    spec = _views[view_id]
+    defs = _param_defs(spec)
+    given = _given_values(defs, query)
     values = []
     cursor_raw = None
     for d in defs:
@@ -493,19 +592,5 @@ def parse_view_request(view_id, query):
         values.append((name, value))
     request = ViewRequest(view_id, values)
     if cursor_raw is not None:
-        keys = spec["paging"]["keys"]
-        try:
-            padded = cursor_raw + "=" * (-len(cursor_raw) % 4)
-            data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("ascii"))
-        except (ValueError, UnicodeDecodeError, binascii.Error):
-            raise ParameterError("%s is not a page position this dashboard issued" % spec["paging"]["cursor"])
-        if (not isinstance(data, dict) or data.get("s") != _cursor_digest(view_id, request.list_scope())
-                or not isinstance(data.get("k"), list) or len(data["k"]) != len(keys)
-                or not all(isinstance(k, str) and 0 < len(k) <= 400 for k in data["k"])):
-            raise ParameterError("the page position belongs to a different list or version; start again from the first page")
-        raw = json.dumps({"s": data["s"], "k": data["k"]}, separators=(",", ":"), ensure_ascii=True).encode("ascii")
-        expected = hmac.new(_CURSOR_SECRET, raw, hashlib.sha256).hexdigest()
-        if not isinstance(data.get("m"), str) or not hmac.compare_digest(data["m"], expected):
-            raise ParameterError("the page position is invalid or belongs to an earlier session; start again from the first page")
-        request = ViewRequest(view_id, values, data["k"])
+        request = ViewRequest(view_id, values, _cursor_keyset(view_id, spec, request, cursor_raw))
     return request

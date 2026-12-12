@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.58**. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime: **v6.59**. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 

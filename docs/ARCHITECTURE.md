@@ -82,7 +82,10 @@ shipped with each release; never read from a file at run time), so this
 module holds only the server logic. Since 6.54 the database views' source
 contracts, typed request parameters and page cursors are in
 `source_requests.py`; it never imports the server (which runs as `__main__`),
-and is handed the registries it checks with `use_registries()`.
+and is handed the registries it checks with `use_registries()`. Since 6.59
+the PowerShells kept running for database queries (the worker pool) are in
+`sql_workers.py`; the server decides when to use them and when to fall back; the short cache
+in front of each report (below) is `report_cache.py`.
 
 Protections against a slow or failing SSRS:
 

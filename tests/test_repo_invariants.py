@@ -163,6 +163,30 @@ JS_STYLE_RULES = [
 ]
 
 
+class NoConsoleWindowTests(unittest.TestCase):
+    """Hard rule 10: under pythonw every console program the app starts
+    needs CREATE_NO_WINDOW, or Windows flashes a black window each time."""
+
+    # The one start without it is the browser window itself (a GUI program).
+    GUI_STARTS = {("launch_app.py", "Popen", ("close_fds",))}
+
+    def test_every_child_program_is_started_without_a_window(self):
+        import ast
+        for name in ("serve_dashboard.py", "sql_workers.py", "report_cache.py", "launch_app.py", "source_requests.py",
+                     "report_scripts.py", "report_powershell.py", "install_dashboard.py",
+                     "Permit_Dashboard.pyw"):
+            with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name) and node.func.value.id == "subprocess"
+                        and node.func.attr in ("run", "Popen", "call", "check_call", "check_output")):
+                    keywords = tuple(k.arg for k in node.keywords)
+                    if (name, node.func.attr, keywords) in self.GUI_STARTS:
+                        continue
+                    self.assertIn("creationflags", keywords, "%s line %d" % (name, node.lineno))
+
+
 class JsStyleTests(unittest.TestCase):
     """Keep the ~3,300 lines of dashboard JS in one consistent style."""
 
@@ -232,7 +256,7 @@ class BuildTests(unittest.TestCase):
 class RuntimeFilesTests(unittest.TestCase):
 
     def test_runtime_files_present(self):
-        for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "Permit_Review_Dashboard.html",
+        for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "Permit_Review_Dashboard.html",
                      "Start_Dashboard.bat", "Start_Dashboard.ps1",
                      "Run_Service.bat", "Run_Service.ps1", "launch_app.py",
                      "install_dashboard.py", "Install_Dashboard.bat", "Uninstall_Dashboard.bat",

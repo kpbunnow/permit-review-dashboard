@@ -42,7 +42,6 @@ import logging
 import logging.handlers
 import os
 import re
-import secrets
 import socket
 import socketserver
 import subprocess
@@ -60,6 +59,10 @@ import report_scripts
 # Also shipped beside it (6.54): source contracts, typed request parameters
 # and page cursors for the database views.
 import source_requests
+# And (6.59) the PowerShells kept running for the database queries, and the
+# short cache in front of each report.
+import sql_workers
+import report_cache
 
 
 # ----------------------------------------------------------------------------
@@ -68,7 +71,7 @@ import source_requests
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.58"
+VERSION = "6.59"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -754,7 +757,44 @@ def _hint_for_code(code, url=None):
 # gets a NEW visible console window - one black flash per Refresh - unless it
 # is started with CREATE_NO_WINDOW. Harmless when a console already exists,
 # and 0 (no flag) on every other platform.
-_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+_NO_WINDOW = sql_workers.NO_WINDOW
+
+POWERSHELL_MISSING = ("powershell.exe was not found. This server requires PowerShell, "
+                      "which ships with every supported version of Windows.")
+
+
+def _run_powershell(script, env, timeout, timed_out, missing=POWERSHELL_MISSING):
+    """Run one PowerShell script with no window and return the finished
+    process (stdout and stderr as bytes). Raises SSRSError(500, missing) when
+    PowerShell is not installed, and the given timed_out SSRSError when it
+    runs past timeout seconds. Every one-shot PowerShell the server starts
+    goes through here (6.59), so the window flag and the two failures that
+    tell staff what to do are written once."""
+    try:
+        return subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive",
+             "-ExecutionPolicy", "Bypass", "-Command", script],
+            capture_output=True,
+            timeout=timeout,
+            env=env,
+            creationflags=_NO_WINDOW,
+        )
+    except FileNotFoundError:
+        raise SSRSError(500, missing)
+    except subprocess.TimeoutExpired:
+        raise timed_out
+
+
+def _error_line(text):
+    """(code, message) from a script's "ERR:<code>:<message>" answer (text
+    after "ERR:"). A missing or unreadable code is 0: the server could not be
+    reached. Split once: messages contain colons."""
+    parts = text.split(":", 1)
+    try:
+        code = int(parts[0])
+    except (ValueError, IndexError):
+        code = 0
+    return code, (parts[1] if len(parts) > 1 else "(no message)")
 
 
 def _run_powershell_fetch(url=None):
@@ -767,32 +807,10 @@ def _run_powershell_fetch(url=None):
     env["SSRS_URL"] = url
     env["SSRS_TIMEOUT_SEC"] = str(SSRS_TIMEOUT)
 
-    try:
-        result = subprocess.run(
-            [
-                "powershell.exe",
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy", "Bypass",
-                "-Command", _PS_FETCH_SCRIPT,
-            ],
-            capture_output=True,
-            timeout=SSRS_TIMEOUT + 30,
-            env=env,
-            creationflags=_NO_WINDOW,
-        )
-    except FileNotFoundError:
-        raise SSRSError(
-            500,
-            "powershell.exe was not found. This server requires PowerShell, "
-            "which ships with every supported version of Windows.",
-        )
-    except subprocess.TimeoutExpired:
-        raise SSRSError(
-            504,
-            "PowerShell did not return within %d seconds while fetching SSRS."
-            % (SSRS_TIMEOUT + 30),
-        )
+    result = _run_powershell(
+        _PS_FETCH_SCRIPT, env, SSRS_TIMEOUT + 30,
+        SSRSError(504, "PowerShell did not return within %d seconds while fetching SSRS."
+                  % (SSRS_TIMEOUT + 30)))
 
     stdout = result.stdout.decode("utf-8", errors="replace").strip()
     stderr = result.stderr.decode("utf-8", errors="replace").strip()
@@ -804,12 +822,7 @@ def _run_powershell_fetch(url=None):
             raise SSRSError(500, "Could not decode the PowerShell response (%s)." % exc)
 
     if stdout.startswith("ERR:"):
-        parts = stdout[4:].split(":", 1)        # split once; messages contain colons
-        try:
-            code = int(parts[0])
-        except (ValueError, IndexError):
-            code = 0
-        message = parts[1] if len(parts) > 1 else "(no message)"
+        code, message = _error_line(stdout[4:])
         reason = ""
         if "\nBODY64:" in message:
             message, body64 = message.rsplit("\nBODY64:", 1)
@@ -1040,128 +1053,20 @@ SQL_WORKER_IDLE_SECONDS = 900   # one unused this long is ended (memory)
 _sql_workers = None
 
 
-class _WorkerFailed(Exception):
-    """A running PowerShell did not answer as agreed; the query is retried
-    in its own process."""
+# The processes themselves: sql_workers.py (6.59). Re-exported under their
+# old names so callers and tests keep using serve_dashboard.<name>.
+_WorkerFailed = sql_workers.WorkerFailed
+_WorkerTimedOut = sql_workers.WorkerTimedOut
 
 
-class _WorkerTimedOut(Exception):
-    """The query did not finish in time (that PowerShell has been ended)."""
+def _SqlWorker():
+    """One worker running this server's worker script."""
+    return sql_workers.SqlWorker(_PS_SQL_WORKER_SCRIPT)
 
 
-class _SqlWorker:
-    def __init__(self):
-        env = {k: v for k, v in os.environ.items() if not k.startswith("REPORT_")}
-        self.proc = subprocess.Popen(
-            ["powershell.exe", "-NoProfile", "-NonInteractive",
-             "-ExecutionPolicy", "Bypass", "-Command", _PS_SQL_WORKER_SCRIPT],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            env=env, creationflags=_NO_WINDOW)
-        self.last_used = time.monotonic()
-
-    def alive(self):
-        return self.proc.poll() is None
-
-    def run(self, settings, timeout):
-        """One query: `settings` are its REPORT_* values. Returns what the
-        script wrote (the OK:/ERR: answer) as bytes."""
-        marker = secrets.token_hex(16).encode("ascii")
-        line = marker + b" " + base64.b64encode(json.dumps(settings).encode("utf-8")) + b"\n"
-        end = b"\n" + marker + b"\n"
-        out = bytearray()
-        done = threading.Event()
-        failed = []
-
-        def read():
-            fd = self.proc.stdout.fileno()
-            try:
-                while not out.endswith(end):
-                    chunk = os.read(fd, 1 << 20)
-                    if not chunk:
-                        failed.append("ended")
-                        break
-                    out.extend(chunk)
-            except OSError:
-                failed.append("read")
-            done.set()
-
-        reader = threading.Thread(target=read, daemon=True, name="sql-worker-read")
-        try:
-            self.proc.stdin.write(line)
-            self.proc.stdin.flush()
-        except OSError:
-            raise _WorkerFailed("could not send the query")
-        reader.start()
-        if not done.wait(timeout):
-            self.stop()
-            raise _WorkerTimedOut()
-        if failed:
-            self.stop()
-            raise _WorkerFailed("the PowerShell ended")
-        self.last_used = time.monotonic()
-        return bytes(out[:-len(end)])
-
-    def stop(self):
-        try:
-            if self.alive():
-                try:
-                    self.proc.stdin.write(b"QUIT\n")
-                    self.proc.stdin.flush()
-                except OSError:
-                    pass
-                try:
-                    self.proc.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    self.proc.kill()
-        except OSError:
-            pass
-        for pipe in (self.proc.stdin, self.proc.stdout):
-            try:
-                pipe.close()
-            except OSError:
-                pass
-
-
-class _SqlWorkerPool:
-    def __init__(self, kept):
-        self.kept = kept
-        self.idle = []
-        self.lock = threading.Lock()
-        self.closed = False
-
-    def _take(self):
-        now = time.monotonic()
-        with self.lock:
-            stale = [w for w in self.idle if not w.alive() or now - w.last_used > SQL_WORKER_IDLE_SECONDS]
-            self.idle = [w for w in self.idle if w not in stale]
-            worker = self.idle.pop() if self.idle else None
-        for w in stale:
-            w.stop()
-        return worker or _SqlWorker()
-
-    def _give(self, worker):
-        with self.lock:
-            if not self.closed and worker.alive() and len(self.idle) < self.kept:
-                self.idle.append(worker)
-                return
-        worker.stop()
-
-    def run(self, settings, timeout):
-        worker = self._take()
-        try:
-            out = worker.run(settings, timeout)
-        except BaseException:
-            worker.stop()
-            raise
-        self._give(worker)
-        return out
-
-    def close(self):
-        with self.lock:
-            self.closed = True
-            idle, self.idle = self.idle, []
-        for w in idle:
-            w.stop()
+def _SqlWorkerPool(kept):
+    """A pool running this server's worker script (sql_workers.SqlWorkerPool)."""
+    return sql_workers.SqlWorkerPool(kept, _PS_SQL_WORKER_SCRIPT, SQL_WORKER_IDLE_SECONDS)
 
 
 def start_sql_workers():
@@ -1200,15 +1105,9 @@ def _payload_budget(report):
                  if view["report"] == report), {})
 
 
-def _run_sql_report(report, selftest=False, request=None, budget=None):
-    """Run one report's query (_SQL_REPORTS) with the user's Windows sign-in
-    and return the rows as that report's XML (bytes), or raise SSRSError with
-    what to do. `request` (a ViewRequest) supplies typed, bound parameters;
-    its values are removed from any error text. `budget` overrides the
-    report's payload budget (a parameterized view's own)."""
-    spec = _SQL_REPORTS[report]
-    sql = globals()[spec["sql"]]            # looked up now, so tests can replace it
-    timeout = globals()[spec["timeout"]]
+def _sql_report_env(spec, sql, timeout, budget, request, selftest):
+    """The REPORT_* settings PS_SQL_SCRIPT (and a worker) reads for one query,
+    on a copy of this process's environment."""
     env = os.environ.copy()
     env["REPORT_SQL_B64"] = base64.b64encode(sql.encode("utf-8")).decode("ascii")
     env["REPORT_SQL_CONNECTION"] = _land_use_connection_string()
@@ -1218,80 +1117,89 @@ def _run_sql_report(report, selftest=False, request=None, budget=None):
     env["REPORT_XML_TABLIX"] = spec["tablix"]
     env["REPORT_XML_PREFIX"] = spec["prefix"]
     env["REPORT_XML_OMIT_NULL"] = "1" if spec["omit_null"] else "0"
-    budget = budget if budget is not None else _payload_budget(report)
     env.pop("REPORT_SQL_PARAMS_B64", None)
     if request is not None and request.bound():
         env["REPORT_SQL_PARAMS_B64"] = base64.b64encode(
             json.dumps(request.bound(), separators=(",", ":"), ensure_ascii=True).encode("ascii")).decode("ascii")
-    redact = request.redact if request is not None else (lambda text: text)
     env["REPORT_MAX_ROWS"] = str(budget.get("max_rows", 0))
     env["REPORT_MAX_BYTES"] = str(budget.get("max_bytes", 0))
     env["REPORT_MAX_VALUE_CHARS"] = str(budget.get("max_value_chars", 0))
     env.pop("REPORT_SQL_SELFTEST", None)
     if selftest:
         env["REPORT_SQL_SELFTEST"] = "1"
+    return env
+
+
+def _sql_worker_answer(env, timeout, timed_out, label):
+    """The answer line from a running worker (6.56), or None when there is no
+    pool or the worker failed (the caller then runs the query on its own)."""
+    pool = _sql_workers
+    if pool is None:
+        return None
+    try:
+        return pool.run({k: v for k, v in env.items() if k.startswith("REPORT_")}, timeout).strip()
+    except _WorkerTimedOut:
+        raise timed_out
+    except (_WorkerFailed, OSError) as exc:
+        log.info("Database query PowerShell failed (%s); running the %s query on its own",
+                 type(exc).__name__, label)
+        return None
+
+
+def _sql_report_data(raw, budget):
+    """The XML bytes of an "OK:<base64>" answer, held to its byte budget."""
+    limit = budget.get("max_bytes", 0)
+    if limit and len(raw) - 3 > 4 * ((limit + 2) // 3):
+        raise SSRSError(413, HISTORY_LIMIT_HINT)
+    try:
+        data = base64.b64decode(raw[3:], validate=True)
+    except (ValueError, TypeError) as exc:
+        raise SSRSError(500, "Could not decode the database response (%s)." % exc)
+    if limit and len(data) > limit:
+        raise SSRSError(413, HISTORY_LIMIT_HINT)
+    return data
+
+
+def _sql_report_error(text, request, spec, label, where, redact):
+    """The SSRSError for an "ERR:" answer (text after "ERR:"), with where the
+    query failed (SQL#<number>@<line>) kept apart from the message."""
+    code, detail = _error_line(text)
+    sql_number = sql_line = None
+    where_failed = _SQL_ERROR_PLACE.match(detail)
+    if where_failed:
+        sql_number, sql_line = int(where_failed.group(1)), int(where_failed.group(2))
+        detail = detail[where_failed.end():] or "(no message)"
+    failure = _sql_failure(code, redact(detail), request, spec, label, where)
+    failure.sql_number, failure.sql_line = sql_number, sql_line
+    return failure
+
+
+def _run_sql_report(report, selftest=False, request=None, budget=None):
+    """Run one report's query (_SQL_REPORTS) with the user's Windows sign-in
+    and return the rows as that report's XML (bytes), or raise SSRSError with
+    what to do. `request` (a ViewRequest) supplies typed, bound parameters;
+    its values are removed from any error text. `budget` overrides the
+    report's payload budget (a parameterized view's own)."""
+    spec = _SQL_REPORTS[report]
+    sql = globals()[spec["sql"]]            # looked up now, so tests can replace it
+    timeout = globals()[spec["timeout"]]
+    budget = budget if budget is not None else _payload_budget(report)
+    env = _sql_report_env(spec, sql, timeout, budget, request, selftest)
+    redact = request.redact if request is not None else (lambda text: text)
     label = spec["label"]
     where = spec.get("where") or "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
     timed_out = SSRSError(504, "Database: the %s query did not finish within %d seconds. "
                                "Try Refresh data again later." % (label, timeout + 30))
-    raw = None
-    pool = _sql_workers
-    if pool is not None:
-        # 6.56: a PowerShell already running (and the row writer compiled).
-        try:
-            raw = pool.run({k: v for k, v in env.items() if k.startswith("REPORT_")}, timeout + 30).strip()
-            stderr_bytes = b""
-        except _WorkerTimedOut:
-            raise timed_out
-        except (_WorkerFailed, OSError) as exc:
-            log.info("Database query PowerShell failed (%s); running the %s query on its own",
-                     type(exc).__name__, label)
-            raw = None
+    raw = _sql_worker_answer(env, timeout + 30, timed_out, label)
+    stderr_bytes = b""
     if raw is None:
-        try:
-            result = subprocess.run(
-                ["powershell.exe", "-NoProfile", "-NonInteractive",
-                 "-ExecutionPolicy", "Bypass", "-Command", _PS_SQL_SCRIPT],
-                capture_output=True,
-                timeout=timeout + 30,
-                env=env,
-                creationflags=_NO_WINDOW,
-            )
-        except FileNotFoundError:
-            raise SSRSError(500, "powershell.exe was not found. This server requires PowerShell, "
-                                 "which ships with every supported version of Windows.")
-        except subprocess.TimeoutExpired:
-            raise timed_out
-        raw = result.stdout.strip()
-        stderr_bytes = result.stderr
+        result = _run_powershell(_PS_SQL_SCRIPT, env, timeout + 30, timed_out)
+        raw, stderr_bytes = result.stdout.strip(), result.stderr
     if raw.startswith(b"OK:"):
-        limit = budget.get("max_bytes", 0)
-        if limit and len(raw) - 3 > 4 * ((limit + 2) // 3):
-            raise SSRSError(413, HISTORY_LIMIT_HINT)
-        try:
-            data = base64.b64decode(raw[3:], validate=True)
-        except (ValueError, TypeError) as exc:
-            raise SSRSError(500, "Could not decode the database response (%s)." % exc)
-        if limit and len(data) > limit:
-            raise SSRSError(413, HISTORY_LIMIT_HINT)
-        return data
+        return _sql_report_data(raw, budget)
     stdout = raw.decode("utf-8", errors="replace")
     if stdout.startswith("ERR:"):
-        parts = stdout[4:].split(":", 1)
-        try:
-            code = int(parts[0])
-        except (ValueError, IndexError):
-            code = 0
-        detail = parts[1] if len(parts) > 1 else "(no message)"
-        sql_number = sql_line = None
-        where_failed = _SQL_ERROR_PLACE.match(detail)
-        if where_failed:
-            sql_number, sql_line = int(where_failed.group(1)), int(where_failed.group(2))
-            detail = detail[where_failed.end():] or "(no message)"
-        detail = redact(detail)
-        failure = _sql_failure(code, detail, request, spec, label, where)
-        failure.sql_number, failure.sql_line = sql_number, sql_line
-        raise failure
+        raise _sql_report_error(stdout[4:], request, spec, label, where, redact)
     stderr = stderr_bytes.decode("utf-8", errors="replace").strip()
     if request is not None:
         raise SSRSError(500, "The data query returned an unexpected answer. Retry or ask the maintainer to check this source.")
@@ -1393,19 +1301,9 @@ def _run_powershell_db_probes(selftest=False):
         env["DB_PROBE_%d_SQL_B64" % i] = base64.b64encode(sql.encode("utf-8")).decode("ascii")
     if selftest:
         env["DB_PROBE_SELFTEST"] = "1"
-    try:
-        result = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive",
-             "-ExecutionPolicy", "Bypass", "-Command", _PS_DB_PROBE_SCRIPT],
-            capture_output=True,
-            timeout=DB_PROBE_TIMEOUT * len(DB_PROBES) + 30,
-            env=env,
-            creationflags=_NO_WINDOW,
-        )
-    except FileNotFoundError:
-        raise SSRSError(500, "powershell.exe was not found.")
-    except subprocess.TimeoutExpired:
-        raise SSRSError(504, "The database checks did not finish in time.")
+    result = _run_powershell(_PS_DB_PROBE_SCRIPT, env, DB_PROBE_TIMEOUT * len(DB_PROBES) + 30,
+                             SSRSError(504, "The database checks did not finish in time."),
+                             missing="powershell.exe was not found.")
     answers = _ProbeAnswers()
     for line in result.stdout.decode("ascii", errors="replace").splitlines():
         match = _DB_PROBE_LINE.match(line.strip())
@@ -1606,26 +1504,38 @@ def _report_rows(data, required=(), budget=None):
         for event, el in ET.iterparse(io.BytesIO(data), events=("start", "end")):
             if event == "start":
                 if root is None:
-                    tag = el.tag
-                    ns = tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
-                    root = (ns, tag.rsplit("}", 1)[-1], el.get("Name", ""))
+                    root = (_tag_namespace(el.tag), el.tag.rsplit("}", 1)[-1], el.get("Name", ""))
                 continue
-            if el.tag.rsplit("}", 1)[-1] == "Details":
-                rows += 1
-                if budget.get("max_rows") and rows > budget["max_rows"]:
-                    raise SSRSError(413, HISTORY_LIMIT_HINT)
-                if budget.get("max_value_chars") and any(len(v) > budget["max_value_chars"] or (not v.isascii() and len(v.encode("utf-16-le")) > 2 * budget["max_value_chars"]) for v in el.attrib.values()):
-                    raise SSRSError(413, HISTORY_LIMIT_HINT)
-                ns = el.tag[1:].split("}", 1)[0] if el.tag.startswith("{") else ""
-                if ns != root[0]:
-                    foreign += 1
-                names.update(el.attrib)
-                if any(not (el.get(k) or "").strip() for k in required):
-                    bad += 1
-                el.clear()
+            if el.tag.rsplit("}", 1)[-1] != "Details":
+                continue
+            rows += 1
+            _hold_row_to_budget(el, rows, budget)
+            if _tag_namespace(el.tag) != root[0]:
+                foreign += 1
+            names.update(el.attrib)
+            if any(not (el.get(k) or "").strip() for k in required):
+                bad += 1
+            el.clear()
     except ET.ParseError:
         return None
     return rows, names, root, bad, foreign
+
+
+def _tag_namespace(tag):
+    """The namespace of an ElementTree tag ("{ns}name"), or ""."""
+    return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
+
+
+def _hold_row_to_budget(el, rows, budget):
+    """Refuse the whole answer (413) once a row is past the view's row budget
+    or carries a value longer than its value budget (UTF-16 units, as the
+    browser and SqlClient count them)."""
+    if budget.get("max_rows") and rows > budget["max_rows"]:
+        raise SSRSError(413, HISTORY_LIMIT_HINT)
+    limit = budget.get("max_value_chars")
+    if limit and any(len(v) > limit or (not v.isascii() and len(v.encode("utf-16-le")) > 2 * limit)
+                     for v in el.attrib.values()):
+        raise SSRSError(413, HISTORY_LIMIT_HINT)
 
 
 def _database_answer_problem(data, need_rows, required, report=None, columns=(), budget=None):
@@ -1726,117 +1636,23 @@ report_server_reason = report_scripts.report_server_reason
 
 # -- Short response cache, with single-flight de-duplication -----------------
 
-class _SSRSCache:
-    """Caches the SSRS bytes for a few seconds and collapses concurrent fetches.
-
-    Three protections in one:
-      * Time cache: within CACHE_TTL_SECONDS, return the stored copy instead of
-        re-fetching - cheap protection against rapid repeated Refresh clicks.
-      * Single-flight: if a fetch is already in progress, other threads wait for
-        and share its result instead of launching their own PowerShell process.
-        This stops a thundering herd from spawning N PowerShell processes at once.
-      * Error cache: a failed fetch is remembered for ERROR_CACHE_TTL_SECONDS
-        and re-raised, so an SSRS outage doesn't turn every Refresh click into
-        a fresh 2-minute PowerShell timeout.
-    """
+class _SSRSCache(report_cache.ReportCache):
+    """The report cache (report_cache.py) fetching this server's way: a
+    callable (DATABASE_VIEWS), a module function named `fetcher` (looked up
+    by name at call time, so tests can replace it), or the report at `url`
+    (the main report when None)."""
 
     def __init__(self, ttl, error_ttl, wait_timeout, url=None, fetcher=None, func=None):
-        self.url = url              # None = the main report
-        self.fetcher = fetcher      # name of a module function to call instead
-        self.func = func            # or a callable (DATABASE_VIEWS)
-        self.ttl = ttl
-        self.error_ttl = error_ttl
-        self.wait_timeout = wait_timeout
-        self._lock = threading.Lock()
-        self._fetch_lock = threading.Lock()
-        self._data = None
-        self._ts = 0.0
-        self._error = None          # (http_code, message), not an exception
-        self._error_ts = 0.0
-        self._fetched_at = None     # wall-clock time (time.time()) of _data
-        self._fetch_ms = None       # how long that fetch took (roadmap D2)
+        report_cache.ReportCache.__init__(self, ttl, error_ttl, wait_timeout, func)
+        self.url = url
+        self.fetcher = fetcher
 
-    def fetched_at_for(self, data):
-        """When `data` was fetched (time.time()), if it is this cache's copy."""
-        with self._lock:
-            return self._fetched_at if data is self._data else None
-
-    def fetch_ms_for(self, data):
-        """How many milliseconds fetching `data` took (query or report run,
-        PowerShell and serialization together), if it is this cache's copy."""
-        with self._lock:
-            return self._fetch_ms if data is self._data else None
-
-    def _check_cached(self):
-        """Return (data, True) if fresh, raise a fresh error, or return None."""
-        now = time.monotonic()
-        with self._lock:
-            if (self.ttl > 0 and self._data is not None
-                    and (now - self._ts) < self.ttl):
-                return self._data, True
-            error = None
-            if (self.error_ttl > 0 and self._error is not None
-                    and (now - self._error_ts) < self.error_ttl):
-                error = self._error
-        if error is not None:
-            # Cache the facts, not the exception. Re-raising one shared
-            # SSRSError instance across requests appends a new traceback to
-            # it every time, so a burst of failures grows an ever-longer
-            # chain of frames - and the request handling them all shares
-            # mutable state on one object. A fresh exception per caller is
-            # both cheaper and honest about where it came from.
-            raise SSRSError(error[0], error[1])
-        return None
-
-    def get(self):
-        cached = self._check_cached()
-        if cached is not None:
-            return cached
-
-        # Only one thread fetches at a time; others wait here, then re-check
-        # the cache so they pick up the just-fetched copy (or error) for free.
-        # The wait is bounded: without a timeout, a slow upstream would park
-        # every waiting request for the full fetch duration with nothing to
-        # show for it. Better to fail one request quickly than to hold it.
-        if not self._fetch_lock.acquire(timeout=self.wait_timeout):
-            raise SSRSError(
-                503,
-                "The dashboard is already fetching the report and that fetch "
-                "has not finished within %d seconds.\n\n"
-                "Wait a moment and click Refresh again. If this keeps "
-                "happening, the report server is responding very slowly."
-                % self.wait_timeout,
-            )
-        try:
-            cached = self._check_cached()
-            if cached is not None:
-                return cached
-
-            started = time.monotonic()
-            try:
-                if self.func is not None:
-                    data = self.func()
-                elif self.fetcher:
-                    # Looked up by name at call time, so tests can replace it.
-                    data = globals()[self.fetcher]()
-                else:
-                    data = (_run_powershell_fetch() if self.url is None
-                            else _run_powershell_fetch(self.url))
-            except SSRSError as exc:
-                with self._lock:
-                    self._error = (exc.http_code, exc.message)
-                    self._error_ts = time.monotonic()
-                raise
-            with self._lock:
-                self._data = data
-                self._ts = time.monotonic()
-                self._fetched_at = time.time()
-                self._fetch_ms = int((time.monotonic() - started) * 1000)
-                self._error = None
-            log.info("Fetched %d bytes in %d ms", len(data or b""), self._fetch_ms)
-            return data, False                  # freshly fetched from SSRS
-        finally:
-            self._fetch_lock.release()
+    def _fetch(self):
+        if self.func is not None:
+            return self.func()
+        if self.fetcher:
+            return globals()[self.fetcher]()
+        return _run_powershell_fetch() if self.url is None else _run_powershell_fetch(self.url)
 
 
 _cache = _SSRSCache(CACHE_TTL_SECONDS, ERROR_CACHE_TTL_SECONDS, PROXY_WAIT_SECONDS,
@@ -2554,6 +2370,27 @@ def _diagnostic_land_use():
                               "Site Plan report")
 
 
+def _upstream_checks(skip, database):
+    """The report and (with database) database checks, each "skipped" when
+    this computer cannot run them (not Windows, no PowerShell, --skip-ssrs)."""
+    checks = []
+    reports = (("ssrs", _diagnostic_ssrs,
+                "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access."),
+               ("ssrs_historic", _diagnostic_historic, "The Historic report was not checked, for the same reason."),
+               ("ssrs_land_use", _diagnostic_land_use, "The Site Plan report was not checked, for the same reason."))
+    for name, probe, skipped in reports:
+        status, message = ("skipped", skipped) if skip else probe()
+        checks.append({"check": name, "status": status, "message": message})
+    if not database:
+        return checks
+    if skip:
+        return checks + [{"check": name, "status": "skipped",
+                          "message": "The database was not checked, for the same reason."}
+                         for name, _sql in DB_PROBES]
+    return checks + [{"check": name, "status": status, "message": message}
+                     for name, status, message in _diagnostic_database()]
+
+
 def collect_diagnostics(skip_ssrs=False, database=False):
     """Build an allowlisted report without env, paths, bodies or raw errors.
 
@@ -2587,24 +2424,7 @@ def collect_diagnostics(skip_ssrs=False, database=False):
     version = _diagnostic_local_probe("/version", VERSION.encode("ascii")) if health else False
     check("local_version", version, "The running dashboard matches this release.",
           "The running release could not be verified. Restart the dashboard from this release folder and rerun.")
-    reports = (("ssrs", _diagnostic_ssrs,
-                "SSRS was not checked. Run on Windows with PowerShell and omit --skip-ssrs to verify report access."),
-               ("ssrs_historic", _diagnostic_historic, "The Historic report was not checked, for the same reason."),
-               ("ssrs_land_use", _diagnostic_land_use, "The Site Plan report was not checked, for the same reason."))
-    for name, probe, skipped in reports:
-        if skip_ssrs or not windows or not powershell:
-            status, message = "skipped", skipped
-        else:
-            status, message = probe()
-        checks.append({"check": name, "status": status, "message": message})
-    if database:
-        if skip_ssrs or not windows or not powershell:
-            for name, _sql in DB_PROBES:
-                checks.append({"check": name, "status": "skipped",
-                               "message": "The database was not checked, for the same reason."})
-        else:
-            for name, status, message in _diagnostic_database():
-                checks.append({"check": name, "status": status, "message": message})
+    checks.extend(_upstream_checks(skip_ssrs or not windows or not powershell, database))
     statuses = {item["status"] for item in checks}
     result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
     return {"schema_version": 1, "dashboard_version": VERSION,
@@ -2721,6 +2541,18 @@ def _open_browser_soon():
     threading.Thread(target=_open, daemon=True).start()
 
 
+def _log_startup():
+    """The log lines that say which release started, from which sources, and
+    which environment settings were ignored."""
+    log.info("Permit Dashboard server v%s starting on port %d (host %s)",
+             VERSION, PORT, socket.gethostname())
+    for env in _SOURCE_ENV_PROBLEMS:
+        log.warning("%s is not one of %s; it was ignored", env, ", ".join(DATA_SOURCES))
+    if _SUPPORT_ENV_PROBLEM:
+        log.warning("PERMIT_DASH_SUPPORT_EMAIL is not one email address; it was ignored")
+    log.info("Data sources: active workflow %s, Historic %s", ACTIVE_WORKFLOW_SOURCE, HISTORIC_SOURCE)
+
+
 def main():
     parser = _argument_parser()
     args = parser.parse_args()
@@ -2745,13 +2577,7 @@ def main():
                          "Put the dashboard HTML next to this script and try again.")
 
     server = _bind_or_exit(service_mode)
-    log.info("Permit Dashboard server v%s starting on port %d (host %s)",
-             VERSION, PORT, socket.gethostname())
-    for env in _SOURCE_ENV_PROBLEMS:
-        log.warning("%s is not one of %s; it was ignored", env, ", ".join(DATA_SOURCES))
-    if _SUPPORT_ENV_PROBLEM:
-        log.warning("PERMIT_DASH_SUPPORT_EMAIL is not one email address; it was ignored")
-    log.info("Data sources: active workflow %s, Historic %s", ACTIVE_WORKFLOW_SOURCE, HISTORIC_SOURCE)
+    _log_startup()
     if not service_mode:
         _print_banner(not args.no_browser)
         if not args.no_browser:

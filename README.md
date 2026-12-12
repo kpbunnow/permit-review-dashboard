@@ -79,6 +79,8 @@ matrix and browser checks (Actions → that main run → Artifacts). See
 | `report_scripts.py` | The fixed text the server runs: its SQL queries, the database probes and the error-page reason parser. Ships with every release. |
 | `report_powershell.py` | The PowerShell scripts the server runs (report fetch, SQL query, database probes); fixed text, re-exported by `report_scripts.py`. Ships with every release. |
 | `source_requests.py` | Database views' source contracts, typed request parameters and page cursors; re-exported by `serve_dashboard.py`. Ships with every release. |
+| `sql_workers.py` | The PowerShells kept running for the database queries (6.56); the server owns the pool. Ships with every release. |
+| `report_cache.py` | The short cache in front of each report and database view (single flight, error cache); the server says how each is fetched. Ships with every release. |
 | `src/` | Dashboard source: `template.html` (page shell), `styles.css`, and `js/*.js` partials, one per section of the script, joined in filename order. `CONFIG` is `js/10-config.js`. |
 | `Permit_Review_Dashboard.html` | **Built** from `src/` and committed; the one file staff run. Do not edit by hand. |
 | `Install_Dashboard.bat`, `install_dashboard.py` | Staff run once: installs the desktop app for the current user and creates the desktop and Start-menu shortcut. |
