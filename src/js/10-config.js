@@ -84,6 +84,11 @@ var CONFIG = {
   // 90 s plus 30 s for PowerShell, and its wait 5 s more.
   HISTORY_PROXY_URL: "/db/history.xml",
   HISTORY_REPORT_TIMEOUT_MS: 140000,
+  // Report a problem's connection checks (/diagnostics.json, SUP1 6.67): the
+  // page stops waiting after this; the server's run carries on and keeps its
+  // result for the next try. The report-server checks can each take a
+  // minute when that server hangs.
+  PROBLEM_CHECKS_TIMEOUT_MS: 180000,
 
   // The Site Plan report (Land Use Active Workflow Tasks): one row per active
   // workflow task on a land use record. It feeds the Site Plan Review section.

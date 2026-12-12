@@ -2047,6 +2047,11 @@ var CONFIG = {
   // 90 s plus 30 s for PowerShell, and its wait 5 s more.
   HISTORY_PROXY_URL: "/db/history.xml",
   HISTORY_REPORT_TIMEOUT_MS: 140000,
+  // Report a problem's connection checks (/diagnostics.json, SUP1 6.67): the
+  // page stops waiting after this; the server's run carries on and keeps its
+  // result for the next try. The report-server checks can each take a
+  // minute when that server hangs.
+  PROBLEM_CHECKS_TIMEOUT_MS: 180000,
 
   // The Site Plan report (Land Use Active Workflow Tasks): one row per active
   // workflow task on a land use record. It feeds the Site Plan Review section.
@@ -15827,9 +15832,85 @@ function showHelp(){
 // support_email in launcher_settings.ini (/support.json); blank leaves the
 // draft without a recipient.
 
-var PROBLEM = { email: "", checks: null, checking: false, errors: [] };
+var PROBLEM = { email: "", checks: null, checking: false, errors: [], run: 0, abort: null };
 var PROBLEM_MAX_ERRORS = 5;
 var PROBLEM_MAX_TEXT = 2000;          // what the person types, at most
+var PROBLEM_MAX_CHECKS = 40;          // more than --diagnose has ever listed
+
+// SUP1 (6.67): the report must stay usable when the thing being reported is
+// broken. A hung report server used to leave "Checking the connections" up
+// for as long as the browser waited, a second window queued behind the first
+// run, an unexpected answer was printed as if it were checks, and a failed
+// report-server check read as a fault on a computer that loads everything
+// from the database and only keeps the report server as a backup. So: the
+// page stops waiting after CONFIG.PROBLEM_CHECKS_TIMEOUT_MS, the server
+// answers "busy" at once while a run is going and labels an earlier run
+// "cached", only answers of the expected shape are used, and each report
+// check carries its role on this computer (primary / backup / unused),
+// weighed against what this page actually loaded.
+
+// The answer, kept only if it has the shape the server sends; plain short
+// text in every field. null for anything else.
+function validDiagnostics(report){
+  if (!report || typeof report !== "object" || Array.isArray(report)) return null;
+  if (report.state === "busy") return { state: "busy" };
+  if (["pass", "fail", "incomplete"].indexOf(report.result) < 0) return null;
+  if (!Array.isArray(report.checks) || report.checks.length > PROBLEM_MAX_CHECKS) return null;
+  var checks = [];
+  for (var i = 0; i < report.checks.length; i++) {
+    var c = report.checks[i];
+    if (!c || typeof c !== "object") return null;
+    if (typeof c.check !== "string" || !/^[a-z_]{1,40}$/.test(c.check)) return null;
+    if (["pass", "fail", "skipped"].indexOf(c.status) < 0) return null;
+    if (typeof c.message !== "string" || c.message.length > 300) return null;
+    if (c.role !== undefined && ["primary", "backup", "unused"].indexOf(c.role) < 0) return null;
+    checks.push({ check: c.check, status: c.status, message: c.message, role: c.role });
+  }
+  var out = { result: report.result, checks: checks };
+  if (report.state === "fresh" || report.state === "cached") out.state = report.state;
+  var age = report.age_seconds;
+  if (typeof age === "number" && isFinite(age) && age >= 0) out.age_seconds = Math.floor(age);
+  if (report.arrivals && typeof report.arrivals === "object" && !Array.isArray(report.arrivals)) out.arrivals = report.arrivals;
+  return out;
+}
+
+// Which page report each report-server check stands behind.
+var PROBLEM_CHECK_REPORT = { ssrs: "main", ssrs_historic: "historic", ssrs_land_use: "landuse" };
+
+// The checks weighed against this page (pure; reports is STATE.reports).
+// A failed backup check is not a fault while that report loaded from the
+// database; an unused one never is. overall: pass, backup (pass, but a
+// backup is down), fail, or incomplete.
+function problemCheckSummary(report, reports){
+  var notes = [], failed = false, skipped = false, backupDown = false;
+  (report.checks || []).forEach(function(c){
+    if (c.status === "skipped") { skipped = true; return; }
+    if (c.status !== "fail") return;
+    var meta = (reports || {})[PROBLEM_CHECK_REPORT[c.check]];
+    if (c.role === "unused") {
+      notes.push(c.check + ": not used on this computer (it reads the database only)");
+    } else if (c.role === "backup" && meta && meta.ok && meta.via === "database") {
+      backupDown = true;
+      notes.push(c.check + ": the backup report server is unavailable; not needed now (this page loaded from the database)");
+    } else {
+      failed = true;
+    }
+  });
+  var overall = failed ? "fail" : skipped ? "incomplete" : backupDown ? "backup" : "pass";
+  return { overall: overall, notes: notes };
+}
+
+var PROBLEM_OVERALL = {
+  pass: "everything checked works",
+  backup: "works; a backup source is unavailable",
+  fail: "something the dashboard needs failed",
+  incomplete: "some checks could not run here"
+};
+
+function problemAgeText(seconds){
+  var m = Math.round((seconds || 0) / 60);
+  return m < 1 ? "under a minute ago" : m === 1 ? "1 minute ago" : m + " minutes ago";
+}
 
 // Remember where an uncaught page error happened (not its message).
 function notePageError(err, at){
@@ -15853,14 +15934,17 @@ function browserLine(ua){
 // The --diagnose checks as lines. The server's report is already allowlisted
 // (fixed messages, no paths or raw errors); this keeps only plain short text
 // in case an older or damaged answer arrives.
-function diagnosticsLines(report){
+function diagnosticsLines(report, reports){
   if (!report) return ["Connection checks: not run"];
   if (report.error) return ["Connection checks: could not run (" + report.error + ")"];
   var plain = function(v, n){ return String(v === undefined || v === null ? "" : v).replace(/[^\x20-\x7e]/g, " ").slice(0, n); };
-  var lines = ["Connection checks: " + plain(report.result, 20)];
+  var sum = problemCheckSummary(report, reports);
+  var lines = ["Connection checks: " + plain(report.result, 20) + " (for this page: " + PROBLEM_OVERALL[sum.overall] + ")" +
+    (report.state === "cached" ? ", from a run " + problemAgeText(report.age_seconds) : "")];
   (report.checks || []).forEach(function(c){
-    lines.push("- " + plain(c.check, 60) + ": " + plain(c.status, 20) + ". " + plain(c.message, 300));
+    lines.push("- " + plain(c.check, 60) + ": " + plain(c.status, 20) + (c.role ? " [" + plain(c.role, 10) + "]" : "") + ". " + plain(c.message, 300));
   });
+  sum.notes.forEach(function(n){ lines.push("  note: " + plain(n, 200)); });
   // The Inspections state (information only; it never fails the checks).
   var a = report.arrivals;
   if (a && typeof a === "object") {
@@ -15893,7 +15977,7 @@ function problemReportText(info){
     info.errors.forEach(function(e){ lines.push("- " + e.at.toISOString() + " " + e.where); });
   }
   lines.push("");
-  lines = lines.concat(diagnosticsLines(info.checks));
+  lines = lines.concat(diagnosticsLines(info.checks, info.reports));
   lines.push("", "(Automatic diagnostics omit permit records and file paths. Your description is included as entered; review everything before sharing.)");
   return lines.join("\n");
 }
@@ -15914,7 +15998,8 @@ function currentProblemText(){
     screen: window.innerWidth + "x" + window.innerHeight,
     summary: supportSummaryLines(),
     errors: PROBLEM.errors,
-    checks: PROBLEM.checks
+    checks: PROBLEM.checks,
+    reports: STATE.reports
   });
 }
 
@@ -15945,27 +16030,55 @@ function runProblemChecks(){
   if (PROBLEM.checking) return;
   var btn = document.getElementById("problemChecksBtn");
   var status = document.getElementById("problemStatus");
+  var run = ++PROBLEM.run;
+  var controller = typeof AbortController === "function" ? new AbortController() : null;
+  var timedOut = false;
+  var timer = setTimeout(function(){ timedOut = true; if (controller) controller.abort(); }, CONFIG.PROBLEM_CHECKS_TIMEOUT_MS);
   PROBLEM.checking = true;
   btn.disabled = true;
   status.textContent = "Checking the connections (usually under a minute)…";
   var hdr = {};
   hdr["X-Permit-Dashboard"] = "diagnose";
-  fetch("/diagnostics.json", { cache: "no-store", headers: hdr })
+  var opts = { cache: "no-store", headers: hdr };
+  if (controller) opts.signal = controller.signal;
+  PROBLEM.abort = controller ? function(){ controller.abort(); } : null;
+  var said = "", result;       // applied at the end, only if this run still counts
+  fetch("/diagnostics.json", opts)
     .then(function(r){
       if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+      return r.json().then(null, function(){ throw new Error("unexpected answer"); });
     })
-    .then(function(report){
-      PROBLEM.checks = report;
-      status.textContent = "Checks finished: " + String(report.result || "unknown") + ".";
-    }, function(err){
-      var code = /^HTTP \d{3}$/.test(err && err.message) ? err.message : "the local server did not answer";
-      PROBLEM.checks = { error: code };
-      status.textContent = "The checks could not run (" + code + "). The report can still be sent.";
+    .then(function(answer){
+      var report = validDiagnostics(answer);
+      if (!report) throw new Error("unexpected answer");
+      if (report.state === "busy") {
+        // Keep any earlier result: a run is going (another window, or the
+        // one this page stopped waiting for) and its result will be kept.
+        said = "The checks are already running for another window. Try again in a minute; the report can still be sent.";
+        return;
+      }
+      result = report;
+      var sum = problemCheckSummary(report, STATE.reports);
+      said = "Checks finished: " + PROBLEM_OVERALL[sum.overall] + "." +
+        (report.state === "cached" ? " (Earlier result, from a run " + problemAgeText(report.age_seconds) + ".)" : "");
+    })
+    .then(null, function(err){
+      var msg = err && err.message;
+      var code = timedOut ? "no answer in " + Math.round(CONFIG.PROBLEM_CHECKS_TIMEOUT_MS / 60000) + " minutes"
+        : /^HTTP \d{3}$/.test(msg) || msg === "unexpected answer" ? msg : "the local server did not answer";
+      result = { error: code };
+      said = timedOut
+        ? "The checks are taking too long; they keep running on this computer. Try again in a few minutes to get the result. The report can still be sent."
+        : "The checks could not run (" + code + "). The report can still be sent.";
     })
     .then(function(){
+      clearTimeout(timer);
+      if (run !== PROBLEM.run) return;      // let go when the dialog closed (forgetProblemRun)
+      PROBLEM.abort = null;
+      if (result) PROBLEM.checks = result;
       PROBLEM.checking = false;
       btn.disabled = false;
+      status.textContent = said;
       paintProblemPreview();
     });
 }
@@ -15992,9 +16105,20 @@ function copyProblemText(){
   });
 }
 
+// Closing the dialog (button, Escape) lets a running check go: its answer
+// must not change a report opened later, and the server keeps the result for
+// the next try.
+function forgetProblemRun(){
+  if (!PROBLEM.checking) return;
+  PROBLEM.run++;
+  PROBLEM.checking = false;
+  if (PROBLEM.abort) PROBLEM.abort();
+  document.getElementById("problemChecksBtn").disabled = false;
+}
+
 function closeProblemReport(){
   var dlg = document.getElementById("problemDialog");
-  if (dlg.close && dlg.open) dlg.close(); else dlg.removeAttribute("open");
+  if (dlg.close && dlg.open) dlg.close(); else { dlg.removeAttribute("open"); forgetProblemRun(); }
 }
 
 function wireProblemReport(){
@@ -16010,6 +16134,7 @@ function wireProblemReport(){
   document.getElementById("problemEmailBtn").addEventListener("click", createProblemEmail);
   document.getElementById("problemCopyBtn").addEventListener("click", copyProblemText);
   document.getElementById("problemCloseBtn").addEventListener("click", closeProblemReport);
+  document.getElementById("problemDialog").addEventListener("close", forgetProblemRun);
 }
 // ============================================================================
 // INIT

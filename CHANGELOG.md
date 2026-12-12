@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.67
+
+**Report a problem stays usable when something is broken** (roadmap SUP1).
+
+- **The connection checks no longer hang the dialog.** The page stops waiting after 3 minutes and says so; the checks keep running on this computer, and trying again a few minutes later picks up their result. Closing the dialog during a check lets it go, so a late answer never changes a report opened afterwards.
+- **One run at a time, said plainly.** While a check is running (for example from another dashboard window), the button answers at once that it is already running instead of waiting behind it. A result from the last 5 minutes is reused and labelled with its age ("Earlier result, from a run 4 minutes ago").
+- **Only answers of the expected shape are used.** Anything else is reported as "could not run (unexpected answer)", never printed as checks.
+- **A report-server check is weighed against this computer's source setting.** Each check names its role: *primary* (the dashboard reads it), *backup* (used only if the database fails, source `auto`) or *unused* (source `database`). A failed backup is noted as "not needed now" while the page loaded that report from the database, and an unused one is never a fault; the summary line says what this means for the page. The `--diagnose` result itself is unchanged.
+- The preview, the manual email step, the blank-recipient behaviour and the privacy of the automatic fields are unchanged.
+
 ## 6.66
 
 More Inspections groundwork. **Nothing changes on screen for staff**: the Inspections section still appears only with a developer's synthetic route file, never with the shipped placeholder route source.

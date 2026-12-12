@@ -572,4 +572,61 @@ module.exports = async function (scenario, origin) {
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#problemDialog').isVisible(), false);
     });
+
+    await scenario("SUP1: Report a problem survives a hung, malformed or busy check, retries and close/reopen", async p => {
+      await p.clock.install({time: new Date('2026-12-10T15:00:00Z')});
+      let mode = 'malformed', held = null;
+      const good = {schema_version:1, result:'fail', state:'cached', age_seconds:240,
+        checks:[{check:'ssrs', status:'fail', message:'The report server did not answer.', role:'primary'}]};
+      await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({support_email:""})}));
+      await p.route("**/diagnostics.json", r => {
+        if (mode === 'malformed') return r.fulfill({contentType:"application/json", body:JSON.stringify({result:'pass', checks:'all fine <b>'})});
+        if (mode === 'busy') return r.fulfill({contentType:"application/json", body:JSON.stringify({schema_version:1, state:'busy'})});
+        if (mode === 'hang') { held = r; return; }
+        return r.fulfill({contentType:"application/json", body:JSON.stringify(good)});
+      });
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#supportDetails > summary').click();
+      await p.locator('#problemBtn').click();
+      const status = () => p.locator('#problemStatus').textContent();
+      const preview = () => p.locator('#problemPreview').textContent();
+      // Malformed: refused, said plainly, and the report can still be sent.
+      await p.locator('#problemChecksBtn').click();
+      await p.waitForFunction(() => /could not run/.test(document.getElementById('problemStatus').textContent));
+      assert.match(await status(), /\(unexpected answer\)\. The report can still be sent/);
+      assert.match(await preview(), /Connection checks: could not run \(unexpected answer\)/);
+      assert.doesNotMatch(await preview(), /all fine/);
+      // Busy: said at once; the earlier line is kept.
+      mode = 'busy';
+      await p.locator('#problemChecksBtn').click();
+      await p.waitForFunction(() => /already running/.test(document.getElementById('problemStatus').textContent));
+      assert.equal(await p.locator('#problemChecksBtn').isDisabled(), false);
+      // Hang: the page stops waiting at the deadline.
+      mode = 'hang';
+      await p.locator('#problemChecksBtn').click();
+      await p.waitForFunction(() => document.getElementById('problemChecksBtn').disabled);
+      await p.clock.fastForward('03:01');
+      await p.waitForFunction(() => /taking too long/.test(document.getElementById('problemStatus').textContent));
+      assert.equal(await p.locator('#problemChecksBtn').isDisabled(), false);
+      assert.match(await preview(), /could not run \(no answer in 3 minutes\)/);
+      // Retry picks up the server's kept result, labelled as earlier.
+      mode = 'good';
+      await p.locator('#problemChecksBtn').click();
+      await p.waitForFunction(() => /Checks finished/.test(document.getElementById('problemStatus').textContent));
+      assert.match(await status(), /Earlier result, from a run 4 minutes ago/);
+      assert.match(await preview(), /- ssrs: fail \[primary\]\. The report server did not answer\./);
+      // Close during a hung run, reopen: the old answer must not land.
+      mode = 'hang'; held = null;
+      await p.locator('#problemChecksBtn').click();
+      await p.waitForFunction(() => document.getElementById('problemChecksBtn').disabled);
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#problemDialog').isVisible(), false);
+      await p.locator('#problemBtn').click();
+      assert.equal(await p.locator('#problemChecksBtn').isDisabled(), false);
+      assert.equal(await status(), '');
+      if (held) await held.fulfill({contentType:"application/json", body:JSON.stringify({...good, result:'pass', checks:[]})}).catch(() => {});
+      await p.waitForTimeout(200);
+      assert.equal(await status(), '');
+      assert.match(await preview(), /- ssrs: fail \[primary\]/);
+    });
 };

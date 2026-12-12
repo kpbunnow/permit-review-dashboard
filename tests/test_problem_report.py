@@ -64,8 +64,8 @@ class EndpointTests(unittest.TestCase):
         cls.server.server_close()
 
     def setUp(self):
-        sd._diagnostics_cache.update(at=None, body=None)
-        self.addCleanup(sd._diagnostics_cache.update, at=None, body=None)
+        sd._diagnostics_cache.update(at=None, report=None)
+        self.addCleanup(sd._diagnostics_cache.update, at=None, report=None)
         self.addCleanup(setattr, sd, "SUPPORT_EMAIL", sd.SUPPORT_EMAIL)
 
     def get(self, path, headers=None):
@@ -91,15 +91,61 @@ class EndpointTests(unittest.TestCase):
             self.assertEqual(status, 403)
         collect.assert_not_called()
 
-    def test_checks_run_once_a_minute_without_database_counts(self):
+    def test_checks_run_once_and_say_whether_the_answer_is_fresh(self):
         report = {"schema_version": 1, "result": "pass", "checks": []}
+        hdr = {sd.ACCELA_OPEN_HEADER: "diagnose"}
         with mock.patch.object(sd, "collect_diagnostics", return_value=report) as collect:
+            states = []
             for _ in range(2):
-                status, body = self.get("/diagnostics.json", {sd.ACCELA_OPEN_HEADER: "diagnose"})
+                status, body = self.get("/diagnostics.json", hdr)
                 self.assertEqual(status, 200)
-                self.assertEqual(json.loads(body), report)
+                answer = json.loads(body)
+                self.assertEqual(answer["result"], "pass")
+                self.assertIsInstance(answer["age_seconds"], int)
+                states.append(answer["state"])
+        self.assertEqual(states, ["fresh", "cached"])     # SUP1: an earlier run is labelled
         collect.assert_called_once_with()          # no database=True: no counts from a button
         self.assertNotIn("database", collect.call_args.kwargs)
+
+    def test_a_request_during_a_run_is_told_busy_at_once(self):
+        # SUP1: a second window (or a retry after the page stopped waiting)
+        # must not hang for minutes on the lock.
+        started, release = threading.Event(), threading.Event()
+
+        def slow():
+            started.set()
+            release.wait(10)
+            return {"schema_version": 1, "result": "pass", "checks": []}
+        hdr = {sd.ACCELA_OPEN_HEADER: "diagnose"}
+        with mock.patch.object(sd, "collect_diagnostics", side_effect=slow):
+            first = {}
+            t = threading.Thread(target=lambda: first.update(answer=self.get("/diagnostics.json", hdr)))
+            t.start()
+            self.assertTrue(started.wait(5))
+            status, body = self.get("/diagnostics.json", hdr)
+            self.assertEqual((status, json.loads(body)), (200, {"schema_version": 1, "state": "busy"}))
+            release.set()
+            t.join(10)
+        self.assertEqual(json.loads(first["answer"][1])["state"], "fresh")
+        status, body = self.get("/diagnostics.json", hdr)          # the finished run is kept
+        self.assertEqual(json.loads(body)["state"], "cached")
+
+    def test_each_report_check_names_its_role_for_this_computer(self):
+        report = {"schema_version": 1, "result": "fail", "checks": [
+            {"check": "python", "status": "pass", "message": "ok"},
+            {"check": "ssrs", "status": "fail", "message": "x"},
+            {"check": "ssrs_historic", "status": "fail", "message": "x"},
+            {"check": "ssrs_land_use", "status": "pass", "message": "x"}]}
+        for active, historic, roles in (("auto", "database", ("backup", "unused")),
+                                        ("report", "auto", ("primary", "backup"))):
+            with mock.patch.multiple(sd, ACTIVE_WORKFLOW_SOURCE=active, HISTORIC_SOURCE=historic):
+                out = sd.page_diagnostics(report, "fresh", 3.7)
+            by = {c["check"]: c.get("role") for c in out["checks"]}
+            self.assertEqual((by["ssrs"], by["ssrs_historic"]), roles)
+            self.assertEqual(by["ssrs_land_use"], "primary")        # follows LAND_USE_SOURCE
+            self.assertIsNone(by["python"])
+            self.assertEqual((out["result"], out["age_seconds"]), ("fail", 3))   # --diagnose result kept
+        self.assertNotIn("role", report["checks"][1])                # the cached report is not changed
 
     def test_other_host_names_are_refused(self):
         with mock.patch.object(sd, "collect_diagnostics") as collect:

@@ -601,13 +601,32 @@ permit or contact information.
 2. Describe what happened and what you were doing. Leave out permit numbers,
    names and contact details.
 3. Optionally click **Run connection checks** to add a quick check of each
-   report connection.
+   report connection (see [About the connection checks](#about-the-connection-checks)).
 4. Click **Create email**. An email to your support contact opens in Outlook
    with your description and the technical details (see
    [Who receives the report](#who-receives-the-report)). Check it and send it.
    (Or click **Copy text** to paste it somewhere else.)
 
 The automatic details leave out permit records and file paths.
+
+### About the connection checks
+
+The checks usually finish in under a minute. What the messages mean:
+
+- **Checks finished: everything checked works** (or *something the
+  dashboard needs failed*): the result is added to the report.
+- **works; a backup source is unavailable**: your computer reads that report
+  from the database and keeps the report server only as a backup. The backup
+  is down, but you don't need it right now. It is still mentioned in the report.
+- **Earlier result, from a run 4 minutes ago**: the checks ran recently, so
+  that result is reused instead of running them again.
+- **The checks are already running for another window**: wait a minute and
+  click **Run connection checks** again.
+- **The checks are taking too long**: after 3 minutes the dashboard stops
+  waiting. The checks carry on in the background; click the button again in a
+  few minutes to get their result.
+
+You can always send the report without the checks.
 
 ### Who receives the report
 

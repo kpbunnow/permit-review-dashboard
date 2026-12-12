@@ -78,7 +78,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.66"
+VERSION = "6.67"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -408,12 +408,22 @@ def set_arrival_sources(model_source="", update_source="", last_good_folder=None
     return ARRIVALS
 # The page's connection checks (/diagnostics.json) are the --diagnose report
 # without the database counts. They download each report once, so one answer
-# is shared for a minute, and the request must carry ACCELA_OPEN_HEADER: a
+# is shared for a while, and the request must carry ACCELA_OPEN_HEADER: a
 # web page elsewhere cannot send that header to this server, so it cannot
 # start the checks.
-DIAGNOSTICS_CACHE_SECONDS = 60
+# SUP1 (6.67): the answer says whether it is fresh or an earlier run ("state"
+# and "age_seconds"), and a request that arrives while a run is under way is
+# told so at once ("busy") instead of waiting minutes on the lock. The page
+# stops waiting after its own deadline; a run it gave up on still finishes
+# here and is kept, so trying again picks it up. Five minutes covers that.
+DIAGNOSTICS_CACHE_SECONDS = 300
 _diagnostics_lock = threading.Lock()
-_diagnostics_cache = {"at": None, "body": None}
+_diagnostics_cache = {"at": None, "report": None}
+# Which configured source each report check belongs to, so the page does not
+# call the dashboard broken when only an unused backup is down. "ssrs" and
+# "ssrs_historic" always ask the report server; "ssrs_land_use" follows
+# LAND_USE_SOURCE, so it checks whatever Site Plan actually reads.
+_DIAGNOSTIC_SOURCE_OF = {"ssrs": "ACTIVE_WORKFLOW_SOURCE", "ssrs_historic": "HISTORIC_SOURCE"}
 
 # The dashboard HTML that lives next to this script.
 DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
@@ -2073,14 +2083,21 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if self.headers.get(ACCELA_OPEN_HEADER) != "diagnose":
             self._send_text(403, "This request was refused.")
             return
-        with _diagnostics_lock:             # one run at a time; others share it
-            now = time.monotonic()
-            if _diagnostics_cache["at"] is None or now - _diagnostics_cache["at"] > DIAGNOSTICS_CACHE_SECONDS:
-                report = collect_diagnostics()
-                _diagnostics_cache["body"] = json.dumps(report, ensure_ascii=True).encode("ascii")
+        if not _diagnostics_lock.acquire(blocking=False):     # one run at a time
+            self._send_bytes(200, "application/json", json.dumps(
+                {"schema_version": 1, "state": "busy"}).encode("ascii"))
+            return
+        try:
+            state = "cached"
+            if _diagnostics_cache["at"] is None or time.monotonic() - _diagnostics_cache["at"] > DIAGNOSTICS_CACHE_SECONDS:
+                _diagnostics_cache["report"] = collect_diagnostics()
                 _diagnostics_cache["at"] = time.monotonic()
-            body = _diagnostics_cache["body"]
-        self._send_bytes(200, "application/json", body)
+                state = "fresh"
+            report = page_diagnostics(_diagnostics_cache["report"], state,
+                                      time.monotonic() - _diagnostics_cache["at"])
+        finally:
+            _diagnostics_lock.release()
+        self._send_bytes(200, "application/json", json.dumps(report, ensure_ascii=True).encode("ascii"))
 
     def do_POST(self):
         if not self._host_allowed():
@@ -2535,6 +2552,33 @@ def collect_diagnostics(skip_ssrs=False, database=False):
     return {"schema_version": 1, "dashboard_version": VERSION,
             "python_version": "%d.%d.%d" % tuple(sys.version_info[:3]),
             "result": result, "checks": checks, "arrivals": _arrival_diagnostics()}
+
+
+def page_diagnostics(report, state, age_seconds):
+    """The --diagnose report as the page's connection checks see it: a copy
+    with how old it is and, per report check, the role of what was checked
+    for this computer's source setting (SUP1):
+      primary   the dashboard reads this (source "report", or a check that
+                follows the source);
+      backup    used only when the database fails (source "auto");
+      unused    never read here (source "database").
+    The report's own result is left as --diagnose computed it; the page
+    weighs a failed backup against what it actually loaded."""
+    out = dict(report)
+    out["state"] = state
+    out["age_seconds"] = max(0, int(age_seconds))
+    checks = []
+    for item in report.get("checks", []):
+        item = dict(item)
+        setting = _DIAGNOSTIC_SOURCE_OF.get(item.get("check"))
+        if setting:
+            source = globals()[setting]
+            item["role"] = {"report": "primary", "auto": "backup", "database": "unused"}.get(source, "primary")
+        elif item.get("check") == "ssrs_land_use":
+            item["role"] = "primary"
+        checks.append(item)
+    out["checks"] = checks
+    return out
 
 
 _DIAG_TOKEN = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
