@@ -363,6 +363,10 @@ def main(argv=None):
         say("\n\n".join(lines), error=not ok)
         return 0 if ok else 1
 
+    if sys.version_info < launch_app.MIN_PYTHON and not args.uninstall:
+        say("The dashboard could not be installed.\n\n%s" % launch_app.PYTHON_TOO_OLD, error=True)
+        return 1
+
     try:
         if args.uninstall:
             uninstall(args.root)

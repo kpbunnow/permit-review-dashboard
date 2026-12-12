@@ -492,6 +492,27 @@ class MainTests(Base):
         relaunch.assert_not_called()
         run.assert_called_once()
 
+    def test_minimum_python_is_one_value(self):
+        # The launcher checks before importing the server (an older Python
+        # may not parse it), so it holds its own copy; they must agree, and
+        # with the version the installer batch file names.
+        self.assertEqual(la.MIN_PYTHON, sd.MIN_PYTHON)
+        with open(os.path.join(ROOT, "Install_Dashboard.bat"), encoding="utf-8") as fh:
+            self.assertIn("Python %d.%d or newer" % sd.MIN_PYTHON, fh.read())
+
+    def test_an_older_python_gets_a_dialog_not_a_silent_failure(self):
+        path = os.path.join(ROOT, "launch_app.py")
+        spec = importlib.util.spec_from_file_location("launch_app_old_python", path)
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.object(sys, "version_info", (3, 13, 9, "final", 0)):
+            spec.loader.exec_module(module)
+        self.assertIsNone(module.sd)
+        self.assertIn("Python 3.13", module.IMPORT_PROBLEM)
+        self.assertIn("3.14 or newer", module.IMPORT_PROBLEM)
+        with mock.patch.object(module, "show_message") as shown:
+            self.assertEqual(module.main(self.root, self.version_dir, ["--no-update"]), 1)
+        shown.assert_called_once_with(module.IMPORT_PROBLEM)
+
 
 # ---------------------------------------------------------------------------
 # Server additions
@@ -740,6 +761,14 @@ class InstallerTests(Base):
         self.assertTrue(la.is_valid_version_dir(os.path.join(self.root, "versions", version), version))
         inst.install(src, self.root, shortcuts=False)                 # again: no error, same result
         self.assertEqual(la.installed_versions(self.root), [version])
+
+    def test_an_older_python_is_refused_before_anything_is_installed(self):
+        with mock.patch.object(inst.sys, "version_info", (3, 13, 9, "final", 0)), \
+                mock.patch.object(la, "show_message"), mock.patch("builtins.print"), \
+                mock.patch.object(inst, "install") as install:
+            self.assertEqual(inst.main(["--root", self.root, "--no-shortcut"]), 1)
+        install.assert_not_called()
+        self.assertFalse(os.path.exists(os.path.join(self.root, la.CURRENT_NAME)))
 
     def test_update_source_is_saved_and_read_back(self):
         src = self.make_source()
