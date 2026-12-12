@@ -18,7 +18,7 @@ Two runtime pieces, both deliberately dependency-free:
   cursors in `source_requests.py` (both split out in 6.54; the server and
   `report_scripts.py` re-export their names). All three ship beside it in
   every release.
-- `Permit_Review_Dashboard.html` — a single self-contained file (~5,700
+- `Permit_Review_Dashboard.html` — a single self-contained file (~15,000
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
   from `src/`** (see below); edit the sources, never this file.
@@ -166,7 +166,7 @@ must say what to *do*, not just what failed (see `_hint_for_code`).
 
 **JavaScript** (inside the HTML): match existing style — `var`, `function`
 declarations, no ES modules, no classes, no arrow functions, no
-`let`/`const`/template literals (the existing ~4,600 lines use none of
+`let`/`const`/template literals (the existing ~13,500 lines use none of
 these; stay consistent; `tests/test_repo_invariants.py` enforces it). Section banners look like
 `// ====` lines; keep new code in the right section. All user-configurable
 values live in the `CONFIG` object near the top of the script. Escape
@@ -204,7 +204,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Issued permits' inspection summary (6.39): a companion source (`issuedInspections`) the four queues read | `59d-issued-inspections.js` — `parseIssuedInspectionsXml`, `mergeIssuedInspectionRows`; `ISSUED_INSPECTIONS_SQL` (one pass over `G6ACTION`) |
 | Issued permits' contacts (6.33): a companion source (`companionOf: "issued"`) loaded with the view | `59b-issued-contacts.js` — `parseIssuedContactsXml`, `mergeIssuedContactRows`; `ISSUED_CONTACTS_SQL` (named columns only; personal fields refused by `tests/test_issued_contacts.py`) |
 | Completed inspections in an issued permit's Full details (6.33): the product's scoped source | `59c-inspections.js` — `INSPECTIONS_SOURCE`, `inspectionsHtml`; `INSPECTIONS_SQL`; `DETAIL_SECTIONS` "inspections"; plan `docs/PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md` |
-| Online intake queues (6.50 trial; 6.51 three queues `intake` / `needinfo` / `intakeother` split by `intakeQueue`): BLD records left at an open Intake task, queues (`queueOf: "issue"`) in the Online Permits tab (id `issue`, its own chip `queueSelfLabel` "Ready To Issue", `alsoLoads` intake) with their own loadOnOpen source and record track `itk`; contacts on the row (`addContact` merges one person's types); 6.53 age limits `CONFIG.INTAKE.AGE_LIMITS`, templates scope `intake`, daily counts `metricsExtra` | `59e-intake.js` — `parseIntakeXml`, `mergeIntakeRows`, `intakeQueue`, `intakeTrendHtml`, `intakeCategory`, `intakeDetailHtml`; `INTAKE_SQL` / `INTAKE_CANDIDATE_FROM_SQL`; `CONFIG.INTAKE`; `tests/test_intake_source.py` |
+| Online Permits intake queues (6.50 trial): BLD records at an open Intake task, split by `intakeItemQueue` into `intake` / `needinfo` / `intakeother` (6.51), each a queue (`queueOf: "issue"`, `loadOnOpen`, record track `itk`) of the Online Permits tab (id `issue`, its own chip `queueSelfLabel` "Ready To Issue", which reads `main` via `countsNeed`, 6.55). Age limits `CONFIG.INTAKE.AGE_LIMITS`, template scope `intake`, daily counts `metricsExtra` (6.53); `--diagnose --database` counts each queue (`db_intake_queue_*`, 6.55) | `59e-intake.js` — `parseIntakeXml`, `mergeIntakeRows`, `intakeItemQueue`, `intakeCategory`, `intakeTrendHtml`, `intakeDetailHtml`; `INTAKE_SQL`, `INTAKE_CANDIDATE_FROM_SQL`, `INTAKE_QUEUE_FROM_SQL`; `CONFIG.INTAKE`; `tests/test_intake_source.py`, `tests/js/intake.test.js` |
 | Live workflow-task list (current assignment) | `58-tasks.js` — `parseTasksXml`, `mergeTaskRows`, `taskAssignment`; `TASKS_SQL` |
 | Site Plan Review and its (Land Use) report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
 | Email (mailto / Outlook web) | `A0-event-wiring.js` — `buildComposeUrl`, `sendSelectedEmails`; templates `EMAIL_TEMPLATES` and `CONFIG.EMAIL_*` in `10-config.js` |

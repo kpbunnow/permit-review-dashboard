@@ -21,10 +21,21 @@ NODE_PATH=tools/browser/node_modules node tools/browser_smoke.cjs
 NODE_PATH=tools/browser/node_modules SCALE_RECORDS=1000 node tools/scale_audit.cjs
 NODE_PATH=tools/browser/node_modules SCALE_RECORDS=5000 node tools/scale_audit.cjs
 NODE_PATH=tools/browser/node_modules SCALE_RECORDS=10000 node tools/scale_audit.cjs
+NODE_PATH=tools/browser/node_modules SCALE_RECORDS=1000 SCALE_INTAKE=5000 node tools/scale_audit.cjs
+NODE_PATH=tools/browser/node_modules SCALE_RECORDS=1000 SCALE_ISSUED=40000 node tools/scale_audit.cjs
 NODE_PATH=tools/browser/node_modules node tools/history_payload_audit.cjs
 python tools/history_payload_audit.py
 NODE_PATH=tools/browser/node_modules node --expose-gc tools/history_stream_audit.cjs
 ```
+
+`SCALE_INTAKE` (6.55) loads the Online Permits intake list at that size and
+fails the run unless the Intake, Needs Information and Left at Intake chips and
+lists hold exactly the synthetic split, and unless a failed intake refresh keeps
+every listed record and marks the list as not refreshed. First result
+(development container, December 12, 2026; synthetic, not city timing): 5,000
+records (2.8 MB) opened in 0.9 s, each queue in 0.4-0.7 s, search 0.3 s,
+Refresh 1.4 s, a failed refresh kept all 1,666 listed records, no page errors.
+Today's live population was 1,416 (December 11).
 
 Use the 6.27 scale driver, which requires a new task answer before accepting a
 refresh measurement. Check expected record/task counts, full-data search and

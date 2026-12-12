@@ -57,8 +57,21 @@ jobs:
 
   browser:
     timeout-minutes: 15
-    name: Browser regressions
+    name: Browser ${{ matrix.areas }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # The scenario areas (tools/smoke/, 6.54) in four groups of similar
+        # length, run in parallel (6.55). Every area in AREAS of
+        # tools/browser_smoke.cjs must be in exactly one group
+        # (tests/test_browser_ci.py checks). The history audits run once.
+        include:
+          - areas: issuance accela
+            audits: true
+          - areas: screen work
+          - areas: landuse historic
+          - areas: foundation sources filters
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,17 +93,32 @@ jobs:
         run: npm audit --prefix tools/browser --audit-level=low
       - run: tools/browser/node_modules/.bin/playwright install --with-deps chromium
       - name: Synthetic report browser scenarios
-        run: node tools/browser_smoke.cjs
+        run: node tools/browser_smoke.cjs ${{ matrix.areas }}
         env:
           NODE_PATH: tools/browser/node_modules
       - name: Maximum synthetic history payload and recovery
+        if: matrix.audits
         run: node tools/history_payload_audit.cjs
         env:
           NODE_PATH: tools/browser/node_modules
       - name: Maximum synthetic server history memory
+        if: matrix.audits
         run: python tools/history_payload_audit.py
       - name: Fragmented history stream memory
+        if: matrix.audits
         run: node --expose-gc tools/history_stream_audit.cjs
+
+  # One result for every browser group, under the name a branch rule would
+  # require (docs/GITHUB_AND_CODEX_SETUP.md).
+  browser-all:
+    name: Browser regressions
+    if: always()
+    needs: [browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every browser group passed
+        run: test "${{ needs.browser.result }}" = "success"
 
   release-zip:
     timeout-minutes: 10

@@ -1236,6 +1236,26 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
                 AND G.SD_PRO_DES = 'Intake' AND G.SD_CHK_LV1 = 'Y'
                 AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y')"""
 
+# The Online Permits queues (6.55 probes; the page's intakeItemQueue in
+# 59e-intake.js): Needs Information when the latest open Intake task's status
+# or the record status asks the applicant for more (CONFIG.INTAKE
+# ADDITIONAL_INFO_*), else Intake when the record status is Online Submittal
+# (CONFIG.INTAKE.ONLINE_STATUS), else Left at Intake. Change both together.
+INTAKE_QUEUE_FROM_SQL = r"""FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3,
+             LTRIM(RTRIM(ISNULL(A.B1_APPL_STATUS, ''))) AS RecordStatus
+""" + INTAKE_CANDIDATE_FROM_SQL + r""") AS A
+CROSS APPLY (SELECT TOP 1 LTRIM(RTRIM(ISNULL(G.SD_APP_DES, ''))) AS TaskStatus
+    FROM dbo.GPROCESS AS G
+    WHERE G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
+      AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
+      AND G.SD_PRO_DES = 'Intake' AND G.SD_CHK_LV1 = 'Y'
+      AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
+    ORDER BY G.G6_STAT_DD DESC, G.SD_STP_NUM DESC) AS it
+WHERE """
+_INTAKE_NEEDS_INFO_SQL = ("(it.TaskStatus IN ('Add''l Info Req''d', 'Application Incomplete') "
+                          "OR A.RecordStatus = 'Additional Info Required')")
+_INTAKE_ONLINE_SQL = "A.RecordStatus = 'Online Submittal'"
+
 INTAKE_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
@@ -1422,6 +1442,13 @@ DB_PROBES = (
     # 6.50: the records the Online intake queue lists (INTAKE_SQL); the
     # maintainer's count on December 11, 2026 was 1,582 (daily copy).
     ("db_intake_live", remote_count(INTAKE_CANDIDATE_FROM_SQL)),
+    # 6.55: the same records split as the Online Permits chips split them, so
+    # one run compares each queue with Accela. They must add up to the total.
+    ("db_intake_queue_intake", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
+                                            " AND " + _INTAKE_ONLINE_SQL)),
+    ("db_intake_queue_needinfo", remote_count(INTAKE_QUEUE_FROM_SQL + _INTAKE_NEEDS_INFO_SQL)),
+    ("db_intake_queue_other", remote_count(INTAKE_QUEUE_FROM_SQL + "NOT " + _INTAKE_NEEDS_INFO_SQL +
+                                           " AND NOT " + _INTAKE_ONLINE_SQL)),
     ("db_issuance_no_review",
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +

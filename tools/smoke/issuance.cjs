@@ -385,6 +385,34 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
     });
 
+    await scenario("6.55: opening straight on Intake, the Ready To Issue chip waits for the main report and never counts Building Code permits", async p=>{
+      const main=(id, review)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" '+review+' />';
+      let release;const gate=new Promise(r=>{release=r;});let mainHits=0;
+      await p.route('**/ssrs.xml',async r=>{mainHits++;await gate;await r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',
+        main('BLDRES-2026-0951','PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved"')+'</Details_Collection>')});});
+      const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" />';
+      await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
+        body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('ZONRES-2026-0952')+'</Details_Collection></Issuance></Report>'}));
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.addInitScript(()=>{
+        localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'intake'}));
+        // Every number the Ready To Issue chip ever shows.
+        window.__issueChip=[];
+        new MutationObserver(()=>{const c=document.querySelector('#queueChips [data-queue-view=issue] .subchip-n');
+          if (c && window.__issueChip[window.__issueChip.length-1]!==c.textContent) window.__issueChip.push(c.textContent);}).observe(document,{subtree:true,childList:true,characterData:true});
+      });
+      await p.goto(origin);
+      await p.waitForFunction(()=>document.querySelector('input[name=rt][value=intake]').checked);
+      for (let i=0;i<100&&!mainHits;i++) await p.waitForTimeout(50);
+      assert.ok(mainHits>0,'the intake queue loads the main report for the Ready To Issue count');
+      release();
+      await p.waitForFunction(()=>/^1\s*Ready To Issue/.test((document.querySelector('#queueChips [data-queue-view=issue]')||{}).innerText||''));
+      const seen=await p.evaluate(()=>window.__issueChip);
+      assert.ok(!seen.includes('2'), 'Ready To Issue never counted the Building Code permit: '+seen.join(','));
+      assert.equal(seen[seen.length-1],'1');
+    });
+
     await scenario("6.45: reviewer names and status cards follow the view; Ready To Issue leaves out Building Code permits", async p=>{
       const main=(id, review)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" '+review+' />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',

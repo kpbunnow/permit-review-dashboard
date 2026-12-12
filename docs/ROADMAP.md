@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.54**. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime: **v6.55**. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 
@@ -72,7 +72,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 | ID | Item | Priority / status | Remaining objective and evidence | Dependencies / owner |
 |---|---|---|---|---|
-| OP1 | Online Permits tab (intake and issuance, 6.50–6.53) | Trial; city checks pending | Ready To Issue renamed Online Permits (6.51) with Intake / Needs Information / Ready To Issue chips and Left at Intake for clean-up; age limits Intake 3/5 and Needs Information 7/10 business days and intake emails (6.53). Confirm the three intake counts total the live 1,416 of December 11, the colours on real records and the Outlook drafts. A Needs Information email needs approved wording (X2). | Maintainer/clerical staff |
+| OP1 | Online Permits tab (intake and issuance, 6.50–6.53) | Trial; city checks pending | Ready To Issue renamed Online Permits (6.51) with Intake / Needs Information / Ready To Issue chips and Left at Intake for clean-up; age limits Intake 3/5 and Needs Information 7/10 business days and intake emails (6.53). Confirm the three intake counts total the live 1,416 of December 11 (6.55: `--diagnose --database` counts each queue, `db_intake_queue_intake` / `_needinfo` / `_other`, to compare with the chips and Accela), the colours on real records and the Outlook drafts. A Needs Information email needs approved wording (X2). | Maintainer/clerical staff |
 | DONE | Finished items: S2, DEV1, Q1–Q6, A1 | Accepted or implemented; see [the history](archive/ROADMAP_HISTORY.md#finished-register-rows) | Q1–Q6 stay the foundation every new source reuses; do not rebuild them. | — |
 | HIST1 | Unfinished Historic work list | Corrected 6.40; targeted city recheck pending | Exclude approval-only Historic permits while retaining mixed unfinished reviews and completed details. Shared selector covers list, filters, counts and Metrics; source SQL remains unchanged. [Review](reviews/CODE_REVIEW_2026-12-10_HISTORIC.md) | Maintainer: approved-only and mixed-review examples |
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |

@@ -65,7 +65,7 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.deepEqual(Array.from(D.reportsInSection("bcr")), ["main", "historic", "issuance", "tasks"]);  // 6.10: Issued permits loads only while open
   assert.deepEqual(Array.from(D.reportsInSection("bcr", "issued")), ["issued", "issuedContacts", "issuedInspections"]);  // Record-only startup does not load unrelated task lists
   assert.deepEqual(Array.from(D.reportsInSection("bcr", "failinsp")), ["issued", "issuedContacts", "issuedInspections"]);  // 6.38: the queues read the same report
-  assert.deepEqual(Array.from(D.reportsInSection("bcr", "intake")), ["intake", "issuance"]);  // 6.50: Online intake loads its own source (6.51: and the issuance list its tab chip counts)
+  assert.deepEqual(Array.from(D.reportsInSection("bcr", "intake")), ["intake", "issuance", "main"]);  // 6.50: Online intake loads its own source (6.51: and the issuance list its tab chip counts; 6.55: and main, which that count reads)
   assert.deepEqual(Array.from(D.reportsInSection("lu")), ["landuse"]);
 });
 

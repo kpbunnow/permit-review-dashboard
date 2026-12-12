@@ -463,8 +463,10 @@ function syncQueueChips(rt){
   var more = self ? kids.filter(function(k){ return !k.queueMain; }) : [];
   function chip(k){
     var isSelf = k.id === parent;
-    var needId = isSelf ? (k.report || "main") : k.countsNeed;
-    var need = needId && !(reports[needId] && reports[needId].ok);
+    // The parent's own count reads its report and, when it declares one, the
+    // report its excludes come from (6.55: Ready To Issue reads "main").
+    var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
+    var need = needIds.some(function(id){ return !(reports[id] && reports[id].ok); });
     var n;
     if (need) n = "\u2026";
     else if (isSelf) n = String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);

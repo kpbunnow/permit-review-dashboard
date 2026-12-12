@@ -48,7 +48,7 @@ test('the queues sit in the Online Permits tab, load their own source (and the t
   assert.deepEqual(Array.from(D.REVIEW_TYPES.filter(t => t.queueMain), t => t.queueLabel), ['Intake', 'Needs Information']);
   assert.equal(D.REVIEW_TRACKS[v.track].kind, 'record');
   // A queue loads its own source and the issuance list its tab chip counts.
-  assert.deepEqual(Array.from(D.reportsInSection('bcr', 'intake')), ['intake', 'issuance']);
+  assert.deepEqual(Array.from(D.reportsInSection('bcr', 'intake')), ['intake', 'issuance', 'main']);  // 6.55: main for Ready To Issue's Building Code exclusion
   // The Online Permits tab loads the intake source too, for its chips.
   assert.equal(D.reportsInSection('bcr', 'issue').includes('intake'), true);
   // Not loaded with the rest of the section: opening Building Code never queries intake.
