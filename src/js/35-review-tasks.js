@@ -200,12 +200,6 @@ function renderReviewBlocks(p){
   }).join("");
 }
 
-// A track whose tasks are fixed permit fields (Plan, Zoning, Historic:
-// REVIEW_TRACKS "tasks"), as opposed to a task list a report supplies.
-function fixedFieldTrack(track){
-  return !!(REVIEW_TRACKS[track] || {}).tasks;
-}
-
 // One track's row values: the track's own rowValues (fixed-field tracks,
 // from the row's filter and age state), else its primary task's.
 function trackRowValues(p, track, f, a){
@@ -226,7 +220,7 @@ function trackRowValues(p, track, f, a){
 // Every track's data attributes on a row (data-has<track>, data-<track>-cat,
 // -sub, -rev, -days, -stxt, -waiting, and -startdays / -starttxt where the
 // track reports a start date), which the filters, sorting and
-// metrics read. One writer for all tracks (6.59; Plan, Zoning and Historic
+// metrics read. One writer for all tracks (6.61; Plan, Zoning and Historic
 // used to be written by hand).
 function trackAttrs(p, f, a){
   return Object.keys(REVIEW_TRACKS).map(function(track){

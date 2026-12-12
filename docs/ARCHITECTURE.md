@@ -9,10 +9,12 @@
 [ROADMAP](ROADMAP.md) owns status and sequencing.
 
 F1–F8 in [FOUNDATION_PLAN](archive/FOUNDATION_PLAN.md) is the accepted earlier baseline,
-not an unimplemented rewrite. v5.99 already has fixed SQL, source registries,
-independent loading/coverage, records/typed subject contracts, selectors,
-composable details and no-review issuance. Further issued-permit/inspection/
-expiration product views remain deferred until their own source/rule scope.
+not an unimplemented rewrite. Q1–Q6's fixed query contracts, typed binding,
+discovery and scoped caches are implemented. Issued summary, contacts,
+completed inspections, inspection/age queues and Online Permits use this
+foundation; source-specific acceptance remains in ROADMAP. Additional
+scheduling/history requirements, authoritative expiration rules and new
+audiences require their own request and verified mappings.
 
 Current data access uses a loopback Python server, PowerShell SqlClient and
 Windows sign-in. Existing `/ssrs.xml`, `/historic.xml` and `/landuse.xml`
@@ -21,7 +23,7 @@ paths are database-first in auto mode with their supported SSRS fallback;
 XML is a transport format that SQL results can generate directly. A new
 dataset does not need an SSRS report or an invented review task.
 
-Q1–Q6 will extend that path with declared parameters bound through the actual
+Q1–Q6 extends that path with declared parameters bound through the actual
 execution hops, metadata discovery, per-request cache/snapshot identity and
 source-specific budgets/coverage. A source may feed several views, and a
 view may combine several sources. Dataset population and permit lifetime
@@ -66,8 +68,8 @@ not require a newly published SSRS report.
 
 Serves the dashboard at `/` (and `/Permit_Review_Dashboard.html`), the three
 configured report paths `/ssrs.xml`, `/historic.xml`, `/landuse.xml`, the
-registered database-only `/db/<id>.xml` paths (currently tasks, issuance and
-history), plus `/health`, `/version` and `/ping`. Unregistered paths are 404; it
+registered database-only `/db/<id>.xml` paths (see `DATABASE_VIEWS`, including
+issued, contacts, inspections and intake), plus `/health`, `/version` and `/ping`. Unregistered paths are 404; it
 deliberately does not inherit directory serving, so source and logs are
 never exposed.
 
@@ -82,7 +84,7 @@ shipped with each release; never read from a file at run time), so this
 module holds only the server logic. Since 6.54 the database views' source
 contracts, typed request parameters and page cursors are in
 `source_requests.py`; it never imports the server (which runs as `__main__`),
-and is handed the registries it checks with `use_registries()`. Since 6.59
+and is handed the registries it checks with `use_registries()`. Since 6.61
 the PowerShells kept running for database queries (the worker pool) are in
 `sql_workers.py`; the server decides when to use them and when to fall back; the short cache
 in front of each report (below) is `report_cache.py`.
@@ -105,6 +107,12 @@ Protections against a slow or failing SSRS:
   `subprocess.run` as before. On a timeout the PowerShell is ended and a 504
   is returned. Only the real server and the desktop app call
   `start_sql_workers()`, so tests that mock `subprocess.run` see every query.
+- **Worker shutdown (6.62).** The pool owns active as well as idle workers.
+  Closing it cancels active queries, rejects later checkouts and retires a
+  process whose startup overlaps closure. Cancellation returns a retryable
+  503 without launching a fallback query. Normal query failures retain the
+  one-shot fallback; query timeouts are not retried. Idle expiry remains
+  lazy at checkout; this adds no timer or concurrency change.
 - **Concurrency cap** (24) — beyond it, immediate 503 instead of unbounded
   threads.
 
@@ -139,6 +147,25 @@ it. Add a new section by adding a file with a prefix that sorts where you
 want it. The built file is committed because the server serves it directly
 and staff deploy by copying it; `tests/test_repo_invariants.py` and CI fail
 if it is out of date.
+
+### Refactoring boundaries and verification
+
+Keep HTTP policy and provider selection in `serve_dashboard.py`, typed
+requests/contracts in `source_requests.py`, child lifecycle in
+`sql_workers.py`, and single-flight caching in `report_cache.py`. The last
+two do not import the server. SQL and PowerShell remain fixed release text.
+The shared `parseSourceRows` handles database envelopes while each adapter
+keeps its row validation and population rule. Track storage shape (`tasks`
+versus `taskList`) does not determine whether its values are searchable.
+
+Extract helpers at these responsibilities rather than splitting solely to
+hit a complexity score. Preserve observable outputs with source fixtures,
+golden render comparisons, typed-request and failure/recovery checks. A
+packaging regression discovers local Python imports and checks they ship
+in the staff release, SQL kit and prepared candidate. Main's staff artifact
+depends on the Python jobs and the complete browser aggregate, including
+Windows Edge. Automated fixtures do not establish city permissions or
+Outlook/clipboard acceptance.
 
 One IIFE. Data flow:
 

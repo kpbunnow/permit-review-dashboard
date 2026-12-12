@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.61**. The [December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#188, worker recovery (#189), intake history/date corrections and the follow-up proposals. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime: **v6.62**. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 
@@ -92,8 +92,8 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | N1 | No-review issuance | P1 / trial; population retest and SA17 pending | v6.05 uses authoritative Permitting/Building or Permitting/Zoning metadata and explicitly active, unfinished Permit Issuance; no-review basis remains absent Plan/Zoning tasks or all Not Required. Schema 3 adds required type/stage fields; old exports without them are refused. Preserve reason/fee/hold/open-task evidence. [Retest](NEXT_SESSION.md#focused-correction-retest) | Staff/DBA; #125; no valid BLD no-review example accepted in this pass |
 | X1 | SQL transport encryption | Written risk acceptance, 2026-12-09; revisit trigger remains | Maintainer accepted current internal-network connection and linked hop for the current low-sensitivity scope. No encryption/certificate guarantee is claimed. Revisit new sensitive data/audiences; trusted certificates remain preferred. [Decision](SQL_INTAKE_S1_ISSUED_SUMMARY.md#x1-question-6-decided-option-d) | Maintainer decision; DBA/IT for future transport changes |
 | X2 | Disabled email templates | P2 / waiting on wording | Approve wording for Additional Information Needed and Plans Approved (review views) and a Needs Information email for the intake queues (6.53); enable them and verify Outlook drafts on a city PC. | Maintainer |
-| M1 | Maintenance | P0 / 6.59–6.60 corrections implemented; focused city checks pending | #189 bounds worker input/output deadlines and retires malformed answers; 6.60 isolates intake dates, validates stored counts and records only successful live observations. The maintainer confirmed the v6.49 desktop Permitting correction on 2026-12-11; restart/cold-session/other-account and upgrade-retry checks remain separate. Missing ready/hold/prerequisite cases remain blocked. [Review](reviews/CODE_REVIEW_2026-12-12.md), [acceptance](RELEASE_ACCEPTANCE.md#2026-12-11-accela-module-own-account) | Developer/staff/DBA; no live source or GUI pass inferred from mocks |
-| PERF2 | Reusable-worker measurement and lifecycle | P1 / reuse implemented 6.56, recovery corrected 6.59; further tuning proposed | Measure cold/warm source timing and memory through DEV1, expose safe reuse/fallback counts, then consider idle reaping and active-shutdown coverage. Current 15-minute expiry is checked at next checkout, not by a timer. [Objectives](#next-development-proposals) | PERF1/DEV1; city measurements before changing concurrency or payload budgets |
+| M1 | Maintenance and refactoring | P0 corrections / 6.62 implemented; focused city checks pending | #191/#192 introduce shared parsers/track attributes and isolated worker/cache modules. 6.62 restores search for new fixed-field tracks, cancels active pooled queries on close, checks transitive package imports and gates staff artifacts on Windows Edge. Preserve earlier worker deadlines, intake clocks and live-only observations. [Refactor review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md). The maintainer confirmed the v6.49 desktop Permitting correction on 2026-12-11; restart/cold-session/other-account and upgrade-retry checks remain separate. Missing ready/hold/prerequisite cases remain blocked. [Review](reviews/CODE_REVIEW_2026-12-12.md), [acceptance](RELEASE_ACCEPTANCE.md#2026-12-11-accela-module-own-account) | Developer/staff/DBA; no live source or GUI pass inferred from mocks |
+| PERF2 | Reusable-worker measurement and lifecycle | P1 / reuse implemented 6.56, recovery corrected 6.59; further tuning proposed | Active-shutdown/startup-race coverage is implemented in 6.62. Measure cold/warm source timing and memory through DEV1, expose safe reuse/fallback counts, then consider idle reaping. Current 15-minute expiry is checked at next checkout, not by a timer. [Objectives](#next-development-proposals) | PERF1/DEV1; city measurements before changing concurrency or payload budgets |
 | SUP1 | Actionable problem reports | Implemented 6.57; privacy copy corrected 6.60; resilience/source-awareness proposed | Add bounded client checks, strict response-shape validation and explicit busy/cached results; check active database sources without treating unused SSRS fallbacks as dashboard failures. Keep drafts manual and previewed. [Objectives](#next-development-proposals) | Maintainer-approved recipient; city Outlook/clipboard and source-specific acceptance |
 | COPY1 | Copy list | Implemented 6.58; city Excel/Outlook acceptance pending | Verify columns, Unicode, long/capped filtered lists and formula-like values on the staff applications. Text/HTML are escaped and formula prefixes protected; contacts are excluded. Intake copy clocks share the corrected source-owned date. | Maintainer; no automatic distribution |
 | CONTACT1 | Stable contact identity | P2 / proposed; source mapping and matching decision needed | The accepted email/phone heuristic can collapse different names at a shared office contact point. Prefer verified source contact IDs and explicit roles; preserve distinct people and retain legitimate Applicant/professional role consolidation. Do not change the approved heuristic until mappings/rules are confirmed. | Source owner/maintainer; synthetic shared-office and same-person fixtures |
@@ -103,6 +103,13 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
 ## Next actions
+
+Keep maintainability as the first developer focus within the foundation priority:
+retain the reviewed module boundaries, extend standalone module/failure tests
+when behavior changes, and use a synthetic registered-view scenario before
+adding another source. Preserve package-import and exact-head CI gates. Avoid
+further file splitting based only on line count or complexity scores. M1 owns
+this work; source/business acceptance remains with its existing items below.
 
 1. **Check Online Permits and the Permitting default on a city PC (OP1).**
    Since 6.51 new profiles default to Permitting; explicit saved choices
@@ -145,8 +152,9 @@ without widening SQL scope or increasing database load. Instructions: use DEV1
 and the existing PowerShell timing tool for repeated cold/warm runs, collect
 counts/bytes/server/parse/render times and peak worker memory, and distinguish
 reuse from fallback. Add safe operational counters before tuning concurrency;
-an idle reaper is optional after measurements. Done when measured before/after
-results and failure/shutdown regressions support the chosen change. No city
+an idle reaper is optional after measurements. Active cancellation, close-during-start
+and no-fallback-on-close regressions are implemented in 6.62. Done when measured
+before/after results and failure/shutdown regressions support the chosen tuning. No city
 query timings are inferred from synthetic startup improvements.
 
 **SUP1 — keep problem reporting usable during failure.** Objective: a slow or

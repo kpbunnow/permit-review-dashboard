@@ -1,5 +1,6 @@
 """The handoff kit must work standalone, offline, without the staff installer."""
 
+import ast
 import hashlib
 import json
 import os
@@ -20,9 +21,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import make_release  # noqa: E402
 import make_sql_verification_bundle as kit  # noqa: E402
+import sql_dev  # noqa: E402
 
 
 class VerificationKitTests(unittest.TestCase):
+    def test_every_local_import_ships_with_each_runtime_distribution(self):
+        # Refactoring must not leave a transitive runtime module out of a
+        # ZIP or of prepare's pinned candidate. Discover imports rather than
+        # repeating a manually maintained list of expected module names.
+        for label, files in (("staff", make_release.VERSION_FILES + make_release.STAGING_FILES),
+                             ("kit", kit.FILES), ("candidate", sql_dev.FILES)):
+            available = set(files)
+            for name in files:
+                if not name.endswith((".py", ".pyw")):
+                    continue
+                with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+                    tree = ast.parse(fh.read())
+                for node in ast.walk(tree):
+                    modules = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                               else [node.module] if isinstance(node, ast.ImportFrom) and node.level == 0 else [])
+                    for module in modules:
+                        if not module:
+                            continue
+                        local = module.replace(".", "/") + ".py"
+                        if os.path.isfile(os.path.join(ROOT, local)):
+                            self.assertIn(local, available, "%s: %s imports missing %s" % (label, name, local))
+
     def test_extracted_kit_checks_synthetic_metadata_and_keeps_developer_tools_separate(self):
         with tempfile.TemporaryDirectory() as temp:
             target = os.path.join(temp, "verification.zip")

@@ -795,8 +795,8 @@ function buildSearchBlob(p, contacts, designers){
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(task){
-      if (!fixedFieldTrack(track)) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       var def=REVIEW_TRACKS[track] || {};
+      if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);

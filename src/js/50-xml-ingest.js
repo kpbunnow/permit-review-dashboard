@@ -32,7 +32,7 @@ function reportRootMatches(root, namespace){
     (root.namespaceURI === namespace || root.getAttribute("Name") === namespace);
 }
 
-// The rows of one database source's answer (6.59: the steps the seven
+// The rows of one database source's answer (6.61: the steps the seven
 // database parsers each repeated). spec:
 //   namespace  the source's XML namespace (its root and its <Details>)
 //   what       its name in "<where> is not the dashboard's <what>."

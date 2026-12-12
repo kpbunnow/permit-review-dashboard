@@ -59,19 +59,22 @@
 //   kind       "record": the track lists items that are not reviews (a
 //              record-oriented view's, F6); it never makes a record part of a
 //              review list (recordListed). Default: a review track.
+//   searchInRecord  true only for legacy tracks whose task names/people/raw
+//              statuses are already indexed from the record fields. New
+//              tracks default to indexing those values from their tasks.
 var REVIEW_TRACKS = {
-  plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
+  plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true, searchInRecord: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
     tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }],
     // The row's filter and age values (recordFilterState, recordAgeState);
     // a task-list track's come from its primary task (trackRowValues).
     rowValues: function(f, a){ return { has: f.hasPlanActive, cat: f.planCatFilter, sub: f.planSubFilter,
       rev: f.planReviewer, days: a.planDays, stxt: a.planSTxt, waiting: a.planWait }; } },
-  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
+  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true, searchInRecord: true,
     tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }],
     rowValues: function(f, a){ return { has: f.hasZonActive, cat: f.zonCatFilter, sub: f.zonSubFilter,
       rev: f.zonReviewer, days: a.zonDays, stxt: a.zonSTxt, waiting: a.zonWait }; } },
-  hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
+  hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"], searchInRecord: true,
           reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks", namesTasks: "several",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
                   { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }],

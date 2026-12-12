@@ -59,7 +59,7 @@ import report_scripts
 # Also shipped beside it (6.54): source contracts, typed request parameters
 # and page cursors for the database views.
 import source_requests
-# And (6.59) the PowerShells kept running for the database queries, and the
+# And (6.61) the PowerShells kept running for the database queries, and the
 # short cache in front of each report.
 import sql_workers
 import report_cache
@@ -71,7 +71,7 @@ import report_cache
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.61"
+VERSION = "6.62"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -768,7 +768,7 @@ def _run_powershell(script, env, timeout, timed_out, missing=POWERSHELL_MISSING)
     process (stdout and stderr as bytes). Raises SSRSError(500, missing) when
     PowerShell is not installed, and the given timed_out SSRSError when it
     runs past timeout seconds. Every one-shot PowerShell the server starts
-    goes through here (6.59), so the window flag and the two failures that
+    goes through here (6.61), so the window flag and the two failures that
     tell staff what to do are written once."""
     try:
         return subprocess.run(
@@ -1053,10 +1053,11 @@ SQL_WORKER_IDLE_SECONDS = 900   # one unused this long is ended (memory)
 _sql_workers = None
 
 
-# The processes themselves: sql_workers.py (6.59). Re-exported under their
+# The processes themselves: sql_workers.py (6.61). Re-exported under their
 # old names so callers and tests keep using serve_dashboard.<name>.
 _WorkerFailed = sql_workers.WorkerFailed
 _WorkerTimedOut = sql_workers.WorkerTimedOut
+_WorkerClosed = sql_workers.WorkerClosed
 
 
 def _SqlWorker():
@@ -1084,7 +1085,7 @@ def start_sql_workers():
         if _sql_workers is not pool:        # already stopped
             return
         try:
-            _run_sql_report("land_use", selftest=True)
+            _run_sql_report("land_use", selftest=True, worker_pool=pool)
         except Exception as exc:  # warming is an optimisation; queries still work
             log.info("Database query PowerShell was not warmed up (%s)", type(exc).__name__)
 
@@ -1130,16 +1131,18 @@ def _sql_report_env(spec, sql, timeout, budget, request, selftest):
     return env
 
 
-def _sql_worker_answer(env, timeout, timed_out, label):
+def _sql_worker_answer(env, timeout, timed_out, label, worker_pool=None):
     """The answer line from a running worker (6.56), or None when there is no
     pool or the worker failed (the caller then runs the query on its own)."""
-    pool = _sql_workers
+    pool = worker_pool if worker_pool is not None else _sql_workers
     if pool is None:
         return None
     try:
         return pool.run({k: v for k, v in env.items() if k.startswith("REPORT_")}, timeout).strip()
     except _WorkerTimedOut:
         raise timed_out
+    except _WorkerClosed:
+        raise SSRSError(503, "The dashboard is shutting down. Reopen the dashboard and try Refresh data again.")
     except (_WorkerFailed, OSError) as exc:
         log.info("Database query PowerShell failed (%s); running the %s query on its own",
                  type(exc).__name__, label)
@@ -1174,12 +1177,14 @@ def _sql_report_error(text, request, spec, label, where, redact):
     return failure
 
 
-def _run_sql_report(report, selftest=False, request=None, budget=None):
+def _run_sql_report(report, selftest=False, request=None, budget=None, worker_pool=None):
     """Run one report's query (_SQL_REPORTS) with the user's Windows sign-in
     and return the rows as that report's XML (bytes), or raise SSRSError with
     what to do. `request` (a ViewRequest) supplies typed, bound parameters;
     its values are removed from any error text. `budget` overrides the
-    report's payload budget (a parameterized view's own)."""
+    report's payload budget (a parameterized view's own). Warmup supplies its
+    captured worker_pool so concurrent shutdown cannot turn it into a
+    one-shot query after clearing the global pool."""
     spec = _SQL_REPORTS[report]
     sql = globals()[spec["sql"]]            # looked up now, so tests can replace it
     timeout = globals()[spec["timeout"]]
@@ -1190,7 +1195,7 @@ def _run_sql_report(report, selftest=False, request=None, budget=None):
     where = spec.get("where") or "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
     timed_out = SSRSError(504, "Database: the %s query did not finish within %d seconds. "
                                "Try Refresh data again later." % (label, timeout + 30))
-    raw = _sql_worker_answer(env, timeout + 30, timed_out, label)
+    raw = _sql_worker_answer(env, timeout + 30, timed_out, label, worker_pool)
     stderr_bytes = b""
     if raw is None:
         result = _run_powershell(_PS_SQL_SCRIPT, env, timeout + 30, timed_out)

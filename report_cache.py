@@ -1,6 +1,6 @@
 """The short cache in front of each report and database view.
 
-Split out of serve_dashboard.py in 6.59 (the server subclasses it to say how
+Split out of serve_dashboard.py in 6.61 (the server subclasses it to say how
 each report is fetched). Standard library only, and no console output: it
 runs under the desktop app (pythonw).
 """

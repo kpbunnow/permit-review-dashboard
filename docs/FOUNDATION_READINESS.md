@@ -29,6 +29,10 @@ authoritative issued fields or production inspection relationships.
 
 ## Capability matrix
 
+This matrix preserves the closed F8 gate’s earlier scope; it is historical
+foundation evidence, not the status of later shipped views. S1/I1 and OP1 in
+ROADMAP own current issued/inspection/intake implementation and acceptance.
+
 Columns: **contract** = the stated helper/adapter capability has synthetic evidence
 (unless marked partial); it does not imply full pipeline integration; **schema** = fields discovered in the real source; **access**
 = read access and freshness verified on a city PC; **rules** = staff agreed the
