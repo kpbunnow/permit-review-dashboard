@@ -21,6 +21,12 @@ the board is still developer-only with synthetic routes).
   design/requirement IDs are archived; the roadmap distinguishes packaged
   synthetic groundwork from live source integration and staff acceptance.
 
+Staff manual follow-up (standalone guide; no dashboard runtime change): shorter
+instructions, daily task links, corrected view/refresh/age guidance and new
+Accela/email help. Generated manuals now have Previous/Next/Contents navigation,
+full-guide printing and keyboard picture controls. Search-hidden body links and
+printing after a no-match search are corrected.
+
 ## 6.67
 
 **Report a problem stays usable when something is broken** (roadmap SUP1).
