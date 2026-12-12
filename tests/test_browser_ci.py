@@ -32,8 +32,17 @@ class BrowserAreaTests(unittest.TestCase):
 
     def test_the_combined_result_keeps_its_name(self):
         ci = _read(".github", "workflows", "ci.yml")
-        self.assertIn("    name: Browser regressions\n    if: always()\n    needs: [browser]", ci)
-        self.assertIn('test "${{ needs.browser.result }}" = "success"', ci)
+        self.assertIn("    name: Browser regressions\n    if: always()\n    needs: [browser, browser-edge]", ci)
+        self.assertIn('test "${{ needs.browser.result }}" = "success" && '
+                      'test "${{ needs.browser-edge.result }}" = "success"', ci)
+
+    def test_edge_on_windows_runs_every_area(self):
+        # 6.57: staff use Edge on Windows; every scenario runs there too.
+        ci = _read(".github", "workflows", "ci.yml")
+        job = ci[ci.index("  browser-edge:"):ci.index("  browser-all:")]
+        self.assertIn("runs-on: windows-latest", job)
+        self.assertIn("SMOKE_CHANNEL: msedge", job)
+        self.assertIn("run: node tools/browser_smoke.cjs\n", job)    # no areas named: all of them
 
 
 if __name__ == "__main__":

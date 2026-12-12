@@ -73,7 +73,7 @@ Browser regressions use development-only Playwright in `tools/browser/` (locked 
 see README. Run `node tools/browser_smoke.cjs` after DOM or event changes,
 with the documented NODE_PATH and browser installation. Its scenarios are in
 `tools/smoke/<area>.cjs` (6.54); `node tools/browser_smoke.cjs historic intake`
-runs only those areas, `SMOKE_ONLY=<regex>` only matching scenario names. A new
+runs only those areas, `SMOKE_ONLY=<regex>` only matching scenario names, `SMOKE_CHANNEL=msedge` in installed Edge (CI runs every area there on Windows, 6.57). A new
 scenario goes in its area's file; a new area file is added to `AREAS`. No bundler or npm
 build step may be added to the staff runtime.
 
