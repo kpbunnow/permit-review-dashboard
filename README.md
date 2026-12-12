@@ -34,6 +34,9 @@ review process but are new to the dashboard) is built from
 self-contained file, `dist/Permit_Dashboard_User_Manual.html`, to share or
 print. The screenshots use synthetic data only; retake them after a visible
 change with `node tools/manual/capture.cjs` (Playwright, developers only).
+The manual includes search, related-topic links, Previous/Next navigation,
+keyboard picture controls and full-guide printing. See
+[manual upkeep and coverage](docs/manual/MAINTAINING.md) before changing it.
 
 ## Daily work
 

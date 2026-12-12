@@ -1,716 +1,730 @@
 # Permit Review Dashboard: Staff User Manual
 
-This manual is for Building Inspection staff who already know the permit
-review process and Accela, but are new to the Permit Review Dashboard. It
-explains what each part of the screen does and how to use it in a normal day.
+Use this guide to find work, check a permit and choose your next step.
+It assumes you know the permit process and Accela.
 
-Every picture in this manual uses made-up sample data (sample addresses such
-as "100 SAMPLE ST", fake contractors at example.com and 555 phone numbers).
-Your screen shows real permits, but it looks and works the same way.
+Open the manual's HTML file in Edge. It works without a network connection.
+The dashboard still needs the City network or VPN to load current data.
+Pictures use made-up records. Your counts, dates and version may differ.
 
-> **Tip:** Type a word in the **Search the manual** box at the top left to find
-> every section that mentions it, for example *email*, *overdue* or *Historic*.
-> Press **/** on your keyboard to jump to the search box.
+> **Tip:** Use **Search the manual** to find a topic. Press **/** to reach
+> the search box and **Esc** to clear it. Links take you to related sections.
+> Use **Alt+Left Arrow** to go back. Choose **Contents** to return to the menu.
+> Use **Print or save PDF** to print the full guide, even while a search is on.
 
 ## Getting started
 
 ### What the dashboard is
 
-The dashboard is a read-only work list built from Accela data. It gathers the
-permits that are waiting on someone (a reviewer, the applicant, the counter)
-and shows them in one place, sorted and colour-coded by how long they have
-waited, so you can see at a glance what needs attention.
+The dashboard is a read-only list of work from Accela. It helps you see what
+needs review, what is waiting on an applicant and what needs follow-up.
 
-- It **never changes anything in Accela.** To act on a permit, you open it in
-  Accela from the dashboard and do the work there as usual.
-- It runs on **your own computer**. Nobody else sees your filters, notes or
-  settings.
-- It reads the same data Accela reports use, with your own Windows sign-in.
-  You need to be on the city network or VPN.
+- **Do the official work in Accela.** The dashboard cannot assign, approve,
+  issue or close a permit. It does not send email by itself.
+- **Check the load time.** A list is only as current as its last successful
+  load. Confirm the record in Accela before acting.
+- **Your saved choices stay here.** Filters, notes and settings are stored in
+  this dashboard profile on this computer. They are not shared with the team.
 
-### Opening the dashboard
+A **profile** is the set of saved choices used by this app or browser.
+Opening the dashboard in another browser can use a different set.
 
-1. Double-click the **Permit Review Dashboard** shortcut on your desktop (or
-   find it in the Start menu). You can pin it to the taskbar like any program.
-2. The dashboard opens in its own window. After a few seconds the permit list
-   appears.
-3. To close the dashboard, close its window. That stops the program completely.
+### Opening and closing the dashboard
 
-If someone gave you the dashboard for the first time, they will have run
-**Install_Dashboard.bat** once to create the shortcut. You do not need
-administrator rights for any of this.
+1. Double-click **Permit Review Dashboard** on your desktop or in the Start menu.
+2. Wait for the list and count to appear. Large lists can take longer to load.
+   Let a load finish before trying Refresh again.
+3. Close the dashboard window when you finish.
 
-### Updates happen by themselves
+Your support contact handles first-time setup. You do not need administrator
+rights. If the window does not open, see [Start-up help](#the-dashboard-window-did-not-open).
 
-Each time you open the shortcut, the dashboard checks the shared update folder.
-If a new version is there, it installs it in a few seconds and then opens. If
-the folder cannot be reached (for example you are off the network) it simply
-opens the version you already have. You never need to download or copy files.
+### Updates
 
-> **Note:** If a message says an update arrived while a dashboard window was
-> already open, close every dashboard window and open the shortcut again.
+The shortcut checks for an update when it opens, if your office has set up
+shared updates. If that folder is not available, the installed copy still opens.
+If a message says an update arrived while a window was open, close all dashboard
+windows and open the shortcut again.
 
 ### When the data was loaded
 
-Under the title, the header says when the data was loaded and how many permits
-it holds, for example *Loaded December 10, 2026 at 9:20 AM CT · 34 permits*.
-The data does not change by itself while the window is open: click
-**Refresh data** to get the latest. See [Refreshing data](#refreshing-data-and-report-status).
+Look under the title for the last load time and record count. A review list
+does not update from Accela by itself while you work. Click **Refresh data**
+after a change in Accela. See [Data freshness](#refreshing-data-and-report-status).
+
+## A simple daily routine
+
+1. **Refresh data** and check for a warning above the list.
+2. Pick your [section and view](#sections-and-views). To find your reviews,
+   choose **My review queue** and your name. See [Queues](#the-queue-list).
+3. Use a [status card, search or filter](#finding-the-permits-you-need) to narrow
+   the work. Check yellow and red ages, where the view uses them.
+4. Open [Full details](#full-details) to check tasks, contacts and other work on
+   the same record. Open the permit in Accela to act.
+5. Use a [contact email](#sending-an-email-from-a-template) or [Copy list](#copy-list)
+   if you need to share information. Check the draft before sending it.
+6. Refresh after making a change. [Save your filters](#save-my-filters) if this
+   is how you want the dashboard to open next time.
+
+For counter work, start with [Online Permits](#online-permits).
+For inspection follow-up, start with [Issued permits](#issued-permits).
+For land use work, use [Site Plan Review](#site-plan-review).
 
 ## The screen at a glance
 
-![The main screen with numbered callouts](images/overview.png "The main screen. The numbers match the list below.")
+![The main screen with numbered callouts](images/overview.png "The numbers match the list below.")
 
-1. **Section switch.** *Building Code Review* (Building Code, Zoning, Sign,
-   Historic, Online Permits and Issued permits) or *Site Plan Review*.
-2. **Header buttons.** Refresh data, My work & team, Metrics, Save my filters
+1. **Section switch:** Building Code Review or Site Plan Review.
+2. **Header buttons:** Refresh data, My work & team, Metrics, Save my filters
    and Display settings.
-3. **View tabs.** Which list you are looking at. The selected tab is filled in.
-4. **Search box.** Finds permits by number, address, description, reviewer or
-   contact as you type.
-5. **Status cards.** How many permits are at each stage. Click a card to show
-   only those permits.
-6. **Count and Copy list.** How many permits match your filters, and a link to
-   copy the list for Excel or an email.
-7. **Permit rows.** One row per permit, with the most recent stage date at the top.
-
-The rest of this manual walks through each of these parts.
+3. **View tabs:** the kind of work you want to see.
+4. **Search:** find a record by number, address, description, staff or contact.
+5. **Status cards:** counts by stage. Select a card to narrow the list.
+6. **Count and Copy list:** the matching records and a way to copy them.
+7. **Permit rows:** the work list. Select an age to reverse the age order.
 
 ## Header buttons
 
-![The header buttons](images/header.png "The buttons across the top of the dashboard.")
+![The header buttons](images/header.png "The numbers match the buttons below.")
 
-1. **Refresh data** reloads every report from Accela. Your filters and search
-   stay as they are. See [Refreshing data](#refreshing-data-and-report-status).
-2. **My work & team** opens your personal work list, recent changes, team
-   workload and data checks. See [My work & team](#my-work-team).
-3. **Metrics** opens counts for the current view: who is working on what, what
-   is overdue and the review history. See [Metrics](#metrics).
-4. **Save my filters** remembers the view and filters you have set, so the
-   dashboard opens on them next time. See [Save my filters](#save-my-filters).
-5. **Display settings** (the slider icon) switches between Compact and
-   Comfortable rows and between the light and dark theme. See
-   [Display settings](#display-settings).
+1. **Refresh data:** reload the data needed by your views. Keep your search
+   and filters. See [Refresh](#refreshing-data-and-report-status).
+2. **My work & team:** optional personal tracking and task summaries.
+   See [My work & team](#my-work-and-team).
+3. **Metrics:** counts and history for the current view.
+   See [Metrics](#metrics).
+4. **Save my filters:** keep your view and filters for next time.
+   See [Saved filters](#save-my-filters).
+5. **Display settings:** change row spacing and theme.
+   See [Display settings](#display-settings).
 
 ## Sections and views
 
-The dashboard has two **sections**, switched with the buttons at the top left:
-**Building Code Review** and **Site Plan Review**. Each section has its own
-**view tabs** below the header.
+Use the two section buttons at the top left. Building Code Review contains
+several view tabs. Site Plan Review has its own task list and filters.
 
-![The view tabs, Queue, search, Filters and Reset](images/filterbar.png "The filter bar: view tabs (1), Queue (2), search (3), Filters (4), Reset (5) and the status cards (6).")
+![View tabs and filters](images/filterbar.png "View tabs (1), Queue (2), search (3), Filters (4), Reset (5) and status cards (6).")
 
-| View | What it lists |
+| View | Start here for |
 |---|---|
-| Building Code | Permits with a Building Code (Plan) Review task in progress or waiting. |
-| Zoning | Permits with a Zoning Review task, except sign permits. |
-| Sign | Sign permits (ZON records). Signs are zoning reviews, so this view reads the Zoning Review task. |
-| Historic | Permits with Landmarks / Historic Preservation review work, from the Historic report. |
-| Online Permits | Online submittals from Intake to issuance: Intake, Needs Information, Ready To Issue and more. |
-| Issued permits | Permits issued in the last three years and not yet closed, grouped into inspection and expiration queues. |
-| Site Plan | (Site Plan Review section) Land use records and their open workflow tasks. |
+| Building Code | Building Code / Plan Review tasks and permits worked from that list. |
+| Zoning | Zoning Review tasks, except sign permits. |
+| Sign | Sign permits, which use the Zoning Review task. |
+| Historic | Unfinished Landmarks / Historic Preservation reviews. |
+| Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
+| Issued permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
+| Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
 
-The status cards change with the view, because each kind of work has its own
-stages. The next sections describe each view.
+The inspection-arrival route board is still in development. It is not a
+released staff view. Use the issued-permit inspection lists described below.
 
 ### Building Code and Zoning
 
-These two views list the same kind of permit from two sides: Building Code
-shows the Plan Review task and Zoning shows the Zoning Review task. Each
-permit's status cards are:
+Building Code reads the Plan Review task. Zoning reads the Zoning Review task.
+The cards show who needs to act next:
 
 | Card | Meaning |
 |---|---|
-| In Line For Initial Review | Submitted, not yet picked up by a reviewer. |
-| Needs Review | With a reviewer now: assigned, or revisions received and awaiting re-review. |
-| Revisions Needed | Revisions requested; waiting on the applicant to send them back. |
-| Approved – Zoning Review Due (Building Code) / Approved – Building Review Due (Zoning) | This review is approved; the permit is held by the other review or by payment. |
-| At Permit Issuance | Both reviews are done and the permit is at Permit Issuance (Building Code view only). |
+| In Line For Initial Review | Waiting for initial review. |
+| Needs Review | Assigned work or revisions ready for another review. |
+| Revisions Needed | Waiting on the applicant. |
+| Approved – Zoning Review Due / Approved – Building Review Due | This review is done; another review or payment may still be needed. |
+| At Permit Issuance | The permit is at issuance. This card appears in Building Code, not Zoning. |
 
-A permit listed in Building Code at Permit Issuance is worked from its
-**At Permit Issuance** card there, so Online Permits leaves it out.
+Permits worked from Building Code's **At Permit Issuance** card are left out of
+Online Permits' **Ready To Issue** queue. If you cannot find one there, check
+Building Code. See [Missing permits](#a-permit-i-expected-is-missing).
 
 ### Sign
 
-![The Sign view](images/sign-view.png "The Sign view lists sign permits, which are zoning reviews.")
+![The Sign view](images/sign-view.png "Signs use the Zoning Review task.")
 
-Sign permits are zoning reviews, so the Sign view uses the same stages as
-Zoning. Sign permits are not counted twice: they appear under Sign, not Zoning.
+Sign permits appear under Sign, not Zoning. The review stages are similar;
+Sign can also show **At Permit Issuance**.
 
 ### Historic
 
-![The Historic view](images/view-historic.png "The Historic view, with its own report and district filter.")
+![The Historic view](images/view-historic.png "Historic has its own data and district filter.")
 
-The Historic view reads a separate report of Landmarks / Historic Preservation
-review work. It lists unfinished Historic work only. Open **Filters** to narrow
-the list by **District or landmark** (for example Mansion Hill, Third Lake
-Ridge, Landmark, Adjacent to Landmark). The Historic view also has its own email
-template, *Historic or Landmark Application Instructions*.
+Historic lists unfinished Historic work. A permit with only approved Historic
+tasks is left out. A permit with unfinished work can still show completed tasks
+in [Full details](#full-details).
+
+Open **Filters** to choose **District or landmark**. For example, choose
+Mansion Hill or Adjacent to Landmark. The contact panel offers the
+*Historic or Landmark Application Instructions* email template.
 
 ### Online Permits
 
-![The Online Permits view at Ready To Issue](images/view-online-permits.png "Online Permits opens on Ready To Issue. The chips across the top switch between its queues.")
+![Online Permits at Ready To Issue](images/view-online-permits.png "Choose a queue with the chips below the view tabs.")
 
-Online Permits is the counter's tab for online submittals, from Intake to
-issuance. The chips under the view tabs switch between its queues, and each chip
-shows how many records it holds:
+Online Permits brings intake and issuance work into one tab. Its queues have
+different entry rules. A record does not need a Plan Review task to appear here.
 
-| Chip | What it lists |
+| Queue chip | What it lists |
 |---|---|
-| Intake | Records with status *Online Submittal* at an open Intake task: new submissions to accept, or to ask for more information. |
-| Needs Information | Records at Intake waiting on the applicant (Intake status *Add'l Info Req'd* or *Application Incomplete*, or record status *Additional Info Required*). |
-| Ready To Issue | Permits at an active Permit Issuance task. |
-| No review needed (trial) | Permits at Permit Issuance with no Plan or Zoning Review task, or with those tasks marked Not Required. |
-| Left at Intake | Records that have moved on (In Process, Issued, Withdrawn...) but whose Intake task is still open. Close the task in Accela. |
+| Intake | Building records at an open Intake task with record status Online Submittal. |
+| Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
+| Ready To Issue | Permits at an active Permit Issuance task, except those worked from Building Code. |
+| No review needed (trial) | Permits at issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
+| Left at Intake | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
 
-![The Intake queue](images/view-online-intake.png "The Intake queue of Online Permits.")
+![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
 
-In **Ready To Issue** the status cards sort the permits by what is still in the
-way:
+In **Ready To Issue**, the cards show what is still in the way:
 
 | Card | Meaning |
 |---|---|
-| Needs verification | At Permit Issuance, but something looks unpaid, not invoiced, held, still open or not reported. The row lists what. |
-| Balance due | At Permit Issuance with a balance due and nothing else in the way. |
-| Permit Ready To Issue | Balance $0, every fee invoiced, no holds and no other open tasks in current data. |
+| Needs verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
+| Balance due | Money is due and no other blocker is reported. |
+| Permit Ready To Issue | Current data reports a zero balance, invoiced fees, no holds and no other open tasks. |
 
-> **Important:** *Permit Ready To Issue* is based on the latest data the
-> dashboard has. Always confirm in Accela before issuing a permit.
+> **Important:** Confirm fees, holds and workflow in Accela before issuing.
+> “Ready” is a prompt to check, not an approval to issue. Trial queues are still
+> being checked by staff; report records that do not belong.
 
-Queues marked *(trial)* are still being checked against Accela by staff. Tell
-your support contact if one lists something it should not.
+For intake warnings, see [Age colours](#age-colours-how-long-a-permit-has-waited).
+For applicant messages, see [Email templates](#sending-an-email-from-a-template).
 
 ### Issued permits
 
-![The Issued permits view](images/view-issued.png "Issued permits, with its six queues as cards.")
+![The Issued permits view](images/view-issued.png "The main cards lead to six follow-up queues.")
 
-Issued permits lists permits issued in the last 1,097 days (three years) that
-are not closed. It loads only when you open the tab, so the first open can take
-a few seconds. The six cards across the top are its queues; click one to list
-only those permits:
+This view covers permits issued in the last 1,097 days and not closed.
+It loads when you open it; a large list may take longer. A queue may have its
+own status cards after you select it. The same permit can meet more than one
+queue rule.
 
 | Queue | What it lists |
 |---|---|
-| Needs Inspection | Issued more than 90 days ago with no completed inspection. |
-| Needs Next Inspection | The last completed inspection was more than 45 days ago. |
-| Failed Inspection Needs Follow-up | The last inspection failed more than 30 days ago and nothing has been scheduled since. |
-| About To Expire | Issued 21 to 24 months ago. |
+| Needs Inspection | Issued more than 90 calendar days ago with no completed inspection. |
+| Needs Next Inspection | The last completed inspection was more than 45 calendar days ago. It stays listed even if a new inspection is scheduled; check the row. |
+| Failed Inspection Needs Follow-up | The last result was Failed more than 30 calendar days ago, with no inspection pending. |
+| About To Expire | Issued 21 through 24 months ago. |
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
 | Expired Close Permit | Issued more than 28 and up to 36 months ago. |
 
-Each row shows a short inspection summary under the description (for example
-*Last inspection 11/10/2026 (Failed, Rough Electrical)* or *Next scheduled
-12/12/2026*). **Full details** for an issued permit leads with its completed
-inspections and contacts.
+These are follow-up lists based on the issue date. They do not prove that a
+permit is legally expired or may be closed. Check the record and office rules.
+**Days** in this view counts calendar days since issue, not business days.
+
+The row shows the last completed inspection and any next scheduled inspection
+when those data have loaded. Missing inspection data does not mean “none.”
+Open [Full details](#full-details) for completed inspection results and contacts.
 
 ### Site Plan Review
 
-![The Site Plan view](images/view-site-plan.png "Site Plan Review lists land use records and their open tasks.")
+![The Site Plan view](images/view-site-plan.png "Site Plan shows land use records and their workflow tasks.")
 
-Switch the section to **Site Plan Review** to see land use records (LNDUSE,
-LNDMAP, LNDMAC and LNDSPR) and their open workflow tasks. Each row names the
-open task under the staff name (for example *Planning Review* or *Zoning
-Review*).
+This section covers LNDUSE, LNDMAP, LNDMAC and LNDSPR records. The current
+**test window covers records opened in the last 30 days**. An older open record
+may be absent. It is not a complete list of all open land use work.
 
-- **Open task type** narrows the list to records with an open task of one type.
-- The **Queue** list adds **LM ready to advance**, for records whose Landmarks
-  verification is ready to move on.
-- Its cards: *In Line For Initial Review* (not started and not assigned),
-  *Needs Review* (with City staff), *Revisions Needed* (waiting on the
-  applicant) and *Has completed tasks*.
-- Site Plan shows how long a task has waited, but has no formal deadline, so
-  rows are not coloured as overdue.
+To find open work by task and staff:
+
+1. Choose an **Open task type**, or leave **Any task type** selected.
+2. Open **Filters** and choose **Assigned staff (open tasks)**. You can also
+   choose a department.
+3. Check the rows. Task type, staff and department must match the **same open
+   task**. A person's completed task does not match an open-work filter.
+4. Choosing **LM Agency Verification** also includes its open subtasks. For
+   example, a staff member's open Fire Review subtask can match that parent filter.
+
+A row may show only its main or matching tasks. Use **Show all … tasks** to see
+more, or **Show matching tasks** to return to the filtered tasks.
+
+The cards count records with matching tasks. One record can be in more than
+one card. **Has completed tasks** does not mean the whole record is complete.
+Site Plan shows age but has no formal deadline or overdue colours.
+
+### LM ready to advance
+
+This alert appears when **LM Agency Verification is active and unfinished**,
+at least one subtask is reported, and **every reported subtask is explicitly
+marked complete**. Approved-looking text alone is not enough.
+
+After Site Plan data loads, a ready count can appear on its section button,
+even when you are in another section. In Site Plan, use **Show ready records**
+or choose **LM ready to advance** from Queue. **Show ready records** clears
+other list filters so a ready record is not hidden.
+
+An asterisk or “ready in the loaded copy” means the data may be old.
+Refresh and verify the current workflow in Accela before advancing it.
+No alert does not prove that no record is ready; check the load state and
+30-day coverage. See [Data freshness](#refreshing-data-and-report-status).
 
 ## Reading a permit row
 
-![The parts of a permit row](images/row-anatomy.png "One permit row. The numbers match the list below.")
+![Parts of a permit row](images/row-anatomy.png "The numbers match the parts below.")
 
-1. **Permit number.** Click it to open the record in Accela (in your normal
-   browser) and copy the number to the clipboard at the same time.
-2. **Address.** Click it to copy the address.
-3. **Contact (n).** Opens the contact panel: contractor, designer and other
-   contacts, with phone numbers, email addresses and email templates. The
-   number is how many contacts the record has.
-4. **Full details.** Opens a window with everything the dashboard knows about
-   the permit.
-5. **Status.** The review status as Accela reports it (for example
-   *Application In Line*, *Revision Received*, *Approved*), plus extra pills
-   such as *Permit Issuance* when the permit has reached issuance, and the
-   **balance due** in yellow (for example *$125.50*) when money is owed.
-6. **Date and Days.** The date the current stage started and how many
-   business days it has waited.
+1. **Permit number:** open Accela in your normal browser and copy the number.
+2. **Address:** copy the address.
+3. **Contact (n):** show contacts, phone numbers, email addresses and templates.
+4. **Full details:** open more record facts and tasks.
+5. **Status:** the reported review status, with issuance or balance labels
+   where they apply.
+6. **Date and Days:** when the shown stage began and its age. Select the age
+   to reverse the sort order.
 
-The **Description** column is the work description from Accela, and **Staff**
-is the reviewer the task is assigned to (a dash means nobody is reported). A
-grey line under a row adds a short note, such as the latest comment, a hold, or
-an inspection summary.
+**Description** is the work description. **Staff** is the reported person for
+that work. “Not Yet Assigned,” “Not reported” or a dash means the source has
+not named an assignee. Some completed tasks use the status actor as a fallback;
+labels such as **last action by** explain where a name came from.
+
+A grey line can show a comment, hold or inspection summary. Check
+[Full details](#full-details) before treating a short row as the whole record.
 
 ### Copying the permit number
 
-![Copy Permit Number](images/permit-link-menu.png "Hover over a permit number to see Copy Permit Number.")
+![Copy Permit Number](images/permit-link-menu.png "Show the permit menu to copy without opening Accela.")
 
-Hover over a permit number to see **Copy Permit Number**, which copies the
-number without opening Accela. The button briefly says *Copied!* to confirm.
+Hover over a permit number, or reach it with **Tab**, to show **Copy Permit
+Number**. It copies the number without opening Accela. *Copied!* confirms it.
+
+If Accela opens blank or opens the wrong record, use
+[Accela link help](#accela-opens-blank-or-shows-the-wrong-record).
 
 ### Age colours: how long a permit has waited
 
-![Rows coloured by age](images/age-colors.png "A plain row, two yellow (warning) rows and two red (overdue) rows.")
+![Rows coloured by age](images/age-colors.png "Yellow means due soon; red means overdue for the dashboard's warning rule.")
 
-**Days** counts business days: weekends and City holidays are left out. When
-a permit has waited longer than expected for its stage, its row is marked:
+Review ages count business days: weekends and City holidays are left out.
+Yellow means **Due soon**; red means **Overdue**. These are work-list warnings,
+not legal deadlines. Hover over an age for the rule used on that row.
 
-- **Yellow** (a yellow stripe at the left and a yellow number): past the
-  warning time.
-- **Red**: past the overdue time. These are what the **Overdue** queue lists.
-
-The limits depend on whose turn it is:
-
-| Stage | Yellow after | Red after |
+| Stage | Yellow at | Red at |
 |---|---|---|
 | In Line For Initial Review | 15 business days | 30 business days |
-| Needs Review (with a reviewer) | 5 business days | 10 business days |
-| Revisions Needed (waiting on the applicant) | 30 business days | 45 business days |
+| Needs Review | 5 business days | 10 business days |
+| Revisions Needed | 30 business days | 45 business days |
 | Permit Ready To Issue | 60 business days | 120 business days |
-| Approved, awaiting the other review | never | never |
-| Anything else | 15 business days | 30 business days |
+| Online Intake | 3 business days | 5 business days |
+| Online Needs Information | 7 business days | 10 business days |
 
-An approved review is never flagged, because the permit is waiting on someone
-else and the finished work should not look late.
+Intake warnings use the filed date, not the last workflow change.
+Left at Intake, finished reviews, Site Plan and Issued permits have no overdue
+colour rule. Other review stages use 15/30 business days unless noted on the row.
+Issued permits use calendar age and separate [queue rules](#issued-permits).
 
-> **Note:** The dashboard re-counts the days at midnight, even if you leave the
-> window open overnight.
+Days are counted again at midnight or when you return to the page.
+That changes the age, not the data: use **Refresh data** to read Accela again.
 
 ## Finding the permits you need
 
 ### Status cards
 
-![A status card selected](images/status-card-selected.png "Clicking Revisions Needed shows only permits waiting on the applicant.")
+![A selected status card](images/status-card-selected.png "Select Revisions Needed to show work waiting on the applicant.")
 
-Each card shows how many permits in the current view are at that stage. Click a
-card to show only those permits; click it again to show everything. You can
-select more than one card at a time. Hover over a card to see what it means.
+Select a card to narrow the list. Select it again to remove that choice.
+You can select several cards to show records in **any** of those stages.
+Other filters still apply. A record with several tasks can count in more than
+one card; adding the card counts may not equal the record total.
 
 ### The Queue list
 
-The **Queue** list picks a ready-made subset of the current view:
-
-| Queue | What it shows |
+| Queue | Use it to find |
 |---|---|
-| All permits | Everything in the view. |
-| My review queue | Tasks assigned to you. Choose your reviewer name in the box that appears. |
-| Unassigned | Tasks with no reviewer reported. |
-| Overdue | Tasks whose age is red. |
-| Waiting on Applicant | Tasks where it is the applicant's turn (revisions requested, information needed). |
-| LM ready to advance | (Site Plan only) Records whose Landmarks verification is ready to move on. |
+| All permits | All records in the current view. Other filters still apply. |
+| My review queue | Open work assigned to the name you choose. |
+| Unassigned | Open work with no assignee reported. |
+| Overdue | Work with a red age warning. |
+| Waiting on Applicant | Work waiting for the applicant's response. |
+| LM ready to advance | Site Plan records with all reported verification subtasks complete. |
 
-In Online Permits and Issued permits the queues are the chips or cards at the
-top instead of this list.
+Online Permits and Issued permits also offer queue chips or cards. The available
+choices depend on the view. See [Online Permits](#online-permits),
+[Issued permits](#issued-permits) or [LM readiness](#lm-ready-to-advance).
 
 ### Search
 
-![Searching for garage](images/search.png "Typing in the search box filters the list as you type.")
+![Searching for garage](images/search.png "Search narrows the current view as you type.")
 
-Type in the search box to filter the list as you type. It matches the permit
-number, address, description, reviewer and contact names. You can type part of
-a permit number (for example *01202*) or part of a street name. Clear the box to
-show everything again.
-
-The search box is not saved with your filters; it is for quick lookups.
+Type part of a permit number, street name, description, reviewer or contact
+name. Search only covers data loaded for the current view. It does not search
+all of Accela. Clear the box to remove the search; other filters stay on.
+Search text is not saved with your filters.
 
 ### Filters
 
-![Filters open, with a reviewer selected](images/filters-open.png "Filters opened, showing only Casey Codes' permits. The active filter appears as a chip under the cards.")
+![Filters with a reviewer chosen](images/filters-open.png "The chip below the cards shows the active reviewer filter.")
 
-Click **Filters** to show more choices for the current view:
+Open **Filters** to choose one or more reviewers. Historic also has **District
+or landmark**. Site Plan has **Assigned staff (open tasks)** and **Department**;
+see its [task-matching rules](#site-plan-review).
 
-- **Reviewer**: click one or more names to show only their permits.
-- **District or landmark** (Historic view) or **Department** (Site Plan).
-
-The **Filters** button shows how many filters are on. Each active filter also
-appears as a chip under the cards (for example *Reviewer: Casey Codes ×*):
-click the × on a chip to remove that one filter, or **Clear filters** to remove
-them all.
+The button shows a filter count. Active choices appear as chips below the
+cards. Select **×** on a chip to remove that choice. **Clear filters** clears
+the current filters and search without leaving the view.
 
 ### Reset
 
-**Reset** returns to the Building Code view with every filter, card and search
-cleared. Your saved filters are not changed.
+**Reset** clears list filters, cards and search, then returns to the first view
+of your **current section**. In Building Code Review it returns to Building
+Code. In Site Plan it stays in Site Plan. Saved filters are not erased.
+See [Saved filters](#save-my-filters) to remove a saved starting view.
 
-### The count line
+### The count line and longer lists
 
-Above the list, the count line says how many permits match, for example
-*3 of 18 permits shown*. If nothing matches, the list says so and offers a way
-to reset the filters.
+The count line shows matches, such as *3 of 18 permits shown*. Long lists may
+show a first batch for speed. Use **Show more** or **Show all** below the list.
+[Copy list](#copy-list) and printing include all matching records, not just
+that first batch. If the list is empty, check filters and load warnings before
+concluding there is no work.
 
 ## The contact panel and email templates
 
-![The contact panel](images/contact-panel.png "The contact panel: contacts, email checkboxes and the Email templates list.")
+![The contact panel](images/contact-panel.png "Choose recipients and a template in the contact panel.")
 
-Click **Contact (n)** on a row to open the contact panel. It lists the record's
-contractor, designer and other contacts with their business name, phone number
-and email address.
+Select **Contact (n)** on a row to see the reported contacts. Missing contacts
+may mean the source has not loaded or has no contact to report. Check Accela
+if you need a contact not shown here.
 
 ### Sending an email from a template
 
-1. In the contact panel, tick the email addresses to send to.
+1. Select the email addresses you need in the contact panel.
 2. Open **Email templates ▾** and choose a template.
-3. Click **Generate Template**. A new email opens in Outlook, addressed to the
-   people you ticked, with the subject and the message filled in from the
-   permit (address, permit number, balance and so on).
-4. Read the draft, change anything you need, and send it from Outlook as usual.
+3. Select **Generate Template** to open a draft in Outlook or Outlook on the web,
+   based on your setup.
+4. Check the recipients, subject and text. Fill in anything missing, then send
+   it yourself.
 
-If the message is too long for Windows to pass to Outlook directly, the
-dashboard copies it to the clipboard first and tells you: click in the body of
-the new email and press **Ctrl+V** to paste it.
+If a message is too long to pass to Outlook, the dashboard copies its body and
+tells you to paste. Click in the draft body and press **Ctrl+V**. If copying
+fails, follow the message on screen; do not send an empty or incomplete draft.
 
-The templates offered depend on the view:
-
-| Template | Where it is offered |
+| Template | Where to find it |
 |---|---|
-| In Line For Review | Building Code, Zoning, Sign and the Online Permits intake queues. The office's approved acceptance email. |
-| Additional Information Needed | Building Code, Zoning and Sign (shown greyed out until its wording is written). |
-| Plans Approved | Building Code, Zoning and Sign (shown greyed out until its wording is written). |
+| In Line For Review | Building Code, Zoning, Sign and Online Permits intake queues. |
+| Additional Information Needed / Plans Approved | Listed for Building Code, Zoning and Sign, but disabled until approved wording is added. |
 | Issue Permit Reminder | Building Code, Zoning and Sign. |
 | Historic or Landmark Application Instructions | Historic. |
-| Blank email | Site Plan and the Online Permits intake queues: an empty email to the ticked contacts. |
+| Blank email | Site Plan and Online Permits intake queues. |
 
-> **Note:** The dashboard does not send anything itself and does not record
-> that an email was sent. Keep your usual record in Accela.
+The dashboard does not track whether a draft was sent. Keep the official
+record in Accela. For a blank draft or no response, see [Email help](#an-email-draft-is-blank-or-does-not-open).
 
 ## Full details
 
-![The Full details window](images/full-details.png "Full details: actions at the top, the reviews table and the contacts.")
+![The Full details window](images/full-details.png "Review tasks and contacts without losing your place in the list.")
 
-Click **Full details** on any row to open a window with everything the
-dashboard knows about the permit:
+Select **Full details** on a row. The window can include:
 
-- **Open in Accela**, **Copy Permit Number** and **Copy address** at the top.
-- Key facts such as the intake (filed) date and balance.
-- The **Reviews** table: one line per review task, with its status, who it is
-  assigned to, the department, the status date, its age and the latest
-  comment.
-- **Contacts and email**, the same as the contact panel.
-- For issued permits, the completed **Inspections** come first.
+- **Open in Accela**, **Copy Permit Number** and **Copy address**.
+- Filed date, balance and other record facts.
+- A **Reviews** table with status, assigned person, department, date, age and
+  latest comment. Read “last action by” labels as reported history.
+- **Contacts and email**, as in the [contact panel](#the-contact-panel-and-email-templates).
+- Completed **Inspections** for an issued permit. Check result, date, type,
+  inspector and comments. Some detail data loads when you open it.
 
-Close the window with its close button or the **Esc** key; the list stays
-where you left it.
+A load error or missing value does not prove that a task, contact or inspection
+does not exist. Check Accela if needed. Close with the close button or **Esc**;
+your list stays where you left it.
 
 ## Copy list
 
-![The Copy list link](images/copy-list.png "Copy list copies every row that matches your filters.")
+![The Copy list link](images/copy-list.png "Copy every matching row, then paste it into a table.")
 
-**Copy list** copies every permit that matches your current filters and search
-as a table. Paste it into Excel (each column lands in its own column) or into an
-Outlook email (it pastes as a table). A short message such as *Copied 18
-permits* confirms it.
+Select **Copy list**, then paste into Excel or an email. It includes every
+record that matches your filters and search, including later batches.
+A message such as *Copied 18 permits* confirms the copy. It does not send it.
 
-Typical uses: send a reviewer their overdue list, or paste the *Balance due*
-permits into a spreadsheet.
+To print the work list, use **Ctrl+P**. Check the preview before printing or
+saving a PDF. For the full record, open [Full details](#full-details) instead.
 
 ## Save my filters
 
-![Save my filters](images/save-filters.png "After saving, the button reads Filters saved.")
+![Saved filters](images/save-filters.png "Filters saved confirms your starting view is stored.")
 
-Set the dashboard up the way you usually work (a view, status cards, reviewers),
-then click **Save my filters**. The button changes to **Filters saved**. Next
-time you open the dashboard it starts on that view with those filters.
+Choose your usual view, cards and reviewers, then select **Save my filters**.
+Next time, the dashboard opens with those choices in this profile.
 
-- If you change the filters later, the button reads **Update saved**; click it
-  to save the new choice.
-- The search box is never saved.
-- Saved filters are stored on your computer only and never affect anyone else.
-- **Reset** clears the screen but keeps what you saved.
+- **Update saved** means you changed a choice; select it to save the change.
+- Search text is not saved. **Reset** clears the screen, not the saved view.
+- To stop using a saved view, open **Support details** and select
+  **Clear saved view**. Your personal notes are not removed.
+- Your desktop dashboard and ordinary Edge may use different profiles.
 
-## My work & team
+## My work and team
 
-**My work & team** in the header opens a workspace that covers every loaded
-report at once (Building Code, Zoning, Historic, Site Plan, Online Permits),
-regardless of the filters on the main list. Choose **Your name** first; the
-dashboard remembers it.
+This optional workspace shows review tasks and personal reminders. **Staff
+acceptance of these tools is still deferred.** Follow your office's guidance;
+Accela remains the official record. This is not a shared team chat or a list
+of every issued permit and intake record.
 
-![My work & team](images/my-work.png "My work & team with a name chosen and the Needs my action queue open.")
+![My work & team](images/my-work.png "Choose Your name before using personal task queues.")
 
-The yellow box at the top says which reports are loaded and when. Counts only
-cover reports that have loaded; a report that is "Not loaded yet" is not
-counted.
+Select **My work & team** in the header, then choose **Your name**. Check the
+source summary: counts cover loaded review data only. “Not loaded yet” means
+those data are missing from the counts. Main-list filters do not narrow this
+workspace.
 
 ### My work
 
-The buttons under **My work** are queues of your tasks:
-
 | Queue | What it lists |
 |---|---|
-| Data checks | Records with missing or puzzling data to verify (see below). |
-| Needs my action | Tasks assigned to you that are your turn. |
-| Approaching / past warning | Your tasks that are yellow or red. |
-| Ready for handoff | Records ready for the next step (Landmarks verification, permit issuance). |
-| Other open reviews | Other people's open reviews on your records or watched records. |
-| Waiting on applicant | Your tasks where it is the applicant's turn. |
-| Follow-ups | Records you set a follow-up date on. |
-| Watchlist | Records you are watching. |
-| All reported work | Every task the reports show for you. |
+| Data checks | Records with data to verify in Accela. |
+| Needs my action | Open tasks assigned to you that need your action. |
+| Approaching / past warning | Your tasks at a warning age. |
+| Ready for handoff | Reported work ready for the next step. |
+| Other open reviews | Other staff's open reviews on your or watched records. |
+| Waiting on applicant | Your tasks waiting for an applicant. |
+| Follow-ups / Watchlist | Records with your follow-up date or watch flag. |
+| All reported work | All tasks reported for your chosen name. |
 
-Each record in a queue has **Copy coordination summary** (a plain summary of
-the record's reviews to paste into an email or Teams message) and **Open full
-details / Accela**. Use **Record display** to switch between *Reading cards*
-and *Compact rows*, and **Search work** to find a record, address, task or
-person.
+Use **Search work** to find a task or person. **Record display** changes between
+reading cards and compact rows. **Copy coordination summary** copies text you
+can paste into an email; it does not notify a coworker.
 
 ### Personal tracking: watch, follow-up, notes
 
-On any record in My work you can:
+Use **Watch**, a follow-up date, a personal note or **My work in progress** on
+a record. Select **Save** to keep your changes. These do not change Accela or
+another staff member's view.
 
-- **Watch** it, so it stays in your Watchlist.
-- Set a **follow-up date**. Follow-ups through today are counted in the
-  *personal follow-ups due* button.
-- Write a **personal note**.
-- Mark **My work in progress**.
-
-Click **Save** on the form to keep these. They are **private to you and to this
-computer**: coworkers cannot see them and they do not change Accela.
-
-> **Important:** Personal tracking is stored in this computer's browser
-> storage. It is not backed up and does not follow you to another computer.
-> Keep official notes in Accela. Use **Export personal backup** now and then
-> to save a copy, and **Restore personal backup** to bring it back.
+> **Important:** These items stay in this dashboard profile on this computer.
+> Anyone using the same profile may see them. Keep official notes in Accela.
+> Use **Export personal backup**
+> to save a copy and **Restore personal backup** to recover it. Clearing browser
+> data or changing profiles can make your notes unavailable.
 
 ### Changes
 
-**Changes** lists what changed between one refresh and the next: new
-assignments, new statuses, new tasks and handoffs. The first refresh on a
-computer only sets the starting point. A task that disappears is shown as
-*no longer reported*, which is not the same as completed. Click
-**Acknowledge** on an entry (or acknowledge all) once you have seen it.
+Changes compares successful loads. The first load sets a starting point.
+**Acknowledge** means you have read an entry; it does not finish a task in
+Accela. “No longer reported” does not prove completion. Check Accela.
 
 ### Team workload
 
-![Team workload](images/team-workload.png "Team workload: open tasks by staff member and task type.")
+![Team workload](images/team-workload.png "Task counts by staff and task type, from loaded data.")
 
-**Team workload** groups all open tasks by staff member and task type: how many
-records, how many tasks are actionable, waiting or past warning, and the oldest
-stage age in business days. Click any count to see exactly those tasks. These
-are counts of tasks, not a measure of anyone's productivity.
+Select a count to see the tasks behind it. Counts reflect the loaded data,
+not staff productivity or a live record of what someone is doing right now.
 
 ### Data checks
 
-**Data checks** lists records where the data looks incomplete, so someone can
-verify it in Accela:
-
-- **Reviewer / assignment**: actionable work with no reviewer reported.
-- **Missing dates**: an open task has no status date, so its age cannot be
-  counted.
-- **Status**: a missing or unrecognised task status.
-- **Completion flags**: Site Plan task flags that disagree with the status.
-
-A data check is a request to look, not proof of a problem. The dashboard never
-corrects data itself.
+Missing staff, dates, unknown statuses or conflicting completion flags may
+appear here. These are prompts to check Accela, not proof that its data are wrong.
 
 ## Metrics
 
-![The Metrics panel](images/metrics.png "Metrics for the Building Code view.")
+![The Metrics panel](images/metrics.png "Metrics for the current view.")
 
-**Metrics** shows numbers for the current view, counting every active permit in
-it (even ones hidden by your search or filters):
+Select **Metrics** for counts across the current view, including records hidden
+by your main-list search or filters. The contents depend on the view:
 
-- The tiles across the top: *Needs review*, *Unassigned*, *Overdue*,
-  *Revisions needed*, *Building review done* and *Ready to issue*.
-- **Who is working on what**: each reviewer's counts. Click a number to see
-  those permits.
-- **What is still holding** permits whose review here is complete (for
-  example their Zoning status).
-- **Review history**: decisions and waiting times over recent months, loaded
-  the first time you open Metrics. The text under it explains how each figure
-  is counted.
+- Review counts, overdue work and counts by reviewer. Select a count to see
+  the records behind it.
+- Other work still holding a permit after this review is complete.
+- **Review history**, which loads when needed. Read the notes under each
+  figure for what it counts.
+- Intake views can show daily queue counts saved on this computer. Gaps in
+  that history are not zero counts or a complete office-wide history.
 
-Click **Metrics** again (or press **Esc**) to close it.
+Select Metrics again or press **Esc** to close it. For a list matching your
+filters, use [Copy list](#copy-list).
 
 ## Display settings
 
-![Display settings](images/display-menu.png "The Display settings menu.")
+![Display settings](images/display-menu.png "Change row spacing or theme.")
 
-Click the slider icon at the right of the header:
+Select the slider icon at the right of the header. **Compact** fits more rows;
+**Comfortable** gives each row more space. The sun/moon button changes theme.
+These choices stay in this profile.
 
-- **Compact** fits more rows on the screen; **Comfortable** gives each row more
-  room.
-- The **sun / moon** button switches between the light and dark theme.
+![The dark theme](images/dark-theme.png "The same work list in the dark theme.")
 
-![The dark theme](images/dark-theme.png "The dashboard in the dark theme.")
+### Keyboard shortcuts
 
-Your choices are remembered on this computer. You can also use your normal
-browser zoom (**Ctrl +** and **Ctrl −**) to make everything larger or smaller.
+| Key | In the dashboard |
+|---|---|
+| Tab / Shift+Tab | Move forward/back through controls and links. |
+| Enter or Space | Use the focused button. |
+| Esc | Close an open menu or detail window. |
+| Ctrl+plus / Ctrl+minus | Make the display larger/smaller where browser zoom is supported. |
+| Ctrl+P | Open print preview. |
+
+For this manual, **/** reaches search, **Esc** clears search, **Alt+Left Arrow**
+returns to the last section, and **Contents** opens the menu. Select a picture
+to enlarge it; use **Close picture** or **Esc** to close it.
 
 ## Refreshing data and report status
 
-The dashboard reads several reports: the active workflow (Building Code,
-Zoning, Sign), Historic, Site Plan, Issuance, Online intake, Issued permits and
-the current assignments. Click **Refresh data** to reload them; your filters
-and search stay as they are.
+Most data comes straight from the database. Some views can use a report-server
+backup or a downloaded file. The app may call these sources “reports.”
+A load time is when the dashboard read the data, not when someone last changed
+the record in Accela.
 
-When every report loaded normally, there is nothing extra on the screen. If a
-report has a problem, a badge appears above the list:
+Select **Refresh data** to update the data needed by your views. Your search
+and filters stay on. Large or separate views load when you open them. For
+example, Issued permits refreshes while open, or loads again when you return
+to it after a refresh elsewhere.
 
-![Report status badges](images/source-unavailable.png "Two reports could not be loaded. The rest of the dashboard still works.")
+![Report status badges](images/source-unavailable.png "Some sources failed, but the other views can still work.")
 
-| Badge | Meaning | What to do |
-|---|---|---|
-| Unavailable | That report could not be loaded at all. Views that need it are empty or incomplete. | Click **Refresh data**. Check your network or VPN. |
-| Not refreshed recently / stale | The last refresh failed, so you are seeing an older copy. | Click **Refresh data** to retry. |
-| Downloaded copy | You loaded a saved XML file. It does not update by itself. | Refresh when the report server is reachable. |
+| Message | Meaning and next step |
+|---|---|
+| Loading / Refreshing | Wait for the request to finish. Avoid repeated clicks. |
+| Unavailable | No usable data from that source. Check the network/VPN, then retry. |
+| Not refreshed recently / stale | Data is old or the latest refresh failed. Retry and confirm urgent work in Accela. |
+| Downloaded copy | A saved file, not a live read. Its age may be unknown. |
+| Source age unknown | The app cannot confirm freshness. Check the source and Accela. |
 
-Hover over a badge to see exactly when that report was loaded and which views
-use it. One report failing does not stop the others: everything that did load
-keeps working.
+Source notices may be hidden when all needed data loaded normally.
+Hover over a badge or open [Support details](#support-details) for load times.
+One failed source does not stop all other views. A zero count while a needed
+source is missing is not proof of no work.
 
 ## When the dashboard cannot load
 
-![The could not download screen](images/load-failure.png "If the main report cannot be loaded, the dashboard explains why and offers ways forward.")
+![The recovery screen](images/load-failure.png "The app explains a failed load and offers recovery choices.")
 
-If the main report cannot be loaded (for example you are off the network), the
-dashboard shows a recovery screen:
+1. Check the City network or VPN. Select **Try automatic fetch again**, or
+   **Refresh data** if the list is visible.
+2. Open **Why is this failing?** for the stated cause.
+3. If other views loaded, use them while the failed source is checked.
+4. Use [Report a problem](#report-a-problem) if you still cannot load the data.
 
-1. Check that you are on the city network or VPN, then click **Try automatic
-   fetch again**.
-2. **Why is this failing?** explains the error in plain words.
-3. If you need the data right now, download the report yourself: click
-   **Open the permit report** (and the Historic or Site Plan report if needed),
-   save the XML file, then drop it on the box or click **choose a file**.
-4. **Report a problem** sends the details to your support contact (see
-   below).
-5. **Clear saved preferences** resets your saved filters and settings if they
-   seem to be causing trouble.
+If you need a saved report, open **Support details → Load XML reports**, or use
+the recovery screen's report link. Save the report as XML, then choose or drop
+that file as directed. This fallback covers supported reports only; it cannot
+supply every database-only view. A downloaded file is not current live data.
 
-If a refresh fails after the dashboard has already loaded once, the last good
-data stays on screen with a notice, so you can keep working.
+**Clear saved preferences** clears your saved view and list filters. It does
+not repair a database connection or erase personal notes. If a refresh fails
+after a good load, the earlier data can stay on screen with a warning.
 
 ## Report a problem and Support details
 
 ### Support details
 
-At the very bottom of the page, **Support details** shows the dashboard
-version, when each report loaded and how many rows it had. It contains no
-permit or contact information.
+Open **Support details** at the bottom of the page. It shows the app version,
+source states, load times and timing information. It also contains **Load XML
+reports**, **Accela link module**, **Clear saved view** and **Report a problem**.
 
-![Support details](images/support-details.png "Support details at the bottom of the page.")
+![Support details](images/support-details.png "Use load states and version details when asking for help.")
+
+For a blank Accela window, see [Accela link help](#accela-opens-blank-or-shows-the-wrong-record).
+For stored filters, see [Save my filters](#save-my-filters).
 
 ### Report a problem
 
-![Report a problem](images/report-problem.png "Report a problem: describe what happened, then create the email.")
+![Report a problem](images/report-problem.png "Describe the problem, review the draft, then create an email.")
 
-1. Open **Support details** and click **Report a problem** (it is also on the
-   recovery screen).
-2. Describe what happened and what you were doing. Leave out permit numbers,
-   names and contact details.
-3. Optionally click **Run connection checks** to add a quick check of each
-   report connection (see [About the connection checks](#about-the-connection-checks)).
-4. Click **Create email**. An email to your support contact opens in Outlook
-   with your description and the technical details (see
-   [Who receives the report](#who-receives-the-report)). Check it and send it.
-   (Or click **Copy text** to paste it somewhere else.)
+1. Open **Support details → Report a problem**, or use the recovery screen.
+2. Say what you tried, what you expected and what happened. Do not include
+   permit numbers, names, contacts, passwords or page source.
+3. If useful, select **Run connection checks**. You can send a report without
+   them. See [Connection checks](#about-the-connection-checks).
+4. Read the preview. **Create email** opens a draft; **Copy text** copies it.
+5. Check the recipient and send the draft yourself.
 
-The automatic details leave out permit records and file paths.
+Automatic details leave out records and file paths. Your own typed text is
+included, so review it before sending. See [Who receives it](#who-receives-the-report).
 
 ### About the connection checks
 
-The checks usually finish in under a minute. What the messages mean:
+Checks can take up to three minutes. Their results are added to the draft.
 
-- **Checks finished: everything checked works** (or *something the
-  dashboard needs failed*): the result is added to the report.
-- **works; a backup source is unavailable**: your computer reads that report
-  from the database and keeps the report server only as a backup. The backup
-  is down, but you don't need it right now. It is still mentioned in the report.
-- **Earlier result, from a run 4 minutes ago**: the checks ran recently, so
-  that result is reused instead of running them again.
-- **The checks are already running for another window**: wait a minute and
-  click **Run connection checks** again.
-- **The checks are taking too long**: after 3 minutes the dashboard stops
-  waiting. The checks carry on in the background; click the button again in a
-  few minutes to get their result.
-
-You can always send the report without the checks.
+| Result | What to do |
+|---|---|
+| Everything checked works | Add what you saw; a working connection does not prove every record is correct. |
+| Something the dashboard needs failed | Include the result for support. |
+| A backup source is unavailable | Current database data may still be usable; the notice concerns a backup. |
+| Earlier result, from a run … ago | A recent check is being reused and labelled with its age. |
+| Already running for another window | Wait, then try the button again. |
+| Taking too long | The app stops waiting after three minutes. Checks keep running; try again later for the result. |
 
 ### Who receives the report
 
-The recipient of every report is your office's dashboard support contact, set once for
-everyone. You never choose or type the address yourself unless it is missing.
-
-- Above the preview, the **To:** line shows where the email will go, for
-  example *To: dashboard-support@example.com*. The same address is filled in
-  when the Outlook draft opens.
-- If the line instead says *No support address is set on this computer*, the
-  draft opens with an empty **To** box. Type your support contact's address
-  into it before sending. If you don't know who that is, ask your supervisor.
-- You can add other people (for example your supervisor) in Outlook before
-  sending, like any email.
-- Nothing is sent until you click **Send** in Outlook. Closing the draft
-  without sending sends nothing.
-
-> **Note:** The address is part of the dashboard's settings, which the person
-> who publishes dashboard updates looks after (the `support_email` setting in
-> `launcher_settings.ini`). If the address is wrong or missing for everyone,
-> tell them rather than changing your own copy; the next update would bring the
-> office setting back.
+The **To:** line shows your office's support address. If it is missing, the
+draft has a blank recipient; ask your supervisor which address to use.
+If the address is wrong, tell the person who manages dashboard updates.
+You can add your supervisor in Outlook. Nothing is sent until you select Send.
+See [Email help](#an-email-draft-is-blank-or-does-not-open) if no draft opens.
 
 ## Frequently asked questions
 
-### I changed something in Accela. Why doesn't the dashboard show it?
+### I changed something in Accela. Why doesn't it show?
 
-The dashboard shows data as of the last load. Click **Refresh data**. Some
-reports are copies that are updated on a schedule, so a very recent change can
-take a little while to appear.
+Select [Refresh data](#refreshing-data-and-report-status). Check the affected
+source's load time. Some backup reports update on a schedule. If the record
+still differs, report the view and source state to support.
 
-### Clicking Refresh twice quickly gave me the same data.
+### Clicking Refresh quickly gave me the same data.
 
-The dashboard keeps each answer for about 20 seconds so repeated clicks don't
-overload the report server. Wait a moment and refresh again.
+The server can reuse a recent answer for about 20 seconds. Wait briefly, then
+refresh again. Your current filters may also hide the record you expect.
 
 ### A permit I expected is missing.
 
-Check, in order: the **view tab** (Sign permits are under Sign, not Zoning);
-the **status cards** (a selected card hides the others); the **Queue** list;
-active **filter chips**; and the **search box**. Click **Reset** to clear
-everything. Inactive permits and finished reviews are not listed.
+Check the view, queue, selected cards, filters and search. Use
+[Reset](#reset) to clear them. Then check source warnings and coverage:
+Site Plan has a 30-day test window; Issued permits has a 1,097-day window;
+Historic leaves out finished-only work. Ready To Issue leaves out permits
+worked from Building Code. Search is not a search of all Accela records.
 
-### Why does my reviewer name appear twice, or spelled differently?
+### Accela opens blank or shows the wrong record.
 
-The dashboard joins different spellings of one person into a single display
-name. If it gets one wrong, tell your support contact; the display names can be
-set for everyone.
+1. Save any work in Accela before closing its tabs.
+2. In the dashboard, open **Support details → Accela link module**.
+3. **Permitting** is the default for these permits. Keep another module if
+   your support contact has confirmed it for your account.
+4. Select **Apply and reload**. Test one record, open its Workflow, then try
+   a second record and the first again.
+5. Check the permit number in Accela before acting. If the issue remains,
+   [report the problem](#report-a-problem) and say whether it followed a
+   Workflow visit. Do not send browser cookies or page source.
 
-### My notes and follow-ups are gone.
+The setting is saved in this dashboard profile and does not change Accela
+permissions. An ordinary Edge window can have a different setting.
 
-Personal tracking lives in this computer's browser storage. A different
-computer, a cleared browser, or a reinstall can lose it. Use **Restore personal
-backup** with your last exported backup.
+### An email draft is blank or does not open.
 
-### Can a coworker see my notes or saved filters?
+Check for a message asking you to paste the copied text with **Ctrl+V**.
+If none appears, ask support to check the email mode for your Outlook version.
+New Outlook and classic Outlook may need different settings. Do not keep
+sending empty drafts. The app never sends for you.
 
-No. Everything you save (filters, theme, notes, watch list) stays on your own
-computer.
+### Why is a staff name missing or spelled differently?
 
-### Does the dashboard change anything in Accela?
+A missing name means the source did not report one. “Last action by” names
+are not always the current assignee. The app also joins known name variants.
+If a display name is wrong, tell support; verify ownership in Accela.
 
-No. It only reads. Every action (assigning, approving, issuing, closing tasks)
-is done in Accela.
+### My notes or saved filters are gone.
 
-### The dashboard window did not open, or a message appeared at start-up.
+Check that you are in the same browser and dashboard profile on the same
+computer. If browser data was cleared, use your exported backup to
+[restore personal tracking](#personal-tracking-watch-follow-up-notes).
+Saved filters can be set again with [Save my filters](#save-my-filters).
 
-Read the message; it says what to do. If another copy is already running, close
-it first. If nothing happens at all, contact your support contact and mention
-the file `launcher_error.log` in `%LOCALAPPDATA%\PermitDashboard\logs`.
+### Can a coworker see my personal notes?
+
+The app does not share them. They stay in this profile on this computer;
+someone using the same profile may see them. Use Accela for official notes.
+
+### The dashboard window did not open.
+
+Read any start-up message and follow its steps. Close an earlier dashboard
+window if asked, then open the shortcut again. If it still fails, tell support
+what the message said and whether you are on the City network or VPN.
 
 ## Glossary
 
 | Term | Meaning |
 |---|---|
-| Section | Building Code Review or Site Plan Review, switched at the top left. |
-| View | One tab of a section, such as Zoning or Online Permits. |
-| Queue | A ready-made subset of a view, from the Queue list or the queue chips and cards. |
-| Status card | A box showing how many permits are at one stage; click to filter. |
-| Business days | Weekdays that are not City holidays. Ages are counted in business days. |
-| Warning (yellow) / Overdue (red) | The row has waited longer than expected for its stage. |
-| Report | One of the Accela data sources the dashboard reads (active workflow, Historic, Site Plan and so on). |
-| Badge | A notice above the list that a report is unavailable, old or a downloaded copy. |
-| Full details | The window with everything known about one permit. |
-| Copy list | Copies the matching rows as a table. |
-| Personal tracking | Your private watch list, follow-ups and notes, kept on this computer. |
-| Trial | A queue still being checked against Accela by staff. |
+| Section | Building Code Review or Site Plan Review, chosen at the top left. |
+| View | A tab, such as Zoning or Online Permits. |
+| Queue | A list chosen by a work rule, such as Needs Inspection. |
+| Status card | A count by stage that also filters the list. |
+| Business days | Weekdays, excluding City holidays. |
+| Calendar days | Every day, including weekends and holidays. |
+| Source / report | One set of data the app reads from the database, a report server or a supported saved file. |
+| Load time | When the app read the data, not when a record last changed. |
+| Badge | A small label for a source state or record fact. |
+| Assignee / status actor | The person assigned the work / the person who last changed a status. They may differ. |
+| Full details | More facts, tasks and contacts for one record. |
+| Personal tracking | Local watch flags, follow-ups and notes; not shared with the team. |
+| Profile | The saved choices for this app or browser on this computer. |
+| Trial | A feature whose real data or staff use is still being checked. |

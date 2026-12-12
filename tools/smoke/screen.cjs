@@ -629,4 +629,5 @@ module.exports = async function (scenario, origin) {
       assert.equal(await status(), '');
       assert.match(await preview(), /- ssrs: fail \[primary\]/);
     });
+    await require('../manual/smoke.cjs')(scenario, origin);
 };
