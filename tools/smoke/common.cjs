@@ -1,0 +1,76 @@
+// Shared fixtures and helpers for the browser scenarios in tools/smoke/*.cjs.
+// Development-only; never contacts SSRS or city systems. The runner is
+// tools/browser_smoke.cjs.
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const http = require("node:http");
+const root = path.join(__dirname, "..", "..");
+const version = /VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, "serve_dashboard.py"), "utf8"))[1];
+const fixture = fs.readFileSync(path.join(root, "tests/fixtures/sample_report.xml"), "utf8");
+const xml = fixture.replace("</Details_Collection>", '<Details RECORD_ID="ZON-TEST-0005" ZoningReview_STATUS="Assigned for Review" ZoningReview_ACTION_BY_NAME_FML="Sign Reviewer" /></Details_Collection>');
+const historicXml = fs.readFileSync(path.join(root, "tests/fixtures/historic_report.xml"), "utf8");
+const landUseXml = fs.readFileSync(path.join(root, "tests/fixtures/land_use_report.xml"), "utf8");
+// Foundation F6 (5.86): a TEST-ONLY record-oriented profile, injected into a
+// copy of the page by one scenario; never part of the shipped file.
+const lifecycleProfile = fs.readFileSync(path.join(root, "tests/fixtures/lifecycle_profile.js"), "utf8");
+// Roadmap Q6 (6.01): the real Python server with synthetic database views
+// (tools/sql_foundation_demo.py), started by one scenario.
+const { spawn } = require("node:child_process");
+async function startSqlFoundationDemo() {
+  const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+  const child = spawn(python, [path.join(root, "tools/sql_foundation_demo.py"), "--port", "0"], {stdio: ["pipe", "pipe", "pipe"]});
+  let log = "";
+  child.stderr.on("data", d => { log += d; });
+  const port = await new Promise((resolve, reject) => {
+    let out = "";
+    const timer = setTimeout(() => reject(new Error("demo server did not start\n" + log)), 20000);
+    child.stdout.on("data", d => { out += d; const m = /READY (\d+)/.exec(out); if (m) { clearTimeout(timer); resolve(+m[1]); } });
+    child.on("exit", code => { clearTimeout(timer); reject(new Error("demo server exited " + code + "\n" + log)); });
+  });
+  return {origin: "http://127.0.0.1:" + port, log: () => log, stop: () => { child.stdin.end(); child.kill(); }};
+}
+// Synthetic live task list (/db/tasks.xml, 5.70): the main fixture's
+// reviewers are also the current assignees, so the work and filter
+// scenarios see the same people as before assignment came from Accela.
+const taskRow = (id, step, task, who) => '<Details RecordID="' + id + '" ProcessId="9' + step + '" StepId="' + step +
+  '" Task="' + task + '" Active="Y" Complete="N" AssignedTo="' + who + '" AssignedDate="2026-03-04T00:00:00" AssignedDept="Example Section" ActionBy="' + who + '" />';
+const tasksXml = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
+  taskRow("TEST-2026-0002", 1, "Plan Review", "Pat Reviewer") + taskRow("TEST-2026-0003", 2, "Plan Review", "Sam Checker") +
+  taskRow("TEST-2026-0004", 3, "Zoning Review", "Alex Zoner") + taskRow("ZON-TEST-0005", 4, "Zoning Review", "Sign Reviewer") +
+  '</Details_Collection></Tasks></Report>';
+// Density and theme sit behind the Display settings button (6.21).
+const openDisplay = async p => {
+  if (await p.locator('#displayMenu').evaluate(e => e.classList.contains('hidden'))) await p.locator('#displayBtn').click();
+};
+// Load XML reports is in Support details (6.21).
+const openSupport = async p => {
+  if (!(await p.locator('#supportDetails').evaluate(e => e.open))) await p.locator('#supportDetails > summary').click();
+};
+// No-review issuance (6.21) has no tab: it is a Queue choice of Issuance.
+const openNoReview = async p => {
+  if (!(await p.locator('input[name=rt][value=issue]').isChecked())) await p.locator('input[name=rt][value=issue]').locator('..').click();
+  await p.locator('#queuePreset').selectOption('view:noreview');
+};
+// Reviewer and district pills live in the collapsible "Filters" area.
+const openFilters = async p => {
+  if (await p.locator('#moreFilters').getAttribute('aria-expanded') !== 'true') await p.locator('#moreFilters').click();
+};
+const count = async (page, n) => {
+  await page.waitForFunction(n => document.querySelectorAll(".rec:not(.hidden)").length === n, n);
+  assert.equal(await page.locator(".rec:not(.hidden)").count(), n);
+};
+// 6.20: "Full details" (.details-btn) opens the details window directly.
+// Returns that button.
+async function openDetails(rec) {
+  return rec.locator('.details-btn');
+}
+// Layout on a phone: nothing may push the page sideways (the header buttons
+// used to force ~560px; the metrics table and an unbroken address too).
+const noSidewaysScroll = async (p, label) => {
+  const w = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, view: document.documentElement.clientWidth }));
+  assert.ok(w.page <= w.view, label + ": page is " + w.page + "px wide in a " + w.view + "px window");
+};
+
+module.exports = {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll};

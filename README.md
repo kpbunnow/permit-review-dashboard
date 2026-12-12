@@ -76,7 +76,9 @@ matrix and browser checks (Actions → that main run → Artifacts). See
 | Path | What it is |
 |---|---|
 | `serve_dashboard.py` | Local server + SSRS proxy. Config constants at the top. |
-| `report_scripts.py` | The fixed text the server runs: the Land Use SQL, the two PowerShell scripts, and the error-page reason parser. Ships with every release. |
+| `report_scripts.py` | The fixed text the server runs: its SQL queries, the database probes and the error-page reason parser. Ships with every release. |
+| `report_powershell.py` | The PowerShell scripts the server runs (report fetch, SQL query, database probes); fixed text, re-exported by `report_scripts.py`. Ships with every release. |
+| `source_requests.py` | Database views' source contracts, typed request parameters and page cursors; re-exported by `serve_dashboard.py`. Ships with every release. |
 | `src/` | Dashboard source: `template.html` (page shell), `styles.css`, and `js/*.js` partials, one per section of the script, joined in filename order. `CONFIG` is `js/10-config.js`. |
 | `Permit_Review_Dashboard.html` | **Built** from `src/` and committed; the one file staff run. Do not edit by hand. |
 | `Install_Dashboard.bat`, `install_dashboard.py` | Staff run once: installs the desktop app for the current user and creates the desktop and Start-menu shortcut. |
@@ -128,7 +130,10 @@ NODE_PATH=tools/browser/node_modules node tools/browser_smoke.cjs
 ```
 
 On PowerShell set `$env:NODE_PATH = "$PWD/tools/browser/node_modules"` before
-running `node tools/browser_smoke.cjs`. On Linux with a preinstalled Chromium,
+running `node tools/browser_smoke.cjs`. The scenarios are grouped by area in
+`tools/smoke/` (sources, filters, screen, work, issuance, foundation, historic,
+landuse, accela); name areas to run just those, for example
+`node tools/browser_smoke.cjs historic landuse`. On Linux with a preinstalled Chromium,
 set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path. Tests serve
 the committed HTML on an ephemeral loopback port and intercept every report
 request with synthetic data; they never call SSRS or city applications.

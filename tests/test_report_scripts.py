@@ -26,11 +26,15 @@ class ReportScriptsTests(unittest.TestCase):
 
     def test_it_is_fixed_text_that_never_reads_a_file(self):
         # AGENTS.md: the query must never come from a shared (editable) file.
-        with open(os.path.join(ROOT, "report_scripts.py"), encoding="utf-8") as fh:
-            code = re.sub(r'r?"""[\s\S]*?"""', '""', fh.read())
-        imports = set(re.findall(r"^\s*(?:import|from)\s+([\w.]+)", code, re.M))
-        self.assertEqual(imports, {"re"})
-        self.assertNotRegex(code, r"\bopen\(|\bexec\(|\beval\(|__import__")
+        # The PowerShell moved to report_powershell.py in 6.54; both files are
+        # fixed text, and the only import between them is that one.
+        for name, allowed in (("report_scripts.py", {"re", "report_powershell"}),
+                              ("report_powershell.py", set())):
+            with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+                code = re.sub(r'r?"""[\s\S]*?"""', '""', fh.read())
+            imports = set(re.findall(r"^\s*(?:import|from)\s+([\w.]+)", code, re.M))
+            self.assertEqual(imports, allowed, name)
+            self.assertNotRegex(code, r"\bopen\(|\bexec\(|\beval\(|__import__", name)
 
     def test_powershell_stays_ascii(self):
         for script in (report_scripts.PS_FETCH_SCRIPT, report_scripts.PS_SQL_SCRIPT,

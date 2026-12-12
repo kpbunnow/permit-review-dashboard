@@ -1,0 +1,546 @@
+// Browser scenarios: layout and screens: widths, phones, Full details window, rows, themes, focus.
+// Run just these with: node tools/browser_smoke.cjs screen
+"use strict";
+const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+
+module.exports = async function (scenario, origin) {
+    await scenario("display menu closes with Escape on its trigger or controls", async p=>{
+      await p.goto(origin);await count(p,4);
+      await p.locator('#displayBtn').focus();await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#displayMenu').isVisible(),true);
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#displayMenu').isVisible(),false);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
+      await p.keyboard.press('Enter');await p.locator('#themeToggle svg path').click();
+      assert.equal(await p.locator('#displayMenu').isVisible(),true,'theme icon replacement must not count as an outside click');
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#displayMenu').isVisible(),false);
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'displayBtn');
+    });
+
+    await scenario("200 percent equivalent zoom retains work controls, keyboard focus and detail fit",async p=>{
+      await p.setViewportSize({width:960,height:480});await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);await p.locator('#workCenterBtn').click();
+      await p.locator('#workTabChanges').focus();await p.keyboard.press('ArrowRight');assert.equal(await p.locator('#workTabTeam').getAttribute('aria-selected'),'true');
+      await p.locator('#workTabPersonal').click();await p.locator('[data-work-bucket=all]').click();await p.locator('#workBody [data-work-act=details]').first().click();await p.keyboard.press('Escape');
+      assert.equal(await p.evaluate(()=>!!document.activeElement.closest('#workBody')),true);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    });
+
+    await scenario("Full HD office monitor: aligned reading width, scaling, density and details", async p=>{
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      for(const [width,height] of [[1920,1080],[1920,960],[1536,744],[1280,650]]){
+        await p.setViewportSize({width,height});await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+        const layout=await p.evaluate(()=>{
+          const rect=s=>document.querySelector(s).getBoundingClientRect();
+          return {overflow:document.documentElement.scrollWidth>innerWidth,left:rect('.hdr-row').left,listLeft:rect('#list').left,filterLeft:rect('.fb-primary').left,
+            listWidth:rect('#list').width,filterBottom:rect('.filterbar').bottom,firstBottom:rect('.rec:not(.hidden)').bottom,
+            font:parseFloat(getComputedStyle(document.querySelector('.rec')).fontSize)};
+        });
+        assert.equal(layout.overflow,false);assert.ok(Math.abs(layout.left-layout.listLeft)<2);assert.ok(Math.abs(layout.filterLeft-layout.listLeft)<2);
+        assert.ok(layout.listWidth<=1681);assert.ok(layout.font>=15);assert.ok(layout.firstBottom<height,'a full record remains visible at '+width);
+        await openDisplay(p);await p.locator('input[name=density][value=compact]').locator('..').click();
+        assert.equal(await p.locator('html').getAttribute('data-density'),'compact');
+        await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
+        const drawer=await p.locator('#drawer').evaluate(el=>({r:el.getBoundingClientRect().right,b:el.getBoundingClientRect().bottom,w:el.getBoundingClientRect().width,overflow:el.scrollWidth>el.clientWidth}));
+        assert.ok(drawer.r<=width&&drawer.b<=height);assert.equal(drawer.overflow,false);assert.ok(drawer.w<=1682);await p.locator('#drawerClose').click();
+        await p.locator('#workCenterBtn').click();await p.locator('[data-work-bucket=all]').click();
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await p.locator('#workTabTeam').click();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await p.locator('input[name=section][value=lu]').locator('..').click();
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await openDisplay(p);await p.locator('input[name=density][value=comfortable]').locator('..').click();
+        await p.locator('#workCenterBtn').click();
+        await p.waitForFunction(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).open===false);
+      }
+    });
+
+    await scenario("the drawer's Copy address button keeps its label after copying", async p => {
+      await p.goto(origin); await count(p, 4);
+      await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
+      const btn = p.locator('#drawer button.addr');
+      await btn.click(); assert.equal(await btn.textContent(), 'Copied!');
+      await p.waitForFunction(() => document.querySelector('#drawer button.addr').textContent === 'Copy address', null, {timeout: 3000});
+    });
+
+    await scenario("render failure restores the previous successful view", async p => {
+      let delay=false,release;const gate=new Promise(resolve=>{release=resolve;});
+      for(const endpoint of ['historic.xml','landuse.xml','db/tasks.xml','db/issuance.xml','db/history.xml']) await p.route('**/'+endpoint,async r=>{if(delay) await gate;await r.fulfill({status:404,body:'synthetic unavailable'});});
+      await p.goto(origin); await count(p, 4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled && localStorage.getItem('permit-dash-history-v1'));
+      delay=true;
+      const historyBefore=await p.evaluate(()=>localStorage.getItem('permit-dash-history-v1'));
+      await p.evaluate(() => {
+        const list = document.getElementById('list');
+        Object.defineProperty(list, 'innerHTML', {configurable:true,set(){delete this.innerHTML;throw new Error('Synthetic rendering error');}});
+      });
+      await p.locator('#refreshBtn').click();
+      // 6.29 (PERF1 A): a Refresh redraws once every report has answered.
+      release();
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await count(p, 4);
+      assert.match(await p.locator('#loadNotice').innerText(), /Could not display/);
+      assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-history-v1')),historyBefore);
+    });
+
+    await scenario("card line and Full details: this view's task only; Full details opens the window with every review (6.20)", async p => {
+      await p.goto(origin); await count(p, 4);
+      const rec = p.locator('#list .rec[data-hasplan="1"][data-haszon="1"]:not(.hidden)').first();
+      const id = await rec.getAttribute('data-record-id');
+      // The card: one line for this view's task, no repeated labels, no task name, no status date.
+      assert.equal(await rec.locator('.track:visible').count(), 1);
+      assert.equal(await rec.locator('.track:visible .trk-h').count(), 0);
+      assert.equal(await rec.locator('.track:visible .st-pill').count(), 1);
+      assert.doesNotMatch(await rec.locator('.track:visible .trk-r').evaluate(el => {
+        const c = el.cloneNode(true); c.querySelectorAll('.visually-hidden').forEach(h => h.remove()); return c.textContent;
+      }), /Assigned to:|Status:|Status date|Waiting To Be Assigned/);
+      // Full details opens the window directly (6.20), with every review in one table and this view's first.
+      const btn = rec.locator('.details-btn');
+      await btn.click();
+      assert.equal(await p.locator('#drawer').isVisible(), true);
+      assert.equal(await btn.getAttribute('aria-expanded'), 'true');
+      assert.equal(await rec.locator('.rec-details').count(), 0);           // no panel in the card any more
+      assert.equal(await p.locator('#drawerBody .drawer-btn').count(), 0);  // and no second button
+      assert.match(await p.locator('#drawerTitle').innerText(), new RegExp(id));
+      const heads = await p.locator('#drawerBody .rd-table tbody th').allInnerTexts();
+      assert.match(heads[0], /^Building Code Review\s*\(this view\)$/);
+      assert.ok(heads.some(h => /^Zoning Review$/.test(h)), heads.join('|'));
+      assert.equal(await p.locator('#drawerBody .rd-table thead th').allInnerTexts().then(h => h.join('|')),
+        'Review|Status|Assigned to|Department|Status date|Age|Latest comment');
+      // Escape comes back to Full details.
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('details-btn'));
+      assert.equal(await btn.getAttribute('aria-expanded'), 'false');
+      // Another view marks its own review.
+      await p.locator('input[name=rt][value=zon]').locator('..').click(); await count(p, 3);
+      const zrec = p.locator('#list .rec[data-record-id="' + id + '"]');
+      if (await zrec.isVisible()) {
+        await zrec.locator('.details-btn').click();
+        assert.match((await p.locator('#drawerBody .rd-table tbody th').allInnerTexts())[0], /^Zoning Review\s*\(this view\)$/);
+        await p.keyboard.press('Escape');
+      }
+    });
+
+    await scenario("inline details retain both concurrent review owners", async p=>{
+      const body='<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks"><Details_Collection>'+
+        '<Details RecordID="TEST-2026-0001" ProcessId="1" StepId="2" Task="Plan Review" Active="Y" Complete="N" AssignedTo="Earlier Reviewer" AssignedDate="2026-12-01T09:00:00" />'+
+        '<Details RecordID="TEST-2026-0001" ProcessId="3" StepId="2" Task="Plan Review" Active="Y" Complete="N" AssignedTo="Later Reviewer" AssignedDate="2026-12-01T14:00:00" /></Details_Collection></Report>';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const rec=p.locator('.rec[data-record-id="TEST-2026-0001"]');await rec.locator('.details-btn').click();
+      const text=await p.locator('#drawerBody').innerText();
+      assert.match(text,/Later Reviewer/);assert.match(text,/Also active: Earlier Reviewer since 12\/01\/2026/);
+    });
+
+    await scenario("large reports: an open contact panel is not clipped by its card and sits above the next card", async p => {
+      await p.goto(origin); await count(p, 4);
+      // The large-report rendering (content-visibility) clipped the panel at
+      // the card's bottom edge (5.96, staff screenshot). Force it on the small fixture.
+      await p.evaluate(() => document.getElementById('list').classList.add('large-report'));
+      const rec = p.locator('.rec[data-record-id="TEST-2026-0001"]');
+      await rec.locator('.cbtn').click();
+      const panel = rec.locator('.cpanel');
+      await panel.waitFor();
+      const box = await panel.boundingBox(), card = await rec.boundingBox();
+      assert.ok(box.y + box.height > card.y + card.height, 'the panel extends past its card');
+      // The panel's own bottom edge is what is painted there: not clipped, not covered.
+      // Scroll it into view first: elementFromPoint returns null off-screen
+      // (CI's window is shorter than a desktop one).
+      const hit = await panel.evaluate(el => {
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+        return !!(at && at.closest('.cpanel'));
+      });
+      assert.equal(hit, true);
+      await p.keyboard.press('Escape');
+    });
+
+    await scenario("contact and metrics panels support keyboard exit and restore focus", async p => {
+      await p.goto(origin); await count(p, 4);
+      const trigger = p.locator('.rec[data-record-id="TEST-2026-0001"] .cbtn');
+      await trigger.focus(); await p.keyboard.press('Enter');
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
+      assert.equal(await p.evaluate(() => !!document.activeElement.closest('.cpanel')), true);
+      await p.keyboard.press('Escape');
+      assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
+      const copy = p.locator('.rec[data-record-id="TEST-2026-0001"] .pid-copy');
+      await copy.focus(); await p.keyboard.press('Escape');
+      assert.equal(await p.evaluate(() => document.activeElement.classList.contains('pid')), true);
+      await p.locator('#metricsBtn').click();
+      const drill = p.locator('.m-drill[data-rev="Pat Reviewer"][data-bucket="ours"]');
+      await drill.focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'mDrill');
+      await p.keyboard.press('Escape');
+      assert.equal(await drill.evaluate(el => el === document.activeElement), true);
+    });
+
+    await scenario("320px phone: no sideways page scroll, review types not clipped", async p => {
+      await p.setViewportSize({width:320, height:900});
+      await p.goto(origin); await count(p, 4);
+      await noSidewaysScroll(p, "list");
+      await p.locator('#metricsBtn').click(); await p.waitForSelector('#metricsPanel .m-table');
+      await noSidewaysScroll(p, "metrics open");
+      const clipped = await p.evaluate(() => {
+        const seg = document.querySelector('.seg').getBoundingClientRect();
+        return [...document.querySelectorAll('.seg-opt')].filter(o => o.getBoundingClientRect().right > seg.right + 1).length;
+      });
+      assert.equal(clipped, 0);
+      const metricsScrolls = await p.locator('#metricsPanel').evaluate(el => getComputedStyle(el).overflowX);
+      assert.equal(metricsScrolls, "auto");     // a wide table scrolls inside its panel
+    });
+
+    await scenario("phone, tablet and desktop: no sideways scroll, touch-sized controls, filters and bar that never dominate", async p => {
+      await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
+      for (const [width, height] of [[390, 844], [820, 1100], [1440, 900], [844, 390]]) {
+        await p.setViewportSize({width, height});
+        await p.goto(origin); await count(p, 4);
+        await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
+        await p.locator('#moreFilters').click();
+        await p.locator('.f-rev[value="Hannah Historian"]').locator('..').click();
+        assert.ok(await p.locator('.rec:not(.hidden)').count() > 0);
+        await noSidewaysScroll(p, "filters open at " + width);
+        const bar = await p.locator('.filterbar').evaluate(el => ({h: el.getBoundingClientRect().height, pos: getComputedStyle(el).position}));
+        // Sticky only where there is room, and then never more than about half the window.
+        if (width <= 640 || height <= 560) assert.equal(bar.pos, "static", "bar at " + width + "x" + height);
+        else { assert.equal(bar.pos, "sticky"); assert.ok(bar.h <= height * 0.45 + 1, "sticky bar " + bar.h + "px of " + height); }
+        if (width <= 640) {
+          // Every button a finger needs is at least 36px tall; text links at least 24px.
+          const small = await p.evaluate(() => [...document.querySelectorAll('.filterbar button, .filterbar .seg-opt span, .rec:not(.hidden) button, #reportBadges ~ * button, header button')]
+            .filter(el => el.getClientRects().length && !el.closest('.hidden,.cpanel'))
+            .filter(el => el.getBoundingClientRect().height < 36).map(el => el.className + ":" + Math.round(el.getBoundingClientRect().height)));
+          assert.deepEqual(small, []);
+          const links = await p.evaluate(() => [...document.querySelectorAll('.rec:not(.hidden) a.pid')].map(el => el.getBoundingClientRect().height));
+          assert.ok(links.every(h => h >= 24), links.join(","));
+          // Status cards scroll sideways inside their strip, not the page.
+          assert.equal(await p.locator('#cardsArea').evaluate(el => getComputedStyle(el).overflowX), "auto");
+        }
+        await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
+        await noSidewaysScroll(p, "drawer open at " + width);
+        await p.keyboard.press('Escape');
+      }
+    });
+
+    await scenario("a very long unbroken address wraps instead of widening the page", async p => {
+      const long = '<Report xmlns="Permit_Active_Workflow"><D><Details RECORD_ID="LONG-1" ADDR_LINE="' + "A".repeat(3000) +
+        '" PlanReview_STATUS="Assigned for Review" /></D></Report>';
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:long}));
+      for (const width of [1280, 700, 375]) {
+        await p.setViewportSize({width, height:800});
+        await p.goto(origin); await count(p, 1);
+        await noSidewaysScroll(p, "long address at " + width);
+      }
+    });
+
+    await scenario("health line separates permits with no status from inactive-only ones", async p => {
+      const mixed = '<Report xmlns="Permit_Active_Workflow"><D>' +
+        '<Details RECORD_ID="H-1" PlanReview_STATUS="Assigned for Review" />' +
+        '<Details RECORD_ID="H-2" ACTIVE_WORKFLOW="Plan Review" />' +
+        '<Details RECORD_ID="H-3" PlanReview_STATUS="Withdrawn" /></D></Report>';
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:mixed}));
+      await p.goto(origin); await count(p, 1);
+      const health = await p.locator('#dataHealth').textContent();
+      assert.match(health, /1 permit with no review status in the report excluded/);
+      assert.match(health, /1 inactive-only permit excluded from active views \(H-3\)/);
+      assert.match(health, /no review status in the report excluded from active views \(H-2\)/);
+    });
+
+    await scenario("6.23 alignment: one line at 1200 px, balance beside the status, capitals, one permit colour", async p => {
+      await p.setViewportSize({width:1200, height:900});
+      // The Historic report carries Accela ids for TEST-2026-0002 (a link).
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml', body:historicXml}));
+      await p.goto(origin); await count(p, 4);
+      // The column headings and the one-line layout hold in a 1200 px window.
+      assert.equal(await p.locator('.list-head').evaluate(el => getComputedStyle(el).display), 'grid');
+      const tops = await p.locator('.rec[data-record-id="TEST-2026-0002"]').evaluate(r =>
+        ['.pid', '.addr', '.details-btn', '.track.on-line .st-pill', '.age'].map(s => Math.round(r.querySelector(s).getBoundingClientRect().top)));
+      assert.ok(Math.max(...tops) - Math.min(...tops) < 16, 'one line: ' + tops);
+      // Addresses read in capitals; the copied text is as reported.
+      const addr = p.locator('.rec[data-record-id="TEST-2026-0001"] .addr');
+      assert.equal(await addr.innerText(), '100 EXAMPLE ST');
+      assert.equal(await addr.getAttribute('data-copy'), '100 Example St');
+      // Every permit number is the same colour, with no link arrow (6.32).
+      assert.equal(await p.locator('.rec[data-record-id="TEST-2026-0002"] a.pid').innerText(), 'TEST-2026-0002');
+      const colours = await p.evaluate(() => Array.from(document.querySelectorAll('.rec:not(.hidden) .pid')).map(e => getComputedStyle(e).color));
+      assert.equal(new Set(colours).size, 1, colours.join(' / '));
+      // The balance sits beside the status, once, when the window has room.
+      await p.setViewportSize({width:1440, height:900});
+      const rec = p.locator('.rec[data-record-id="TEST-2026-0001"]');
+      assert.equal(await rec.locator('.balance:visible').count(), 1);
+      const pill = await rec.locator('.track.on-line .st-pill').boundingBox(), bal = await rec.locator('.balance:visible').boundingBox();
+      assert.ok(Math.abs((pill.y + pill.height / 2) - (bal.y + bal.height / 2)) < 4 && bal.x > pill.x + pill.width, 'balance beside status');
+      // Headings are sentence case, not spaced capitals.
+      await rec.locator('.details-btn').click();
+      const sec = p.locator('#drawer .dr-sec').first();
+      assert.equal(await sec.evaluate(el => getComputedStyle(el).textTransform), 'none');
+    });
+
+    await scenario("6.21 simpler screen: quiet source chips, display menu, no empty contact button", async p => {
+      const live = body => r => r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body});
+      await p.route('**/ssrs.xml', live(xml)); await p.route('**/db/tasks.xml', live(tasksXml));
+      await p.goto(origin); await count(p, 4); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      // A live, current source has no chip on screen; its facts stay in the
+      // page (hidden) and in Support details.
+      assert.equal(await p.locator('.src-badge[data-report=main]').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=tasks]').isVisible(), false);
+      assert.equal(await p.locator('.src-badge[data-report=main]').getAttribute('data-state'), 'current');
+      // A source that failed (Historic is unavailable here) still shows.
+      assert.equal(await p.locator('.src-badge[data-report=historic]').isVisible(), true);
+      // An answer not read live (no freshness header) shows its chip.
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml',body:xml}));
+      await p.locator('#refreshBtn').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('.src-badge[data-report=main]').isVisible(), true);
+      // Density and theme are behind one button; Escape closes and returns focus.
+      assert.equal(await p.locator('input[name=density][value=compact]').locator('..').isVisible(), false);
+      await p.locator('#displayBtn').click();
+      assert.equal(await p.locator('#displayBtn').getAttribute('aria-expanded'), 'true');
+      await p.locator('#themeToggle').click();
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#displayMenu').isVisible(), false);
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'displayBtn');
+      await p.locator('#displayBtn').click(); await p.locator('h1').click();
+      assert.equal(await p.locator('#displayMenu').isVisible(), false);           // a click elsewhere closes it
+      // Load XML reports and the server version live in Support details.
+      assert.equal(await p.locator('#manualLoadBtn').isVisible(), false);
+      await openSupport(p); assert.equal(await p.locator('#manualLoadBtn').isVisible(), true);
+      // A record without contacts has no Contact button; the columns stay aligned.
+      const none = p.locator('.rec[data-record-id="TEST-2026-0003"]');
+      assert.equal(await none.locator('.cbtn').count(), 0);
+      assert.equal(await none.locator('.cbubble-none').count(), 1);
+      // Explanations are for screen readers only.
+      assert.equal(await p.locator('#statusCountScope').evaluate(e => e.getBoundingClientRect().width <= 1), true);
+    });
+
+    await scenario("rows: urgency in words, clock explained, density remembered", async p => {
+      await p.goto(origin); await count(p, 4);
+      // 6.15: the line shows the count only, coloured; the words are in the
+      // label read aloud and the hover text; 6.21: a bare number, no "days".
+      const chips = await p.locator('.rec:not(.hidden) .age').allInnerTexts();
+      assert.ok(chips.every(t => /^(\d+|\u2014)$/.test(t)), chips.join("|"));
+      const labels = await p.locator('.rec:not(.hidden) .age').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
+      assert.ok(labels.some(t => /^Overdue \u00b7 \d+ business days/.test(t)), labels.join("|"));
+      assert.ok(labels.some(t => /^No start date/.test(t)), labels.join("|"));      // TEST-2026-0004 has no date
+      assert.ok(await p.locator('.rec:not(.hidden) .age.age-alert').count() > 0);
+      const aria = await p.locator('.rec:not(.hidden) .age').first().getAttribute('aria-label');
+      assert.match(aria, /Counted from (intake|the review's status date)/);
+      assert.match(aria, /Limit for .*overdue at \d+/);
+      // The date only; which date it is, in its hover text (6.15).
+      const dates = await p.locator('.rec:not(.hidden) .rec-date').allInnerTexts();
+      assert.ok(dates.every(d => d === "" || /^\d\d\/\d\d\/\d{4}$/.test(d)), dates.join("|"));
+      const dateTitles = await p.locator('.rec:not(.hidden) .rec-date').evaluateAll(els => els.filter(e => e.textContent).map(e => e.title));
+      assert.ok(dateTitles.every(d => /^Since (intake|status) \d/.test(d)), dateTitles.join("|"));
+      // Permit number, address and description share the first line (5.47),
+      // the description after the address; with the staff, buttons, status,
+      // date and days on that same line where the list is wide enough (6.15).
+      await p.setViewportSize({width:1600,height:900});
+      const lineY = await p.locator('.rec:not(.hidden)', { has: p.locator('.cbtn') }).first().evaluate(r => ['.pid','.addr','.rec-desc','.cbtn','.details-btn','.age']
+        .map(s => { const b = r.querySelector(s).getBoundingClientRect(); return Math.round(b.top + b.height / 2); }));
+      assert.ok(Math.max(...lineY) - Math.min(...lineY) <= 6, "one line: " + lineY.join(","));
+      const top = await p.locator('.rec:not(.hidden)').first().locator('.pid').boundingBox();
+      const addr = await p.locator('.rec:not(.hidden)').first().locator('.addr').boundingBox();
+      const desc = await p.locator('.rec:not(.hidden)').first().locator('.rec-desc').boundingBox();
+      assert.ok(Math.abs(desc.y - top.y) < top.height, "description is on the permit number's line");
+      assert.ok(desc.x >= addr.x + addr.width - 1, "description follows the address");
+      // Density: Comfortable by default; Compact makes rows shorter and is remembered.
+      assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
+      const tall = (await p.locator('.rec:not(.hidden)').first().boundingBox()).height;
+      await openDisplay(p);await p.locator('input[name=density][value=compact]').locator('..').click();
+      assert.equal(await p.locator('html').getAttribute('data-density'), "compact");
+      const short = (await p.locator('.rec:not(.hidden)').first().boundingBox()).height;
+      assert.ok(short < tall - 10, "compact " + short + " vs comfortable " + tall);
+      await p.reload(); await count(p, 4);
+      assert.equal(await p.locator('html').getAttribute('data-density'), "compact");
+      assert.equal(await p.locator('input[name=density][value=compact]').isChecked(), true);
+      // A stored value that is not a density is ignored.
+      await p.evaluate(() => localStorage.setItem("permit-dash-density", "huge"));
+      await p.reload(); await count(p, 4);
+      assert.equal(await p.locator('html').getAttribute('data-density'), "comfortable");
+    });
+
+    await scenario("full details: a large window over the dimmed dashboard, reviews in one table, copy and email", async p => {
+      await p.addInitScript(() => {
+        window.__mail = []; window.__clip = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
+      });
+      await p.setViewportSize({width:1280, height:900});
+      await p.goto(origin); await count(p, 4);
+      assert.equal(await p.locator('#drawerBody').innerHTML(), '');                 // nothing built until opened
+      // No expander for the other department's review any more.
+      assert.equal(await p.locator('.alt-toggle').count(), 0);
+      assert.doesNotMatch(await p.locator('#list').innerHTML(), /Access is denied/);
+      const btn = (await openDetails(p.locator('.rec[data-record-id="TEST-2026-0004"]')));
+      await btn.focus(); await p.keyboard.press('Enter');
+      assert.equal(await p.locator('#drawer').isVisible(), true);
+      assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'true');
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'drawerTitle');
+      assert.equal(await p.locator('#drawerTitle').textContent(), 'Permit TEST-2026-0004');
+      // Number, address and description on one line (5.47), and no "(With the City)".
+      const titleBox = await p.locator('#drawerTitle').boundingBox();
+      const addrBox = await p.locator('#drawerIdent .dr-addr').boundingBox();
+      assert.match(await p.locator('#drawerIdent').innerText(), /400 MOCK CT/);
+      assert.ok(Math.abs(addrBox.y + addrBox.height - (titleBox.y + titleBox.height)) < 12 && addrBox.x > titleBox.x + titleBox.width - 1,
+        JSON.stringify([titleBox, addrBox]));
+      assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /With the City/);
+      // Nearly the whole width, as tall as the permit needs (never past the window);
+      // the dashboard behind is dimmed, inert and does not scroll.
+      const box = await p.locator('#drawer').boundingBox();
+      assert.ok(box.width >= 1280 * 0.94 && box.y >= 0 && box.y + box.height <= 900, JSON.stringify(box));
+      assert.equal(await p.locator('#drawerBackdrop').isVisible(), true);
+      assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+      assert.equal(await p.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
+      // Reviews in one table (6.20), one row each, contacts to its right; no Clock line.
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(), 2);
+      const table = await p.locator('#drawer .rd-table').boundingBox();
+      const side = await p.locator('#drawer .dr-side').boundingBox();
+      assert.ok(side.x >= table.x + table.width - 1, "contacts column is to the right");
+      assert.ok(await p.locator('#drawer .rd-wrap').evaluate(el => el.scrollWidth <= el.clientWidth + 1), "the table fits without sideways scrolling");
+      assert.doesNotMatch(await p.locator('#drawerBody').innerText(), /Clock|Counts from/);
+      // Tab stays inside.
+      for (let i = 0; i < 12; i++) {
+        await p.keyboard.press('Tab');
+        assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')), true);
+      }
+      // Copy and email work inside it, with the row's own rules.
+      await p.locator('#drawer .pid-copy').click();
+      assert.deepEqual(await p.evaluate(() => window.__clip), ['TEST-2026-0004']);
+      await p.locator('#drawer .pick').first().check();
+      await p.locator('#drawer .emailsel').click();
+      await p.waitForFunction(() => window.__mail.length === 1);
+      assert.match(decodeURIComponent(await p.evaluate(() => window.__mail[0])), /jo@example\.com/);
+      // Escape closes it and returns focus to the button; the page is usable again.
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#drawer').isVisible(), false);
+      assert.equal(await btn.evaluate(el => el === document.activeElement), true);
+      assert.equal(await p.locator('main').evaluate(el => el.inert), false);
+      assert.notEqual(await p.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
+      assert.equal(await p.locator('#drawerBody').innerHTML(), '');
+      // A click on the dimmed edge closes it too.
+      await btn.click();
+      await p.mouse.click(5, 5);
+      assert.equal(await p.locator('#drawer').isVisible(), false);
+      // A refresh while open (e.g. the overnight age update) rebuilds it from the new data.
+      await btn.click();
+      await p.evaluate(() => document.getElementById('refreshBtn').click());
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('#drawer').isVisible(), true);
+      assert.match(await p.locator('#drawerBody').innerText(), /Alex Zoner/);
+      await p.locator('#drawerClose').click();
+      assert.equal(await btn.evaluate(el => el === document.activeElement), true);
+    });
+
+    await scenario("full details: fills a phone screen, and stays modal and fitted when the window is resized", async p => {
+      await p.setViewportSize({width:390, height:844});
+      await p.goto(origin); await count(p, 4);
+      const btn = (await openDetails(p.locator('.rec[data-record-id="TEST-2026-0001"]')));
+      await btn.click();
+      assert.equal(await p.locator('#drawer').getAttribute('aria-modal'), 'true');
+      let box = await p.locator('#drawer').boundingBox();
+      assert.ok(box.x <= 0.5 && box.width >= 389 && box.height >= 843, JSON.stringify(box));
+      assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+      for (let i = 0; i < 12; i++) {
+        await p.keyboard.press('Tab');
+        assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')), true);
+      }
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      // Stacked review cells say what they are (6.25): the headings are hidden on a phone.
+      const label = await p.locator('#drawer .rd-table td[data-label="Status date"]').first().evaluate(el => getComputedStyle(el, '::before').content);
+      assert.equal(label, '"Status date: "');
+      for (const [width, height] of [[1280, 800], [900, 700], [390, 844]]) {
+        await p.setViewportSize({width, height});
+        box = await p.locator('#drawer').boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width + 0.5 && box.y + box.height <= height + 0.5, width + ": " + JSON.stringify(box));
+        assert.equal(await p.locator('main').evaluate(el => el.inert), true);
+        assert.equal(await p.locator('#drawerBody').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+      }
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('main').evaluate(el => el.inert), false);
+      assert.equal(await btn.evaluate(el => el === document.activeElement), true);
+    });
+
+    await scenario("recovery dialog over the details window returns focus inside it", async p => {
+      await p.setViewportSize({width:1280,height:800});
+      await p.goto(origin); await count(p,4);
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      await (await openDetails(p.locator('.rec:not(.hidden)').first())).click();
+      await p.evaluate(() => document.getElementById('openRecoveryBtn').click());
+      assert.equal(await p.locator('#statusOverlay').isVisible(),true);
+      assert.equal(await p.locator('#drawer').evaluate(el => el.inert),true);
+      await p.locator('#returnToDataBtn').click();
+      assert.equal(await p.evaluate(() => document.activeElement.id),'drawerTitle');
+      assert.equal(await p.locator('main').evaluate(el => el.inert),true);
+      assert.equal(await p.locator('#drawer').evaluate(el => el.inert),false);
+      await p.keyboard.press('Tab');
+      assert.equal(await p.evaluate(() => !!document.activeElement.closest('#drawer')),true);
+    });
+
+    await scenario("new permit details start at the top and fallback clipboard preserves focus", async p => {
+      await p.addInitScript(() => {
+        Object.defineProperty(navigator,'clipboard',{value:undefined});
+        document.execCommand = command => command === 'copy';
+      });
+      await p.setViewportSize({width:800,height:500});   // small enough that the details scroll
+      await p.goto(origin); await count(p,4);
+      await (await openDetails(p.locator('.rec[data-record-id="TEST-2026-0001"]'))).click();
+      const copy = p.locator('#drawer .pid-copy');
+      await copy.click();
+      assert.equal(await copy.evaluate(el => el === document.activeElement),true);
+      await p.locator('#drawerBody').evaluate(el => { el.scrollTop = el.scrollHeight; });
+      assert.ok(await p.locator('#drawerBody').evaluate(el => el.scrollTop > 0));
+      await p.keyboard.press('Escape');
+      await (await openDetails(p.locator('.rec[data-record-id="TEST-2026-0004"]'))).click();
+      assert.equal(await p.locator('#drawerBody').evaluate(el => el.scrollTop),0);
+    });
+
+    await scenario("reading surfaces and urgency text retain contrast in both themes", async p => {
+      await p.goto(origin); await count(p,4);
+      for (const theme of ['light','dark']) {
+        await p.evaluate(theme => document.documentElement.setAttribute('data-theme',theme),theme);
+        await p.waitForTimeout(250); // allow the existing colour transitions to settle
+        await p.locator('#refreshBtn').focus();
+        const contrast = await p.evaluate(() => {
+          function rgba(value){ return value.match(/[\d.]+/g).map(Number); }
+          function background(el){
+            if (!el) return [255,255,255];
+            const style=getComputedStyle(el);
+            let c=rgba(style.backgroundColor);
+            // The navy header is a gradient over a transparent background.
+            // Use its lightest stop for the conservative white-ring check.
+            const stops=(style.backgroundImage.match(/rgba?\([^)]*\)/g)||[]).map(rgba);
+            if (stops.length) c=stops.reduce((a,b)=>luminance(a)>luminance(b) ? a : b);
+            const a=c.length>3 ? c[3] : 1;
+            const base=a<1 ? background(el.parentElement) : c;
+            return c.slice(0,3).map((v,i)=>v*a+base[i]*(1-a));
+          }
+          function luminance(rgb){
+            const c=rgb.slice(0,3).map(v=>{v/=255;return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;});
+            return .2126*c[0]+.7152*c[1]+.0722*c[2];
+          }
+          const focus = document.getElementById('refreshBtn');
+          const ring=luminance(rgba(getComputedStyle(focus).outlineColor)),surface=luminance(background(focus));
+          const focusRatio=(Math.max(ring,surface)+.05)/(Math.min(ring,surface)+.05);
+          if (focusRatio<3) throw new Error('Header focus ring contrast: '+focusRatio);
+          return Array.from(document.querySelectorAll('.card-l, .rec:not(.hidden) .age-t, .rec:not(.hidden) .pid, .rec:not(.hidden) .addr'))
+            .map(el=>{const fg=luminance(rgba(getComputedStyle(el).color)),bg=luminance(background(el));
+              return {text:el.textContent,ratio:(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)};});
+        });
+        assert.ok(contrast.every(c=>c.ratio>=4.5),JSON.stringify({theme,failures:contrast.filter(c=>c.ratio<4.5)}));
+      }
+    });
+
+    await scenario("the details reviews table fits at every width without overflow", async p => {
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',body:landUseXml}));
+      await p.setViewportSize({width:1440,height:1000});await p.goto(origin);await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();
+      await (await openDetails(p.locator('.rec[data-record-id="LNDUSE-2026-90001"]'))).click();
+      // 6.20: one table, one row per task; it fits at every width (rows stack on narrow screens).
+      assert.equal(await p.locator('#drawer .rd-table tbody tr').count(),4);
+      for(const width of [1440,1024,390]){
+        await p.setViewportSize({width,height:844});
+        await p.waitForFunction(()=>{const w=document.querySelector('#drawer .rd-wrap');return w&&w.scrollWidth<=w.clientWidth+1;});
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      }
+    });
+};

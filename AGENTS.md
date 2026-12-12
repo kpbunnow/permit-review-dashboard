@@ -12,9 +12,12 @@ Two runtime pieces, both deliberately dependency-free:
   `127.0.0.1:8765`. Serves the dashboard HTML and proxies `/ssrs.xml` to the
   SSRS report, fetching it via PowerShell `Invoke-WebRequest
   -UseDefaultCredentials` (Windows-integrated auth, which `urllib` can't do).
-  The fixed text it runs (the Land Use SQL and both PowerShell scripts) and
-  the error-page reason parser are in `report_scripts.py`, shipped beside it
-  in every release.
+  The fixed text it runs (the SQL and the error-page reason parser) is in
+  `report_scripts.py`, the PowerShell scripts in `report_powershell.py`, and
+  the database views' source contracts, typed request parameters and page
+  cursors in `source_requests.py` (both split out in 6.54; the server and
+  `report_scripts.py` re-export their names). All three ship beside it in
+  every release.
 - `Permit_Review_Dashboard.html` — a single self-contained file (~5,700
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
@@ -45,7 +48,7 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py report_scripts.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
+python -m pyflakes serve_dashboard.py source_requests.py report_scripts.py report_powershell.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
@@ -68,7 +71,10 @@ python tools/make_release.py                     # -> dist/PermitDashboard_v<VER
 There is no runtime `package.json` or `requirements.txt` on purpose.
 Browser regressions use development-only Playwright in `tools/browser/` (locked manifest);
 see README. Run `node tools/browser_smoke.cjs` after DOM or event changes,
-with the documented NODE_PATH and browser installation. No bundler or npm
+with the documented NODE_PATH and browser installation. Its scenarios are in
+`tools/smoke/<area>.cjs` (6.54); `node tools/browser_smoke.cjs historic intake`
+runs only those areas, `SMOKE_ONLY=<regex>` only matching scenario names. A new
+scenario goes in its area's file; a new area file is added to `AREAS`. No bundler or npm
 build step may be added to the staff runtime.
 
 ## What you can and cannot verify in a sandbox
@@ -135,7 +141,8 @@ no city network and no SSRS access. Therefore:
    Staff open the dashboard from a desktop shortcut that runs
    `Permit_Dashboard.pyw` under `pythonw` (no console at all; see
    `docs/DESKTOP_APP.md`). So on every path that app runs
-   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `report_scripts.py`):
+   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `source_requests.py`,
+   `report_scripts.py`, `report_powershell.py`):
    `sys.stdout`/`sys.stderr` may be `None`, so do not `print()` or write to
    them unguarded; any failure the user must know about goes through
    `launch_app.show_message` (a dialog); and a child console program (such as
@@ -299,7 +306,7 @@ not add `if (rt === ...)` branches elsewhere.
   in `DB_PROBES`, and the page's `REPORT_SOURCES` descriptor. Never let the
   page name a query: only registered ids are served. `tests/test_database_views.py`.
 - Tests: `tests/js/review-types.test.js` checks every entry is complete; add a
-  browser scenario in `tools/browser_smoke.cjs` and synthetic fixture data.
+  browser scenario in its area file under `tools/smoke/` and synthetic fixture data.
 - Never rename a shipped view `id`: saved filters store it.
 
 ## Versioning and changelog

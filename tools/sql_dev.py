@@ -25,7 +25,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "kpbunnow/permit-review-dashboard"
-FILES = ("serve_dashboard.py", "report_scripts.py", "tools/sql_discovery.py", "Permit_Review_Dashboard.html")
+FILES = ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "tools/sql_discovery.py", "Permit_Review_Dashboard.html")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 MAX_FILE = 2 * 1024 * 1024
 
