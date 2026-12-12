@@ -10,6 +10,8 @@ database or report server: the SQL runs use the script's own self-test table
   bare        powershell.exe starting and exiting
   sql_compiled  one self-test query, compiling the C# row writer (today's path)
   sql_script  the same query with the interpreted row loop (no compiling)
+  sql_worker  the same query sent to a PowerShell kept running (6.56: what
+              the server does now, after the first query)
 
 sql_compiled - sql_script is roughly the compile cost every database request
 pays; bare is the start-up cost every request pays. Timing only: never a
@@ -64,12 +66,21 @@ def _sql(writer):
     return run
 
 
+def _worker_ms():
+    sd._sql_workers = sd._SqlWorkerPool(1)
+    try:
+        _sql(None)()          # starts it and compiles the writer; not counted
+        return _ms(_sql(None))
+    finally:
+        sd.stop_sql_workers()
+
+
 def main():
     if os.name != "nt":
         raise SystemExit("Windows only: this measures powershell.exe.")
     _bare()   # first start loads PowerShell from disk; not counted
     print(json.dumps({"runs": RUNS, "bare": _ms(_bare), "sql_compiled": _ms(_sql(None)),
-                      "sql_script": _ms(_sql("script"))}))
+                      "sql_script": _ms(_sql("script")), "sql_worker": _worker_ms()}))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,8 @@ Split out of report_scripts.py in 6.54 and shipped beside it in every release
   PS_FETCH_SCRIPT    fetches a report as the signed-in user
   PS_SQL_SCRIPT      runs a report's query and writes report XML
   PS_DB_PROBE_SCRIPT runs the DB_PROBES queries, prints name=number lines
+  PS_SQL_WORKER_SCRIPT  runs PS_SQL_SCRIPT once per request it reads, in one
+                     long-running PowerShell (6.56)
 
 Nothing here is read from a file at run time, and nothing is imported. The
 PowerShell must stay ASCII-only Windows PowerShell 5.1 syntax
@@ -408,5 +410,44 @@ try {
     }
 } finally {
     if ($conn) { $conn.Close() }
+}
+"""
+
+
+# One PowerShell that stays running and answers query after query (6.56).
+# Starting powershell.exe and compiling the C# row writer (Add-Type) cost
+# every database request seconds of CPU; here they happen once, and the row
+# writer stays loaded for every later query. Each request is one line on
+# standard input: "<marker> <base64 of a JSON object of REPORT_* settings>".
+# The REPORT_* environment is cleared and set from it, PS_SQL_SCRIPT runs
+# unchanged (its OK:/ERR: answer goes to standard output as before), and a
+# line holding the marker alone ends the answer. "QUIT" or the end of input
+# (the server stopped) ends the process. serve_dashboard.py picks a new
+# random marker for every request.
+PS_SQL_WORKER_SCRIPT = r"""
+$ErrorActionPreference = "Stop"
+$dashboardIn = [Console]::In
+while ($true) {
+    $dashboardLine = $dashboardIn.ReadLine()
+    if ($dashboardLine -eq $null -or $dashboardLine -eq "QUIT") { break }
+    $dashboardParts = $dashboardLine.Split(" ")
+    $dashboardMarker = $dashboardParts[0]
+    try {
+        $dashboardJson = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($dashboardParts[1]))
+        $dashboardVars = ConvertFrom-Json $dashboardJson
+        foreach ($dashboardName in @(Get-ChildItem env: | Where-Object { $_.Name -like "REPORT_*" } | ForEach-Object { $_.Name })) {
+            Remove-Item -Path ("env:" + $dashboardName)
+        }
+        foreach ($dashboardVar in $dashboardVars.PSObject.Properties) {
+            Set-Item -Path ("env:" + $dashboardVar.Name) -Value ([string]$dashboardVar.Value)
+        }
+        & {
+""" + PS_SQL_SCRIPT + r"""
+        }
+    } catch {
+        [Console]::Out.Write("ERR:0:" + ($_.Exception.Message -replace "[\r\n]+", " "))
+    }
+    [Console]::Out.Write("`n" + $dashboardMarker + "`n")
+    [Console]::Out.Flush()
 }
 """

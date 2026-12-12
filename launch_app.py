@@ -613,6 +613,7 @@ def run_app(root, settings):
     thread = threading.Thread(target=server.serve_forever, daemon=True,
                               name="dashboard-server")
     thread.start()
+    sd.start_sql_workers()              # 6.56: PowerShells kept ready for the database queries
     sd.reset_ping_clock()
     baseline = sd.ping_count()          # heartbeats are counted from this run onward
     log.info("Permit Dashboard v%s serving on port %d", sd.VERSION, sd.PORT)
@@ -632,6 +633,7 @@ def run_app(root, settings):
     finally:
         server.shutdown()
         server.server_close()
+        sd.stop_sql_workers()
         log.info("Server stopped.")
     return code
 

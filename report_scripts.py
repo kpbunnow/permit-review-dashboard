@@ -34,6 +34,7 @@ import report_powershell
 PS_FETCH_SCRIPT = report_powershell.PS_FETCH_SCRIPT
 PS_SQL_SCRIPT = report_powershell.PS_SQL_SCRIPT
 PS_DB_PROBE_SCRIPT = report_powershell.PS_DB_PROBE_SCRIPT
+PS_SQL_WORKER_SCRIPT = report_powershell.PS_SQL_WORKER_SCRIPT
 
 # The linked server live Accela is read through (EXEC ... AT runs a batch
 # there; OPENQUERY's 8,000-character limit does not apply).

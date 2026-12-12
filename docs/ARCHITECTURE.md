@@ -93,6 +93,15 @@ Protections against a slow or failing SSRS:
   storm. Errors are cached as `(code, message)` and re-raised as fresh
   exceptions so tracebacks don't accumulate.
 - **Bounded wait** (30 s) for requests queued behind a fetch.
+- **PowerShells kept running for database queries (6.56).** `_SqlWorkerPool`
+  keeps up to `SQL_WORKERS_KEPT` (2) PowerShells running the worker script
+  (`PS_SQL_WORKER_SCRIPT`, the one-query script in a read loop). Each query's
+  `REPORT_*` settings are sent as one line with a random end marker. The row
+  writer is compiled once per process. A query that finds none idle starts
+  one. On a wrong answer or a closed process the query is retried with
+  `subprocess.run` as before. On a timeout the PowerShell is ended and a 504
+  is returned. Only the real server and the desktop app call
+  `start_sql_workers()`, so tests that mock `subprocess.run` see every query.
 - **Concurrency cap** (24) — beyond it, immediate 503 instead of unbounded
   threads.
 
