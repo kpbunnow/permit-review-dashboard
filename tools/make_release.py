@@ -42,6 +42,9 @@ VERSION_FILES = [
     "source_requests.py",      # imported by serve_dashboard.py (6.54)
     "sql_workers.py",          # imported by serve_dashboard.py (6.59)
     "report_cache.py",         # imported by serve_dashboard.py (6.59)
+    "arrival_engine.py",       # imported by arrival_model.py and arrival_service.py (6.65)
+    "arrival_model.py",        # imported by serve_dashboard.py (6.65)
+    "arrival_service.py",      # imported by serve_dashboard.py (6.65)
     "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",

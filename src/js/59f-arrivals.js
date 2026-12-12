@@ -310,6 +310,9 @@ function arrivalBadge(env, recordId, trust){
   return {text: "Inspection today: time unavailable" + more, stop: next.key, timed: false};
 }
 
+// "1 permit", "2 permits".
+function arrivalCount(n, word){ return n + " " + word + (n === 1 ? "" : "s"); }
+
 function arrivalReasonText(stop){
   return stop.reasons.map(function(r){ return ARRIVAL_REASON_TEXT[r] || r; }).join("; ");
 }
@@ -325,8 +328,9 @@ function arrivalStopHtml(stop, trust){
   }
   var permit = renderPermitIdLink({record_id: stop.parent.record_id, accela_id1: stop.parent.id1,
     accela_id2: stop.parent.id2, accela_id3: stop.parent.id3});
-  var flags = stop.flags.indexOf("duplicate_order") >= 0
-    ? '<span class="arr-flag" title="Another stop on this route has the same order number">Same order as another stop</span>' : "";
+  // Always present (maybe empty) so every row keeps the same columns.
+  var flags = '<span class="arr-flags">' + (stop.flags.indexOf("duplicate_order") >= 0
+    ? '<span class="arr-flag" title="Another stop on this route has the same order number">Same order as another stop</span>' : "") + '</span>';
   return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + '" data-stop="' + esc(stop.key) + '">' +
     '<span class="arr-pos">' + (stop.position ? esc(String(stop.position)) : "–") + '</span>' +
     '<span class="arr-when">' + when + '</span>' +
@@ -345,17 +349,17 @@ function arrivalBoardHtml(board, trust){
     out.push('</div>');      // nothing below may look like a complete day
     return out.join("");
   }
-  out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + board.counts.inspections + " inspections · " +
-    board.counts.inspectors + " inspectors · " + board.counts.permits + " permits") + '</p>');
+  out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + arrivalCount(board.counts.inspections, "inspection") + " · " +
+    arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit")) + '</p>');
   function section(g, heading){
     var times = g.first && trust.showTimes ? " · " + g.first + "–" + g.last : "";
     var state = g.state === "incomplete" ? " · No projected times: a stop is missing information"
       : g.state === "not_projected" && trust.showTimes ? " · Not projected" : "";
     out.push('<section class="arr-group arr-' + esc(g.state) + '"><h3>' + esc(heading) + '</h3>' +
-      '<p class="arr-group-meta">' + esc(g.stops.length + " of " + g.total + " stops" +
-        (g.permits !== undefined ? " · " + g.permits + " permits" : "") + times + state +
+      '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
+        (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + times + state +
         (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops share an order number" : "") +
-        (g.unknownInspector ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
+        (g.unknownInspector && g.state === "projected" ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
       '<ol class="arr-stops">' + g.stops.map(function(s){ return arrivalStopHtml(s, trust); }).join("") + '</ol></section>');
   }
   board.groups.forEach(function(g){

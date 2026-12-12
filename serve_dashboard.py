@@ -65,6 +65,11 @@ import source_requests
 # short cache in front of each report.
 import sql_workers
 import report_cache
+# And (6.65) the Inspections section's arrival engine, model-pack reader and
+# derived answer (docs/PLAN_INSPECTION_ARRIVALS.md). The page shows nothing
+# from them until a verified route source exists.
+import arrival_model
+import arrival_service
 
 
 # ----------------------------------------------------------------------------
@@ -73,7 +78,7 @@ import report_cache
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.64"
+VERSION = "6.65"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -353,6 +358,54 @@ def set_support_email(value):
 
 SUPPORT_EMAIL = ""
 _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT_EMAIL", ""))
+
+# Inspections section (6.65, in development; plan sections 8 and 11).
+#   The model pack: arrival_model_source in launcher_settings.ini (or
+#   PERMIT_DASH_ARRIVAL_MODEL_SOURCE), else the update folder's
+#   arrival_model subfolder; validated packs are kept per user as the
+#   last-good copy (launch_app passes its folder). No folder anywhere: the
+#   answer is route order only.
+#   The routes: PLACEHOLDER. The route-day query is written after the IA0
+#   intake verifies its columns (docs/SQL_INTAKE_IA_ROUTE_DAY.md); until
+#   then the route source is "not_verified" and the page shows no
+#   Inspections section. PERMIT_DASH_ARRIVAL_FIXTURE (developers only)
+#   points at a synthetic route file instead, labelled synthetic on the page.
+ARRIVAL_FIXTURE_ENV = "PERMIT_DASH_ARRIVAL_FIXTURE"
+ARRIVAL_MODEL_ENV = "PERMIT_DASH_ARRIVAL_MODEL_SOURCE"
+ARRIVAL_MODEL_FOLDER = "arrival_model"
+ARRIVAL_FIXTURE_BYTES = 2 * 1024 * 1024
+
+
+def _arrival_route_source():
+    path = os.environ.get(ARRIVAL_FIXTURE_ENV, "").strip()
+    if not path:
+        return arrival_service.UnverifiedRouteSource()
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read(ARRIVAL_FIXTURE_BYTES + 1)
+        if len(data) > ARRIVAL_FIXTURE_BYTES:
+            raise arrival_service.RouteError("too_large", "the synthetic route file is too large")
+        return arrival_service.FixtureRouteSource(data)
+    except (OSError, arrival_service.RouteError) as exc:
+        log.warning("%s could not be used (%s); inspections stay off",
+                    ARRIVAL_FIXTURE_ENV, getattr(exc, "category", type(exc).__name__))
+        return arrival_service.UnverifiedRouteSource()
+
+
+ARRIVALS = arrival_service.ArrivalRuntime(None, arrival_service.UnverifiedRouteSource())
+
+
+def set_arrival_sources(model_source="", update_source="", last_good_folder=None):
+    """Choose the model folder and the per-user last-good folder, and read
+    the route-source choice. Blank model_source: the update folder's
+    arrival_model subfolder; neither: no model (route order only)."""
+    global ARRIVALS
+    folder = str(os.environ.get(ARRIVAL_MODEL_ENV, "") or model_source or "").strip().strip('"')
+    if not folder and str(update_source or "").strip():
+        folder = os.path.join(str(update_source).strip().strip('"'), ARRIVAL_MODEL_FOLDER)
+    pack_source = arrival_model.PackSource(folder, last_good_folder) if (folder or last_good_folder) else None
+    ARRIVALS = arrival_service.ArrivalRuntime(pack_source, _arrival_route_source())
+    return ARRIVALS
 # The page's connection checks (/diagnostics.json) are the --diagnose report
 # without the database counts. They download each report once, so one answer
 # is shared for a minute, and the request must carry ACCELA_OPEN_HEADER: a
@@ -628,6 +681,9 @@ LOG_BACKUP_COUNT = 5                # keep 5 rotated files (~10 MB total)
 
 
 log = logging.getLogger("permit_dashboard")
+# The Inspections sources need the log (a bad developer fixture is logged);
+# launch_app calls set_arrival_sources again with this person's settings.
+set_arrival_sources()
 
 # The dashboard page sends a tiny request to /ping every few seconds while it
 # is open. The desktop launcher uses it only as a FALLBACK way to notice that
@@ -1984,8 +2040,32 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 {"version": VERSION, "support_email": SUPPORT_EMAIL}).encode("ascii"))
         elif path == "/diagnostics.json":
             self._serve_diagnostics()
+        elif path == "/arrival_status.json":
+            self._send_bytes(*self._arrival_answer(lambda runtime: runtime.status()))
+        elif path == "/arrival_predictions.json":
+            self._send_bytes(*self._arrival_answer(self._arrival_predictions))
         else:
             self.send_error(404, "Not found")
+
+    def _arrival_predictions(self, runtime):
+        query = self.path.split("?", 1)[1] if "?" in self.path else ""
+        try:
+            pairs = urllib.parse.parse_qsl(query, keep_blank_values=True, strict_parsing=bool(query))
+        except ValueError:
+            pairs = None
+        if pairs is None or any(name != "date" for name, _ in pairs) or len(pairs) > 1:
+            return 400, b'{"error": "request", "message": "Only a date may be asked for."}'
+        return runtime.predictions(pairs[0][1] if pairs else None)
+
+    def _arrival_answer(self, answer):
+        """(status, content type, body) for an Inspections endpoint. A
+        failure inside is logged by category and never shows its text."""
+        try:
+            code, body = answer(ARRIVALS)
+        except Exception as exc:  # pylint: disable=broad-except
+            log.warning("Inspections answer failed (%s)", type(exc).__name__)
+            code, body = 500, b'{"error": "internal", "message": "The inspections answer could not be built."}'
+        return code, "application/json", body
 
     def _serve_diagnostics(self):
         """The --diagnose report (no database counts) for "Report a problem".

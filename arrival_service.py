@@ -3,8 +3,9 @@
 The page reads one derived source, ``arrivalPredictions``. This module
 builds its versioned envelope from one validated route-day answer and one
 pack state (arrival_model.PackSource), and owns the operational date the
-envelope is about. It is pure: no file, network or database access. The
-server will wire it to ``/arrival_predictions.json?date=`` in IA2b.
+envelope is about. The envelope builders are pure; ArrivalRuntime
+(the endpoints' state) reads only through the route and pack sources it is
+given, and this module itself opens no file, network or database.
 
 Two modes share one envelope (11.1): **route-only** (IA1: model state
 ``not_enabled``, every prediction null) and **projected** (IA2b). The route
@@ -22,6 +23,7 @@ Standard library only, like the server.
 import datetime
 import hashlib
 import json
+import threading
 
 import arrival_engine
 
@@ -349,3 +351,137 @@ def encode(envelope):
     if len(data) > BUDGETS["answer_bytes"]:
         raise RouteError("too_large", "the derived answer exceeds its size budget")
     return data
+
+
+# -- Route sources -------------------------------------------------------------
+#
+# Where one day's raw route rows come from. A source returns
+# (rows, source_meta) for a date or raises RouteError. The live SQL source
+# (ROUTE_DAY_SQL through the existing ERDBPROD path, plan 7.1) is written
+# only after IA0 verifies its columns; until then the server uses
+# UnverifiedRouteSource, so the page shows no Inspections section at all.
+
+ROUTE_SOURCE_STATES = ("not_verified", "synthetic", "live")
+
+
+class UnverifiedRouteSource(object):
+    """PLACEHOLDER for the IA1 route-day query (plan section 6/7). Always
+    reports that no verified source exists; never guesses a query."""
+    state = "not_verified"
+
+    def fetch(self, date):
+        raise RouteError("not_verified", "the inspection route source has not been verified yet")
+
+
+class FixtureRouteSource(object):
+    """Developer-only synthetic routes (PERMIT_DASH_ARRIVAL_FIXTURE): a JSON
+    file {"rows": [...]} in the draft route-day shape, answered for any
+    requested date (each row's ScheduledDate becomes that date). Its
+    freshness is "synthetic", which the page labels on every view. Never a
+    staff setting: settings.ini cannot turn it on."""
+    state = "synthetic"
+
+    def __init__(self, data):
+        try:
+            doc = json.loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise RouteError("invalid", "the synthetic route file is not valid JSON")
+        if not isinstance(doc, dict) or not isinstance(doc.get("rows"), list):
+            raise RouteError("invalid", "the synthetic route file has no rows list")
+        self._rows = doc["rows"]
+
+    def fetch(self, date):
+        rows = []
+        for row in self._rows:
+            if not isinstance(row, dict):
+                raise RouteError("invalid", "a synthetic route row is not an object")
+            copy = dict(row)
+            copy["ScheduledDate"] = date
+            rows.append(copy)
+        meta = {"schema": 1, "query_hash": "synthetic", "freshness": "synthetic",
+                "fetched_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        return rows, meta
+
+
+# -- The two endpoints (plan 8.1 R-MP-5, 11.1, R-SV-8) ---------------------------
+
+class ArrivalRuntime(object):
+    """What /arrival_status.json and /arrival_predictions.json answer.
+
+    ``pack_source`` is an arrival_model.PackSource (or None: no model is
+    configured anywhere, so the answer is route-only); ``route_source`` one
+    of the sources above. One calculation runs at a time; answers are cached
+    by every identity they depend on (cache_key), so a repeated request for
+    an unchanged route and model reuses the bytes. ``clock`` returns the
+    current UTC datetime (tests pin it)."""
+
+    def __init__(self, pack_source, route_source, clock=None):
+        self.pack_source = pack_source
+        self.route_source = route_source
+        self._clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
+        self._lock = threading.Lock()
+        self._models = {}            # pack sha256 -> arrival_engine.Model
+        self._answers = {}           # date -> (cache key, bytes)
+
+    def today(self):
+        return operational_date(self._clock())
+
+    def status(self):
+        """(http_status, body) for /arrival_status.json."""
+        today = self.today()
+        if self.pack_source is not None and today is not None:
+            body = self.pack_source.status(today)
+        else:
+            body = {"format": "DashboardArrivalStatus", "schema": 1, "available": False,
+                    "origin": None, "category": "not_configured" if self.pack_source is None else "date_unresolved",
+                    "model": None, "stale": None, "validation": None}
+        body["route_source"] = self.route_source.state
+        body["today"] = today
+        return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
+
+    def _model_for(self, state):
+        ident = state.get("identity")
+        if ident is None:
+            return None
+        sha = ident["sha256"]
+        if sha not in self._models:
+            self._models.clear()             # keep one: packs are megabytes
+            self._models[sha] = arrival_engine.Model(state["pack"])
+        return self._models[sha]
+
+    def predictions(self, date=None):
+        """(http_status, body) for /arrival_predictions.json?date=."""
+        today = self.today()
+        if today is None:
+            return 503, _error("date_unresolved", "Today's date in Madison could not be worked out on this computer.")
+        if date in (None, ""):
+            date = today
+        if not valid_date(date):
+            return 400, _error("date", "The date must be YYYY-MM-DD.")
+        if date != today and self.route_source.state != "synthetic":
+            # Today only for staff (7.5): an earlier date is not an as-of view.
+            return 400, _error("date", "Only today's inspections can be shown.")
+        with self._lock:
+            try:
+                rows, meta = self.route_source.fetch(date)
+                clean = check_rows(rows, date)
+            except RouteError as exc:
+                return 200, encode(failed_envelope(date, exc.category))
+            # A pack state without identity (unavailable) still gives routes,
+            # without times; None (no model configured) is route-only.
+            state = self.pack_source.current() if self.pack_source is not None else None
+            key = cache_key(date, meta, snapshot_hash(clean), state)
+            cached = self._answers.get(date)
+            if cached is not None and cached[0] == key:
+                return 200, cached[1]
+            try:
+                model = self._model_for(state) if state is not None else None
+            except Exception:                                # pylint: disable=broad-except
+                model, state = None, {"identity": None, "category": "incompatible"}
+            body = encode(build_envelope(date, clean, meta, state, model))
+            self._answers = {date: (key, body)}
+            return 200, body
+
+
+def _error(category, message):
+    return json.dumps({"error": category, "message": message}, sort_keys=True).encode("ascii")

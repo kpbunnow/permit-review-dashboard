@@ -153,7 +153,10 @@ if it is out of date.
 Keep HTTP policy and provider selection in `serve_dashboard.py`, typed
 requests/contracts in `source_requests.py`, child lifecycle in
 `sql_workers.py`, and single-flight caching in `report_cache.py`. The last
-two do not import the server. SQL and PowerShell remain fixed release text.
+two do not import the server. The Inspections section's engine, model-pack
+reader and derived answer are `arrival_engine.py`, `arrival_model.py` and
+`arrival_service.py` (none imports the server; the route source is a
+placeholder until the IA0 intake). SQL and PowerShell remain fixed release text.
 The shared `parseSourceRows` handles database envelopes while each adapter
 keeps its row validation and population rule. Track storage shape (`tasks`
 versus `taskList`) does not determine whether its values are searchable.

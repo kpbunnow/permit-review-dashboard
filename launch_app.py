@@ -74,7 +74,8 @@ else:
         IMPORT_PROBLEM = _captured.getvalue().strip() or "The dashboard server could not start."
     except ImportError:
         # A program file next to serve_dashboard.py (report_scripts.py,
-        # report_powershell.py, source_requests.py, sql_workers.py or report_cache.py) is
+        # report_powershell.py, source_requests.py, sql_workers.py, report_cache.py
+        # or arrival_*.py) is
         # missing: a damaged copy. Say what to do instead of failing silently
         # under pythonw, which has no console to show a traceback.
         sd = None
@@ -169,7 +170,7 @@ def call_with_timeout(fn, seconds, default=None):
 
 def read_settings(root, version_dir):
     """update_source, window_size, active_workflow_source, historic_source,
-    land_use_source and support_email.
+    land_use_source, support_email and arrival_model_source.
     Per-machine settings.ini beats the default shipped in the release;
     PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
     PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""
@@ -189,6 +190,9 @@ def read_settings(root, version_dir):
         "land_use_source": str(section.get("land_use_source", "")).strip().strip('"'),
         # 6.57: "Report a problem" drafts go here (sd.set_support_email).
         "support_email": str(section.get("support_email", "")).strip().strip('"'),
+        # 6.65: the Inspections model folder (sd.set_arrival_sources); blank
+        # = the update folder's arrival_model subfolder.
+        "arrival_model_source": str(section.get("arrival_model_source", "")).strip().strip('"'),
     }
 
 
@@ -673,11 +677,11 @@ def _main(root, version_dir, argv=None):
         if updated and updated != installed:
             relaunch(root)
             return 0
-    apply_data_sources(settings)
+    apply_data_sources(settings, root)
     return run_app(root, settings)
 
 
-def apply_data_sources(settings):
+def apply_data_sources(settings, root=None):
     """Hand the settings.ini source choices to the server. A typo must not
     stop the app: that report stays on its default and the log says so
     (there is no console to tell)."""
@@ -693,3 +697,7 @@ def apply_data_sources(settings):
     if not os.environ.get("PERMIT_DASH_SUPPORT_EMAIL", "").strip() and \
             not sd.set_support_email(settings.get("support_email", "")):
         log.warning("support_email is not one email address; it was ignored")
+    # The Inspections model pack and this person's last-good copy of it
+    # (outside versions/, so an update never replaces it).
+    sd.set_arrival_sources(settings.get("arrival_model_source", ""), settings.get("update_source", ""),
+                           os.path.join(root, sd.ARRIVAL_MODEL_FOLDER) if root else None)

@@ -174,6 +174,7 @@ class NoConsoleWindowTests(unittest.TestCase):
         import ast
         for name in ("serve_dashboard.py", "sql_workers.py", "report_cache.py", "launch_app.py", "source_requests.py",
                      "report_scripts.py", "report_powershell.py", "install_dashboard.py",
+                     "arrival_engine.py", "arrival_model.py", "arrival_service.py",
                      "Permit_Dashboard.pyw"):
             with open(os.path.join(ROOT, name), encoding="utf-8") as f:
                 tree = ast.parse(f.read())
@@ -256,7 +257,8 @@ class BuildTests(unittest.TestCase):
 class RuntimeFilesTests(unittest.TestCase):
 
     def test_runtime_files_present(self):
-        for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "Permit_Review_Dashboard.html",
+        for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py",
+                     "arrival_engine.py", "arrival_model.py", "arrival_service.py", "Permit_Review_Dashboard.html",
                      "Start_Dashboard.bat", "Start_Dashboard.ps1",
                      "Run_Service.bat", "Run_Service.ps1", "launch_app.py",
                      "install_dashboard.py", "Install_Dashboard.bat", "Uninstall_Dashboard.bat",
