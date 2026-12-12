@@ -2,9 +2,10 @@
 // WORKFLOW TASKS — the live task list (database-only source, 5.70)
 // ============================================================================
 //
-// serve_dashboard.DATABASE_VIEWS "tasks" (report_scripts.TASKS_SQL): every
-// active workflow task on a Building or Zoning permit, one row per task
-// instance, read live from Accela. It is the source that reports who a
+// serve_dashboard.DATABASE_VIEWS "tasks" (report_scripts.TASKS_SQL): the
+// active Plan, Zoning, Landmark and Local Historic Review tasks on a Building
+// or Zoning permit (only those since 6.26), one row per task instance, read
+// live from Accela. It is the source that reports who a
 // review is assigned to NOW. The active-workflow report only names the last
 // person who acted ("action by"), and a reassigned task used to be shown,
 // and put in My work, under its previous actor (independent review
@@ -111,18 +112,21 @@ function compareInstanceIds(a, b){
   return 0;
 }
 
-// Who a fixed review task is with, as the page shows it:
-//   known: true  - the live list reports the task: `name` is its CURRENT
-//                  assignee ("" = nobody yet), with date and department.
-//   known: false - not reported: `name` is the last person who acted (from
-//                  the report), shown as "Last action by", never as owner.
-// actionBy is always the last actor, kept for completed-work history.
+// The person who approved a task nobody is assigned to, as its holder: an
+// Approved task's last actor (CONFIG.APPROVAL_ASSIGNMENT_STATUSES), else "".
 // This inference is deliberately narrow and always labelled in the UI.
 // Never replace a reported assignee, or borrow an actor from another instance.
 function approvalAssignee(status, assignedTo, actionBy){
   if (clean(assignedTo)) return "";
   return CONFIG.APPROVAL_ASSIGNMENT_STATUSES.indexOf(collapse(status)) >= 0 ? clean(actionBy) : "";
 }
+
+// Who a fixed review task is with, as the page shows it:
+//   known: true  - the live list reports the task: `name` is its CURRENT
+//                  assignee ("" = nobody yet), with date and department.
+//   known: false - not reported: `name` is the last person who acted (from
+//                  the report), shown as "Last action by", never as owner.
+// actionBy is always the last actor, kept for completed-work history.
 function taskAssignment(p, taskId, prefix){
   var lastActor = clean(p[prefix + "_reviewer"]);
   var all = liveTasksFor(p, taskId), live = all[0];

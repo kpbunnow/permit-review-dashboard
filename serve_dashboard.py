@@ -18,7 +18,9 @@ is logged in - so each person sees the data their own account can see.
 Standard library only. No pip installs. No administrator rights.
 Windows + PowerShell required.
 
-Normal use (staff double-click Start_Dashboard.bat, which runs this):
+Normal use: staff open the desktop app (Permit_Dashboard.pyw, which starts
+this server; docs/DESKTOP_APP.md). The older console launcher
+(Start_Dashboard.bat) runs:
     python serve_dashboard.py
 
 Other options:
@@ -71,7 +73,7 @@ import report_cache
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.63"
+VERSION = "6.64"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -143,11 +145,11 @@ HISTORIC_URL = (
 )
 
 # The third report: Land Use Active Workflow Tasks, one row per active task on
-# a land use record (LNDUSE / LNDMAP / LNDMAC / LNDSPR). It feeds the Land Use
-# Review section. Must stay in sync with CONFIG.LAND_USE_XML_URL in the
-# dashboard source. Until the report is published at this address the Land
-# Use section says the report is unavailable and can still be loaded from an
-# exported XML file; Building Code Review is unaffected either way.
+# a land use record (LNDUSE / LNDMAP / LNDMAC / LNDSPR). It feeds the Site Plan
+# Review section (called Land Use Review before 5.60). Must stay in sync with
+# CONFIG.LAND_USE_XML_URL in the dashboard source. On "auto" the database is
+# read first (LAND_USE_SOURCE); this report is the fallback, and an exported
+# XML file can still be loaded by hand.
 LAND_USE_URL = (
     "https://entreports.cityofmadison.com/ReportServer"
     "?/Prod/Local/Building+Inspection/Permits/Land+Use+Active+Workflow+Tasks"
@@ -459,6 +461,17 @@ HISTORY_PAYLOAD_BUDGET = {"max_rows": 100000, "max_bytes": 32 * 1024 * 1024, "ma
 HISTORY_LIMIT_HINT = ("Review history exceeds the dashboard's safe load limit; this answer was not used. "
                       "An earlier copy, if available, remains visible with its age. Use Accela for additional "
                       "history and ask the dashboard maintainer to review the history scope with the DBA.")
+
+
+def _limit_hint(label=None):
+    """What a 413 says: the review history keeps its own advice; any other
+    source names itself (6.64: an over-budget Issued permits answer used to
+    say "Review history exceeds...")."""
+    if label is None or label == _SQL_REPORTS["history"]["label"]:
+        return HISTORY_LIMIT_HINT
+    return ("The %s data exceeds the dashboard's safe load limit; this answer was not used. "
+            "An earlier copy, if available, remains visible with its age. Ask the dashboard "
+            "maintainer to review this source's load limit with the DBA." % label)
 
 # Roadmap Q1 (6.00): each view also says what it contributes (role), when the
 # page loads it (load), which --diagnose --database probe checks it (probe)
@@ -1155,17 +1168,17 @@ def _sql_worker_answer(env, timeout, timed_out, label, worker_pool=None):
         return None
 
 
-def _sql_report_data(raw, budget):
+def _sql_report_data(raw, budget, label=None):
     """The XML bytes of an "OK:<base64>" answer, held to its byte budget."""
     limit = budget.get("max_bytes", 0)
     if limit and len(raw) - 3 > 4 * ((limit + 2) // 3):
-        raise SSRSError(413, HISTORY_LIMIT_HINT)
+        raise SSRSError(413, _limit_hint(label))
     try:
         data = base64.b64decode(raw[3:], validate=True)
     except (ValueError, TypeError) as exc:
         raise SSRSError(500, "Could not decode the database response (%s)." % exc)
     if limit and len(data) > limit:
-        raise SSRSError(413, HISTORY_LIMIT_HINT)
+        raise SSRSError(413, _limit_hint(label))
     return data
 
 
@@ -1207,7 +1220,7 @@ def _run_sql_report(report, selftest=False, request=None, budget=None, worker_po
         result = _run_powershell(_PS_SQL_SCRIPT, env, timeout + 30, timed_out)
         raw, stderr_bytes = result.stdout.strip(), result.stderr
     if raw.startswith(b"OK:"):
-        return _sql_report_data(raw, budget)
+        return _sql_report_data(raw, budget, label)
     stdout = raw.decode("utf-8", errors="replace")
     if stdout.startswith("ERR:"):
         raise _sql_report_error(stdout[4:], request, spec, label, where, redact)
@@ -1237,7 +1250,7 @@ def _sql_failure(code, detail, request, spec, label, where):
         status, hint = messages.get(code, (500, "This data query failed. Ask the maintainer to check the source contract."))
         return SSRSError(status, hint)
     if code == 413:
-        return SSRSError(413, HISTORY_LIMIT_HINT)
+        return SSRSError(413, _limit_hint(label))
     if code == 403:
         return SSRSError(403, "Database: your Windows account cannot read %s.\n\n%s\n\nDetail: %s"
                         % (where, spec["why"], detail))
@@ -1494,7 +1507,7 @@ def fetch_land_use_upstream():
                         required=("Det_RecordId",), report="land_use")
 
 
-def _report_rows(data, required=(), budget=None):
+def _report_rows(data, required=(), budget=None, label=None):
     """What report-shaped XML holds: (rows, names, root, bad_rows, foreign_rows). rows counts
     <Details> elements by name in any namespace; names is every attribute name
     seen on them; root is (namespace, local name, Name attribute) of the
@@ -1507,7 +1520,7 @@ def _report_rows(data, required=(), budget=None):
     it (independent review 2026-12-07, finding 1; roadmap A1)."""
     budget = budget or {}
     if budget.get("max_bytes") and len(data) > budget["max_bytes"]:
-        raise SSRSError(413, HISTORY_LIMIT_HINT)
+        raise SSRSError(413, _limit_hint(label))
     rows = bad = foreign = 0
     names = set()
     root = None
@@ -1520,7 +1533,7 @@ def _report_rows(data, required=(), budget=None):
             if el.tag.rsplit("}", 1)[-1] != "Details":
                 continue
             rows += 1
-            _hold_row_to_budget(el, rows, budget)
+            _hold_row_to_budget(el, rows, budget, label)
             if _tag_namespace(el.tag) != root[0]:
                 foreign += 1
             names.update(el.attrib)
@@ -1537,16 +1550,16 @@ def _tag_namespace(tag):
     return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
 
 
-def _hold_row_to_budget(el, rows, budget):
+def _hold_row_to_budget(el, rows, budget, label=None):
     """Refuse the whole answer (413) once a row is past the view's row budget
     or carries a value longer than its value budget (UTF-16 units, as the
     browser and SqlClient count them)."""
     if budget.get("max_rows") and rows > budget["max_rows"]:
-        raise SSRSError(413, HISTORY_LIMIT_HINT)
+        raise SSRSError(413, _limit_hint(label))
     limit = budget.get("max_value_chars")
     if limit and any(len(v) > limit or (not v.isascii() and len(v.encode("utf-16-le")) > 2 * limit)
                      for v in el.attrib.values()):
-        raise SSRSError(413, HISTORY_LIMIT_HINT)
+        raise SSRSError(413, _limit_hint(label))
 
 
 def _database_answer_problem(data, need_rows, required, report=None, columns=(), budget=None):
@@ -1557,7 +1570,7 @@ def _database_answer_problem(data, need_rows, required, report=None, columns=(),
     empty, does EVERY row carry its key (`required`, non-empty), and is each
     optional column present on at least one row. Business rules stay in the
     page; NULL optional values are legitimate."""
-    seen = _report_rows(data, required, budget)
+    seen = _report_rows(data, required, budget, _SQL_REPORTS[report]["label"] if report else None)
     if seen is None:
         return "was not readable XML"
     rows, names, root, bad, foreign = seen
@@ -1912,13 +1925,13 @@ def fetch_land_use_xml():
 # ----------------------------------------------------------------------------
 
 class DashboardHandler(http.server.BaseHTTPRequestHandler):
-    """Serves exactly two things: the dashboard HTML and the SSRS proxy.
+    """Serves the dashboard HTML and a fixed set of endpoints: the report
+    proxies (REPORT_ENDPOINTS), the database views (/db/<id>.xml), /health,
+    /version, /ping, /support.json, /diagnostics.json and POST /open-accela.
 
     Deliberately does NOT inherit SimpleHTTPRequestHandler's directory serving -
     the server folder (which holds the source code and logs) must not be
-    browsable over the network. Only the dashboard file, the proxy endpoint,
-    and the tiny /health and /version probes are reachable; everything else
-    is 404.
+    browsable over the network. Everything not listed is 404.
     """
 
     server_version = "PermitDashboard/" + VERSION
@@ -2375,8 +2388,9 @@ def _diagnostic_historic():
 
 
 def _diagnostic_land_use():
-    """The Site Plan report (only the Site Plan Review section depends on it),
-    or the database while the report is not published (LAND_USE_SOURCE)."""
+    """The Site Plan report (only the Site Plan Review section depends on it).
+    On "auto" the page reads the database first (LAND_USE_SOURCE); this checks
+    the report server fallback."""
     return _diagnostic_report(fetch_land_use_upstream, _LAND_USE_REPORT_ROOTS,
                               "Site Plan report")
 
@@ -2561,7 +2575,8 @@ def _log_startup():
         log.warning("%s is not one of %s; it was ignored", env, ", ".join(DATA_SOURCES))
     if _SUPPORT_ENV_PROBLEM:
         log.warning("PERMIT_DASH_SUPPORT_EMAIL is not one email address; it was ignored")
-    log.info("Data sources: active workflow %s, Historic %s", ACTIVE_WORKFLOW_SOURCE, HISTORIC_SOURCE)
+    log.info("Data sources: active workflow %s, Historic %s, Site Plan %s",
+             ACTIVE_WORKFLOW_SOURCE, HISTORIC_SOURCE, LAND_USE_SOURCE)
 
 
 def main():

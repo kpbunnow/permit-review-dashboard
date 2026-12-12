@@ -87,8 +87,8 @@ function issuanceTaskFromRow(row){
   };
 }
 
-// Rows -> permits. A permit only in this queue is added (it is listed by the
-// Issuance view alone). One Permit Issuance task per permit; a repeated row
+// Rows -> permits. A permit only in this queue is added (it is listed only by
+// the Online Permits tab's Ready To Issue and No-review queues). One Permit Issuance task per permit; a repeated row
 // of the same task instance collapses.
 function mergeIssuanceRows(permits, rows){
   var skipped = rows.scopeSkipped || 0, seen = new Set();
@@ -100,13 +100,13 @@ function mergeIssuanceRows(permits, rows){
     var reason = clean(row.NoReviewReason).toLowerCase();
     // Legacy schema 1's Y only meant explicit Not Required. Schema 2 adds
     // no_tasks with its own reason; unknown reasons never imply exemption.
+    // Every row must agree, including duplicate task joins. A contradictory
+    // or missing flag cannot turn into a no-review claim by row arrival order.
     var basis = clean(row.NoReview).toUpperCase() === "Y" &&
       (!reason || reason === "not_required" || reason === "no_tasks") ? (reason || "not_required") : "";
     if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
     else if (!basis || basis !== p.iss_no_review_basis) { p.iss_no_review = false; p.iss_no_review_basis = ""; }
     p.has_iss = true;
-    // Every row must agree, including duplicate task joins. A contradictory
-    // or missing flag cannot turn into a no-review claim by row arrival order.
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");
@@ -126,7 +126,7 @@ function mergeIssuanceRows(permits, rows){
 // source whose freshness is unknown does not qualify.
 function issuanceEvidence(meta, now, reports){
   if (!meta || !(meta.at instanceof Date) || isNaN(meta.at.getTime()) || meta.at > now) return {current: false, state: "unverified"};
-  var state = meta ? freshnessState(meta, now) : "loading";
+  var state = freshnessState(meta, now);
   if (state === "refreshing" && meta.ok && meta.at) state = freshnessState(Object.assign({}, meta, {loading: false}), now);
   if (state !== "current") return {current: false, state: state};
   if ((CONFIG.ISSUANCE.READY_FRESHNESS || []).indexOf(meta.freshness) < 0) return {current: false, state: "unverified"};

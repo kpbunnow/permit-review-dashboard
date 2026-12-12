@@ -25,7 +25,7 @@ function restoreFilterState(state){
 }
 
 function renderAll(data){
-  var recordUi=captureRecordUi();
+  var recordUi = captureRecordUi();
   // Every merged record is kept (STATE.records, by identity: F1); the lists
   // show what the views' selectors pick (viewRecords), so a record kept only
   // for its lifecycle facts is never added to a review list (F6).
@@ -48,15 +48,15 @@ function renderAll(data){
   STATE.today.setHours(0,0,0,0);
   STATE.landReadiness = new Map();
   STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
-  STATE.taskCacheDay=STATE.today.getTime();
+  STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
     var tracks = {};
     Object.keys(REVIEW_TRACKS).forEach(function(track){ tracks[track] = reviewTasks(p, track); });
     STATE.tasks.set(p.record_id, tracks);
   });
-  STATE.workTaskCache=new WeakMap();
-  STATE.workQualityCache=new WeakMap();
+  STATE.workTaskCache = new WeakMap();
+  STATE.workQualityCache = new WeakMap();
   _appliedView = null;
 
   var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
@@ -79,22 +79,21 @@ function renderAll(data){
   }
   renderRecordList();
   tagReviewerViews();
-  restoreRecordUi(recordUi,false);
+  restoreRecordUi(recordUi, false);
   hideStatusOverlay();
   apply(); // run initial filter/sort/highlight pass
-  restoreRecordUi(recordUi,true);
+  restoreRecordUi(recordUi, true);
   if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
 }
 
-// What a category should be CALLED for the review type currently selected.
-// The stored value never changes - it keys AGE_THRESHOLDS, STAGE_OWNER and
-// saved filter snapshots - but "Approved, awaiting the other review" is
-// clearer when it names which review is actually outstanding.
 // Which permits belong to a section: those with a review its views read. A
 // permit with no review at all is the main report's, so Building Code Review's.
 function permitInSection(p, section){
   var views = viewsInSection(section);
-  var any = Object.keys(REVIEW_TRACKS).filter(function(t){ var def=REVIEW_TRACKS[t];return trackPresent(p,t) && !(def.taskList && def.suppress && def.suppress(p)); });
+  var any = Object.keys(REVIEW_TRACKS).filter(function(t){
+    var def = REVIEW_TRACKS[t];
+    return trackPresent(p, t) && !(def.taskList && def.suppress && def.suppress(p));
+  });
   if (!any.length) return !p.has_lu && recordHome(p) === section;
   return any.some(function(t){ return views.some(function(v){ return v.track === t && selectorAllowsRecord(p, v); }); });
 }
@@ -120,6 +119,10 @@ function updateLoadedMeta(rt){
     (moduleNote ? " \u00b7 " + moduleNote : "");
 }
 
+// What a category should be CALLED for the review type currently selected.
+// The stored value never changes - it keys AGE_THRESHOLDS, STAGE_OWNER and
+// saved filter snapshots - but "Approved, awaiting the other review" is
+// clearer when it names which review is actually outstanding.
 function categoryLabel(cat, rt){
   var names = reviewTypeDef(rt).categoryNames;
   if (names && names[cat]) return names[cat];
@@ -146,7 +149,7 @@ function updateCategoryLabels(rt){
   barAll(".card[data-cat]").forEach(function(el){
     var cat = el.getAttribute("data-cat");
     el.title = blurbs[cat] || CATEGORY_BLURB[cat] || "";
-    // A card that can never apply to this view (Land Use has no "Permit
+    // A card that can never apply to this view (Site Plan has no "Permit
     // Ready To Issue") is hidden rather than showing a permanent 0.
     el.classList.toggle("hidden", (view.hideCategories || []).indexOf(cat) >= 0);
   });
@@ -197,7 +200,7 @@ function buildNeedsReviewSubChips(){
 
 // The reviewer pills and "My review queue" names. Each name is tagged with
 // the section(s) it has tasks in, so Building Code Review lists its own
-// reviewers and Land Use Review its own (syncSectionPills shows one set).
+// reviewers and Site Plan Review its own (syncSectionPills shows one set).
 function buildReviewerOptions(){
   var roster = buildReviewerRoster(STATE.permits);
   var mine = document.getElementById("myReviewer"), selected = mine.value;
@@ -239,7 +242,7 @@ function tagReviewerViews(){
       var tracks = (STATE.tasks.get(p.record_id) || {});
       if (!rows.has(p)) rows.set(p, permitMembershipRow(p));
       var row = rows.get(p);
-      if (!inReviewType(row, v.id) || (v.id === "lu" && !landUseRecordOpen(p))) return;
+      if (!inReviewType(row, v.id) || !viewRecordOpen(v, p)) return;
       (tracks[v.track] || []).forEach(function(t){
         if (v.taskTypeFilter && !trackTaskOpen(v.track, t)) return;
         var who = taskStaff(t);
@@ -258,7 +261,7 @@ function tagReviewerViews(){
   if (_appliedView) syncSectionPills(_appliedView);
 }
 
-// Every view's group pills (Historic districts, Land Use departments), each
+// Every view's group pills (Historic districts, Site Plan departments), each
 // tagged with its view; only the selected view's are shown.
 function buildGroupOptions(){
   var box = document.getElementById("histGroupList");
@@ -390,7 +393,7 @@ function renderRecordList(rt){
   var list = document.getElementById("list");
   _rowFamily = viewFamily(rt || reviewType());
   var permits = permitsForFamily(_rowFamily);
-  list.classList.toggle("large-report",permits.length>=CONFIG.WORK.LARGE_REPORT);
+  list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
   list.innerHTML = "";
   forgetListRows();
   for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
@@ -545,8 +548,8 @@ function recordAgeState(p){
 // The permit number: a link into Accela when one can be built, plain text
 // otherwise, plus the small "copy permit number" menu.
 function renderPermitIdLink(p){
-  // Accela link (exact when IDs are available, search otherwise, none if
-  // both are unavailable).
+  // The one Accela route CONFIG.ACCELA.MODE selects (accelaLinkFor); plain
+  // text when no link can be built.
   var accela = accelaLinkFor(p);
   return '<span class="pid-wrap">' +
     (accela.url
@@ -659,7 +662,7 @@ function renderOneRecord(p){
 // One review task as a row. `b` describes it: {track, label, has, reviewer,
 // status, dateText, comments, cat, variant (task id when a track has
 // several), lead (the task that decides the record's status), dept}.
-// dept: the department a task is assigned to (Land Use), shown after the
+// dept: the department a task is assigned to (Site Plan), shown after the
 // person. The track's reviewerLabel / emptyStatus (REVIEW_TRACKS) name the
 // person and a task with no status yet.
 function renderTrackBlock(p, b){
@@ -741,17 +744,17 @@ function trackWho(b, def){
 }
 
 // A further task line's own day count (the line on the record's row uses the
-// record's age column instead).
+// record's age column instead). A bare number under the Days heading (6.21,
+// staff request); the unit is in the hover text and read aloud.
 function trackDaysHtml(b){
   var days = b.date ? daysBetween(b.date, STATE.today) : null;
   if (days === null || isNaN(days)) return '';
+  var unit = ageUnit(days, b.track);
   return '<span class="trk-days' + (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') +
-    '" title="' + days + ageUnit(days) + '">' + days + '<span class="visually-hidden">' + ageUnit(days) + '</span></span>';
+    '" title="' + days + unit + '">' + days + '<span class="visually-hidden">' + unit + '</span></span>';
 }
 
-// Day counts are bare numbers under the Days heading (6.21, staff request);
-// the unit and business-day rule are in the hover text and read aloud.
-
+// Does a task line start with the task's name (REVIEW_TRACKS namesTasks)?
 function trackNamesTasks(def, several){
   if (def.namesTasks === "several") return !!several;
   if (def.namesTasks !== undefined) return !!def.namesTasks;
@@ -795,12 +798,12 @@ function buildSearchBlob(p, contacts, designers){
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(task){
-      var def=REVIEW_TRACKS[track] || {};
+      var def = REVIEW_TRACKS[track] || {};
       if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
-      if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
+      if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
-      if(!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
+      if (!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
   });

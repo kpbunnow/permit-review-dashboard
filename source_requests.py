@@ -37,7 +37,8 @@ def use_registries(views, reports, server_names):
 
 
 class SSRSError(Exception):
-    """An error fetching SSRS, carrying the HTTP status to return to the browser."""
+    """An error fetching any data source (the name is historical), carrying the
+    HTTP status to return to the browser."""
 
     def __init__(self, http_code, message, sql_number=None, sql_line=None):
         super().__init__(message)
@@ -179,7 +180,8 @@ class ParameterError(Exception):
 
 
 def _param_defs(spec):
-    """The view's parameters, with a paged view's position parameters added."""
+    """The view's declared parameters (a paged view declares its position
+    parameters among them)."""
     return tuple(spec.get("params", ()))
 
 

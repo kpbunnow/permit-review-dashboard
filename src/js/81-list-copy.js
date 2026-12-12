@@ -1,6 +1,6 @@
-// ===========================================================================
+// ============================================================================
 // COPY THE LIST (6.58)
-// ===========================================================================
+// ============================================================================
 // "Copy list" (beside the permit count) copies every permit the current view,
 // queue, search and filters match, in the order shown, as a table: it pastes
 // into Excel as columns and into an Outlook message as a table. It copies

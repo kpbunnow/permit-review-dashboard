@@ -135,11 +135,11 @@ function wireResetButton(){
     barAll(".f-needsub").forEach(function(e){ e.checked = false; });
     barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
     barAll(".f-hgrp").forEach(function(cb){ cb.checked = false; });
-    // Back to the first view of the section you are in: Reset in Land Use
-    // Review stays in Land Use Review.
+    // Back to the first view of the section you are in: Reset in Site Plan
+    // Review stays in Site Plan Review.
     var first = viewsInSection(sectionOf(reviewType()))[0] || REVIEW_TYPES[0];
-    var planRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
-    if (planRadio) planRadio.checked = true;
+    var firstRadio = document.querySelector('input[name=rt][value="' + first.id + '"]');
+    if (firstRadio) firstRadio.checked = true;
     apply();
   });
 }
@@ -405,11 +405,10 @@ var _loadSeq = 0;
 var _fileSeq = 0;
 var _loadInFlight = false;
 var _lastGoodData = null;
-var _lastGoodSource = null;
 var _lastGoodAt = null;
 var _lastLoadError = null;
 
-function presentLoadedData(data, source, filename){
+function presentLoadedData(data){
   var renderStart = perfNow();
   try { renderAll(data); PERF.renderMs = perfNow() - renderStart; }
   catch (err) {
@@ -425,10 +424,10 @@ function presentLoadedData(data, source, filename){
   if (observeIntakeTrend(data, new Date())) renderMetrics(trackFor(reviewType()));
   observeWork();
   renderWorkCenter();
-  var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });
-  var kinds = sources.map(function(r){ return r.source; }).filter(function(s, i, list){ return list.indexOf(s) === i; });
-  _lastGoodSource = kinds.length > 1 ? "mixed" : (kinds[0] || source);
-  _lastGoodAt = sources.length ? new Date(Math.max.apply(null, sources.map(function(r){ return r.at.getTime(); }))) : new Date();
+  // The newest fetch time among the loaded reports.
+  var times = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; })
+    .filter(Boolean).map(function(at){ return at.getTime(); });
+  _lastGoodAt = new Date(times.length ? Math.max.apply(null, times) : Date.now());
   _lastLoadError = null;
   document.getElementById("loadNotice").classList.add("hidden");
   var failure = document.getElementById("loadFailure");
@@ -463,14 +462,19 @@ function healthCounts(permits){
   var out = { noStatus: 0, inactive: 0, unknown: 0, suppressed: 0,
               noStatusIds: [], inactiveIds: [], unknownIds: [], suppressedIds: [] };
   permits.forEach(function(p){
-    if (!Object.keys(REVIEW_TRACKS).some(function(track){ return trackPresent(p, track); })) { out.noStatus++; out.noStatusIds.push(p.record_id); }
-    else if (!Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).length; })) {
+    var tracks = Object.keys(REVIEW_TRACKS);
+    if (!tracks.some(function(track){ return trackPresent(p, track); })) {
+      out.noStatus++; out.noStatusIds.push(p.record_id);
+    } else if (!tracks.some(function(track){ return tasksFor(p, track).length; })) {
       var planOpenButSuppressed = p.has_plan && suppressesPlanTrack(p.record_id) &&
                                   categorizeStatus(p.plan_status)[0] !== null;
       if (planOpenButSuppressed) { out.suppressed++; out.suppressedIds.push(p.record_id); }
       else { out.inactive++; out.inactiveIds.push(p.record_id); }
     }
-    if (Object.keys(REVIEW_TRACKS).some(function(track){ return tasksFor(p, track).some(function(t){ return t.cat === CAT_OTHER; }); })) { out.unknown++; out.unknownIds.push(p.record_id); }
+    var unknown = tracks.some(function(track){
+      return tasksFor(p, track).some(function(t){ return t.cat === CAT_OTHER; });
+    });
+    if (unknown) { out.unknown++; out.unknownIds.push(p.record_id); }
   });
   return out;
 }
@@ -518,7 +522,7 @@ var HEALTH_OPEN_KEY = "permit-dash-health-open";
 function updateDataHealth(data){
   // When and where each report came from is on its badge (renderReportStatus);
   // these notes are only about the data's quality - of the section on screen,
-  // so Land Use Review does not carry the building reports' notes.
+  // so Site Plan Review does not carry the building reports' notes.
   if (!data) return;
   var section = sectionOf(reviewType());
   // Health explains excluded source records too. A work-list selector must
@@ -618,14 +622,6 @@ function loadData(){
     });
 }
 
-// Boot when DOM is ready
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", init);
-} else {
-  init();
-}
-
-
 // Recalculate local working-day ages after midnight or returning to a tab.
 // This uses the existing snapshot and preserves the actual source timestamps.
 function startDayRefresh(){
@@ -645,10 +641,19 @@ function startDayRefresh(){
     if (_lastGoodData) {
       // Evidence can expire with the clock alone (roadmap R1): redraw first.
       rerenderIfEvidenceChanged();
-      renderReportStatus(reviewTypeDef(reviewType()).report || "main"); renderLandUseAdvanceAlert(); renderWorkCenter();
+      renderReportStatus(reviewTypeDef(reviewType()).report || "main");
+      renderLandUseAdvanceAlert();
+      renderWorkCenter();
     }
   }
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) { check(); freshness(); } });
   setInterval(freshness, 60000);
   schedule();
+}
+
+// Boot when DOM is ready
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
 }

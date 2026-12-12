@@ -1,4 +1,6 @@
-// ---------------------------------------------------------------------------
+// ============================================================================
+// REPORT SOURCES — loading, provenance, coverage and status of every source
+// ============================================================================
 // Timing (roadmap D2): durations, sizes and counts only - never report
 // contents, record numbers or names - so support details can show where a
 // slow load spends its time. PERF.filters keeps the last 50 filter passes.
@@ -53,7 +55,8 @@ var REPORT_SOURCES = {
       schema: 1, nullable: ["TID4", "TID5", "AssignedTo", "TaskStatus", "ParentTask", "contacts"],
       depends: [], enriches: [], bounds: {window: "records opened in the last 30 days", limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
-  // Database only (59-issuance.js): the Issuance view's own report. Before
+  // Database only (59-issuance.js): the Online Permits tab's Ready To Issue
+  // and No-review queues' own report. Before
   // the task list, so that list can attach to the permits it adds.
   issuance: { label: "Issuance", url: CONFIG.ISSUANCE_PROXY_URL, timeoutMs: CONFIG.ISSUANCE_REPORT_TIMEOUT_MS,
     parse: parseIssuanceXml, merge: mergeIssuanceRows, matches: issuanceRootMatches,
@@ -74,7 +77,7 @@ var REPORT_SOURCES = {
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (59e-intake.js; 6.50 trial): BLD records left at an open
   // Intake task, with their contacts on the row. Records, not reviews: home
-  // null, so only the Online intake queue's own selector lists them.
+  // null, so only the intake queues' own selectors list them.
   intake: { label: "Online intake", url: CONFIG.INTAKE_PROXY_URL, timeoutMs: CONFIG.INTAKE_REPORT_TIMEOUT_MS,
     parse: parseIntakeXml, merge: mergeIntakeRows, matches: intakeRootMatches,
     contract: {grain: "one row per BLD record with an open Intake task", keys: ["RecordID"], home: null,
@@ -143,7 +146,7 @@ function sourceLoadPlan(roots){
 }
 
 // The reports a section's views read, so its badges and warnings stay its own:
-// a Land Use outage is not Building Code Review's concern, and vice versa.
+// a Site Plan outage is not Building Code Review's concern, and vice versa.
 // A view marked loadOnOpen (6.10: Issued permits) asks for its report only
 // while it is the open view (rt, default the current one): it adds no live
 // query, and no status badge, to every refresh of its section. Once asked
@@ -207,18 +210,24 @@ function parseReportFile(text, filename){
   return {report: id, filename: filename, snapshot: REPORT_SOURCES[id].parse(text, "That file")};
 }
 
-function reportLimitError(){
-  var err = new Error("Review history exceeds the dashboard's safe load limit; this answer was not used. An earlier copy remains available if loaded. Check Accela or ask the maintainer to review the history scope.");
+// An answer over its load limit. `what` names the source ("The issued-permit
+// summary"); without one it is the review history, which keeps its own
+// advice (6.64: every source used to say "Review history exceeds...").
+function reportLimitError(what){
+  if (what && !/^(The|That) /.test(what)) what = "The " + what + " data";   // a source label ("Issued permits")
+  var err = new Error(what && what !== "The review history"
+    ? what + " exceeds the dashboard's safe load limit; this answer was not used. An earlier copy remains available if loaded. Ask the maintainer to review this source's load limit."
+    : "Review history exceeds the dashboard's safe load limit; this answer was not used. An earlier copy remains available if loaded. Check Accela or ask the maintainer to review the history scope.");
   err.budget = true; return err;
 }
 // All sizes are UTF-8 bytes, not UTF-16 character counts.
 function reportUtf8Bytes(text){ return new TextEncoder().encode(text).length; }
-function readReportBody(response, limit){
+function readReportBody(response, limit, what){
   if (!limit) return response.text().then(function(text){ return {text: text, bytes: reportUtf8Bytes(text)}; });
   var length = Number(response.headers.get("Content-Length"));
   if (length > limit) {
     if (response.body && response.body.cancel) response.body.cancel().catch(function(){});
-    return Promise.reject(reportLimitError());
+    return Promise.reject(reportLimitError(what));
   }
   if (!response.body || !response.body.getReader) {
     if (length === 0 && response.headers.get("Content-Length") === "0") return Promise.resolve({text: "", bytes: 0});
@@ -237,7 +246,7 @@ function readReportBody(response, limit){
             resolve({text: parts.join(""), bytes: bytes}); return;
           }
           bytes += chunk.value.byteLength;
-          if (bytes > limit) { reader.cancel().catch(function(){}); throw reportLimitError(); }
+          if (bytes > limit) { reader.cancel().catch(function(){}); throw reportLimitError(what); }
           var offset = 0;
           while (offset < chunk.value.byteLength) {
             var count = Math.min(buffer.length - used, chunk.value.byteLength - offset);
@@ -281,10 +290,10 @@ function fetchReportTextOnce(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
   return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal})
-    .then(function(response){ return readReportBody(response, provider.maxBytes || 0).then(function(body){
+    .then(function(response){ return readReportBody(response, provider.maxBytes || 0, provider.label).then(function(body){
       var text = body.text;
       if (!response.ok) {
-        if (response.status === 413 && provider.maxBytes) throw reportLimitError();
+        if (response.status === 413 && provider.maxBytes) throw reportLimitError(provider.label);
         throw new Error("HTTP " + response.status + "\n\n" + text);
       }
       var stamp = response.headers.get("X-Dashboard-Fetched-At");
@@ -379,7 +388,7 @@ function updateReportMetadata(){
   if (!rerenderIfEvidenceChanged()) { updateDataHealth(_lastGoodData); apply(); }
   updateSupportSummary();
 }
-function paintAvailableReports(source, filename){
+function paintAvailableReports(){
   // Roadmap R2 (5.78): any source that contributes records is shown on its
   // own; each failed view keeps its own banner with Retry and file recovery
   // (renderReportStatus). A source marked `records: false` (the task list
@@ -401,7 +410,7 @@ function paintAvailableReports(source, filename){
   if (have) {
     var changed = !_paintedSnapshots || ids.some(function(id){ return _paintedSnapshots[id] !== REPORT_SOURCES[id].snapshot; });
     if (changed || !_lastGoodData) {
-      presentLoadedData(data || combineReports(), source || "server", filename);
+      presentLoadedData(data || combineReports());
       _paintedSnapshots = {};
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
     } else updateReportMetadata();
@@ -578,7 +587,8 @@ function commitFileReports(results, seq){
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
   });
-  paintAvailableReports("file", results.map(function(r){ return r.filename; }).join(", "));
+  // Each provider records its own file name (Support details reads it).
+  paintAvailableReports();
 }
 
 // ---------------------------------------------------------------------------
@@ -622,11 +632,6 @@ function freshnessState(meta, now){
   return "current";
 }
 
-// What a source's answer can be relied on for (F3): one of "not requested",
-// "loading", "unavailable", "stale" (failed refresh, earlier copy kept),
-// "empty", "partial" (the source says its answer is bounded), "file",
-// "old" or "current", with the source's declared scope. Separate from the
-// freshness class (live / daily copy / unknown) and from fetch time.
 // One source's own coverage state, before its dependencies are looked at.
 function coverageOwnState(meta, now, c){
   var state = freshnessState(meta, now);
@@ -646,10 +651,15 @@ function coverageOwnCurrent(meta, now, c){
   return freshnessState(copy, now) === "current" && meta.at instanceof Date && !isNaN(meta.at.getTime());
 }
 
+// What a source's answer can be relied on for (F3): one of "not requested",
+// "loading", "unavailable", "stale" (failed refresh, earlier copy kept),
+// "unsupported", "empty", "partial" (the source says its answer is bounded),
+// "dependency unavailable", "file", "old" or "current", with the source's
+// declared scope. Separate from the freshness class (live / daily copy /
+// unknown) and from fetch time.
 function sourceCoverage(id, meta, now, reports, trail){
   var d = REPORT_SOURCES[id] || {}, c = d.contract || {};
   var state = coverageOwnState(meta, now, c);
-  if (meta && meta.unsupported) state = "unsupported";
   reports = reports || STATE.reports || {}; trail = trail || [];
   var ownState = state, invalid = !Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id) || trail.indexOf(id) >= 0;
   var dependencies = invalid ? [] : (c.depends || []).map(function(dep){

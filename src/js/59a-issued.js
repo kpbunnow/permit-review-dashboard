@@ -5,12 +5,13 @@
 //
 // serve_dashboard.DATABASE_VIEWS "issued" (report_scripts.ISSUED_SQL): one
 // row per Permitting/Building or Permitting/Zoning permit issued in the last
-// 1,097 days (6.43; 730 in 6.38, 90 before) and not yet closed, read live from Accela. The maintainer tested
-// and accepted this trial mapping (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md);
-// DBA authority confirmation is pending. The issued date is
-// the date the Permit Issuance task was completed as "Issued" (US Central;
-// 6.11, since BPERMIT_DETAIL.FIRST_ISSUED_DATE stopped in 2010); a closed date means finaled,
-// expired or withdrawn. These are records, not reviews: the view lists them
+// 1,097 days (6.43; 730 in 6.38, 90 before) and not yet closed, read live
+// from Accela. The maintainer tested and accepted this trial mapping
+// (docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md); DBA authority confirmation is
+// pending. The issued date is the date the Permit Issuance task was
+// completed as "Issued" (US Central; 6.11, since BPERMIT_DETAIL.
+// FIRST_ISSUED_DATE stopped in 2010); a closed date means finaled, expired
+// or withdrawn. These are records, not reviews: the view lists them
 // through a record track (F6) and never invents a review task for them.
 
 function parseIssuedXml(text, sourceLabel){
@@ -67,8 +68,7 @@ function issuedItemComments(t){
 }
 
 // The inspection summary of each permit (6.38; since 6.39 its own source,
-// ISSUED_INSPECTIONS_SQL): the
-// count of completed inspections (a result recorded, as Full details lists
+// ISSUED_INSPECTIONS_SQL): the count of completed inspections (a result recorded, as Full details lists
 // them), the latest one, and any still scheduled. known is false when the
 // summary has not arrived or does not report the permit: the queues then
 // list nothing rather than guess "no inspections".

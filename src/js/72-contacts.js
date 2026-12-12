@@ -6,7 +6,6 @@
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
-
   var contactCount = contacts.length + designers.length;
   // No button when there is nobody to contact (6.21, staff request); the
   // empty cell keeps the row's columns lined up.
@@ -17,7 +16,6 @@ function renderContactBubble(p, contacts, designers){
         'Contact (' + contactCount + ') ▾' +
       '</button>' +
       '<div id="' + panelId + '" class="cpanel hidden" role="region" aria-label="Contact information">' +
-
       '</div>' +
     '</div>';
 }
@@ -59,7 +57,7 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
   var firstUsable = defaultTemplate();
   for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
     var tmpl = EMAIL_TEMPLATES[t];
-    // A scoped template (the Historic one) is built only into records it can
+    // A scoped template (Historic, Site Plan, intake) is built only into records it can
     // apply to, and shown only on its view (see syncTemplateChoices).
     if (!templateOfferedFor(tmpl, p)) continue;
     // An unfinished template stays visible but disabled, so it is obvious

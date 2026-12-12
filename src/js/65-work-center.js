@@ -67,13 +67,7 @@ function workDate(value){
 // Local calendar day as "YYYY-MM-DD" (the same form follow-ups are stored in,
 // so they compare as plain strings).
 function workDay(d){
-  return (
-    d.getFullYear() +
-    "-" +
-    String(d.getMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(d.getDate()).padStart(2, "0")
-  );
+  return dateKey(d);
 }
 // Read saved personal tracking and change history. Anything malformed is
 // dropped field by field; an unknown history version is refused rather than
@@ -208,13 +202,18 @@ function workTasks(p){
   }
   return calculateWorkTasks(p);
 }
-// `key` identifies a task across loads for change tracking; Land Use tasks
-// use their label because their ids are positional within one report.
+// `key` identifies a task across loads for change tracking: a task's own key
+// (a Site Plan task's label, or label and instance; its id is positional
+// within one report), else its id.
 function calculateWorkTasks(p){
   var out = [];
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     // Tracks, rather than views, prevent Sign/Zoning double counting.
     if (track === "lu" && !landUseRecordOpen(p)) return;
+    // A record track (issued permits, intake) lists records, not tasks
+    // anyone holds: its items are always "open", so counting them made every
+    // issued permit waiting work on Team workload (6.64).
+    if (REVIEW_TRACKS[track].kind === "record") return;
     tasksFor(p, track).forEach(function(t){
       out.push(
         Object.assign({}, t, {
@@ -253,11 +252,11 @@ function workPersonText(t, none){
 function workOwner(t){
   return stageOwner(t.cat, t.sub, t.track);
 }
-// Open = still work for someone. Land Use relies on the explicit task flags
+// Open = still work for someone. Site Plan relies on the explicit task flags
 // (active and not complete), never on approved-looking status text.
 function workOpen(t){
-  // A task-list track decides from its workflow flags (Site Plan, Other
-  // reviews; roadmap R3), the same rule its view's filters use.
+  // A task-list track decides from its workflow flags (Site Plan; roadmap
+  // R3), the same rule its view's filters use.
   if ((REVIEW_TRACKS[t.track] || {}).taskOpen) return trackTaskOpen(t.track, t);
   return workOwner(t) !== "done" && t.cat !== CAT_READY;
 }
@@ -392,9 +391,7 @@ function workDiff(previous, items, ignored, elsewhere){
   });
   return changes;
 }
-// Snapshot each successful SERVER report and record what changed since the
-// last snapshot of that same report. Files, failures and partial loads are
-// skipped so a missing report can never read as completed work.
+// What an observation of one task records about its record's identity.
 function observationEvidence(p, fields, keyVerified){
   var identity = recordIdentity(p);
   return {recordKey: identity.key, verified: identity.verified, conflict: identityConflict(p),
@@ -472,6 +469,9 @@ function observationProvenance(source, items){
 function workObservedTask(p, t){
   return !!WORK.person && t.rev === WORK.person;
 }
+// Snapshot each successful SERVER report and record what changed since the
+// last snapshot of that same report. Files, failures and partial loads are
+// skipped so a missing report can never read as completed work.
 function observeWork(){
   var changed = false;
   Object.keys(REPORT_SOURCES).forEach(function(source){

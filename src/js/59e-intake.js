@@ -16,9 +16,9 @@
 //     a third were Online Submittal; the rest (In Process, Issued, Withdrawn,
 //     ...) are records that moved on without Intake being closed, which staff
 //     will clean up in Accela. The row says the record status for that.
-//   - Additional information: the Intake status is Add'l Info Req'd or
+//   - Needs Information: the Intake status is Add'l Info Req'd or
 //     Application Incomplete, or the record status is Additional Info
-//     Required (CONFIG.INTAKE). Everything else is a New submission.
+//     Required (CONFIG.INTAKE).
 //   - 6.51 (staff request): three queues in the Online Permits tab
 //     (intakeQueue): Intake (record status Online Submittal), Needs
 //     Information (the rule above) and Left at Intake (every other status).
@@ -86,8 +86,8 @@ function intakeItemComments(t){
   return parts.join("; ");
 }
 
-// The two groups (cards): New submissions (staff to act) and Additional
-// information (waiting on the applicant).
+// The two groups (cards, intakeCardNames): New submissions (staff to act) and
+// Needs Information (waiting on the applicant).
 function intakeCategory(t){
   if (t.needsInfo) return [CAT_ON_APPL, null];
   // 6.53: a record whose status moved on is marked, so its (often years
@@ -103,10 +103,6 @@ function intakeContactName(business, name, type){
   return type ? (text ? text + " (" + type + ")" : type) : text;
 }
 
-// Adds the records to the record map. One row per record (the source's key);
-// a repeated row keeps the first. Contacts arrive on the row: the Applicant
-// and the primary professional under the first heading, the application
-// contact fields under the second.
 // Which Online Permits queue a record at Intake belongs to (6.51): waiting
 // on the applicant is "needinfo"; otherwise record status Online Submittal
 // is "intake" and anything else "other"; "" when it is not at Intake.
@@ -118,6 +114,10 @@ function intakeItemQueue(t){
   return clean(t.recordStatus).toLowerCase() === CONFIG.INTAKE.ONLINE_STATUS.toLowerCase() ? "intake" : "other";
 }
 
+// Adds the records to the record map. One row per record (the source's key);
+// a repeated row keeps the first. Contacts arrive on the row: the Applicant
+// and the primary professional under the first heading, the application
+// contact fields under the second.
 function mergeIntakeRows(permits, rows){
   var skipped = rows.scopeSkipped || 0;
   rows.forEach(function(row){
@@ -153,9 +153,7 @@ function mergeIntakeRows(permits, rows){
 // days; the Metrics panel of the intake queues shows them.
 var INTAKE_TREND_KEY = "permit-dash-intake-trend";
 
-function intakeDayKey(d){
-  return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
-}
+function intakeDayKey(d){ return dateKey(d); }
 function readIntakeTrend(){
   try {
     var v = JSON.parse(localStorage.getItem(INTAKE_TREND_KEY) || "{}");

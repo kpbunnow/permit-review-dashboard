@@ -59,7 +59,7 @@ function barOne(sel){ return filterBarRoot().querySelector(sel); }
 // this reads them directly instead of searching the whole page (6.46).
 // Kept until the list is rebuilt or re-sorted (forgetListRows), since one
 // filter pass reads it about ten times. Callers must not change the array.
-var _listRows = null, _listRowsOf = null;
+var _listRows = null, _listRowsOf = null, _listRowsOther = 0;
 function listRows(){
   var list = document.getElementById("list");
   if (!list) return [];
@@ -71,7 +71,6 @@ function listRows(){
   _listRows = out; _listRowsOf = list; _listRowsOther = other;
   return out;
 }
-var _listRowsOther = 0;
 function forgetListRows(){ _listRows = null; }
 
 function checkedVals(cls){
@@ -107,7 +106,7 @@ function applyFilters(opts){
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
   // The Needs Review sub-statuses are review stages; a record view has none.
-  updateSubChips(result.chipCounts, result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
+  updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
   if (_appliedView !== f.rt) { applyViewChange(f); capRows(result.shown, f.view.noun || "permits"); }
   applyHighlight(f.term, true);
@@ -230,7 +229,7 @@ function readFilters(){
   f.landTaskType = f.view.taskTypeFilter ? document.getElementById("landTaskType").value : "";
   // Group filter, per view: Historic's district / landmark groups (a permit
   // matches if it is in ANY selected group; groupFilter, which also shows the
-  // header bubbles), or a value per TASK (Land Use: the department a task is
+  // header bubbles), or a value per TASK (Site Plan: the department a task is
   // assigned to; taskGroup), which must hold for the same task as the queue,
   // reviewer and status filters. Each view has its own pills.
   f.hasGroups = !!(f.view.groupFilter || f.view.taskGroup);
@@ -260,7 +259,7 @@ function syncFilterControls(f, opts){
   taskHint.textContent = (f.view.taskTypeParents || []).length ?
     "Includes open subtasks for " + f.view.taskTypeParents.join(", ") + ". Staff and department must match the same active, unfinished task. Select staff under Filters." :
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
-  document.querySelector('#queuePreset option[value="ready"]').hidden = f.rt !== "lu";
+  document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   syncQueueViews(f.rt);
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
@@ -278,7 +277,7 @@ function filteredTasks(f, permit, allTasks){
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
     if (f.landTaskType && !taskTypeMatches(f.view, t, f.landTaskType)) return false;
-    if (f.rt === "lu" && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
+    if (f.view.readyQueue && f.preset === "ready" && (!ready || !ready.ready || t.id !== ready.parentId)) return false;
     return taskMatchesQueue(t, f.preset, f.myReviewer) && (!f.revs.length || f.revs.indexOf(taskStaff(t)) >= 0) &&
       (!f.taskGroups.length || f.taskGroups.indexOf(f.view.taskGroup(t)) >= 0);
   });
@@ -286,7 +285,7 @@ function filteredTasks(f, permit, allTasks){
 
 // Does the record pass the record-level filters (view, search, groups)?
 function recordPasses(f, r, permit){
-  if (!inReviewType(r, f.rt) || (f.rt === "lu" && !landUseRecordOpen(permit))) return false;
+  if (!inReviewType(r, f.rt) || !viewRecordOpen(f.view, permit)) return false;
   if (f.term && !textHasTerm(r.getAttribute("data-search"), f.term)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
@@ -313,7 +312,7 @@ function filterRecords(f){
   var out = { shown: 0, inType: 0, chipCounts: {}, subChipCounts: {} };
   listRows().forEach(function(r){
     var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    var inType = inReviewType(r, f.rt) && (f.rt !== "lu" || landUseRecordOpen(permit));
+    var inType = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
     if (inType) out.inType++;
     var allTasks = inType ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
     var tasks = inType && recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
@@ -349,7 +348,7 @@ function emptyStateText(f){
   if (!viewReport || !viewReport.at) return "This view has no permits until the " +
     (REPORT_SOURCES[f.view.report || "main"] || {label: ""}).label + " report loads. See the notice above.";
   if (f.preset === "mine" && !f.myReviewer) return "Choose your reviewer name to show your review queue.";
-  if (f.rt === "lu" && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
+  if (f.view.readyQueue && f.preset === "ready") return "No loaded records match the ready-to-advance criteria and your filters: the LM parent must be active and every reported subtask explicitly complete.";
   if (f.view.taskTypeFilter && (f.landTaskType || f.revs.length)) return "No records have an active, unfinished task matching these task-type and assigned-staff filters.";
   if (STATE.permits.length === 0) return "No permits in this report. Refresh data to check again later.";
   return "No " + (f.view.noun || "permits") + " match this review type and your filters. Reset filters or select another review type.";
@@ -573,7 +572,7 @@ function thresholdsFor(cat, sub, track){
              label: r.sub ? (r.cat + " \u2014 " + r.sub) : r.cat };
   }
   // A track may set its own default; {warn: null, alert: null} means a stage
-  // with no limit yet (Land Use): its age is shown and never flagged.
+  // with no limit yet (Site Plan): its age is shown and never flagged.
   var d = (REVIEW_TRACKS[track] || {}).ageDefault || CONFIG.AGE_DEFAULT || { warn: 15, alert: 30 };
   return { warn: d.warn, alert: d.alert, unlimited: d.warn === null && d.alert === null,
            track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
@@ -616,7 +615,7 @@ function updateHeaderDates(rt, rows){
   recs.forEach(function(r){
     if (r._datesKey === memo) return;
     r._datesKey = memo;
-    var trk = trackFor(rt);
+    var track = trackFor(rt);
     var clock = rowClock(r, rt);
     var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
@@ -625,10 +624,9 @@ function updateHeaderDates(rt, rows){
     // Thresholds depend on the stage this permit is in, so a plan sitting
     // with a reviewer turns yellow far sooner than one waiting on the
     // applicant. Read the stage off the active track's data attributes.
-    var track = trk;
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
-    var th = thresholdsFor(stageCat, stageSub, trk);
+    var th = thresholdsFor(stageCat, stageSub, track);
     // Record them so the metrics panel can reuse the same decision.
     r.setAttribute("data-warn-at",  th.none ? "" : th.warn);
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);
@@ -646,7 +644,7 @@ function updateHeaderDates(rt, rows){
     ageBadge.innerHTML = '<span class="age-t">' + (hasDays ? days : "\u2014") + '</span>';
     ageBadge.className = "age " + ageCls;
     var why = (hasDays ? "Counted from " + clockFrom + "." : "No start date on file, so no age can be counted.") +
-      (trackUsesBusinessDays(trk) && hasDays ? " Weekends and City holidays are not counted." : "") +
+      (trackUsesBusinessDays(track) && hasDays ? " Weekends and City holidays are not counted." : "") +
       " " + thresholdText(th);
     ageBadge.setAttribute("aria-label", ageTxt + ". " + why + " Activate to change the sort order.");
     ageBadge.title = ageTxt + "\n" + why + "\nClick to toggle sort by age";
@@ -795,7 +793,7 @@ function sortByAge(){
 // The sub-chips are only meaningful while Needs Review is selected. When it
 // isn't, they're hidden AND cleared - leaving a stale selection behind would
 // silently narrow the view the next time Needs Review was switched on.
-function updateSubChips(chipCounts, subCounts, cats){
+function updateSubChips(subCounts, cats){
   var box = document.getElementById("subChips");
   if (!box) return;
   var show = cats.indexOf(CAT_NEEDS_REV) >= 0;

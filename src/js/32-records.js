@@ -22,12 +22,10 @@
 //    implemented answers "unsupported", never a guess (F4);
 //  - selectors and detail sections (RECORD_SELECTORS / DETAIL_SECTIONS): a
 //    record-oriented list or a Full details section is registered, not
-//    branched into the generic code (F6). Since 5.95 the product registers
-//    the no-review issuance selector and its Full details section; tests
-//    register synthetic ones.
-//
-// The other deferred lifecycle views (inspections, expiration) still have no
-// view, query or business rule here.
+//    branched into the generic code (F6). The product registers the
+//    no-review issuance selector (5.95), the issued-permit selector and its
+//    six queues (6.10, 6.38-6.43), the intake queues (6.50, 6.51) and the
+//    completed-inspections section (6.33); tests register synthetic ones.
 
 // --- F1: identity -----------------------------------------------------------
 
@@ -246,8 +244,8 @@ function recordListed(p){
 // --- F1/F4: lifecycle facts -------------------------------------------------
 
 // A fact is what a source reported, with where and when: {kind, value, at,
-// source}. Kinds used by tests today: "issued", "closed", "expires". None is
-// produced by a product source yet; the contract is what a later view needs.
+// source}. Kinds: "issued" (recorded by mergeIssuedRows, 59a-issued.js),
+// and "closed" and "expires", which only tests produce so far.
 // Adapters own their input snapshots; retain an independent JSON-like copy,
 // including dates, so a later source refresh cannot mutate merged evidence.
 function copyEvidence(value){

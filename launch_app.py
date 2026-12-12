@@ -168,8 +168,8 @@ def call_with_timeout(fn, seconds, default=None):
 # ---------------------------------------------------------------------------
 
 def read_settings(root, version_dir):
-    """update_source, window_size, active_workflow_source, historic_source and
-    land_use_source.
+    """update_source, window_size, active_workflow_source, historic_source,
+    land_use_source and support_email.
     Per-machine settings.ini beats the default shipped in the release;
     PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
     PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""

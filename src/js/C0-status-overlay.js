@@ -27,7 +27,6 @@ function showStatusError(err, forceOverlay){
     document.getElementById("loadFailureText").textContent = err.message || String(err);
     return;
   }
-  var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
   var errBox  = document.getElementById("statusErr");
@@ -76,7 +75,6 @@ function showStatusLoading(customMsg){
     document.getElementById("loadNotice").classList.toggle("hidden", !customMsg);
     return;
   }
-  var overlay = document.getElementById("statusOverlay");
   var title   = document.getElementById("statusTitle");
   var msg     = document.getElementById("statusMsg");
   var errBox  = document.getElementById("statusErr");
@@ -88,7 +86,7 @@ function showStatusLoading(customMsg){
   // filename is data. The spinner lives in the title, which is separately
   // controlled, so this line never needs to carry markup.
   msg.textContent = customMsg ||
-    "Fetching the latest data from the report server. This usually takes a few seconds.";
+    "Fetching the latest data from the database or the report server. This usually takes a few seconds.";
   errBox.classList.add("hidden");
   errBox.textContent = "";
   actions.classList.add("hidden");
@@ -145,8 +143,9 @@ function showHelp(){
   }
   msg.innerHTML =
     "<strong>Common causes:</strong><br>" +
-    "1. <em>You're not on the city network or VPN.</em> The report server " +
-    "can't be reached from home without VPN. Connect, then click " +
+    "1. <em>You're not on the city network or VPN.</em> The dashboard " +
+    "reads the database first and the report server second; neither " +
+    "can be reached from home without VPN. Connect, then click " +
     "\u201cTry automatic fetch again\u201d.<br>" +
     "2. <em>Your account doesn't have access to the report</em> (shows as " +
     "HTTP 401 or 403 above). You need the same read access required to " +

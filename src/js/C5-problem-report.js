@@ -1,6 +1,6 @@
-// ===========================================================================
+// ============================================================================
 // REPORT A PROBLEM (6.57)
-// ===========================================================================
+// ============================================================================
 // Problem reports used to arrive as "the dashboard is broken", and finding out
 // why meant someone at that PC running --diagnose and reading Support details
 // aloud. "Report a problem" (in Support details and on the error screen) puts

@@ -10,6 +10,28 @@ import report_scripts
 
 
 class HistoryPayloadTests(unittest.TestCase):
+    def test_startup_log_names_every_source_setting(self):
+        # 6.64: the Site Plan source was missing from this line.
+        with self.assertLogs('permit_dashboard', level='INFO') as logs:
+            sd._log_startup()
+        line = [m for m in logs.output if 'Data sources:' in m][0]
+        self.assertIn('Site Plan %s' % sd.LAND_USE_SOURCE, line)
+        self.assertEqual(len(sd.SOURCE_SETTINGS), 3, 'name a new source in the startup log too')
+
+    def test_over_budget_message_names_its_own_source(self):
+        # 6.64: every database view's 413 used to say "Review history exceeds...".
+        issued = sd._SQL_REPORTS['issued']['label']
+        with self.assertRaises(sd.SSRSError) as caught:
+            sd._report_rows(b'<r><Details/><Details/></r>', budget={'max_rows': 1}, label=issued)
+        self.assertEqual(caught.exception.http_code, 413)
+        self.assertIn(issued, str(caught.exception))
+        self.assertNotIn('Review history', str(caught.exception))
+        with self.assertRaises(sd.SSRSError) as caught:
+            sd._sql_report_data(b'OK:' + base64.b64encode(b'x' * 64), {'max_bytes': 8}, issued)
+        self.assertIn(issued, str(caught.exception))
+        self.assertEqual(sd._limit_hint(sd._SQL_REPORTS['history']['label']), sd.HISTORY_LIMIT_HINT)
+        self.assertEqual(sd._limit_hint(), sd.HISTORY_LIMIT_HINT)
+
     def test_declared_limits_match_sql_and_client(self):
         from pathlib import Path
         config = (Path(__file__).resolve().parents[1] / 'src/js/10-config.js').read_text()

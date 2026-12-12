@@ -1264,7 +1264,7 @@
   .track.is-filter-match { border-color:var(--accent); background:var(--accent-bg); }
   .task-comments summary { color:var(--accent); font-size:var(--fs-meta); font-weight:600; }
 
-  .land-ready-count { margin-left:6px; font-size:12px; font-weight:700; background:var(--success-bg); color:var(--success); padding:2px 6px; border-radius:999px; }
+  .land-ready-count { margin-left:6px; font-size:12px; font-weight:700; background:var(--success-bg); color:var(--success); padding:2px 6px; border-radius:999px;white-space:nowrap; }
   .section-opt > span { flex-wrap:wrap; }
   .land-ready-badge { display:inline-flex; padding:4px 9px; border-radius:999px; font-size:var(--fs-meta); font-weight:700; color:var(--success); background:var(--success-bg); }
   .land-advance-alert, .land-ready-detail { padding:12px 14px; margin:0 0 12px; border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); background:var(--success-bg); }
@@ -1273,53 +1273,56 @@
   .land-advance-alert p, .land-ready-detail p { margin:4px 0 0; font-size:13px; }
   .land-advance-alert.is-cached { color:var(--warn-ink); background:var(--warn-bg); border-color:var(--warn-bd); }
 
-  @media (pointer:coarse), (max-width:640px) { #landTaskType { min-height:36px; } }
-
   #landTaskTypeLabel { min-width:0; max-width:100%; }
   #landTaskType { min-width:0; max-width:320px; width:220px; flex:1 1 180px; }
-  .land-ready-count { white-space:nowrap; }
+  @media (pointer:coarse), (max-width:640px) { #landTaskType { min-height:36px; } }
 
   .land-ready-detail.is-pending { color:var(--body); background:var(--track-bg); border-color:var(--line); }
 
-/* Daily work uses readable records, with tables scrolling inside their panel. */
-.work-center { margin: 16px 0; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
-.work-center h2 { margin: 0 0 8px; }
-.work-controls, .work-buckets, .work-record-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.work-controls label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.work-center input, .work-center select, .work-center textarea { max-width: 100%; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
-.work-center button { min-height: 36px; }
-.work-buckets { margin: 14px 0; }
-.work-buckets button[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 700; }
-.work-record { border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 12px 0; }
-.work-record-head { justify-content: space-between; }
-.work-record h3 { margin: 0; overflow-wrap: anywhere; }
-.work-record h3 span { font-weight: 400; }
-.work-record p { overflow-wrap: anywhere; }
-.work-record summary { cursor: pointer; padding: 8px 0; }
-.work-coverage, .work-personal-label { font-size: 12px; }
-.work-personal { display: grid; gap: 12px; padding-top: 12px; }
-.work-personal label { display: block; }
-.work-personal textarea { display: block; width: 100%; min-height: 90px; box-sizing: border-box; }
-.work-table-wrap { overflow-x: auto; max-width: 100%; margin: 10px 0; }
-.work-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.work-table th, .work-table td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.work-table caption { text-align: left; font-weight: 700; padding: 8px 0; }
-.work-mine { background: var(--accent-bg); }
-.work-handoff { border-left: 3px solid var(--accent); padding-left: 12px; }
-@media (max-width: 600px) { .work-center { padding: 12px; } .work-record { padding: 12px; } .work-controls input, .work-controls select { width: 100%; box-sizing: border-box; } }
-.work-center button { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
-.work-center button:hover { background: var(--accent-bg); border-color: var(--accent); }
-.work-buckets button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent-text); }
-.work-controls input { min-width: 240px; }
-.work-center :focus-visible, .work-context :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-@media (max-width: 600px) { .work-controls label { width: 100%; } .work-controls input { min-width: 0; } .work-center button { min-height: 44px; } }
-.work-compact { display:grid; grid-template-columns:minmax(150px,1fr) minmax(250px,3fr) minmax(120px,1fr); gap:16px; align-items:center; }
-.work-compact p { margin:5px 0; }
-#workFreshness[data-incomplete="true"] { border-left:3px solid var(--warn-bd); padding-left:10px; }
-#workImportPreview { border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; }
-#workTabs [aria-selected="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent-text); font-weight:700; }
-#workDue { font-weight:600; }
-@media (max-width:700px) { .work-compact { grid-template-columns:1fr; gap:8px; } #workImport { max-width:100%; box-sizing:border-box; } }
+  /* Daily work uses readable records, with tables scrolling inside their panel. */
+  .work-center { margin:16px 0; padding:20px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); }
+  .work-center h2 { margin:0 0 8px; }
+  .work-controls, .work-buckets, .work-record-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .work-controls label { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .work-center input, .work-center select, .work-center textarea { max-width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  .work-buckets { margin:14px 0; }
+  .work-record { border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0; }
+  .work-record-head { justify-content:space-between; }
+  .work-record h3 { margin:0; overflow-wrap:anywhere; }
+  .work-record h3 span { font-weight:400; }
+  .work-record p { overflow-wrap:anywhere; }
+  .work-record summary { cursor:pointer; padding:8px 0; }
+  .work-coverage, .work-personal-label { font-size:12px; }
+  .work-personal { display:grid; gap:12px; padding-top:12px; }
+  .work-personal label { display:block; }
+  .work-personal textarea { display:block; width:100%; min-height:90px; box-sizing:border-box; }
+  .work-table-wrap { overflow-x:auto; max-width:100%; margin:10px 0; }
+  .work-table { border-collapse:collapse; width:100%; font-size:13px; }
+  .work-table th, .work-table td { text-align:left; padding:10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .work-table caption { text-align:left; font-weight:700; padding:8px 0; }
+  .work-mine { background:var(--accent-bg); }
+  .work-handoff { border-left:3px solid var(--accent); padding-left:12px; }
+  .work-center button { min-height:36px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:var(--panel); color:var(--ink); font:inherit; font-size:13px; cursor:pointer; }
+  .work-center button:hover { background:var(--accent-bg); border-color:var(--accent); }
+  /* After :hover (same specificity), so a pressed queue keeps its look. */
+  .work-buckets button[aria-pressed="true"] { border:2px solid var(--accent); font-weight:700; background:var(--accent-bg); color:var(--accent-text); }
+  .work-controls input { min-width:240px; }
+  .work-center :focus-visible, .work-context :focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+  @media (max-width:600px) {
+    .work-center { padding:12px; }
+    .work-record { padding:12px; }
+    .work-controls label { width:100%; }
+    .work-controls input, .work-controls select { width:100%; box-sizing:border-box; }
+    .work-controls input { min-width:0; }
+    .work-center button { min-height:44px; }
+  }
+  .work-compact { display:grid; grid-template-columns:minmax(150px,1fr) minmax(250px,3fr) minmax(120px,1fr); gap:16px; align-items:center; }
+  .work-compact p { margin:5px 0; }
+  #workFreshness[data-incomplete="true"] { border-left:3px solid var(--warn-bd); padding-left:10px; }
+  #workImportPreview { border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; }
+  #workTabs [aria-selected="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent-text); font-weight:700; }
+  #workDue { font-weight:600; }
+  @media (max-width:700px) { .work-compact { grid-template-columns:1fr; gap:8px; } #workImport { max-width:100%; box-sizing:border-box; } }
 
 /* A Full HD office monitor should keep records and actions in one readable
    workspace. CSS pixels also cover Windows scaling / browser zoom; smaller
@@ -1537,10 +1540,6 @@
 /* 6.46: rows past the drawn batch (capRows), and the "Show more" bar. */
 #list > .rec.rec-capped { display:none; }
 #list > .rec.rec-shell { display:none; }
-@media print {
-  #list > .rec.rec-capped:not(.hidden):not(.rec-shell) { display:block; }
-  .list-more { display:none !important; }
-}
 .list-more { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:14px 0 6px;
   padding:12px 14px; border:1px dashed var(--line); border-radius:var(--radius-sm); color:var(--body); font-size:13px; }
 .list-more.hidden { display:none; }
@@ -1553,7 +1552,13 @@
 .accela-settings select { max-width:100%; min-height:34px; padding:6px 10px; border:1px solid var(--line);
   border-radius:var(--radius-xs); color:var(--ink); background:var(--panel); font:inherit; }
 .accela-settings p { flex-basis:100%; margin:0; color:var(--muted); font-size:13px; }
-@media print { .accela-notice { display:none; } }
 .list-more-btn { font:inherit; font-size:13px; font-weight:600; padding:6px 14px; border-radius:var(--radius-sm);
   border:1px solid var(--accent); background:var(--accent-bg); color:var(--accent-text); cursor:pointer; }
 .list-more-btn:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+/* Print: every matching row (not just the drawn batch), no paging bar and
+   no Accela notice. Last, so it follows the screen rules it overrides. */
+@media print {
+  #list > .rec.rec-capped:not(.hidden):not(.rec-shell) { display:block; }
+  .list-more { display:none !important; }
+  .accela-notice { display:none; }
+}

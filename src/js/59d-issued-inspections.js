@@ -7,7 +7,8 @@
 // issued-permit summary lists, with its completed and scheduled inspection
 // counts, the next scheduled date and the latest completed inspection. The
 // 6.38 queues (Needs Inspection, Needs Next Inspection, Failed Inspection
-// Needs Follow-up, About To Expire) read it. 6.38 read it inside the issued
+// Needs Follow-up, About To Expire) select by it, and every Issued permits
+// queue shows it (REPORT_SOURCES.issuedInspections usedBy). 6.38 read it inside the issued
 // list's own query, and the two-year list timed out; as a companion (like the
 // contacts) a slow inspection read no longer holds up the list. This source
 // only enriches permits the summary listed: it never adds a permit.

@@ -41,7 +41,7 @@ function reportRootMatches(root, namespace){
 //              a check may also throw its own error)
 //   inScope(row) optional: false leaves the row out, counted in
 //              rows[spec.skipCount || "scopeSkipped"]
-//   maxRows    optional: more rows than this throws reportLimitError()
+//   maxRows    optional: more rows than this throws reportLimitError(where)
 // Errors carry stage "parse" (the status overlay says the answer was wrong,
 // not unreachable). rows.via is the root's DashboardSource.
 function parseSourceRows(text, where, spec){
@@ -52,7 +52,7 @@ function parseSourceRows(text, where, spec){
       throw new Error(where + " is not the dashboard's " + spec.what + ".");
     }
     var details = doc.getElementsByTagNameNS(spec.namespace, "Details");
-    if (spec.maxRows && details.length > spec.maxRows) throw reportLimitError();
+    if (spec.maxRows && details.length > spec.maxRows) throw reportLimitError(where);
     var rows = [], skipKey = spec.skipCount || "scopeSkipped";
     for (var i = 0; i < details.length; i++) {
       var row = attributeRow(details[i]);

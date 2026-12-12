@@ -11,15 +11,16 @@
 // ADDING A REPORT (for a future view whose data comes from another report)
 //   server:  a URL constant and proxy path in serve_dashboard.py (next to
 //            HISTORIC_URL / HISTORIC_PROXY_PATH), its own _SSRSCache, a
-//            fetch_<name>_xml() and a branch in do_GET / do_HEAD; a test that
-//            the URL matches the dashboard's CONFIG value (test_repo_invariants)
-//            and a --diagnose check (_diagnostic_report).
+//            fetch_<name>_xml() and a REPORT_ENDPOINTS entry (routed for GET
+//            and HEAD alike); a test that the URL matches the dashboard's
+//            CONFIG value (test_repo_invariants) and a --diagnose check
+//            (_diagnostic_report). A source read only from the database is a
+//            DATABASE_VIEWS line instead (AGENTS.md, "Adding a view").
 //   page:    a REPORT_SOURCES descriptor (57-reports.js) with URL, root
 //            matcher, parser and merge adapter. Each source has independent
 //            snapshots, freshness, deadlines and errors. Merges must not
 //            mutate another source's snapshot. Add synthetic file-detection,
 //            outage and progressive-load browser tests.
-
 
 // The district as a name. The report now holds a number (see
 // CONFIG.HISTORIC.DISTRICT_CODES; 0 = none); a number we do not know is shown

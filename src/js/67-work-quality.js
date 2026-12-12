@@ -1,7 +1,7 @@
 // ============================================================================
 // DATA CHECKS — gaps in the reported evidence: no reviewer on actionable work,
 // missing dates the age clock needs, statuses the dashboard cannot map, and
-// Land Use workflow flags that disagree with the status text or are missing.
+// Site Plan workflow flags that disagree with the status text or are missing.
 //
 // They explain what to verify and where; they never edit assignments or
 // workflow, and a check is not proof of an error (an approved-looking task
@@ -27,7 +27,7 @@ function workQualityIssues(p){
   return calculateWorkQualityIssues(p);
 }
 // Evidence gaps for one record. Building-side tracks are checked first, then
-// each Land Use task; each issue says what to verify and where.
+// each Site Plan task; each issue says what to verify and where.
 function calculateWorkQualityIssues(p){
   // Each issue names its task, the reported reviewer and the report it came
   // from, so the Data checks list can show how fresh that evidence is.
@@ -65,9 +65,13 @@ function calculateWorkQualityIssues(p){
       );
     }
   }
+  // Only tracks with fixed task fields are categorized from their status text
+  // (STATUS_TO_CATEGORY), so only their status can be unrecognized. A track
+  // whose tasks are a list (Site Plan, issuance) decides from its own
+  // evidence: an issuance task with no status or reviewer is normal (6.64).
   workTasks(p)
     .filter(function(t){
-      return t.track !== "lu" && workOpen(t);
+      return (REVIEW_TRACKS[t.track] || {}).tasks && workOpen(t);
     })
     .forEach(function(t){
       checkReviewTask(t, add, dates);
@@ -79,8 +83,8 @@ function calculateWorkQualityIssues(p){
   });
   return issues;
 }
-// Building-side (and Historic) task: unassigned actionable work and statuses
-// the dashboard has no mapping for.
+// A Building Code, Zoning or Historic task: unassigned actionable work and
+// statuses the dashboard has no mapping for.
 function checkReviewTask(t, add, dates){
   if (workOwner(t) === "ours" && !t.rev)
     add(
@@ -105,7 +109,7 @@ function checkReviewTask(t, add, dates){
   dates(t);
 }
 
-// A Land Use task whose IsActive / IsComplete flag is missing or not Y/N:
+// A Site Plan task whose IsActive / IsComplete flag is missing or not Y/N:
 // active work and completion cannot be confirmed from the report.
 function checkMissingFlags(t, add){
   if (!t.activityKnown)
@@ -124,7 +128,7 @@ function checkMissingFlags(t, add){
     );
 }
 
-// What a Land Use status text means under CONFIG.LAND_USE: the first matching
+// What a Site Plan status text means under CONFIG.LAND_USE: the first matching
 // STATUS_RULES entry, else a known in-progress wording ("needs"), else null.
 function landUseStatusMeaning(status){
   var rules = CONFIG.LAND_USE.STATUS_RULES || [];
@@ -135,7 +139,7 @@ function landUseStatusMeaning(status){
   return { rule: rule || null, meaning: rule || (known ? { cat: "needs" } : null), known: !!rule || known };
 }
 
-// One Land Use task. Completed or inactive tasks are not current workload,
+// One Site Plan task. Completed or inactive tasks are not current workload,
 // but explicit status/flag disagreements and unknown LM-child completion
 // still matter, because readiness depends on them.
 function checkLandUseTask(t, lm, add, dates){

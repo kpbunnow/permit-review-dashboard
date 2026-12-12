@@ -17,6 +17,7 @@ Run it again at any time to repair or to move to the release in this folder.
 
     python install_dashboard.py [--update-source FOLDER] [--no-shortcut]
                                 [--root FOLDER] [--uninstall] [--quiet]
+                                [--check-folder [FOLDER]]
 
 Standard library only.
 """

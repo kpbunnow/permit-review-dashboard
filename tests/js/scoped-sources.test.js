@@ -203,7 +203,7 @@ test('Q5: details draw a placeholder until loaded, then rows with honest coverag
   const entry = D.scopedImport('sqlsyn_events', eventsXml(q1, [[P1, '001']]), 'copy');
   const view = D.scopedView({pages: [entry.key]});
   assert.equal(view.complete, true);
-  assert.match(D.scopedCoverageHtml(null, view), /All 1 row for this permit/);
+  assert.match(D.scopedCoverageHtml(view), /All 1 row for this permit/);
 });
 
 test('Q5: a newer answer format is refused', async () => {
@@ -258,7 +258,7 @@ test('Q review: coverage preserves file or stale provenance from every loaded pa
   const view = D.scopedView(chain);
   assert.equal(view.source, 'mixed');
   assert.equal(view.freshness, 'unknown');
-  assert.match(D.scopedCoverageHtml(null, view), /downloaded|mixed/i);
+  assert.match(D.scopedCoverageHtml(view), /downloaded|mixed/i);
 });
 
 test('Q review: scoped date normalization preserves years below 100', () => {

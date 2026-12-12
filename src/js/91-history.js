@@ -36,6 +36,9 @@
 // Business days use daysBetween (20-helpers.js), so city holidays are
 // skipped exactly as the ages on the list skip them.
 
+// The review tracks whose history is loaded (the task names in
+// CONFIG.TASKS.TRACK_TASKS); any other view says history does not cover it.
+var HISTORY_TRACKS = ["plan", "zon"];
 var HISTORY = {rows: null, at: null, fetchedAt: null, triedAt: null, loading: null, error: null, track: null};
 
 function parseHistoryXml(text, sourceLabel){
@@ -56,10 +59,9 @@ function parseHistoryXml(text, sourceLabel){
 // or "" for any other task.
 function historyTrackFor(taskName){
   var key = taskNameKey(taskName);
-  var tracks = ["plan", "zon"];
-  for (var i = 0; i < tracks.length; i++) {
-    var names = (CONFIG.TASKS.TRACK_TASKS[tracks[i]] || []).map(taskNameKey);
-    if (names.indexOf(key) >= 0) return tracks[i];
+  for (var i = 0; i < HISTORY_TRACKS.length; i++) {
+    var names = (CONFIG.TASKS.TRACK_TASKS[HISTORY_TRACKS[i]] || []).map(taskNameKey);
+    if (names.indexOf(key) >= 0) return HISTORY_TRACKS[i];
   }
   return "";
 }
@@ -366,11 +368,11 @@ function historyHtml(m){
 }
 
 function historyStatusLine(){
-  if (HISTORY.loading) return "Loading review history…";
+  if (HISTORY.loading) return "Loading review history\u2026";
   if (!HISTORY.rows) return "";
   var at = HISTORY.fetchedAt || HISTORY.at;
   var hh = String(at.getHours()).padStart(2, "0"), mi = String(at.getMinutes()).padStart(2, "0");
-  return "Updated " + fmtDate(at) + " " + hh + ":" + mi + " · live data";
+  return "Updated " + fmtDate(at) + " " + hh + ":" + mi + " \u00b7 live data";
 }
 
 function historyErrorText(){
@@ -382,7 +384,7 @@ function renderHistory(){
   if (!box) return;
   var track = HISTORY.track;
   var head = '<h3 class="m-h">Review history</h3>';
-  if (track !== "plan" && track !== "zon") {
+  if (HISTORY_TRACKS.indexOf(track) < 0) {
     box.innerHTML = head + '<p class="m-empty">Review history covers Building Code and Zoning reviews only.</p>';
     return;
   }
@@ -424,7 +426,7 @@ function historyEnsure(track, force){
   var ttl = CONFIG.HISTORY.CACHE_MINUTES * 60000;
   var recent = function(at){ return !!at && (Date.now() - at.getTime()) < ttl; };
   var need = force || (!HISTORY.error ? !recent(HISTORY.at) : !recent(HISTORY.triedAt));
-  if (!need || HISTORY.loading || (track !== "plan" && track !== "zon")) {
+  if (!need || HISTORY.loading || HISTORY_TRACKS.indexOf(track) < 0) {
     renderHistory();
     return;
   }

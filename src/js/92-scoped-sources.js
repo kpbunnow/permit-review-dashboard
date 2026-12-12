@@ -112,7 +112,11 @@ function scopedQuery(sourceId, params){
   return parts.join("&");
 }
 function scopeKey(sourceId, params){
-  return sourceId + "|" + scopedSource(sourceId).schema + "|" + scopedQuery(sourceId, params);
+  return scopeKeyFor(sourceId, scopedQuery(sourceId, params));
+}
+// The cache key of an already-canonical request.
+function scopeKeyFor(sourceId, query){
+  return sourceId + "|" + scopedSource(sourceId).schema + "|" + query;
 }
 function scopedUrl(sourceId, params){
   var q = scopedQuery(sourceId, params);
@@ -193,7 +197,7 @@ function scopedStore(entry){
 // that request's own slot.
 function scopedFetch(sourceId, params){
   var def = scopedSource(sourceId), key, query;
-  try { query = scopedQuery(sourceId, params); key = sourceId + "|" + def.schema + "|" + query; }
+  try { query = scopedQuery(sourceId, params); key = scopeKeyFor(sourceId, query); }
   catch (err) { return Promise.reject(err); }
   var cached = scopedCached(key);
   if (cached) return Promise.resolve(cached);
@@ -225,7 +229,7 @@ function scopedFetch(sourceId, params){
 // A downloaded scoped answer goes into the cache only under the request it
 // says it answers (its DashboardScope), never under the one being viewed.
 function scopedImport(sourceId, text, what){
-  var def = scopedSource(sourceId), parsed = parseScopedAnswer(sourceId, text, what);
+  var parsed = parseScopedAnswer(sourceId, text, what);
   var given = {};
   parsed.scope.split("&").forEach(function(part){
     if (!part) return;
@@ -234,13 +238,19 @@ function scopedImport(sourceId, text, what){
   });
   var query = scopedQuery(sourceId, given);
   if (query !== parsed.scope) throw new Error(what + " names a request this dashboard would not make, so it was not used.");
-  var key = sourceId + "|" + def.schema + "|" + query;
+  var key = scopeKeyFor(sourceId, query);
   var entry = scopedStore({key: key, sourceId: sourceId, scope: query, rows: parsed.rows,
     nextCursor: parsed.nextCursor, bytes: parsed.bytes, fetchedAt: null, freshness: "unknown", sourceAsOf: null, source: "file"});
   var pending = SCOPED_CACHE.inflight.get(key);
   if (pending) pending.superseded = true;
   _scopedChains.forEach(function(chain, first){
-    if (chain.pages.indexOf(key) >= 0) { chain.pages = first === key ? [key] : []; chain.error = first === key ? null : "A loaded page changed. Try again to reload the details."; chain.generation = (chain.generation || 0) + 1; chain.loading = false; }
+    if (chain.pages.indexOf(key) < 0) return;
+    // The import replaces one page: a chain that starts with it keeps it;
+    // any other chain that held it must reload from its first page.
+    chain.pages = first === key ? [key] : [];
+    chain.error = first === key ? null : "A loaded page changed. Try again to reload the details.";
+    chain.generation = (chain.generation || 0) + 1;
+    chain.loading = false;
   });
   return entry;
 }
@@ -264,7 +274,7 @@ function scopedView(chain){
     fetchedAt: fetchedAt, freshness: freshness, source: source};
 }
 
-function scopedCoverageHtml(def, view){
+function scopedCoverageHtml(view){
   var n = view.rows.length;
   var parts = [];
   if (view.error) parts.push('<span class="dr-warn">' + esc(view.error) + '</span> <button type="button" class="dr-btn" data-scoped-retry>Try again</button>');
@@ -294,7 +304,7 @@ function scopedSectionHtml(s, p){
   var view = scopedView(chain);
   return '<div class="dr-scoped" data-scoped-section="' + esc(s.id) + '" data-scoped-key="' + esc(key) + '"' +
     ' data-scoped-record="' + esc(p.record_id) + '">' + (view.pages ? s.html(p, view) : '') +
-    scopedCoverageHtml(scopedSource(s.source), view.pages || view.error ? view : {rows: [], loading: true, pages: 0}) + '</div>';
+    scopedCoverageHtml(view.pages || view.error ? view : {rows: [], loading: true, pages: 0}) + '</div>';
 }
 
 // Page keys cannot keep evicted row objects alive. If ANY page leaves the
@@ -377,13 +387,12 @@ function loadScopedPage(el, retry){
     if (/^HTTP 400\b/.test(String(err && err.message || err))) chain.restart = true;
     chain.error = def.label + " could not be loaded: " + String(err && err.message || err).split("\n")[0];
   }).then(function(){
-    document.querySelectorAll('.dr-scoped[data-scoped-key="' + cssEscapeValue(key) + '"]').forEach(function(node){
+    document.querySelectorAll('.dr-scoped[data-scoped-key="' + cssEscape(key) + '"]').forEach(function(node){
       paintScopedSection(node, key);
     });
   });
 }
 
-function cssEscapeValue(v){ return String(v).replace(/["\\]/g, "\\$&"); }
 
 // Called after Full details (inline or window) is drawn: start the first
 // page of every scoped section not already loaded, and wire its buttons once.

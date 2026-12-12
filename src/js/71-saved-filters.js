@@ -3,7 +3,7 @@
 // its validation, per-view memory while switching, and "Save my filters"
 // (stored on this computer only). Applied by renderAll and switchReviewType.
 // ============================================================================
-// --- Saved filters -------------------------------------------------------
+//
 // One button in the header stores this person's usual view - review type,
 // status categories, reviewers and their sub-statuses - so the dashboard
 // opens on their own work instead of the full list. Saved per browser, so
@@ -25,8 +25,13 @@ function switchReviewType(){
   var next = reviewType(), previous = _activeFilterView;
   // A Queue change has already replaced the control's value. Remember the
   // queue from the last applied pass, not the destination the user just chose.
-  if (previous) { var snap = currentFilterSnapshot(); snap.rt = previous; snap.preset = _activeQueuePreset; _viewFilters[previous] = snap; }
-  applySavedFilters(_viewFilters[next] || readSavedFilters(next) || {rt:next});
+  if (previous) {
+    var snap = currentFilterSnapshot();
+    snap.rt = previous;
+    snap.preset = _activeQueuePreset;
+    _viewFilters[previous] = snap;
+  }
+  applySavedFilters(_viewFilters[next] || readSavedFilters(next) || {rt: next});
   apply();
 }
 
@@ -48,7 +53,7 @@ function normalizeSavedFilters(snap){
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
     // A queue view is itself the queue; other queue choices return to its
     // parent. Normalize old snapshots too, so no hidden second queue survives.
-    preset: !reviewTypeDef(snap.rt).queueOf && ["all", "mine", "unassigned", "overdue", "applicant"].concat(snap.rt === "lu" ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
+    preset: !reviewTypeDef(snap.rt).queueOf && ["all", "mine", "unassigned", "overdue", "applicant"].concat(reviewTypeDef(snap.rt).readyQueue ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
 function readSavedFilters(rt){
