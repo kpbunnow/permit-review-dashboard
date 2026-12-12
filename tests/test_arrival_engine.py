@@ -428,11 +428,24 @@ class PurityTests(unittest.TestCase):
     def test_engine_and_reader_do_no_io(self):
         engine_imports, engine_calls = self.imports("arrival_engine.py")
         self.assertEqual(engine_imports, {"math", "re"})
+        self.assertNotIn("open", engine_calls)
+        self.assertNotIn("print", engine_calls)
         model_imports, model_calls = self.imports("arrival_model.py")
-        self.assertEqual(model_imports, {"arrival_engine", "hashlib", "json", "math", "re"})
-        for calls in (engine_calls, model_calls):
-            self.assertNotIn("open", calls)
-            self.assertNotIn("print", calls)
+        self.assertEqual(model_imports, {"arrival_engine", "datetime", "hashlib", "json", "math",
+                                         "os", "re", "threading", "time", "uuid"})
+        self.assertNotIn("print", model_calls)
+        # Only the two distribution helpers touch files; checking bytes
+        # (parse_pack_bytes and everything it calls) never does.
+        with open(os.path.join(ROOT, "arrival_model.py"), encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        opening = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef):
+                for inner in ast.walk(node):
+                    if (isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name)
+                            and inner.func.id == "open"):
+                        opening.add(node.name)
+        self.assertEqual(opening, {"_read_limited", "_atomic_write"})
         self.assertTrue(math.isclose(MODELS["main"].c["EARTH_RADIUS_MILES"], 3959))
 
 

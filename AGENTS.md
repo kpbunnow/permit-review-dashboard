@@ -20,8 +20,10 @@ Two runtime pieces, both deliberately dependency-free:
   reusable child processes and `report_cache.py` the single-flight caches.
   All of these modules ship beside the server in every release.
   `arrival_engine.py` (the Inspections arrival-time engine) and
-  `arrival_model.py` (its strict model-pack reader) are phase IA2a of
-  `docs/PLAN_INSPECTION_ARRIVALS.md`: pure, tested against the model lab's
+  `arrival_model.py` (its strict model-pack reader, share pointer and
+  per-user last-good copy) and `arrival_service.py` (the derived
+  `arrivalPredictions` answer and the America/Chicago operational date) are phases IA2a/IA2b of
+  `docs/PLAN_INSPECTION_ARRIVALS.md`: the engine is pure, tested against the model lab's
   reference vectors in `tests/fixtures/arrival/`, not yet imported by the
   server and not in the release lists (IA2b adds both). Never edit those
   vectors to match the engine; regenerate them in the model lab.
@@ -55,7 +57,7 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py report_scripts.py report_powershell.py arrival_engine.py arrival_model.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
+python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py report_scripts.py report_powershell.py arrival_engine.py arrival_model.py arrival_service.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
