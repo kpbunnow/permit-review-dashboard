@@ -5,7 +5,7 @@ imports it from the same folder. Nothing here is ever read from the shared
 drive or any other file at run time - changing what every computer runs
 against the report server or the database takes a new release.
 
-  LAND_USE_SQL       the Land Use report's query on the daily copy (fallback)
+  LAND_USE_SQL       the Site Plan (Land Use) report's query on the daily copy
   LAND_USE_LIVE_SQL  Site Plan Review read live through ERDBPROD (6.14)
   ACTIVE_WORKFLOW_SQL the active workflow report's query (ACTIVE_WORKFLOW_SOURCE)
   HISTORIC_SQL       the Historic view's live query (HISTORIC_SOURCE)
@@ -13,9 +13,15 @@ against the report server or the database takes a new release.
   ISSUANCE_SQL       the live permit-issuance queue (/db/issuance.xml)
   INTAKE_SQL         BLD records left at an open Intake task (/db/intake.xml, 6.50)
   HISTORY_SQL        review history for the Metrics panel (/db/history.xml)
+  ISSUED_SQL         issued permits not closed (/db/issued.xml, S1, 6.10), with
+                     ISSUED_CONTACTS_SQL and ISSUED_INSPECTIONS_SQL beside it
+  INSPECTIONS_SQL    one permit's completed inspections (Full details, 6.33)
+  ADDRESS_LINE_SQL, BUILDING_PERMIT_SCOPE_SQL and the *_CANDIDATE_FROM_SQL
+                     fragments  text shared by several queries and their probes
   DB_PROBES          read-only checks for --diagnose --database (one number each)
-  PS_FETCH_SCRIPT, PS_SQL_SCRIPT, PS_DB_PROBE_SCRIPT  the PowerShell, kept in
-                     report_powershell.py since 6.54 and re-exported here
+  PS_FETCH_SCRIPT, PS_SQL_SCRIPT, PS_SQL_WORKER_SCRIPT, PS_DB_PROBE_SCRIPT
+                     the PowerShell, kept in report_powershell.py since 6.54
+                     and re-exported here
   remote_batch()     wraps ordinary T-SQL as one batch run on a linked server
   remote_count()     the count-only probe of a shared candidate FROM ... WHERE
   report_server_reason()  the report server's own explanation from an error page
@@ -55,7 +61,7 @@ def remote_batch(sql, link=LIVE_LINK, params=()):
     in a comment broke the issued query on the city PC (6.12). The output is
     byte-for-byte what the hand-doubled text was (tests/test_remote_sql.py).
     `params` names the bound @p_ values a parameterized query passes on, in
-    the order of its "?" markers (serve_dashboard.binding_problems checks it).
+    the order of its "?" markers (source_requests.binding_problems checks it).
     """
     args = "".join(", " + name for name in params)
     return "\nDECLARE @q nvarchar(max) = N'" + remote_text(sql) + "';\nEXEC (@q" + args + ") AT " + link + ";\n"
@@ -69,9 +75,9 @@ def remote_count(sql, link=LIVE_LINK):
 # Based on the report's query from the Land Use Active Workflow Tasks .rdl
 # (dataset ActiveTasks, 2026-11-25). It lives HERE, in code shipped with each
 # release, not read from the .rdl on the shared drive, so that nobody can
-# change what every computer runs against the database by editing a file. Change it together with the report. The
-# column aliases are what the dashboard reads (56-land-use.js). For strict
-# readiness it also includes inactive unfinished children of an active LM
+# change what every computer runs against the database by editing a file.
+# Change it together with the report. The column aliases are what the
+# dashboard reads (56-land-use.js). For strict readiness it also includes inactive unfinished children of an active LM
 # Agency Verification parent; mirror that coverage when publishing SSRS.
 LAND_USE_SQL = r"""
 SELECT
@@ -520,7 +526,18 @@ ORDER BY CASE WHEN ink.DT IS NULL THEN 1 ELSE 0 END, ink.DT, A.B1_ALT_ID;
 DROP TABLE #rp;
 """.replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL))
 
-# Every active workflow task on a Building or Zoning permit, one row per task
+# The permit population the Building Code sources share (6.59): an active
+# Madison Building or Zoning permit that is not void. One copy for the task
+# list and the two issued-permit candidate lists (TASKS_, ISSUED_ and
+# ISSUED_PER_PERMIT_ CANDIDATE_FROM_SQL). HISTORIC_SQL and the issuance
+# candidates keep their own inline copy of the same predicate: that text was
+# verified on the city PC as written. Joined in at import, so each query is
+# still one fixed string; tests/test_report_scripts.py checks each list keeps it.
+BUILDING_PERMIT_SCOPE_SQL = r"""WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
+  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)"""
+
+# The active review tasks on a Building or Zoning permit, one row per task
 # instance, read LIVE through the ERDBPROD linked server like HISTORIC_SQL
 # (roadmap B1/A3/C, December 2026; decided with the maintainer: live, not the
 # daily copy). The first database-only view (serve_dashboard.DATABASE_VIEWS,
@@ -543,19 +560,11 @@ DROP TABLE #rp;
 # server, for a view whose usefulness did not justify that load. The view is
 # removed; a permit appears only through the reports that list it.
 # Read-only: its own #tk/#tkeys/#trecords/#tparents staging tables are
-# dropped. Record facts are fetched once per distinct permit, parents per process. Column names are CONFIG.TASKS.COLUMNS in the page.
+# dropped. Record facts are fetched once per distinct permit, parents once
+# per process. Column names are CONFIG.TASKS.COLUMNS in the page.
 # One shared record/task predicate for the actual query and count-only probe.
 # Complete=Y is finished context, not current assignment work. Missing flags
 # remain missing and must be verified; never silently turn them into N.
-# The permit population the Building Code sources share (6.59: one copy of
-# the predicate three candidate lists repeated): an active Madison
-# Building or Zoning permit that is not void. Joined into the text at
-# import, so each query is still one fixed string (the text sent did not
-# change); tests/test_report_scripts.py checks each list keeps it.
-BUILDING_PERMIT_SCOPE_SQL = r"""WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
-  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
-  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)"""
-
 TASKS_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS B
   ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
@@ -1211,7 +1220,7 @@ ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC;
 # BLD record (building, plumbing, electrical and HVAC permits: every record
 # number starting BLD) whose Intake workflow task is active and not complete,
 # read live through ERDBPROD. The clerical staff who accept online
-# submittals work this list; it sits in the Ready To Issue tab as a queue.
+# submittals work this list; it is the Online Permits tab's Intake queues.
 # What the maintainer's counts showed (AccelaReporting, December 11, 2026):
 #   - 1,582 BLD records had an active Intake task; 456 of them in record
 #     status Online Submittal (filed 2019 onward), about 700 In Process and
@@ -1354,7 +1363,7 @@ ORDER BY A.B1_FILE_DD, A.B1_ALT_ID;
 #                       counted the whole table: 68,666 on a real PC)
 #   db_historic_live    active Landmark / Local Historic Review tasks read live
 #                       through the ERDBPROD linked server, the route the
-#                       Historic query will take (EXEC ... AT runs it remotely;
+#                       Historic query takes (EXEC ... AT runs it remotely;
 #                       OPENQUERY's 8,000-character limit does not apply).
 DB_PROBES = (
     ("db_active_workflow",
@@ -1397,11 +1406,11 @@ DB_PROBES = (
      "AND F.GF_ITEM_STATUS_FLAG = 'NEW' AND EXISTS (SELECT 1 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND A.SERV_PROV_CODE = F.SERV_PROV_CODE AND A.B1_PER_ID1 = F.B1_PER_ID1 "
      "AND A.B1_PER_ID2 = F.B1_PER_ID2 AND A.B1_PER_ID3 = F.B1_PER_ID3)")),
-    # Issued-permit summary (S1, 6.10): the same population ISSUED_SQL lists.
     # 6.14: the tasks LAND_USE_LIVE_SQL lists, live; compare with db_site_plan
     # (the daily copy) to see a day of change.
     ("db_site_plan_live",
      remote_count(LAND_USE_LIVE_CANDIDATE_FROM_SQL)),
+    # Issued-permit summary (S1, 6.10): the same population ISSUED_SQL lists.
     ("db_issued_live",
      remote_count(ISSUED_CANDIDATE_FROM_SQL)),
     # 6.36: how many of them have an Assigned to Staff, and how many of those

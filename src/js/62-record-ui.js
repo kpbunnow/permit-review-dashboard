@@ -2,7 +2,8 @@
 // RECORD UI STATE ACROSS A REBUILD
 //
 // A supplemental report may arrive minutes after staff start using the list
-// (the Land Use database fallback can take several), and renderAll rebuilds
+// (a slow source such as Site Plan or the issued permits' companions can
+// take several), and renderAll rebuilds
 // every row. Without this, an open contact panel, ticked recipients, an
 // expanded task list or open comments would all close under the user.
 //

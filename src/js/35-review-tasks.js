@@ -1,3 +1,6 @@
+// ============================================================================
+// REVIEW TASKS — each track's tasks, categories and statuses
+// ============================================================================
 // Shared domain calculations. Views are projections of tasks, not HTML.
 // A new track declares task fields and policies in REVIEW_TRACKS; its report
 // adapter fills those fields. The selectors below are shared by lists and
@@ -28,7 +31,8 @@ function taskAge(status, date, intake){
 function reviewTasks(p, track){
   var def = REVIEW_TRACKS[track] || {};
   if (def.suppress && def.suppress(p)) return [];
-  // A track whose tasks are a list on the permit (Land Use): each already
+  // A track whose tasks are a list on the permit (Site Plan, issuance,
+  // issued permits, intake): each already
   // carries its own fields; the track decides its category.
   if (def.taskList) {
     return def.taskList(p).map(function(t){
@@ -86,13 +90,14 @@ function viewTasks(view, p, tasks){
 }
 
 // Only reuse normalized tasks for the exact immutable snapshot and age day.
-function tasksFor(p,track){
-  var cache=STATE.tasks && STATE.byId && STATE.byId.get(p.record_id)===p && STATE.taskCacheDay===STATE.today.getTime() ? STATE.tasks.get(p.record_id) : null;
-  return cache && cache[track] ? cache[track] : reviewTasks(p,track);
+function tasksFor(p, track){
+  var cache = STATE.tasks && STATE.byId && STATE.byId.get(p.record_id) === p &&
+    STATE.taskCacheDay === STATE.today.getTime() ? STATE.tasks.get(p.record_id) : null;
+  return cache && cache[track] ? cache[track] : reviewTasks(p, track);
 }
 
 // The status as staff read it. Building-side statuses get the office's
-// wording (statusDisplay); a Land Use task shows Accela's own words. No
+// wording (statusDisplay); a task on a list track shows Accela's own words. No
 // status yet means the application is in, but no review has started.
 // sub: the task's sub-status; a track's statusFromSub names those shown
 // instead of the reported status.

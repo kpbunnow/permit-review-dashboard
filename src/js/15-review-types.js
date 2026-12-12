@@ -1,6 +1,7 @@
 // ============================================================================
-// REVIEW TYPES — the sections (Building Code Review, Land Use Review) and the
-// views within them (Building Code, Zoning, Sign, Historic; Land Use)
+// REVIEW TYPES — the sections (Building Code Review, Site Plan Review) and
+// the views within them (Building Code, Zoning, Sign, Historic, the Online
+// Permits tab and its queues, Issued permits and its queues; Site Plan)
 // ============================================================================
 //
 // Everything that differs between the views lives in the two tables below;
@@ -25,7 +26,7 @@
 //     tab"); Issued permits and Online Permits are the worked examples.
 //   * in a new SECTION (the switch in the header): add it to SECTIONS and
 //     give its views that `section`. A section with one view shows no view
-//     buttons. Land Use Review is the worked example: its track (lu) has a
+//     buttons. Site Plan Review is the worked example: its track (lu) has a
 //     task LIST per record (taskList / categorize) instead of fixed task
 //     fields, which is the pattern for any report with one row per task.
 // Then add the view to tests/js/review-types.test.js and a browser scenario.
@@ -51,8 +52,8 @@
 //              per permit leaves it off (5.97, staff request); "several"
 //              names them only on a permit showing more than one (Historic:
 //              Landmark and Local Historic, which staff also found repeated
-//              the view button on a one-task card). Site Plan and Other
-//              reviews keep the name: there it IS the task, not the view.
+//              the view button on a one-task card). Site Plan keeps the
+//              name: there it IS the task, not the view.
 //              Default: true for a task list or several fixed tasks.
 //   pickup     false: nothing is ever "ready to issue" here, so the metrics
 //              panel leaves that tile and column out.
@@ -62,6 +63,20 @@
 //   searchInRecord  true only for legacy tracks whose task names/people/raw
 //              statuses are already indexed from the record fields. New
 //              tracks default to indexing those values from their tasks.
+//   suppress(p)  true: the record has no task on this track at all (plan on
+//              a zoning-type permit; lu on a closed record).
+//   readyOverride  a permit verified ready to issue shows Ready on this track
+//              whatever its review status (Building Code and Zoning).
+//   rowValues(f, a)  a fixed-field track's row filter and age values; a
+//              task-list track's come from its primary task (trackRowValues).
+//   reviewersAttr / tasksAttr  the row attributes that list every task's
+//              reviewer and name, for a track with several fixed tasks.
+//   statusFromSub  sub-statuses shown in place of the task's status text.
+//   emptyReviewer  what a task row says when nobody is named.
+//   calendarAge  true: ages count calendar days, not business days.
+//   startDate(p, t)  the task's own start date (else the record's intake).
+//   taskOpen(t)  whether a listed task is current work (default: the Site
+//              Plan rule, landUseTaskOpen).
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true, searchInRecord: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
@@ -80,10 +95,10 @@ var REVIEW_TRACKS = {
                   { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }],
           rowValues: function(f, a){ return { has: f.hasHistActive, cat: f.histCatFilter, sub: f.histSubFilter,
             rev: f.histReviewer, days: a.histDays, stxt: a.histSTxt, waiting: a.histWait }; } },
-  // Land use workflow tasks (56-land-use.js). No time limits yet (staff
+  // Site Plan workflow tasks (56-land-use.js). No time limits yet (staff
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.
-  lu: { suppress:function(p){return !landUseRecordOpen(p);}, name: "Site Plan", otherName: "", others: [], present: "has_lu", pickup: false,
+  lu: { suppress: function(p){ return !landUseRecordOpen(p); }, name: "Site Plan", otherName: "", others: [], present: "has_lu", pickup: false,
         reviewerLabel: "Assigned to", emptyStatus: "Not started",
         taskList: function(p){ return p.lu_tasks || []; },
         categorize: function(t){ return landUseCategory(t); },
@@ -102,8 +117,9 @@ var REVIEW_TRACKS = {
          statusFromSub: ["Balance due"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
-  // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before) and not closed. A record track (F6):
-  // nobody is assigned an issued permit, so no queue counts it as anyone's
+  // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before)
+  // and not closed. A record track (F6): nobody is assigned an issued
+  // permit, so no queue, My work or review metric counts it as anyone's
   // work; the cards split the window by how recently it was issued.
   isd: { kind: "record", name: "Issued permits", otherName: "", others: [], present: "has_isd", pickup: false,
          namesTasks: false, reviewerLabel: "Issued permit", emptyReviewer: "Issued permit", emptyStatus: "Status not reported",
@@ -154,6 +170,12 @@ var REVIEW_TRACKS = {
 function trackTaskOpen(track, t){
   var def = REVIEW_TRACKS[track] || {};
   return def.taskOpen ? def.taskOpen(t) : landUseTaskOpen(t);
+}
+
+// Is a listed record shown in this view? Only a view that declares
+// recordOpen (Site Plan: closed records stay out) can say no.
+function viewRecordOpen(view, p){
+  return !view.recordOpen || view.recordOpen(p);
 }
 
 // The sections, in the order of the switch in the header. Each view below
@@ -282,6 +304,9 @@ function intakeCardBlurbs(){
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
 //   noun / startLabel  "permits" / "intake" unless the view says otherwise
 //   taskTypeParents parent type names that also match explicitly linked subtasks
+//   readyQueue  offers the "LM ready to advance" Queue choice (Site Plan)
+//   recordOpen(p)  false: a listed record is closed and not shown in this
+//              view (Site Plan: landUseRecordOpen); default open
 //   loadOnOpen  the view's report is fetched only while the view is open
 //              (not with every refresh of its section); 6.10 Issued permits
 //   taskTypeFilter  shows the task-type choice (a task-list track: Site
@@ -349,8 +374,8 @@ var REVIEW_TYPES = [
   // they also stay listed); only the record selector differs, so nothing in
   // loading, filters, counts or details branches on it (F6). Never rename
   // the id "noreview": saved filters store it.
-  // queueOf (6.21, staff request): no tab of its own; it is a choice in the
-  // Issuance tab's Queue list (queueLabel), still its own view underneath.
+  // queueOf (6.21, staff request): no tab of its own; it is a queue of the
+  // Online Permits tab (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
     queueOf: "issue", queueLabel: "No review needed (trial)",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
@@ -371,11 +396,10 @@ var REVIEW_TYPES = [
     })() },
   // Online intake (6.50, trial; maintainer request December 11, 2026): BLD
   // records left at an open Intake task, for the clerical staff who handle
-  // both intake and issuance, so it is a queue in the Ready To Issue tab
-  // (queueOf "issue"), not a tab of its own. Its own source, loaded only
-  // while it is open. Never rename the id "intake": saved filters store it.
-  // Online intake (6.50 trial). 6.51 (staff request): three queues of
-  // the Online Permits tab. Intake: record status Online Submittal (the id
+  // both intake and issuance. Its own source, loaded only while one of its
+  // queues is open. Never rename the ids: saved filters store them.
+  // 6.51 (staff request): three queues of the Online Permits tab
+  // (queueOf "issue"). Intake: record status Online Submittal (the id
   // "intake" is the 6.50 queue, kept for saved filters); Needs Information:
   // waiting on the applicant; Records left at Intake: every other record
   // with an open Intake task (In Process, Issued, Withdrawn, ...), the
@@ -459,7 +483,8 @@ var REVIEW_TYPES = [
     "Issued more than 28 and up to 36 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
-    requires: ["haslu"], excludes: [], taskTypeFilter: true,
+    requires: ["haslu"], excludes: [], taskTypeFilter: true, readyQueue: true,
+    recordOpen: function(p){ return landUseRecordOpen(p); },
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },

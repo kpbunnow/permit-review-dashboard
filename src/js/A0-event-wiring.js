@@ -211,10 +211,6 @@ function flashCopied(btn, originalHTML){
     restore: originalHTML !== undefined ? originalHTML : btn.innerHTML});
 }
 
-// Reviewer checkbox expand/collapse is handled by delegation in
-// wireRecordHandlers() so it survives reviewer-list rebuilds without
-// re-attaching listeners.
-
 // Clicks on a permit's controls, in a list row or in the detail drawer
 // (75-drawer.js). Both carry data-record-id on an ancestor, which is how
 // every action here finds its permit.
@@ -371,9 +367,8 @@ function wireRecordHandlers(){
     });
   });
 
-  // Reviewer top-level checkbox: expand/collapse its sub-statuses and
-  // mirror the checked state down to them. Delegated so it survives
-  // reviewer-list rebuilds. Sub-status checkboxes re-run apply().
+  // "More filters" shows or hides the less-used filters; each active
+  // filter's chip removes that filter when clicked.
   document.getElementById("moreFilters").addEventListener("click", function(){
     setMoreFilters(this.getAttribute("aria-expanded") !== "true");
   });
@@ -519,7 +514,7 @@ function launchMail(url){
 }
 
 // Ticked addresses in a contact panel, de-duplicated across contacts.
-// Addresses are split and validated by splitEmails (see above), shared with
+// Addresses are split and validated by splitEmails (72-contacts.js), shared with
 // the click-to-email links so both paths agree on what a usable address is.
 function selectedRecipients(box){
   var picks = [], seen = {};

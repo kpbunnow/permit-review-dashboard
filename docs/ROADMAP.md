@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.63** (6.63: minimum-Python check at install and start, review checklist update). The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime: **v6.64** (6.64: corrections from a line-by-line reading of the larger files). The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 

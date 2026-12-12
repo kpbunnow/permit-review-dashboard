@@ -75,8 +75,6 @@ function statusDisplay(raw){
   return STATUS_DISPLAY[collapse(v)] || v;
 }
 
-// Map a reviewer's recorded name to the name staff use. Unknown names pass
-// through unchanged, so a new reviewer needs no code change.
 // A person as the source wrote them. One display name per person is decided
 // once the data is combined (combineStaffNames, 33-staff-names.js).
 function reviewerName(raw){

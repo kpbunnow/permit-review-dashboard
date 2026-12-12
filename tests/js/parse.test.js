@@ -809,3 +809,12 @@ test("parseSourceRows: root, layout check, scope, limit, via and parse stage", (
   assert.throws(() => D.parseSourceRows(doc([{RecordID: "BLD-1"}, {RecordID: "BLD-2"}]), "L", Object.assign({}, spec, {maxRows: 1})));
   assert.equal(D.reportRootMatches(null, ns), false);
 });
+
+test('an over-limit answer names its own source; review history keeps its advice (6.64)', () => {
+  const d = load();
+  assert.match(d.reportLimitError('Issued permits').message, /^The Issued permits data exceeds/);
+  assert.match(d.reportLimitError('The issued-permit summary').message, /^The issued-permit summary exceeds/);
+  assert.match(d.reportLimitError('The review history').message, /^Review history exceeds/);
+  assert.match(d.reportLimitError().message, /^Review history exceeds/);
+  assert.equal(d.reportLimitError('Issued permits').budget, true);
+});

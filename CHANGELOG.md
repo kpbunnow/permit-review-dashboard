@@ -1,5 +1,17 @@
 # Changelog
 
+## 6.64
+
+From a line-by-line reading of the larger files (the server and every page partial, the stylesheet and the page shell).
+
+- **Data checks no longer flag Issued, Online Permits or Issuance records.** The "status not recognized" check was written for the reviews with fixed task fields (Building Code, Zoning, Historic) and was also run on records whose tasks carry their own status rules, so it reported problems that were not there.
+- **My work and Team workload count reviews, not records.** An issued permit or an Online Permits record is not a review task, and it no longer appears as one.
+- **A too-large answer names its own source.** When any source exceeded its safe load limit, the server and the page both said the *review history* was too large. Each now names the source that was (for example "The Issued permits data").
+- **Ages say "days" where a view counts calendar days.** The Metrics drill-down and the age shown on a row said "business days" for views that count calendar days.
+- **The server's start-up log names all three sources' settings** (it left out Site Plan).
+- **Wording.** The Refresh button no longer says "SSRS" (the dashboard reads the database first), the loading and help text say the same, and the Site Plan report link no longer says it may be unpublished.
+- **Housekeeping, no visible change.** The Site Plan view's two special cases are declared in its view entry instead of tested by id; one constant for the tracks review history covers; one cache-key helper for scoped requests; unused variables, parameters and a dead "last source" value removed; the stylesheet's My work rules merged and formatted like the rest (computed styles checked identical); misplaced or outdated comments moved or corrected throughout.
+
 ## 6.63
 
 From a full consistency review of the code, configuration and documentation.

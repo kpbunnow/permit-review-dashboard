@@ -17,9 +17,10 @@ var CONFIG = {
   REFRESH_HOLD_MS: 20000,
   // Coalesce sources finishing together; never wait for a slow companion.
   SOURCE_PAINT_BATCH_MS: 40,
-  // Land Use may run two bounded 150-second processes in sequence: SSRS,
-  // then SQL while unpublished (300 s budget), and the server's single-flight
-  // wait allows 5 s more. Keep 30 seconds over the budget so a slow city PC
+  // Site Plan on "auto" (LAND_USE_SOURCE, 6.14) tries three bounded sources
+  // in turn: the live query (60 s + 30), the daily copy (120 s + 30), then
+  // the report server (120 s + 30): 390 s, and the server's single-flight
+  // wait allows 5 s more. Keep a margin over that budget so a slow city PC
   // still sees the server's own answer (with its hint) rather than the
   // browser giving up first. Python tests check the margin.
   LAND_USE_REPORT_TIMEOUT_MS: 420000,
@@ -84,27 +85,16 @@ var CONFIG = {
   HISTORY_PROXY_URL: "/db/history.xml",
   HISTORY_REPORT_TIMEOUT_MS: 140000,
 
-  // The Land Use report (Land Use Active Workflow Tasks): one row per active
-  // workflow task on a land use record. It feeds the Land Use Review section.
+  // The Site Plan report (Land Use Active Workflow Tasks): one row per active
+  // workflow task on a land use record. It feeds the Site Plan Review section.
   // LAND_USE_XML_URL must match LAND_USE_URL near the top of
-  // serve_dashboard.py. Until the report is published there, the Land Use
-  // section says the report is unavailable; an exported XML file can be
-  // loaded with "Load XML reports" instead.
+  // serve_dashboard.py. On "auto" the server reads the database first and
+  // this report second; an exported XML file can still be loaded with "Load
+  // XML reports".
   LAND_USE_PROXY_URL: "/landuse.xml",
   LAND_USE_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Land+Use+Active+Workflow+Tasks&rs:Format=XML&rs:Command=Render",
   HISTORIC_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/ActiveLandmarkHistoricReviewPermits&rs:Format=XML&rs:Command=Render",
 
-  // What the Historic report's columns mean. That report names its columns
-  // by position (cell0, cell1, ...), not by what they hold, so this table is
-  // the only place that knows the layout. If the report is ever edited and
-  // the columns move, the layout check in parseHistoricXml refuses the data
-  // rather than showing the wrong thing; update this table to match.
-  // Meanings were worked out from a real export and confirmed by looking at
-  // the values; the empty ones in that export (cell11, cell12) are unused.
-  // The live workflow-task list (58-tasks.js; report_scripts.TASKS_SQL).
-  //   TRACK_TASKS: the Accela task names behind each fixed review task (by
-  //   REVIEW_TRACKS task id), compared without case or spaces. Check them
-  //   against Accela if "Last action by" shows where "Assigned to" should.
   // The issuance queue (59-issuance.js; report_scripts.ISSUANCE_SQL).
   ISSUANCE: {
     NAMESPACE: "DashboardPermitIssuance",
@@ -166,10 +156,11 @@ var CONFIG = {
   },
   // Online intake (59e-intake.js; report_scripts.INTAKE_SQL, 6.50 trial).
   // The maintainer's rules (December 11, 2026): every BLD record whose
-  // Intake task is open is listed; it is Additional information when the
-  // Intake task status or the record status below says so (compared
-  // ignoring case and spacing), and a New submission otherwise. Spellings
-  // are as the December 11 counts showed them in Accela.
+  // Intake task is open is listed. It is in the Needs Information queue when
+  // the Intake task status or the record status below says so (compared
+  // ignoring case and spacing); otherwise in the Intake queue while the
+  // record is an Online Submittal, and Left at Intake after that (6.51).
+  // Spellings are as the December 11 counts showed them in Accela.
   INTAKE: {
     NAMESPACE: "DashboardOnlineIntake",
     ADDITIONAL_INFO_TASK_STATUSES: ["Add'l Info Req'd", "Application Incomplete"],
@@ -230,6 +221,10 @@ var CONFIG = {
     // withdrawn before any decision is not "not decided yet".
     TERMINAL: ["withdrawn", "void", "voided", "cancelled", "canceled", "closed", "not required", "no review required"]
   },
+  // The live workflow-task list (58-tasks.js; report_scripts.TASKS_SQL).
+  //   TRACK_TASKS: the Accela task names behind each fixed review task (by
+  //   REVIEW_TRACKS task id), compared without case or spaces. Check them
+  //   against Accela if "Last action by" shows where "Assigned to" should.
   TASKS: {
     NAMESPACE: "DashboardWorkflowTasks",
     TRACK_TASKS: {
@@ -265,8 +260,6 @@ var CONFIG = {
                  "Active_x0020_Landmark_x0020_Historic_x0020_Review_x0020_Permits"],
     REPORT_NAMES: ["ActiveLandmarkHistoricReviewPermits",
                    "Active Landmark Historic Review Permits"],
-    // The district column now holds a number, not a name. (It used to read
-    // like "2 Third Lake Ridge Local Historic District"; that still works.)
     // Where the "Historic or Landmark Application Instructions" email points
     // applicants (from the Preservation Planning team's own wording).
     PRESERVATION_EMAIL: "landmarkscommission@cityofmadison.com",
@@ -280,6 +273,8 @@ var CONFIG = {
     // Task names as they appear in the report's open-tasks column (TASKS).
     TASK_LANDMARK: "Landmark Review",
     TASK_HISTORIC: "Local Historic Review",
+    // The district column now holds a number, not a name. (It used to read
+    // like "2 Third Lake Ridge Local Historic District"; that still works.)
     DISTRICT_CODES: {
       "1": "Mansion Hill", "2": "Third Lake Ridge", "3": "University Heights",
       "4": "Marquette Bungalows", "5": "First Settlement"
@@ -300,6 +295,13 @@ var CONFIG = {
       LAND_ACTIVE: "LandmarkActive", LAND_COMPLETE: "LandmarkComplete",
       HIST_ACTIVE: "HistoricActive", HIST_COMPLETE: "HistoricComplete"
     },
+    // What the Historic report's columns mean. That report names its columns
+    // by position (cell0, cell1, ...), not by what they hold, so this table is
+    // the only place that knows the layout. If the report is ever edited and
+    // the columns move, the layout check in parseHistoricXml refuses the data
+    // rather than showing the wrong thing; update this table to match.
+    // Meanings were worked out from a real export and confirmed by looking at
+    // the values; the empty ones in that export (cell11, cell12) are unused.
     COLUMNS: {
       RECORD_ID: "cell0", ADDRESS: "cell1", DISTRICT: "cell2", DESIGNATION: "cell3",
       DESCRIPTION: "cell4",
@@ -333,6 +335,45 @@ var CONFIG = {
   // It must also match SSRS_URL near the top of serve_dashboard.py.
   REPORT_XML_URL: "https://entreports.cityofmadison.com/ReportServer?/Prod/Local/Building+Inspection/Permits/Permit_Active_Workflow&rs:Format=XML&rs:Command=Render",
 
+  // --- Site Plan Review (56-land-use.js) ---------------------------------
+  LAND_USE: {
+    AGENCY_PARENT_TASK: "LM Agency Verification",
+    // SSRS names the XML after the published report (spaces encoded as
+    // _x0020_). Any of these is accepted; add a name here if the report is
+    // published under another one.
+    REPORT_NAMES: ["Land Use Active Workflow Tasks", "LandUseActiveWorkflowTasks",
+                   "Land_Use_Active_Workflow_Tasks"],
+    NAMESPACES: ["Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
+                 "LandUseActiveWorkflowTasks", "Land_Use_Active_Workflow_Tasks"],
+    // Headings for the two contacts the report carries, in the Contact panel.
+    CONTACT_LABELS: { contacts: "Applicant", designers: "Responsible party" },
+    // The window the Site Plan queries use (records opened in the last 30
+    // days), named in the Site Plan view's notes.
+    WINDOW_NOTE: "30-day record-open-date test window",
+    KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
+    // How a land use task's status becomes a card category. PROVISIONAL:
+    // written before a real export was available, from the usual Accela
+    // workflow wording; check it against the report and adjust. The first
+    // rule whose pattern matches the (lowercased) status wins. A task the
+    // report marks complete is always "done". A blank status is "Needs
+    // Review" once someone is assigned, "In Line" before that; any other
+    // status not matched below counts as with the City ("needs").
+    //   needs     - with City staff (Needs Review); sub "received" = back
+    //               from the applicant, waiting to be looked at again
+    //   applicant - waiting on the applicant (Revisions Needed)
+    //   done      - this task is finished (shown as "Complete")
+    STATUS_RULES: [
+      // Missing plans are still with the applicant, never received revisions.
+      { match: /\bnot (?:yet )?received\b|\bnot resubmitted\b/, cat: "applicant" },
+      { match: /received|resubmitted/, cat: "needs", sub: "received" },
+      // Negative/pending wording must never match a completion substring.
+      { match: /\bnot (approved|accepted|verified|recommended|complete[d]?)\b/, cat: "needs" },
+      { match: /\bincomplete\b/, cat: "applicant" },
+      { match: /\b(approved|complete[d]?|no comments?|comments? (provided|sent|submitted)|recommended|accepted|verified|signed off|denied|issued|done)\b/, cat: "done" },
+      { match: /resubmit|revision|revise|additional info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
+    ]
+  },
+
   // --- Accela linking ---------------------------------------------------
   // Accela offers two ways to open a record, and they have DIFFERENT
   // limits:
@@ -352,43 +393,6 @@ var CONFIG = {
   //
   // Only ONE route is offered (accelaLinkFor in 40-accela.js): the permit
   // number opens whichever MODE selects. To swap, change MODE below.
-  // --- Land Use Review (56-land-use.js) ----------------------------------
-  LAND_USE: {
-    AGENCY_PARENT_TASK: "LM Agency Verification",
-    // SSRS names the XML after the published report (spaces encoded as
-    // _x0020_). Any of these is accepted; add a name here if the report is
-    // published under another one.
-    REPORT_NAMES: ["Land Use Active Workflow Tasks", "LandUseActiveWorkflowTasks",
-                   "Land_Use_Active_Workflow_Tasks"],
-    NAMESPACES: ["Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
-                 "LandUseActiveWorkflowTasks", "Land_Use_Active_Workflow_Tasks"],
-    // Headings for the two contacts the report carries, in the Contact panel.
-    CONTACT_LABELS: { contacts: "Applicant", designers: "Responsible party" },
-    // How a land use task's status becomes a card category. PROVISIONAL:
-    // written before a real export was available, from the usual Accela
-    // workflow wording; check it against the report and adjust. The first
-    // rule whose pattern matches the (lowercased) status wins. A task the
-    // report marks complete is always "done". A blank status is "Needs
-    // Review" once someone is assigned, "In Line" before that; any other
-    // status not matched below counts as with the City ("needs").
-    //   needs     - with City staff (Needs Review); sub "received" = back
-    //               from the applicant, waiting to be looked at again
-    //   applicant - waiting on the applicant (Revisions Needed)
-    //   done      - this task is finished (shown as "Complete")
-    WINDOW_NOTE: "30-day record-open-date test window",
-    KNOWN_WORK_STATUSES: ["in review", "assigned for review", "under review", "in progress", "not started", "application in line"],
-    STATUS_RULES: [
-      // Missing plans are still with the applicant, never received revisions.
-      { match: /\bnot (?:yet )?received\b|\bnot resubmitted\b/, cat: "applicant" },
-      { match: /received|resubmitted/, cat: "needs", sub: "received" },
-      // Negative/pending wording must never match a completion substring.
-      { match: /\bnot (approved|accepted|verified|recommended|complete[d]?)\b/, cat: "needs" },
-      { match: /\bincomplete\b/, cat: "applicant" },
-      { match: /\b(approved|complete[d]?|no comments?|comments? (provided|sent|submitted)|recommended|accepted|verified|signed off|denied|issued|done)\b/, cat: "done" },
-      { match: /resubmit|revision|revise|additional info|more info|incomplete|on hold|hold for|waiting on applicant|applicant/, cat: "applicant" }
-    ]
-  },
-
   ACCELA: {
     HOST: "https://madison-prod-av.accela.com",
     AGENCY: "madison",
@@ -531,7 +535,7 @@ var CONFIG = {
   // %0A some versions run the whole message together on one line.
   EMAIL_USE_CRLF: true,
 
-
+  // Ages count business days (weekends and City of Madison holidays
   // excluded). Set to false to count plain calendar days instead.
   // NOTE: business days accrue roughly 30% slower than calendar days, so
   // the thresholds below are stricter than they look - 30 business days is
@@ -680,8 +684,8 @@ CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
 // A template with an "unavailable" string is not finished: it is shown
 // disabled in the selector and refused by sendSelectedEmails.
 // `scope` says which Review Type offers a template: "hist" for the Historic
-// view only, "lu" for Land Use Review; leave it off for the Building Code,
-// Zoning and Sign views.
+// view only, "lu" for Site Plan Review, "intake" for the Online Permits
+// intake queues; leave it off for the Building Code, Zoning and Sign views.
 // The office's approved acceptance email (In Line For Review), offered in
 // the review views and, since 6.53, in the Online Permits intake queues.
 function inLineForReviewBody(p){
@@ -718,7 +722,7 @@ var EMAIL_TEMPLATES = [
     body: function(p){
       return "[[ PLACEHOLDER - DO NOT SEND. The 'Additional Information Needed' " +
              "email template has not been written yet. Edit EMAIL_TEMPLATES in " +
-             "Permit_Review_Dashboard.html to add the wording. ]]";
+             "src/js/10-config.js to add the wording. ]]";
     }
   },
   {
@@ -730,7 +734,7 @@ var EMAIL_TEMPLATES = [
     body: function(p){
       return "[[ PLACEHOLDER - DO NOT SEND. The 'Plans Approved' email template " +
              "has not been written yet. Edit EMAIL_TEMPLATES in " +
-             "Permit_Review_Dashboard.html to add the wording. ]]";
+             "src/js/10-config.js to add the wording. ]]";
     }
   },
   {
@@ -786,7 +790,7 @@ var EMAIL_TEMPLATES = [
     }
   },
   {
-    // Land Use Review has no template wording yet: a plain draft addressed
+    // Site Plan Review has no template wording yet: a plain draft addressed
     // to the ticked contacts, with the record and address in the subject.
     id: "lu_blank",
     label: "Blank email",

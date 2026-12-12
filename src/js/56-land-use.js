@@ -1,5 +1,5 @@
 // ============================================================================
-// LAND USE — the Land Use Review section and its report
+// SITE PLAN — the Site Plan Review section and its (Land Use) report
 // ============================================================================
 //
 // The report "Land Use Active Workflow Tasks" has one row per active workflow
@@ -19,7 +19,8 @@
 // when the query is widened to every open land use record, older records
 // simply appear, and their ages count from their open date as usual.
 
-// A row's value by column name, with or without the textbox prefix.
+// A row's value by column name (the parser has already dropped the
+// textboxes' Det_ prefix, so both spellings arrive as one).
 function luVal(row, name){
   return cellVal(row, name);
 }
@@ -67,7 +68,7 @@ function landUseCategory(t){
   return [CAT_NEEDS_REV, SUB_UNDER];
 }
 
-// Is this XML root the Land Use report?
+// Is this XML root the Site Plan (Land Use) report?
 function landUseRootMatches(root){
   if (!root || root.localName !== "Report") return false;
   var L = CONFIG.LAND_USE;
@@ -97,8 +98,8 @@ function parseLandUseXmlContent(text, where){
     for (var a = 0; a < attrs.length; a++) row[attrs[a].name.replace(/^Det_/, "")] = attrs[a].value;
     rows.push(row);
   }
-  // Read straight from the database while the report is not published
-  // (serve_dashboard.py, LAND_USE_SOURCE): the badge says so.
+  // Which source answered (serve_dashboard.py, LAND_USE_SOURCE: on "auto"
+  // the live query, then the daily copy, then the report): the badge says so.
   rows.via = root.getAttribute("DashboardSource") || "";
   if (rows.length) {
     var missing = ["RecordId", "Task"].filter(function(col){
@@ -115,7 +116,7 @@ function parseLandUseXmlContent(text, where){
 }
 
 // Add the report's rows to the permits. A record found nowhere else becomes a
-// permit of its own (it shows under Land Use Review only); for one that is
+// permit of its own (it shows under Site Plan Review only); for one that is
 // already there, address, description and ids are only filled where empty.
 // The rows themselves are never changed (the snapshot is reused on refresh).
 function mergeLandUseRows(permits, rows){

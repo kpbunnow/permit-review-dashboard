@@ -27,9 +27,6 @@ function stageLabel(cat, sub){
   return sub ? sub : (cat || "Unknown");
 }
 
-// Which records belong to the selected Review Type: inReviewType
-// (15-review-types.js), the same test apply() uses.
-
 // The reviewer-table key for tasks nobody is assigned to. Empty, so it can
 // never be a real reviewer's name.
 var UNASSIGNED_KEY = "";
@@ -40,6 +37,7 @@ function collectMetrics(activeTrack){
     unassigned: 0, oursRed: 0, oursYellow: 0, doneBlockedBy: {}, byReviewer: {}, categories: {} };
   var rt = reviewType();
   STATE.permits.forEach(function(p){
+    // The same membership test the list uses (15-review-types.js).
     if (!permitInReviewType(p, rt)) return;
     var tasks = viewTasks(reviewTypeDef(rt), p, tasksFor(p, activeTrack));
     var primary = primaryReviewTask(tasks, activeTrack);
@@ -235,7 +233,7 @@ function renderDrill(activeTrack, reviewer, bucket){
   // age is the right ordering here.
   items.sort(function(a, b){ return b.age - a.age; });
 
-  var unit = CONFIG.COUNT_BUSINESS_DAYS ? "business days" : "days";
+  var unit = trackUsesBusinessDays(activeTrack) ? "business days" : "days";
   var bits = ['<div class="m-drill-head">' +
     '<strong>' + esc(reviewer === UNASSIGNED_KEY ? UNASSIGNED_LABEL : reviewer) + '</strong> \u00b7 ' + items.length + ' ' +
     esc(DRILL_LABELS[bucket] || bucket) +
@@ -296,7 +294,7 @@ function jumpToRecord(id){
   // Clear the filters that could be hiding it and re-run the pass first,
   // so the counts on screen stay consistent with what is shown.
   // removeFilter(null) also resets the queue preset (My queue, Unassigned...)
-  // and the Land Use task type: either can hide a record the drill-down
+  // and the Site Plan task type: either can hide a record the drill-down
   // lists, and clearing only the chips used to leave the jump doing nothing.
   if (target.classList.contains("hidden")) removeFilter(null);
   // Still hidden means the record isn't in the selected Review Type, which
@@ -311,8 +309,10 @@ function jumpToRecord(id){
   setTimeout(function(){ target.classList.remove("rec-flash"); }, 1600);
 }
 
-
-// Search highlighting (carried over from the v2 generator)
+// ============================================================================
+// SEARCH HIGHLIGHTING — marks the search words in the visible rows
+// ============================================================================
+// (Carried over from the v2 generator.)
 var HIGHLIGHT_SELECTORS = ".pid, .addr, .rec-desc, .trk-h, .trk-r, .trk-c, " +
                          ".cn, .cp, .cemail a, .cemail-bad";
 

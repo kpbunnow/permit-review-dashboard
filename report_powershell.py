@@ -1,7 +1,7 @@
 """PowerShell the Permit Review Dashboard server runs: fixed text, kept out of the code.
 
 Split out of report_scripts.py in 6.54 and shipped beside it in every release
-(tools/make_release.py VERSION_FILES); report_scripts.py re-exports all three.
+(tools/make_release.py VERSION_FILES); report_scripts.py re-exports all four.
 
   PS_FETCH_SCRIPT    fetches a report as the signed-in user
   PS_SQL_SCRIPT      runs a report's query and writes report XML
@@ -91,8 +91,8 @@ try {
 """
 
 
-# Runs a report's query (LAND_USE_SQL or ACTIVE_WORKFLOW_SQL) with the user's
-# Windows sign-in through .NET's SqlClient, which every Windows PowerShell 5.1
+# Runs one _SQL_REPORTS query (serve_dashboard.py: LAND_USE_SQL, ISSUED_SQL
+# and the rest) with the user's Windows sign-in through .NET's SqlClient, which every Windows PowerShell 5.1
 # has (nothing to install), and writes the rows as that report's own XML
 # export would look - same namespace (REPORT_XML_NS), report name, table
 # element (REPORT_XML_TABLIX) and attribute names (REPORT_XML_PREFIX + column:

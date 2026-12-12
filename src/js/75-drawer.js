@@ -31,7 +31,7 @@ var _drawer = {id: null, modal: true, returnTo: null};
 // Everything the cards said is still here: stage owner, status, who has the
 // task (and since when, approval-based owners, other active instances, the
 // last actor), department, status date, the age with its limit in the
-// tooltip, Land Use task flags, and the full latest comment.
+// tooltip, Site Plan task flags, and the full latest comment.
 
 // Every review task on permit p, this view's first, one row each. Pure:
 // reads only p, STATE.today (through tasksFor) and config.
@@ -57,7 +57,7 @@ function reviewsTableHtml(p, rt){
       '<td data-label="Assigned to">' + reviewPersonHtml(t) + '</td>' +
       '<td data-label="Department">' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
       '<td data-label="Status date">' + (t.date ? esc(fmtDate(t.date)) : '<span class="kv-none">—</span>') + '</td>' +
-            // The count only, coloured by state (6.21, staff request); the words
+      // The count only, coloured by state (6.21, staff request); the words
       // ("Overdue · 196 business days") are in the hover text and read aloud.
       '<td data-label="Age"><span class="rd-age age ' + u.cls + '" title="' + esc(u.text + "\n" + thresholdText(th)) + '">' +
         (t.days === null || t.days === undefined ? '<span aria-hidden="true">\u2014</span>' : esc(String(t.days))) +
@@ -78,7 +78,7 @@ function reviewsTableHtml(p, rt){
 // case and the status says so.
 var DRAWER_WHOSE = { applicant: "With the applicant", pickup: "Ready for the applicant", done: "This review is done" };
 
-// Who has the task. Land Use and the live task list (assignment "known") say
+// Who has the task. Site Plan and the live task list (assignment "known") say
 // who it is assigned to; otherwise the report only knows the last person who
 // acted, and the table says so instead of calling them the owner (roadmap A3).
 // Other active instances of the same review (roadmap R10) are listed, never
@@ -108,7 +108,7 @@ function reviewPersonHtml(t){
   return html;
 }
 
-// Land Use: the report's explicit workflow flags, which readiness relies on.
+// Site Plan: the report's explicit workflow flags, which readiness relies on.
 function reviewFlagsHtml(t){
   if (t.track !== "lu") return "";
   function flag(known, value){ return known ? (value ? "Yes" : "No") : "Not reported"; }
@@ -148,7 +148,6 @@ function drawerHtml(p, rt){
   ].filter(function(f){ return f[1]; });
   return '<div class="dr-record" data-record-id="' + esc(p.record_id) + '">' +
     (lead ? '' : workContextHtml(p)) + landUseReadyHtml(p, true) + '<div class="dr-top">' +
-
       '<div class="dr-actions">' +
         (accela.url ? '<a class="pid dr-btn" href="' + esc(accela.url) + '" target="_blank" rel="noopener"' +
           ' title="Open this record in Accela (also copies the permit number)">Open in Accela</a>' : '') +
@@ -197,7 +196,7 @@ function openDrawer(recordId, trigger){
   if (!p) return;
   var drawer = document.getElementById("drawer");
   if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
-  _drawer.workReturn = trigger && trigger.closest("#workBody") ? {id:recordId,y:window.scrollY} : null;
+  _drawer.workReturn = trigger && trigger.closest("#workBody") ? {id: recordId, y: window.scrollY} : null;
   _drawer.id = recordId;
   // Remember where to come back to: the "Full details" button, found again by
   // permit number on close in case a refresh rebuilt the list meanwhile.
@@ -218,10 +217,12 @@ function fillDrawer(){
   var p = STATE.byId && STATE.byId.get(_drawer.id);
   var body = document.getElementById("drawerBody");
   var hadFocus = body.contains(document.activeElement);
-  // A land use record is a "record" (it is not a permit yet).
+  // A land use record, or one opened from a view of "records" (the intake
+  // queues), is a "record": it is not a permit yet.
   var luOnly = p && p.has_lu && !p.has_plan && !p.has_zon && !p.has_hist;
+  var asRecord = luOnly || reviewTypeDef(reviewType()).noun === "records";
   // The number reads on its own; "Permit" / "Record" is there for screen readers.
-  document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (luOnly ? "Record " : "Permit ") +
+  document.getElementById("drawerTitle").innerHTML = '<span class="visually-hidden">' + (asRecord ? "Record " : "Permit ") +
     '</span>' + esc(_drawer.id);
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   body.innerHTML = p ? drawerHtml(p, reviewType())
@@ -248,8 +249,8 @@ function closeDrawer(){
   if (!target || !target.isConnected) target = document.querySelector('.rec[data-record-id="' + cssEscape(id) + '"] .details-btn');
   if (!target || target.getClientRects().length === 0) target = document.getElementById("q");
   _drawer.returnTo = null;
-  target.focus({preventScroll:!!_drawer.workReturn});
-  if (_drawer.workReturn) window.scrollTo(0,_drawer.workReturn.y);
+  target.focus({preventScroll: !!_drawer.workReturn});
+  if (_drawer.workReturn) window.scrollTo(0, _drawer.workReturn.y);
   _drawer.workReturn = null;
 }
 

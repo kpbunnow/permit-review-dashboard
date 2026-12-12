@@ -1,3 +1,6 @@
+// ============================================================================
+// WORK TOOLS — navigation from My work, and personal backups
+// ============================================================================
 // Work navigation and portable personal tracking. Backups deliberately omit
 // report snapshots, observation history, drafts and shared workflow state.
 var WORK_IMPORT = null;
