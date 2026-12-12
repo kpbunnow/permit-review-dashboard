@@ -112,6 +112,12 @@ Set the address once, in the release's `launcher_settings.ini`:
 support_email = maintainer@example.com
 ```
 
+The repository is public, so it keeps `support_email` blank. Put the real
+address into a package when you build it instead:
+`python tools/make_update_package.py --target production --support-email ADDRESS`
+writes it into both the release's and the installer's `launcher_settings.ini`
+in that zip only.
+
 Use one plain address. Anything else is ignored and the log says so. Left
 blank, the draft opens with no recipient. A computer's own `settings.ini`
 can set a different one, and `PERMIT_DASH_SUPPORT_EMAIL` sets it for the

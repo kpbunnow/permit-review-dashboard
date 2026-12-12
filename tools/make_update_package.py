@@ -3,6 +3,7 @@
     python tools/make_update_package.py --target production
     python tools/make_update_package.py --target test --since 5.22
     python tools/make_update_package.py --update-source "\\\\server\\share\\Dashboard" --name pilot
+    python tools/make_update_package.py --target production --support-email someone@example.com
 
 Writes dist/PermitDashboard_<NAME>_UPDATE_<VERSION>.zip holding:
 
@@ -91,7 +92,7 @@ def changelog_sections(since=None, upto=None):
     return "\n\n".join(out) or "(see CHANGELOG.md)"
 
 
-def build(update_source, name, since=None, out_dir=None):
+def build(update_source, name, since=None, out_dir=None, support_email=None):
     """Build the package; returns (zip path, version)."""
     update_source = update_source.strip()
     if not update_source or any(ord(c) < 32 for c in update_source) or update_source[0] in "\"'":
@@ -104,7 +105,8 @@ def build(update_source, name, since=None, out_dir=None):
     work = tempfile.mkdtemp(prefix="update_package_")
     try:
         version, _target = publish_release.publish(work, with_installer=True,
-                                                   update_source=update_source, make_live=False)
+                                                   update_source=update_source, make_live=False,
+                                                   support_email=support_email)
         if os.path.exists(os.path.join(work, "latest.txt")):      # never ship a switch
             os.remove(os.path.join(work, "latest.txt"))
         heading = "PERMIT REVIEW DASHBOARD - %s UPDATE TO %s" % (label, version)
@@ -137,10 +139,14 @@ def main(argv=None):
     parser.add_argument("--since", metavar="VERSION",
                         help="list what is new since this version (default: this version only)")
     parser.add_argument("--out", metavar="FOLDER", help="where to write the zip (default: dist/)")
+    parser.add_argument("--support-email", metavar="ADDRESS",
+                        help="who Report a problem drafts go to, written into this package's "
+                             "launcher_settings.ini only (the public repository keeps it blank)")
     args = parser.parse_args(argv)
     source = TARGETS[args.target] if args.target else args.update_source
     name = args.name or args.target or "custom"
-    zip_path, version = build(source, name, since=args.since, out_dir=args.out)
+    zip_path, version = build(source, name, since=args.since, out_dir=args.out,
+                              support_email=args.support_email)
     print("Built %s (version %s, for %s)" % (os.path.relpath(zip_path, ROOT), version, source))
     return 0
 

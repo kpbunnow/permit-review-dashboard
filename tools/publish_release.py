@@ -65,6 +65,25 @@ def installer_settings(blank, update_source):
     return text.replace(line, "update_source = %s\r\n" % update_source).encode("utf-8")
 
 
+# The problem-report address (6.57 "Report a problem") for one office's
+# packages. The repository ships support_email blank: it is public, so a
+# real address is written into a package at build time instead of being
+# committed. Same rule as the server's set_support_email: one plain address.
+SUPPORT_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
+
+
+def with_support_email(settings, address):
+    """launcher_settings.ini bytes with support_email set to `address`."""
+    address = (address or "").strip()
+    if not SUPPORT_EMAIL_RE.match(address):
+        sys.exit("--support-email must be one plain email address, for example someone@example.com")
+    text = settings.decode("utf-8")
+    line = "support_email =\r\n"
+    if text.count(line) != 1:
+        sys.exit("launcher_settings.ini does not have the expected blank support_email line")
+    return text.replace(line, "support_email = %s\r\n" % address).encode("utf-8")
+
+
 def write_installer(folder, version, program, staging, manifest, update_source):
     """FOLDER/Install: the flat release a person double-clicks to install."""
     target = os.path.join(folder, "Install")
@@ -91,13 +110,15 @@ def set_latest(folder, version):
 
 
 def publish(folder, with_installer=False, update_source=None, test_version=None,
-            make_live=True):
+            make_live=True, support_email=None):
     """Write a release into FOLDER. Returns (version, version folder).
 
     The version folder is written completely first; latest.txt is switched
     last (and only if make_live), so nobody ever sees a half-published release.
     """
     version, program, staging, manifest = build(test_version)
+    if support_email:
+        program["launcher_settings.ini"] = with_support_email(program["launcher_settings.ini"], support_email)
     target = os.path.join(folder, version)
     os.makedirs(target, exist_ok=True)
     for name, data in program.items():
