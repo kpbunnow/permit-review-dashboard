@@ -140,7 +140,7 @@ function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
 // One entry per person. 6.51 (staff report): an online submittal names the
 // same person as its Applicant and as its licensed professional (the
 // Applicant contact and the GENERAL contractor), so the panel showed
-// "FIRESIDE ... (Applicant)" and "FIRESIDE ... (GENERAL)" with the same phone
+// "EXAMPLE CO ... (Applicant)" and "EXAMPLE CO ... (GENERAL)" with the same phone
 // and email. A contact with the same email (or, with no email, the same name
 // before its "(type)") and the same phone is the one already listed: its
 // types are added to that entry, "(Applicant, GENERAL)", and the fuller name

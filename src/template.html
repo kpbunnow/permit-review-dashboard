@@ -264,7 +264,7 @@
      text before a draft is made; nothing is sent on its own. -->
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
   <h2 id="problemTitle">Report a problem</h2>
-  <label for="problemWhat">What happened, and what were you doing? (Leave out applicant names and contact details.)</label>
+  <label for="problemWhat">What happened, and what were you doing? (Leave out permit records, names, contact details and sign-in information.)</label>
   <textarea id="problemWhat" rows="4" maxlength="2000"></textarea>
   <div class="problem-actions">
     <button id="problemChecksBtn" type="button" class="secondary">Run connection checks</button>
@@ -274,7 +274,7 @@
   </div>
   <p id="problemStatus" class="problem-status" role="status"></p>
   <p id="problemTo" class="problem-to"></p>
-  <p class="problem-note">This is everything the email will contain. It has no permit records, file names or paths.</p>
+  <p class="problem-note">Automatic details omit permit records and file paths. Your description is included as entered. Review everything before sharing.</p>
   <pre id="problemPreview" class="problem-preview"></pre>
 </dialog>
 

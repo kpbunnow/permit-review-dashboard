@@ -1822,7 +1822,7 @@
      text before a draft is made; nothing is sent on its own. -->
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
   <h2 id="problemTitle">Report a problem</h2>
-  <label for="problemWhat">What happened, and what were you doing? (Leave out applicant names and contact details.)</label>
+  <label for="problemWhat">What happened, and what were you doing? (Leave out permit records, names, contact details and sign-in information.)</label>
   <textarea id="problemWhat" rows="4" maxlength="2000"></textarea>
   <div class="problem-actions">
     <button id="problemChecksBtn" type="button" class="secondary">Run connection checks</button>
@@ -1832,7 +1832,7 @@
   </div>
   <p id="problemStatus" class="problem-status" role="status"></p>
   <p id="problemTo" class="problem-to"></p>
-  <p class="problem-note">This is everything the email will contain. It has no permit records, file names or paths.</p>
+  <p class="problem-note">Automatic details omit permit records and file paths. Your description is included as entered. Review everything before sharing.</p>
   <pre id="problemPreview" class="problem-preview"></pre>
 </dialog>
 
@@ -2802,6 +2802,7 @@ var REVIEW_TRACKS = {
   // status is set). 6.53: limits from CONFIG.INTAKE.AGE_LIMITS; Left at
   // Intake (sub INTAKE_LEFT_SUB) is never flagged.
   itk: { kind: "record", name: "Online intake", otherName: "", others: [], present: "has_itk", pickup: false,
+         startDate: function(p, t){ return t.filed; },
          namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not assigned", emptyStatus: "New submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
          categorize: function(t){ return intakeCategory(t); },
@@ -3783,7 +3784,7 @@ function adoptTrack(p, prefix, status, reviewer, date, comments, rawDate){
 // One entry per person. 6.51 (staff report): an online submittal names the
 // same person as its Applicant and as its licensed professional (the
 // Applicant contact and the GENERAL contractor), so the panel showed
-// "FIRESIDE ... (Applicant)" and "FIRESIDE ... (GENERAL)" with the same phone
+// "EXAMPLE CO ... (Applicant)" and "EXAMPLE CO ... (GENERAL)" with the same phone
 // and email. A contact with the same email (or, with no email, the same name
 // before its "(type)") and the same phone is the one already listed: its
 // types are added to that entry, "(Applicant, GENERAL)", and the fuller name
@@ -4739,12 +4740,13 @@ function reviewTasks(p, track){
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
-        status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
+        status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
+        cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
-          taskAge(t.status, t.date || null, p.intake_date) };
+          taskAge(t.status, t.date || null, def.startDate ? def.startDate(p, t) : p.intake_date) };
     }).filter(function(t){ return t !== null; });
   }
   var out = [];
@@ -4909,6 +4911,10 @@ function extraTrackAttrs(p){
       var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
         days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
         waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};
+      if (task && (REVIEW_TRACKS[track] || {}).startDate) {
+        attrs.startdays = task.startDate ? daysBetween(task.startDate, STATE.today) : "";
+        attrs.starttxt = task.startDate ? fmtDate(task.startDate) : "";
+      }
       return ' data-has' + track + '="' + (tasks.length ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
         return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
       }).join("");
@@ -7848,7 +7854,7 @@ function intakeItemQueue(t){
 }
 
 function mergeIntakeRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0, counts = {};
+  var skipped = rows.scopeSkipped || 0;
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
@@ -7871,10 +7877,7 @@ function mergeIntakeRows(permits, rows){
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
-    var q = intakeItemQueue(p.itk_item);
-    counts[q] = (counts[q] || 0) + 1;
   });
-  noteIntakeTrend(counts, new Date());
   return { rows: rows.length, skipped: skipped };
 }
 
@@ -7894,27 +7897,59 @@ function readIntakeTrend(){
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch (e) { return {}; }
 }
+function intakeTrendCounts(value){
+  return Array.isArray(value) && value.length === 3 && value.every(function(n){
+    return typeof n === "number" && isFinite(n) && n >= 0 && Math.floor(n) === n && n <= 9007199254740991;
+  }) ? value.slice() : null;
+}
+function validIntakeTrend(history){
+  var out = {};
+  Object.keys(history || {}).forEach(function(day){
+    var counts = intakeTrendCounts(history[day]);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && counts) out[day] = counts;
+  });
+  return out;
+}
+// Model rebuilds and downloaded/failed snapshots are not new observations.
+// Date counts by the successful live fetch, not by a later render's clock.
+function intakeTrendObservation(permits, meta, now){
+  if (!meta || !meta.ok || meta.loading || meta.source !== "server" || meta.freshness !== "live" ||
+      !(meta.at instanceof Date) || isNaN(meta.at.getTime()) || meta.at > now ||
+      freshnessState(meta, now) !== "current") return null;
+  var counts = {intake: 0, needinfo: 0, other: 0};
+  permits.forEach(function(p){ var q = intakeQueue(p); if (q) counts[q]++; });
+  return {at: meta.at, counts: counts};
+}
+function observeIntakeTrend(data, now){
+  var observation = intakeTrendObservation(data.permits, (data.reports || {}).intake, now);
+  return observation ? noteIntakeTrend(observation.counts, observation.at) : false;
+}
 // Pure: the history with today's counts set, and only the latest `keep` days.
 function intakeTrendWith(history, day, counts, keep){
-  var out = {};
-  Object.keys(history || {}).forEach(function(k){ if (/^\d{4}-\d{2}-\d{2}$/.test(k)) out[k] = history[k]; });
-  out[day] = [counts.intake || 0, counts.needinfo || 0, counts.other || 0];
+  var out = validIntakeTrend(history);
+  var sample = intakeTrendCounts([counts.intake || 0, counts.needinfo || 0, counts.other || 0]);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day) && sample) out[day] = sample;
   var days = Object.keys(out).sort();
   days.slice(0, Math.max(0, days.length - keep)).forEach(function(k){ delete out[k]; });
   return out;
 }
 function noteIntakeTrend(counts, now){
-  if (typeof localStorage === "undefined") return;
+  if (typeof localStorage === "undefined") return false;
   try {
     var next = intakeTrendWith(readIntakeTrend(), intakeDayKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
-    localStorage.setItem(INTAKE_TREND_KEY, JSON.stringify(next));
+    var text = JSON.stringify(next);
+    if (localStorage.getItem(INTAKE_TREND_KEY) === text) return false;
+    localStorage.setItem(INTAKE_TREND_KEY, text);
+    return true;
   } catch (e) { /* storage blocked or full: the trend is a convenience */ }
+  return false;
 }
 
 // Pure: the Metrics section. Newest day first, at most `rows` days, with the
 // change since the first day noted.
 function intakeTrendHtml(history, rows){
-  var days = Object.keys(history || {}).filter(function(k){ return Array.isArray(history[k]); }).sort();
+  history = validIntakeTrend(history);
+  var days = Object.keys(history).sort();
   var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3>';
   if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
   var first = history[days[0]], last = history[days[days.length - 1]];
@@ -12397,6 +12432,13 @@ function rowClock(r, rt){
   var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
   var intakeTxt  = r.getAttribute("data-intake-txt") || "";
   var trk   = trackFor(rt);
+  // A record-only track may own a different start date from the review
+  // intake date on the joined record. An explicitly missing start stays
+  // unknown rather than borrowing another source's date.
+  if (r.hasAttribute("data-" + trk + "-startdays")) {
+    intakeDays = parseInt(r.getAttribute("data-" + trk + "-startdays") || "", 10);
+    intakeTxt = r.getAttribute("data-" + trk + "-starttxt") || "";
+  }
   var start = reviewTypeDef(rt).startLabel || "intake";
   var tDays = r.getAttribute("data-" + trk + "-days");
   var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
@@ -14764,8 +14806,8 @@ function showHelp(){
 //     and function names, never the message);
 //   - on request, the connection checks of --diagnose (/diagnostics.json,
 //     without the database counts).
-// None of it is record data: no permit numbers, names, addresses, file names
-// or paths, the same rule as Support details. The person sees the whole text
+// Automatic fields omit record data and paths, like Support details. The
+// free-form description is included as entered, so the person reviews the text
 // before the draft is made, and nothing is ever sent on its own: it opens in
 // their mail program like the contact emails. The address comes from
 // support_email in launcher_settings.ini (/support.json); blank leaves the
@@ -14828,7 +14870,7 @@ function problemReportText(info){
   }
   lines.push("");
   lines = lines.concat(diagnosticsLines(info.checks));
-  lines.push("", "(This report holds no permit records. It was made by the dashboard's Report a problem button.)");
+  lines.push("", "(Automatic diagnostics omit permit records and file paths. Your description is included as entered; review everything before sharing.)");
   return lines.join("\n");
 }
 
@@ -15373,6 +15415,7 @@ function presentLoadedData(data, source, filename){
     throw err;
   }
   _lastGoodData = data;
+  if (observeIntakeTrend(data, new Date())) renderMetrics(trackFor(reviewType()));
   observeWork();
   renderWorkCenter();
   var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });

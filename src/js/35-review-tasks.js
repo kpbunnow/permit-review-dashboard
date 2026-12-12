@@ -36,12 +36,13 @@ function reviewTasks(p, track){
       if (tr[0] === null) return null;
       var owner = approvalAssignee(t.status, t.reviewer, t.actionBy);
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
-        status: t.status || "", date: t.date || null, cat: tr[0], sub: tr[1] || "",
+        status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
+        cat: tr[0], sub: tr[1] || "",
         comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
-          taskAge(t.status, t.date || null, p.intake_date) };
+          taskAge(t.status, t.date || null, def.startDate ? def.startDate(p, t) : p.intake_date) };
     }).filter(function(t){ return t !== null; });
   }
   var out = [];
@@ -206,6 +207,10 @@ function extraTrackAttrs(p){
       var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
         days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
         waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};
+      if (task && (REVIEW_TRACKS[track] || {}).startDate) {
+        attrs.startdays = task.startDate ? daysBetween(task.startDate, STATE.today) : "";
+        attrs.starttxt = task.startDate ? fmtDate(task.startDate) : "";
+      }
       return ' data-has' + track + '="' + (tasks.length ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
         return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
       }).join("");

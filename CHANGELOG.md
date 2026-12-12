@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.60
+
+- **Intake uses its own filed date.** A record also present in a review source no longer borrows that source's intake date for its intake age, date label, warnings or copied list. A missing filed date remains unknown. Other tracks keep their existing date policies.
+- **Daily intake history records live observations.** Downloaded files, failed/old/refreshing answers and unrelated model rebuilds cannot create a fresh daily sample. Counts belong to the successful fetch day; Metrics updates after a new sample, including while already open. Invalid stored dates/count shapes are ignored, and nonnumeric count text cannot become HTML. Valid existing count history is retained, though earlier releases did not record its provenance.
+- **Problem-report privacy wording is accurate.** Automatic diagnostics omit permit records and paths; the description is included as entered, with a reminder to review it before sharing. Nothing is sent automatically.
+- **Planning and acceptance records are current.** The confirmed v6.49 desktop module correction is recorded separately from remaining cold-sign-in/other-account checks, and the relocated review link works in the no-Git kit.
+
 ## 6.59
 
 - **A stuck database worker cannot bypass its query deadline through stdin.** Input and output pipes now run under the same timeout. Stopping a worker kills it before closing pipes, so shutdown cannot block while trying to write QUIT to a child that stopped reading.
@@ -16,7 +23,7 @@
 
 ## 6.56
 
-- **Database answers arrive sooner.** Each database query used to start a new copy of PowerShell and compile the row writer before it could run, on every Refresh and for every list. The dashboard now keeps up to two PowerShells running while it is open. Each one compiles the writer once and then answers query after query. The first is started as the dashboard opens, so the first list does not wait for it either. Queries that run at the same time still get their own PowerShell. One that answers wrongly is ended and the query is retried the old way, so a Refresh never fails because of this. One unused for 15 minutes is ended to free its memory. On a GitHub test computer this saves about a third of a second per query; on city PCs, where security software makes PowerShell slower to start, it should save more.
+- **Database answers arrive sooner.** Each database query used to start a new copy of PowerShell and compile the row writer before it could run, on every Refresh and for every list. The dashboard now keeps up to two PowerShells running while it is open. Each one compiles the writer once and then answers query after query. The first is started as the dashboard opens, so the first list does not wait for it either. Queries that run at the same time still get their own PowerShell. One that answers wrongly is ended and the query is retried the old way, so a Refresh never fails because of this. Before reuse, a worker unused for 15 minutes is discarded; idle workers are also ended on shutdown. On a GitHub test computer this saves about a third of a second per query; on city PCs, where security software makes PowerShell slower to start, it should save more.
 - **Developers:** `tools/powershell_timing.py` (Windows) times a PowerShell start, one query in its own process (with and without compiling) and one query sent to a running PowerShell. CI prints it on the Windows job.
 
 ## 6.55

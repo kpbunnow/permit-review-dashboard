@@ -22,12 +22,18 @@ def markdown_files():
 
 def broken_links():
     bad = []
+    main_prefix = "https://github.com/kpbunnow/permit-review-dashboard/blob/main/"
     for path in markdown_files():
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
         here = os.path.dirname(path)
         for match in LINK.finditer(text):
             target = match.group(1)
+            if target.startswith(main_prefix):
+                target = target[len(main_prefix):]
+                here = ROOT
+            else:
+                here = os.path.dirname(path)
             if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
                 continue
             file_part = target.split("#", 1)[0]
