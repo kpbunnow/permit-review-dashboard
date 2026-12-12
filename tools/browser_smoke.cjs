@@ -8,6 +8,7 @@
 //   node tools/browser_smoke.cjs                 every area (CI and releases)
 //   node tools/browser_smoke.cjs historic work   just those areas
 //   SMOKE_ONLY=<regex> node tools/browser_smoke.cjs   scenarios by name
+//   SMOKE_CHANNEL=msedge node tools/browser_smoke.cjs  in installed Edge
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -29,8 +30,12 @@ async function main() {
   const origin = "http://127.0.0.1:" + server.address().port;
   let browser;
   try {
+    // SMOKE_CHANNEL=msedge (6.57) runs the scenarios in the installed
+    // Microsoft Edge, the browser staff see the dashboard in on Windows.
     browser = await chromium.launch({headless: true,
+      ...(process.env.SMOKE_CHANNEL ? {channel:process.env.SMOKE_CHANNEL} : {}),
       ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
+    if (process.env.SMOKE_CHANNEL) console.log("Browser: " + process.env.SMOKE_CHANNEL + " " + browser.version());
     async function scenario(name, run) {
       // SMOKE_ONLY=<regex> runs just the matching scenarios while developing;
       // CI and release checks always run them all.

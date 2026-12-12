@@ -32,8 +32,19 @@ class BrowserAreaTests(unittest.TestCase):
 
     def test_the_combined_result_keeps_its_name(self):
         ci = _read(".github", "workflows", "ci.yml")
-        self.assertIn("    name: Browser regressions\n    if: always()\n    needs: [browser]", ci)
-        self.assertIn('test "${{ needs.browser.result }}" = "success"', ci)
+        self.assertIn("    name: Browser regressions\n    if: always()\n    needs: [browser, browser-edge]", ci)
+        self.assertIn('test "${{ needs.browser.result }}" = "success" && '
+                      'test "${{ needs.browser-edge.result }}" = "success"', ci)
+
+    def test_edge_on_windows_runs_known_areas(self):
+        # 6.57: staff use Edge on Windows; the main areas run there too.
+        ci = _read(".github", "workflows", "ci.yml")
+        job = ci[ci.index("  browser-edge:"):ci.index("  browser-all:")]
+        self.assertIn("runs-on: windows-latest", job)
+        self.assertIn("SMOKE_CHANNEL: msedge", job)
+        areas = re.search(r"run: node tools/browser_smoke.cjs ([a-z ]+)\n", job).group(1).split()
+        self.assertTrue(areas)
+        self.assertLessEqual(set(areas), set(self.areas()))
 
 
 if __name__ == "__main__":
