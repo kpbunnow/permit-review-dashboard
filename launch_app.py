@@ -48,28 +48,41 @@ for _stream in ("stdout", "stderr"):
     if getattr(sys, _stream) is None:
         setattr(sys, _stream, open(os.devnull, "w", encoding="utf-8"))
 
+# The oldest Python the program supports; equal to serve_dashboard.MIN_PYTHON
+# (a test checks). Checked before that import, because an older Python may
+# not even parse the server, and pythonw would then fail with no message.
+MIN_PYTHON = (3, 14)
+PYTHON_TOO_OLD = (
+    "This computer runs Python %d.%d, but the dashboard needs Python %d.%d or newer.\n\n"
+    "Install a newer Python (ask the dashboard maintainer if you are unsure how), "
+    "then open the dashboard again." % (sys.version_info[:2] + MIN_PYTHON))
+
 # serve_dashboard exits at import time on a mistyped PERMIT_DASH_PORT, with a
 # message written to stderr. Catch that so it can be shown in a dialog.
 IMPORT_PROBLEM = ""
 _captured = io.StringIO()
 _real_stderr = sys.stderr
-try:
-    sys.stderr = _captured
-    import serve_dashboard as sd
-except SystemExit:
+if sys.version_info < MIN_PYTHON:
     sd = None
-    IMPORT_PROBLEM = _captured.getvalue().strip() or "The dashboard server could not start."
-except ImportError:
-    # A program file next to serve_dashboard.py (report_scripts.py,
-    # report_powershell.py, source_requests.py, sql_workers.py or report_cache.py) is
-    # missing: a damaged copy. Say what to do instead of failing silently
-    # under pythonw, which has no console to show a traceback.
-    sd = None
-    IMPORT_PROBLEM = ("Part of the dashboard program is missing from this computer. "
-                      "Run Install_Dashboard.bat again from the shared folder, or ask "
-                      "the dashboard maintainer.")
-finally:
-    sys.stderr = _real_stderr
+    IMPORT_PROBLEM = PYTHON_TOO_OLD
+else:
+    try:
+        sys.stderr = _captured
+        import serve_dashboard as sd
+    except SystemExit:
+        sd = None
+        IMPORT_PROBLEM = _captured.getvalue().strip() or "The dashboard server could not start."
+    except ImportError:
+        # A program file next to serve_dashboard.py (report_scripts.py,
+        # report_powershell.py, source_requests.py, sql_workers.py or report_cache.py) is
+        # missing: a damaged copy. Say what to do instead of failing silently
+        # under pythonw, which has no console to show a traceback.
+        sd = None
+        IMPORT_PROBLEM = ("Part of the dashboard program is missing from this computer. "
+                          "Run Install_Dashboard.bat again from the shared folder, or ask "
+                          "the dashboard maintainer.")
+    finally:
+        sys.stderr = _real_stderr
 
 log = logging.getLogger("permit_dashboard")
 

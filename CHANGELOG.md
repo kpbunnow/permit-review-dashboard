@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.63
+
+From a full consistency review of the code, configuration and documentation.
+
+- **An older Python gets a clear message.** Python 3.14 has always been the minimum, but only `--diagnose` checked it. The desktop app and the installer now check before doing anything and say which Python the computer has and what to install, instead of failing later with a cryptic error or (under pythonw) silently. `MIN_PYTHON` is the one definition; a test keeps the launcher's copy and `Install_Dashboard.bat` in step.
+- **Pull request checklist matches the current rules.** It names all three URL pairs, the source manifest, the lint step and the browser scenarios, and says that `BIND_HOST` never changes.
+- **Housekeeping.** Duplicate test-harness export names removed; contributor line counts updated.
+
 ## 6.62
 
 - **Future review tracks stay searchable.** The 6.61 refactor treated every fixed-field track as already indexed by the legacy record fields. New tracks again index their task label, displayed person, raw status and department by default. Existing views keep their search output.

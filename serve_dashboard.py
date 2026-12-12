@@ -71,7 +71,13 @@ import report_cache
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.62"
+VERSION = "6.63"
+
+# The oldest Python the program supports (AGENTS.md hard rule 9). The
+# desktop app and installer refuse older ones with a dialog that says what to
+# do (launch_app.MIN_PYTHON must match; a test checks) instead of failing
+# later on a language feature the old Python lacks.
+MIN_PYTHON = (3, 14)
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -2410,8 +2416,8 @@ def collect_diagnostics(skip_ssrs=False, database=False):
         checks.append({"check": name, "status": "pass" if ok else "fail",
                        "message": passed if ok else failed})
 
-    check("python", sys.version_info >= (3, 14), "Python meets the minimum requirement.",
-          "Install Python 3.14 or newer and run the command again.")
+    check("python", sys.version_info >= MIN_PYTHON, "Python meets the minimum requirement.",
+          "Install Python %d.%d or newer and run the command again." % MIN_PYTHON)
     windows = os.name == "nt"
     check("windows", windows, "Running on Windows.",
           "Run this diagnostic on the staff Windows PC for integrated-authentication checks.")

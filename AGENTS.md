@@ -19,7 +19,7 @@ Two runtime pieces, both deliberately dependency-free:
   `report_scripts.py` re-export their names). `sql_workers.py` owns the
   reusable child processes and `report_cache.py` the single-flight caches.
   All of these modules ship beside the server in every release.
-- `Permit_Review_Dashboard.html` — a single self-contained file (~15,000
+- `Permit_Review_Dashboard.html` — a single self-contained file (~15,600
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
   from `src/`** (see below); edit the sources, never this file.
@@ -137,7 +137,10 @@ no city network and no SSRS access. Therefore:
    wrappers; put launcher logic in the `.ps1`.
 9. **Python 3.14 is the minimum.** Staff run 3.14 or newer; do not add
    code that needs a newer version than that. CI runs 3.14 on Windows and
-   Ubuntu.
+   Ubuntu. The minimum is `MIN_PYTHON` in `serve_dashboard.py`, copied in
+   `launch_app.py` (checked before the server is imported); the desktop app
+   and the installer refuse an older Python with a dialog. Run the tests with
+   3.14 locally too: on an older Python the launcher tests see that refusal.
 10. **The desktop app never needs a console, and updates never edit in place.**
    Staff open the dashboard from a desktop shortcut that runs
    `Permit_Dashboard.pyw` under `pythonw` (no console at all; see
@@ -167,7 +170,7 @@ must say what to *do*, not just what failed (see `_hint_for_code`).
 
 **JavaScript** (inside the HTML): match existing style — `var`, `function`
 declarations, no ES modules, no classes, no arrow functions, no
-`let`/`const`/template literals (the existing ~13,500 lines use none of
+`let`/`const`/template literals (the existing ~13,800 lines use none of
 these; stay consistent; `tests/test_repo_invariants.py` enforces it). Section banners look like
 `// ====` lines; keep new code in the right section. All user-configurable
 values live in the `CONFIG` object near the top of the script. Escape

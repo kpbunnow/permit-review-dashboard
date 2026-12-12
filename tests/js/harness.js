@@ -35,7 +35,7 @@ const EXPORTS = [
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
   "safeDecode", "parseReportXml", "cleanServerVersion", "EMAIL_TEMPLATES", "buildComposeUrl", "renderOneRecord", "workPersonText", "renderContactPanel", "metricsHtml",
   "recordFilterState", "recordAgeState", "normalizeSavedFilters", "sameFilters", "STATE", "CONFIG", "asciiFold", "readyAwareFilter", "landUseStatusMeaning", "workUntrackedIds", "emptyStateText", "checkMissingFlags", "WORK_ACTIONS"
-  , "SCOPED_SOURCES", "SCOPED_CACHE", "scopedParamValue", "scopedQuery", "scopeKey", "scopedUrl", "parseScopedAnswer", "scopedFetch", "scopedImport", "scopedChain", "loadScopedPage", "_scopedChains", "scopedView", "scopedCoverageHtml", "scopedSectionHtml", "detailSectionsHtml", "DETAIL_SECTIONS"
+  , "SCOPED_SOURCES", "SCOPED_CACHE", "scopedParamValue", "scopedQuery", "scopeKey", "scopedUrl", "parseScopedAnswer", "scopedFetch", "scopedImport", "scopedChain", "loadScopedPage", "_scopedChains", "scopedView", "scopedCoverageHtml", "scopedSectionHtml"
   , "parseIssuedContactsXml", "mergeIssuedContactRows", "parseIssuedInspectionsXml", "mergeIssuedInspectionRows", "issuedContactName", "inspectionsHtml", "inspectionRows", "inspectionTone", "reportCompanions", "INSPECTIONS_SOURCE"
 ];
 
