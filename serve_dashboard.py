@@ -68,7 +68,7 @@ import source_requests
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.56"
+VERSION = "6.57"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -319,6 +319,37 @@ ACCELA_HOST = "madison-prod-av.accela.com"
 ACCELA_RECORD_PATH = "/portlets/cap/capsummary/CapTabSummary.do"
 ACCELA_LINK_PARAMS = ("mode", "module", "serviceProviderCode", "ID1", "ID2", "ID3", "clearForm")
 ACCELA_OPEN_HEADER = "X-Permit-Dashboard"
+
+# "Report a problem" (6.57): who the page's problem-report draft is addressed
+# to. Set once for the office as support_email in launcher_settings.ini (or
+# per computer in settings.ini, or PERMIT_DASH_SUPPORT_EMAIL for the console
+# launchers). Blank: the draft opens with no recipient and the person adds
+# it. Only a plain address is accepted, so the setting cannot add other
+# mail headers to the draft.
+SUPPORT_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
+
+
+def set_support_email(value):
+    """Use `value` as the problem-report address. Returns False (and changes
+    nothing) when it is not one plain email address; blank clears it."""
+    global SUPPORT_EMAIL
+    value = str(value or "").strip().strip('"')
+    if value and not SUPPORT_EMAIL_RE.match(value):
+        return False
+    SUPPORT_EMAIL = value
+    return True
+
+
+SUPPORT_EMAIL = ""
+_SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT_EMAIL", ""))
+# The page's connection checks (/diagnostics.json) are the --diagnose report
+# without the database counts. They download each report once, so one answer
+# is shared for a minute, and the request must carry ACCELA_OPEN_HEADER: a
+# web page elsewhere cannot send that header to this server, so it cannot
+# start the checks.
+DIAGNOSTICS_CACHE_SECONDS = 60
+_diagnostics_lock = threading.Lock()
+_diagnostics_cache = {"at": None, "body": None}
 
 # The dashboard HTML that lives next to this script.
 DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
@@ -2107,8 +2138,29 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         elif path == "/ping":
             note_ping()
             self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
+        elif path == "/support.json":
+            # 6.57: where "Report a problem" sends its draft.
+            self._send_bytes(200, "application/json", json.dumps(
+                {"version": VERSION, "support_email": SUPPORT_EMAIL}).encode("ascii"))
+        elif path == "/diagnostics.json":
+            self._serve_diagnostics()
         else:
             self.send_error(404, "Not found")
+
+    def _serve_diagnostics(self):
+        """The --diagnose report (no database counts) for "Report a problem".
+        It names no paths, users, machines, addresses or raw errors."""
+        if self.headers.get(ACCELA_OPEN_HEADER) != "diagnose":
+            self._send_text(403, "This request was refused.")
+            return
+        with _diagnostics_lock:             # one run at a time; others share it
+            now = time.monotonic()
+            if _diagnostics_cache["at"] is None or now - _diagnostics_cache["at"] > DIAGNOSTICS_CACHE_SECONDS:
+                report = collect_diagnostics()
+                _diagnostics_cache["body"] = json.dumps(report, ensure_ascii=True).encode("ascii")
+                _diagnostics_cache["at"] = time.monotonic()
+            body = _diagnostics_cache["body"]
+        self._send_bytes(200, "application/json", body)
 
     def do_POST(self):
         if not self._host_allowed():
@@ -2697,6 +2749,8 @@ def main():
              VERSION, PORT, socket.gethostname())
     for env in _SOURCE_ENV_PROBLEMS:
         log.warning("%s is not one of %s; it was ignored", env, ", ".join(DATA_SOURCES))
+    if _SUPPORT_ENV_PROBLEM:
+        log.warning("PERMIT_DASH_SUPPORT_EMAIL is not one email address; it was ignored")
     log.info("Data sources: active workflow %s, Historic %s", ACTIVE_WORKFLOW_SOURCE, HISTORIC_SOURCE)
     if not service_mode:
         _print_banner(not args.no_browser)

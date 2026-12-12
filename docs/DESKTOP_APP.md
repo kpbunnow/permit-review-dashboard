@@ -96,6 +96,26 @@ computer tries the database first. To put one computer back on the report
 server, set the key to `report` in its `settings.ini`; to put everyone back,
 set it to `report` in the release's `launcher_settings.ini` and publish.
 
+### Where problem reports go (6.57)
+
+**Report a problem** (in Support details, and on the error screen) opens an
+email draft that holds what the person typed, where they were in the
+dashboard, the Support details lines, where recent page errors happened and,
+if they ask for it, the connection checks of `--diagnose` (without the
+database counts). It holds no permit records, names, file names or paths.
+The person sees the whole text first, and they send the draft themselves.
+Set the address once, in the release's `launcher_settings.ini`:
+
+```ini
+[launcher]
+support_email = maintainer@example.com
+```
+
+Use one plain address. Anything else is ignored and the log says so. Left
+blank, the draft opens with no recipient. A computer's own `settings.ini`
+can set a different one, and `PERMIT_DASH_SUPPORT_EMAIL` sets it for the
+console launchers.
+
 ## Publishing a release (after the first install)
 
 **When you copy releases by hand** (the usual case: whoever builds the release

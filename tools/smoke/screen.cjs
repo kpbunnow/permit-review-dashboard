@@ -543,4 +543,49 @@ module.exports = async function (scenario, origin) {
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       }
     });
+
+    await scenario("6.57: Report a problem shows the whole report, runs the checks and opens a draft without record data", async p => {
+      await p.addInitScript(() => {
+        window.__mail = []; window.__clip = [];
+        const real = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+          return real.call(this);
+        };
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
+      });
+      let header = null;
+      await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({version:"6.57", support_email:"maintainer@example.com"})}));
+      await p.route("**/diagnostics.json", r => { header = r.request().headers()["x-permit-dashboard"];
+        r.fulfill({contentType:"application/json", body:JSON.stringify({schema_version:1, result:"fail",
+          checks:[{check:"ssrs", status:"fail", message:"Ask the report administrator for access."}]})}); });
+      await p.goto(origin); await count(p, 4);
+      await p.locator('#supportDetails > summary').click();
+      await p.locator('#problemBtn').click();
+      assert.equal(await p.locator('#problemDialog').isVisible(), true);
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'problemWhat');
+      await p.waitForFunction(() => /maintainer@example\.com/.test(document.getElementById('problemTo').textContent));
+      await p.locator('#problemWhat').fill('Refresh shows nothing');
+      let preview = await p.locator('#problemPreview').textContent();
+      assert.match(preview, /What happened:\nRefresh shows nothing/);
+      assert.match(preview, /Where: Building Code Review > /);
+      assert.match(preview, /Server version: /);
+      assert.match(preview, /Connection checks: not run/);
+      await p.locator('#problemChecksBtn').click();
+      await p.waitForFunction(() => /Checks finished/.test(document.getElementById('problemStatus').textContent));
+      assert.equal(header, 'diagnose');
+      preview = await p.locator('#problemPreview').textContent();
+      assert.match(preview, /- ssrs: fail\. Ask the report administrator for access\./);
+      // No record data: none of the listed permit numbers appear.
+      assert.doesNotMatch(preview, /TEST-2026-\d{4}/);
+      await p.locator('#problemEmailBtn').click();
+      await p.waitForFunction(() => window.__mail.length === 1);
+      const mail = await p.evaluate(() => window.__mail[0]);
+      assert.match(mail, /^mailto:maintainer@example\.com\?subject=Permit%20Dashboard%20problem%20report/);
+      const sent = decodeURIComponent(mail) + (await p.evaluate(() => window.__clip.join('')));
+      assert.match(sent, /Refresh shows nothing|paste/i);
+      assert.doesNotMatch(sent, /TEST-2026-\d{4}/);
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#problemDialog').isVisible(), false);
+    });
 };

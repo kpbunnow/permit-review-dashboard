@@ -228,6 +228,7 @@ function wireRecoveryButtons(){
     document.getElementById("q").focus();
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
+  wireProblemReport();
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
 }
 
@@ -274,6 +275,14 @@ function errorLocation(err){
   return name + (names.length ? " in " + names.join(" < ") : "");
 }
 function updateSupportSummary(){
+  var lines = supportSummaryLines();
+  ["supportSummary", "errorSupportSummary"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.textContent = lines.join("\n");
+  });
+}
+// The Support details lines; "Report a problem" (6.57) sends the same ones.
+function supportSummaryLines(){
   var stage = _lastLoadError && _lastLoadError.stage;
   var safeStage = ["fetch", "parse", "file", "render"].indexOf(stage) >= 0 ? stage : "unknown";
   var lines = ["Permit Review Dashboard", "Server version: " + (STATE.serverVersion || "unavailable"),
@@ -297,10 +306,7 @@ function updateSupportSummary(){
   lines = lines.concat(perfSummaryLines());
   lines.push("Accela default link module: " + CONFIG.ACCELA.DEFAULT_MODULE);
   lines.push(accelaSupportLine());
-  ["supportSummary", "errorSupportSummary"].forEach(function(id){
-    var el = document.getElementById(id);
-    if (el) el.textContent = lines.join("\n");
-  });
+  return lines;
 }
 
 // --- Manual file loading (fallback when the local server can't reach SSRS)

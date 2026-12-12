@@ -1,0 +1,89 @@
+"use strict";
+// 6.57: Report a problem. The email draft holds what the person typed, where
+// they were, the Support details lines, where recent page errors happened and
+// the connection checks, and never record data or raw error text.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {load} = require('./harness');
+
+function D() { return load(); }
+
+test('browser line names the browser and major version only', () => {
+  const d = D();
+  const edge = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.4370.61';
+  assert.equal(d.browserLine(edge), 'Edge 158');
+  assert.equal(d.browserLine('Mozilla/5.0 (X11) Chrome/131.0.1 Safari/537.36'), 'Chrome 131');
+  assert.equal(d.browserLine('Mozilla/5.0 Firefox/130.0'), 'Firefox 130');
+  assert.equal(d.browserLine(''), 'Other browser');
+});
+
+test('connection checks become plain short lines', () => {
+  const d = D();
+  assert.deepEqual([...d.diagnosticsLines(null)], ['Connection checks: not run']);
+  assert.deepEqual([...d.diagnosticsLines({error: 'HTTP 403'})], ['Connection checks: could not run (HTTP 403)']);
+  const lines = d.diagnosticsLines({result: 'fail', checks: [
+    {check: 'ssrs', status: 'fail', message: 'Ask support.\r\nline two\u0000' + 'x'.repeat(400)},
+    {check: 'python', status: 'pass', message: 'ok'}]});
+  assert.equal(lines[0], 'Connection checks: fail');
+  assert.match(lines[1], /^- ssrs: fail\. Ask support\.  line two /);
+  assert.ok(lines[1].length < 340);
+  assert.ok(!/[\r\n\u0000]/.test(lines[1]));
+  assert.equal(lines[2], '- python: pass. ok');
+});
+
+test('the report holds every part, in order', () => {
+  const d = D();
+  const at = new Date('2026-12-12T15:00:00Z');
+  const text = d.problemReportText({
+    what: '  The list stays empty after Refresh  ', where: 'Building Code Review > Building Code (plan)', at,
+    browser: 'Edge 158', screen: '1366x900', summary: ['Permit Review Dashboard', 'Server version: 6.57'],
+    errors: [{at, where: 'TypeError in renderAll < apply'}], checks: {result: 'pass', checks: []}});
+  const order = ['What happened:', 'The list stays empty after Refresh', 'Where: Building Code Review > Building Code (plan)',
+    'When: 2026-12-12T15:00:00.000Z', 'Browser: Edge 158, window 1366x900', 'Server version: 6.57',
+    'Recent page errors:', '- 2026-12-12T15:00:00.000Z TypeError in renderAll < apply', 'Connection checks: pass',
+    'holds no permit records'];
+  let from = 0;
+  order.forEach(part => { const i = text.indexOf(part, from); assert.ok(i >= from, part); from = i; });
+});
+
+test('an empty description and no errors still read clearly', () => {
+  const d = D();
+  const text = d.problemReportText({what: '', where: 'x', at: new Date(0), browser: 'b', screen: 's', summary: [], errors: [], checks: null});
+  assert.match(text, /What happened:\n\(not described\)/);
+  assert.match(text, /Recent page errors: none/);
+  assert.match(text, /Connection checks: not run/);
+});
+
+test('what the person types is capped', () => {
+  const d = D();
+  const text = d.problemReportText({what: 'a'.repeat(5000), where: 'x', at: new Date(0), browser: 'b', screen: 's', summary: [], errors: [], checks: null});
+  assert.ok(!text.includes('a'.repeat(2001)));
+  assert.ok(text.includes('a'.repeat(2000)));
+});
+
+test('page errors keep where they happened, never the message, and only the last five', () => {
+  const d = D();
+  for (let i = 0; i < 7; i++) {
+    const err = new TypeError('Cannot read BLD-2026-0042 at 123 Example St');
+    err.stack = 'TypeError: Cannot read BLD-2026-0042\n    at renderAll (file:///C:/Users/someone/x.html:1:2)\n    at apply (x:1:1)';
+    d.notePageError(err, new Date(i * 1000));
+  }
+  assert.equal(d.PROBLEM.errors.length, 5);
+  assert.equal(d.PROBLEM.errors[0].at.getTime(), 2000);
+  const where = d.PROBLEM.errors[4].where;
+  assert.equal(where, 'TypeError in renderAll < apply');
+});
+
+test('the subject names the version', () => {
+  const d = D();
+  assert.equal(d.problemSubject('6.57'), 'Permit Dashboard problem report (v6.57)');
+  assert.equal(d.problemSubject(null), 'Permit Dashboard problem report (vunknown)');
+});
+
+test('the draft goes through the contact-email route, with or without an address', () => {
+  const d = D();
+  d.CONFIG.EMAIL_MODE = 'mailto';
+  const plan = d.planEmail(['someone@example.com'], d.problemSubject('6.57'), 'short body');
+  assert.match(plan.url, /^mailto:someone@example\.com\?subject=Permit%20Dashboard%20problem%20report/);
+  assert.match(d.planEmail([], 's', 'b').url, /^mailto:\?subject=s&body=b$/);
+});

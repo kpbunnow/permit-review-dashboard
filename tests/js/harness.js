@@ -19,6 +19,7 @@ const HTML_PATH = path.join(__dirname, "..", "..", "Permit_Review_Dashboard.html
 const TAIL = "})();";
 
 const EXPORTS = [
+  "browserLine", "diagnosticsLines", "problemReportText", "problemSubject", "notePageError", "PROBLEM",
   "openAccela", "openAccelaWindow", "inAppWindow", "accelaSupportLine", "applyModuleOverride",
   "scheduleReportPaint",
   "permitMembershipRow", "renderRecordPlaceholder", "taskCategoryMatches",

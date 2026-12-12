@@ -49,6 +49,7 @@
       <button id="helpBtn" type="button" class="secondary">Why is this failing?</button>
       <button id="clearPreferencesBtn" type="button" class="secondary">Clear saved preferences</button>
       <button id="returnToDataBtn" type="button" class="secondary hidden">Return to last successful data</button>
+      <button id="problemBtnError" type="button" class="secondary">Report a problem</button>
     </div>
     <details id="statusSupport" class="hidden">
       <summary>Support details</summary>
@@ -238,6 +239,9 @@
       <ul id="dataHealth" class="health-list"></ul>
     </details>
     <pre id="supportSummary"></pre>
+    <!-- 6.57: the lines above, the page's recent errors and (on request)
+         the connection checks, as an email draft to the maintainer. -->
+    <button id="problemBtn" type="button">Report a problem</button>
     <!-- Load XML reports: the fallback when the server cannot fetch a
          report (moved from the header in 6.21; the source banner offers it
          too whenever a report fails). -->
@@ -251,6 +255,24 @@
     <button id="clearSavedViewBtn" type="button">Clear saved view</button>
   </details>
 </main>
+
+<!-- Report a problem (6.57, C5-problem-report.js). The person sees the whole
+     text before a draft is made; nothing is sent on its own. -->
+<dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
+  <h2 id="problemTitle">Report a problem</h2>
+  <label for="problemWhat">What happened, and what were you doing? (Leave out applicant names and contact details.)</label>
+  <textarea id="problemWhat" rows="4" maxlength="2000"></textarea>
+  <div class="problem-actions">
+    <button id="problemChecksBtn" type="button" class="secondary">Run connection checks</button>
+    <button id="problemEmailBtn" type="button">Create email</button>
+    <button id="problemCopyBtn" type="button" class="secondary">Copy text</button>
+    <button id="problemCloseBtn" type="button" class="secondary">Close</button>
+  </div>
+  <p id="problemStatus" class="problem-status" role="status"></p>
+  <p id="problemTo" class="problem-to"></p>
+  <p class="problem-note">This is everything the email will contain. It has no permit records, file names or paths.</p>
+  <pre id="problemPreview" class="problem-preview"></pre>
+</dialog>
 
 <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
 <aside id="drawer" class="drawer hidden" role="dialog" aria-labelledby="drawerTitle" aria-modal="true">

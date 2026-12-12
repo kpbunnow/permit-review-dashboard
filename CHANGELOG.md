@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.57
+
+- **Report a problem.** A new button in Support details, also on the error screen, opens a short form: what happened, and a **Run connection checks** button (the `--diagnose` checks without the database counts, usually under a minute). **Create email** opens a draft to the dashboard maintainer. The draft holds what was typed, the section and view, the browser and window size, the Support details lines, where any recent page errors happened, and the check results. It holds no permit records, names, file names or paths. The whole text is shown before the draft is made, and nothing is sent automatically. **Copy text** copies it instead. The address is `support_email` in `launcher_settings.ini`, set once before publishing; left blank, the draft opens with no recipient.
+- **Developers:** CI runs every browser scenario in Microsoft Edge on Windows as well as Chromium on Linux (`SMOKE_CHANNEL=msedge`).
+
 ## 6.56
 
 - **Database answers arrive sooner.** Each database query used to start a new copy of PowerShell and compile the row writer before it could run, on every Refresh and for every list. The dashboard now keeps up to two PowerShells running while it is open. Each one compiles the writer once and then answers query after query. The first is started as the dashboard opens, so the first list does not wait for it either. Queries that run at the same time still get their own PowerShell. One that answers wrongly is ended and the query is retried the old way, so a Refresh never fails because of this. One unused for 15 minutes is ended to free its memory. On a GitHub test computer this saves about a third of a second per query; on city PCs, where security software makes PowerShell slower to start, it should save more.
