@@ -62,13 +62,21 @@
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
-    tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }] },
+    tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }],
+    // The row's filter and age values (recordFilterState, recordAgeState);
+    // a task-list track's come from its primary task (trackRowValues).
+    rowValues: function(f, a){ return { has: f.hasPlanActive, cat: f.planCatFilter, sub: f.planSubFilter,
+      rev: f.planReviewer, days: a.planDays, stxt: a.planSTxt, waiting: a.planWait }; } },
   zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
-    tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }] },
+    tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }],
+    rowValues: function(f, a){ return { has: f.hasZonActive, cat: f.zonCatFilter, sub: f.zonSubFilter,
+      rev: f.zonReviewer, days: a.zonDays, stxt: a.zonSTxt, waiting: a.zonWait }; } },
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
           reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks", namesTasks: "several",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
-                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] },
+                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }],
+          rowValues: function(f, a){ return { has: f.hasHistActive, cat: f.histCatFilter, sub: f.histSubFilter,
+            rev: f.histReviewer, days: a.histDays, stxt: a.histSTxt, waiting: a.histWait }; } },
   // Land use workflow tasks (56-land-use.js). No time limits yet (staff
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.

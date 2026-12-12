@@ -39,30 +39,17 @@
 var HISTORY = {rows: null, at: null, fetchedAt: null, triedAt: null, loading: null, error: null, track: null};
 
 function parseHistoryXml(text, sourceLabel){
-  var where = sourceLabel || "The review history";
-  try {
-    var doc = readXmlDocument(text, where);
-    var root = doc.documentElement;
-    if (!root || root.localName !== "Report" ||
-        (root.namespaceURI !== CONFIG.HISTORY.NAMESPACE && root.getAttribute("Name") !== CONFIG.HISTORY.NAMESPACE)) {
-      throw new Error(where + " is not the dashboard's review history.");
+  var rows = parseSourceRows(text, sourceLabel || "The review history", {
+    namespace: CONFIG.HISTORY.NAMESPACE, what: "review history", maxRows: CONFIG.HISTORY.MAX_ROWS,
+    check: function(row){
+      Object.keys(row).forEach(function(k){
+        if (row[k].length > CONFIG.HISTORY.MAX_VALUE_CHARS) throw reportLimitError();
+      });
+      return !row.RecordID || !row.Task || !row.Status ? "a row has no RecordID, Task or Status." : "";
     }
-    var details = doc.getElementsByTagNameNS(CONFIG.HISTORY.NAMESPACE, "Details");
-    if (details.length > CONFIG.HISTORY.MAX_ROWS) throw reportLimitError();
-    var rows = [];
-    for (var i = 0; i < details.length; i++) {
-      var row = {}, attrs = details[i].attributes;
-      for (var a = 0; a < attrs.length; a++) {
-        if (attrs[a].value.length > CONFIG.HISTORY.MAX_VALUE_CHARS) throw reportLimitError();
-        row[attrs[a].name] = attrs[a].value;
-      }
-      if (!row.RecordID || !row.Task || !row.Status) {
-        throw new Error(where + " has an unexpected layout: a row has no RecordID, Task or Status.");
-      }
-      rows.push(row);
-    }
-    return rows;
-  } catch (err) { err.stage = "parse"; throw err; }
+  });
+  delete rows.via;           // the history answer's source is in its headers
+  return rows;
 }
 
 // Which fixed review track a history task belongs to (CONFIG.TASKS.TRACK_TASKS),
@@ -202,77 +189,97 @@ function historyMetrics(rows, track, today){
       return true;
     });
     if (!ev.length || scopeUnavailable) return;
-    var touched = false, firstSeen = false, ended = false, infoAt = null, resubAt = null;
-    var finalNorm = null, reopenedHere = false;
-    var touch = function(d){ if (inWindow(d)) touched = true; };
-    for (var i = 0; i < ev.length; i++) {
-      var e = ev[i], prev = i ? ev[i - 1] : null;
-      if (prev && prev.norm === e.norm) continue;         // a re-save changes nothing
-      if (finalNorm !== null && !reopenedHere) {
-        reopenedHere = true;
-        if (inWindow(e.date)) m.reopened++;
-        touch(e.date);
-      }
-      finalNorm = null;
-      var decision = e.kind === "approve" || e.kind === "deny" || e.kind === "info";
-      if (decision) {
-        if (!firstSeen && !ended) {
-          if (i === 0) { if (inWindow(e.date)) m.firstExcluded++; }
-          else if (inWindow(e.date)) m.firstDecision.push(daysBetween(ev[0].date, e.date));
-        }
-        firstSeen = true; ended = false;
-        if (resubAt) {
-          if (inWindow(e.date)) m.reReview.push(daysBetween(resubAt, e.date));
-          resubAt = null;
-        }
-        if (infoAt && e.kind !== "info") {
-          if (inWindow(e.date)) m.waitsUnmeasured++;
-          infoAt = null;
-        }
-        if (e.kind === "info" && !infoAt) infoAt = e.date;
-        if (inWindow(e.date)) {
-          m.decisions++; m[e.kind]++;
-          var who = staffName(e.by) || "Not recorded";   // one name per person (6.34)
-          if (!m.byPerson[who]) m.byPerson[who] = {decisions: 0, approve: 0, info: 0, deny: 0};
-          m.byPerson[who].decisions++; m.byPerson[who][e.kind]++;
-        }
-        touch(e.date);
-        if (e.kind !== "info") finalNorm = e.norm;
-      } else if (e.kind === "resubmit") {
-        if (infoAt) {
-          if (inWindow(e.date)) { m.waits.push(daysBetween(infoAt, e.date)); m.cycles++; }
-          touch(e.date);
-          infoAt = null;
-        }
-        // A reported resubmission starts re-review even without a prior
-        // info request, including work reactivated after withdrawal.
-        ended = false;
-        resubAt = e.date;
-        touch(e.date);
-      } else if (e.kind === "terminal") {
-        if (!firstSeen && !ended && inWindow(e.date)) m.endedUndecided++;
-        if (infoAt && inWindow(e.date)) m.waitsUnmeasured++;
-        if (resubAt && inWindow(e.date)) m.reReviewUnmeasured++;
-        infoAt = null; resubAt = null; ended = true;
-        touch(e.date);
-      } else {
-        ended = false;
-      }
-    }
-    // Still open today: counted however long ago it started, since it is
-    // still running at the end of the window.
-    // A narrowed answer cannot count older open work that may also exist
-    // among omitted instances. Match the period promised by the notice.
-    var openInScope = !narrowed || ev.some(function(e){ return inWindow(e.date); });
-    if (openInScope && !firstSeen && !ended) { m.firstOpen++; touched = true; }
-    if (openInScope && infoAt) { m.waitsOpen++; touched = true; }
-    if (openInScope && resubAt) { m.reReviewOpen++; touched = true; }
-    if (touched) m.instances++;
+    historyCountInstance(m, ev, inWindow, narrowed);
   });
   m.medianFirst = historyMedian(m.firstDecision);
   m.medianWait = historyMedian(m.waits);
   m.medianReReview = historyMedian(m.reReview);
   return m;
+}
+
+// One task instance's events (in order, none after today) added to the
+// metrics m. st follows the instance: has a first decision been seen, did it
+// end, is an information request (infoAt) or a re-review (resubAt) open, and
+// was it reopened after a final decision.
+function historyCountInstance(m, ev, inWindow, narrowed){
+  var st = {touched: false, firstSeen: false, ended: false, infoAt: null, resubAt: null,
+    finalNorm: null, reopenedHere: false};
+  st.touch = function(d){ if (inWindow(d)) st.touched = true; };
+  for (var i = 0; i < ev.length; i++) {
+    var e = ev[i], prev = i ? ev[i - 1] : null;
+    if (prev && prev.norm === e.norm) continue;         // a re-save changes nothing
+    if (st.finalNorm !== null && !st.reopenedHere) {
+      st.reopenedHere = true;
+      if (inWindow(e.date)) m.reopened++;
+      st.touch(e.date);
+    }
+    st.finalNorm = null;
+    if (e.kind === "approve" || e.kind === "deny" || e.kind === "info") historyDecision(m, st, ev, i, inWindow);
+    else if (e.kind === "resubmit") historyResubmission(m, st, e, inWindow);
+    else if (e.kind === "terminal") historyEnd(m, st, e, inWindow);
+    else st.ended = false;
+  }
+  // Still open today: counted however long ago it started, since it is
+  // still running at the end of the window.
+  // A narrowed answer cannot count older open work that may also exist
+  // among omitted instances. Match the period promised by the notice.
+  var openInScope = !narrowed || ev.some(function(e){ return inWindow(e.date); });
+  if (openInScope && !st.firstSeen && !st.ended) { m.firstOpen++; st.touched = true; }
+  if (openInScope && st.infoAt) { m.waitsOpen++; st.touched = true; }
+  if (openInScope && st.resubAt) { m.reReviewOpen++; st.touched = true; }
+  if (st.touched) m.instances++;
+}
+
+// A decision (approve, deny or information request): ev[i].
+function historyDecision(m, st, ev, i, inWindow){
+  var e = ev[i], counted = inWindow(e.date);
+  if (!st.firstSeen && !st.ended) {
+    if (i === 0) { if (counted) m.firstExcluded++; }
+    else if (counted) m.firstDecision.push(daysBetween(ev[0].date, e.date));
+  }
+  st.firstSeen = true; st.ended = false;
+  if (st.resubAt) {
+    if (counted) m.reReview.push(daysBetween(st.resubAt, e.date));
+    st.resubAt = null;
+  }
+  if (st.infoAt && e.kind !== "info") {
+    if (counted) m.waitsUnmeasured++;
+    st.infoAt = null;
+  }
+  if (e.kind === "info" && !st.infoAt) st.infoAt = e.date;
+  if (counted) {
+    m.decisions++; m[e.kind]++;
+    var who = staffName(e.by) || "Not recorded";   // one name per person (6.34)
+    if (!m.byPerson[who]) m.byPerson[who] = {decisions: 0, approve: 0, info: 0, deny: 0};
+    m.byPerson[who].decisions++; m.byPerson[who][e.kind]++;
+  }
+  st.touch(e.date);
+  if (e.kind !== "info") st.finalNorm = e.norm;
+}
+
+// A resubmission: ends an open information request (its wait is measured)
+// and starts a re-review.
+function historyResubmission(m, st, e, inWindow){
+  if (st.infoAt) {
+    if (inWindow(e.date)) { m.waits.push(daysBetween(st.infoAt, e.date)); m.cycles++; }
+    st.touch(e.date);
+    st.infoAt = null;
+  }
+  // A reported resubmission starts re-review even without a prior
+  // info request, including work reactivated after withdrawal.
+  st.ended = false;
+  st.resubAt = e.date;
+  st.touch(e.date);
+}
+
+// A terminal status (withdrawn, void ...): whatever was open is unmeasured.
+function historyEnd(m, st, e, inWindow){
+  var counted = inWindow(e.date);
+  if (!st.firstSeen && !st.ended && counted) m.endedUndecided++;
+  if (st.infoAt && counted) m.waitsUnmeasured++;
+  if (st.resubAt && counted) m.reReviewUnmeasured++;
+  st.infoAt = null; st.resubAt = null; st.ended = true;
+  st.touch(e.date);
 }
 
 function historyDays(v){

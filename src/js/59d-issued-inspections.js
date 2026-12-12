@@ -13,33 +13,16 @@
 // only enriches permits the summary listed: it never adds a permit.
 
 function parseIssuedInspectionsXml(text, sourceLabel){
-  try { return parseIssuedInspectionsXmlContent(text, sourceLabel || "The issued-permit inspection summary"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuedInspectionsXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  if (!issuedInspectionsRootMatches(doc.documentElement)) {
-    throw new Error(where + " is not the dashboard's issued-permit inspection summary.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending))) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID or inspection counts.");
+  return parseSourceRows(text, sourceLabel || "The issued-permit inspection summary", {
+    namespace: CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, what: "issued-permit inspection summary",
+    check: function(row){
+      return !row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
+        "a row has no RecordID or inspection counts." : "";
     }
-    rows.push(row);
-  }
-  rows.via = doc.documentElement.getAttribute("DashboardSource") || "";
-  return rows;
+  });
 }
 
-function issuedInspectionsRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE ||
-     root.getAttribute("Name") === CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE);
-}
+function issuedInspectionsRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE); }
 
 // Gives each listed permit its summary and redraws its row comment. A row for
 // a permit the summary did not list (the two answers came at different

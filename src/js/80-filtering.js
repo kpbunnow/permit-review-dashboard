@@ -463,17 +463,7 @@ function syncQueueChips(rt){
   var more = self ? kids.filter(function(k){ return !k.queueMain; }) : [];
   function chip(k){
     var isSelf = k.id === parent;
-    // The parent's own count reads its report and, when it declares one, the
-    // report its excludes come from (6.55: Ready To Issue reads "main").
-    var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
-    var need = needIds.some(function(id){ return !(reports[id] && reports[id].ok); });
-    var n;
-    if (need) n = "\u2026";
-    else if (isSelf) n = String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
-    else {
-      var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
-      n = String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
-    }
+    var n = queueChipCount(k, parent, reports);
     var on = k.id === rt;
     var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
       on ? "Back to all " + (parentDef.noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
@@ -492,6 +482,18 @@ function syncQueueChips(rt){
     queue.value = id === reviewType() || id === parent ? "all" : "view:" + id;
     onQueueChange();
   };
+}
+
+// The number on one queue chip, or "\u2026" while a report it needs has not
+// arrived. The parent's own count reads its report and, when it declares
+// one, the report its excludes come from (6.55: Ready To Issue reads "main").
+function queueChipCount(k, parent, reports){
+  var isSelf = k.id === parent;
+  var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
+  if (needIds.some(function(id){ return !(reports[id] && reports[id].ok); })) return "\u2026";
+  if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
+  var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
+  return String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
 }
 
 // The Queue choice: a queue view opens that view; any other choice made

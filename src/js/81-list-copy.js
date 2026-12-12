@@ -51,13 +51,7 @@ function copyList(btn){
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";
-  var label = btn.dataset.label || btn.textContent;
-  btn.dataset.label = label;
-  function say(text){
-    btn.textContent = text;
-    clearTimeout(btn._tCopy);
-    btn._tCopy = setTimeout(function(){ btn.textContent = btn.dataset.label; }, 4000);
-  }
+  function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say("Nothing to copy"); return; }
   var table = listCopyTable(rows);
   var done = function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); };

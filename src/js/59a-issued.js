@@ -14,39 +14,21 @@
 // through a record track (F6) and never invents a review task for them.
 
 function parseIssuedXml(text, sourceLabel){
-  try { return parseIssuedXmlContent(text, sourceLabel || "The issued-permit summary"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuedXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!issuedRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's issued-permit summary.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.IssuedDate || !row.RecordGroup || !row.RecordType) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID, IssuedDate or record type.");
-    }
+  return parseSourceRows(text, sourceLabel || "The issued-permit summary", {
+    namespace: CONFIG.ISSUED.NAMESPACE, what: "issued-permit summary",
+    check: function(row){
+      return !row.RecordID || !row.IssuedDate || !row.RecordGroup || !row.RecordType ?
+        "a row has no RecordID, IssuedDate or record type." : "";
+    },
     // The record population is the source's own type metadata, never a
     // guess from the public number. Anything outside it is not listed.
-    if (collapse(row.RecordGroup) !== "permitting" || ["building", "zoning"].indexOf(collapse(row.RecordType)) < 0) {
-      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
-      continue;
+    inScope: function(row){
+      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0;
     }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+  });
 }
 
-function issuedRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUED.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUED.NAMESPACE);
-}
+function issuedRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUED.NAMESPACE); }
 
 // "Building / Residential / New" from the reported type hierarchy, without
 // the group every listed permit shares.

@@ -574,37 +574,16 @@ function renderPermitIdLink(p){
 function recordDataAttrs(p, f, a, searchBlob){
   return ' data-record-id="' + esc(p.record_id) + '"' +
     ' data-sign="' + (f.sign ? "1" : "0") + '"' +
-    ' data-hasplan="' + (f.hasPlanActive ? "1" : "0") + '"' +
-    ' data-haszon="' + (f.hasZonActive ? "1" : "0") + '"' +
-    ' data-hashist="' + (f.hasHistActive ? "1" : "0") + '"' +
-    ' data-plan-cat="' + esc(f.planCatFilter) + '"' +
-    ' data-zon-cat="' + esc(f.zonCatFilter) + '"' +
-    ' data-plan-sub="' + esc(f.planSubFilter) + '"' +
-    ' data-zon-sub="' + esc(f.zonSubFilter) + '"' +
-    ' data-hist-cat="' + esc(f.histCatFilter) + '"' +
-    ' data-hist-sub="' + esc(f.histSubFilter) + '"' +
-    ' data-hist-rev="' + esc(f.histReviewer) + '"' +
     // Only when there are some, so rows without Historic groups render as before.
     (f.histGroups.length ? ' data-hist-groups="' + esc(f.histGroups.join("|")) + '"' : '') +
     (f.histReviewers.length ? ' data-hist-revs="' + esc(f.histReviewers.join("|")) + '"' : '') +
     // Only when a permit has two open Historic tasks: then the metrics count
     // each under its own reviewer (REVIEW_TRACKS tasksAttr).
     (a.histTasks && a.histTasks.length > 1 ? ' data-hist-tasks="' + esc(JSON.stringify(a.histTasks)) + '"' : '') +
-    ' data-plan-rev="' + esc(f.planReviewer) + '"' +
-    ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
-    ' data-plan-days="' + (a.planDays != null ? a.planDays : "") + '"' +
-    ' data-plan-stxt="' + esc(a.planSTxt) + '"' +
-    ' data-plan-waiting="' + (a.planWait ? "1" : "0") + '"' +
-    ' data-zon-days="' + (a.zonDays != null ? a.zonDays : "") + '"' +
-    ' data-zon-stxt="' + esc(a.zonSTxt) + '"' +
-    ' data-zon-waiting="' + (a.zonWait ? "1" : "0") + '"' +
-    ' data-hist-days="' + (a.histDays != null ? a.histDays : "") + '"' +
-    ' data-hist-stxt="' + esc(a.histSTxt) + '"' +
-    ' data-hist-waiting="' + (a.histWait ? "1" : "0") + '"' +
-    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p) + recordViewAttrs(p);
+    ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a) + recordViewAttrs(p);
 }
 
 function renderOneRecord(p){
@@ -732,29 +711,42 @@ function trackOpenTag(p, b, def){
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
 function trackRowHtml(b, def, iss){
-  var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
-  var reviewer = assigned || actor, revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
+  var who = trackWho(b, def);
   var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
-  var lastAction = !!actor || (reviewer && b.reviewerLabel === "Last action by");
-  var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
-  var whoTitle = whoLabel + ": " + revTxt + (b.dept ? " (" + b.dept + ")" : "") +
-    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
-      : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
-  var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
     '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + (iss || '') + '</span>' +
-    '<span class="trk-who" title="' + esc(whoTitle) + '">' +
-      '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
-      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>'
-                : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(revTxt) + '</span>') +
+    '<span class="trk-who" title="' + esc(who.title) + '">' +
+      '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
+      (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
+                : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(who.text) + '</span>') +
       '</span>' +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
-    (days !== null && !isNaN(days) ? '<span class="trk-days' +
-      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '" title="' + days + ageUnit(days) + '">' + days +
-      '<span class="visually-hidden">' + ageUnit(days) + '</span></span>' : '') +
+    trackDaysHtml(b) +
   '</div>';
+}
+
+// The Staff column of a task line: the person (assignee, else the last
+// person who acted), the text shown, the label read aloud and the hover text.
+function trackWho(b, def){
+  var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
+  var name = assigned || actor, text = name || b.emptyReviewer || "Not Yet Assigned";
+  var lastAction = !!actor || (name && b.reviewerLabel === "Last action by");
+  var label = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
+  var title = label + ": " + text + (b.dept ? " (" + b.dept + ")" : "") +
+    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
+      : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
+  return {name: name, text: text, label: label, title: title};
+}
+
+// A further task line's own day count (the line on the record's row uses the
+// record's age column instead).
+function trackDaysHtml(b){
+  var days = b.date ? daysBetween(b.date, STATE.today) : null;
+  if (days === null || isNaN(days)) return '';
+  return '<span class="trk-days' + (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') +
+    '" title="' + days + ageUnit(days) + '">' + days + '<span class="visually-hidden">' + ageUnit(days) + '</span></span>';
 }
 
 // Day counts are bare numbers under the Days heading (6.21, staff request);
@@ -803,7 +795,7 @@ function buildSearchBlob(p, contacts, designers){
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(task){
-      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
+      if (!fixedFieldTrack(track)) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it

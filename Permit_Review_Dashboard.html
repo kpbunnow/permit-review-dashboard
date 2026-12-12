@@ -2747,13 +2747,21 @@ function templateOfferedFor(t, p){
 var REVIEW_TRACKS = {
   plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
-    tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }] },
+    tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }],
+    // The row's filter and age values (recordFilterState, recordAgeState);
+    // a task-list track's come from its primary task (trackRowValues).
+    rowValues: function(f, a){ return { has: f.hasPlanActive, cat: f.planCatFilter, sub: f.planSubFilter,
+      rev: f.planReviewer, days: a.planDays, stxt: a.planSTxt, waiting: a.planWait }; } },
   zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
-    tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }] },
+    tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }],
+    rowValues: function(f, a){ return { has: f.hasZonActive, cat: f.zonCatFilter, sub: f.zonSubFilter,
+      rev: f.zonReviewer, days: a.zonDays, stxt: a.zonSTxt, waiting: a.zonWait }; } },
   hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
           reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks", namesTasks: "several",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
-                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }] },
+                  { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }],
+          rowValues: function(f, a){ return { has: f.hasHistActive, cat: f.histCatFilter, sub: f.histSubFilter,
+            rev: f.histReviewer, days: a.histDays, stxt: a.histSTxt, waiting: a.histWait }; } },
   // Land use workflow tasks (56-land-use.js). No time limits yet (staff
   // asked for no warnings until they are agreed): ages are shown, never
   // flagged. A finished task says "Review done", as elsewhere.
@@ -4904,21 +4912,45 @@ function renderReviewBlocks(p){
   }).join("");
 }
 
-function extraTrackAttrs(p){
-  return Object.keys(REVIEW_TRACKS).filter(function(t){ return ["plan", "zon", "hist"].indexOf(t) < 0; })
-    .map(function(track){
-      var tasks = tasksFor(p, track), task = primaryReviewTask(tasks, track);
-      var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
-        days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
-        waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};
-      if (task && (REVIEW_TRACKS[track] || {}).startDate) {
-        attrs.startdays = task.startDate ? daysBetween(task.startDate, STATE.today) : "";
-        attrs.starttxt = task.startDate ? fmtDate(task.startDate) : "";
-      }
-      return ' data-has' + track + '="' + (tasks.length ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
-        return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
-      }).join("");
+// A track whose tasks are fixed permit fields (Plan, Zoning, Historic:
+// REVIEW_TRACKS "tasks"), as opposed to a task list a report supplies.
+function fixedFieldTrack(track){
+  return !!(REVIEW_TRACKS[track] || {}).tasks;
+}
+
+// One track's row values: the track's own rowValues (fixed-field tracks,
+// from the row's filter and age state), else its primary task's.
+function trackRowValues(p, track, f, a){
+  var def = REVIEW_TRACKS[track];
+  if (def.rowValues) return def.rowValues(f, a);
+  var tasks = tasksFor(p, track), task = primaryReviewTask(tasks, track);
+  var v = {has: tasks.length > 0, cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
+    days: task ? task.days : null, stxt: task && task.date ? fmtDate(task.date) : "",
+    waiting: !!task && (countFromIntake(task.status) || !task.date)};
+  // A track whose tasks also carry their own start date (startDate, 6.60).
+  if (task && def.startDate) {
+    v.startdays = task.startDate ? daysBetween(task.startDate, STATE.today) : "";
+    v.starttxt = task.startDate ? fmtDate(task.startDate) : "";
+  }
+  return v;
+}
+
+// Every track's data attributes on a row (data-has<track>, data-<track>-cat,
+// -sub, -rev, -days, -stxt, -waiting, and -startdays / -starttxt where the
+// track reports a start date), which the filters, sorting and
+// metrics read. One writer for all tracks (6.59; Plan, Zoning and Historic
+// used to be written by hand).
+function trackAttrs(p, f, a){
+  return Object.keys(REVIEW_TRACKS).map(function(track){
+    var v = trackRowValues(p, track, f, a);
+    var attrs = {cat: v.cat || "", sub: v.sub || "", rev: v.rev || "",
+      days: v.days !== null && v.days !== undefined && v.days !== "" ? v.days : "",
+      stxt: v.stxt || "", waiting: v.waiting ? "1" : "0"};
+    if (v.startdays !== undefined) { attrs.startdays = v.startdays; attrs.starttxt = v.starttxt; }
+    return ' data-has' + track + '="' + (v.has ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
+      return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
     }).join("");
+  }).join("");
 }
 
 // The person the Staff column shows for a task (6.32): the assignee, or with
@@ -5183,6 +5215,48 @@ function attributeRow(el){
   var row = {}, attrs = el.attributes;
   for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
   return row;
+}
+
+// Does a database answer's root belong to the source with this namespace?
+// The page's own exports carry it as the namespace, the server's answers
+// also as the root's Name.
+function reportRootMatches(root, namespace){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === namespace || root.getAttribute("Name") === namespace);
+}
+
+// The rows of one database source's answer (6.59: the steps the seven
+// database parsers each repeated). spec:
+//   namespace  the source's XML namespace (its root and its <Details>)
+//   what       its name in "<where> is not the dashboard's <what>."
+//   check(row, where) "" for a usable row, or the end of "<where> has an
+//              unexpected layout: ..." (one bad row refuses the whole answer;
+//              a check may also throw its own error)
+//   inScope(row) optional: false leaves the row out, counted in
+//              rows[spec.skipCount || "scopeSkipped"]
+//   maxRows    optional: more rows than this throws reportLimitError()
+// Errors carry stage "parse" (the status overlay says the answer was wrong,
+// not unreachable). rows.via is the root's DashboardSource.
+function parseSourceRows(text, where, spec){
+  try {
+    var doc = readXmlDocument(text, where);
+    var root = doc.documentElement;
+    if (!reportRootMatches(root, spec.namespace)) {
+      throw new Error(where + " is not the dashboard's " + spec.what + ".");
+    }
+    var details = doc.getElementsByTagNameNS(spec.namespace, "Details");
+    if (spec.maxRows && details.length > spec.maxRows) throw reportLimitError();
+    var rows = [], skipKey = spec.skipCount || "scopeSkipped";
+    for (var i = 0; i < details.length; i++) {
+      var row = attributeRow(details[i]);
+      var problem = spec.check(row, where);
+      if (problem) throw new Error(where + " has an unexpected layout: " + problem);
+      if (spec.inScope && !spec.inScope(row)) { rows[skipKey] = (rows[skipKey] || 0) + 1; continue; }
+      rows.push(row);
+    }
+    rows.via = root.getAttribute("DashboardSource") || "";
+    return rows;
+  } catch (err) { err.stage = "parse"; throw err; }
 }
 
 // The checks every report needs before its own structure is looked at:
@@ -6629,30 +6703,49 @@ function freshnessState(meta, now){
 // "empty", "partial" (the source says its answer is bounded), "file",
 // "old" or "current", with the source's declared scope. Separate from the
 // freshness class (live / daily copy / unknown) and from fetch time.
+// One source's own coverage state, before its dependencies are looked at.
+function coverageOwnState(meta, now, c){
+  var state = freshnessState(meta, now);
+  if (state === "idle") return "not requested";
+  if (state === "refreshing") state = "loading";
+  if (meta && meta.unsupported) return "unsupported";
+  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) return "empty";
+  if (state === "current" && (c.complete === false || (meta && meta.partial))) return "partial";
+  return state;
+}
+
+// Is this source's own copy complete and current (a copy still showing while
+// a refresh runs counts by its last success)?
+function coverageOwnCurrent(meta, now, c){
+  if (!meta || meta.unsupported || meta.partial || c.complete === false) return false;
+  var copy = meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
+  return freshnessState(copy, now) === "current" && meta.at instanceof Date && !isNaN(meta.at.getTime());
+}
+
 function sourceCoverage(id, meta, now, reports, trail){
   var d = REPORT_SOURCES[id] || {}, c = d.contract || {};
-  var state = freshnessState(meta, now);
-  if (state === "idle") state = "not requested";
-  else if (state === "refreshing") state = "loading";
+  var state = coverageOwnState(meta, now, c);
   if (meta && meta.unsupported) state = "unsupported";
-  else if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) state = "empty";
-  else if (state === "current" && (c.complete === false || (meta && meta.partial))) state = "partial";
   reports = reports || STATE.reports || {}; trail = trail || [];
-  var ownState = state, dependencies = [], invalid = !Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id) || trail.indexOf(id) >= 0;
-  if (!invalid) (c.depends || []).forEach(function(dep){
+  var ownState = state, invalid = !Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id) || trail.indexOf(id) >= 0;
+  var dependencies = invalid ? [] : (c.depends || []).map(function(dep){
     var value = sourceCoverage(dep, reports[dep], now, reports, trail.concat(id));
-    dependencies.push({id: dep, state: value.state, current: value.current});
+    return {id: dep, state: value.state, current: value.current};
   });
   var blocked = dependencies.some(function(dep){ return !dep.current; });
   if (invalid || dependencies.some(function(dep){ return dep.state === "unsupported"; })) state = "unsupported";
   else if (blocked) state = "dependency unavailable";
-  var copy = meta && meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
-  var current = !invalid && !blocked && !(meta && meta.unsupported) && c.complete !== false && !(meta && meta.partial) &&
-    freshnessState(copy, now) === "current" && !!(meta && meta.at instanceof Date && !isNaN(meta.at.getTime()));
-  return {state: state, ownState: ownState, blocked: blocked || invalid, current: current, dependencies: dependencies,
-    scope: c.scope || "", grain: c.grain || "", freshness: (meta && meta.freshness) || "unknown",
-    schema: (meta && meta.schema) || null, sourceAsOf: (meta && meta.sourceAsOf) || null,
-    bounds: c.bounds || null, depends: (c.depends || []).slice(), enriches: (c.enriches || []).slice()};
+  return coverageFacts({state: state, ownState: ownState, blocked: blocked || invalid,
+    current: !invalid && !blocked && coverageOwnCurrent(meta, now, c), dependencies: dependencies}, c, meta || {});
+}
+
+// What a coverage answer also says about the source: its contract's scope,
+// grain, bounds and links, and the answer's freshness, schema and as-of.
+function coverageFacts(out, c, m){
+  out.scope = c.scope || ""; out.grain = c.grain || ""; out.freshness = m.freshness || "unknown";
+  out.schema = m.schema || null; out.sourceAsOf = m.sourceAsOf || null;
+  out.bounds = c.bounds || null; out.depends = (c.depends || []).slice(); out.enriches = (c.enriches || []).slice();
+  return out;
 }
 
 // What the server says about the data underneath (REPORT_PROVENANCE in
@@ -6863,33 +6956,13 @@ function renderReportStatus(viewReport){
 
 // Turn the task list's XML into rows, refusing anything else.
 function parseTasksXml(text, sourceLabel){
-  try { return parseTasksXmlContent(text, sourceLabel || "The workflow task list"); }
-  catch (err) { err.stage = "parse"; throw err; }
+  return parseSourceRows(text, sourceLabel || "The workflow task list", {
+    namespace: CONFIG.TASKS.NAMESPACE, what: "workflow task list",
+    check: function(row){ return !row.RecordID || !row.Task ? "a row has no RecordID or Task." : ""; }
+  });
 }
 
-function parseTasksXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!tasksRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's workflow task list.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.TASKS.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.Task) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
-    }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
-}
-
-function tasksRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.TASKS.NAMESPACE || root.getAttribute("Name") === CONFIG.TASKS.NAMESPACE);
-}
+function tasksRootMatches(root){ return reportRootMatches(root, CONFIG.TASKS.NAMESPACE); }
 
 // One row as a task object. `id` is the workflow instance (process + step),
 // so two tasks with the same name, or a repeated cycle, stay apart (B2).
@@ -7023,43 +7096,25 @@ function taskAssignment(p, taskId, prefix){
 // reported evidence shows.
 
 function parseIssuanceXml(text, sourceLabel){
-  try { return parseIssuanceXmlContent(text, sourceLabel || "The issuance queue"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuanceXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!issuanceRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's issuance queue.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUANCE.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.Task) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
-    }
-    if (!clean(row.RecordGroup) || !clean(row.RecordType) || !clean(row.Active) || !clean(row.Complete)) {
-      throw new Error(where + " lacks verified record-type or workflow-stage fields. Load a current issuance XML export from this dashboard (schema 3 or later).");
-    }
+  return parseSourceRows(text, sourceLabel || "The issuance queue", {
+    namespace: CONFIG.ISSUANCE.NAMESPACE, what: "issuance queue",
+    check: function(row, where){
+      if (!row.RecordID || !row.Task) return "a row has no RecordID or Task.";
+      if (!clean(row.RecordGroup) || !clean(row.RecordType) || !clean(row.Active) || !clean(row.Complete)) {
+        throw new Error(where + " lacks verified record-type or workflow-stage fields. Load a current issuance XML export from this dashboard (schema 3 or later).");
+      }
+      return "";
+    },
     // A no-review flag cannot broaden the accepted record population. Check
     // source metadata, never guess the type from its public-number prefix.
-    if (collapse(row.RecordGroup) !== "permitting" || ["building", "zoning"].indexOf(collapse(row.RecordType)) < 0 ||
-        taskNameKey(row.Task) !== "permitissuance" || clean(row.Active).toUpperCase() !== "Y" || clean(row.Complete).toUpperCase() !== "N") {
-      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
-      continue;
+    inScope: function(row){
+      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0 &&
+        taskNameKey(row.Task) === "permitissuance" && clean(row.Active).toUpperCase() === "Y" && clean(row.Complete).toUpperCase() === "N";
     }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+  });
 }
 
-function issuanceRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUANCE.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUANCE.NAMESPACE);
-}
+function issuanceRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUANCE.NAMESPACE); }
 
 // A reported number, or null when the column is blank or not a number (not
 // reported is never read as zero).
@@ -7266,39 +7321,21 @@ function issuanceCategory(t, ctx, p){
 // through a record track (F6) and never invents a review task for them.
 
 function parseIssuedXml(text, sourceLabel){
-  try { return parseIssuedXmlContent(text, sourceLabel || "The issued-permit summary"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuedXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!issuedRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's issued-permit summary.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.IssuedDate || !row.RecordGroup || !row.RecordType) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID, IssuedDate or record type.");
-    }
+  return parseSourceRows(text, sourceLabel || "The issued-permit summary", {
+    namespace: CONFIG.ISSUED.NAMESPACE, what: "issued-permit summary",
+    check: function(row){
+      return !row.RecordID || !row.IssuedDate || !row.RecordGroup || !row.RecordType ?
+        "a row has no RecordID, IssuedDate or record type." : "";
+    },
     // The record population is the source's own type metadata, never a
     // guess from the public number. Anything outside it is not listed.
-    if (collapse(row.RecordGroup) !== "permitting" || ["building", "zoning"].indexOf(collapse(row.RecordType)) < 0) {
-      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
-      continue;
+    inScope: function(row){
+      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0;
     }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+  });
 }
 
-function issuedRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUED.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUED.NAMESPACE);
-}
+function issuedRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUED.NAMESPACE); }
 
 // "Building / Residential / New" from the reported type hierarchy, without
 // the group every listed permit shares.
@@ -7523,35 +7560,18 @@ function issuedDetailHtml(p){
 var ISSUED_CONTACT_KINDS = ["professional", "contact", "application"];
 
 function parseIssuedContactsXml(text, sourceLabel){
-  try { return parseIssuedContactsXmlContent(text, sourceLabel || "The issued-permit contacts"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuedContactsXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!issuedContactsRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's issued-permit contacts.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.CONTACTS.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.Kind || !row.SortOrder) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID, Kind or SortOrder.");
-    }
+  return parseSourceRows(text, sourceLabel || "The issued-permit contacts", {
+    namespace: CONFIG.ISSUED.CONTACTS.NAMESPACE, what: "issued-permit contacts",
+    check: function(row){
+      return !row.RecordID || !row.Kind || !row.SortOrder ? "a row has no RecordID, Kind or SortOrder." : "";
+    },
     // A kind this page does not know is left out, never shown as something else.
-    if (ISSUED_CONTACT_KINDS.indexOf(row.Kind) < 0) { rows.kindSkipped = (rows.kindSkipped || 0) + 1; continue; }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+    inScope: function(row){ return ISSUED_CONTACT_KINDS.indexOf(row.Kind) >= 0; },
+    skipCount: "kindSkipped"
+  });
 }
 
-function issuedContactsRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUED.CONTACTS.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUED.CONTACTS.NAMESPACE);
-}
+function issuedContactsRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUED.CONTACTS.NAMESPACE); }
 
 // The name line of one contact: business and person (either may be blank),
 // then its type in brackets, e.g. "Example Builders · Pat Example
@@ -7669,33 +7689,16 @@ function inspectionsHtml(p, view){
 // only enriches permits the summary listed: it never adds a permit.
 
 function parseIssuedInspectionsXml(text, sourceLabel){
-  try { return parseIssuedInspectionsXmlContent(text, sourceLabel || "The issued-permit inspection summary"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuedInspectionsXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  if (!issuedInspectionsRootMatches(doc.documentElement)) {
-    throw new Error(where + " is not the dashboard's issued-permit inspection summary.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending))) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID or inspection counts.");
+  return parseSourceRows(text, sourceLabel || "The issued-permit inspection summary", {
+    namespace: CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, what: "issued-permit inspection summary",
+    check: function(row){
+      return !row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
+        "a row has no RecordID or inspection counts." : "";
     }
-    rows.push(row);
-  }
-  rows.via = doc.documentElement.getAttribute("DashboardSource") || "";
-  return rows;
+  });
 }
 
-function issuedInspectionsRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE ||
-     root.getAttribute("Name") === CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE);
-}
+function issuedInspectionsRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE); }
 
 // Gives each listed permit its summary and redraws its row comment. A row for
 // a permit the summary did not list (the two answers came at different
@@ -7742,38 +7745,17 @@ function mergeIssuedInspectionRows(permits, rows){
 // nothing has been set, else from the date the status was set.
 
 function parseIntakeXml(text, sourceLabel){
-  try { return parseIntakeXmlContent(text, sourceLabel || "The online intake queue"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIntakeXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!intakeRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's online intake queue.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.INTAKE.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.FiledDate || !row.RecordType) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID, FiledDate or record type.");
-    }
+  return parseSourceRows(text, sourceLabel || "The online intake queue", {
+    namespace: CONFIG.INTAKE.NAMESPACE, what: "online intake queue",
+    check: function(row){
+      return !row.RecordID || !row.FiledDate || !row.RecordType ? "a row has no RecordID, FiledDate or record type." : "";
+    },
     // The query selects BLD records; anything else is not this queue's.
-    if (clean(row.RecordID).toUpperCase().indexOf("BLD") !== 0) {
-      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
-      continue;
-    }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+    inScope: function(row){ return clean(row.RecordID).toUpperCase().indexOf("BLD") === 0; }
+  });
 }
 
-function intakeRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.INTAKE.NAMESPACE || root.getAttribute("Name") === CONFIG.INTAKE.NAMESPACE);
-}
+function intakeRootMatches(root){ return reportRootMatches(root, CONFIG.INTAKE.NAMESPACE); }
 
 function intakeListed(list, value){
   var v = collapse(value);
@@ -10930,37 +10912,16 @@ function renderPermitIdLink(p){
 function recordDataAttrs(p, f, a, searchBlob){
   return ' data-record-id="' + esc(p.record_id) + '"' +
     ' data-sign="' + (f.sign ? "1" : "0") + '"' +
-    ' data-hasplan="' + (f.hasPlanActive ? "1" : "0") + '"' +
-    ' data-haszon="' + (f.hasZonActive ? "1" : "0") + '"' +
-    ' data-hashist="' + (f.hasHistActive ? "1" : "0") + '"' +
-    ' data-plan-cat="' + esc(f.planCatFilter) + '"' +
-    ' data-zon-cat="' + esc(f.zonCatFilter) + '"' +
-    ' data-plan-sub="' + esc(f.planSubFilter) + '"' +
-    ' data-zon-sub="' + esc(f.zonSubFilter) + '"' +
-    ' data-hist-cat="' + esc(f.histCatFilter) + '"' +
-    ' data-hist-sub="' + esc(f.histSubFilter) + '"' +
-    ' data-hist-rev="' + esc(f.histReviewer) + '"' +
     // Only when there are some, so rows without Historic groups render as before.
     (f.histGroups.length ? ' data-hist-groups="' + esc(f.histGroups.join("|")) + '"' : '') +
     (f.histReviewers.length ? ' data-hist-revs="' + esc(f.histReviewers.join("|")) + '"' : '') +
     // Only when a permit has two open Historic tasks: then the metrics count
     // each under its own reviewer (REVIEW_TRACKS tasksAttr).
     (a.histTasks && a.histTasks.length > 1 ? ' data-hist-tasks="' + esc(JSON.stringify(a.histTasks)) + '"' : '') +
-    ' data-plan-rev="' + esc(f.planReviewer) + '"' +
-    ' data-zon-rev="' + esc(f.zonReviewer) + '"' +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
-    ' data-plan-days="' + (a.planDays != null ? a.planDays : "") + '"' +
-    ' data-plan-stxt="' + esc(a.planSTxt) + '"' +
-    ' data-plan-waiting="' + (a.planWait ? "1" : "0") + '"' +
-    ' data-zon-days="' + (a.zonDays != null ? a.zonDays : "") + '"' +
-    ' data-zon-stxt="' + esc(a.zonSTxt) + '"' +
-    ' data-zon-waiting="' + (a.zonWait ? "1" : "0") + '"' +
-    ' data-hist-days="' + (a.histDays != null ? a.histDays : "") + '"' +
-    ' data-hist-stxt="' + esc(a.histSTxt) + '"' +
-    ' data-hist-waiting="' + (a.histWait ? "1" : "0") + '"' +
-    ' data-search="' + esc(searchBlob) + '"' + extraTrackAttrs(p) + recordViewAttrs(p);
+    ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a) + recordViewAttrs(p);
 }
 
 function renderOneRecord(p){
@@ -11088,29 +11049,42 @@ function trackOpenTag(p, b, def){
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
 function trackRowHtml(b, def, iss){
-  var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
-  var reviewer = assigned || actor, revTxt = reviewer || b.emptyReviewer || "Not Yet Assigned";
+  var who = trackWho(b, def);
   var stTxt = taskStatusText(b.track, b.status, b.sub);
   var named = trackNamesTasks(def, b.several);
-  var lastAction = !!actor || (reviewer && b.reviewerLabel === "Last action by");
-  var whoLabel = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
-  var whoTitle = whoLabel + ": " + revTxt + (b.dept ? " (" + b.dept + ")" : "") +
-    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
-      : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
-  var days = b.date ? daysBetween(b.date, STATE.today) : null;
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
     '<span class="trk-st">' + statusPillHtml(stTxt, b.cat, b.sub, b.track) + (iss || '') + '</span>' +
-    '<span class="trk-who" title="' + esc(whoTitle) + '">' +
-      '<span class="visually-hidden">' + esc(whoLabel) + ': </span>' +
-      (reviewer ? '<span class="trk-name">' + esc(revTxt) + '</span>'
-                : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(revTxt) + '</span>') +
+    '<span class="trk-who" title="' + esc(who.title) + '">' +
+      '<span class="visually-hidden">' + esc(who.label) + ': </span>' +
+      (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
+                : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(who.text) + '</span>') +
       '</span>' +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
-    (days !== null && !isNaN(days) ? '<span class="trk-days' +
-      (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') + '" title="' + days + ageUnit(days) + '">' + days +
-      '<span class="visually-hidden">' + ageUnit(days) + '</span></span>' : '') +
+    trackDaysHtml(b) +
   '</div>';
+}
+
+// The Staff column of a task line: the person (assignee, else the last
+// person who acted), the text shown, the label read aloud and the hover text.
+function trackWho(b, def){
+  var assigned = clean(b.reviewer), actor = assigned ? "" : clean(b.lastActor);
+  var name = assigned || actor, text = name || b.emptyReviewer || "Not Yet Assigned";
+  var lastAction = !!actor || (name && b.reviewerLabel === "Last action by");
+  var label = lastAction ? "Last action by" : (b.reviewerTitle || b.reviewerLabel || def.reviewerLabel || "Reviewer");
+  var title = label + ": " + text + (b.dept ? " (" + b.dept + ")" : "") +
+    (actor ? " \u2014 " + (b.emptyReviewer || "Not Yet Assigned").toLowerCase()
+      : lastAction && b.reviewerTitle ? " \u2014 " + b.reviewerTitle.toLowerCase() : "");
+  return {name: name, text: text, label: label, title: title};
+}
+
+// A further task line's own day count (the line on the record's row uses the
+// record's age column instead).
+function trackDaysHtml(b){
+  var days = b.date ? daysBetween(b.date, STATE.today) : null;
+  if (days === null || isNaN(days)) return '';
+  return '<span class="trk-days' + (stageOwner(b.cat, b.sub || "", b.track) === "done" ? ' is-done' : '') +
+    '" title="' + days + ageUnit(days) + '">' + days + '<span class="visually-hidden">' + ageUnit(days) + '</span></span>';
 }
 
 // Day counts are bare numbers under the Days heading (6.21, staff request);
@@ -11159,7 +11133,7 @@ function buildSearchBlob(p, contacts, designers){
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(task){
-      if (["plan", "zon", "hist"].indexOf(track) < 0) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
+      if (!fixedFieldTrack(track)) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       var def=REVIEW_TRACKS[track] || {};
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
@@ -12309,17 +12283,7 @@ function syncQueueChips(rt){
   var more = self ? kids.filter(function(k){ return !k.queueMain; }) : [];
   function chip(k){
     var isSelf = k.id === parent;
-    // The parent's own count reads its report and, when it declares one, the
-    // report its excludes come from (6.55: Ready To Issue reads "main").
-    var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
-    var need = needIds.some(function(id){ return !(reports[id] && reports[id].ok); });
-    var n;
-    if (need) n = "\u2026";
-    else if (isSelf) n = String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
-    else {
-      var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
-      n = String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
-    }
+    var n = queueChipCount(k, parent, reports);
     var on = k.id === rt;
     var title = isSelf ? (on ? "" : "Back to ") + (k.queueSelfLabel || k.label) :
       on ? "Back to all " + (parentDef.noun || "permits") : (k.why || "") + (k.why ? " \u2014 " : "") + "click to open this queue";
@@ -12338,6 +12302,18 @@ function syncQueueChips(rt){
     queue.value = id === reviewType() || id === parent ? "all" : "view:" + id;
     onQueueChange();
   };
+}
+
+// The number on one queue chip, or "\u2026" while a report it needs has not
+// arrived. The parent's own count reads its report and, when it declares
+// one, the report its excludes come from (6.55: Ready To Issue reads "main").
+function queueChipCount(k, parent, reports){
+  var isSelf = k.id === parent;
+  var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
+  if (needIds.some(function(id){ return !(reports[id] && reports[id].ok); })) return "\u2026";
+  if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
+  var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
+  return String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
 }
 
 // The Queue choice: a queue view opens that view; any other choice made
@@ -12719,13 +12695,7 @@ function copyList(btn){
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";
-  var label = btn.dataset.label || btn.textContent;
-  btn.dataset.label = label;
-  function say(text){
-    btn.textContent = text;
-    clearTimeout(btn._tCopy);
-    btn._tCopy = setTimeout(function(){ btn.textContent = btn.dataset.label; }, 4000);
-  }
+  function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say("Nothing to copy"); return; }
   var table = listCopyTable(rows);
   var done = function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); };
@@ -13171,30 +13141,17 @@ function applyHighlight(term, incremental){
 var HISTORY = {rows: null, at: null, fetchedAt: null, triedAt: null, loading: null, error: null, track: null};
 
 function parseHistoryXml(text, sourceLabel){
-  var where = sourceLabel || "The review history";
-  try {
-    var doc = readXmlDocument(text, where);
-    var root = doc.documentElement;
-    if (!root || root.localName !== "Report" ||
-        (root.namespaceURI !== CONFIG.HISTORY.NAMESPACE && root.getAttribute("Name") !== CONFIG.HISTORY.NAMESPACE)) {
-      throw new Error(where + " is not the dashboard's review history.");
+  var rows = parseSourceRows(text, sourceLabel || "The review history", {
+    namespace: CONFIG.HISTORY.NAMESPACE, what: "review history", maxRows: CONFIG.HISTORY.MAX_ROWS,
+    check: function(row){
+      Object.keys(row).forEach(function(k){
+        if (row[k].length > CONFIG.HISTORY.MAX_VALUE_CHARS) throw reportLimitError();
+      });
+      return !row.RecordID || !row.Task || !row.Status ? "a row has no RecordID, Task or Status." : "";
     }
-    var details = doc.getElementsByTagNameNS(CONFIG.HISTORY.NAMESPACE, "Details");
-    if (details.length > CONFIG.HISTORY.MAX_ROWS) throw reportLimitError();
-    var rows = [];
-    for (var i = 0; i < details.length; i++) {
-      var row = {}, attrs = details[i].attributes;
-      for (var a = 0; a < attrs.length; a++) {
-        if (attrs[a].value.length > CONFIG.HISTORY.MAX_VALUE_CHARS) throw reportLimitError();
-        row[attrs[a].name] = attrs[a].value;
-      }
-      if (!row.RecordID || !row.Task || !row.Status) {
-        throw new Error(where + " has an unexpected layout: a row has no RecordID, Task or Status.");
-      }
-      rows.push(row);
-    }
-    return rows;
-  } catch (err) { err.stage = "parse"; throw err; }
+  });
+  delete rows.via;           // the history answer's source is in its headers
+  return rows;
 }
 
 // Which fixed review track a history task belongs to (CONFIG.TASKS.TRACK_TASKS),
@@ -13334,77 +13291,97 @@ function historyMetrics(rows, track, today){
       return true;
     });
     if (!ev.length || scopeUnavailable) return;
-    var touched = false, firstSeen = false, ended = false, infoAt = null, resubAt = null;
-    var finalNorm = null, reopenedHere = false;
-    var touch = function(d){ if (inWindow(d)) touched = true; };
-    for (var i = 0; i < ev.length; i++) {
-      var e = ev[i], prev = i ? ev[i - 1] : null;
-      if (prev && prev.norm === e.norm) continue;         // a re-save changes nothing
-      if (finalNorm !== null && !reopenedHere) {
-        reopenedHere = true;
-        if (inWindow(e.date)) m.reopened++;
-        touch(e.date);
-      }
-      finalNorm = null;
-      var decision = e.kind === "approve" || e.kind === "deny" || e.kind === "info";
-      if (decision) {
-        if (!firstSeen && !ended) {
-          if (i === 0) { if (inWindow(e.date)) m.firstExcluded++; }
-          else if (inWindow(e.date)) m.firstDecision.push(daysBetween(ev[0].date, e.date));
-        }
-        firstSeen = true; ended = false;
-        if (resubAt) {
-          if (inWindow(e.date)) m.reReview.push(daysBetween(resubAt, e.date));
-          resubAt = null;
-        }
-        if (infoAt && e.kind !== "info") {
-          if (inWindow(e.date)) m.waitsUnmeasured++;
-          infoAt = null;
-        }
-        if (e.kind === "info" && !infoAt) infoAt = e.date;
-        if (inWindow(e.date)) {
-          m.decisions++; m[e.kind]++;
-          var who = staffName(e.by) || "Not recorded";   // one name per person (6.34)
-          if (!m.byPerson[who]) m.byPerson[who] = {decisions: 0, approve: 0, info: 0, deny: 0};
-          m.byPerson[who].decisions++; m.byPerson[who][e.kind]++;
-        }
-        touch(e.date);
-        if (e.kind !== "info") finalNorm = e.norm;
-      } else if (e.kind === "resubmit") {
-        if (infoAt) {
-          if (inWindow(e.date)) { m.waits.push(daysBetween(infoAt, e.date)); m.cycles++; }
-          touch(e.date);
-          infoAt = null;
-        }
-        // A reported resubmission starts re-review even without a prior
-        // info request, including work reactivated after withdrawal.
-        ended = false;
-        resubAt = e.date;
-        touch(e.date);
-      } else if (e.kind === "terminal") {
-        if (!firstSeen && !ended && inWindow(e.date)) m.endedUndecided++;
-        if (infoAt && inWindow(e.date)) m.waitsUnmeasured++;
-        if (resubAt && inWindow(e.date)) m.reReviewUnmeasured++;
-        infoAt = null; resubAt = null; ended = true;
-        touch(e.date);
-      } else {
-        ended = false;
-      }
-    }
-    // Still open today: counted however long ago it started, since it is
-    // still running at the end of the window.
-    // A narrowed answer cannot count older open work that may also exist
-    // among omitted instances. Match the period promised by the notice.
-    var openInScope = !narrowed || ev.some(function(e){ return inWindow(e.date); });
-    if (openInScope && !firstSeen && !ended) { m.firstOpen++; touched = true; }
-    if (openInScope && infoAt) { m.waitsOpen++; touched = true; }
-    if (openInScope && resubAt) { m.reReviewOpen++; touched = true; }
-    if (touched) m.instances++;
+    historyCountInstance(m, ev, inWindow, narrowed);
   });
   m.medianFirst = historyMedian(m.firstDecision);
   m.medianWait = historyMedian(m.waits);
   m.medianReReview = historyMedian(m.reReview);
   return m;
+}
+
+// One task instance's events (in order, none after today) added to the
+// metrics m. st follows the instance: has a first decision been seen, did it
+// end, is an information request (infoAt) or a re-review (resubAt) open, and
+// was it reopened after a final decision.
+function historyCountInstance(m, ev, inWindow, narrowed){
+  var st = {touched: false, firstSeen: false, ended: false, infoAt: null, resubAt: null,
+    finalNorm: null, reopenedHere: false};
+  st.touch = function(d){ if (inWindow(d)) st.touched = true; };
+  for (var i = 0; i < ev.length; i++) {
+    var e = ev[i], prev = i ? ev[i - 1] : null;
+    if (prev && prev.norm === e.norm) continue;         // a re-save changes nothing
+    if (st.finalNorm !== null && !st.reopenedHere) {
+      st.reopenedHere = true;
+      if (inWindow(e.date)) m.reopened++;
+      st.touch(e.date);
+    }
+    st.finalNorm = null;
+    if (e.kind === "approve" || e.kind === "deny" || e.kind === "info") historyDecision(m, st, ev, i, inWindow);
+    else if (e.kind === "resubmit") historyResubmission(m, st, e, inWindow);
+    else if (e.kind === "terminal") historyEnd(m, st, e, inWindow);
+    else st.ended = false;
+  }
+  // Still open today: counted however long ago it started, since it is
+  // still running at the end of the window.
+  // A narrowed answer cannot count older open work that may also exist
+  // among omitted instances. Match the period promised by the notice.
+  var openInScope = !narrowed || ev.some(function(e){ return inWindow(e.date); });
+  if (openInScope && !st.firstSeen && !st.ended) { m.firstOpen++; st.touched = true; }
+  if (openInScope && st.infoAt) { m.waitsOpen++; st.touched = true; }
+  if (openInScope && st.resubAt) { m.reReviewOpen++; st.touched = true; }
+  if (st.touched) m.instances++;
+}
+
+// A decision (approve, deny or information request): ev[i].
+function historyDecision(m, st, ev, i, inWindow){
+  var e = ev[i], counted = inWindow(e.date);
+  if (!st.firstSeen && !st.ended) {
+    if (i === 0) { if (counted) m.firstExcluded++; }
+    else if (counted) m.firstDecision.push(daysBetween(ev[0].date, e.date));
+  }
+  st.firstSeen = true; st.ended = false;
+  if (st.resubAt) {
+    if (counted) m.reReview.push(daysBetween(st.resubAt, e.date));
+    st.resubAt = null;
+  }
+  if (st.infoAt && e.kind !== "info") {
+    if (counted) m.waitsUnmeasured++;
+    st.infoAt = null;
+  }
+  if (e.kind === "info" && !st.infoAt) st.infoAt = e.date;
+  if (counted) {
+    m.decisions++; m[e.kind]++;
+    var who = staffName(e.by) || "Not recorded";   // one name per person (6.34)
+    if (!m.byPerson[who]) m.byPerson[who] = {decisions: 0, approve: 0, info: 0, deny: 0};
+    m.byPerson[who].decisions++; m.byPerson[who][e.kind]++;
+  }
+  st.touch(e.date);
+  if (e.kind !== "info") st.finalNorm = e.norm;
+}
+
+// A resubmission: ends an open information request (its wait is measured)
+// and starts a re-review.
+function historyResubmission(m, st, e, inWindow){
+  if (st.infoAt) {
+    if (inWindow(e.date)) { m.waits.push(daysBetween(st.infoAt, e.date)); m.cycles++; }
+    st.touch(e.date);
+    st.infoAt = null;
+  }
+  // A reported resubmission starts re-review even without a prior
+  // info request, including work reactivated after withdrawal.
+  st.ended = false;
+  st.resubAt = e.date;
+  st.touch(e.date);
+}
+
+// A terminal status (withdrawn, void ...): whatever was open is unmeasured.
+function historyEnd(m, st, e, inWindow){
+  var counted = inWindow(e.date);
+  if (!st.firstSeen && !st.ended && counted) m.endedUndecided++;
+  if (st.infoAt && counted) m.waitsUnmeasured++;
+  if (st.resubAt && counted) m.reReviewUnmeasured++;
+  st.infoAt = null; st.resubAt = null; st.ended = true;
+  st.touch(e.date);
 }
 
 function historyDays(v){
@@ -13611,44 +13588,54 @@ function scopedSource(id){
   return def;
 }
 
-// One value, normalized exactly as the server does (_normalize_param), or an
+// One value per parameter type, normalized exactly as the server does
+// (source_requests.py _NORMALIZERS, one function per type there too), or an
 // Error naming the parameter (never the value).
-function scopedParamValue(d, raw){
-  var v = raw === undefined || raw === null ? "" : String(raw), n;
-  if (v === "") throw new Error(d.name + " has no value");
-  if (d.type === "record") {
+var SCOPED_PARAM_TYPES = {
+  record: function(d, v){
     v = v.trim().toUpperCase();
     if (!v || v.length > d.max_len || !/^[A-Z0-9][A-Z0-9-]*$/.test(v)) throw new Error(d.name + " is not a permit or record number");
     return v;
-  }
-  if (d.type === "text") {
+  },
+  text: function(d, v){
     v = v.normalize("NFC").trim();
     if (!v || /[\x00-\x1f\x7f]/.test(v) || v.length > d.max_len) throw new Error(d.name + " is not acceptable text");
     return v;
-  }
-  if (d.type === "enum") {
+  },
+  "enum": function(d, v){
     if (d.values.indexOf(v) < 0) throw new Error(d.name + " is not one of its allowed values");
     return v;
-  }
-  if (d.type === "date") {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
-    var day = new Date(0);
-    if (m) day.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
-    if (!m || +m[1] < 1 || day.getUTCMonth() !== +m[2] - 1 || day.getUTCDate() !== +m[3] ||
-        v < (d.min || "1900-01-01") || v > (d.max || "2100-12-31")) throw new Error(d.name + " is not an allowed date");
+  },
+  date: function(d, v){
+    if (!scopedDateOk(v) || v < (d.min || "1900-01-01") || v > (d.max || "2100-12-31")) throw new Error(d.name + " is not an allowed date");
     return v;
-  }
-  if (d.type === "int") {
+  },
+  "int": function(d, v){
     if (!/^-?\d{1,9}$/.test(v)) throw new Error(d.name + " is not a whole number");
-    n = parseInt(v, 10);
+    var n = parseInt(v, 10);
     if (n < d.min || n > d.max) throw new Error(d.name + " is out of range");
     return String(n);
-  }
-  if (d.type === "cursor") {
+  },
+  cursor: function(d, v){
     if (v.length > 512 || !/^[A-Za-z0-9_-]+$/.test(v)) throw new Error(d.name + " is not a page position");
     return v;
   }
-  throw new Error(d.name + " has an unknown type");
+};
+
+// A real calendar date written YYYY-MM-DD (no time, no zone).
+function scopedDateOk(v){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m || +m[1] < 1) return false;
+  var day = new Date(0);
+  day.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
+  return day.getUTCMonth() === +m[2] - 1 && day.getUTCDate() === +m[3];
+}
+
+function scopedParamValue(d, raw){
+  var v = raw === undefined || raw === null ? "" : String(raw);
+  if (v === "") throw new Error(d.name + " has no value");
+  if (!Object.prototype.hasOwnProperty.call(SCOPED_PARAM_TYPES, d.type)) throw new Error(d.name + " has an unknown type");
+  return SCOPED_PARAM_TYPES[d.type](d, v);
 }
 
 // Python's quote(safe=""): like encodeURIComponent, but also !'()*.
@@ -14140,20 +14127,39 @@ function legacyCopy(text){
   return ok;
 }
 
+// Show `text` on a button for `ms` milliseconds, then put its own label back
+// (6.59: the one copy of what each "Copied!" button did by hand). The label
+// is saved only when no message is showing, so a quick second click never
+// saves "Copied!" as the label. opts:
+//   restore  the HTML to put back (default: the button's text, escaped)
+//   cls      a class held while the message shows
+//   color    a text colour held while it shows
+//   after    run once the label is back
+function flashLabel(btn, text, ms, opts){
+  opts = opts || {};
+  if (!btn._flashTimer) btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+  btn.textContent = text;
+  if (opts.cls) btn.classList.add(opts.cls);
+  if (opts.color) btn.style.color = opts.color;
+  clearTimeout(btn._flashTimer);
+  btn._flashTimer = setTimeout(function(){
+    btn._flashTimer = null;
+    btn.innerHTML = btn._flashRestore;
+    if (opts.cls) btn.classList.remove(opts.cls);
+    if (opts.color) btn.style.color = "";
+    if (opts.after) opts.after();
+  }, ms);
+}
+
+// The list's search marks, put back on a label that was just restored.
+function rehighlightSearch(){
+  var term = document.getElementById("q").value.trim().toLowerCase();
+  if (term) applyHighlight(term);
+}
+
 function flashCopied(btn, originalHTML){
-  btn.classList.add("copied");
-  if (!btn.dataset.orig) {
-    btn.dataset.orig = originalHTML !== undefined ? originalHTML : btn.innerHTML;
-  }
-  btn.textContent = "Copied!";
-  clearTimeout(btn._t);
-  btn._t = setTimeout(function(){
-    btn.innerHTML = btn.dataset.orig;
-    delete btn.dataset.orig;
-    btn.classList.remove("copied");
-    var term = document.getElementById("q").value.trim().toLowerCase();
-    if (term) applyHighlight(term);
-  }, 800);
+  flashLabel(btn, "Copied!", 800, {cls: "copied", after: rehighlightSearch,
+    restore: originalHTML !== undefined ? originalHTML : btn.innerHTML});
 }
 
 // Reviewer checkbox expand/collapse is handled by delegation in
@@ -14207,17 +14213,7 @@ function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
   syncCopy(rec.getAttribute("data-record-id") || "");
-  // Guard against rapid re-clicks capturing "Copied!" as the label.
-  if (!btn.dataset.label) {
-    btn.dataset.label = btn.textContent;
-  }
-  btn.textContent = "Copied!";
-  btn.style.color = "var(--success)";
-  clearTimeout(btn._t);
-  btn._t = setTimeout(function(){
-    btn.textContent = btn.dataset.label;
-    btn.style.color = "";
-  }, 800);
+  flashLabel(btn, "Copied!", 800, {color: "var(--success)"});
 }
 
 // Address / Balance click-to-copy.
@@ -14250,18 +14246,7 @@ function copyPhone(btn){
   var dial = btn.getAttribute("data-dial") || "";
   if (!dial) return;
   syncCopy(dial);
-  if (!btn.dataset.label) {
-    btn.dataset.label = btn.textContent;
-  }
-  btn.textContent = "Copied " + dial;
-  btn.classList.add("copied");
-  clearTimeout(btn._t);
-  btn._t = setTimeout(function(){
-    btn.textContent = btn.dataset.label;
-    btn.classList.remove("copied");
-    var term = document.getElementById("q").value.trim().toLowerCase();
-    if (term) applyHighlight(term);
-  }, 1200);
+  flashLabel(btn, "Copied " + dial, 1200, {cls: "copied", after: rehighlightSearch});
 }
 
 // Contact bubble: built on first open (hydrateContactPanel), then toggled.
@@ -14445,6 +14430,23 @@ function planEmail(picks, subject, body){
   };
 }
 
+// Open a planned draft (planEmail) and say how: done("link") when the link
+// carried everything; otherwise the text is copied first, starting in this
+// same click (the browser only allows it while the click is fresh), and the
+// draft opened only once the copy has really succeeded, so "paste" never
+// pastes something else: done("copied"). The write takes milliseconds, well
+// inside the click's allowance for opening the mail program. When the
+// clipboard could not be reached, the whole message goes as a link anyway (it
+// may still work on this machine): done("not copied"). Shared by the email
+// templates and Report a problem (6.59).
+function openMailDraft(plan, done){
+  if (plan.copyText === null) { launchMail(plan.url); done("link"); return; }
+  copyText(plan.copyText, function(ok){
+    launchMail(ok ? plan.url : plan.longUrl);
+    done(ok ? "copied" : "not copied");
+  });
+}
+
 // Open the user's mail client (or Outlook on the web, in "owa" mode).
 //
 // NOTE: a web page cannot detect whether a mailto: handler actually opened.
@@ -14524,30 +14526,9 @@ function sendSelectedEmails(btn){
   var subject = asciiFold(tmpl.subjectFn(p));
   var body    = asciiFold(tmpl.body(p));
 
-  var plan = planEmail(picks, subject, body);
-  if (plan.copyText === null) { launchMail(plan.url); return; }
-
-  // Too long for a link. Copy first, starting in this same click (the
-  // browser only allows it while the click is fresh), and open the draft only
-  // once the copy has really succeeded, so "paste" never pastes something
-  // else. The write takes milliseconds, well inside the click's allowance
-  // for opening the mail program.
-  copyText(plan.copyText, function(ok){
-    if (ok) {
-      launchMail(plan.url);
-      var shown = btn.dataset.sendLabel || btn.textContent;
-      btn.dataset.sendLabel = shown;
-      btn.textContent = "Message copied - paste it into the draft (Ctrl+V)";
-      clearTimeout(btn._tSend);
-      btn._tSend = setTimeout(function(){
-        btn.textContent = btn.dataset.sendLabel;
-        delete btn.dataset.sendLabel;
-      }, 10000);
-      return;
-    }
-    // Could not reach the clipboard: try the whole message as a link anyway
-    // (it may still work on this machine) and say what to do if it does not.
-    launchMail(plan.longUrl);
+  openMailDraft(planEmail(picks, subject, body), function(how){
+    if (how === "copied") flashLabel(btn, "Message copied - paste it into the draft (Ctrl+V)", 10000);
+    if (how !== "not copied") return;
     alert("This message is too long to be sure Outlook will open it, and it " +
           "could not be copied for you.\n\nIf the draft does not appear, or " +
           "its text is cut short, write the message by hand.");
@@ -14951,16 +14932,12 @@ function runProblemChecks(){
 function createProblemEmail(){
   var body = currentProblemText();
   var plan = planEmail(PROBLEM.email ? [PROBLEM.email] : [], problemSubject(STATE.serverVersion), body);
-  var status = document.getElementById("problemStatus");
-  if (plan.copyText === null) {
-    launchMail(plan.url);
-    status.textContent = "The draft was opened in your mail program. Check it, then send it.";
-    return;
-  }
-  copyText(plan.copyText, function(ok){
-    launchMail(ok ? plan.url : plan.longUrl);
-    status.textContent = ok ? "The report was copied. Paste it into the draft (Ctrl+V), then send it."
-      : "The report could not be copied. If the draft is empty, use Copy text, then paste it into an email.";
+  openMailDraft(plan, function(how){
+    document.getElementById("problemStatus").textContent = {
+      "link": "The draft was opened in your mail program. Check it, then send it.",
+      "copied": "The report was copied. Paste it into the draft (Ctrl+V), then send it.",
+      "not copied": "The report could not be copied. If the draft is empty, use Copy text, then paste it into an email."
+    }[how];
   });
 }
 

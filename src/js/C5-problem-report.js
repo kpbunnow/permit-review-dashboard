@@ -157,16 +157,12 @@ function runProblemChecks(){
 function createProblemEmail(){
   var body = currentProblemText();
   var plan = planEmail(PROBLEM.email ? [PROBLEM.email] : [], problemSubject(STATE.serverVersion), body);
-  var status = document.getElementById("problemStatus");
-  if (plan.copyText === null) {
-    launchMail(plan.url);
-    status.textContent = "The draft was opened in your mail program. Check it, then send it.";
-    return;
-  }
-  copyText(plan.copyText, function(ok){
-    launchMail(ok ? plan.url : plan.longUrl);
-    status.textContent = ok ? "The report was copied. Paste it into the draft (Ctrl+V), then send it."
-      : "The report could not be copied. If the draft is empty, use Copy text, then paste it into an email.";
+  openMailDraft(plan, function(how){
+    document.getElementById("problemStatus").textContent = {
+      "link": "The draft was opened in your mail program. Check it, then send it.",
+      "copied": "The report was copied. Paste it into the draft (Ctrl+V), then send it.",
+      "not copied": "The report could not be copied. If the draft is empty, use Copy text, then paste it into an email."
+    }[how];
   });
 }
 

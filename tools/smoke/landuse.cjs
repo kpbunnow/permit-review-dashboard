@@ -1,7 +1,7 @@
 // Browser scenarios: Site Plan Review (Land Use report).
 // Run just these with: node tools/browser_smoke.cjs landuse
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("displayed search phrases and closed Land Use counts agree with visible work",async p=>{
@@ -28,14 +28,7 @@ module.exports = async function (scenario, origin) {
     });
 
     await scenario("Land Use Review: its own section, records with their tasks, filters, email and details", async p => {
-      await p.addInitScript(() => {
-        window.__mail = [];
-        const real = HTMLAnchorElement.prototype.click;
-        HTMLAnchorElement.prototype.click = function () {
-          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
-          return real.call(this);
-        };
-      });
+      await captureMail(p);
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
       await p.route("**/landuse.xml", route => route.fulfill({contentType:"application/xml",body:landUseXml}));
       await p.goto(origin); await count(p, 4);

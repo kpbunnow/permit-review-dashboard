@@ -19,33 +19,13 @@
 
 // Turn the task list's XML into rows, refusing anything else.
 function parseTasksXml(text, sourceLabel){
-  try { return parseTasksXmlContent(text, sourceLabel || "The workflow task list"); }
-  catch (err) { err.stage = "parse"; throw err; }
+  return parseSourceRows(text, sourceLabel || "The workflow task list", {
+    namespace: CONFIG.TASKS.NAMESPACE, what: "workflow task list",
+    check: function(row){ return !row.RecordID || !row.Task ? "a row has no RecordID or Task." : ""; }
+  });
 }
 
-function parseTasksXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!tasksRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's workflow task list.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.TASKS.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.Task) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
-    }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
-}
-
-function tasksRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.TASKS.NAMESPACE || root.getAttribute("Name") === CONFIG.TASKS.NAMESPACE);
-}
+function tasksRootMatches(root){ return reportRootMatches(root, CONFIG.TASKS.NAMESPACE); }
 
 // One row as a task object. `id` is the workflow instance (process + step),
 // so two tasks with the same name, or a repeated cycle, stay apart (B2).
