@@ -24,7 +24,7 @@ test('connection checks become plain short lines', () => {
   const lines = d.diagnosticsLines({result: 'fail', checks: [
     {check: 'ssrs', status: 'fail', message: 'Ask support.\r\nline two\u0000' + 'x'.repeat(400)},
     {check: 'python', status: 'pass', message: 'ok'}]});
-  assert.equal(lines[0], 'Connection checks: fail');
+  assert.equal(lines[0], 'Connection checks: fail (for this page: something the dashboard needs failed)');
   assert.match(lines[1], /^- ssrs: fail\. Ask support\.  line two /);
   assert.ok(lines[1].length < 340);
   assert.ok(!/[\r\n\u0000]/.test(lines[1]));
@@ -34,7 +34,7 @@ test('connection checks become plain short lines', () => {
 test('the Inspections state is one information line, never a check', () => {
   const d = D();
   const off = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'not_verified', model_available: false, model_category: 'not_configured'}});
-  assert.deepEqual([...off], ['Connection checks: pass', '- inspections (information): route source not_verified; model not available (not_configured)']);
+  assert.deepEqual([...off], ['Connection checks: pass (for this page: everything checked works)', '- inspections (information): route source not_verified; model not available (not_configured)']);
   const on = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'synthetic', model_available: true, model_origin: 'last_good',
     model_version: 'v10', model_short_hash: '53cae4f454ec', calibrated_through: '2026-11-30', model_stale: true}});
   assert.equal(on[1], '- inspections (information): route source synthetic; model v10 (53cae4f454ec), calibrated through 2026-11-30, from the saved copy on this computer, not recalibrated recently');
@@ -49,7 +49,7 @@ test('the report holds every part, in order', () => {
     errors: [{at, where: 'TypeError in renderAll < apply'}], checks: {result: 'pass', checks: []}});
   const order = ['What happened:', 'The list stays empty after Refresh', 'Where: Building Code Review > Building Code (plan)',
     'When: 2026-12-12T15:00:00.000Z', 'Browser: Edge 158, window 1366x900', 'Server version: 6.57',
-    'Recent page errors:', '- 2026-12-12T15:00:00.000Z TypeError in renderAll < apply', 'Connection checks: pass',
+    'Recent page errors:', '- 2026-12-12T15:00:00.000Z TypeError in renderAll < apply', 'Connection checks: pass (for this page',
     'Automatic diagnostics omit permit records'];
   let from = 0;
   order.forEach(part => { const i = text.indexOf(part, from); assert.ok(i >= from, part); from = i; });
@@ -95,4 +95,54 @@ test('the draft goes through the contact-email route, with or without an address
   const plan = d.planEmail(['someone@example.com'], d.problemSubject('6.57'), 'short body');
   assert.match(plan.url, /^mailto:someone@example\.com\?subject=Permit%20Dashboard%20problem%20report/);
   assert.match(d.planEmail([], 's', 'b').url, /^mailto:\?subject=s&body=b$/);
+});
+
+// SUP1 (6.67): only answers of the expected shape are used.
+test('diagnostics answers are checked before use', () => {
+  const d = D();
+  const ok = {schema_version: 1, result: 'fail', state: 'cached', age_seconds: 125.9, extra: 'dropped',
+    checks: [{check: 'ssrs', status: 'fail', message: 'm', role: 'backup', raw: 'dropped'}]};
+  const v = d.validDiagnostics(ok);
+  assert.deepEqual(JSON.parse(JSON.stringify(v)), {result: 'fail', checks: [{check: 'ssrs', status: 'fail', message: 'm', role: 'backup'}], state: 'cached', age_seconds: 125});
+  assert.deepEqual({...d.validDiagnostics({state: 'busy'})}, {state: 'busy'});
+  const bad = [null, 'text', [], {}, {result: 'maybe', checks: []}, {result: 'pass'},
+    {result: 'pass', checks: Array(41).fill({check: 'x', status: 'pass', message: ''})},
+    {result: 'pass', checks: [{check: 'Bad Name', status: 'pass', message: ''}]},
+    {result: 'pass', checks: [{check: 'ssrs', status: 'odd', message: ''}]},
+    {result: 'pass', checks: [{check: 'ssrs', status: 'pass', message: 'x'.repeat(301)}]},
+    {result: 'pass', checks: [{check: 'ssrs', status: 'pass', message: 7}]},
+    {result: 'pass', checks: [{check: 'ssrs', status: 'pass', message: '', role: 'boss'}]},
+    {result: 'pass', checks: [null]}];
+  bad.forEach(b => assert.equal(d.validDiagnostics(b), null, JSON.stringify(b)));
+});
+
+test('a failed backup check is not a fault while the page loaded from the database', () => {
+  const d = D();
+  const report = {result: 'fail', checks: [
+    {check: 'ssrs', status: 'fail', message: 'm', role: 'backup'},
+    {check: 'ssrs_historic', status: 'fail', message: 'm', role: 'unused'},
+    {check: 'python', status: 'pass', message: 'ok'}]};
+  const fromDb = {main: {ok: true, via: 'database'}, historic: {ok: true, via: 'database'}};
+  const s = d.problemCheckSummary(report, fromDb);
+  assert.equal(s.overall, 'backup');
+  assert.equal(s.notes.length, 2);
+  assert.match(s.notes[0], /backup report server is unavailable; not needed now/);
+  assert.match(s.notes[1], /not used on this computer/);
+  // The backup is what the page needs once the database did not answer.
+  assert.equal(d.problemCheckSummary(report, {main: {ok: false, via: ''}}).overall, 'fail');
+  assert.equal(d.problemCheckSummary(report, {main: {ok: true, via: 'ssrs'}}).overall, 'fail');
+  // A primary failure is always a fault; a skipped check is incomplete.
+  assert.equal(d.problemCheckSummary({checks: [{check: 'ssrs_land_use', status: 'fail', message: '', role: 'primary'}]}, fromDb).overall, 'fail');
+  assert.equal(d.problemCheckSummary({checks: [{check: 'ssrs', status: 'skipped', message: ''}]}, {}).overall, 'incomplete');
+  const lines = d.diagnosticsLines({...report, state: 'cached', age_seconds: 190}, fromDb);
+  assert.equal(lines[0], 'Connection checks: fail (for this page: works; a backup source is unavailable), from a run 3 minutes ago');
+  assert.equal(lines[1], '- ssrs: fail [backup]. m');
+  assert.match(lines[4], /^  note: ssrs: the backup/);
+});
+
+test('ages read in minutes', () => {
+  const d = D();
+  assert.equal(d.problemAgeText(10), 'under a minute ago');
+  assert.equal(d.problemAgeText(60), '1 minute ago');
+  assert.equal(d.problemAgeText(600), '10 minutes ago');
 });

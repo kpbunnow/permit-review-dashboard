@@ -20,7 +20,7 @@ const TAIL = "})();";
 
 const EXPORTS = [
   "listCopyCell", "listCopyTable", "LIST_COPY_COLUMNS",
-  "browserLine", "diagnosticsLines", "problemReportText", "problemSubject", "notePageError", "PROBLEM",
+  "browserLine", "diagnosticsLines", "validDiagnostics", "problemCheckSummary", "problemAgeText", "problemReportText", "problemSubject", "notePageError", "PROBLEM",
   "openAccela", "openAccelaWindow", "inAppWindow", "accelaSupportLine", "applyModuleOverride",
   "scheduleReportPaint",
   "permitMembershipRow", "renderRecordPlaceholder", "taskCategoryMatches",
