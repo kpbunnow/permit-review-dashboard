@@ -425,7 +425,11 @@ def main(argv=None):
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(page)
-    print("Built %s (%d chapters, %.1f MB)" % (os.path.relpath(args.out, ROOT), len(chapters), len(page) / 1e6))
+    try:
+        shown = os.path.relpath(args.out, ROOT)
+    except ValueError:              # Windows: the output is on another drive
+        shown = os.path.abspath(args.out)
+    print("Built %s (%d chapters, %.1f MB)" % (shown, len(chapters), len(page) / 1e6))
     return 0
 
 
