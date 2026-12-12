@@ -48,7 +48,7 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py source_requests.py report_scripts.py report_powershell.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
+python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py report_scripts.py report_powershell.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
@@ -141,7 +141,7 @@ no city network and no SSRS access. Therefore:
    Staff open the dashboard from a desktop shortcut that runs
    `Permit_Dashboard.pyw` under `pythonw` (no console at all; see
    `docs/DESKTOP_APP.md`). So on every path that app runs
-   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `source_requests.py`,
+   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `source_requests.py`, `sql_workers.py`, `report_cache.py`,
    `report_scripts.py`, `report_powershell.py`):
    `sys.stdout`/`sys.stderr` may be `None`, so do not `print()` or write to
    them unguarded; any failure the user must know about goes through

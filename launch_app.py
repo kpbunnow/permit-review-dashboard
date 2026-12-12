@@ -61,7 +61,7 @@ except SystemExit:
     IMPORT_PROBLEM = _captured.getvalue().strip() or "The dashboard server could not start."
 except ImportError:
     # A program file next to serve_dashboard.py (report_scripts.py,
-    # report_powershell.py or source_requests.py) is
+    # report_powershell.py, source_requests.py, sql_workers.py or report_cache.py) is
     # missing: a damaged copy. Say what to do instead of failing silently
     # under pythonw, which has no console to show a traceback.
     sd = None

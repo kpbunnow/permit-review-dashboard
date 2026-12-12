@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.61
+
+Nothing staff see changes. This release reorganizes the program so it is easier to maintain.
+
+- **Two new program files ship beside the server.** `sql_workers.py` holds the PowerShells kept running for database queries (6.56). `report_cache.py` holds the short cache in front of each report. Both used to be in `serve_dashboard.py`. Installs and updates copy them like the other program files, and the server re-exports every moved name.
+- **One way to start PowerShell.** The report fetch, the database queries and the database checks used to repeat the same start-up and failure handling. All three now go through one function, so each failure gives the same advice, and a new test checks that every program the app starts runs without a window.
+- **Shorter, simpler functions.** The checks on a database view's parameters, the reading of a request's values and page position, the reading of a database answer, the connection checks and the server start-up are split into small named steps. Their behaviour and every message are unchanged.
 ## 6.60
 
 - **Intake uses its own filed date.** A record also present in a review source no longer borrows that source's intake date for its intake age, date label, warnings or copied list. A missing filed date remains unknown. Other tracks keep their existing date policies.

@@ -40,6 +40,8 @@ VERSION_FILES = [
     "report_scripts.py",       # imported by serve_dashboard.py from the same folder
     "report_powershell.py",    # imported by report_scripts.py (6.54)
     "source_requests.py",      # imported by serve_dashboard.py (6.54)
+    "sql_workers.py",          # imported by serve_dashboard.py (6.59)
+    "report_cache.py",         # imported by serve_dashboard.py (6.59)
     "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",
