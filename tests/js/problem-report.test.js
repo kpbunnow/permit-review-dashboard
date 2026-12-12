@@ -31,6 +31,15 @@ test('connection checks become plain short lines', () => {
   assert.equal(lines[2], '- python: pass. ok');
 });
 
+test('the Inspections state is one information line, never a check', () => {
+  const d = D();
+  const off = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'not_verified', model_available: false, model_category: 'not_configured'}});
+  assert.deepEqual([...off], ['Connection checks: pass', '- inspections (information): route source not_verified; model not available (not_configured)']);
+  const on = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'synthetic', model_available: true, model_origin: 'last_good',
+    model_version: 'v10', model_short_hash: '53cae4f454ec', calibrated_through: '2026-11-30', model_stale: true}});
+  assert.equal(on[1], '- inspections (information): route source synthetic; model v10 (53cae4f454ec), calibrated through 2026-11-30, from the saved copy on this computer, not recalibrated recently');
+});
+
 test('the report holds every part, in order', () => {
   const d = D();
   const at = new Date('2026-12-12T15:00:00Z');

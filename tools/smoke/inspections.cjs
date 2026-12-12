@@ -4,7 +4,7 @@
 // (tests/fixtures/arrival/, built by arrival_service.py itself).
 // Run just these with: node tools/browser_smoke.cjs inspections
 "use strict";
-const {assert, fs, path, root, count} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, count} = require("./common.cjs");
 
 const DIR = path.join(root, "tests/fixtures/arrival");
 const PROJECTED = JSON.parse(fs.readFileSync(path.join(DIR, "derived_projected.json"), "utf8"));
@@ -90,6 +90,43 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     assert.equal(await p.locator("#sectionSwitch input[value=insp]").isChecked(), true);
     assert.equal(await p.locator(".list-wrap").isVisible(), false);
+  });
+
+  await scenario("Inspections: keyboard folding survives a refresh with focus kept; Copy list copies the shown stops", async p => {
+    await captureMail(p, "record");
+    await serveArrivals(p);
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    await p.waitForFunction(() => /Today's inspections read: 11 inspections\./.test(document.getElementById("arrivalsLive").textContent));
+    // The first group's heading is a button: fold it from the keyboard.
+    const toggle = p.locator("#arrivalsBoard .arr-toggle").first();
+    await toggle.focus();
+    await p.keyboard.press("Enter");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await p.locator("#arrivalsBoard .arr-stop:visible").count(), 6);
+    assert.match(await p.locator("#arrivalsBoard").innerText(), /11 of 11 inspections/);      // folded stops still count
+    // A refresh redraws the board: the group stays folded and keeps focus.
+    await p.locator("#arrRefresh").click();
+    await p.locator("#arrivalsBoard .arr-toggle").first().focus();
+    await p.locator("#arrSort").selectOption("time");          // a redraw while the toggle...
+    await p.locator("#arrivalsBoard .arr-toggle").first().focus();
+    await p.locator("#arrHideDone").dispatchEvent("change");   // ...has focus
+    assert.equal(await p.locator("#arrivalsBoard .arr-toggle").first().getAttribute("aria-expanded"), "false");
+    assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.classList.contains("arr-toggle")), true);
+    await p.keyboard.press(" ");
+    assert.equal(await p.locator("#arrivalsBoard .arr-toggle").first().getAttribute("aria-expanded"), "true");
+    // Copy list: one row per shown inspection, under the board's columns.
+    await p.locator("#arrSearch").fill("SYN-2026-01003");
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 2);
+    await p.locator("#arrCopy").click();
+    await p.waitForFunction(() => window.__clip.length === 1);
+    const lines = (await p.evaluate(() => window.__clip[0])).split("\r\n");
+    assert.equal(lines[0].split("\t")[0], "Inspector");
+    assert.equal(lines.length, 3);
+    assert.ok(lines.slice(1).every(l => l.split("\t")[5] === "SYN-2026-01003"));
+    assert.match(await p.locator("#arrCopy").innerText(), /Copied 2 inspections/);
   });
 
   await scenario("Inspections: a failed route read shows advice and no stops", async p => {

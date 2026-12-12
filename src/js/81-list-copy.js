@@ -20,12 +20,14 @@ function listCopyCell(v){
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
-// The table as tab-separated text and as HTML. Pure.
-function listCopyTable(rows){
-  var all = [LIST_COPY_COLUMNS].concat(rows);
+// The table as tab-separated text and as HTML. Pure. `columns` defaults to
+// the permit list's (the Inspections board passes its own, 6.66).
+function listCopyTable(rows, columns){
+  columns = columns || LIST_COPY_COLUMNS;
+  var all = [columns].concat(rows);
   var text = all.map(function(r){ return r.map(listCopyCell).join("\t"); }).join("\r\n");
   var html = '<table border="1" cellspacing="0" cellpadding="3"><thead><tr>' +
-    LIST_COPY_COLUMNS.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    columns.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function(r){
       return "<tr>" + r.map(function(v){ return "<td>" + esc(listCopyCell(v)) + "</td>"; }).join("") + "</tr>";
     }).join("") + "</tbody></table>";
@@ -53,8 +55,11 @@ function copyList(btn){
   var noun = reviewTypeDef(rt).noun || "permits";
   function say(text){ flashLabel(btn, text, 4000); }
   if (!rows.length) { say("Nothing to copy"); return; }
-  var table = listCopyTable(rows);
-  var done = function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); };
+  copyTable(listCopyTable(rows), function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); });
+}
+
+// Put a listCopyTable result on the clipboard; done(ok).
+function copyTable(table, done){
   // Both forms when the browser allows it (Outlook pastes the HTML as a
   // table, Excel either); otherwise the text, which both paste as columns.
   if (navigator.clipboard && navigator.clipboard.write && window.isSecureContext && typeof ClipboardItem !== "undefined") {

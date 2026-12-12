@@ -78,7 +78,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.65"
+VERSION = "6.66"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2534,7 +2534,36 @@ def collect_diagnostics(skip_ssrs=False, database=False):
     result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
     return {"schema_version": 1, "dashboard_version": VERSION,
             "python_version": "%d.%d.%d" % tuple(sys.version_info[:3]),
-            "result": result, "checks": checks}
+            "result": result, "checks": checks, "arrivals": _arrival_diagnostics()}
+
+
+_DIAG_TOKEN = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
+
+
+def _arrival_diagnostics():
+    """The Inspections state for the diagnostics report (plan R-SV-3):
+    which route source runs and whether a projection model is usable, from
+    where and how old. Informational: it never changes the report's result
+    (the section is off until its route source is verified). Fixed codes and
+    model identity only, each checked against a plain-token pattern; never a
+    folder, file name or error text. --diagnose run by itself sees only the
+    environment variables, not launcher_settings.ini."""
+    def token(value):
+        return value if isinstance(value, str) and _DIAG_TOKEN.match(value) else None
+    try:
+        status = json.loads(ARRIVALS.status()[1])
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("Inspections diagnostics failed (%s)", type(exc).__name__)
+        return {"route_source": None, "model_available": False, "model_category": "error"}
+    model = status.get("model") or {}
+    return {"route_source": token(status.get("route_source")),
+            "model_available": status.get("available") is True,
+            "model_origin": token(status.get("origin")),
+            "model_category": token(status.get("category")),
+            "model_version": token(model.get("model_version")),
+            "model_short_hash": token(model.get("short_hash")),
+            "calibrated_through": token(model.get("calibrated_through")),
+            "model_stale": status.get("stale") if isinstance(status.get("stale"), bool) else None}
 
 
 def run_diagnostics(skip_ssrs=False, output=None, database=False):

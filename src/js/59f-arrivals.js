@@ -310,6 +310,34 @@ function arrivalBadge(env, recordId, trust){
   return {text: "Inspection today: time unavailable" + more, stop: next.key, timed: false};
 }
 
+// A group's stable key for its folded state: the inspector id, or
+// "unassigned" for the unassigned list (whose id is "").
+function arrivalGroupKey(g){ return g.id ? "i:" + g.id : "unassigned"; }
+
+var ARRIVAL_COPY_COLUMNS = ["Inspector", "Order", "Projected (route-based)", "Window", "Address", "Record",
+  "Type", "Category", "Status", "Note"];
+
+// The stops the board shows, in its order, as Copy list rows (R-UI-10:
+// filtered stops, not one row per permit). Times only where the board may
+// show them; a stop without one says why. Pure.
+function arrivalCopyRows(board, trust){
+  var rows = [];
+  function add(g, who){
+    g.stops.forEach(function(s){
+      var p = trust.showTimes ? s.prediction : null;
+      var notes = s.reasons.length ? [arrivalReasonText(s)] : [];
+      if (p && p.low_confidence) notes.push("Low confidence");
+      if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same order as another stop");
+      rows.push([who, s.position || "", p ? p.projected : "", p ? p.earliest + "-" + p.latest : "",
+        s.address || "", s.parent.record_id, s.inspection_type || "", s.inspection_category || "",
+        s.result || s.status || "", notes.join("; ")]);
+    });
+  }
+  board.groups.forEach(function(g){ add(g, g.label); });
+  add(board.unassigned, "Unassigned");
+  return rows;
+}
+
 // "1 permit", "2 permits".
 function arrivalCount(n, word){ return n + " " + word + (n === 1 ? "" : "s"); }
 
@@ -341,9 +369,14 @@ function arrivalStopHtml(stop, trust){
     '</li>';
 }
 
-// The board's HTML (pure). Every value is escaped; ids are not used, so a
-// permit with several stops never repeats one.
-function arrivalBoardHtml(board, trust){
+// The board's HTML (pure). Every value is escaped; element ids are made
+// from the group's position only, so a permit with several stops never
+// repeats one. `collapsed` (optional): group keys whose stop list is folded
+// (R-UI-11: a refresh keeps them folded). Each group heading is a real
+// button with aria-expanded.
+function arrivalBoardHtml(board, trust, collapsed){
+  collapsed = collapsed || {};
+  var groupIndex = 0;
   var out = ['<div class="arr-board">'];
   out.push('<div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div>');
   if (trust.state === "source_failed" || trust.state === "not_checked" || trust.state === "other_day") {
@@ -353,15 +386,19 @@ function arrivalBoardHtml(board, trust){
   out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + arrivalCount(board.counts.inspections, "inspection") + " · " +
     arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit")) + '</p>');
   function section(g, heading){
+    var key = arrivalGroupKey(g), folded = !!collapsed[key], listId = "arr-stops-" + (groupIndex++);
     var times = g.first && trust.showTimes ? " · " + g.first + "–" + g.last : "";
     var state = g.state === "incomplete" ? " · No projected times: a stop is missing information"
       : g.state === "not_projected" && trust.showTimes ? " · Not projected" : "";
-    out.push('<section class="arr-group arr-' + esc(g.state) + '"><h3>' + esc(heading) + '</h3>' +
+    out.push('<section class="arr-group arr-' + esc(g.state) + (folded ? " arr-folded" : "") + '" data-group="' + esc(key) + '">' +
+      '<h3><button type="button" class="arr-toggle" aria-expanded="' + (folded ? "false" : "true") + '" aria-controls="' + listId + '">' +
+      '<span class="arr-caret" aria-hidden="true"></span>' + esc(heading) + '</button></h3>' +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
         (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + times + state +
         (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops share an order number" : "") +
         (g.unknownInspector && g.state === "projected" ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
-      '<ol class="arr-stops">' + g.stops.map(function(s){ return arrivalStopHtml(s, trust); }).join("") + '</ol></section>');
+      '<ol class="arr-stops" id="' + listId + '"' + (folded ? " hidden" : "") + '>' +
+      g.stops.map(function(s){ return arrivalStopHtml(s, trust); }).join("") + '</ol></section>');
   }
   board.groups.forEach(function(g){
     section(g, g.label + (g.nameMissing ? " (no name on record)" : "") + " · " + g.category);
@@ -392,7 +429,8 @@ function arrivalBoardHtml(board, trust){
 // Madison date, so a late answer for an earlier request never commits
 // (R-UI-18).
 var ARR = {status: null, env: null, problem: "", date: "", gen: 0, inflight: null, loading: false,
-  failures: 0, timer: null, dayTimer: null, notice: "", registered: false, wired: false};
+  failures: 0, timer: null, dayTimer: null, notice: "", registered: false, wired: false,
+  collapsed: {}, announced: ""};
 
 function arrivalsAvailable(status){
   return !!(CONFIG.ARRIVALS.ENABLED || (status && status.route_source === "synthetic"));
@@ -547,6 +585,7 @@ function arrivalsLoad(){
     ARR.inflight = null;
     ARR.loading = false;
     renderArrivals();
+    arrivalsAnnounce();
     ARR.timer = setTimeout(function(){
       if (document.hidden) { ARR.timer = null; return; }       // resumes on visibilitychange
       arrivalsLoad();
@@ -626,11 +665,12 @@ function renderArrivals(){
   arrivalsSyncSelect("arrCategory", arrivalsDistinct(env, "inspection_category"), "All categories");
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
   var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;
-  var html = data ? arrivalBoardHtml(data, trust)
-    : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
-  var keepScroll = window.scrollY;
-  board.innerHTML = html;
-  if (document.documentElement.getAttribute("data-layout") === "routes") window.scrollTo(0, keepScroll);
+  var html = data ? "" : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
+  // A refresh keeps the scroll position and the focused control (R-UI-11).
+  var keepScroll = window.scrollY, focus = arrivalsFocusKey(board);
+  board.innerHTML = data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html;
+  if (arrivalsOpen()) window.scrollTo(0, keepScroll);
+  arrivalsRestoreFocus(board, focus);
   var panel = document.getElementById("arrivalsPanel");
   if (panel) panel.classList.toggle("arr-synthetic", arrivalSynthetic(env));
   var scope = document.getElementById("arrivalsScope");
@@ -645,6 +685,55 @@ function renderArrivals(){
   if (note && note.textContent !== ARR.notice) note.textContent = ARR.notice;
   var btn = document.getElementById("arrRefresh");
   if (btn) btn.disabled = !!ARR.loading;
+}
+
+function arrivalsOpen(){
+  return document.documentElement.getAttribute("data-layout") === "routes";
+}
+
+// What has focus inside the board, as something that survives a redraw.
+function arrivalsFocusKey(board){
+  var el = document.activeElement;
+  if (!el || !board.contains(el)) return null;
+  var group = el.closest("[data-group]"), stop = el.closest("[data-stop]");
+  if (el.classList.contains("arr-toggle") && group) return {group: group.getAttribute("data-group"), sel: ".arr-toggle"};
+  if (stop) return {stop: stop.getAttribute("data-stop"), sel: el.classList.contains("pid-copy") ? ".pid-copy" : ".pid"};
+  return null;
+}
+
+function arrivalsRestoreFocus(board, key){
+  if (!key) return;
+  var holder = null;
+  board.querySelectorAll(key.group ? "[data-group]" : "[data-stop]").forEach(function(el){
+    if (el.getAttribute(key.group ? "data-group" : "data-stop") === (key.group || key.stop)) holder = el;
+  });
+  var target = holder && holder.querySelector(key.sel);
+  if (target) target.focus({preventScroll: true});
+}
+
+// One short spoken line when a read ends with a different result than the
+// last one announced; an unchanged automatic read says nothing (R-UI-11).
+function arrivalsAnnounce(){
+  var live = document.getElementById("arrivalsLive");
+  if (!live || !arrivalsOpen()) return;
+  var text = ARR.problem || (ARR.env && ARR.env.failed) ? "Today's inspections could not be read."
+    : ARR.env ? "Today's inspections read: " + arrivalCount(ARR.env.stops.length, "inspection") + "." : "";
+  if (ARR.notice && ARR.notice !== ARR.announcedNotice) { text = (text ? text + " " : "") + ARR.notice; ARR.announcedNotice = ARR.notice; }
+  else if (text === ARR.announced) return;
+  ARR.announced = text;
+  live.textContent = text;
+}
+
+function arrivalsCopy(btn){
+  var env = ARR.env, today = chicagoDateIso();
+  function say(text){ flashLabel(btn, text, 4000); }
+  if (!env || env.failed || env.date !== today) { say("Nothing to copy"); return; }
+  var trust = arrivalTrust(env, Date.now(), today, ARR.status);
+  var rows = arrivalCopyRows(arrivalBoard(env, readArrivalControls()), trust);
+  if (!rows.length) { say("Nothing to copy"); return; }
+  copyTable(listCopyTable(rows, ARRIVAL_COPY_COLUMNS), function(ok){
+    say(ok ? "Copied " + arrivalCount(rows.length, "inspection") : "Could not copy");
+  });
 }
 
 function arrivalsOpened(){
@@ -671,12 +760,25 @@ function arrivalsWire(){
   if (inspectors) inspectors.addEventListener("change", rerender);
   var refresh = document.getElementById("arrRefresh");
   if (refresh) refresh.addEventListener("click", function(){ arrivalsLoad(); });
+  var copyBtn = document.getElementById("arrCopy");
+  if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalsCopy(copyBtn); });
   var print = document.getElementById("arrPrint");
   if (print) print.addEventListener("click", function(){ window.print(); });
   // The permit link and its Copy Permit Number menu: the shared handlers,
   // which read the permit from the stop's data-record-id.
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
+    var toggle = ev.target.closest(".arr-toggle");
+    if (toggle) {
+      var group = toggle.closest("[data-group]"), key = group.getAttribute("data-group");
+      if (ARR.collapsed[key]) delete ARR.collapsed[key]; else ARR.collapsed[key] = true;
+      var open = !ARR.collapsed[key];
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      group.classList.toggle("arr-folded", !open);
+      var list = document.getElementById(toggle.getAttribute("aria-controls"));
+      if (list) list.hidden = !open;
+      return;
+    }
     var link = ev.target.closest("a.pid");
     if (link) { openPermitLink(link, ev); return; }
     var copy = ev.target.closest(".pid-copy");

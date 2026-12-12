@@ -1634,3 +1634,13 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 }
 .arr-scope { display: none; }
 @media print { .arr-scope { display: block; font-size: 12px; margin: 0 0 8px; } }
+/* Group headings fold their stop list (6.66); printing shows every stop. */
+.arr-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--radius-sm); }
+.arr-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.arr-caret::before { content: "\25BE"; display: inline-block; width: 1em; color: var(--muted); }
+.arr-folded .arr-caret::before { content: "\25B8"; }
+.arr-folded .arr-group-meta { margin-bottom: 10px; }
+@media print {
+  .arr-stops[hidden] { display: block !important; }
+  .arr-caret { display: none; }
+}

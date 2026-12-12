@@ -195,7 +195,11 @@ test('board HTML escapes values, shows reasons and never repeats an id', () => {
   assert.match(html, /Unassigned inspections/);
   assert.match(html, /Same order as another stop/);
   assert.match(html, /Low confidence/);
-  assert.doesNotMatch(html, / id="/);
+  // Ids come from group positions only (6.66: the fold buttons' targets),
+  // never from a permit, so a permit with two stops cannot repeat one.
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.every((id) => /^arr-stops-\d+$/.test(id)));
+  assert.equal(new Set(ids).size, ids.length);
   assert.equal((html.match(/data-stop="/g) || []).length, 11);
   const empty = copy(ROUTE_ONLY); empty.stops = []; empty.routes = []; empty.unassigned = [];
   const ee = env(empty);
@@ -245,4 +249,39 @@ test('every stop row carries its permit for the shared link and copy handlers', 
   const rows = html.match(/<li class="arr-stop[^>]*>/g);
   assert.equal(rows.length, 11);
   for (const row of rows) assert.match(row, /data-record-id="SYN-/);
+});
+
+test('groups fold by inspector key, with a real button and matching ids', () => {
+  const e = env();
+  const board = D.arrivalBoard(e, {});
+  const trust = D.arrivalTrust(e, FETCHED + MIN, DAY, null);
+  const open = D.arrivalBoardHtml(board, trust);
+  assert.equal((open.match(/class="arr-toggle" aria-expanded="true"/g) || []).length, 5);   // 4 inspectors + unassigned
+  const ids = [...open.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ids) assert.match(open, new RegExp('<ol class="arr-stops" id="' + id + '">'));
+  const folded = D.arrivalBoardHtml(board, trust, {'i:BIZAA': true, unassigned: true});
+  assert.equal((folded.match(/aria-expanded="false"/g) || []).length, 2);
+  assert.match(folded, /data-group="i:BIZAA"><h3><button type="button" class="arr-toggle" aria-expanded="false"/);
+  assert.equal((folded.match(/<ol class="arr-stops" id="[^"]+" hidden>/g) || []).length, 2);
+  // Folded stops are still counted.
+  assert.match(folded, /11 of 11 inspections/);
+});
+
+test('Copy list rows: the shown stops in board order, times only where allowed', () => {
+  const e = env();
+  const trust = D.arrivalTrust(e, FETCHED + MIN, DAY, null);
+  const rows = D.arrivalCopyRows(D.arrivalBoard(e, {}), trust);
+  assert.equal(rows.length, 11);
+  assert.equal(D.ARRIVAL_COPY_COLUMNS.length, rows[0].length);
+  assert.equal(rows[0][0], 'Pat Example');
+  assert.match(rows[0][2], /^\d{1,2}:\d\d [AP]M$/);
+  assert.equal(rows[rows.length - 1][0], 'Unassigned');
+  assert.equal(rows[rows.length - 1][9], 'No inspector assigned');
+  const filtered = D.arrivalCopyRows(D.arrivalBoard(e, {search: 'SYN-2026-01003'}), trust);
+  assert.deepEqual(Array.from(filtered, (r) => r[5]), ['SYN-2026-01003', 'SYN-2026-01003']);   // one row per inspection
+  const noTimes = D.arrivalCopyRows(D.arrivalBoard(e, {}), Object.assign({}, trust, {showTimes: false}));
+  assert.ok(noTimes.every((r) => r[2] === '' && r[3] === ''));
+  const table = D.listCopyTable(rows, D.ARRIVAL_COPY_COLUMNS);
+  assert.equal(table.text.split('\r\n')[0], D.ARRIVAL_COPY_COLUMNS.join('\t'));
 });

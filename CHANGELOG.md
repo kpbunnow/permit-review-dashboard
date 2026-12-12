@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.66
+
+More Inspections groundwork. **Nothing changes on screen for staff**: the Inspections section still appears only with a developer's synthetic route file, never with the shipped placeholder route source.
+
+- **Diagnostics name the Inspections state.** `--diagnose` and the connection checks in "Report a problem" add one information line: which route source runs (`not_verified` until the route query is verified) and whether a projection model is usable, with its version, short hash, calibration date and whether it came from the shared folder or this computer's saved copy. Never a folder, file name or error text, and it never changes the checks' result.
+- **Inspections board (developers):** each inspector's group folds from its heading (a real button; a refresh keeps it folded and keeps focus), a read that ends with a different result is announced once to screen readers, and **Copy list** copies the shown inspections (one row per inspection, not per permit) as a table for Excel or an email, with projected times only where the board shows them.
+- The page section itself (6.65 follow-up, no version of its own): a layout section with its own board, shared reads every 10 minutes with bounded retry, the Madison-midnight changeover, change notices, filters, sort and print.
+
 ## 6.65
 
 Groundwork for the Inspections section (projected inspector arrival times, `docs/PLAN_INSPECTION_ARRIVALS.md`). **Nothing changes on screen**: the section appears only once its route data comes from a verified database query, which waits on the route-day intake (`docs/SQL_INTAKE_IA_ROUTE_DAY.md`).
