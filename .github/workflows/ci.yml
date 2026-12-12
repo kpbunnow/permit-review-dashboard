@@ -114,9 +114,9 @@ jobs:
         if: matrix.audits
         run: node --expose-gc tools/history_stream_audit.cjs
 
-  # Staff see the dashboard in Microsoft Edge on Windows (6.57). The areas
-  # staff use most run there too, in the Edge the runner has installed, so
-  # a Windows-only display or behaviour problem is caught before it ships.
+  # Staff see the dashboard in Microsoft Edge on Windows (6.57). Every
+  # scenario runs there too, in the Edge the runner has installed, so a
+  # Windows-only display or behaviour problem is caught before it ships.
   browser-edge:
     timeout-minutes: 25
     name: Browser in Edge on Windows
@@ -137,7 +137,7 @@ jobs:
       - name: Install integrity-locked browser tooling
         run: npm ci --prefix tools/browser --ignore-scripts
       - name: Browser scenarios in Edge
-        run: node tools/browser_smoke.cjs screen filters work issuance
+        run: node tools/browser_smoke.cjs
         env:
           NODE_PATH: tools/browser/node_modules
           SMOKE_CHANNEL: msedge

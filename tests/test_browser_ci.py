@@ -36,15 +36,13 @@ class BrowserAreaTests(unittest.TestCase):
         self.assertIn('test "${{ needs.browser.result }}" = "success" && '
                       'test "${{ needs.browser-edge.result }}" = "success"', ci)
 
-    def test_edge_on_windows_runs_known_areas(self):
-        # 6.57: staff use Edge on Windows; the main areas run there too.
+    def test_edge_on_windows_runs_every_area(self):
+        # 6.57: staff use Edge on Windows; every scenario runs there too.
         ci = _read(".github", "workflows", "ci.yml")
         job = ci[ci.index("  browser-edge:"):ci.index("  browser-all:")]
         self.assertIn("runs-on: windows-latest", job)
         self.assertIn("SMOKE_CHANNEL: msedge", job)
-        areas = re.search(r"run: node tools/browser_smoke.cjs ([a-z ]+)\n", job).group(1).split()
-        self.assertTrue(areas)
-        self.assertLessEqual(set(areas), set(self.areas()))
+        self.assertIn("run: node tools/browser_smoke.cjs\n", job)    # no areas named: all of them
 
 
 if __name__ == "__main__":
