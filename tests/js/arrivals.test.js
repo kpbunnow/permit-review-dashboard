@@ -1,0 +1,203 @@
+"use strict";
+// Inspections section (in development): the page's reading of the server's
+// derived arrival answer. The fixtures are built by arrival_service.py
+// itself (tools/make_arrival_envelope_fixture.py), so these tests read
+// exactly what the server sends. Synthetic data only.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const {load} = require('./harness');
+
+const DIR = path.join(__dirname, '../fixtures/arrival');
+const PROJECTED = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_projected.json'), 'utf8'));
+const ROUTE_ONLY = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_route_only.json'), 'utf8'));
+const DAY = '2026-12-14';
+const FETCHED = Date.parse('2026-12-14T14:00:00Z');
+const MIN = 60000;
+
+const D = load();
+const copy = (o) => JSON.parse(JSON.stringify(o));
+const read = (o) => D.parseArrivalEnvelope(copy(o), DAY);
+const env = (o) => { const r = read(o || PROJECTED); assert.ok(r.ok, r.problem); return r.env; };
+
+test('the feature is off until the route-day source exists', () => {
+  assert.equal(D.CONFIG.ARRIVALS.ENABLED, false);
+  assert.equal(D.SECTIONS.some((s) => s.id === 'insp'), false);
+  assert.equal(Object.keys(D.REVIEW_TYPES).includes('arrivals'), false);
+});
+
+test('Madison date ignores the workstation zone and follows DST', () => {
+  assert.equal(D.chicagoDateIso(new Date('2026-01-15T05:59:00Z')), '2026-01-14');
+  assert.equal(D.chicagoDateIso(new Date('2026-01-15T06:00:00Z')), '2026-01-15');
+  assert.equal(D.chicagoDateIso(new Date('2026-03-09T04:59:00Z')), '2026-03-08');
+  assert.equal(D.chicagoDateIso(new Date('2026-03-09T05:00:00Z')), '2026-03-09');
+  assert.equal(D.chicagoDateIso(new Date('2026-11-02T05:59:00Z')), '2026-11-01');
+  assert.equal(D.chicagoDateIso(new Date('2026-11-02T06:00:00Z')), '2026-11-02');
+});
+
+test('the server fixtures are accepted, keyed by inspection', () => {
+  const e = env();
+  assert.equal(e.stops.length, 11);
+  assert.equal(Object.keys(e.byKey).length, 11);
+  // One permit, two inspections: two stops with distinct keys.
+  const same = e.stops.filter((s) => s.parent.record_id === 'SYN-2026-01003');
+  assert.equal(same.length, 2);
+  assert.notEqual(same[0].key, same[1].key);
+  assert.ok(read(ROUTE_ONLY).ok);
+});
+
+test('malformed or mismatched answers are refused whole', () => {
+  const bad = (change, why) => {
+    const o = copy(PROJECTED); change(o);
+    const r = D.parseArrivalEnvelope(o, DAY);
+    assert.equal(r.ok, false, why);
+    assert.equal(typeof r.problem, 'string');
+  };
+  assert.equal(D.parseArrivalEnvelope(copy(PROJECTED), '2026-12-15').ok, false);
+  bad((o) => { o.schema = 2; }, 'schema');
+  bad((o) => { o.format = 'Other'; }, 'format');
+  bad((o) => { o.model.state = 'guessing'; }, 'model state');
+  bad((o) => { o.stops[1].key = o.stops[0].key; }, 'duplicate key');
+  bad((o) => { o.stops[0].prediction.pred_min = 'NaN'; }, 'non-number');
+  bad((o) => { o.stops[0].prediction.projected = '25:00 PM'; }, 'time text');
+  bad((o) => { o.stops[0].prediction.earliest_min = o.stops[0].prediction.pred_min + 1; }, 'window order');
+  bad((o) => { o.stops[0].parent.id1 = ''; }, 'parent identity');
+  bad((o) => { o.stops[0].position = 1.5; }, 'position');
+  bad((o) => { o.routes[0].stops.push(o.routes[1].stops[0]); }, 'stop in two routes');
+  bad((o) => { o.routes[0].stops.pop(); }, 'stop in no route');
+  bad((o) => { o.routes[0].state = 'incomplete'; }, 'times on an incomplete route');
+  bad((o) => { o.model = {state: 'unavailable', identity: null}; }, 'times without a model');
+  bad((o) => { o.stops = new Array(2001).fill(o.stops[0]); }, 'over the stop budget');
+  bad((o) => { o.stops[0].address = 7; }, 'non-text field');
+});
+
+test('a failed source is not an empty day', () => {
+  const r = D.parseArrivalEnvelope({format: 'DashboardArrivalPredictions', schema: 1, date: DAY,
+    source: {state: 'failed', category: 'timeout'}, calculated_at: '2026-12-14T14:00:05Z'}, DAY);
+  assert.ok(r.ok);
+  const t = D.arrivalTrust(r.env, FETCHED, DAY);
+  assert.equal(t.state, 'source_failed');
+  assert.equal(t.showTimes, false);
+  const board = D.arrivalBoardHtml(D.arrivalBoard(r.env, {}), t);
+  assert.doesNotMatch(board, /Routes may not be entered yet/);
+});
+
+test('trust states: current, route only, stale, wrong day, last good, model unavailable', () => {
+  const e = env();
+  let t = D.arrivalTrust(e, FETCHED + 2 * MIN, DAY);
+  assert.equal(t.state, 'current');
+  assert.equal(t.showTimes, true);
+  assert.equal(t.badgeTimes, true);
+  assert.ok(t.lines.includes(D.ARRIVAL_PROJECTION_NOTE));
+  assert.ok(t.lines.some((l) => /calibrated through 2026-11-30/.test(l)));
+
+  t = D.arrivalTrust(e, FETCHED + 12 * MIN, DAY);
+  assert.equal(t.state, 'source_stale');
+  assert.equal(t.badgeTimes, true);       // stale but within the badge limit
+  t = D.arrivalTrust(e, FETCHED + 16 * MIN, DAY);
+  assert.equal(t.badgeTimes, false);      // R-UI-19: badges stop showing times
+  assert.equal(t.showTimes, true);        // the board keeps them, labelled stale
+  assert.match(t.lines[0], /over 10 minutes old/);
+
+  t = D.arrivalTrust(e, FETCHED, '2026-12-15');
+  assert.equal(t.state, 'other_day');
+  assert.equal(t.showTimes, false);
+
+  assert.equal(D.arrivalTrust(env(ROUTE_ONLY), FETCHED, DAY).state, 'route_only');
+  assert.equal(D.arrivalTrust(null, FETCHED, DAY).state, 'not_checked');
+
+  const saved = copy(PROJECTED); saved.model.origin = 'last_good';
+  assert.ok(D.arrivalTrust(env(saved), FETCHED, DAY).lines.some((l) => /saved copy on this computer/.test(l)));
+  assert.equal(D.arrivalTrust(e, FETCHED, DAY, {stale: true}).state, 'model_stale');
+
+  const gone = copy(ROUTE_ONLY); gone.model = {state: 'unavailable', origin: null, category: 'unreachable', identity: null};
+  const tg = D.arrivalTrust(env(gone), FETCHED, DAY);
+  assert.equal(tg.state, 'model_unavailable');
+  assert.match(tg.lines[0], /tell the maintainer/);
+});
+
+test('board groups by inspector, keeps every stop and counts honestly', () => {
+  const b = D.arrivalBoard(env(), {});
+  assert.deepEqual(b.groups.map((g) => g.id), ['BIZAA', 'BIZBB', 'BIZCC', 'EIZXX']);
+  assert.deepEqual(b.groups.map((g) => g.category), ['Building', 'Electric', 'Plumbing', 'Unknown']);
+  // Without a model there is no home category: the stops' own raw category,
+  // else Unknown. A raw spelling outside GROUP_ORDER sorts after it, by name.
+  assert.deepEqual(D.arrivalBoard(env(ROUTE_ONLY), {}).groups.map((g) => [g.category, g.label]),
+    [['Plumbing', 'Sam Test'], ['Unknown', 'Kim Sample'], ['Electrical', 'Lee Sample'], ['Unknown', 'Pat Example']]);
+  assert.equal(b.counts.inspections, 11);
+  assert.equal(b.counts.shown, 11);
+  assert.equal(b.counts.inspectors, 4);
+  assert.equal(b.counts.unassigned, 1);
+  const aa = b.groups[0];
+  assert.equal(aa.total, 5);
+  assert.equal(aa.permits, 4);
+  assert.equal(aa.done, 1);
+  assert.equal(aa.label, 'Pat Example');
+  assert.equal(aa.first, '10:51 AM');
+  assert.equal(aa.last, '11:48 AM');
+  assert.equal(b.groups[1].state, 'incomplete');
+  assert.equal(b.groups[1].first, null);
+});
+
+test('filters and sorts change only what is shown, never the times', () => {
+  const e = env();
+  const times = () => e.stops.map((s) => s.prediction && s.prediction.projected);
+  const before = times();
+  const search = D.arrivalBoard(e, {search: '103 sample'});
+  assert.equal(search.counts.shown, 2);
+  assert.equal(search.groups.length, 1);
+  assert.equal(search.groups[0].total, 5);          // the route's size stays whole
+  assert.deepEqual(search.groups[0].stops.map((s) => s.position), [3, 4]);
+  const hide = D.arrivalBoard(e, {hideDone: true}).groups.find((g) => g.id === 'BIZAA');
+  assert.equal(hide.stops.length, 4);
+  assert.equal(hide.total, 5);
+  const byPermit = D.arrivalBoard(e, {search: 'SYN-2026-02002'});
+  assert.equal(byPermit.counts.shown, 1);
+  const byInspector = D.arrivalBoard(e, {inspectors: ['BIZCC']});
+  assert.deepEqual(byInspector.groups.map((g) => g.id), ['BIZCC']);
+  const street = D.arrivalBoard(e, {sort: 'street', inspectors: ['BIZCC']});
+  assert.deepEqual(street.groups[0].stops.map((s) => D.arrivalStreet(s.address)), ['E PLACEHOLDER ST', 'N FIXTURE LN']);
+  const time = D.arrivalBoard(e, {sort: 'time'});
+  const incomplete = time.groups.find((g) => g.id === 'BIZBB');
+  assert.deepEqual(incomplete.stops.map((s) => s.position), [1, 2]);   // no times: route order
+  assert.deepEqual(times(), before);
+  const none = D.arrivalBoard(e, {search: 'no such place'});
+  assert.equal(none.counts.shown, 0);
+  assert.match(D.arrivalBoardHtml(none, D.arrivalTrust(e, FETCHED, DAY)), /No inspection matches these filters/);
+});
+
+test('badges lead with the next stop not done and respect trust', () => {
+  const e = env();
+  const fresh = D.arrivalTrust(e, FETCHED, DAY);
+  const old = D.arrivalTrust(e, FETCHED + 20 * MIN, DAY);
+  assert.equal(D.arrivalBadge(e, 'SYN-2026-09999', fresh), null);
+  const done = D.arrivalBadge(e, 'SYN-2026-01001', fresh);
+  assert.equal(done.text, "Today's inspections completed");
+  const two = D.arrivalBadge(e, 'SYN-2026-01003', fresh);
+  assert.equal(two.text, 'Inspection today ~11:17 AM (2 today)');
+  assert.equal(two.stop, e.stops.find((s) => s.inspection_id === '810003').key);
+  assert.equal(D.arrivalBadge(e, 'SYN-2026-01003', old).text, 'Inspection today: time unavailable (2 today)');
+  assert.equal(D.arrivalBadge(e, 'SYN-2026-02001', fresh).text, 'Inspection today: time unavailable');
+  assert.equal(D.arrivalBadge(env(ROUTE_ONLY), 'SYN-2026-01002', D.arrivalTrust(env(ROUTE_ONLY), FETCHED, DAY)).timed, false);
+});
+
+test('board HTML escapes values, shows reasons and never repeats an id', () => {
+  const o = copy(PROJECTED);
+  o.stops[1].address = '<img src=x onerror=alert(1)> SAMPLE CT';
+  const e = env(o);
+  const html = D.arrivalBoardHtml(D.arrivalBoard(e, {}), D.arrivalTrust(e, FETCHED, DAY));
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /&lt;img/);
+  assert.match(html, /No usable address/);
+  assert.match(html, /Another stop on this route is missing information/);
+  assert.match(html, /Inspector not covered by the projection model/);
+  assert.match(html, /Unassigned inspections/);
+  assert.match(html, /Same order as another stop/);
+  assert.match(html, /Low confidence/);
+  assert.doesNotMatch(html, / id="/);
+  assert.equal((html.match(/data-stop="/g) || []).length, 11);
+  const empty = copy(ROUTE_ONLY); empty.stops = []; empty.routes = []; empty.unassigned = [];
+  const ee = env(empty);
+  assert.match(D.arrivalBoardHtml(D.arrivalBoard(ee, {}), D.arrivalTrust(ee, FETCHED, DAY)), /Routes may not be entered yet/);
+});

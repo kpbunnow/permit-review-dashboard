@@ -194,6 +194,11 @@ def route_board(rows):
             "result": row["ResultType"], "flags": ["fractional_order"] if fractional else [],
             "reasons": [], "prediction": None,
         }
+        stops[key] = stop
+        if stop["inspector_id"] is None:
+            stop["reasons"].append(arrival_engine.REASON_UNASSIGNED)
+            unassigned.append(key)
+            continue
         # Reasons visible without a model (U-4); the engine adds the rest
         # (type, and the route-wide suspension) when it runs.
         if order is None:
@@ -202,11 +207,6 @@ def route_board(rows):
             stop["reasons"].append(arrival_engine.REASON_ORDER_NOT_POSITIVE)
         if row["Address"] is None:
             stop["reasons"].append(arrival_engine.REASON_ADDRESS)
-        stops[key] = stop
-        if stop["inspector_id"] is None:
-            stop["reasons"].append(arrival_engine.REASON_UNASSIGNED)
-            unassigned.append(key)
-            continue
         groups.setdefault(stop["inspector_id"], []).append((order, stop))
     routes = []
     for inspector in sorted(groups):
@@ -227,7 +227,7 @@ def route_board(rows):
                 stop["flags"].append("duplicate_order")
         routes.append({
             "inspector_id": inspector, "inspector_name": names[0] if len(names) == 1 else None,
-            "state": "not_projected", "flags": flags, "unknown_inspector": None,
+            "state": "not_projected", "flags": flags, "unknown_inspector": None, "home_category": None,
             "stops": [m[1]["key"] for m in ordered],
             "permits": len(set(m[1]["parent"]["record_id"] for m in members)),
         })
@@ -255,12 +255,15 @@ def _engine_rows(rows):
              "inspection_category": row["InspectionCategory"]} for row in rows]
 
 
-def _apply_projection(routes, stops, day):
+def _apply_projection(routes, stops, day, model):
     by_id = dict((r["inspector"], r) for r in day["routes"])
     for route in routes:
         calc = by_id[route["inspector_id"]]
         route["state"] = calc["state"]
         route["unknown_inspector"] = calc["unknown_inspector"]
+        # The model's home category for this inspector groups the board
+        # (plan 10.3); stops keep their own raw category for filtering.
+        route["home_category"] = model.inspector_categories.get(route["inspector_id"])
         for flag in calc["flags"]:
             if flag not in route["flags"]:
                 route["flags"].append(flag)
@@ -287,13 +290,14 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
         if model is None:
             raise ValueError("a ready pack state needs its Model")
         try:
-            _apply_projection(routes, stops, arrival_engine.project_day(model, _engine_rows(clean)))
+            _apply_projection(routes, stops, arrival_engine.project_day(model, _engine_rows(clean)), model)
         except Exception:                                    # pylint: disable=broad-except
             # R-EN-4: keep the routes, drop every time, say so safely.
             for stop in stops.values():
                 stop["prediction"] = None
             for route in routes:
                 route["state"] = "not_projected"
+                route["home_category"] = None
             model_block["state"] = "engine_failed"
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

@@ -1,0 +1,361 @@
+{
+ "calculated_at": "2026-12-14T14:00:05Z",
+ "counts": {
+  "incomplete_routes": 0,
+  "not_projected_routes": 4,
+  "permits": 10,
+  "projected_routes": 0,
+  "projected_stops": 0,
+  "routes": 4,
+  "stops": 11,
+  "unassigned": 1
+ },
+ "date": "2026-12-14",
+ "engine": {
+  "engine_contract": "arrival-engine-v1",
+  "normalization_contract": "arrival-input-v1"
+ },
+ "format": "DashboardArrivalPredictions",
+ "model": {
+  "category": null,
+  "identity": null,
+  "origin": null,
+  "state": "not_enabled"
+ },
+ "routes": [
+  {
+   "flags": [],
+   "home_category": null,
+   "inspector_id": "BIZAA",
+   "inspector_name": "Pat Example",
+   "permits": 4,
+   "state": "not_projected",
+   "stops": [
+    "MADISON|26SYN|00000|70001|810001",
+    "MADISON|26SYN|00000|70002|810002",
+    "MADISON|26SYN|00000|70003|810003",
+    "MADISON|26SYN|00000|70003|810004",
+    "MADISON|26SYN|00000|70005|810005"
+   ],
+   "unknown_inspector": null
+  },
+  {
+   "flags": [],
+   "home_category": null,
+   "inspector_id": "BIZBB",
+   "inspector_name": "Lee Sample",
+   "permits": 2,
+   "state": "not_projected",
+   "stops": [
+    "MADISON|26SYN|00000|70006|810006",
+    "MADISON|26SYN|00000|70007|810007"
+   ],
+   "unknown_inspector": null
+  },
+  {
+   "flags": [
+    "duplicate_orders"
+   ],
+   "home_category": null,
+   "inspector_id": "BIZCC",
+   "inspector_name": "Sam Test",
+   "permits": 2,
+   "state": "not_projected",
+   "stops": [
+    "MADISON|26SYN|00000|70008|810008",
+    "MADISON|26SYN|00000|70009|810009"
+   ],
+   "unknown_inspector": null
+  },
+  {
+   "flags": [
+    "single_stop"
+   ],
+   "home_category": null,
+   "inspector_id": "EIZXX",
+   "inspector_name": "Kim Sample",
+   "permits": 1,
+   "state": "not_projected",
+   "stops": [
+    "MADISON|26SYN|00000|70010|810010"
+   ],
+   "unknown_inspector": null
+  }
+ ],
+ "schema": 1,
+ "source": {
+  "fetched_at": "2026-12-14T14:00:00Z",
+  "freshness": "live",
+  "query_hash": "0123456789abcdef",
+  "rows": 11,
+  "schema": 1,
+  "snapshot_hash": "5e495e03557a1445ab3126dcf8a471cb6dc85c96e46f7dc5030a020b2e7b676a",
+  "state": "complete"
+ },
+ "stops": [
+  {
+   "address": "100 SAMPLE CT",
+   "flags": [],
+   "inspection_category": null,
+   "inspection_id": "810001",
+   "inspection_type": "Footing",
+   "inspector_id": "BIZAA",
+   "inspector_name": "Pat Example",
+   "key": "MADISON|26SYN|00000|70001|810001",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70001",
+    "record_id": "SYN-2026-01001"
+   },
+   "position": 1,
+   "prediction": null,
+   "reasons": [],
+   "result": "Approved",
+   "route_order": "1",
+   "status": "Resulted"
+  },
+  {
+   "address": "101 SAMPLE CT",
+   "flags": [],
+   "inspection_category": null,
+   "inspection_id": "810002",
+   "inspection_type": "Rough",
+   "inspector_id": "BIZAA",
+   "inspector_name": "Pat Example",
+   "key": "MADISON|26SYN|00000|70002|810002",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70002",
+    "record_id": "SYN-2026-01002"
+   },
+   "position": 2,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "2",
+   "status": "Scheduled"
+  },
+  {
+   "address": "103 SAMPLE CT",
+   "flags": [],
+   "inspection_category": null,
+   "inspection_id": "810003",
+   "inspection_type": "Final",
+   "inspector_id": "BIZAA",
+   "inspector_name": "Pat Example",
+   "key": "MADISON|26SYN|00000|70003|810003",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70003",
+    "record_id": "SYN-2026-01003"
+   },
+   "position": 3,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "3",
+   "status": "Scheduled"
+  },
+  {
+   "address": "103 SAMPLE CT",
+   "flags": [],
+   "inspection_category": null,
+   "inspection_id": "810004",
+   "inspection_type": "Framing",
+   "inspector_id": "BIZAA",
+   "inspector_name": "Pat Example",
+   "key": "MADISON|26SYN|00000|70003|810004",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70003",
+    "record_id": "SYN-2026-01003"
+   },
+   "position": 4,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "4",
+   "status": "Scheduled"
+  },
+  {
+   "address": "120 SAMPLE CT",
+   "flags": [],
+   "inspection_category": null,
+   "inspection_id": "810005",
+   "inspection_type": "Final",
+   "inspector_id": "BIZAA",
+   "inspector_name": "Pat Example",
+   "key": "MADISON|26SYN|00000|70005|810005",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70005",
+    "record_id": "SYN-2026-01005"
+   },
+   "position": 5,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "5",
+   "status": "Scheduled"
+  },
+  {
+   "address": "400 EXAMPLE AVE",
+   "flags": [],
+   "inspection_category": "Electrical",
+   "inspection_id": "810006",
+   "inspection_type": "Rough",
+   "inspector_id": "BIZBB",
+   "inspector_name": "Lee Sample",
+   "key": "MADISON|26SYN|00000|70006|810006",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70006",
+    "record_id": "SYN-2026-02001"
+   },
+   "position": 1,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "1",
+   "status": "Scheduled"
+  },
+  {
+   "address": null,
+   "flags": [],
+   "inspection_category": "Electrical",
+   "inspection_id": "810007",
+   "inspection_type": "Final",
+   "inspector_id": "BIZBB",
+   "inspector_name": "Lee Sample",
+   "key": "MADISON|26SYN|00000|70007|810007",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70007",
+    "record_id": "SYN-2026-02002"
+   },
+   "position": 2,
+   "prediction": null,
+   "reasons": [
+    "address_unusable"
+   ],
+   "result": null,
+   "route_order": "2",
+   "status": "Scheduled"
+  },
+  {
+   "address": "415 N FIXTURE LN",
+   "flags": [
+    "duplicate_order"
+   ],
+   "inspection_category": "Plumbing",
+   "inspection_id": "810008",
+   "inspection_type": "Rough",
+   "inspector_id": "BIZCC",
+   "inspector_name": "Sam Test",
+   "key": "MADISON|26SYN|00000|70008|810008",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70008",
+    "record_id": "SYN-2026-03001"
+   },
+   "position": 1,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "1",
+   "status": "Scheduled"
+  },
+  {
+   "address": "2 E PLACEHOLDER ST",
+   "flags": [
+    "duplicate_order"
+   ],
+   "inspection_category": "Plumbing",
+   "inspection_id": "810009",
+   "inspection_type": "Final",
+   "inspector_id": "BIZCC",
+   "inspector_name": "Sam Test",
+   "key": "MADISON|26SYN|00000|70009|810009",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70009",
+    "record_id": "SYN-2026-03002"
+   },
+   "position": 2,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "1",
+   "status": "Scheduled"
+  },
+  {
+   "address": "900 SAMPLE CT",
+   "flags": [],
+   "inspection_category": null,
+   "inspection_id": "810010",
+   "inspection_type": "Final",
+   "inspector_id": "EIZXX",
+   "inspector_name": "Kim Sample",
+   "key": "MADISON|26SYN|00000|70010|810010",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70010",
+    "record_id": "SYN-2026-04001"
+   },
+   "position": 1,
+   "prediction": null,
+   "reasons": [],
+   "result": null,
+   "route_order": "1",
+   "status": "Scheduled"
+  },
+  {
+   "address": "1702 TESTVILLE RD",
+   "flags": [],
+   "inspection_category": null,
+   "inspection_id": "810011",
+   "inspection_type": "Final",
+   "inspector_id": null,
+   "inspector_name": null,
+   "key": "MADISON|26SYN|00000|70011|810011",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70011",
+    "record_id": "SYN-2026-05001"
+   },
+   "position": null,
+   "prediction": null,
+   "reasons": [
+    "unassigned"
+   ],
+   "result": null,
+   "route_order": null,
+   "status": "Scheduled"
+  }
+ ],
+ "unassigned": [
+  "MADISON|26SYN|00000|70011|810011"
+ ]
+}

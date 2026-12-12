@@ -290,6 +290,13 @@ class EnvelopeTests(unittest.TestCase):
         for secret in ("geocodes", "TL1", "first_stop_offset"):
             self.assertNotIn(secret, text)                       # no pack content reaches the page
 
+    def test_page_fixtures_are_current(self):
+        import subprocess
+        import sys
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "make_arrival_envelope_fixture.py"),
+                               "--check"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
     def test_failed_source_is_not_an_empty_day(self):
         env = svc.failed_envelope(DAY, "timeout", calculated_at=STAMP)
         self.assertEqual(env["source"], {"state": "failed", "category": "timeout"})
