@@ -20,8 +20,9 @@ Two runtime pieces, both deliberately dependency-free:
   reusable child processes and `report_cache.py` the single-flight caches.
   All of these modules ship beside the server in every release.
   `arrival_engine.py` (the Inspections arrival-time engine) and
-  `arrival_model.py` (its strict model-pack reader) are phase IA2a of
-  `docs/PLAN_INSPECTION_ARRIVALS.md`: pure, tested against the model lab's
+  `arrival_model.py` (its strict model-pack reader, share pointer and
+  per-user last-good copy) are phases IA2a/IA2b of
+  `docs/PLAN_INSPECTION_ARRIVALS.md`: the engine is pure, tested against the model lab's
   reference vectors in `tests/fixtures/arrival/`, not yet imported by the
   server and not in the release lists (IA2b adds both). Never edit those
   vectors to match the engine; regenerate them in the model lab.

@@ -15,15 +15,27 @@ and quotes no content. The model lab's exporter applies the same rules
 (its pack.py); the reference vectors record its BUDGETS and a test checks
 they equal ours.
 
-This phase (IA2a) checks bytes it is handed. Reading the approved share,
-the per-user last-good copy and /arrival_status.json arrive with IA2b.
-Standard library only, like the server.
+The second half (``PackSource``) gets the bytes (R-MP-2..R-MP-5, R-SV-2):
+it reads the approved share's ``current.txt`` pointer, the one immutable pack
+it names and that pack's sidecar, with a bounded deadline, and keeps a
+validated per-user last-good copy. A share that is missing, slow, invalid or
+incompatible never replaces the last-good copy and never yields bad bytes.
+``status()`` is the safe summary /arrival_status.json will serve: identity,
+origin and failure categories, never content, paths or error text.
+
+Groundwork for IA2b: nothing imports this module into the server yet, and
+it is not in the release lists. Standard library only, like the server.
 """
 
+import datetime
 import hashlib
 import json
 import math
+import os
 import re
+import threading
+import time
+import uuid
 
 import arrival_engine
 
@@ -330,3 +342,229 @@ def identity(pack, data):
         "normalization_contract": pack["normalization_contract"],
         "base_fingerprint": pack["base_fingerprint"],
     }
+
+
+# -- Distribution: the approved share and the per-user last-good copy ---------
+
+POINTER_NAME = "current.txt"          # in the share's arrival_model folder
+LAST_GOOD_PACK = "last_good.json"     # in the per-user arrival_model folder
+LAST_GOOD_META = "last_good.meta.json"
+PACK_NAME = re.compile(r"^arrival_model_[A-Za-z0-9.-]{1,32}_\d{8}_[0-9a-f]{12}\.json$")
+POINTER_BYTES = 256
+SIDECAR_BYTES = 512
+SHARE_DEADLINE_SECONDS = 10.0   # an offline UNC share can hang a read for minutes
+RECHECK_SECONDS = 60.0          # R-SV-2: look at the share at most once a minute
+MODEL_STALE_DAYS = 21           # R-MP-9: a warning only; weekly upkeep stays required
+
+# Why a pack came from where it did. Safe to show and to log.
+CATEGORIES = ("not_configured", "unreachable", "timeout", "pointer", "invalid",
+              "incompatible", "checksum", "too_large", "last_good_unwritable")
+
+
+def read_pointer(raw):
+    """The one pack basename current.txt may name. Anything else (a path,
+    traversal, an absolute or UNC name, a second line) is refused."""
+    _need(isinstance(raw, bytes) and len(raw) <= POINTER_BYTES, "model pointer is too large", "pointer")
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError:
+        raise PackError("pointer", "model pointer is not plain text")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    _need(len(lines) == 1 and bool(PACK_NAME.match(lines[0])), "model pointer does not name one pack", "pointer")
+    return lines[0]
+
+
+def _read_limited(path, limit, category):
+    with open(path, "rb") as fh:
+        data = fh.read(limit + 1)
+    _need(len(data) <= limit, "a model file is larger than allowed", category)
+    return data
+
+
+def read_share(folder):
+    """(name, data, sidecar) for the pack the share currently points at.
+
+    Raises PackError (category ``unreachable`` for any OS error, without the
+    error's text: it would name the path). Every check that decides whether
+    the bytes are usable is done by the caller with parse_pack_bytes."""
+    try:
+        name = read_pointer(_read_limited(os.path.join(folder, POINTER_NAME), POINTER_BYTES, "pointer"))
+        data = _read_limited(os.path.join(folder, name), BUDGETS["pack_bytes"], "too_large")
+        sidecar = _read_limited(os.path.join(folder, name + ".sha256"), SIDECAR_BYTES, "checksum")
+    except OSError:
+        raise PackError("unreachable", "the model folder could not be read")
+    return name, data, sidecar
+
+
+def _atomic_write(path, data):
+    tmp = "%s.%s.tmp" % (path, uuid.uuid4().hex)
+    try:
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def save_last_good(folder, name, data, sidecar):
+    """Keep a validated pack for when the share is unavailable (R-MP-4).
+
+    The pack is written before its metadata, each atomically, and the
+    metadata carries the pack's hash; a crash between the two leaves either
+    the old pair or a pack whose hash the old metadata does not match, which
+    load_last_good refuses. Callers pass only bytes already validated."""
+    os.makedirs(folder, exist_ok=True)
+    meta = {"name": name, "sha256": hashlib.sha256(data).hexdigest(),
+            "sidecar": sidecar.decode("ascii") if isinstance(sidecar, bytes) else sidecar}
+    _atomic_write(os.path.join(folder, LAST_GOOD_PACK), data)
+    _atomic_write(os.path.join(folder, LAST_GOOD_META), json.dumps(meta, sort_keys=True).encode("ascii"))
+
+
+def load_last_good(folder):
+    """(name, pack, data) for the saved copy, revalidated in full, or None
+    when there is none or it no longer passes (it is then not used)."""
+    try:
+        meta_raw = _read_limited(os.path.join(folder, LAST_GOOD_META), SIDECAR_BYTES * 2, "invalid")
+        data = _read_limited(os.path.join(folder, LAST_GOOD_PACK), BUDGETS["pack_bytes"], "too_large")
+        meta = json.loads(meta_raw.decode("ascii"))
+        _need(isinstance(meta, dict) and set(meta) == {"name", "sha256", "sidecar"}
+              and isinstance(meta["name"], str) and bool(PACK_NAME.match(meta["name"]))
+              and meta["sha256"] == hashlib.sha256(data).hexdigest(), "last-good copy is inconsistent")
+        pack = parse_pack_bytes(data, meta["sidecar"], meta["name"])
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    return meta["name"], pack, data
+
+
+def _days_between(first, second):
+    a = datetime.date.fromisoformat(first)
+    b = datetime.date.fromisoformat(second)
+    return (b - a).days
+
+
+class PackSource:
+    """The pack the server calculates with, and why (R-MP-3/R-MP-4, R-SV-2).
+
+    ``current()`` returns a state dict: ``pack``/``data``/``identity`` (None
+    when no usable pack), ``origin`` ("share", "last_good" or None) and
+    ``category`` (None, or why the share was not used). The share is read at
+    most once per RECHECK_SECONDS unless ``refresh=True``. One read at a time
+    runs on a daemon thread and the caller waits at most the deadline: a
+    hung share costs one stuck thread, never one per request, and the next
+    caller gets the last-good copy until that read returns.
+    """
+
+    def __init__(self, share_folder, last_good_folder, deadline=SHARE_DEADLINE_SECONDS,
+                 recheck=RECHECK_SECONDS, clock=time.monotonic, reader=read_share):
+        self._share = share_folder or ""
+        self._last_good = last_good_folder
+        self._deadline = deadline
+        self._recheck = recheck
+        self._clock = clock
+        self._reader = reader
+        self._lock = threading.Lock()
+        self._worker = None          # the one share read in flight, if any
+        self._checked_at = None
+        self._state = None
+
+    def _fallback(self, category):
+        saved = load_last_good(self._last_good) if self._last_good else None
+        if saved is None:
+            return {"pack": None, "data": None, "identity": None, "origin": None,
+                    "name": None, "category": category}
+        name, pack, data = saved
+        return {"pack": pack, "data": data, "identity": identity(pack, data),
+                "origin": "last_good", "name": name, "category": category}
+
+    def _from_share(self):
+        name, data, sidecar = self._reader(self._share)
+        pack = parse_pack_bytes(data, sidecar, name)
+        state = {"pack": pack, "data": data, "identity": identity(pack, data),
+                 "origin": "share", "name": name, "category": None}
+        saved = load_last_good(self._last_good) if self._last_good else None
+        if self._last_good and (saved is None or saved[2] != data):
+            try:
+                save_last_good(self._last_good, name, data, sidecar)
+            except OSError:
+                state["category"] = "last_good_unwritable"
+        return state
+
+    def _start_read(self):
+        box = {}
+
+        def work():
+            try:
+                box["state"] = self._from_share()
+            except PackError as exc:
+                box["category"] = exc.category
+            except Exception:                                # pylint: disable=broad-except
+                box["category"] = "invalid"
+
+        worker = threading.Thread(target=work, daemon=True, name="arrival-model-read")
+        worker.box = box
+        worker.start()
+        return worker
+
+    def current(self, refresh=False):
+        with self._lock:
+            now = self._clock()
+            fresh = (self._state is not None and self._checked_at is not None
+                     and now - self._checked_at < self._recheck)
+            if fresh and not refresh:
+                return self._state
+            if not self._share:
+                self._state, self._checked_at = self._fallback("not_configured"), now
+                return self._state
+            if self._worker is not None and self._worker.is_alive() and self._state is not None \
+                    and self._state.get("category") == "timeout":
+                return self._state    # still waiting on that read: do not wait again
+            if self._worker is None:
+                self._worker = self._start_read()
+            worker = self._worker
+        worker.join(self._deadline)
+        with self._lock:
+            if worker.is_alive():
+                # Leave it running; the next call after it finishes uses it.
+                if self._state is None or self._state.get("category") != "timeout":
+                    self._state = self._fallback("timeout")
+                return self._state
+            if self._worker is worker:
+                # The first caller to see this read finish records its result.
+                self._worker = None
+                box = worker.box
+                self._state = box["state"] if "state" in box else self._fallback(box["category"])
+                self._checked_at = self._clock()
+            return self._state
+
+    def status(self, today, refresh=False):
+        """The safe /arrival_status.json body for operational date ``today``
+        (YYYY-MM-DD): no pack content, path, name of a share or error text."""
+        state = self.current(refresh=refresh)
+        ident = state["identity"]
+        out = {
+            "format": "DashboardArrivalStatus", "schema": 1,
+            "available": ident is not None, "origin": state["origin"],
+            "category": state["category"],
+            "supported": {"engine_contracts": list(SUPPORTED_ENGINE_CONTRACTS),
+                          "normalization_contracts": list(SUPPORTED_NORMALIZATION_CONTRACTS)},
+            "model": None, "stale": None, "validation": None,
+        }
+        if ident is None:
+            return out
+        out["model"] = {key: ident[key] for key in ("model_version", "short_hash", "sha256",
+                                                    "calibrated_through", "engine_contract",
+                                                    "normalization_contract")}
+        try:
+            age = _days_between(ident["calibrated_through"], today)
+        except ValueError:
+            age = None
+        out["stale"] = None if age is None else age > MODEL_STALE_DAYS
+        out["calibration_age_days"] = age
+        val = state["pack"].get("validation")
+        if val is not None:
+            out["validation"] = {key: val[key] for key in ("method", "fidelity", "date_from", "date_to",
+                                                           "samples", "inspectors", "coverage")}
+        return out
