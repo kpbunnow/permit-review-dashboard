@@ -1,160 +1,115 @@
-# Inspections section: projected inspector arrival times (plan)
+# Inspections section: projected inspector arrival times (development plan)
 
-*Written 2026-12-12. Status: **plan only, nothing built.** This file holds
-the objectives, design, requirements and acceptance criteria. Current status
-belongs in [ROADMAP.md](ROADMAP.md) (item IA).*
+*Written and revised 2026-12-12. **Ready to begin IA0 and isolated synthetic
+work; no arrival functionality is implemented or accepted by this document.**
+[ROADMAP.md](ROADMAP.md), item IA, owns the authoritative implementation status.*
 
-This plan moves the inspector arrival projection into the dashboard. Today it
-is a separate program, run once a day; it moves into the dashboard
-and is calculated live.
+This plan brings the arrival projection into the dashboard, with one production
+engine and one internal staff reference. The existing projection repository
+becomes the model lab. Predictions use the inspector's Accela route order and
+the calibrated model; they do not track actual travel or re-anchor to progress.
 
-The day's routes are read straight from Accela, in the order each inspector set.
-Arrival times and windows are projected inside the dashboard with the existing,
-calibrated model. Building Inspection staff see the result in one place.
+This revision incorporates the plan/code assessment against dashboard main
+`b6bdce7d5989f16088cf112c744c9a9e5af528de` (v6.64) and model-lab main
+`b395e3e8b455972523547cd71e0e0453af71acdc`. Repository evidence does not establish
+current production parity or real SQL field meanings.
 
-How to use this document:
-
-- Requirements carry IDs (`R-…`), decisions `D-…`, open questions `Q-…`,
-  risks `K-…` and phases `IA0`–`IA6`.
-- The traceability table (section 21) links each requirement to its phase
-  and its proof.
-- Anything not yet verified against the real system is marked
-  **UNVERIFIED** and is assigned to the Phase 0 checklist (section 6).
-  Nothing marked UNVERIFIED may be built as if it were known.
-
-Repositories:
-
-- **Dashboard:** `kpbunnow/permit-review-dashboard`.
-- **Model lab:** `kpbunnow/inspector-arrival-prediction`, also called "the
-  projection repository". It is the current arrival projection program. It
-  becomes the back-office model lab (section 12).
-
----
+- Requirements keep stable `R-…` IDs, phases IA0–IA6, decisions D-1–D-9 and
+  question IDs Q-1–Q-17. Added requirements use new IDs; superseded instructions
+  have been consolidated rather than left as competing alternatives.
+- D-10–D-15 below are **development defaults selected in this revision** under
+  the maintainer's instruction to incorporate the assessment. They are not
+  claims that a staff pilot or source-owner acceptance occurred.
+- Source facts marked **UNVERIFIED** require the IA0 intake before a live query
+  is built. Synthetic contracts, vectors and pure-engine work may proceed in
+  parallel; no guessed mapping may reach staff.
+- Dashboard: `kpbunnow/permit-review-dashboard`.
+- Model lab: `kpbunnow/inspector-arrival-prediction`.
 
 ## 1. Summary
 
-| | Today | After this plan |
-|---|---|---|
-| Where staff look | An emailed HTML schedule, once a day | The dashboard's new **Inspections** section, plus arrival windows on the permits staff already open |
-| Route input | An Excel sheet generated from Accela, emailed, picked up from Gmail between 9:15 and 9:45 | Read live from Accela through the dashboard's fixed, SELECT-only database query, with the user's Windows sign-in |
-| When it is calculated | Once, by a scheduled job on a shared machine | In the dashboard page, every time the route is read |
-| Calculation | Python `Predictor` (pandas/numpy) | A JavaScript port of the same algorithm. Proven identical to the Python predictor, minute for minute, before any staff use (section 9) |
-| Model upkeep | A weekly scheduled calibration job | Recalibrated by hand by the maintainer in the model lab. Published as a versioned **model pack** to the shared update folder |
-| Inspector shown as | `BIxxx` code | The inspector's name |
-| Audience | Distribution list (and the public schedule) | Building Inspection staff only: front counter and supervisors. Inspectors later (section 20) |
-| Email, Power BI CSV, comparison workbook | Produced daily | **Retired** at switch-off (D-3) |
-| Route Optimizer | In test only | **Out of scope** (D-4) |
+| Area | Target |
+|---|---|
+| Staff reference | New **Inspections** section, cross-view inspection badges and Full details |
+| Route input | Fixed, date-bound, read-only SQL through the existing ERDBPROD/Windows sign-in path; no Excel/email dependency |
+| Production calculation | A dependency-free Python engine in the existing loopback server; page renders the result |
+| Reference calculation | Existing pandas/numpy Predictor in the model lab, used for parity and calibration only |
+| Updates | Immutable, versioned model packs on the approved share; validated local last-good copy |
+| Population | Today's verified inspection-route population, independent of plan-review presence or the issued-summary window |
+| Audience | Internal Building Inspection staff; front counter and supervisors first; field use later |
+| Model upkeep | Maintainer-led **weekly** recalibration initially, with backup operator and measured validation |
+| Cutover | Old scheduled jobs continue unchanged through the pilot/trial; retire agreed outputs only at IA6 |
+| Exclusions | Route Optimizer, public output, writeback, progress-aware ETA, notifications and shared tracking |
 
-The rule that shapes everything (D-2): **exactly one engine produces the
-arrival times staff see.** That engine is the dashboard's. The Python predictor
-remains only as the reference that proves the port correct.
+This needs no new shared web server, database connection mechanism, database
+write permission or dependency-heavy staff installation. It does require a new
+stop-based layout, derived-source contract and operational evidence.
 
----
-
-## 2. Decisions already made
-
-Made by the maintainer on 2026-12-12 unless noted.
+## 2. Decisions and revision defaults
 
 | ID | Decision |
 |---|---|
-| D-1 | The arrival projection is rebuilt inside the dashboard. The two programs are **not** merged; the dashboard takes over the function. |
-| D-2 | One engine only. The dashboard computes every arrival time staff see. No other program publishes arrival times once the switch-off (IA6) is done. |
-| D-3 | The emailed schedule, the Power BI CSV and the daily comparison workbook are not carried forward. They are retired at switch-off. They can be rebuilt later if a need appears (section 20). |
-| D-4 | The Route Optimizer (in test only) is out of scope. Route order is what each inspector sets in Accela. |
-| D-5 | Audience: all Building Inspection staff, internal only (front counter, inspectors, supervisors). Never public. The first release targets front counter and supervisors. Inspectors do not use the dashboard yet. Field use (Windows laptops on VPN) may come later. |
-| D-6 | Inspector names are shown, not `BIxxx` codes. |
-| D-7 | The route is read directly from Accela. The Excel route sheet and its email are no longer inputs. |
-| D-8 | Simplicity first. Version 1 projects the current route with the existing model. Re-anchoring to actual progress, late flags, inspector views and automatic recalibration are added only when a need is shown (section 20). |
-| D-9 | The projection repository's planned cutover (its gates A–D) is **not** carried out. The old production scripts keep running unchanged until the dashboard has passed its trial (IA5). Then their scheduled tasks are turned off (IA6). The projection repository becomes the model lab (section 12). |
+| D-1 | Rebuild the arrival function inside the dashboard; do not merge the two whole programs. |
+| D-2 | Exactly one production engine generates staff-facing projections. The model-lab Predictor is the reference, not a second publishing engine. |
+| D-3 | Retire the daily emailed schedule, Power BI CSV and comparison workbook at IA6 after stakeholder agreement. They are not new dashboard features. |
+| D-4 | Route Optimizer remains out of scope. Calculate in Accela's inspector-set order. |
+| D-5 | Internal audience only. Front counter and supervisors first; inspector field use later. |
+| D-6 | Show inspector names, retaining stable InspectorId for identity and model lookup. |
+| D-7 | Read routes directly from SQL; Excel/email are trial evidence only. |
+| D-8 | Version 1 is a route-based projection. Re-anchoring, late flags and automatic recalibration require later evidence and scope. |
+| D-9 | Do not execute the model lab's old gates A–D production cutover. Existing production remains until dashboard IA6; model lab becomes calibration/validation/export tooling. |
+| D-10 | Keep scheduled and completed route members in the full-day calculation. A completed stop may be collapsed visually; a filter never removes it from calculation. |
+| D-11 | Use a standard-library Python engine in the local dashboard server. Replace pandas/numpy operations with validated lists/dicts/math and prove parity. No browser calculation engine or staff pandas/numpy dependency. |
+| D-12 | Once released/enabled, load today's small route/prediction source independently in the background for all-view discovery. It must not block review/issuance loading. An explicit per-profile opt-out shows “not checked” and offers an on-demand check. |
+| D-13 | Retain weekly maintainer recalibration initially. Longer intervals require measured evidence; a 21-day warning is not permission to skip weekly upkeep. |
+| D-14 | One displayed row represents one inspection, keyed separately from its parent permit. Compute the full inspector-day route before display filters or sort. |
+| D-15 | Proof is snapshot-bound: route, query, engine, normalization and model identities travel together. A date filter is not historical time travel. |
 
----
+D-11 replaces the original mandatory JavaScript-port design. Native Python
+rounding/title behavior reduces cross-language maintenance; it does not remove
+the need to prove DataFrame lookup and numeric equivalence. Any later engine
+change requires a revised contract and parity evidence, not a second engine.
 
 ## 3. Scope
 
 ### In scope (version 1)
 
-1. A live **route-day source**: today's scheduled inspections, per inspector,
-   in the inspector's Accela order, read from Accela through ERDBPROD.
-2. A **model pack**: the calibrated model in a fixed, versioned, data-minimal
-   JSON format. It is exported by the model lab, published to the shared
-   update folder, read and checked by the dashboard server, and kept as a local
-   last-good copy.
-3. A **JavaScript projection engine** that reproduces the Python `Predictor`
-   exactly, including every guard and fallback.
-4. An **Inspections section** in the dashboard with one view, today's routes.
-   - A board grouped by inspector, in route order, with projected arrival,
-     earliest and latest time, a low-confidence badge and stop status.
-   - Search, filters, sort and print.
-5. An **arrival badge** on permits that have a stop today, in the existing
-   views, plus a "Today's inspection" item in Full details.
-6. Freshness and trust labels: when the route was read, the model version and
-   its calibration date, and plain warnings for each degraded state
-   (section 10.6).
-7. A `--diagnose` check for the route source and the model pack (counts and
-   facts only).
-8. Model-lab tooling: the pack exporter, the parity test vectors, the trial
-   comparison tool and the recalibration runbook (section 12).
-9. A trial period against the old emailed schedule (IA5), then switch-off of
-   the old scheduled tasks (IA6).
+1. A verified route-day SQL source and count-only probe.
+2. A route board that ships first without times (IA1).
+3. A strict model-pack exporter/validator and pure server-side prediction engine.
+4. A bounded derived prediction API, independent of raw SQL-source validation.
+5. Stop-based search, filters, display sorting, print, stable focus and details.
+6. Cross-view discovery, badges and “Today's inspection” details, including
+   permits absent from active review or the issued-summary population.
+7. Explicit unknown/degraded states, freshness, model identity and manual diagnostics.
+8. Model-lab vectors, snapshot comparisons, weekly upkeep and rollback runbooks.
+9. Prospective pilot and ten-business-day trial before old jobs are disabled.
 
 ### Out of scope (version 1)
 
-Each item can be planned separately later (section 20).
+No route editing, optimization, actual-position tracking, progress-aware ETA,
+late flags, notifications, shared staff tracking, public schedule, tomorrow/history
+UI, automatic calibration, on-demand geocoding, field-specific mobile design,
+Power BI/projection CSV or comparison workbook. Basic responsive and accessible
+behavior remains required. New audiences and legal expiration rules keep their
+existing separate gates.
 
-- The Route Optimizer, or any editing of route order in the dashboard.
-- Re-anchoring projections to the actual progress of the day.
-- "Running late" alerts, notifications and email.
-- Views for inspectors, and any phone or tablet layout beyond the dashboard's
-  existing responsive rules.
-- Days other than today: no tomorrow view, no history browser.
-- Automatic or scheduled recalibration; on-demand geocoding of new addresses.
-- An accuracy and coverage panel in Metrics.
-- Power BI, CSV export of projections and the comparison workbook.
-- Any public output.
+## 4. Users and acceptance stories
 
----
+| ID | User need | Acceptance |
+|---|---|---|
+| U-1 / US-1 | Find today's inspection by permit | A loaded parent record shows an actionable badge/details; two inspections remain two stops. A cross-view “Check today's inspections” search also finds route-only permits absent from current permit lists. Click focuses the exact stop. A missing badge never silently means “none” when not checked. |
+| U-2 | Identify the inspector | Display a normalized name backed by InspectorId; missing name is explicit. |
+| U-3 / US-3 | See every inspector's day | Every included inspection appears once under the assigned inspector, in verified route order, with honest stop/permit counts. |
+| U-4 | Find incomplete/ambiguous routes | Unordered, unassigned, unprojectable and duplicate-order states are visible, without silently dropping workload. |
+| U-5 / US-4 | Understand currentness and reliability | Route date/read age, calculation time, model version/hash/calibration date, degraded state and projection meaning are clear. |
+| US-2 | Find by address | Case-insensitive address search; model normalization never overwrites the staff-facing address. |
+| US-5 | Print | Print all filtered stops, including rows beyond any rendering cap, group headings, active filters and snapshot provenance. |
+| U-6 | Inspector field route | Later; not accepted by version 1 desktop tests. |
 
-## 4. Users and what they need
-
-| ID | User | Need | Version 1 answer |
-|---|---|---|---|
-| U-1 | Front counter | "When will the inspector be at my site today?" asked by phone or at the counter, by permit number or address | Search by permit or address. The permit's row and Full details show "Inspection today: projected 10:40 AM (10:05–11:55)", the inspector's name and the stop's position |
-| U-2 | Front counter | "Who is inspecting my site today?" | Inspector name on the stop |
-| U-3 | Supervisor | "What does each inspector's day look like?" | A board: one group per inspector with stop count, first and last projected times, a low-confidence flag, and stops in route order |
-| U-4 | Supervisor | "Is anyone's route not set yet, or odd?" | Clear states: route not ordered yet, duplicate order numbers, unknown inspector (model averages used), stops with no usable address |
-| U-5 | Anyone | "How current is this?" | Route read time ("live"), model version and calibration date, and a stale-model warning |
-| U-6 (later) | Inspectors | Their own route on a field laptop | Not in version 1 (D-5) |
-
-### User stories with acceptance criteria
-
-- **US-1.** As front counter, I type a permit number and see whether it has an
-  inspection today and its projected window.
-  - **Accepted when:**
-    - the permit's row shows the badge;
-    - Full details shows the stop;
-    - the board scrolls to and highlights the stop;
-    - a permit with no stop today shows nothing new;
-    - a permit with two stops today shows both.
-- **US-2.** As front counter, I type an address and find the stop.
-  - **Accepted when:** search matches the stop's address as the dashboard
-    already matches addresses (`ADDR_LINE` behaviour), case-insensitive.
-- **US-3.** As supervisor, I see every inspector's route for today in route
-  order, with names.
-  - **Accepted when:**
-    - every scheduled, non-cancelled stop appears exactly once, under its
-      inspector, ordered by Accela route order;
-    - the group header shows the name, stop count and first to last projected
-      time.
-- **US-4.** As anyone, I am never shown a projected time that the model cannot
-  stand behind, without a warning.
-  - **Accepted when:** every degraded state in section 10.6 shows its message,
-    and no stop shows a time silently computed from fallbacks the user is not
-    told about.
-- **US-5.** As anyone, I can print the board.
-  - **Accepted when:** printing shows every listed stop and the active filters,
-    with no page navigation chrome.
-
----
+Fresh route data does not establish a current ETA. Staff-facing wording must say
+“route-based projection; does not account for actual progress.” Do not infer an
+actual arrival, lateness or completion from a predicted time in the past.
 
 ## 5. The current system (as is): facts this plan relies on
 
@@ -212,8 +167,8 @@ Section 9 restates each one exactly where the port depends on it.
    Actual Results" (`/Prod/Local/Building Inspection/Permits/...`, Windows
    integrated authentication). They are merged into `residuals.json`, and
    calibration is refitted from the whole buffer (`ia-feedback`).
-   Walk-forward validation (`ia-validate`) is the accuracy evidence. The live
-   data folder is on `\\FPS2\DATA2\Common\Kyle\Projected Route\InspectionAutomation`.
+   Walk-forward validation (`ia-validate`) is the accuracy evidence. The live data folder remains local to the existing production installation;
+   record its location in the private operations runbook, not in diagnostics.
 9. **Production.** Production runs the old flat scripts and is untouched by
    the projection repository. Its daily task polls Gmail, projects, emails
    and writes the Power BI CSV. Its actuals and calibration jobs run under a
@@ -242,349 +197,304 @@ Facts from the dashboard (v6.64):
 
 ---
 
-## 6. Phase 0: facts to verify on a city PC before building (IA0)
+## 6. IA0: verify source facts before live implementation
 
-Each item must be answered and recorded in the IA0 intake (a filled-in
-[SQL_SOURCE_INTAKE_TEMPLATE.md](SQL_SOURCE_INTAKE_TEMPLATE.md) named
-`docs/SQL_INTAKE_IA_ROUTE_DAY.md`) before IA1 starts. Real rows never enter
-the repository. Record meanings, counts and column names only.
+Create `docs/SQL_INTAKE_IA_ROUTE_DAY.md` using
+[SQL_SOURCE_INTAKE_TEMPLATE.md](SQL_SOURCE_INTAKE_TEMPLATE.md). Record column
+names, meanings, counts, query hashes and source-owner conclusions only. Real
+rows, names, addresses and exported report definitions remain local.
 
-| ID | Question | How to answer | Blocks |
-|---|---|---|---|
-| Q-1 | Which Accela report, ad hoc report or screen produces the Excel route sheet, and what is its exact query or definition? | Ask the report owner or Accela administrator. Export the report definition, or record the ad hoc report's fields and filters. Keep `.rdl` files out of the repository. | IA1 |
-| Q-2 | Which Accela table and column hold the **route order** each inspector sets? Its type? Value when not yet set? Does it change when an inspector reorders during the day? | `tools/sql_discovery.py dictionary` on `G6ACTION` (and any table Q-1 names), checked against one inspector reordering a test route | IA1 |
-| Q-3 | Which column holds the inspector's Accela **user ID** (the `BIxxx` value), and which hold the first and last name? | Dictionary plus the Q-1 definition | IA1 |
-| Q-4 | Which rows make "today's route": scheduled date column, status values (Scheduled, Rescheduled, Cancelled, resulted)? Is a stop resulted today still on the sheet? | Q-1 definition; counts by status for a recent day | IA1 |
-| Q-5 | Do the inspection **type** values in the database exactly equal the sheet's `Inspection_Type` before normalization? Same for category. | Compare distinct values over four weeks: database against archived route sheets. Counts only. | IA1, IA3 |
-| Q-6 | Does the database **address** equal the sheet's `Site_Address`, character for character, after `address_key`? (The dashboard's `ADDRESS_LINE_SQL` appends `, #unit`, which `address_key` does not strip; the sheet's format is UNVERIFIED.) | Compare `address_key(db)` with `address_key(sheet)` over four weeks. Report the match rate and which pattern differs. | IA1, IA3 |
-| Q-7 | Are `T_ID1/2/3` exactly `B1_PER_ID1/2/3` of the inspected record? Is the permit number `B1_ALT_ID`? | Spot-check 20 stops against Accela | IA1 |
-| Q-8 | When during the morning are routes final? At what time is the Excel sheet generated today? | Ask supervisors; read the old system's logs (`route_download_dir` file times). | IA2 (states), IA5 (trial timing) |
-| Q-9 | How many stops per day (median, maximum) and per inspector (maximum)? | Counts over four weeks | IA1 (budgets) |
-| Q-10 | Can every staff PC read `<update_source>\arrival_model\`? | Check from two staff accounts | IA2 |
-| Q-11 | Does the inspector list equal the twelve in `INSP_CAT`? Any new, departed or renamed inspector IDs? | Distinct user IDs over eight weeks against `INSP_CAT` | IA2, operations |
-| Q-12 | Who in the department relies on the emailed schedule or the Power BI table today, and has agreed to their retirement? | Maintainer asks; record names of the groups (not people) in the IA6 record | IA6 |
-| Q-13 | Does a contractor or member of the public receive the schedule today (the HTML calls itself "public")? If yes, who tells them it ends? | Maintainer | IA6 |
+| ID | Question / evidence required | Owner / blocks |
+|---|---|---|
+| Q-1 | Obtain the exact query/definition behind the route spreadsheet, including population and tie ordering. Do not infer it from a screenshot. | Report owner / IA1 |
+| Q-2 | Verify route-order column, type, unset/zero/negative meanings, reordering behavior and whether completed stops retain their original order. | Accela owner + DEV1 discovery / IA1 |
+| Q-3 | Verify assigned inspector user ID and name fields; distinguish assigned inspector from the person recording the result. | Accela owner / IA1 |
+| Q-4 | Verify scheduled date, assignment, scheduled/resulted/cancelled/rescheduled rules, and historical mutability. Use status AND result type: a failed/no-access result may carry a cancelled-looking disposition. | Source owner / IA1 |
+| Q-5 | Compare raw type/category and normalization against archived spreadsheets. Include blank, NaN-like, Unicode and unknown spellings. | Maintainer / IA1 input mapping |
+| Q-6 | Compare model address keys, units/directionals and geocode hit rates with the spreadsheet. Preserve raw display address separately. | Maintainer / IA1 mapping |
+| Q-7 | Verify CAP tuple/permit aliases and whether G6_ACT_NUM is unique only within record/agency. Compare 20 stops; verify repeated types and multiple visits. | Source owner / IA1 identity |
+| Q-8 | Record spreadsheet extraction cutoff, route-finalization practice and known mid-day changes; obtain per-day model/code snapshots or label their absence. | Supervisor/maintainer / IA3 prospective evidence |
+| Q-9 | Measure median/max inspections per day/inspector, duplicate joins and incomplete/unassigned records over four weeks. Confirm what constitutes a stop versus several inspections at one visit. | Source owner / IA1 budgets/population |
+| Q-10 | Verify model-share access and last-good behavior from two staff accounts. | Maintainer/IT / IA2 release |
+| Q-11 | Compare active inspector IDs with the model vocabulary; confirm departed/new IDs and aliases. | Supervisor/model owner / IA2 |
+| Q-12 | Identify staff groups using email/Power BI and obtain retirement agreement. | Maintainer / IA6 |
+| Q-13 | Identify any public/contractor recipients and approved end-of-service notice. | Maintainer / IA6 |
 
-**Exit criterion for IA0.** Q-1 to Q-7 and Q-9 answered and recorded, and
-the meaning of every route field in section 7.2 verified with its source
-owner. Q-8 and Q-10 to Q-13 may be answered during IA1–IA5 but block the
-phase listed.
+**IA0 exit:** Q-1–Q-7 and Q-9 answered, composite identities and row completeness
+policy agreed, source fields verified. Q-8/Q-10/Q-11 may run alongside IA1 but
+block their listed phases; Q-12/Q-13 block IA6. Do not fabricate answers to close
+the gate. The no-Git [DEV1 loop](SQL_DEVELOPMENT_LOOP.md) is the preferred city-PC
+iteration path; start offline, then explicitly run reviewed live checks manually.
 
----
+**Work that may begin immediately:** synthetic fixtures, pack schema/validator,
+reference vector exporter and a pure engine behind a development gate. No city
+connection, source-column guess or staff rollout is required for that work.
 
-## 7. Route-day data source (IA1)
+## 7. Route-day source (IA1)
 
 ### 7.1 Requirements
 
-- **R-RD-1.** A database view `route_day` returns one row per inspection
-  scheduled for the requested date that the route definition (Q-1) includes,
-  with the fields in 7.2.
-- **R-RD-2.** The query is fixed text in `report_scripts.py` (`ROUTE_DAY_SQL`).
-  - It is a copy of the verified route definition (Q-1), SELECT only.
-  - It runs through `remote_batch` on ERDBPROD.
-  - It has one bound `date` parameter. It never names a column from a request.
-- **R-RD-3.** The view's contract is registered in `DATABASE_VIEWS` as below
-  and validated by `SOURCE_CONTRACT`. `docs/SOURCE_MANIFEST.json` is
-  regenerated.
-- **R-RD-4.** A count-only probe `db_route_day_live` counts today's rows
-  (`--diagnose --database`).
-- **R-RD-5.** No contact or personal fields beyond the inspector's first and
-  last name. A test refuses `c.*`-style selects and personal columns, as
-  `tests/test_issued_contacts.py` does.
-- **R-RD-6.** An empty answer is valid: a weekend, a holiday, or before routes
-  are entered. The page explains it; it is never an error.
-- **R-RD-7.** Rows are ordered by inspector user ID, then route order, then a
-  stable tie-break. The tie-break is the inspection's own ID (`G6_ACT_NUM`),
-  unless Q-1 shows the sheet uses another order.
+- **R-RD-1.** `route_day` returns the complete verified population for one bound
+  date, independent of review presence and the issued-summary date window.
+- **R-RD-2.** Fixed `ROUTE_DAY_SQL` in `report_scripts.py`, SELECT-only business
+  access through the existing `remote_batch`/ERDBPROD path; one typed bound date.
+- **R-RD-3.** Register in DATABASE_VIEWS/_SQL_REPORTS, validate SOURCE_CONTRACT,
+  and regenerate SOURCE_MANIFEST. No query/column text supplied by the browser.
+- **R-RD-4.** `db_route_day_live` counts the same population; diagnostics are
+  count-only and live checks remain explicit city-workstation actions.
+- **R-RD-5.** Return named route fields only; no contacts, requester information,
+  free-text comments or SELECT *. Inspector ID/name are explicitly in scope.
+- **R-RD-6.** A complete empty answer is valid; unavailable, filtered-out,
+  incomplete and empty answers are distinct states.
+- **R-RD-7.** Stable ordering: InspectorId, verified RouteOrder, full composite
+  inspection key as tie-break, unless the spreadsheet definition establishes
+  another verified tie-break. Duplicate orders remain flagged.
+- **R-RD-8.** Never project a truncated/paginated subset as a whole route. An
+  over-budget or structurally invalid answer fails atomically and retains only
+  explicitly qualified last-good evidence for the same date.
 
-### 7.2 Fields
+### 7.2 Fields and incomplete-row policy
 
-Logical names are the XML column names the page reads. "Sheet column" is
-today's Excel column, used for the trial comparison.
+| Column | Meaning / validation | Source |
+|---|---|---|
+| Agency | Agency component, fixed MADISON for this scope | Verified service-provider field |
+| InspectionId | Inspection number, not assumed globally unique | G6ACTION.G6_ACT_NUM, Q-7 |
+| RecordID | Public permit number; alias, not the inspection key | B1PERMIT.B1_ALT_ID, Q-7 |
+| AccelaID1/2/3 | Complete CAP tuple as strings, preserving zero padding | B1_PER_ID1/2/3, Q-7 |
+| InspectorId | Assigned inspector user ID; nullable when not assigned | UNVERIFIED, Q-3 |
+| InspectorFirst/Last | Display name; nullable | GA_FNAME/GA_LNAME are candidates, Q-3 |
+| RouteOrder | Nullable; unset/nonpositive semantics need verification | UNVERIFIED, Q-2 |
+| Address | Raw display/model-input address; nullable | UNVERIFIED formatting, Q-6 |
+| InspectionType | Raw type, nullable | G6_ACT_TYP, Q-5 |
+| InspectionCategory | Raw category, nullable | UNVERIFIED, Q-5 |
+| ScheduledDate | Calendar date matching the bound request | G6_ACT_DD candidate, Q-4 |
+| Status / ResultType | Raw source status/result; may be blank pending mapping | G6_STATUS / INSP_RESULT_TYPE, Q-4 |
 
-| Column | Meaning | Required | Sheet column | Accela source |
-|---|---|---|---|---|
-| `InspectionId` | The inspection's own ID; the row key | yes | none | `G6ACTION.G6_ACT_NUM` (already read by `INSPECTIONS_SQL`) |
-| `RecordID` | Permit number | yes | `Permit_Number` | `B1PERMIT.B1_ALT_ID` (Q-7) |
-| `AccelaID1`, `AccelaID2`, `AccelaID3` | Accela record ID, kept as text with zero padding | yes | `T_ID1`, `T_ID2`, `T_ID3` | `B1_PER_ID1/2/3` (Q-7) |
-| `InspectorId` | The `BIxxx` user ID the model is keyed on | yes | `Inspector_ID` | **UNVERIFIED** (Q-3) |
-| `InspectorFirst`, `InspectorLast` | Name shown to staff | no | none | `GA_FNAME`, `GA_LNAME` (Q-3) |
-| `RouteOrder` | The order the inspector set | no (null means not ordered yet) | `Route_Order` | **UNVERIFIED** (Q-2) |
-| `Address` | Site address as the model's address key expects | yes | `Site_Address` | **UNVERIFIED** format (Q-6) |
-| `InspectionType` | Raw type text, before normalization | yes | `Inspection_Type` | `G6_ACT_TYP` (Q-5) |
-| `InspectionCategory` | Raw category text, if the route definition has one | no | `Inspection_Category` | **UNVERIFIED** (Q-1, Q-5) |
-| `ScheduledDate` | The date the inspection is scheduled for | yes | none (implicit) | `G6_ACT_DD` (Q-4) |
-| `Status` | Inspection status text | yes | none | `G6_STATUS` (Q-4) |
-| `ResultType` | Result type when resulted | no | none | `INSP_RESULT_TYPE` |
+Only structural identity and ScheduledDate are nonblank `required` fields.
+Projection inputs (inspector/order/address/type) are declared nullable columns,
+not required nonblank values. The current server rejects an entire answer if
+any required value is blank, so this distinction is essential.
 
-The route definition from Q-1 replaces this table where they disagree. Any
-change to this table is recorded in the IA0 intake.
+Missing structural identity or duplicate/conflicting composite keys fails the
+source; no synthetic identity is invented. Missing projection inputs keep the
+stop visible with a reason. An unassigned stop appears in a separate unassigned
+group. For a known inspector, any included member lacking a usable order,
+address or type makes that inspector's route **incomplete: no projected times**
+until corrected. This conservative version 1 rule avoids inventing workload
+bands or skipping a travel leg. An unassigned stop gets no prediction and raises
+a board warning that route ownership is incomplete. Route-only presentation
+still works, and one incomplete inspector does not block others.
 
-### 7.3 Draft registration (to finalize after IA0)
+### 7.3 Registration contract
+
+Finalize exact mapped fields after IA0; draft shape:
 
 ```python
-# serve_dashboard.py — DATABASE_VIEWS (draft; budgets from Q-9)
-"route_day": {"report": "route_day", "freshness": "live", "need_rows": False, "schema": 1,
-              "role": "records", "load": "with section", "probe": "db_route_day_live",
-              "acceptance": "none yet (IA trial: SA18 pending)",
-              "required": ("InspectionId", "RecordID", "AccelaID1", "AccelaID2", "AccelaID3",
-                           "InspectorId", "Address", "InspectionType", "ScheduledDate", "Status"),
-              "columns": ("InspectorFirst", "InspectorLast", "RouteOrder",
-                          "InspectionCategory", "ResultType"),
-              "grain": "one row per inspection scheduled for the requested date",
-              "scope": "inspections on the requested date that the inspection route includes, "
-                       "whatever their status; says nothing about other dates or unscheduled inspections",
-              "params": ({"name": "date", "type": "date", "required": True},),
-              "payload": ROUTE_DAY_PAYLOAD_BUDGET},
-```
-
-- **Budget.** `ROUTE_DAY_PAYLOAD_BUDGET` is set from Q-9. Starting point
-  until measured: `{"max_rows": 2000, "max_bytes": 2 * 1024 * 1024,
-  "max_value_chars": 400}`. That is about four times a heavy day of roughly
-  300 stops. Do not copy another view's budget.
-- **Execution entry.** The `_SQL_REPORTS` entry follows `issued_inspections`:
-  - `ns` / `name` = `DashboardRouteDay`, `tablix` = `RouteDay`, `linked` =
-    `ERDBPROD`;
-  - label "inspection routes";
-  - advice text that says what to ask the database administrator for, and
-    that the rest of the dashboard keeps working.
-- **Timeout.** `ROUTE_DAY_SQL_TIMEOUT` starts at 60 seconds and is adjusted
-  from measured timing.
-
-### 7.4 Which stops are projected (version 1 rule)
-
-| Stop state (from `Status` / `ResultType`, mapping verified in Q-4) | Listed | Counted in the route for projection |
-|---|---|---|
-| Scheduled, not resulted | yes | yes |
-| Resulted today (approved, failed, partial, ...) | yes, marked "done" | yes |
-| Cancelled | no | no |
-| Rescheduled to another date | no | no |
-| No route order yet | yes, in a separate "Not ordered yet" list under the inspector | no |
-
-Why resulted stops still count:
-- The model was trained on whole days.
-- A stop's workload band comes from the day's total stops.
-- Removing finished stops mid-day would change the band and move every
-  window for no real reason.
-
-**D-10 (proposed, to confirm in IA2):** this rule, with the consequence that
-windows move only when the route itself changes. That means stops added,
-cancelled or reordered.
-
-### 7.5 Date
-
-- The page sends today's local date (US Central), the same day the rest of
-  the dashboard uses (`STATE.today`).
-- Server and SQL treat it as a calendar date with no time zone. That is the
-  existing `date` parameter type.
-- Version 1 requests only today. A request for another date is valid at the
-  server, which helps the trial tool. The page never offers one.
-
----
-
-## 8. Model pack (IA2)
-
-### 8.1 Requirements
-
-- **R-MP-1.** The model pack is one JSON file in the exact format below. The
-  model lab exports it from `model_core.json` and `geocode_cache.json`. It
-  contains everything the engine needs and nothing more.
-- **R-MP-2.** It is published, not committed. The real pack never enters the
-  dashboard repository (Hard rule 7).
-  - The model lab writes it to `<update_source>\arrival_model\` as
-    `arrival_model_<model_version>_<yyyymmdd>.json`, with a
-    `<same name>.sha256` sidecar.
-  - It then switches a `current.txt` pointer, written atomically, as releases
-    do.
-- **R-MP-3.** The dashboard server reads the pack only from that location.
-  - The location is a new setting, `arrival_model_source` in
-    `launcher_settings.ini`. Default: `<update_source>\arrival_model`.
-  - On each read the server checks:
-    - the pointer;
-    - the size limit;
-    - the sha256 against the sidecar;
-    - the JSON format, `format`, `schema`, required keys and value types.
-
-    Any failure means "not usable", with a reason category (never a path or
-    content).
-- **R-MP-4.** Last-good copy. After a successful check, the server copies the
-  pack to `%LOCALAPPDATA%\PermitDashboard\data\arrival_model_last_good.json`
-  (outside `versions/`, never an installed file).
-  - If the shared folder cannot be read, the server serves the last-good copy
-    and says so.
-  - A pack that fails its checks never replaces the last-good copy.
-- **R-MP-5.** The server serves the pack to the page at `/arrival_model.json`
-  with headers `X-Dashboard-Model-Version`, `X-Dashboard-Model-Calibrated`
-  and `X-Dashboard-Model-Origin` (`shared` or `last-good`).
-  - This is the second file the server serves besides the HTML. AGENTS.md
-    Hard rule 4 is amended in the same pull request to name it.
-  - The server serves data only. It never serves code from the shared
-    folder.
-- **R-MP-6.** The page checks the same format and schema again, and refuses a
-  pack it does not support with a staff-facing message (section 10.6).
-- **R-MP-7.** Size limit: 8 MB. That is about eight times the expected size
-  (13,000+ geocode keys at about 40 bytes each, plus tables under 80 KB). The
-  exporter refuses to write a larger pack.
-
-### 8.2 Format (schema 1)
-
-```json
-{
-  "format": "DashboardArrivalModel",
-  "schema": 1,
-  "model_version": "v10",
-  "calibration_type": "split_v3",
-  "calibration_schema_version": 3,
-  "base_fingerprint": "6bc62d4458740c90",
-  "exported_at": "2026-12-12T15:04:05-06:00",
-  "calibrated_through": "2026-10-07",
-  "drift_target_date": "2026-10-11",
-  "exporter": {"repo": "inspector-arrival-prediction", "commit": "<full sha>", "tool_version": "1"},
-  "constants": {
-    "START_MIN": 480, "END_MAX": 915, "EARLIEST_FLOOR": 480, "LATEST_CAP": 975,
-    "LOAD_DECAY_RANKS": 4, "MIN_TRANSIT_STD": 5.0, "MIN_FIRST_STD": 15.0,
-    "VARIANCE_DAMPEN": 0.7, "CONFIDENCE_Z": 1.15, "BUCKET_STD_SHRINK_K": 8.0,
-    "LOW_CONFIDENCE_BANDS": ["1-5"], "LOW_CONFIDENCE_WIDEN": 1.5,
-    "GEO_NEAR_MILES": 0.5, "GEO_MID_MILES": 2.0, "STREET_NEAR": 200, "STREET_MID": 1000,
-    "EARTH_RADIUS_MILES": 3959, "Z_TARGET_COVERAGE": 0.80
-  },
-  "vocabulary": {
-    "INSP_CAT": {"BIAOL": "Building"},
-    "TYPE_MAP": {"FINAL": "Final"},
-    "CAT_CONSOLIDATION": {"Building": "Building"}
-  },
-  "globals": {"gTm": 27.80, "gTs": 24.30, "gFm": 617.71, "gFs": 98.10, "confidence_z": 1.15},
-  "tables": {
-    "TL1": [{"Inspector_ID": "BIAOL", "PT": "Final", "DB": "far", "mean": 35.31, "std": 16.02, "count": 48}],
-    "TL2": [], "TL3": [], "TL4": [], "FL1": [], "FL2": [], "FL3": []
-  },
-  "calibration": {
-    "BIAOL": {"first_stop_offset": 21.2, "drift_offset": -3.0, "per_transit_alpha": -0.1573,
-              "per_transit_offset": 0.0, "load_coef": -4.508, "load_ref": 19.96,
-              "var_dampen": 0.516, "z_early": 2.16, "z_late": 3.13}
-  },
-  "accuracy": {"oos_mae_min": 40.1, "real_coverage": 0.811, "validated_through": "2026-10-07"},
-  "geocode": {"1 E DAYTON ST": [43.0, -89.0]}
+"route_day": {
+    "report": "route_day", "freshness": "live", "need_rows": False,
+    "schema": 1, "role": "records", "load": "on demand",
+    "probe": "db_route_day_live", "acceptance": "IA trial; SA18 pending",
+    "required": ("Agency", "InspectionId", "RecordID", "AccelaID1", "AccelaID2",
+                 "AccelaID3", "ScheduledDate"),
+    "columns": ("InspectorId", "InspectorFirst", "InspectorLast", "RouteOrder",
+                "Address", "InspectionType", "InspectionCategory", "Status", "ResultType"),
+    "grain": "one row per agency + CAP tuple + inspection ID",
+    "scope": "complete verified route population for one requested date",
+    "params": ({"name": "date", "type": "date", "required": True},),
+    "payload": ROUTE_DAY_PAYLOAD_BUDGET,
 }
 ```
 
-Values above are illustrative, except the constants, which are today's
-values. Rules for the format:
+Raw `/db/route_day.xml?date=YYYY-MM-DD` uses existing typed binding, scope-aware
+cache identity and validation. It is the developer source-verification endpoint.
+It does not silently add derived columns to the SQL-result contract. Register
+namespace/name DashboardRouteDay, tablix RouteDay, linked ERDBPROD and
+omit_null=False so nullable column names remain represented. Label errors
+“inspection routes” and preserve the rest of the dashboard on failure. Initial
+measurement targets are in section 18, not claims of accepted city performance.
 
-- **Tables** keep each record's key columns and `mean`, `std` and `count`, in
-  the **original order**, because lookup takes the first match. Columns not
-  used by the predictor (`std_raw`, `trim_dropped`) are dropped.
-- **Calibration** keeps only the fields `_cal_params` reads (section 9.4).
-  Diagnostics (`icc`, `sigma_*`, `*_days`, `z_source`, ...) are dropped.
-- **Not exported:** `feedback_residuals` and `feedback_stats`, which hold real
-  addresses and arrival times. The exporter refuses a pack containing any
-  other top-level key.
-- **Constants and vocabulary** are copied from the model lab's `core/domain.py`
-  and `core/tuning.py` at export time. The engine reads them from the pack, so
-  dashboard and model lab cannot drift. The engine hard-codes none of them.
-- **Geocode** keys are `address_key` text; values are `[lat, lon]` numbers
-  within the Madison bounding box (the exporter checks).
-- **`calibrated_through`** is the last date in the residual buffer that the
-  calibration was fitted on (`drift_ref_date` in the calibration records,
-  the same for every inspector). If records disagree, the exporter refuses
-  the pack. `drift_target_date` is copied for reference.
-- **`accuracy`** is the latest `ia-validate` walk-forward result, shown to
-  staff only as "about 8 in 10 arrivals fall inside the window". If it is
-  absent, the sentence is not shown.
+### 7.4 Membership, calculation order and identity
 
-### 8.3 Freshness rules
+- Include scheduled and completed members for the requested day according to
+  Q-4. Exclude genuinely cancelled attempts without a result and inspections
+  rescheduled away, using the verified source rules.
+- Keep completed stops in the calculation even when hidden/collapsed in display.
+- `stopKey = subjectId([agency, id1, id2, id3, inspectionId])`; route date belongs
+  to snapshot scope. Verify whether a reschedule keeps or replaces InspectionId.
+- Same address/type/permit/order does not make two inspection rows one stop.
+  Preserve distinct keys and report ambiguous legacy comparison identities.
+- Route category is a stop property; mixed-category routes remain one inspector
+  group and are not duplicated when category filters change.
 
-- **R-MP-8.** The page shows "Model v10, calibrated through <calibrated_through>".
-- **R-MP-9.** If `calibrated_through` is more than `CONFIG.ARRIVALS.MODEL_STALE_DAYS`
-  days old (default 21), the board shows a warning (section 10.6). Projections
-  still show.
+### 7.5 Operational date and snapshot
 
-  Reason: the pooled drift correction goes stale. The model lab's runbook
-  names "all inspectors off in the same direction" as that symptom.
+Use **America/Chicago**, including daylight-saving transitions, regardless of
+workstation timezone. Do not assume current STATE.today already provides this.
+The current day-change handler recalculates retained data; IA must add an actual
+new-date request and invalidate yesterday's arrival display.
 
----
+Use one tested operational-date contract across server and page. Edge's Intl
+supports America/Chicago; a bare Windows Python installation does not necessarily
+include an IANA zone database. The server must use a tested stdlib-only platform
+timezone path (for example Windows' Central Standard Time APIs), rather than add
+a tzdata runtime package or silently substitute the workstation timezone. If
+the operational date cannot be resolved, report that state and suspend automatic
+today claims. Test both platforms with synthetic clocks.
+
+Pin date, request/query/schema identity and route snapshot hash. The server
+checks row ScheduledDate against scope. Cache keys, generations and late-answer
+checks include date; midnight, sleep/resume and rapid date changes cannot commit
+yesterday as today. Historical dates are developer comparison inputs, not an
+as-of reconstruction. No tomorrow/history staff UI is added.
+
+## 8. Model pack and distribution (IA2)
+
+### 8.1 Requirements
+
+- **R-MP-1.** One strict, data-only JSON pack exported by the model lab: only
+  predictor lookup tables, globals, calibration, constants, vocabulary,
+  canonical geocodes, provenance and qualified validation metadata.
+- **R-MP-2.** Never commit the real pack. Publish immutable files such as
+  `arrival_model_<version>_<date>_<sha-prefix>.json` and SHA-256 sidecar under
+  the approved share's arrival_model folder; atomically switch current.txt.
+  Refuse an existing name with different bytes; keep prior packs for rollback.
+- **R-MP-3.** Server validates pointer containment (one allowed basename, no
+  traversal/absolute paths), byte budget, sidecar/hash, strict JSON and full
+  nested schema before use. Unknown fields/versions fail closed. Share read
+  operations have a bounded deadline; one unavailable share must not consume
+  all request threads while waiting indefinitely for UNC I/O.
+- **R-MP-4.** Atomically save a validated pack plus integrity/provenance metadata
+  outside installed versions as the per-user last-good copy. Revalidate on
+  restart. Missing/unreadable/invalid/incompatible shared updates never replace
+  it. Serve a compatible validated last-good pack with origin and failure-category
+  labels; without one, serve routes without times. Never reuse bad bytes.
+- **R-MP-5.** Do not serve the full model/geocode pack to the browser. A bounded
+  `/arrival_status.json` returns only availability, compatible contract versions,
+  model version/hash, calibration date, origin, validation status and safe error
+  categories. Predictions use section 11's derived API.
+- **R-MP-6.** Validate engine/model contract compatibility at server and derived
+  response schema at page. Unsupported updates retain qualified last-good
+  behavior, not plausible-looking numbers from a different algorithm.
+- **R-MP-7.** Initial 8 MiB maximum pack size, measured during IA2. Bound table
+  rows, key counts and string lengths too. Exporter and reader enforce the same
+  budgets; real size/count evidence can revise them before release.
+- **R-MP-8.** Show model version, calibration date and a short content hash;
+  human version/date alone cannot identify a recalibration.
+- **R-MP-9.** Warn when calibration exceeds MODEL_STALE_DAYS (initial 21 days).
+  Keep route-based projections qualified as stale; never relabel them fresh.
+  Weekly upkeep remains required. Any hard suppression-age policy is a separate
+  measured decision before changing this warning-only default.
+
+### 8.2 Schema and compatibility
+
+Schema 1 must declare the following groups; implement a machine-readable schema
+and synthetic example in IA2, with no real addresses or inspector identifiers:
+
+| Group | Required contents |
+|---|---|
+| Identity | format DashboardArrivalModel, schema 1, engine_contract arrival-engine-v1, normalization_contract arrival-input-v1, model_version, calibration_type/schema, base_fingerprint |
+| Provenance | Full exporter/reference code commit, exporter version, exact content hash in distribution metadata, exported_at, calibrated_through and drift_target_date |
+| Prediction | constants/vocabulary copied from the pinned reference; globals; TL1–TL4/FL1–FL3 records in original order; permitted calibration fields |
+| Distance | Canonical address keys and finite in-bounds [lat, lon] values; no online geocoding |
+| Optional validation | Method/fidelity, evaluated date range, sample/inspector counts, measured coverage/bias/MAE/window widths, model/reference hashes and validation timestamp |
+
+The dashboard explicitly supports engine/normalization contracts; an exporter
+commit is provenance, not proof of compatibility. A change of algorithm,
+normalization or constant meaning requires a new contract/version and regenerated
+vectors before publishing. Routine coefficient changes need a new content hash,
+not necessarily a new engine contract. Mixed staff app versions either accept the
+pack explicitly or show compatible last-good/unavailable states.
+
+Allowlisted numeric values must be finite real numbers (reject booleans,
+NaN/Infinity and numeric strings). Validate nonnegative standard deviations,
+positive shrinkage denominators, bounded integer counts, valid date order,
+calibration ranges and coherent time limits. Missing neutral calibration fields
+follow the reference defaults; missing lookup columns allowed by reference
+semantics remain explicit. Preserve first-match table order; reject conflicting
+ambiguous duplicate keys rather than silently reorder them. Use safe dictionaries
+for external string keys.
+
+Exclude residuals, actual arrival records and feedback diagnostics. Keep only
+fields the engine reads. Export refuses unknown top-level and nested fields.
+The exporter takes a coherent locked/read-only snapshot of model and geocodes,
+not files being changed by feedback. Last-good read/write and model promotion
+are single-flight and tested against concurrent readers and interrupted writes.
+
+### 8.3 Accuracy and freshness
+
+A validation result must be bound to compatible model/engine inputs and identify
+its fidelity and sample period. `ia-validate` without explicit actuals can report
+later-stop coverage as directional; it is insufficient for the staff accuracy
+sentence. Full-fidelity validation supplies matching actual route details and
+geocodes. Hide absent, stale, incompatible or insufficient-fidelity claims.
+
+Display the measured historical rate and period, not a hard-coded “8 in 10” from
+the target. Do not extend that rate to unknown inspectors or degraded routes.
+Parity proves reproduction; prediction quality separately needs coverage, bias,
+MAE and useful window-width evidence. Weekly recalibration is the initial
+operating cadence: the current pooled drift tuning looks ahead only four days,
+so a two-week interval is not assumed acceptable.
 
 ## 9. Projection engine (IA2)
 
 ### 9.1 Requirements
 
-- **R-EN-1.** A new partial `src/js/59f-arrivals.js` holds the engine as pure
-  functions, ES5 only, with no DOM access.
-  - Functions: `arrivalAddressKey`, `arrivalDistanceBand`, `arrivalStopBand`,
-    `arrivalLookup`, `arrivalTransit`, `arrivalFirst`, `arrivalCalParams`,
-    `arrivalPredictRoute`, `arrivalFormatMinutes`, `arrivalNormType`,
-    `arrivalDeriveCategory`, `arrivalPrepareRoute`.
-  - Each is added to `EXPORTS` in `tests/js/harness.js`.
-- **R-EN-2.** For every input, the engine's output equals the Python
-  `Predictor.predict_route` output of the model lab commit named in the pack:
-  - projected, earliest and latest text, exactly;
-  - the low-confidence flag, exactly;
-  - the underlying minutes within `1e-9`.
-- **R-EN-3.** Route preparation (`arrivalPrepareRoute`) reproduces
-  `load_route_sheet` and `_project_routes` (section 9.3) for database rows.
-- **R-EN-4.** The engine never throws on data.
-  - An unprojectable stop is returned with a reason: no route order, no
-    address, no type, or an inspector ID not starting with `BI`.
-  - It is listed under "Could not project" with that reason.
+- **R-EN-1.** `arrival_engine.py` is a pure standard-library module, with no
+  DOM, file/network I/O, pandas/numpy or import of the model-lab package.
+  Functions cover address normalization, distance/workload bands, table lookup,
+  first/transit estimates, calibration, route preparation/prediction and text.
+- **R-EN-2.** For supported valid inputs, match the pinned reference Predictor's
+  projected/earliest/latest text and confidence flags exactly; numeric minutes
+  and deviations within 1e-9. Test on supported Python versions. A discrepancy
+  is investigated, never hidden by loosening tolerances without review.
+- **R-EN-3.** Reproduce the loader's accepted normalization and stable sorting
+  semantics. Distinguish display-only incomplete rows from calculable input.
+- **R-EN-4.** Expected input defects return typed unavailable/incomplete reasons;
+  invalid packs are refused before calculation. Catch engine failures at the
+  service boundary, retain routes without times, and report sanitized categories.
+  Do not hide programming failures as successful predictions.
+- **R-EN-5.** Calculate the complete inspector-day route exactly once per pinned
+  route/model/engine snapshot before display filters/sort. No caller supplies a
+  filtered subset as the day's workload.
 
 ### 9.2 Inputs and outputs
 
-- **Input:** the model pack (8.2), plus a list of route rows (7.2) for one
-  date.
-- **Output:** for each inspector:
+Input: one validated route snapshot, one validated compatible model pack, date,
+query/normalization/engine identities. Output per stop retains the composite key,
+parent identity, assigned InspectorId/display name, original route position,
+status/result, raw/display address/type and normalized calculation inputs.
 
-  ```js
-  { inspector, name, stops: [ { inspectionId, recordId, ids:[id1,id2,id3],
-    address, type, category, routeOrder, rank, status,
-    predMin, predSd, earliestMin, latestMin,
-    projected, earliest, latest, lowConfidence,
-    fallbacks: { inspectorUnknown, firstLevel, transitLevel, distance: "geo"|"street"|"none" } } ],
-    unordered: [...], unprojectable: [...], warnings: [...] }
-  ```
+Calculable routes return finite predicted minutes, deviations, windows, formatted
+times, low-confidence flag and lookup/distance fallback provenance. Incomplete
+routes retain members and reasons but return **no numeric prediction**. Unknown
+modeled inspector IDs starting with BI may use reference fallback levels when
+otherwise complete; label them explicitly. Non-BI IDs are not projected.
 
-  `fallbacks` records which lookup level answered and whether the distance
-  band came from coordinates or street numbers. It is used for the trust
-  labels (10.6) and the trial (IA5), and is shown in Full details as plain
-  words.
+Every envelope carries source/date/snapshot/model/engine identities and safe
+coverage states. No actual arrival is inferred from a model time.
 
-### 9.3 Route preparation (port of `load_route_sheet` and `_project_routes`)
+### 9.3 Route preparation
 
-Applied in this order, per row:
-
-1. `insp = upper(trim(InspectorId))`. If empty or not starting with `BI`:
-   unprojectable ("not an inspector route").
-2. If `insp` is not in `vocabulary.INSP_CAT`: still projected, flagged
-   `inspectorUnknown`, warning "model averages used for <name>".
-3. `RouteOrder`:
-   - null or blank means **unordered**, listed but not projected.
-   - Otherwise parse as a decimal number. If unparseable: unprojectable.
-   - Keep `route = trunc(value)` (toward zero, as Python `int()`). Warn when
-     fractional.
-4. `site = upper(trim(Address))`. If empty or `"NAN"`: unprojectable.
-5. Type:
-   - If blank: unprojectable.
-   - Otherwise `norm_type`: `TYPE_MAP[upper(trim(t))]` if present, else
-     Python `str.title()` of the trimmed text. `title()` capitalizes the first
-     letter after any non-letter and lower-cases the rest; the port
-     reproduces this, including letters after digits and apostrophes.
-6. Category:
-   - If `InspectionCategory` is present and not blank:
-     `CAT_CONSOLIDATION[trim(cat)]`, else `"Building"`.
-   - Otherwise `derive_cat(insp, type)`:
-     - lower-cased type `hvac` or `new hvac`, or containing `gas`: HVAC;
-     - `sewer` or `new plumbing`: Plumbing;
-     - `new electrical`: Electric;
-     - otherwise `INSP_CAT[insp]` or `"Building"`;
-     - then consolidated.
-7. **Stops in the route.** Only statuses counted for projection (7.4).
-8. **Group and sort.** Group by `insp`. Sort each group by `route` with a
-   **stable** sort; ties keep the answer's order, which R-RD-7 fixes.
-   Inspectors are processed in sorted order (display order is a separate
-   choice, 10.3).
-9. **Warnings per inspector:** duplicate route order ("stop sequence is
-   ambiguous"), zero or negative order, single-stop route.
+1. Validate structural keys and date before engine entry. Preserve every included
+   inspection in the presentation population.
+2. Normalize InspectorId by trim/uppercase; retain assigned ID independently of
+   name normalization. Missing/non-BI identity produces a reason, not a dropped row.
+3. Parse finite route numbers with reference float/int truncation toward zero.
+   Fractional and duplicate orders are flagged. Apply Q-2's verified unset/zero
+   semantics; until verified, never assume zero means a valid first stop.
+4. Trim/uppercase the calculation address; blank/NAN is unusable. Keep the raw
+   display address and canonical lookup key separately.
+5. Blank/NaN-like inspection types are unusable as in `_clean_type`; otherwise
+   TYPE_MAP lookup then Python str.title().
+6. A nonblank, non-NaN-like category uses CAT_CONSOLIDATION (unknown -> Building);
+   otherwise derive category from normalized type/inspector exactly as reference.
+7. Use section 7.4's complete population, including completed members. For a known
+   inspector, incomplete calculation inputs suspend that route's times.
+8. Stable sort by verified route order and source tie-break. Flag fractional,
+   duplicate, nonpositive and single-stop states. A display sort never changes it.
 
 ### 9.4 Algorithm (port of `Predictor`)
+
 
 All constants come from `pack.constants`. Minutes are minutes after
 midnight, as floating point.
@@ -616,7 +526,7 @@ inspector, as in Python. Missing fields take these defaults:
    - The table's columns are the union of keys over its records, as pandas
      builds them.
 2. If any record remains, return the **first** as
-   `(Number(mean), Number(std), count)`, where `count` is `parseInt(count)`
+   `(float(mean), float(std), count)`, where `count` is `int(count)`
    when the table has a `count` column, else 1.
 3. If none remains, return nothing.
 
@@ -702,597 +612,541 @@ inspector, as in Python. Missing fields take these defaults:
    `AM` if `h < 12`, the 12-hour clock with 0 shown as 12, and `mm` padded to
    2 digits, giving "10:05 AM".
 
-### 9.5 Exact-match notes for the port (each needs a test)
+### 9.5 Exact-match notes and edge tests
 
-| # | Python behaviour | Port requirement |
-|---|---|---|
-| E-1 | `round()` rounds .5 to the even integer | `roundHalfEven`; JS `Math.round` is wrong for x.5 |
-| E-2 | `sorted` is stable | Use a stable sort (index tie-break), never rely on `Array.prototype.sort` stability in old engines |
-| E-3 | `int(float(x))` truncates toward zero | `x < 0 ? Math.ceil(x) : Math.floor(x)` |
-| E-4 | `str.title()` | A port that matches for letters after digits, apostrophes and hyphens (test vectors: `"o'neil"` → `"O'Neil"`, `"2nd floor"` → `"2Nd Floor"`) |
-| E-5 | `address_key` regexes (comma after house number, leading unit number, leading unit letter that is not N/S/E/W) | Same regexes in ES5, with tests copied from the model lab's address tests |
-| E-6 | Haversine: `2*R*asin(sqrt(sin²(dlat/2)+cos(lat1)cos(lat2)sin²(dlon/2)))` in radians | Same operation order |
-| E-7 | First-match lookup in table order; ignore filter keys absent from the table's columns | As specified in 9.4; test with an empty table and a table lacking a key column |
-| E-8 | `count` cast with `int()` | `parseInt`; a table with no `count` column means 1 |
-| E-9 | `max(mean, 0)` on transit, not on first stop | As specified |
-| E-10 | Load adjustment only when `load_coef` is truthy | `if (load_coef !== 0)` |
-| E-11 | Calibration from the first stop's inspector | As specified |
-| E-12 | `min_to_str` rounds first, then clamps: `max(0, min(1439, round(m)))`; None or NaN gives "-" | Same order and the same "-" |
-| E-13 | Floating-point operation order | Same order of additions and multiplications as Python; no algebraic rearrangement |
+Retain the original E-1–E-13 proof obligations, with native Python replacing the
+JavaScript-specific workaround:
+
+| ID | Required proof |
+|---|---|
+| E-1 | Native round half-to-even, including boundary ties |
+| E-2 | Stable input ordering and verified tie-break |
+| E-3 | float-to-int truncation toward zero; invalid/nonfinite orders refused |
+| E-4 | Native str.title(), including Unicode, digits, apostrophes and hyphens |
+| E-5 | Exact address_key rules, preserving directionals and unit semantics |
+| E-6 | Haversine formula and operation order; test near/mid threshold boundaries |
+| E-7 | First-match lookup; union-of-column semantics; empty tables and absent filter columns |
+| E-8 | Reference count semantics and validated numeric types; no permissive parseInt coercion |
+| E-9 | Nonnegative transit mean guard; first-stop mean not prematurely clipped |
+| E-10 | Load adjustment only when coefficient is nonzero |
+| E-11 | Calibration comes from first stop's inspector |
+| E-12 | Round then clamp to 0–1439; reference missing/NaN formatting; invalid packs cannot emit NaN predictions |
+| E-13 | Preserve operation order and test replacement of numpy sqrt/DataFrame operations |
+
+The mathematical description above uses language-neutral `Number`/`max` notation;
+implementation uses validated native Python values, not JavaScript parsing.
+
+For E-6, preserve the reference formula and operation order: with coordinate
+differences in radians, `a = sin(dlat/2)**2 + cos(lat1)*cos(lat2)*sin(dlon/2)**2`,
+then `distance = R * 2 * asin(sqrt(a))`. Do not silently change threshold
+classification or replace first-match lookup with an unordered map. For rows
+missing a table column, reproduce DataFrame missing-cell behavior explicitly;
+Python dict.get defaults must not manufacture a match or count.
 
 ### 9.6 Parity proof
 
-- **R-PV-1. Committed vectors.**
-  - The model lab generates synthetic vectors with the real Python predictor
-    (section 12.3).
-  - They are committed to the dashboard as
-    `tests/fixtures/arrival/vectors_v1.json`, with a synthetic model pack
-    `tests/fixtures/arrival/model_pack_synthetic.json`.
-  - `tests/js/arrivals.test.js` requires exact equality (R-EN-2).
-- **R-PV-2. Vector coverage.** The vectors cover at least:
-  - every workload band, including 1-stop and 25-stop routes;
-  - END_MAX compression, including first stop at or after END_MAX;
-  - a negative transit offset that triggers the monotonic guard;
-  - load adjustment on and off;
-  - an unknown inspector;
-  - every lookup level and the global fallback;
-  - geocoded, street-number and no-number distance;
-  - an x.5 rounding tie;
-  - duplicate route orders;
-  - a fractional order;
-  - types needing `TYPE_MAP` and needing `title()`;
-  - category present, absent and unrecognised;
-  - an empty table;
-  - a calibration record with missing fields.
-- **R-PV-3. Real-model parity, run locally, never committed.** In IA3 the
-  maintainer runs the comparison tool (12.4) with the **real** pack on four or
-  more weeks of archived route sheets. Required result: zero differences.
+- **R-PV-1.** Model lab generates committed synthetic model/route/output vectors
+  using the actual reference Predictor and loader semantics, with pinned source
+  commit, supported interpreter/dependency identity and deterministic hashes.
+  Dashboard Python tests consume them; JS tests validate rendering/schema only.
+- **R-PV-2.** Cover all workload bands (1/5/6/8/9/11/12/14/15/17/18/25), compression
+  including first-at-END_MAX, negative offsets/monotonic guards, load on/off,
+  all lookup levels/global fallback, unknown inspectors, all distance paths,
+  half-even ties, duplicate/fractional orders, title/type/category normalization,
+  empty/missing columns and neutral calibration defaults. Add multiple stops on
+  one permit, incomplete route suspension, filters not changing times, and
+  malformed/nonfinite pack tests.
+- **R-PV-3.** Real-model parity uses identical pinned input/model snapshots on
+  both engines, locally only, over at least four weeks of archived route sheets.
+  Missing historical model snapshots limit the proof; section 12.4 separates
+  replay from historical production equality. Never commit real artifacts.
 
----
+## 10. Dashboard integration (IA1–IA4)
 
-## 10. Dashboard integration (IA2–IA4)
+### 10.1 Section, provider and presentation model
 
-### 10.1 Section and view
+- **R-UI-1.** Section id `insp`, label Inspections.
+- **R-UI-2.** View id `arrivals`, noun stops, `layout: "routes"`, independent
+  derived provider `arrivalPredictions`. Keep metadata-driven dispatch; do not
+  scatter view-ID special cases across generic functions. Ship no empty tab.
+- **R-UI-3.** Attach each inspection as a typed subject to its parent record.
+  A route can add a record absent from review/issued summaries without inventing
+  a review task. Store one canonical stop object per composite inspection key.
+- **R-UI-4.** Join complete CAP/agency identity through existing identity and
+  conflict rules, not public number alone. Missing/conflicting identity cannot
+  create a deep link or guessed join.
+- **R-UI-5.** A `kind: "record"` track `arr`/selector provides record membership
+  and detail integration. The routes layout projects **stops**, not one permit
+  card per stop. Declare separate stop key, parent key and stop selection state.
 
-- **R-UI-1.** A new section in `SECTIONS`: `{ id: "insp", label: "Inspections" }`.
-- **R-UI-2.** One view in `REVIEW_TYPES`:
-  - id `arrivals`, label "Today's routes", noun "stops";
-  - `report: "route_day"`, `loadOnOpen: true`;
-  - a new field `layout: "routes"` that selects the route board renderer.
-  - **Ids are permanent once shipped**, because saved filters store them.
-  - No `if (rt === "arrivals")` branches anywhere. Every difference is a
-    declared field of the view or its source, as for the other views
-    (AGENTS.md "Adding a view").
-- **R-UI-3. Data model.** The route source is a `records` source.
-  - Each permit with a stop today is a record. Its stops are a task list
-    (`p.arrival_stops`), the pattern Site Plan uses (`taskList`).
-  - The board iterates stops grouped by inspector; the other views see the
-    same stops through the record.
-  - Each stop is attached as a typed subject (`attachSubject`, F-series).
-  - Review tasks are never invented (AGENTS.md).
-- **R-UI-4. Join to permits.** By record identity (`AccelaID1/2/3`), through
-  `offerRecordIdentity`, never by permit number alone.
-- **R-UI-5. Track metadata.** A `kind: "record"` track `arr` in
-  `REVIEW_TRACKS`, with its selector `arrivals` in `RECORD_SELECTORS`.
+### 10.2 Board and controls
 
-### 10.2 Route board (`layout: "routes"`)
+- **R-UI-6.** One group per assigned InspectorId, with display name, complete
+  route size, filtered/total visible counts, unique permits and qualified first/
+  last projected times. Mixed-category inspections remain in that one group.
+- **R-UI-7.** Each stop shows original position, address, permit link, type/
+  category, projected time/window when available, status/result, trust cue and
+  Details. Use existing accelaLinkFor/opening behavior. Contact bubble is
+  optional enrichment: never label unloaded contacts as “no contacts”.
+- **R-UI-8.** Unordered, incomplete and unassigned lists retain all included
+  records with reasons/counts. Completed stops may be collapsed but stay in the
+  full calculation. Unknown name falls back to InspectorId with a label.
+- **R-UI-9.** Search permit/address/inspector/type; multi-inspector, category and
+  status filters; display sort by route order, time or street name. All are
+  display-only. Keep route position visible; unknown times sort explicitly.
+- **R-UI-10.** Print every matching stop, even beyond render caps; include group
+  labels, filters, operational date, route read age and model/engine identity.
+  Any Copy list capability must also use filtered stops rather than deduplicated
+  parent permits, with existing escaping/formula protections.
+- **R-UI-11.** Real labelled controls, visible focus, text for every status and
+  restrained live announcements. Test keyboard, screen-reader structure,
+  comfortable/compact density, 24-inch 1920x1080 at 100/125% scaling and narrow
+  windows. Refresh preserves focus, scroll and expanded/collapsed groups.
 
-- **R-UI-6.** One group per inspector. Its header shows:
-  - the inspector name (10.5);
-  - stop count, and "first projected 9:05 AM, last 2:50 PM";
-  - "Low confidence (short route)" when the route is 1–5 stops;
-  - warnings for duplicate orders and model averages.
-- **R-UI-7.** One row per stop. It shows:
-  - route position ("Stop 3 of 14");
-  - address;
-  - permit number, linked to Accela through `accelaLinkFor`;
-  - inspection type and category;
-  - projected time, and the window as earliest–latest;
-  - the low-confidence badge (text and symbol, never colour alone);
-  - status: "Scheduled", "Done: <result>" or a not-ordered marker;
-  - the existing contact bubble for the permit;
-  - **Details**, which opens Full details.
-- **R-UI-8.** Under each inspector, a collapsed "Not ordered yet (N)" list and
-  a "Could not project (N)" list with the reason per stop.
-- **R-UI-9. Controls.** These reuse the existing filter bar, chips and saved
-  filters:
-  - search (address, permit, inspector name, type);
-  - inspector filter (multi-select);
-  - category filter;
-  - status filter (scheduled or done);
-  - sort: route order (default), projected time, address by street name (as
-    the old schedule's `_street_sort_key`).
-- **R-UI-10. Print.** Every listed stop, grouped, with the active filters in
-  the heading and the freshness line, and no controls (existing print rules).
-- **R-UI-11. Layout.**
-  - Accessibility at least equal to the old schedule (WCAG 2.1 AA):
-    - real buttons for controls, labelled;
-    - status messages in a live region;
-    - focus visible;
-    - every badge has text.
-  - Phone and narrow-window layout follow the existing responsive rules.
-    There is no separate mobile design (out of scope).
+Namespaced DOM/control IDs include stop key where repeated parent permits occur.
+Pass explicit parent context into shared Details/contact handlers; current .rec
+handlers and captureRecordUi assume one row per record and cannot be duplicated
+unchanged. Counts explicitly distinguish inspections, inspectors and permits.
 
-### 10.3 Order of inspector groups
+### 10.3 Group order
 
-Order by category (Building, Electric, Plumbing, HVAC), then by inspector
-display name. Saved per user with the other saved filters. **Q-14:**
-supervisors confirm this order in IA4.
+Default GROUP_ORDER Building/Electric/Plumbing/HVAC; classify an inspector group
+by verified home category or label it Mixed/Unknown, then display name and stable
+ID. Category filtering reads stop category and does not duplicate groups. Save
+preferences per profile. Q-14 permits pilot refinements without changing route
+calculation order or permanent view IDs.
 
-### 10.4 Arrival on permits in other views
+### 10.4 Cross-view discovery and badges
 
-- **R-UI-12.** In every view, a permit with a stop today shows a compact badge:
-  "Inspection today ~10:40 AM". The badge's accessible text gives the window
-  and the inspector.
-  - For two or more stops, it shows the earliest one and "+1 more".
-  - Clicking the badge opens the Inspections section focused on the stop.
-- **R-UI-13.** Full details gets a "Today's inspection" section
-  (`DETAIL_SECTIONS`). It shows each of the permit's stops today with:
-  - inspector, position, projected time and window;
-  - the trust notes in plain words, such as "distance estimated from street
-    numbers" or "model averages used: inspector not in the model".
-- **R-UI-14.** The route source loads with the Inspections section
-  (`loadOnOpen`). Other views show badges only once it has loaded. It is
-  loaded at start only if `CONFIG.ARRIVALS.LOAD_AT_START` is true (default
-  false, Q-15).
-  - Reason: the same reasoning as 6.46 for issued permits. A view must not
-    wait on a source it does not need.
+- **R-UI-12.** Current parent-record badge leads with the next pending ordered
+  stop's projection, or “Inspection today: time unavailable”. Include additional
+  stops; if all are complete say “Today's inspections completed”. Never lead with
+  a completed stop as a future arrival. Click targets the exact stop.
+- **R-UI-13.** DETAIL_SECTIONS adds Today's inspection: every stop, assigned
+  inspector, original position, status, projection/window and fallback reasons.
+  No formal deadline or legal expiration is inferred.
+- **R-UI-14.** Once enabled, independently load the bounded derived route source
+  after the primary view's initial render (LOAD_AT_START true). It cannot block
+  other sources. A header/search action checks today's inspections and finds
+  route-only permits; do not add them to unrelated work lists. An opt-out profile
+  gets an explicit on-demand check, not an implied no-match.
+- **R-UI-15.** Preserve InspectorId for grouping/model lookup. Extend the name
+  normalization integration explicitly; combineStaffNames does not automatically
+  discover new arrival subjects. Never merge different IDs because names match.
+  Completion actor is not silently substituted for assigned inspector.
 
-### 10.5 Names
+### 10.5 State contract
 
-- **R-UI-15.** The inspector name comes from `InspectorFirst` and
-  `InspectorLast` through `staffName` / `combineStaffNames`, so one person has
-  one display name everywhere (see [STAFF_NAMES.md](STAFF_NAMES.md)).
-  - If both are blank, the board shows the user ID with "(name not in
-    Accela)".
-  - `CONFIG.STAFF_DISPLAY_NAMES` can override the name, as for other staff.
+| State | Required behavior / staff wording |
+|---|---|
+| Not checked / opted out | “Today's inspections not checked — Check now.” No absent badge interpreted as no inspection. |
+| Loading | Nonblocking “Reading today's inspections…” |
+| Current, complete no match | “No inspection for this permit today.” Only after complete current coverage. |
+| Complete empty day | Explain no included inspections today; routes may not be entered yet. Do not certify no inspections elsewhere. |
+| Unassigned/unordered/incomplete | Keep rows/reasons visible; no times for the affected incomplete inspector route. |
+| Source failed | Retry advice; no new predictions. Same-date last-good data, if retained, is labelled unavailable/stale and cannot look current. |
+| Model missing/incompatible | Routes remain; “Projected times unavailable — tell the maintainer.” |
+| Last-good model | Label saved local copy, version/hash/calibration date and safe failure category. |
+| Stale model | Visible warning; weekly upkeep/recovery advice. |
+| Unknown modeled inspector | Complete route may use reference fallback levels, explicitly less reliable; no global accuracy promise. |
+| Short route | Low-confidence text and symbol; retain reference widening. |
+| Distance fallback | Details explain street-number/no-coordinate fallback, without pretending to know travel progress. |
+| Duplicate order | Ambiguous sequence warning with deterministic tie-break; supervisor verifies source ordering. |
+| Past projection | Label as a route-based projection; never convert it to an actual arrival or a “running late” flag. |
 
-### 10.6 States and staff-facing messages
+### 10.6 Freshness and refresh
 
-Each state is a test (section 15). Wording follows the dashboard's rule:
-**say what to do**.
+- **R-UI-16.** Refresh today's source with the main Refresh action and every
+  REFRESH_MINUTES (initial 10) while visible, including other views displaying
+  badges. Share in-flight requests. On resume, refresh immediately when older
+  than the interval. Add bounded backoff/jitter to avoid synchronized staff-PC
+  retries; no overlapping polling or timer per badge.
+- **R-UI-17.** Route-content hash changes produce a concise change notice and
+  recomputation. Say “Change observed at …” unless SQL provides a verified true
+  change timestamp. Model-only changes are labelled separately.
+- **R-UI-18.** At the America/Chicago date boundary, clear yesterday's arrival
+  claims, change scope/generation/cache identity and request the new date.
+  Late responses cannot commit. Test DST, different workstation zones, sleeping
+  overnight and failure of the first new-date fetch.
+- **R-UI-19.** Badges and board share one snapshot/freshness policy. A source
+  older than the refresh interval is marked stale; after 15 minutes without a
+  successful read, hide numeric badge times and require refresh. Board last-good
+  times may remain only with an obvious stale/unavailable state and their date.
+  Never display yesterday as today. Limits are initial acceptance defaults.
 
-| State | Where | Message |
-|---|---|---|
-| Route source loading | Board | "Reading today's routes from Accela…" |
-| No inspections today (empty answer) | Board | "No inspections are scheduled for today. On a weekend or city holiday this is expected; otherwise routes may not be entered yet — check again later or use Refresh." |
-| Stops exist but none ordered yet | Board | "Today's inspections are scheduled but no route order is set yet. Inspectors set their order in Accela; projected times appear once they do." |
-| Some stops not ordered | Inspector group | "N stops are not in this route yet (no route order in Accela). They are listed below and not projected." |
-| Route source failed | Board banner | The server's advice for `route_day` plus "Retry". Badges in other views are hidden, never shown stale without a note. |
-| Model pack missing or failed checks | Board banner | "Projected times are unavailable: the arrival model could not be read. The routes are shown without times. Tell the dashboard maintainer (Report a problem)." |
-| Model pack from last-good copy | Freshness line | "Model v10 (calibrated through 2026-10-07) — using the copy saved on this PC because the shared folder could not be read." |
-| Model stale (R-MP-9) | Board banner | "The arrival model was last calibrated on 2026-10-07, more than 21 days ago. Times may run consistently early or late until it is recalibrated. Tell the dashboard maintainer." |
-| Unknown inspector | Inspector group | "<Name> is not in the arrival model yet; times use department averages and are less reliable." |
-| Low confidence (1–5 stops) | Inspector group and each stop | "Low confidence: short routes vary widely from day to day." |
-| Distance from street numbers | Full details trust notes | "Some travel times are estimated from street numbers because an address is not in the model's address list." |
-| Duplicate route order | Inspector group | "Two or more stops share a route number in Accela, so their order here may differ from the inspector's." |
-| Could not project | List | Reason per stop: "no route number", "no address", "no inspection type", "not an inspector route". |
+Freshness line: operational route date, server fetched-at, calculation time,
+query/source snapshot identity, model version/hash/calibration date and origin.
+Fetch time is not an upstream watermark. Only qualified historical accuracy
+metadata from section 8.3 can add an accuracy sentence.
 
-### 10.7 Freshness line
+### 10.7 Configuration
 
-The line reads, for example: "Routes read 10:02 AM · live · Model v10,
-calibrated through 2026-10-07 · about 8 in 10 arrivals fall inside the
-window". It uses the existing freshness machinery (`sourceAsOf`, freshness
-class).
+CONFIG.ARRIVALS declares REFRESH_MINUTES=10, MODEL_STALE_DAYS=21,
+LOAD_AT_START=true, BADGE_MAX_AGE_MINUTES=15, GROUP_ORDER and
+SHOW_ACCURACY_SENTENCE=true (subject to evidence gating). Explicit profile
+preferences remain local. No business data is persisted in localStorage.
 
-### 10.8 Refresh
+## 11. Server, derived API, settings and release
 
-- **R-UI-16.** The route reloads with the dashboard's Refresh button, and
-  automatically every `CONFIG.ARRIVALS.REFRESH_MINUTES` (default 10) while the
-  Inspections section is open and the window is visible.
-  - Projections are recomputed after every reload. Recomputation is
-    synchronous and takes under 50 ms for 300 stops (section 18).
-- **R-UI-17.** When a reload changes an inspector's route (stops added or
-  removed, or order changed), the group shows "Route changed at 10:12 AM;
-  times recalculated" until the next reload.
-- **R-UI-18.** At midnight, the existing day-change refresh (`startDayRefresh`)
-  requests the new date.
+- **R-SV-1.** Raw route_day registration, fixed query/probe/timeout and typed
+  date request follow section 7. The derived service reuses that request/cache;
+  it never runs user-supplied SQL or bypasses raw-source validation.
+- **R-SV-2.** `arrival_model_source` defaults to the approved update source's
+  arrival_model folder. `arrival_model.py` owns bounded read/check/last-good
+  behavior and a single-flight validated-pack cache; recheck at most once per
+  60 seconds, with explicit refresh semantics. Inaccessible network storage must
+  have bounded cancellable work, not an abandoned unbounded thread per request.
+- **R-SV-3.** Diagnostics add route source status, model compatibility/version/
+  hash/calibration date/origin and safe counts. The database probe is explicit
+  `--diagnose --database`; normal support diagnostics do not run new live SQL.
+- **R-SV-4.** Support details/Report a problem include state/counts and provenance
+  only, with existing user-description privacy wording. Never route rows, names,
+  addresses, share paths or upstream error bodies.
+- **R-SV-5.** Add all new runtime modules to staff release, SQL verification kit,
+  pinned candidate download lists, import-closure tests and pyflakes commands.
+  No real model pack or residual buffer goes in any program ZIP.
+- **R-SV-6.** Update AGENTS/architecture/source recipe/manifest for a derived data
+  provider and routes layout. One built HTML remains; bounded JSON endpoints
+  are data, not a second static application or executable shared-folder code.
+- **R-SV-7.** Safe logs contain version/hash prefixes, counts/durations and
+  failure categories only. No route/model content, request values or paths.
+- **R-SV-8.** `arrival_service.py` owns `/arrival_predictions.json?date=...`:
+  allowlisted route source, existing date normalization, Host/loopback guards,
+  bounded answer, deadlines and single-flight. No new listener or credentials.
 
-### 10.9 Configuration (`CONFIG.ARRIVALS` in `10-config.js`)
+### 11.1 Derived prediction contract
 
-| Key | Default | Meaning |
-|---|---|---|
-| `REFRESH_MINUTES` | 10 | Automatic reload interval while visible |
-| `MODEL_STALE_DAYS` | 21 | Days after `calibrated_through` before the stale warning |
-| `LOAD_AT_START` | false | Load routes at start for badges in every view (Q-15) |
-| `GROUP_ORDER` | `["Building","Electric","Plumbing","HVAC"]` | Inspector group order (Q-14) |
-| `SHOW_ACCURACY_SENTENCE` | true | Show the walk-forward coverage sentence when the pack has it |
+The page reads one derived source `arrivalPredictions`, distinct from the raw
+DATABASE_VIEWS.route_day SQL contract. Its versioned JSON envelope declares:
 
----
+- format/schema; requested operational date;
+- raw-source schema/query hash, fetched-at, freshness/coverage and snapshot hash;
+- model/engine/normalization identities, calibration date, origin and safe state;
+- stop records keyed by composite identity, route positions and all included
+  incomplete members, with nullable predictions and typed reasons;
+- calculation time and safe aggregate counts; no complete pack/geocode table.
 
-## 11. Server, settings, diagnostics and release (IA1–IA2)
+Register this as an explicit **derived provider** in the source contract/manifest
+machinery; do not pretend it is another SQL query or declare phantom browser
+sources that trigger duplicate queries. The page's provider has an explicit
+successful dependency/coverage summary from the service. Missing upstream/model
+coverage can never become a ready/current projection. Status metadata alone
+contains no stop data; a compatible route response can show rows without times
+when the model fails.
 
-- **R-SV-1.** `ROUTE_DAY_SQL`, `ROUTE_DAY_SQL_TIMEOUT` and the
-  `_SQL_REPORTS` / `DATABASE_VIEWS` / `DB_PROBES` entries (section 7).
-- **R-SV-2.** Model pack:
-  - `arrival_model_source` setting;
-  - the `/arrival_model.json` endpoint with its checks and the last-good copy;
-  - a single-flight in-memory cache keyed by the pack's sha256, re-checked
-    when `current.txt` or the file's modification time changes, and at most
-    every 60 seconds.
-- **R-SV-3. `--diagnose`.**
-  - **Model pack:** present, schema supported, version, calibration date,
-    and origin (shared or last-good).
-  - **`--diagnose --database`:** `db_route_day_live` gives today's count.
-  - Reports never show paths, rows or user names (existing rule).
-- **R-SV-4.** "Report a problem" and Support details add:
-  - the model version and origin;
-  - the route source state;
-  - counts: stops, unordered, unprojectable, unknown inspectors.
-  - Counts only.
-- **R-SV-5. Release files.** If the engine is in the built HTML, no new
-  runtime Python file is needed.
-  - Any new Python module the server needs (for example
-    `arrival_model.py`, the pack checks) is added to `VERSION_FILES`
-    (`tools/make_release.py`) and `tests/test_release.py`.
-  - No model data is ever in a release package.
-- **R-SV-6.** AGENTS.md is updated in the same pull request as each change:
-  - the file map row for the Inspections section;
-  - Hard rule 4 names the model endpoint;
-  - the "Adding a view" notes for `layout`.
-- **R-SV-7. Logging.** Log the model version, origin, sha256 prefix and
-  check failure category. Never log route rows, addresses or names.
+Cache predictions by (date, raw schema/query hash, route snapshot hash, pack
+hash, engine/normalization contract), never by date/model label alone. Acquire
+one coherent route and pack before calculation and publish the envelope atomically.
+An older concurrent result cannot replace a newer generation. Date validation
+precedes cache access and database execution; errors remain sanitized and actionable.
 
----
+Raw SQL export remains available for DEV1. A gated developer export captures the
+exact derived envelope and associated evidence manifest for parity; staff do not
+receive a projection-export feature by default. Automatic tests use synthetic
+fixtures only, including all server lifecycle/failure cases.
 
-## 12. Model lab: changes to the projection repository
+## 12. Model lab and operational handover
 
-The projection repository stops being a production program. Its daily job is
-never cut over (D-9); it becomes the back-office model lab.
+### 12.1 Scope and exporter
 
-### 12.1 Decision record
+- **R-ML-1.** Update model-lab ROADMAP/README/development prompt to cancel only
+  the former package cutover (D-9), retain current production until IA6, freeze
+  optimizer scope and describe the model-lab role. Do not delete old evidence.
+- **R-ML-2.** `ia-export-dashboard-model` exports the strict section 8 pack and
+  sidecar from a coherent read-only snapshot, refuses unsupported/nonfinite/
+  oversized content, and optionally atomically publishes immutable files plus
+  pointer to the approved destination. Print safe identity/counts only.
+- **R-ML-3.** A deterministic vector exporter runs the pinned real Predictor/
+  loader on synthetic model/routes, with reference interpreter/dependency and
+  source hashes. Commit synthetic fixtures only. Dashboard consumes those
+  vectors directly; expected values are not hand-edited to match the port.
 
-- **R-ML-1.** Update its `ROADMAP.md`, `README.md` and
-  `docs/remaining-development-prompt.md`:
-  - gates A–D and the cutover are cancelled (D-9);
-  - the old production keeps running until dashboard IA6;
-  - the package's role is model building, calibration, validation, pack
-    export and parity tooling;
-  - the Route Optimizer is in test only, frozen.
+### 12.2 Three independent comparison proofs
 
-### 12.2 Pack exporter
+- **R-ML-4.** `ia-dashboard-compare` reads local files only and separates:
+  1. **Engine replay:** identical prepared input and exact pack/reference code
+     through reference and dashboard engine; zero unexplained differences.
+  2. **Source comparison:** raw database snapshot against the spreadsheet at
+     its extraction cutoff, including sets, assigned IDs, order/ties, address
+     keys, normalized types/categories, statuses and incomplete rows.
+  3. **Historical production equality:** old HTML versus candidate only when
+     that day's actual production model/code/input identities are available.
 
-- **R-ML-2.** A new command `ia-export-dashboard-model`
-  (`reporting/dashboard_pack.py`). It reads `model_core.json` and the sibling
-  `geocode_cache.json` from `INSPECTION_HOME`, and writes the pack (8.2) plus
-  its sha256.
-  - It refuses:
-    - a model whose `calibration_type` or schema it does not know;
-    - extra top-level keys;
-    - geocodes outside the bounding box;
-    - a pack over 8 MB.
-  - With `--publish DIR` it copies the pack and sidecar into
-    `DIR\arrival_model\` and atomically rewrites `current.txt`.
-  - It prints a summary (version, calibration date, counts) and never prints
-    rows.
+A current date-filtered SQL answer is not a historical snapshot. Four-week
+archived spreadsheet replay is valid engine evidence; it does not certify old
+route order or old production parity with today's model. If historical model/
+query snapshots are missing, report that proof unavailable and gather prospective
+snapshot-bound evidence for IA5. Never attribute a difference to a later route
+change without timestamped snapshots or upstream evidence.
 
-### 12.3 Vector generator
+Use composite inspection IDs where present. Old spreadsheets may lack them:
+compare multisets of legacy identities, report duplicate/ambiguous matches, and
+require manual source reconciliation rather than silently selecting a match.
+Exit 0 means all requested proof scopes passed; 1 differences, 2 missing/invalid
+artifacts or identities. A weaker proof cannot clear an earlier stronger failure.
 
-- **R-ML-3.** `tools/export_dashboard_vectors.py` builds the synthetic pack
-  and the vectors (R-PV-2):
-  - from `tools/make_synthetic_route.py` and `tools/make_synthetic_actuals.py`;
-  - with `ia-build-model` and a synthetic calibration;
-  - by running the real `Predictor` (and `load_route_sheet` semantics for
-    route preparation).
+Each trial manifest records date, requested scopes, acquisition/export timestamps,
+raw and derived artifact hashes, query/schema/snapshot identities, model hash,
+reference code/dependency identity, dashboard revision and comparison tool version.
+Store full artifacts locally with approved access/retention; publish only safe
+counts/hashes and explanations. No real artifacts or hashes permitting access to
+private files are uploaded automatically.
 
-  Output is deterministic (sorted keys, fixed float formatting `repr`). It is
-  copied into the dashboard's `tests/fixtures/arrival/`.
+### 12.3 Calibration, ownership and rollback
 
-### 12.4 Comparison tool for the trial
+- **R-ML-5.** Weekly initial runbook: primary and backup maintainer obtain actuals
+  for uncovered dates; snapshot/backup; run ia-feedback; full-fidelity ia-validate
+  with matching actuals/geocodes; review bias, MAE, coverage and width against
+  prior pack; export compatible pack; publish; confirm version/hash/date on two
+  accounts. Define rejection thresholds before IA5; do not publish an unexplained
+  regression just because export succeeds. Record a missed-week escalation.
+- **R-ML-6.** Until IA6 the old weekly task remains the only live model writer;
+  new-package calibration runs on isolated copies. At IA6 back up model/buffer/
+  geocodes/config and task definitions, disable old writer, verify resync dry-run
+  against live provenance, then make maintainer runs the sole writer. Rehearse
+  rollback restoring the coherent pre-change data set if calibration changed it.
+- **R-ML-7.** New inspector/type: explicit fallback notices until domain/type
+  mappings and model rebuild/calibration/validation support them. Keep their
+  metrics separate from the old population's accuracy statement.
+- **R-ML-8.** New addresses use labelled street-number fallback. Approved offline
+  monthly geocode preparation/process updates the next pack. No runtime geocoding.
 
-- **R-ML-4.** `ia-dashboard-compare` reads **local files only**:
-  - the day's route sheet that the old system saved (`route_download_dir`);
-  - the dashboard's `route_day` answer, saved from `/db/route_day.xml?date=...`
-    by the maintainer on a city PC;
-  - the dashboard's computed projection (saved with a developer action, 13.2);
-  - the old production HTML schedule;
-  - the real pack.
+Staff rollout and model promotion are separately reversible. Disable the feature
+and restore the previous compatible immutable pack without altering installed
+program files; retain the failed release/evidence for diagnosis.
 
-  It reports, by stop identity (permit + type + inspector + order):
-  - **Source parity:** the stop sets of sheet and database are equal, with
-    equal order, address key, normalized type and category per stop.
-  - **Engine parity:** the Python predictor over the dashboard's route equals
-    the dashboard's projection (R-EN-2).
-  - **End-to-end:** the dashboard's projection equals the old HTML's
-    projected, earliest, latest and low-confidence values.
+## 13. Developer tooling and fixtures
 
-  Exit code: 0 all equal, 1 differences, 2 a file could not be read. The
-  report lists differing stops by masked identity. The full listing is
-  written to a local file only.
+### 13.1 Required fixtures
 
-### 12.5 Recalibration runbook
+`tests/fixtures/arrival/` holds obvious synthetic addresses/IDs, route-day XML,
+strict pack schema/example, derived JSON, reference vectors and expected safe
+manifests. Include repeated permit/type/address, incomplete/duplicate keys,
+unknown/unassigned inspectors, completed/no-access results and all degraded states.
 
-- **R-ML-5.** Written in the model lab's `docs/operations.md`.
-  - **Who and when:** the maintainer, every two weeks, and whenever the board
-    shows the stale warning.
-  - **Steps:**
-    1. Download the "Inspection Data - Actual Results" export for the
-       uncovered dates (a browser on a city PC, or `ia-actuals --no-send
-       --actuals` input).
-    2. Run `ia-feedback --actuals FILE` in the live data folder.
-    3. Run `ia-validate` and record its walk-forward coverage and MAE.
-    4. Run `ia-export-dashboard-model --publish <update_source>`.
-    5. Open the dashboard and confirm the new version and calibration date on
-       the freshness line.
-  - **Rollback:** point `current.txt` back to the previous pack (kept in the
-    folder).
-- **R-ML-6. Learning-loop handover at IA6.** Until IA6 the old weekly
-  calibration job keeps running and is the only writer of the live model.
-  At IA6:
-  1. Back up the live data folder.
-  2. Stop the old calibration task.
-  3. From then on, the maintainer's runs of the new package's `ia-feedback`
-     are the only writer.
+### 13.2 Isolated export and evidence
 
-  The new package's calibration already reproduces the old one byte for byte
-  on the reference buffer (its verification record). That evidence is
-  re-checked once on the live buffer with `ia-resync --dry-run` before the
-  first new-package run.
-- **R-ML-7. New inspector or new inspection type.**
-  - Until the model is rebuilt, the board shows "model averages used"
-    (10.6), and the stop is still projected.
-  - The runbook adds:
-    - `INSP_CAT` (domain), then `ia-build-model` with recent actuals, then
-      `ia-feedback`, then export;
-    - for a new type: `TYPE_MAP` if its spelling needs mapping, then a
-      rebuild.
-- **R-ML-8. New addresses.**
-  - Distances for addresses not yet geocoded fall back to street numbers
-    (10.6 trust note).
-  - The runbook's existing `ia-geocode prepare/process` step, run monthly,
-    adds them; the next export carries them.
+Developer-only export in Support details saves the exact current derived answer
+and manifest locally, clearly marked as containing case/staff data. It must be
+explicit, never a silent upload or routine support attachment. Local trials use
+the no-Git DEV1 candidate path, separate from staff installs. The prediction export
+is not a replacement for saving the exact raw route/model snapshot.
 
----
+### 13.3 Browser and unit tooling
 
-## 13. Developer tooling in the dashboard repository
-
-### 13.1 Fixtures
-
-`tests/fixtures/arrival/`:
-- `route_day_synthetic.xml`: an answer with every state in 7.4 and 10.6,
-  fake addresses, and permit numbers `SYN-...`;
-- `model_pack_synthetic.json`;
-- `vectors_v1.json`.
-
-All values are obviously fake (Hard rule 7).
-
-### 13.2 Developer projection export
-
-A hidden developer action, reachable from Support details with the existing
-developer setting, saves the page's computed projection for the current date
-as JSON: the engine's output, the pack sha256 and the route answer's scope.
-`ia-dashboard-compare` reads it. It is never shown to staff by default.
-
-### 13.3 Browser scenarios
-
-A new area file `tools/smoke/inspections.cjs`, added to `AREAS`, covers:
-- the board;
-- search from another view;
-- the badge and Full details;
-- each state in 10.6;
-- print;
-- refresh with a changed route;
-- the last-good model;
-- stale model;
-- a failed source.
-
----
+Add `tools/smoke/inspections.cjs` to AREAS, every Linux CI group map and the full
+Edge suite. Python tests own numeric engine/vector parity; JS tests own schema,
+merging, badges, filters, stop identity and presentation. Browser cases cover
+cross-view/route-only discovery, keyboard/focus, multiple stops per permit, every
+state, full print, source/model updates, sleep/midnight/DST, opt-out and failures.
 
 ## 14. Security and privacy
 
-- **R-SP-1.** Hard rule 2 holds: nothing listens beyond `127.0.0.1`. No new
-  credential, port, administrator right or scheduled task.
-- **R-SP-2.** The route query is SELECT only, fixed text, with a bound date
-  (Q2 binding). Request values are never logged.
-- **R-SP-3.** The pack contains no actual arrival times and no residuals. It
-  does contain inspector IDs and calibration numbers (staff data, internal),
-  and addresses with coordinates.
-  - It is internal and stored on the department share.
-  - It is never published publicly or committed to the dashboard repository.
-- **R-SP-4.** Inspector names are shown to internal staff (D-6). Inspector
-  data appears only in the dashboard and Support summaries (counts).
-- **R-SP-5.** The server serves the pack as data. The page never evaluates
-  its content as code. Strings from the pack and the route are rendered only
-  through `esc()`.
-- **R-SP-6.** A tampered or corrupt pack fails its sha256 or schema check and
-  is refused (R-MP-3). The sidecar protects integrity against accidents, not
-  against an attacker with write access to the share. Write access to
-  `arrival_model\` stays limited to the maintainer, as for releases
-  (documented in `docs/DEPENDENCIES_AND_SECURITY.md`).
+- **R-SP-1.** Preserve loopback binding/Host validation, Windows sign-in and no
+  admin rights, new listener, credentials or scheduled task on staff PCs.
+- **R-SP-2.** Fixed SELECT-only business access and bound dates. Validate before
+  cache/query access; no query/column names from requests; no value logging.
+- **R-SP-3.** Packs contain internal inspector calibration and address/geocode
+  data. Keep them on the approved restricted share/local cache, never public or
+  in a code repository. The browser receives only necessary route/prediction
+  data, not the whole geocode or calibration dataset.
+- **R-SP-4.** Display names are in scope internally. Support diagnostics remain
+  counts and safe identities only. Developer exports require an explicit local
+  action and approved local retention; nothing sends automatically.
+- **R-SP-5.** All endpoints return data, never executable shared-folder content.
+  Bound JSON/XML parsing and string fields; escape all HTML. No eval or remote
+  scripts, online geocoder or widening of existing data access.
+- **R-SP-6.** SHA sidecars detect accidental corruption, not a writer who can
+  replace pack and sidecar. Limit share write access to approved maintainers;
+  review ACLs in IA2. Existing X1 transport acceptance is not proof for a new
+  audience or sensitivity; record the source's applicable decision without
+  inferring new encryption or reopening unrelated accepted scope.
 
----
+## 15. Tests and required checks
 
-## 15. Testing (each phase's pull requests)
+Every PR runs AGENTS commands and required exact-head Windows/Ubuntu/browser CI;
+merge only after they pass. Staff changes bump VERSION/CHANGELOG; documentation
+alone does not. Never use live city SQL/SSRS/Accela in automated tests.
 
-Each pull request runs every command in AGENTS.md "Commands", plus the
-following.
-
-| Layer | Tests |
+| Layer | Required coverage |
 |---|---|
-| Python | Contract and manifest for `route_day`. The handler with mocked subprocess: date parameter accepted and refused, empty answer, budget. `ROUTE_DAY_SQL` is SELECT only, fixed and binds one date. Probe present. Personal columns refused. Pack checks: pointer, sha256, schema, size, extra keys, last-good write and fallback, never replaced by a failed pack. Endpoint headers. `--diagnose` lines. No paths or rows in logs. |
-| JS unit (`tests/js/arrivals.test.js`) | Every engine function. E-1 to E-13. Every R-PV-2 vector, exact. Route preparation states. Fallback reporting. |
-| JS parse | `route_day` parser and its merge into records, identity join, two stops on one permit |
-| Render goldens | The board, a group with warnings, the badge, the Full details section (`UPDATE_GOLDEN` only for intended changes) |
-| Browser smoke | `tools/smoke/inspections.cjs` (13.3), in Chromium and in Edge on Windows CI |
-| City PC (cannot be done in CI) | Probe count. `tools/sql_discovery.py validate --live route_day --param date=<today>`. Share readability from two staff accounts (Q-10). Accela links open the right record for 20 stops (Q-7). |
+| Source | Contract/manifest/binding, complete empty answer, nullable inputs, structurally invalid/duplicate identity, budgets and raw date scope; probe/query populations agree. |
+| Model | Pointer containment, hashes/strict schema/finite values/budgets, incompatible versions, immutable publish, coherent snapshots, bounded UNC failure, atomic last-good/restart/concurrency/rollback. |
+| Engine | Pinned vectors/E-1–E-13, boundary workload bands, all fallbacks, numeric/text parity, incomplete route suspension and full-route-before-filter invariant. |
+| Derived API | Mock raw source/model and real loopback handler: allowlist/date/Host checks, source failure vs empty, model unavailable with routes, date/hash cache separation, coherent metadata, timeout/single-flight/stale-generation/cancellation/shutdown and safe errors. |
+| JS | Strict derived schema/bounds, parent/composite stop identity, multiple inspections, counts, filtering/sort without recomputation, badge choice, no false no-match and no phantom dependency fetch. |
+| Render/browser | Board goldens, contact/detail control uniqueness, focus/scroll, search of route-only permit, all trust states, source/model refresh, midnight/DST/resume/races, full filtered print and no interference with existing views. Chromium and Windows Edge. |
+| Packaging | New modules in staff ZIP, developer kit and prepared candidate; import closure, hash readback/offline preflight; no real packs or rows. |
+| City | DEV1 route probe/contract/counts, field meanings/order, two-account model read, live links and Pythonw behavior; prospective snapshots and staff comprehension. |
 
----
+Do not refresh numeric expected vectors to accommodate a different engine. A
+changed business rule/normalization or tie-break needs a versioned decision and
+reference evidence. Existing F/Q, review, observation and personal-note regressions
+remain required. Synthetic checks never mark external acceptance complete.
 
-## 16. Phases, entry and exit criteria
+## 16. Phases, dependencies and completion criteria
 
-Each phase is one or more focused pull requests, each with its own version
-bump and changelog entry when staff receive it.
-
-| Phase | Content | Entry | Exit (all required) |
+| Phase | Objective / instructions | Entry | Exit evidence |
 |---|---|---|---|
-| **IA0** Facts | Section 6 checklist; `docs/SQL_INTAKE_IA_ROUTE_DAY.md` | This plan accepted | Q-1–Q-7, Q-9 answered and recorded; route fields verified with the source owner |
-| **IA1** Route source | `ROUTE_DAY_SQL` and registration, probe and diagnose. Inspections section with the board showing routes **without times**: names, order, status, unordered and unprojectable lists, search and filters. | IA0 exit | Tests green. City PC: probe and `validate --live`. Board matches Accela for 3 inspectors on 2 days (stop set and order). Supervisor walk-through of the board. |
-| **IA2** Engine and model | Model lab: exporter and vectors (12.2, 12.3). Dashboard: model pack setting, endpoint, checks, last-good; the engine; times on the board, badges and Full details; every state in 10.6. | IA1 exit; Q-10 answered | Tests green including every vector, exact. Real pack published to the share and read on two staff PCs. |
-| **IA3** Offline parity | `ia-dashboard-compare` (12.4). Run over ≥ 4 weeks of archived route sheets with the real pack (R-PV-3), including short, heavy, holiday-adjacent and unknown-inspector days. | IA2 exit | Engine parity: zero differences. Source parity: every difference explained and either fixed in `ROUTE_DAY_SQL` or accepted in writing (for example an inspection added after the sheet was generated). |
-| **IA4** Staff pilot | Front counter and supervisors use the section alongside the email. Collect feedback (Q-14, Q-15). | IA3 exit | Pilot feedback recorded; any change requested is made or recorded as later work. |
-| **IA5** Trial | 10 consecutive business days. Each morning after the old email arrives, the maintainer saves the dashboard's route answer and projection and runs `ia-dashboard-compare` against that day's sheet and HTML. | IA4 exit | End-to-end parity on every day, or each difference traced to a route change after the sheet was generated (shown by source parity). No unexplained difference. SA18 accepted (17.1). |
-| **IA6** Switch-off | Retire the old daily schedule, Power BI and actuals-email tasks. Learning-loop handover (R-ML-6). | IA5 exit; Q-12, Q-13 answered | Old tasks disabled (not deleted) and their definitions exported. Data folder backed up. First maintainer recalibration published and shown on the board. Notice sent to the distribution list. |
+| IA0 | Complete source intake, composite identity, normalization and workload completeness decisions. Use DEV1, not a staff redeployment per query iteration. | This revised plan | Q-1–Q-7/Q-9 and source-owner mappings recorded; budgets and duplicate/incomplete policies verified. |
+| IA1 | Raw fixed source/probe plus route board without times; stop-keyed layout and cross-view discovery states. Feature-gated pilot only. | IA0 exit | Automated gates; city count/contract, complete stop sets/order for 3 inspectors on 2 days, incomplete/duplicate cases, supervisor walk-through. |
+| IA2a | Pure engine, strict schema/validator, exporter and synthetic reference vectors; no staff rollout or live SQL assumptions. | Revised contracts; may run alongside IA0 | Exact synthetic parity, package/import tests, malformed-pack/input and compatibility tests. |
+| IA2b | Derived service, model distribution/last-good, times/badges/details and date-aware polling. | IA1 + IA2a; Q-10/Q-11 | Automated gates; real compatible pack read by two accounts; clock/visibility/failure/refresh behavior and runtime performance measured. |
+| IA3 | Four-week offline engine replay and prospective source/evidence tooling. Distinguish historical production equality from replay. | IA2b; Q-8 | Zero unexplained engine differences; snapshot source differences reconciled; missing old evidence explicitly bounded, with prospective capture ready. |
+| IA4 | Front counter/supervisor pilot alongside old email; revise presentation preferences without changing calculation population. | IA3 | Dated feedback, route-only discovery and stale/projection meaning understood, Q-14/Q-16 resolved; calibration promotion thresholds and evidence retention agreed. |
+| IA5 | Ten consecutive eligible city business days of snapshot-bound trial after the old export; compare exact requested scopes. | IA4; actual production code/model/input identities capturable | No unexplained differences; at least two accounts; full error/recovery cases tested; SA18 accepted. Material source/engine/normalization changes restart the counted run; model-only changes retain separate manifests and require parity. Never erase a failed day. |
+| IA6 | Controlled output retirement, sole-writer calibration handover and rehearsed rollback. | IA5 + Q-12/Q-13; owner go/no-go | Jobs disabled not deleted; definitions/coherent data backed up; notices approved/delivered by maintainer; first weekly run validated/published/confirmed; rollback rehearsal recorded. |
+
+IA2 remains the stable engine/model phase; IA2a/IA2b separate independent offline
+work from source-dependent integration. A missing IA0 fact blocks live source
+implementation, not synthetic development. Completion is recorded by phase in
+the authoritative IA status, not inferred from merged PRs alone.
 
 ### 16.1 Rollback
 
-- **IA1–IA5:** the old system is untouched and keeps running, so rolling back
-  the dashboard is a normal dashboard rollback (switch `current.txt` to the
-  previous version).
-- **IA6:** re-enable the old scheduled tasks from their exported definitions
-  (target under five minutes; rehearse once before IA6). The model folder is
-  unchanged by the dashboard, so the old tasks resume on the data they left.
-  This holds unless a new-package recalibration has run since. Then restore
-  the IA6 backup of the data folder first.
+IA1–IA5: disable the arrival feature and use normal dashboard rollback; old jobs
+remain unchanged. Model rollback atomically repoints to an immutable compatible
+pack, invalidates derived caches and refreshes clients. A prior app version must
+refuse an incompatible pack or use its validated compatible last-good copy.
 
----
+Before IA6 rehearse re-enabling exported old task definitions and restoring a
+coherent model/buffer/geocode/config backup after any new calibration. Target
+under five minutes, measured on the real workstation. Preserve new evidence;
+never silently overwrite current production data to make rollback appear clean.
+The maintainer performs task changes/notices explicitly; automation sends nothing.
 
 ## 17. Acceptance
 
-### 17.1 SA18: Inspections section and projected arrivals
+### 17.1 SA18: arrival section and integration
 
-Recorded with [ACCEPTANCE_RECORD_TEMPLATE.md](ACCEPTANCE_RECORD_TEMPLATE.md)
-in [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md).
+Record with [ACCEPTANCE_RECORD_TEMPLATE.md](ACCEPTANCE_RECORD_TEMPLATE.md) in
+[RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md). Accept only the tested scope:
 
-1. The board lists every scheduled, non-cancelled inspection for today under
-   the right inspector, by name, in the inspector's Accela order. Checked
-   against Accela for every inspector on two days.
-2. Projected times and windows equal the old emailed schedule on every IA5
-   day, or each difference is explained by source parity.
-3. A front-counter user finds a permit's stop from its number and from its
-   address in another view, within the badge and Full details.
-4. Each state in 10.6 that occurs in the trial shows its message. The others
-   are shown in the browser scenarios.
-5. Accela links open the right record (20 stops).
-6. The model's version and calibration date are visible, and the
-   recalibration runbook has been run once by the maintainer end to end.
+1. All included stops for every inspector on two days match Accela, including
+   completed/no-access, unordered and repeated-parent records. Assigned identity,
+   calculation order and display counts are correct.
+2. Ten-business-day trial has matching route/model/code evidence, zero unexplained
+   numeric/text differences and explicitly reconciled source differences. A
+   date-only historical query does not satisfy this criterion.
+3. Front counter finds current and route-only permits by number/address from
+   other views; every included stop survives filtering, printing and details.
+4. Not-checked/current-empty/unavailable/incomplete/stale/model-fallback states
+   are distinguishable. Filters/sorts cannot change predictions. Staff understand
+   that route-based projections do not use actual progress.
+5. Accela links open the intended record for 20 stops using established module
+   preferences; no duplicate controls or wrong-parent detail actions.
+6. Model/engine/snapshot identity is visible; two staff accounts read the share;
+   weekly upkeep and compatible model rollback have been rehearsed end to end.
+7. Midnight, DST, different workstation zone and sleep/resume preserve today's
+   scope and truthful badges; stale/failing refreshes do not certify no inspection.
+8. Owner approves source meanings, accuracy/promotion thresholds, evidence
+   retention, output retirement and backup operator. No field/mobile/public
+   acceptance is inferred from this desktop pass.
 
-### 17.2 What CI and this sandbox cannot prove
+### 17.2 External limits
 
-Recorded in every pull request's "How it was tested on Windows":
+CI cannot verify live order/ownership fields, historical production identity,
+staff share permissions, real Accela session behavior, actual prediction accuracy
+or staff comprehension. Retain genuine pending evidence and unrelated accepted
+S1/I1/DEV1/S2 results. My work & team staff acceptance remains deferred.
 
-- the real route query and its field meanings;
-- share access from staff accounts;
-- Accela links;
-- parity on real routes;
-- staff understanding of the board.
+## 18. Initial performance and load budgets
 
----
+| Item | Initial target / measurement |
+|---|---|
+| Raw route | 2,000 rows / 2 MiB / 400-unit values; Q-9 replaces estimates with measured approved bounds. Fail complete answer rather than silently truncate. |
+| Raw query | Typical target <=10 s; initial SQL timeout 60 s plus existing execution overhead. Measure cold/warm through DEV1; no promise from synthetic data. |
+| Pack | 8 MiB plus nested count/string limits, checked on export/read; cached by hash, share rechecked at most once per 60 s. |
+| Derived answer | Initial 4 MiB maximum and same 2,000 stop cap, plus bounded metadata/reason lists; register and test budgets explicitly. |
+| Compute | Target <=50 ms for 300 stops on a staff PC with prepared lookup tables; benchmark rather than assume. |
+| Render | Target <=200 ms for 300 stops, plus full keyboard/print checks at maximum approved size. |
+| Polling | One date-scoped source refresh per server/profile interval, shared in-flight; 10 min visible, bounded jitter/backoff. Measure aggregate staff-PC SQL load with DBA. |
+| Model failure | Bounded single read worker/deadline (initial 10 s) with compatible last-good fallback; no unbounded threads or whole-dashboard stall. |
 
-## 18. Performance budgets
+A user Refresh, model update and auto-poll share caches/generations. Projection
+cache identity includes hashes; no complete pack is transmitted to each page.
+Preserve SQL concurrency and payload safety; changes require measured evidence.
 
-| Item | Budget | Basis |
-|---|---|---|
-| Route answer | ≤ 2 MB, ≤ 2,000 rows (until Q-9 measures) | About 300 stops on a heavy day |
-| Route query time | ≤ 10 s typical; timeout 60 s | Comparable to `INSPECTIONS_SQL`; measured in IA1 |
-| Model pack | ≤ 8 MB; read once per session and when its sha256 changes | 13,000+ geocode keys |
-| Projection compute | ≤ 50 ms for 300 stops on a staff PC | About 300 × 4 lookup levels over tables under 120 rows |
-| Board render | ≤ 200 ms for 300 stops | Existing list render budgets (`docs/PERFORMANCE.md`) |
-| Database load | One route query per open board per `REFRESH_MINUTES` per PC; the server's existing single-flight cache merges concurrent requests on one PC | Small answer; review with the DBA in IA1 |
+## 19. Risks and mitigations
 
----
+| ID | Risk / mitigation |
+|---|---|
+| K-1 | Database text differs from spreadsheet: verified normalization/source snapshots and geocode hit-rate checks. |
+| K-2 | Route order is absent/late/changed: explicit incomplete-route policy and truthful observations. |
+| K-3 | Engine port differs: pinned vectors, full-fidelity same-input parity and boundary cases. |
+| K-4 | Model drift after weekly job retires: weekly primary/backup runbook, dated validation and stale warnings. |
+| K-5 | Share failure/corrupt update: bounded reader, validated compatible last-good and routes-without-times state. |
+| K-6 | Windows move/confuse callers: route/model change distinction, full-route-before-filter and route-based wording. |
+| K-7 | Calibration handover corrupts buffer: sole writer, coherent backups, dry-run and rehearsed restoration. |
+| K-8 | Old output still needed: Q-12/Q-13 and owner retirement decision before IA6. |
+| K-9 | Accuracy claim outlives evidence: model-bound full-fidelity validation/period/sample and evidence-based display gating. |
+| K-10 | Model and engine diverge: explicit engine/normalization compatibility, immutable hash identity and mixed-app-version tests. |
+| K-11 | Multiple inspections collapse or open wrong details: composite stop identity and namespaced parent context. |
+| K-12 | Yesterday/late/filtered data looks current: date/generation/hash cache separation and overnight/failure tests. |
+| K-13 | Trial cannot replay history: prospective manifests; no historical claim from current SQL or a newer pack. |
 
-## 19. Risks
+## 20. Later work (separate scope)
 
-| ID | Risk | Effect | Mitigation |
-|---|---|---|---|
-| K-1 | Database type, category or address text differs from the sheet's | Stops silently use coarser lookups; times differ from today's schedule | Q-5, Q-6; source parity in IA3/IA5; the fallback reporting in the trust notes; the dashboard adopts the sheet's verified definition (Q-1) |
-| K-2 | Route order is not stored where the sheet reads it, or is set late | No projection until set; confusion | Q-2, Q-8; the "not ordered yet" states |
-| K-3 | Port differs from Python in an edge case | Wrong times staff trust | R-EN-2 exact equality; E-1 to E-13; vectors; 4-week real parity |
-| K-4 | Model goes stale after the weekly job stops | Systematic early or late bias | Stale warning (R-MP-9); runbook cadence; calibration date always visible |
-| K-5 | Share unreadable | No times | Last-good copy (R-MP-4) with a clear label |
-| K-6 | Window movement during the day confuses callers | Front counter gives conflicting times | D-10 rule; "route changed" note (R-UI-17); wording that a time is a projection |
-| K-7 | Learning-loop handover corrupts the live buffer | Bad calibration | Backup; `ia-resync --dry-run`; single writer; rollback in 16.1 |
-| K-8 | A stakeholder still depends on the email or Power BI | Lost service at IA6 | Q-12, Q-13 before IA6; tasks disabled, not deleted |
-| K-9 | Accuracy claims outlive their evidence | Over-trust | The pack's `accuracy` comes from the latest `ia-validate`; sentence hidden when absent |
-| K-10 | Two engines diverge in future | Disagreeing numbers | D-2; any change to the Python predictor requires regenerated vectors and a dashboard release before its pack is published; the pack names its exporter commit, and the page refuses a pack whose `calibration_type`/`schema` it does not support |
-
----
-
-## 20. Later (not version 1; each needs its own plan)
-
-- Re-anchoring to actual progress during the day. Needs a live arrival or
-  start time in Accela (UNVERIFIED), a conditional calibration validated
-  walk-forward in the model lab, and labels for a current estimate against the
-  morning projection.
-- "Running late" flags and supervisor alerts.
-- Inspectors' "my route" view, on field laptops on VPN.
-- Tomorrow's routes as they are being set.
-- An accuracy and coverage panel in Metrics from the actuals.
-- Automatic scheduled recalibration and pack publishing.
-- On-demand geocoding of new addresses (an internet service; needs a separate
-  security decision).
-- The Route Optimizer, integrated or as a companion.
-- A projection export for Power BI, if a need appears.
-
----
+Re-anchoring needs verified live actual-arrival/start fields and conditional
+validation. Late alerts, inspector field views, tomorrow/history UI, accuracy
+Metrics panel, automated calibration/publication, online geocoding, optimization
+and Power BI export each need a separate request and source/acceptance plan.
+Weekly manual upkeep is version 1; no ongoing public output is implied.
 
 ## 21. Traceability
 
-| Requirement | Phase | Proof |
+| Requirements | Phase | Proof |
 |---|---|---|
-| R-RD-1 to R-RD-7 | IA1 | Python contract and handler tests; probe; city-PC validate; IA1 exit check |
-| R-MP-1 to R-MP-9 | IA2 | Python pack-check tests; JS pack tests; browser last-good and stale scenarios; IA2 exit check |
-| R-EN-1 to R-EN-4 | IA2 | `tests/js/arrivals.test.js`; vectors |
-| R-PV-1 to R-PV-3 | IA2 (vectors), IA3 (real) | Vectors exact; `ia-dashboard-compare` over 4 weeks |
-| R-UI-1 to R-UI-18 | IA1 (routes), IA2 (times), IA4 (pilot) | Render goldens; browser `inspections` area; pilot record |
-| R-SV-1 to R-SV-7 | IA1, IA2 | Python tests; diagnose tests; release test |
-| R-ML-1 to R-ML-8 | IA2 (exporter, vectors), IA3 (compare), IA6 (handover) | Model-lab tests; runbook rehearsal |
-| R-SP-1 to R-SP-6 | All | Existing invariant tests plus pack and route privacy tests |
-| SA18 | IA5 | Acceptance record |
+| R-RD-1–R-RD-8 | IA0/IA1 | Source-owner intake; raw contract/probe/budget tests; complete city stop sets/order. |
+| R-MP-1–R-MP-9 | IA2a/IA2b | Strict pack/export/compatibility, atomic last-good/failure tests, two-account read. |
+| R-EN-1–R-EN-5 / E-1–E-13 | IA2a | Python pure-engine vectors, numeric/text invariants and incomplete-route handling. |
+| R-PV-1–R-PV-3 | IA2a/IA3 | Synthetic reference vectors and four-week same-input replay, historical scope limits recorded. |
+| R-UI-1–R-UI-19 | IA1/IA2b/IA4 | Stop/parent identity, counts, discovery, refresh, print and browser/pilot evidence. |
+| R-SV-1–R-SV-8 | IA1/IA2b | Raw vs derived contracts, date/hash caches, diagnostics, packaging and lifecycle tests. |
+| R-ML-1–R-ML-8 | IA2a/IA3/IA6 | Export/vector/three-proof tooling, trial manifests, weekly runbook/rollback. |
+| R-SP-1–R-SP-6 | Every phase | Loopback/read-only/privacy invariants, scoped source access and synthetic data. |
+| SA18 | IA5 | Dated staff/source acceptance, distinct from automated checks. |
 
----
+## 22. Remaining facts and pilot preferences
 
-## 22. Open questions
+| ID | Status / owner / needed by |
+|---|---|
+| Q-1–Q-13 | Unverified external facts in section 6; do not mark them complete from this revision. |
+| Q-14 | Group order preference: development default in 10.3, supervisors may refine in IA4. |
+| Q-15 | Resolved as development default D-12: background discovery on, with explicit profile opt-out/on-demand state. Validate usability in IA4; source loading remains independent. |
+| Q-16 | Resolved as calculation default D-10: completed stops remain. Supervisors choose collapsed/open presentation in IA4 without changing calculation. |
+| Q-17 | Resolved as development default D-13: weekly initially. Longer cadence requires evidence, maintainer decision and plan update before adoption. |
 
-| ID | Question | Owner | Needed by |
-|---|---|---|---|
-| Q-1 to Q-13 | Section 6 | Maintainer with the Accela or report owner | As listed |
-| Q-14 | Order of inspector groups | Supervisors | IA4 |
-| Q-15 | Load routes at start so badges show in every view (`LOAD_AT_START`) | Front counter | IA4 |
-| Q-16 | Should done stops stay on the board all day (D-10), or move to a collapsed "Done" list? | Supervisors | IA4 |
-| Q-17 | Recalibration cadence (two weeks proposed) | Maintainer | IA6 |
-
----
+Before IA5 also record promotion thresholds and local evidence-retention/access
+policy. These are explicit phase deliverables, not unresolved reasons to delay
+IA0/synthetic development. No new user approval flow is required for routine
+implementation within these contracts.
 
 ## Appendix A. Glossary
 
 | Term | Meaning |
 |---|---|
-| Route day | One inspector's ordered inspections for one date |
-| Stop | One scheduled inspection on a route |
-| Projected arrival | The model's mean arrival time for a stop |
-| Window | Earliest to latest projected arrival, about 80% coverage by design |
-| Workload band | Route size group: 1-5, 6-8, 9-11, 12-14, 15-17, 18+ stops |
-| Low confidence | A route of 1–5 stops: windows widened 1.5 times and flagged |
-| Model pack | The exported model, calibration, constants, vocabulary and geocodes the dashboard reads |
-| Model lab | The projection repository in its new back-office role |
-| Calibration | Per-inspector corrections fitted from actuals (split_v3) |
-| Drift | The pooled seasonal correction; goes stale without recalibration |
-| Parity | Exact equality of the dashboard's output with the Python predictor's |
+| Inspection/stop | A verified inspection row; composite identity, not address or parent permit |
+| Route day | Complete inspector-day calculation population with original order |
+| Projection | Model estimate based on route/model snapshot, not progress-aware ETA |
+| Snapshot | Date, source/query/schema/hash and acquisition identity pinned together |
+| Model pack | Validated immutable model data and compatibility/provenance, not code |
+| Last-good | Previously validated compatible local pack, visibly qualified when used |
+| Parity | Same-input output reproduction; separate from actual predictive accuracy |
+| Full-fidelity accuracy | Historical validation using matching route details/geocodes with period/sample/model identity |
 
-## Appendix B. Files this plan adds or changes
+## Appendix B. Planned files and ownership
 
-**Dashboard (planned):**
-- `report_scripts.py`: `ROUTE_DAY_SQL` and probe.
-- `serve_dashboard.py`: view, execution entry, pack endpoint, diagnose.
-- Possibly a new `arrival_model.py`, plus release lists.
-- `launcher_settings.ini`: `arrival_model_source`.
-- `src/js/10-config.js` (`CONFIG.ARRIVALS`), `15-review-types.js` (section,
-  view, track).
-- New `59f-arrivals.js` (engine, parser, merge) and a board renderer partial.
-- `75-drawer.js` (detail section), `C5-problem-report.js` (summary),
-  `src/styles.css`, `src/template.html`.
-- Tests:
-  - Python: new `tests/test_route_day_source.py` and
-    `tests/test_arrival_model.py`;
-  - JS: `tests/js/arrivals.test.js`;
-  - fixtures under `tests/fixtures/arrival/`;
-  - browser smoke: `tools/smoke/inspections.cjs`.
-- Docs: `docs/SQL_INTAKE_IA_ROUTE_DAY.md`, AGENTS.md, ROADMAP.md,
-  RELEASE_ACCEPTANCE.md, CHANGELOG.md.
+**Dashboard:** fixed query/probe in report_scripts.py; raw/derived routing and
+contract integration in serve_dashboard.py/source registry; pure arrival_engine.py,
+arrival_model.py and arrival_service.py; settings, source manifest and all staff/
+SQL-kit/prepared-candidate/lint lists. New page adapter and routes-layout partial,
+section/view/track metadata, shared detail/search/focus integration and styles;
+rebuild the single committed HTML. Python source/engine/model/service tests,
+JS parse/render/identity tests, synthetic fixtures and inspections browser area.
+Update AGENTS, architecture/source recipe, IA intake, ROADMAP, acceptance and
+CHANGELOG only as appropriate to each implementation PR.
 
-**Model lab (planned):**
-- `reporting/dashboard_pack.py` and the `ia-export-dashboard-model` command.
-- `ia-dashboard-compare`.
-- `tools/export_dashboard_vectors.py`.
-- `docs/operations.md` (runbook), ROADMAP.md, README.md.
+**Model lab:** strict exporter/publish command, pinned synthetic vector generator,
+local comparison/manifests, weekly operations/rollback runbooks and coordinated
+ROADMAP/README/development-prompt updates. No live production change before IA6.
