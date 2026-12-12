@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime: **v6.58**. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime: **v6.60**. The [December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#188, worker recovery (#189), intake history/date corrections and the follow-up proposals. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 
@@ -10,6 +10,16 @@ This document owns each open item's current status: what is being done now, what
 - [Phase objectives and architecture](SQL_DATA_ACCESS_PLAN.md), [source registration recipe](SQL_SOURCE_RECIPE.md), [source intake template](SQL_SOURCE_INTAKE_TEMPLATE.md), [first-dataset acceptance criteria](SQL_FIRST_DATASET_CHECKLIST.md)
 - [Foundation readiness and the view recipe](FOUNDATION_READINESS.md), [issued-data plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), [S1 intake](SQL_INTAKE_S1_ISSUED_SUMMARY.md), [release acceptance](RELEASE_ACCEPTANCE.md)
 - Dated code reviews and acceptance records: [docs/reviews](reviews/). Finished plans and this roadmap's history: [docs/archive](archive/).
+
+## Highest long-term priority: foundation and reusable SQL access
+
+Preserve the accepted F1–F8 and Q1–Q6 baseline. Every new dataset should reuse
+fixed query contracts, typed binding, source coverage, independent record
+identity and dates, and shared selectors/details. Source-specific permission
+and business-rule acceptance remain separate from software tests. Do not
+rebuild the foundation or create new connections/report dependencies per view.
+Verified correctness regressions take immediate priority; source measurement
+and acceptance precede another view expansion.
 
 ## Where the project stands
 
@@ -72,7 +82,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 | ID | Item | Priority / status | Remaining objective and evidence | Dependencies / owner |
 |---|---|---|---|---|
-| OP1 | Online Permits tab (intake and issuance, 6.50–6.53) | Trial; city checks pending | Ready To Issue renamed Online Permits (6.51) with Intake / Needs Information / Ready To Issue chips and Left at Intake for clean-up; age limits Intake 3/5 and Needs Information 7/10 business days and intake emails (6.53). Confirm the three intake counts total the live 1,416 of December 11 (6.55: `--diagnose --database` counts each queue, `db_intake_queue_intake` / `_needinfo` / `_other`, to compare with the chips and Accela), the colours on real records and the Outlook drafts. A Needs Information email needs approved wording (X2). | Maintainer/clerical staff |
+| OP1 | Online Permits tab (intake and issuance, 6.50–6.53) | Trial; 6.60 age/history corrections implemented; city checks pending | Ready To Issue renamed Online Permits (6.51) with Intake / Needs Information / Ready To Issue chips and Left at Intake for clean-up; age limits Intake 3/5 and Needs Information 7/10 business days and intake emails (6.53). Validate the independent filed-date clock and live-only daily observations, then confirm the three intake counts total the live 1,416 of December 11 (6.55: `--diagnose --database` counts each queue, `db_intake_queue_intake` / `_needinfo` / `_other`, to compare with the chips and Accela), the colours on real records and the Outlook drafts. A Needs Information email needs approved wording (X2). | Maintainer/clerical staff |
 | DONE | Finished items: S2, DEV1, Q1–Q6, A1 | Accepted or implemented; see [the history](archive/ROADMAP_HISTORY.md#finished-register-rows) | Q1–Q6 stay the foundation every new source reuses; do not rebuild them. | — |
 | HIST1 | Unfinished Historic work list | Corrected 6.40; targeted city recheck pending | Exclude approval-only Historic permits while retaining mixed unfinished reviews and completed details. Shared selector covers list, filters, counts and Metrics; source SQL remains unchanged. [Review](reviews/CODE_REVIEW_2026-12-10_HISTORIC.md) | Maintainer: approved-only and mixed-review examples |
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
@@ -82,7 +92,12 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | N1 | No-review issuance | P1 / trial; population retest and SA17 pending | v6.05 uses authoritative Permitting/Building or Permitting/Zoning metadata and explicitly active, unfinished Permit Issuance; no-review basis remains absent Plan/Zoning tasks or all Not Required. Schema 3 adds required type/stage fields; old exports without them are refused. Preserve reason/fee/hold/open-task evidence. [Retest](NEXT_SESSION.md#focused-correction-retest) | Staff/DBA; #125; no valid BLD no-review example accepted in this pass |
 | X1 | SQL transport encryption | Written risk acceptance, 2026-12-09; revisit trigger remains | Maintainer accepted current internal-network connection and linked hop for the current low-sensitivity scope. No encryption/certificate guarantee is claimed. Revisit new sensitive data/audiences; trusted certificates remain preferred. [Decision](SQL_INTAKE_S1_ISSUED_SUMMARY.md#x1-question-6-decided-option-d) | Maintainer decision; DBA/IT for future transport changes |
 | X2 | Disabled email templates | P2 / waiting on wording | Approve wording for Additional Information Needed and Plans Approved (review views) and a Needs Information email for the intake queues (6.53); enable them and verify Outlook drafts on a city PC. | Maintainer |
-| M1 | Maintenance | P0 immediate / corrections implemented; focused city retests pending | v6.04 LM parent filter passed. #125 corrects issuance scope/stage; #126 stages Assignments facts without increasing timeouts; #127 adds labelled approval ownership; #128 refreshes support metadata; v6.09 extends the same ownership rule to additional instances and data checks. v6.18 prevents retries from reopening the old app during upgrade; Windows Edge retest remains. 6.31 corrects held-refresh provenance and personal history ([review](reviews/CODE_REVIEW_2026-12-10_5AM.md), [#158](https://github.com/kpbunnow/permit-review-dashboard/pull/158)); narrowed Assignments city timing/population still unverified; 6.48 fixes refused-tab reuse and uncertain desktop handoffs; own-account ordinary Edge A → Workflow → B → A passed with the Permitting override; #124 remains open for the 6.48 desktop control, cold sessions and other accounts ([review](reviews/ACCELA_NAVIGATION_REVIEW_2026-12-11.md)); ready/hold/prerequisite examples remain blocked. [Evidence](reviews/CODE_REVIEW_2026-12-09_WORKSTATION.md), [next-session queue](NEXT_SESSION.md) | Developer/staff/DBA; no source or GUI pass inferred from mocks |
+| M1 | Maintenance | P0 / 6.59–6.60 corrections implemented; focused city checks pending | #189 bounds worker input/output deadlines and retires malformed answers; 6.60 isolates intake dates, validates stored counts and records only successful live observations. The maintainer confirmed the v6.49 desktop Permitting correction on 2026-12-11; restart/cold-session/other-account and upgrade-retry checks remain separate. Missing ready/hold/prerequisite cases remain blocked. [Review](reviews/CODE_REVIEW_2026-12-12.md), [acceptance](RELEASE_ACCEPTANCE.md#2026-12-11-accela-module-own-account) | Developer/staff/DBA; no live source or GUI pass inferred from mocks |
+| PERF2 | Reusable-worker measurement and lifecycle | P1 / reuse implemented 6.56, recovery corrected 6.59; further tuning proposed | Measure cold/warm source timing and memory through DEV1, expose safe reuse/fallback counts, then consider idle reaping and active-shutdown coverage. Current 15-minute expiry is checked at next checkout, not by a timer. [Objectives](#next-development-proposals) | PERF1/DEV1; city measurements before changing concurrency or payload budgets |
+| SUP1 | Actionable problem reports | Implemented 6.57; privacy copy corrected 6.60; resilience/source-awareness proposed | Add bounded client checks, strict response-shape validation and explicit busy/cached results; check active database sources without treating unused SSRS fallbacks as dashboard failures. Keep drafts manual and previewed. [Objectives](#next-development-proposals) | Maintainer-approved recipient; city Outlook/clipboard and source-specific acceptance |
+| COPY1 | Copy list | Implemented 6.58; city Excel/Outlook acceptance pending | Verify columns, Unicode, long/capped filtered lists and formula-like values on the staff applications. Text/HTML are escaped and formula prefixes protected; contacts are excluded. Intake copy clocks share the corrected source-owned date. | Maintainer; no automatic distribution |
+| CONTACT1 | Stable contact identity | P2 / proposed; source mapping and matching decision needed | The accepted email/phone heuristic can collapse different names at a shared office contact point. Prefer verified source contact IDs and explicit roles; preserve distinct people and retain legitimate Applicant/professional role consolidation. Do not change the approved heuristic until mappings/rules are confirmed. | Source owner/maintainer; synthetic shared-office and same-person fixtures |
+| UX2 | Intake clean-up focus | P2 / proposed after OP1 validation | Add record-status facets for Left at Intake and a clear loaded/filtered count so staff can isolate records already issued or withdrawn. Retain all approved records, saved queue IDs, keyboard behavior and read-only Accela workflow. [Objectives](#next-development-proposals) | OP1 status/rule validation; no new formal deadlines or writeback |
 | UX1 | Compact display clarity | P2 / suggested, preserve approved layout | Keep the one-line default; consider a small provenance/urgency cue, clear age units and keyboard-accessible full text. New record/subject views must use their own meaningful metrics and applicability rules. | Staff feedback; 24-inch, zoom and keyboard checks; no formal Site Plan deadline change |
 | E1 | Additional inspection audience | Later / deferred | Discover a new audience and its authorization after a separate request; current staff inspection details/queues are I1. | Maintainer |
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
@@ -90,9 +105,11 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 ## Next actions
 
 1. **Check Online Permits and the Permitting default on a city PC (OP1).**
-   Since 6.51 every record link opens in Permitting. Confirm it opens records
+   Since 6.51 new profiles default to Permitting; explicit saved choices
+   remain. Confirm links open records
    from accounts other than the maintainer's, desktop app and cold sign-in
-   included; anyone refused picks Enforcement in Support details. Confirm the
+   included; the maintainer's own v6.49 desktop correction is already recorded.
+   Anyone refused picks their confirmed module in Support details. Confirm the
    Intake, Needs Information and Left at Intake counts total the live
    population, the 6.53 age colours and the intake Outlook drafts.
 2. **Validate latency and recovery through DEV1.** Preview the pinned latest
@@ -100,7 +117,8 @@ software slice; real-source acceptance belongs to S1 or a later source item.
    Issued loading with the compiled writer, note server/parse/render/filter
    timings, then switch repeatedly between families and queues. Check saved
    staff filters, later-batch search, Show more, complete filtered printing
-   and focus. Follow [the targeted checklist](NEXT_SESSION.md#latency-correction-spot-checks-647).
+   and focus. Compare cold/warm reused-worker timings with the prior isolated
+   path and verify cancelled/failed reads recover. Follow [the targeted checklist](NEXT_SESSION.md#latency-correction-spot-checks-647).
 3. **Complete I1's current source and rule checks.** Confirm all six queues
    and their exact boundary days at the three-year scope; compare contacts,
    Assigned to Staff and completed inspection details with Accela. Distinguish
@@ -119,6 +137,43 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 Use additional development capacity for the [compute work plan](DEVELOPMENT_COMPUTE_PLAN.md):
 repeatable synthetic scale/recovery checks and GUI compatibility (DEV2 is done). Keep
 live database checks manual on the authorized city workstation.
+
+## Next development proposals
+
+**PERF2 — measure before more latency changes.** Objective: reduce staff waiting
+without widening SQL scope or increasing database load. Instructions: use DEV1
+and the existing PowerShell timing tool for repeated cold/warm runs, collect
+counts/bytes/server/parse/render times and peak worker memory, and distinguish
+reuse from fallback. Add safe operational counters before tuning concurrency;
+an idle reaper is optional after measurements. Done when measured before/after
+results and failure/shutdown regressions support the chosen change. No city
+query timings are inferred from synthetic startup improvements.
+
+**SUP1 — keep problem reporting usable during failure.** Objective: a slow or
+malformed check cannot strand the dialog or imply the wrong source failed.
+Instructions: give the client a deadline, validate result/check shapes and
+bounded fields, make busy/cached outcomes explicit and report active-provider
+health separately from optional fallback health. Preserve preview, manual email
+sending, blank-recipient behavior and sanitized automatic fields. Done when
+hang, malformed-answer, retry and close/reopen fixtures pass, then the city
+Outlook/clipboard path is checked without transmitting case/session details.
+
+**UX2 — help staff work the clean-up list.** Objective: find the next useful
+record without changing the accepted population. Instructions: validate the
+record-status groupings with OP1, then add status facets to Left at Intake
+with truthful loaded/filtered counts and retained keyboard focus. Copy list
+must match every filtered row, including capped ones. Done when grouping/count
+and saved-view tests pass and staff confirm the 24-inch/125% experience. No
+shared tracking, automatic Accela edits or new deadline policy is included.
+
+**CONTACT1 — preserve distinct people at shared contact points.** Objective:
+consolidate one person's roles without silently combining different people who
+share an office email/phone. Instructions: discover and verify stable contact
+identifiers/relationships through Q3, agree fallback matching with the
+maintainer, then adapt the shared contact model without rewriting record IDs.
+Done when same-person Applicant/professional cases consolidate while distinct
+shared-office contacts remain separate, with source/GUI checks. The current
+accepted heuristic stays unchanged pending that decision.
 
 ## PERF1 — scalable Assignments and lists
 

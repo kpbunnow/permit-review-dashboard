@@ -8,10 +8,11 @@ repeat the proof, and what is still unknown. Companion to
 Updated 2026-12-08 through v5.94: staff acceptance of 5.93 passed and the
 foundation readiness gate is **closed** (see [Readiness gate](#readiness-gate-closed-2026-12-08)).
 Current item status is authoritative only in [ROADMAP](ROADMAP.md#authoritative-status-register).
-**No-review issuance** was requested and ships as a trial in 5.95
-(selector `noreview` on the Issuance track). Issued permits needing
-inspection, inspection history and expiration remain deferred. A passing test fixture is not
-evidence that a source exists, that staff may read it, or that a rule is agreed.
+**No-review issuance** remains N1's separate trial. Issued-summary own-account
+source acceptance and authorized completed-inspection details/six age queues
+are tracked by S1/I1 in ROADMAP. Additional scheduling/history requirements,
+authoritative expiration rules and new audiences remain deferred until requested.
+A passing fixture does not establish source access or business-rule acceptance.
 
 ## New highest-priority data-access initiative
 
@@ -164,6 +165,17 @@ counts add up), not with branches on the view id. Age limits belong to the
 track (`ageThresholds`, keyed by category and optional sub-status), so a
 queue with no deadline gives its records a sub-status with a
 `warn: null, alert: null` rule (Left at Intake, `INTAKE_LEFT_SUB`).
+
+### Dates owned by a record track
+
+A joined record can have several dates with different meanings. When a
+record-only track owns its starting date, declare `REVIEW_TRACKS.startDate(p, task)`
+and return that source's parsed date (or null). Shared task ages, header dates
+and Copy list use the resulting start attributes; null remains unknown rather
+than borrowing a review source's intake date. The intake track is the worked
+example in 6.60. Test a record joined to a review with a different intake date
+and a missing own date. Issued tracks retain their calendar-age policy, and
+this hook does not create new deadlines.
 
 ## Remaining integration proof
 

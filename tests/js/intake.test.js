@@ -145,17 +145,17 @@ test('Full details says what the source reported about the intake', () => {
 
 test('addContact keeps one entry per person: same email and phone, types combined', () => {
   const D = domain(), b = {};
-  D.addContact(b, 'FIRESIDE HEARTH HOME · PAT EXAMPLE (Applicant)', '(608) 555-0102', 'fire@example.com');
-  D.addContact(b, 'FIRESIDE HEARTH HOME · PAT EXAMPLE (GENERAL)', '608-555-0102', 'FIRE@example.com');
+  D.addContact(b, 'EXAMPLE HEARTH CO · PAT EXAMPLE (Applicant)', '(608) 555-0102', 'fire@example.com');
+  D.addContact(b, 'EXAMPLE HEARTH CO · PAT EXAMPLE (GENERAL)', '608-555-0102', 'FIRE@example.com');
   D.addContact(b, 'PAT EXAMPLE (GENERAL)', '608-555-0102', 'fire@example.com');
-  assert.deepEqual(Object.values(b).map(c => c[0]), ['FIRESIDE HEARTH HOME · PAT EXAMPLE (Applicant, GENERAL)']);
+  assert.deepEqual(Object.values(b).map(c => c[0]), ['EXAMPLE HEARTH CO · PAT EXAMPLE (Applicant, GENERAL)']);
   // No email: the same name and phone is the same person.
   D.addContact(b, 'SAM EXAMPLE (Applicant)', '', '');
   D.addContact(b, 'SAM EXAMPLE (Contractor)', '', '');
   // A different phone (or email) is a different contact.
   D.addContact(b, 'PAT EXAMPLE (Applicant)', '608-555-0109', 'fire@example.com');
   D.addContact(b, 'SAM EXAMPLE (Owner)', '608-555-0110', '');
-  assert.deepEqual(Object.values(b).map(c => c[0]), ['FIRESIDE HEARTH HOME · PAT EXAMPLE (Applicant, GENERAL)',
+  assert.deepEqual(Object.values(b).map(c => c[0]), ['EXAMPLE HEARTH CO · PAT EXAMPLE (Applicant, GENERAL)',
     'SAM EXAMPLE (Applicant, Contractor)', 'PAT EXAMPLE (Applicant)', 'SAM EXAMPLE (Owner)']);
 });
 
@@ -195,4 +195,38 @@ test('6.53: daily counts: one entry per day, the latest kept, shown newest first
   assert.match(html, /Left at Intake: <strong>960<\/strong> \(−20 since 12\/10\/2026\)/);
   assert.ok(html.indexOf('12/11/2026') < html.lastIndexOf('12/10/2026'));
   assert.match(D.intakeTrendHtml({}, 14), /No counts yet/);
+});
+
+test('stored trend counts cannot inject markup or fabricate invalid totals', () => {
+  const D=domain();
+  const bad={'2026-12-10':[1,2,3],'2026-12-11':[1,2,'<img src=x onerror=alert(1)>'],'2026-12-12':[-1,2,3]};
+  const html=D.intakeTrendHtml(bad,14);
+  assert.doesNotMatch(html,/<img|onerror|NaN|−4/);
+  assert.doesNotMatch(html,/12\/11\/2026|12\/12\/2026/);
+  const safe=D.intakeTrendWith(bad,'2026-12-13',{intake:4,needinfo:5,other:6},120);
+  assert.deepEqual(Object.keys(safe),['2026-12-10','2026-12-13']);
+});
+
+test('intake ages use their own filed date when a review source supplied a different intake date',()=>{
+  const D=domain(),{permits}=merged(D),p=permits.get('BLDRES-2099-00201');
+  p.intake_date=new Date(2026,11,8);
+  assert.equal(task(D,p).days,D.daysBetween(p.itk_item.filed,D.STATE.today));
+  const html=D.renderOneRecord(p);
+  assert.match(html,/data-itk-starttxt="12\/07\/2026"/);
+  p.itk_item.filed=null;
+  assert.equal(task(D,p).days,null);
+  assert.match(D.renderOneRecord(p),/data-itk-startdays=""/);
+});
+
+test('daily observations require successful live coverage and retain their fetch day across midnight',()=>{
+  const D=domain(),{permits}=merged(D),at=new Date(2026,11,11,23,59),now=new Date(2026,11,12,0,1);
+  const good={ok:true,loading:false,source:'server',freshness:'live',at};
+  const observation=D.intakeTrendObservation([...permits.values()],good,now);
+  assert.deepEqual({...observation.counts},{intake:1,needinfo:3,other:1});
+  assert.equal(D.intakeDayKey(observation.at),'2026-12-11');
+  for(const change of [{source:'file'},{freshness:'unknown'},{freshness:'daily'},{ok:false},{loading:true},{at:null},
+    {at:new Date(2026,11,1)},{at:new Date(2026,11,13)}]) {
+    assert.equal(D.intakeTrendObservation([...permits.values()],{...good,...change},now),null);
+  }
+  assert.deepEqual({...D.intakeTrendObservation([],good,now).counts},{intake:0,needinfo:0,other:0});
 });

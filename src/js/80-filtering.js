@@ -586,6 +586,13 @@ function rowClock(r, rt){
   var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
   var intakeTxt  = r.getAttribute("data-intake-txt") || "";
   var trk   = trackFor(rt);
+  // A record-only track may own a different start date from the review
+  // intake date on the joined record. An explicitly missing start stays
+  // unknown rather than borrowing another source's date.
+  if (r.hasAttribute("data-" + trk + "-startdays")) {
+    intakeDays = parseInt(r.getAttribute("data-" + trk + "-startdays") || "", 10);
+    intakeTxt = r.getAttribute("data-" + trk + "-starttxt") || "";
+  }
   var start = reviewTypeDef(rt).startLabel || "intake";
   var tDays = r.getAttribute("data-" + trk + "-days");
   var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
