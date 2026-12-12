@@ -149,6 +149,8 @@ def check_rows(rows, date):
             out[name] = value
         if any(out[name] is None for name in REQUIRED_COLUMNS):
             raise RouteError("identity", "a route row is missing its inspection identity or date")
+        if any("|" in out[name] for name in IDENTITY_COLUMNS):
+            raise RouteError("identity", "an inspection identity contains its key separator")
         if out["ScheduledDate"][:10] != date:
             raise RouteError("date", "a route row belongs to another date")
         key = stop_key(out)
@@ -156,7 +158,10 @@ def check_rows(rows, date):
             raise RouteError("identity", "two route rows share one inspection identity")
         seen.add(key)
         clean.append(out)
-    return clean
+    # Both the route board and engine use stable sorting for tied orders.
+    # Canonical input makes those ties independent of SQL/fixture row order,
+    # matching the order-independent snapshot hash (R-RD-7).
+    return sorted(clean, key=stop_key)
 
 
 def snapshot_hash(rows):
@@ -341,7 +346,12 @@ def cache_key(date, source, rows_hash, pack_state):
     """Derived answers are cached by every identity they depend on (11.1),
     never by date or model label alone."""
     ident = (pack_state or {}).get("identity") or {}
-    return (date, source.get("schema"), source.get("query_hash"), rows_hash, ident.get("sha256"),
+    # The cache holds the entire response, including its trust labels. A fresh
+    # read or a share-to-last-good transition must never reuse old provenance.
+    state = pack_state or {}
+    return (date, source.get("schema"), source.get("query_hash"), rows_hash,
+            source.get("fetched_at"), source.get("freshness"),
+            ident.get("sha256"), state.get("origin"), state.get("category"),
             arrival_engine.ENGINE_CONTRACT, arrival_engine.NORMALIZATION_CONTRACT)
 
 

@@ -109,12 +109,39 @@ test('trust states: current, route only, stale, wrong day, last good, model unav
 
   const saved = copy(PROJECTED); saved.model.origin = 'last_good';
   assert.ok(D.arrivalTrust(env(saved), FETCHED, DAY).lines.some((l) => /saved copy on this computer/.test(l)));
-  assert.equal(D.arrivalTrust(e, FETCHED, DAY, {stale: true}).state, 'model_stale');
+  assert.equal(D.arrivalTrust(e, FETCHED, DAY, {stale: true}).state, 'current'); // an unrelated status cannot relabel this model
+  const old = copy(PROJECTED); old.model.identity.calibrated_through = '2026-11-01';
+  assert.equal(D.arrivalTrust(env(old), FETCHED, DAY, {stale: false}).state, 'model_stale');
 
   const gone = copy(ROUTE_ONLY); gone.model = {state: 'unavailable', origin: null, category: 'unreachable', identity: null};
   const tg = D.arrivalTrust(env(gone), FETCHED, DAY);
   assert.equal(tg.state, 'model_unavailable');
   assert.match(tg.lines[0], /tell the maintainer/);
+});
+
+test('unknown Madison date and future read timestamps cannot certify current times', () => {
+  const e = env();
+  assert.equal(D.arrivalTrust(e, FETCHED, null).showTimes, false);
+  assert.equal(D.arrivalTrust(e, FETCHED, null).badgeTimes, false);
+  const future = D.arrivalTrust(e, FETCHED - MIN, DAY);
+  assert.equal(future.state, 'source_stale');
+  assert.equal(future.badgeTimes, false);
+  const unknown = copy(PROJECTED); unknown.model.identity.calibrated_through = null;
+  assert.match(D.arrivalTrust(env(unknown), FETCHED, DAY).lines.join(' '), /calibration age is unknown/);
+});
+
+test('contracts and inspection ownership are checked before displaying any times', () => {
+  const changes = [
+    (o) => { o.engine.engine_contract = 'arrival-engine-v2'; },
+    (o) => { o.engine.normalization_contract = 'arrival-input-v2'; },
+    (o) => { o.model.identity.engine_contract = 'arrival-engine-v2'; },
+    (o) => { o.stops[0].parent.id3 = 'wrong-parent'; },
+    (o) => { o.stops[0].inspector_id = 'OTHER'; },
+    (o) => { o.stops[0].position = 100; },
+    (o) => { o.stops[0].flags = [{}]; },
+    (o) => { o.routes[0].inspector_id = o.routes[1].inspector_id; }
+  ];
+  changes.forEach((change) => { const o = copy(PROJECTED); change(o); assert.equal(read(o).ok, false); });
 });
 
 test('board groups by inspector, keeps every stop and counts honestly', () => {

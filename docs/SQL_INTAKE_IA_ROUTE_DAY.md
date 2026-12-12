@@ -1,7 +1,7 @@
 # IA0 intake: inspection route day (`route_day`)
 
 Filled from [the intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) for phase IA0
-of the [Inspections plan](PLAN_INSPECTION_ARRIVALS.md#6-ia0-verify-source-facts-before-live-implementation).
+of the [Inspections plan](PLAN_INSPECTION_ARRIVALS.md#2-ia0--establish-source-facts-first-p0).
 **Nothing below is verified for this source yet.** Facts carried over from
 earlier, separately verified work are marked with where they came from. Every
 row marked **Unknown** blocks the live query (IA1). Do not fill them in from a
@@ -45,7 +45,7 @@ item IA.
 | Q-12 | Which staff groups use the email and Power BI outputs; retirement agreement | Unknown (IA6) | |
 | Q-13 | Any public or contractor recipients and the approved end-of-service notice | Unknown (IA6) | |
 
-**IA0 exit** (plan section 6): Q-1 to Q-7 and Q-9 answered, with composite identities and the row-completeness policy agreed and the source fields verified.
+**IA0 exit** (remaining plan section 2): Q-1 to Q-7 and Q-9 answered, with composite identities and the row-completeness policy agreed and the source fields verified.
 
 ## What earlier verified work already says
 

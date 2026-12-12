@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import arrival_model
 
@@ -159,10 +160,25 @@ class ShareTests(SourceTestCase):
         self.assertEqual((state["origin"], state["name"]), ("share", name))
         self.assertEqual(arrival_model.load_last_good(self.local)[2], newer)
 
+    def test_legacy_cache_is_read_and_migrated_after_a_good_share_read(self):
+        data = fixture_bytes()
+        name = publish(self.share, data)
+        os.makedirs(self.local)
+        sidecar = "%s  %s\n" % (hashlib.sha256(data).hexdigest(), name)
+        with open(os.path.join(self.local, arrival_model.LAST_GOOD_PACK), "wb") as f:
+            f.write(data)
+        with open(os.path.join(self.local, arrival_model.LAST_GOOD_META), "w") as f:
+            json.dump({"name": name, "sha256": hashlib.sha256(data).hexdigest(), "sidecar": sidecar}, f)
+        self.assertEqual(arrival_model.load_last_good(self.local)[2], data)
+        self.source().current()
+        self.assertTrue(os.path.isfile(os.path.join(self.local, arrival_model.LAST_GOOD_BUNDLE)))
+        os.remove(os.path.join(self.local, arrival_model.LAST_GOOD_META))
+        self.assertEqual(arrival_model.load_last_good(self.local)[2], data)
+
     def test_damaged_last_good_is_not_used(self):
         publish(self.share, fixture_bytes())
         self.source().current()
-        with open(os.path.join(self.local, arrival_model.LAST_GOOD_PACK), "r+b") as f:
+        with open(os.path.join(self.local, arrival_model.LAST_GOOD_BUNDLE), "r+b") as f:
             f.write(b"X")
         self.assertIsNone(arrival_model.load_last_good(self.local))
         shutil.rmtree(self.share)
@@ -182,25 +198,19 @@ class ShareTests(SourceTestCase):
         publish(self.share, fixture_bytes())
         self.source().current()
         newer = changed_pack(lambda p: p.update(model_version="v11"))
-        real = arrival_model._atomic_write
         calls = []
 
-        def fail_on_meta(path, data):
-            calls.append(path)
-            if path.endswith(arrival_model.LAST_GOOD_META):
-                raise OSError("disk full")
-            real(path, data)
-        arrival_model._atomic_write = fail_on_meta
-        try:
+        def fail_on_replace(src, dest):
+            calls.append(dest)
+            raise OSError("disk full")
+        with mock.patch.object(arrival_model.os, "replace", side_effect=fail_on_replace):
             with self.assertRaises(OSError):
                 arrival_model.save_last_good(self.local, published_name(newer), newer,
                                              "%s  %s\n" % (hashlib.sha256(newer).hexdigest(), published_name(newer)))
-        finally:
-            arrival_model._atomic_write = real
-        # The new pack bytes are there but the old metadata does not match
-        # them, so the copy is refused rather than half-trusted.
-        self.assertIsNone(arrival_model.load_last_good(self.local))
-        self.assertEqual(len(calls), 2)
+        # A failed commit of the single bundle leaves the old pack and
+        # provenance together, usable on restart without the share.
+        self.assertEqual(arrival_model.load_last_good(self.local)[2], fixture_bytes())
+        self.assertEqual(len(calls), 1)
         self.assertEqual([n for n in os.listdir(self.local) if n.endswith(".tmp")], [])
 
 
@@ -277,6 +287,22 @@ class RecheckTests(SourceTestCase):
 
 
 class StatusTests(SourceTestCase):
+    def test_unknown_calibration_date_is_reported_without_crashing(self):
+        data = changed_pack(lambda p: p["provenance"].update(calibrated_through=None))
+        publish(self.share, data)
+        status = self.source().status("2026-12-12")
+        self.assertTrue(status["available"])
+        self.assertIsNone(status["stale"])
+        self.assertIsNone(status["calibration_age_days"])
+
+    def test_impossible_calendar_values_are_not_accepted(self):
+        for key, value in (("calibrated_through", "2026-02-31"),
+                           ("drift_target_date", "2026-13-01"),
+                           ("exported_at", "2026-12-12T99:00:00Z")):
+            with self.subTest(key=key), self.assertRaises(arrival_model.PackError):
+                data = changed_pack(lambda p: p["provenance"].update({key: value}))
+                arrival_model.parse_pack_bytes(data)
+
     def test_status_is_safe_and_reports_identity_and_staleness(self):
         data = fixture_bytes()
         publish(self.share, data)
