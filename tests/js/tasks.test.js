@@ -40,6 +40,12 @@ test('additional task tracks use registered policies without HTML or new selecto
   assert.match(html,/data-search="[^"]*sprinkler layout missing/);
   assert.match(html,/t-fire/);
   assert.match(html,/Fire Review/);
+  // Fixed fields do not imply their names/person were already indexed by
+  // the legacy Plan/Zoning/Historic record fields. This actor is displayed
+  // without becoming a known assignee, and must still be searchable.
+  const search=D.buildSearchBlob(p,[],[]);
+  assert.match(search,/fire review/);
+  assert.match(search,/test reviewer/);
   assert.deepEqual(Array.from(D.permitCategories(p)),['Needs Review']);
 });
 test('an unassigned secondary task is counted and missing ages remain unknown',()=>{

@@ -38,13 +38,13 @@ prepare a pinned revision, preflight, explicitly run one source with --live,
 and return its small --output JSON report. Query-only iterations need no staff
 package or installation. A separate preview uses port 8876; stop it with Ctrl+C.
 
-S1 has dated maintainer source acceptance; second-account/DBA-date gates and S2
-acceptance remain separate. Do not repeat the original completed S1 intake by
+S1 has dated maintainer source acceptance; second-account/DBA-date gates
+remain separate. S2 and DEV1 have dated own-account acceptance. Do not repeat the original completed S1 intake by
 default. The selected worksheets are included; the full roadmap/review is at:
 https://github.com/kpbunnow/permit-review-dashboard/blob/main/docs/ROADMAP.md
 Some reference links in older worksheets require that full repository.
 
-Preparation contacts public GitHub only and verifies four source files pinned
+Preparation contacts public GitHub only and verifies the candidate source files pinned
 to one commit. Live SQL/preview actions are explicit manual city-workstation
 steps. Keep real rows, staff names, credentials and raw errors local. Default
 reports contain counts, timing, source/schema facts and revision/query hashes.

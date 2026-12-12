@@ -16,8 +16,9 @@ Two runtime pieces, both deliberately dependency-free:
   `report_scripts.py`, the PowerShell scripts in `report_powershell.py`, and
   the database views' source contracts, typed request parameters and page
   cursors in `source_requests.py` (both split out in 6.54; the server and
-  `report_scripts.py` re-export their names). All three ship beside it in
-  every release.
+  `report_scripts.py` re-export their names). `sql_workers.py` owns the
+  reusable child processes and `report_cache.py` the single-flight caches.
+  All of these modules ship beside the server in every release.
 - `Permit_Review_Dashboard.html` — a single self-contained file (~15,000
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
@@ -72,7 +73,7 @@ There is no runtime `package.json` or `requirements.txt` on purpose.
 Browser regressions use development-only Playwright in `tools/browser/` (locked manifest);
 see README. Run `node tools/browser_smoke.cjs` after DOM or event changes,
 with the documented NODE_PATH and browser installation. Its scenarios are in
-`tools/smoke/<area>.cjs` (shared helpers such as `captureMail` in `common.cjs`); `node tools/browser_smoke.cjs historic intake`
+`tools/smoke/<area>.cjs` (shared helpers such as `captureMail` in `common.cjs`); `node tools/browser_smoke.cjs historic issuance`
 runs only those areas, `SMOKE_ONLY=<regex>` only matching scenario names, `SMOKE_CHANNEL=msedge` in installed Edge (CI runs every area there on Windows, 6.57). A new
 scenario goes in its area's file; a new area file is added to `AREAS`. No bundler or npm
 build step may be added to the staff runtime.

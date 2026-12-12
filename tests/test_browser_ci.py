@@ -44,6 +44,11 @@ class BrowserAreaTests(unittest.TestCase):
         self.assertIn("SMOKE_CHANNEL: msedge", job)
         self.assertIn("run: node tools/browser_smoke.cjs\n", job)    # no areas named: all of them
 
+    def test_staff_artifact_waits_for_windows_edge_and_the_browser_aggregate(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        job = ci[ci.index("  release-zip:"):]
+        self.assertIn("needs: [test, browser-all]", job)
+
 
 if __name__ == "__main__":
     unittest.main()

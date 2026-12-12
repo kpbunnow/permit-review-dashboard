@@ -4,6 +4,28 @@
 const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
+    await scenario("a registered fixed-field review remains searchable by its task and displayed actor", async p=>{
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8"),end=html.lastIndexOf("})();");
+      const extension=lifecycleProfile+'\n(function(){'+
+        'var merge=REPORT_SOURCES.lifecycle.merge;'+
+        'REPORT_SOURCES.lifecycle.merge=function(permits,rows){var result=merge(permits,rows);permits.forEach(function(p){'+
+        'if(p.has_lct){p.has_testReview=true;p.testReview_status="Assigned for Review";p.testReview_reviewer="Example Specialist";}});return result;};'+
+        'REVIEW_TRACKS.lct={name:"Example",others:[],tasks:[{id:"testReview",prefix:"testReview",present:"has_testReview",label:"Example Safety Review"}]};'+
+        '})();';
+      await p.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html.slice(0,end)+extension+'\n'+html.slice(end)}));
+      const body='<Report xmlns="TestLifecycleRecords" Name="TestLifecycleRecords"><Details_Collection>'+
+        '<Details RecordID="TEST-SEARCH-1" Address="1 Example Way" Issued="2026-12-01" AttemptId="1" Result="Fail" />'+
+        '</Details_Collection></Report>';
+      await p.route('**/test-lifecycle.xml',r=>r.fulfill({contentType:'application/xml',body}));
+      await p.goto(origin);await count(p,4);
+      await p.locator('input[name=section][value=lct]').locator('..').click();await count(p,1);
+      assert.match(await p.locator('.rec:not(.hidden)').innerText(),/Example Specialist/);
+      for(const term of ['safety','specialist','safety specialist']){
+        await p.locator('#q').fill(term);await count(p,1);
+      }
+      await p.locator('#q').fill('specialist absent');await count(p,0);
+    });
+
     await scenario("F5: note aliases stay editable after reload under the original personal key", async p=>{
       const old='TEST-2026-0002',alias=old.toLowerCase();
       await p.addInitScript(({old})=>localStorage.setItem('permit-dash-work-v1',JSON.stringify({version:1,personal:{[old]:{watch:true,doing:false,followup:'',note:'Retained synthetic note'}}})),{old});

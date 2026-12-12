@@ -7,7 +7,7 @@ runs PS_SQL_WORKER_SCRIPT (report_powershell.py), compiles the writer once and
 answers one query at a time: each query is one line (a random marker and the
 query's REPORT_* settings as base64 JSON) and the answer ends with the marker.
 
-Split out of serve_dashboard.py in 6.59. The server owns the pool (its
+Split out of serve_dashboard.py in 6.61. The server owns the pool (its
 start_sql_workers / stop_sql_workers and when to fall back to a one-shot
 PowerShell); this module only runs the processes. Standard library only, and
 no console output: it runs under the desktop app (pythonw).
@@ -38,11 +38,17 @@ class WorkerTimedOut(Exception):
     """The query did not finish in time (that PowerShell has been ended)."""
 
 
+class WorkerClosed(Exception):
+    """Shutdown cancelled the request; it must not start a fallback process."""
+
+
 class SqlWorker:
     """One PowerShell running `script` (PS_SQL_WORKER_SCRIPT), answering one
     query at a time over its stdin and stdout."""
 
     def __init__(self, script):
+        self._stop_lock = threading.Lock()
+        self._stopped = False
         env = {k: v for k, v in os.environ.items() if not k.startswith("REPORT_")}
         self.proc = subprocess.Popen(
             ["powershell.exe", "-NoProfile", "-NonInteractive",
@@ -112,6 +118,15 @@ class SqlWorker:
         return payload
 
     def stop(self):
+        # close(), the waiting query and a timeout may all retire this same
+        # process. Only one caller kills/closes its pipes.
+        with self._stop_lock:
+            if self._stopped:
+                return
+            self._stopped = True
+            self._stop()
+
+    def _stop(self):
         try:
             if self.alive():
                 # Never write QUIT to a pipe whose reader may be stuck.
@@ -126,7 +141,7 @@ class SqlWorker:
         for pipe in (self.proc.stdin, self.proc.stdout):
             try:
                 pipe.close()
-            except OSError:
+            except (OSError, ValueError):
                 pass
 
 
@@ -140,39 +155,62 @@ class SqlWorkerPool:
         self.script = script
         self.idle_seconds = idle_seconds
         self.idle = []
+        self.active = set()
         self.lock = threading.Lock()
         self.closed = False
 
     def _take(self):
         now = time.monotonic()
         with self.lock:
+            if self.closed:
+                raise WorkerClosed()
             stale = [w for w in self.idle if not w.alive() or now - w.last_used > self.idle_seconds]
             self.idle = [w for w in self.idle if w not in stale]
             worker = self.idle.pop() if self.idle else None
         for w in stale:
             w.stop()
-        return worker or SqlWorker(self.script)
+        worker = worker or SqlWorker(self.script)
+        # Starting a process happens outside the lock so simultaneous
+        # queries do not serialize. Shutdown may have happened meanwhile.
+        with self.lock:
+            closed = self.closed
+            if not closed:
+                self.active.add(worker)
+        if closed:
+            worker.stop()
+            raise WorkerClosed()
+        return worker
 
     def _give(self, worker):
         with self.lock:
+            self.active.discard(worker)
+            closed = self.closed
             if not self.closed and worker.alive() and len(self.idle) < self.kept:
                 self.idle.append(worker)
-                return
+                return True
         worker.stop()
+        return not closed
 
     def run(self, settings, timeout):
         worker = self._take()
         try:
             out = worker.run(settings, timeout)
-        except BaseException:
+        except BaseException as exc:
             worker.stop()
+            with self.lock:
+                self.active.discard(worker)
+                closed = self.closed
+            if closed and isinstance(exc, Exception):
+                raise WorkerClosed() from None
             raise
-        self._give(worker)
+        if not self._give(worker):
+            raise WorkerClosed()
         return out
 
     def close(self):
         with self.lock:
             self.closed = True
-            idle, self.idle = self.idle, []
-        for w in idle:
+            workers = self.idle + list(self.active)
+            self.idle = []
+        for w in workers:
             w.stop()

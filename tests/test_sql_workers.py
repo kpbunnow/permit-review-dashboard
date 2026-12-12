@@ -20,6 +20,7 @@ sys.path.insert(0, ROOT)
 
 import report_scripts  # noqa: E402
 import serve_dashboard as sd  # noqa: E402
+import sql_workers  # noqa: E402
 
 
 class FakeWorkerProcess:
@@ -192,8 +193,73 @@ class PoolTests(unittest.TestCase):
         self.pool.run({}, 5)
         self.pool.close()
         self.assertIsNotNone(FakeWorkerProcess.started[0].poll())
-        self.pool.run({}, 5)                # still answers, keeps nothing
+        with self.assertRaises(sd._WorkerClosed):
+            self.pool.run({}, 5)
+        self.assertEqual(len(FakeWorkerProcess.started), 1)
         self.assertEqual(self.pool.idle, [])
+
+    def test_closing_cancels_an_active_query_without_waiting_for_its_deadline(self):
+        entered = threading.Event()
+        errors = []
+
+        def answer(settings):
+            entered.set()
+            return "hang"
+
+        def run():
+            try:
+                self.pool.run({}, 10)
+            except Exception as exc:
+                errors.append(exc)
+
+        FakeWorkerProcess.answer = staticmethod(answer)
+        caller = threading.Thread(target=run, daemon=True)
+        caller.start()
+        self.assertTrue(entered.wait(1))
+        try:
+            self.pool.close()
+            caller.join(1)
+            self.assertFalse(caller.is_alive(), "shutdown left a query/child alive")
+            self.assertIsInstance(errors[0], sd._WorkerClosed)
+            self.assertIsNotNone(FakeWorkerProcess.started[0].poll())
+            self.assertEqual(self.pool.idle, [])
+        finally:
+            for proc in FakeWorkerProcess.started:
+                proc.kill()
+            caller.join(2)
+
+    def test_closing_during_process_start_retires_it_before_any_query(self):
+        entered, released = threading.Event(), threading.Event()
+        errors = []
+
+        def start(*args, **kwargs):
+            proc = FakeWorkerProcess(*args, **kwargs)
+            entered.set()
+            released.wait(5)
+            return proc
+
+        def run():
+            try:
+                self.pool.run({}, 5)
+            except Exception as exc:
+                errors.append(exc)
+
+        with mock.patch.object(sql_workers.subprocess, "Popen", side_effect=start):
+            caller = threading.Thread(target=run, daemon=True)
+            caller.start()
+            try:
+                self.assertTrue(entered.wait(1))
+                self.pool.close()
+                released.set()
+                caller.join(2)
+                self.assertFalse(caller.is_alive())
+                self.assertIsInstance(errors[0], sd._WorkerClosed)
+                self.assertEqual(FakeWorkerProcess.started[0].seen, [])
+                self.assertIsNotNone(FakeWorkerProcess.started[0].poll())
+                self.assertEqual(self.pool.active, set())
+            finally:
+                released.set()
+                caller.join(2)
 
 
 class ServerUseTests(unittest.TestCase):
@@ -228,6 +294,38 @@ class ServerUseTests(unittest.TestCase):
         self.assertEqual(settings["REPORT_SQL_SELFTEST"], "1")
         self.assertEqual(base64.b64decode(settings["REPORT_SQL_B64"]).decode("utf-8"), sd.LAND_USE_SQL)
         self.assertTrue(all(k.startswith("REPORT_") for k in settings))
+
+    def test_shutdown_cancellation_never_runs_a_fallback_query(self):
+        self._use_pool()
+        sd._sql_workers.close()
+        with mock.patch.object(sd.subprocess, "run") as run:
+            with self.assertRaises(sd.SSRSError) as caught:
+                sd._run_sql_report("land_use", selftest=True)
+        self.assertEqual(caught.exception.http_code, 503)
+        self.assertIn("Reopen the dashboard", caught.exception.message)
+        run.assert_not_called()
+        self.assertEqual(FakeWorkerProcess.started, [])
+
+    def test_warmup_keeps_its_pool_when_shutdown_overlaps_the_query_call(self):
+        finished = threading.Event()
+        original = sd._run_sql_report
+
+        def close_then_query(*args, **kwargs):
+            try:
+                sd.stop_sql_workers()
+                return original(*args, **kwargs)
+            finally:
+                finished.set()
+
+        # The warm thread has already checked pool identity when it calls
+        # this wrapper. Clearing the global must not make it run one-shot.
+        with mock.patch.object(sd.os, "name", "nt"), \
+             mock.patch.object(sd, "_run_sql_report", side_effect=close_then_query), \
+             mock.patch.object(sd.subprocess, "run") as run:
+            sd.start_sql_workers()
+            self.assertTrue(finished.wait(2))
+        run.assert_not_called()
+        self.assertEqual(FakeWorkerProcess.started, [])
 
     def test_errors_read_the_same_as_before(self):
         FakeWorkerProcess.answer = staticmethod(lambda s: b"ERR:4060:Cannot open database")

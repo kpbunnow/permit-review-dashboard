@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.62
+
+- **Future review tracks stay searchable.** The 6.61 refactor treated every fixed-field track as already indexed by the legacy record fields. New tracks again index their task label, displayed person, raw status and department by default. Existing views keep their search output.
+- **Closing the worker pool cancels active queries.** Idle and active workers are retired, concurrent process startup is handled, and cancellation cannot launch a fallback query. Ordinary failures and timeout handling keep their established behavior; idle expiry and concurrency are unchanged.
+- **Refactor guardrails.** Packaging tests discover missing local Python imports across staff and developer distributions. Staff ZIP creation waits for the complete browser aggregate, including Windows Edge. Architecture, contributor and developer-kit instructions reflect the current modules and accepted scope.
+
 ## 6.61
 
 Nothing staff see changes. This release reorganizes the program so it is easier to maintain.

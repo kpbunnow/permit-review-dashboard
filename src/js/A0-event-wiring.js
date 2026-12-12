@@ -177,7 +177,7 @@ function legacyCopy(text){
 }
 
 // Show `text` on a button for `ms` milliseconds, then put its own label back
-// (6.59: the one copy of what each "Copied!" button did by hand). The label
+// (6.61: the one copy of what each "Copied!" button did by hand). The label
 // is saved only when no message is showing, so a quick second click never
 // saves "Copied!" as the label. opts:
 //   restore  the HTML to put back (default: the button's text, escaped)
@@ -487,7 +487,7 @@ function planEmail(picks, subject, body){
 // inside the click's allowance for opening the mail program. When the
 // clipboard could not be reached, the whole message goes as a link anyway (it
 // may still work on this machine): done("not copied"). Shared by the email
-// templates and Report a problem (6.59).
+// templates and Report a problem (6.61).
 function openMailDraft(plan, done){
   if (plan.copyText === null) { launchMail(plan.url); done("link"); return; }
   copyText(plan.copyText, function(ok){

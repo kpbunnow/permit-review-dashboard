@@ -66,7 +66,7 @@ def verify(folder):
 def kit_tool_status(commit, tool=None):
     """Whether this kit's own tools/sql_dev.py matches the prepared revision.
 
-    prepare downloads the four candidate files, never this tool: replacing
+    prepare downloads the pinned candidate files, never this tool: replacing
     the running tool from a download is not done. On the city PC (2026-12-09)
     a fix to this tool (the preview port, #141) did not reach an extracted kit
     until a new kit was sent, with no sign anything was out of date. Compare

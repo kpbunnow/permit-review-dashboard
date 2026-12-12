@@ -2744,19 +2744,22 @@ function templateOfferedFor(t, p){
 //   kind       "record": the track lists items that are not reviews (a
 //              record-oriented view's, F6); it never makes a record part of a
 //              review list (recordListed). Default: a review track.
+//   searchInRecord  true only for legacy tracks whose task names/people/raw
+//              statuses are already indexed from the record fields. New
+//              tracks default to indexing those values from their tasks.
 var REVIEW_TRACKS = {
-  plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true,
+  plan: { name: "Building", otherName: "Zoning", others: ["zon"], readyOverride: true, searchInRecord: true,
     suppress: function(p){ return suppressesPlanTrack(p.record_id); },
     tasks: [{ id: "plan", prefix: "plan", present: "has_plan", label: "Building Code Review" }],
     // The row's filter and age values (recordFilterState, recordAgeState);
     // a task-list track's come from its primary task (trackRowValues).
     rowValues: function(f, a){ return { has: f.hasPlanActive, cat: f.planCatFilter, sub: f.planSubFilter,
       rev: f.planReviewer, days: a.planDays, stxt: a.planSTxt, waiting: a.planWait }; } },
-  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true,
+  zon:  { name: "Zoning", otherName: "Building Code", others: ["plan"], readyOverride: true, searchInRecord: true,
     tasks: [{ id: "zon", prefix: "zon", present: "has_zon", label: "Zoning Review" }],
     rowValues: function(f, a){ return { has: f.hasZonActive, cat: f.zonCatFilter, sub: f.zonSubFilter,
       rev: f.zonReviewer, days: a.zonDays, stxt: a.zonSTxt, waiting: a.zonWait }; } },
-  hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"],
+  hist: { name: "Historic", otherName: "Building / Zoning", others: ["plan", "zon"], searchInRecord: true,
           reviewersAttr: "data-hist-revs", tasksAttr: "data-hist-tasks", namesTasks: "several",
           tasks: [{ id: "land", prefix: "land", present: "has_land", label: CONFIG.HISTORIC.TASK_LANDMARK },
                   { id: "hld", prefix: "hist", present: "has_hld", label: CONFIG.HISTORIC.TASK_HISTORIC }],
@@ -4912,12 +4915,6 @@ function renderReviewBlocks(p){
   }).join("");
 }
 
-// A track whose tasks are fixed permit fields (Plan, Zoning, Historic:
-// REVIEW_TRACKS "tasks"), as opposed to a task list a report supplies.
-function fixedFieldTrack(track){
-  return !!(REVIEW_TRACKS[track] || {}).tasks;
-}
-
 // One track's row values: the track's own rowValues (fixed-field tracks,
 // from the row's filter and age state), else its primary task's.
 function trackRowValues(p, track, f, a){
@@ -4938,7 +4935,7 @@ function trackRowValues(p, track, f, a){
 // Every track's data attributes on a row (data-has<track>, data-<track>-cat,
 // -sub, -rev, -days, -stxt, -waiting, and -startdays / -starttxt where the
 // track reports a start date), which the filters, sorting and
-// metrics read. One writer for all tracks (6.59; Plan, Zoning and Historic
+// metrics read. One writer for all tracks (6.61; Plan, Zoning and Historic
 // used to be written by hand).
 function trackAttrs(p, f, a){
   return Object.keys(REVIEW_TRACKS).map(function(track){
@@ -5225,7 +5222,7 @@ function reportRootMatches(root, namespace){
     (root.namespaceURI === namespace || root.getAttribute("Name") === namespace);
 }
 
-// The rows of one database source's answer (6.59: the steps the seven
+// The rows of one database source's answer (6.61: the steps the seven
 // database parsers each repeated). spec:
 //   namespace  the source's XML namespace (its root and its <Details>)
 //   what       its name in "<where> is not the dashboard's <what>."
@@ -11133,8 +11130,8 @@ function buildSearchBlob(p, contacts, designers){
    p.hist_tasks, p.land_reviewer, p.land_status, p.lu_type, p.lu_record_status].forEach(function(v){ if (v) parts.push(v); });
   Object.keys(REVIEW_TRACKS).forEach(function(track){
     tasksFor(p, track).forEach(function(task){
-      if (!fixedFieldTrack(track)) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       var def=REVIEW_TRACKS[track] || {};
+      if (!def.searchInRecord) parts.push(task.label, task.rev, task.status, task.dept || "", task.actionBy || "");
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if(!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
@@ -14128,7 +14125,7 @@ function legacyCopy(text){
 }
 
 // Show `text` on a button for `ms` milliseconds, then put its own label back
-// (6.59: the one copy of what each "Copied!" button did by hand). The label
+// (6.61: the one copy of what each "Copied!" button did by hand). The label
 // is saved only when no message is showing, so a quick second click never
 // saves "Copied!" as the label. opts:
 //   restore  the HTML to put back (default: the button's text, escaped)
@@ -14438,7 +14435,7 @@ function planEmail(picks, subject, body){
 // inside the click's allowance for opening the mail program. When the
 // clipboard could not be reached, the whole message goes as a link anyway (it
 // may still work on this machine): done("not copied"). Shared by the email
-// templates and Report a problem (6.59).
+// templates and Report a problem (6.61).
 function openMailDraft(plan, done){
   if (plan.copyText === null) { launchMail(plan.url); done("link"); return; }
   copyText(plan.copyText, function(ok){
