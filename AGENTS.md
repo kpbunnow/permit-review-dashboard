@@ -212,6 +212,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Contact bubble / panel | `72-contacts.js` — `renderContactBubble`, `hydrateContactPanel`, `renderContactPanel`, `splitEmails`, `mailtoHref` |
 | Permit detail drawer | `75-drawer.js` — `drawerHtml` (pure; the window "Full details" opens directly, 6.20), `reviewsTableHtml` (pure; its one-row-per-task reviews table), `openDrawer`, `closeDrawer`; its actions reuse `recordClick` (`A0-event-wiring.js`) |
 | Filters | `80-filtering.js` — `apply` (composes `readFilters`, `filterRecords`, `applyViewChange`) |
+| Copy list (6.58): the matching rows as a table for Excel or an email | `81-list-copy.js` — `listCopyTable` (pure), `listCopyRow`, `copyList`; the row's date and age come from `rowClock` (`80-filtering.js`), shared with the age badge |
 | Saved filters | `71-saved-filters.js` — `currentFilterSnapshot`, `applySavedFilters`, `switchReviewType` |
 | My work & team panel | `62`–`68`: `64-work-storage.js` (saving), `65-work-center.js` (tasks, queues, change tracking), `66-work-tools.js` (navigation, backups), `67-work-quality.js` (data checks), `68-work-render.js` (drawing and wiring) |
 | Metrics panel | `90-metrics.js` — `collectMetrics` (reads the page), `metricsHtml` (pure), `renderMetrics` (DOM wrapper), `renderDrill` |

@@ -577,6 +577,27 @@ function thresholdsFor(cat, sub, track){
            track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
 }
 
+// Which clock a row's age runs on in view `rt`, from its data attributes:
+// the task's own status date once someone has acted, the intake (or the
+// view's start) date until then. Every track writes the same three
+// attributes (data-<track>-days / -stxt / -waiting). The age badge and the
+// copied list (6.58) both read it. Returns {days, date, label, from}.
+function rowClock(r, rt){
+  var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
+  var intakeTxt  = r.getAttribute("data-intake-txt") || "";
+  var trk   = trackFor(rt);
+  var start = reviewTypeDef(rt).startLabel || "intake";
+  var tDays = r.getAttribute("data-" + trk + "-days");
+  var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
+  var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
+  if (!tWait && tDays !== "" && tDays !== null) {
+    return { days: parseInt(tDays, 10), date: tStxt, label: "Since status " + tStxt,
+             from: "the review's status date, " + tStxt };
+  }
+  return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since " + start + " " + intakeTxt,
+           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)" };
+}
+
 function updateHeaderDates(rt, rows){
   var recs = rows || listRows();
   // 6.46: a row's dates depend only on the view's track and start label
@@ -586,27 +607,9 @@ function updateHeaderDates(rt, rows){
   recs.forEach(function(r){
     if (r._datesKey === memo) return;
     r._datesKey = memo;
-    var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
-    var intakeTxt  = r.getAttribute("data-intake-txt") || "";
-    // The review being looked at decides which clock runs: its own status
-    // date once someone has acted, the intake date until then. Every track
-    // writes the same three attributes (data-<track>-days / -stxt / -waiting).
-    var trk   = trackFor(rt);
-    var start = reviewTypeDef(rt).startLabel || "intake";
-    var tDays = r.getAttribute("data-" + trk + "-days");
-    var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
-    var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
-
-    var days, dateLabel, clockFrom;
-    if (!tWait && tDays !== "" && tDays !== null) {
-      days = parseInt(tDays, 10);
-      dateLabel = "Since status " + tStxt;
-      clockFrom = "the review's status date, " + tStxt;
-    } else {
-      days = isNaN(intakeDays) ? null : intakeDays;
-      dateLabel = "Since " + start + " " + intakeTxt;
-      clockFrom = (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)";
-    }
+    var trk = trackFor(rt);
+    var clock = rowClock(r, rt);
+    var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
     r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
 

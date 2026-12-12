@@ -1,0 +1,76 @@
+// ===========================================================================
+// COPY THE LIST (6.58)
+// ===========================================================================
+// "Copy list" (beside the permit count) copies every permit the current view,
+// queue, search and filters match, in the order shown, as a table: it pastes
+// into Excel as columns and into an Outlook message as a table. It copies
+// what the list itself shows: permit number, address, description, staff,
+// status, date and days. Contact names, phone numbers and emails are never
+// included. Rows not yet drawn on screen (6.46 "Show more") are copied too,
+// from the same data the row is drawn from. Nothing leaves the computer
+// unless the person pastes it somewhere.
+
+var LIST_COPY_COLUMNS = ["Record", "Address", "Description", "Staff", "Status", "Date", "Days"];
+
+// One cell as plain text: one line, no tabs (they would split the cell).
+// A value starting with = + - or @ would be read by Excel as a formula, so
+// it is marked as text with a leading apostrophe.
+function listCopyCell(v){
+  var s = String(v === null || v === undefined ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
+// The table as tab-separated text and as HTML. Pure.
+function listCopyTable(rows){
+  var all = [LIST_COPY_COLUMNS].concat(rows);
+  var text = all.map(function(r){ return r.map(listCopyCell).join("\t"); }).join("\r\n");
+  var html = '<table border="1" cellspacing="0" cellpadding="3"><thead><tr>' +
+    LIST_COPY_COLUMNS.map(function(c){ return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    rows.map(function(r){
+      return "<tr>" + r.map(function(v){ return "<td>" + esc(listCopyCell(v)) + "</td>"; }).join("") + "</tr>";
+    }).join("") + "</tbody></table>";
+  return { text: text, html: html };
+}
+
+// One matching row as table cells, read from the record and the row's own
+// data attributes (present on rows not drawn yet too). The task is the one
+// the record's status is decided by, as on the row's own line.
+function listCopyRow(r, rt){
+  var id = r.getAttribute("data-record-id") || "";
+  var p = (STATE.byId && STATE.byId.get(id)) || {};
+  var trk = trackFor(rt);
+  var task = p.record_id ? primaryReviewTask(tasksFor(p, trk), trk) : null;
+  var clock = rowClock(r, rt);
+  return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
+    task ? taskStaff(task) : "", task ? taskStatusText(trk, task.status, task.sub) : "",
+    clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
+}
+
+function copyList(btn){
+  var rt = reviewType();
+  var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
+    .map(function(r){ return listCopyRow(r, rt); });
+  var noun = reviewTypeDef(rt).noun || "permits";
+  var label = btn.dataset.label || btn.textContent;
+  btn.dataset.label = label;
+  function say(text){
+    btn.textContent = text;
+    clearTimeout(btn._tCopy);
+    btn._tCopy = setTimeout(function(){ btn.textContent = btn.dataset.label; }, 4000);
+  }
+  if (!rows.length) { say("Nothing to copy"); return; }
+  var table = listCopyTable(rows);
+  var done = function(ok){ say(ok ? "Copied " + fmtCount(rows.length) + " " + noun : "Could not copy"); };
+  // Both forms when the browser allows it (Outlook pastes the HTML as a
+  // table, Excel either); otherwise the text, which both paste as columns.
+  if (navigator.clipboard && navigator.clipboard.write && window.isSecureContext && typeof ClipboardItem !== "undefined") {
+    var item = {};
+    item["text/plain"] = new Blob([table.text], { type: "text/plain" });
+    item["text/html"] = new Blob([table.html], { type: "text/html" });
+    navigator.clipboard.write([new ClipboardItem(item)]).then(
+      function(){ done(true); },
+      function(){ copyText(table.text, done); });
+    return;
+  }
+  copyText(table.text, done);
+}

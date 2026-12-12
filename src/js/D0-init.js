@@ -218,6 +218,7 @@ function wireRecoveryButtons(){
   document.getElementById("clearSavedViewBtn").addEventListener("click", clearSavedView);
   document.getElementById("listMoreBtn").addEventListener("click", function(){ showMoreRows(false); });
   document.getElementById("listAllBtn").addEventListener("click", function(){ showMoreRows(true); });
+  document.getElementById("copyListBtn").addEventListener("click", function(){ copyList(this); });
   window.addEventListener("beforeprint", beginListPrint);
   window.addEventListener("afterprint", endListPrint);
   window.matchMedia("print").addEventListener("change", function(ev){
