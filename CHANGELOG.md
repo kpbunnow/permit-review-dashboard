@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.59
+
+- **A stuck database worker cannot bypass its query deadline through stdin.** Input and output pipes now run under the same timeout. Stopping a worker kills it before closing pipes, so shutdown cannot block while trying to write QUIT to a child that stopped reading.
+- **Malformed worker answers use the fallback.** A response marker alone no longer makes an answer reusable: invalid envelopes and corrupt base64 retire that worker and retry through the existing one-process path. Valid SQL errors retain their original handling, and timed-out queries are not retried.
+
 ## 6.58
 
 - **Copy list.** A **Copy list** link beside the permit count copies every permit the list matches as a table. That includes the rows not drawn yet behind **Show more**, in the order shown. Each permit has its number, address, description, staff, status, date and days, the same as on screen. It pastes into Excel as columns and into an Outlook message as a table. Contact names, phone numbers and emails are never included. A value Excel would treat as a formula (starting with = + - or @) is pasted as text.
