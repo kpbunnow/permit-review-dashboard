@@ -23,8 +23,8 @@ incompatible never replaces the last-good copy and never yields bad bytes.
 ``status()`` is the safe summary /arrival_status.json will serve: identity,
 origin and failure categories, never content, paths or error text.
 
-Groundwork for IA2b: nothing imports this module into the server yet, and
-it is not in the release lists. Standard library only, like the server.
+The loopback server imports this module; it ships in the release and
+developer kits. Standard library only, like the server.
 """
 
 import datetime
@@ -193,17 +193,32 @@ def validate_pack(pack):
         _check_validation(pack["validation"], pack)
 
 
+def _calendar_value(value, stamp=False):
+    """Match the wire spelling AND a real calendar date/time."""
+    pattern = _STAMP if stamp else _DATE
+    if not isinstance(value, str) or not pattern.fullmatch(value):
+        return False
+    try:
+        if stamp:
+            datetime.datetime.fromisoformat(value)
+        else:
+            datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _check_provenance(prov):
     _exact_keys(prov, ("reference_commit", "exporter_version", "exported_at",
                        "calibrated_through", "drift_target_date"), (), "provenance")
     _need(isinstance(prov["reference_commit"], str) and bool(_COMMIT.match(prov["reference_commit"])),
           "provenance.reference_commit must be a full commit")
     _text(prov["exporter_version"], BUDGETS["id_chars"], "provenance.exporter_version")
-    _need(isinstance(prov["exported_at"], str) and bool(_STAMP.match(prov["exported_at"])),
+    _need(_calendar_value(prov["exported_at"], stamp=True),
           "provenance.exported_at must be YYYY-MM-DDTHH:MM:SSZ")
     for key in ("calibrated_through", "drift_target_date"):
         value = prov[key]
-        _need(value is None or (isinstance(value, str) and bool(_DATE.match(value))),
+        _need(value is None or _calendar_value(value),
               "provenance.%s must be YYYY-MM-DD or null" % key)
     if prov["calibrated_through"] and prov["drift_target_date"]:
         _need(prov["calibrated_through"] <= prov["drift_target_date"], "provenance dates are out of order")
@@ -315,7 +330,7 @@ def _check_validation(val, pack):
     _text(val["method"], BUDGETS["text_chars"], "validation.method")
     _need(val["fidelity"] in ("full", "directional"), "validation.fidelity must be full or directional")
     for key in ("date_from", "date_to"):
-        _need(isinstance(val[key], str) and bool(_DATE.match(val[key])), "validation.%s must be YYYY-MM-DD" % key)
+        _need(_calendar_value(val[key]), "validation.%s must be YYYY-MM-DD" % key)
     _need(val["date_from"] <= val["date_to"], "validation dates are out of order")
     for key in ("samples", "inspectors"):
         _need(_is_int(val[key]) and val[key] >= 0, "validation.%s must be a nonnegative integer" % key)
@@ -326,7 +341,7 @@ def _check_validation(val, pack):
     _need(val["base_fingerprint"] == pack["base_fingerprint"]
           and val["reference_commit"] == pack["provenance"]["reference_commit"],
           "validation belongs to a different model or reference code")
-    _need(isinstance(val["validated_at"], str) and bool(_STAMP.match(val["validated_at"])),
+    _need(_calendar_value(val["validated_at"], stamp=True),
           "validation.validated_at must be YYYY-MM-DDTHH:MM:SSZ")
 
 
@@ -349,6 +364,7 @@ def identity(pack, data):
 POINTER_NAME = "current.txt"          # in the share's arrival_model folder
 LAST_GOOD_PACK = "last_good.json"     # in the per-user arrival_model folder
 LAST_GOOD_META = "last_good.meta.json"
+LAST_GOOD_BUNDLE = "last_good.bundle"  # one atomic replacement of metadata + exact pack bytes
 PACK_NAME = re.compile(r"^arrival_model_[A-Za-z0-9.-]{1,32}_\d{8}_[0-9a-f]{12}\.json$")
 POINTER_BYTES = 256
 SIDECAR_BYTES = 512
@@ -412,23 +428,32 @@ def _atomic_write(path, data):
 def save_last_good(folder, name, data, sidecar):
     """Keep a validated pack for when the share is unavailable (R-MP-4).
 
-    The pack is written before its metadata, each atomically, and the
-    metadata carries the pack's hash; a crash between the two leaves either
-    the old pair or a pack whose hash the old metadata does not match, which
-    load_last_good refuses. Callers pass only bytes already validated."""
+    A single bundle commits metadata and exact pack bytes together. A crash
+    or disk failure leaves the previous copy usable, not a mismatched pair.
+    Callers pass only bytes already validated."""
     os.makedirs(folder, exist_ok=True)
     meta = {"name": name, "sha256": hashlib.sha256(data).hexdigest(),
             "sidecar": sidecar.decode("ascii") if isinstance(sidecar, bytes) else sidecar}
-    _atomic_write(os.path.join(folder, LAST_GOOD_PACK), data)
-    _atomic_write(os.path.join(folder, LAST_GOOD_META), json.dumps(meta, sort_keys=True).encode("ascii"))
+    header = json.dumps(meta, sort_keys=True).encode("ascii")
+    _atomic_write(os.path.join(folder, LAST_GOOD_BUNDLE), header + b"\n" + data)
 
 
 def load_last_good(folder):
     """(name, pack, data) for the saved copy, revalidated in full, or None
     when there is none or it no longer passes (it is then not used)."""
     try:
-        meta_raw = _read_limited(os.path.join(folder, LAST_GOOD_META), SIDECAR_BYTES * 2, "invalid")
-        data = _read_limited(os.path.join(folder, LAST_GOOD_PACK), BUDGETS["pack_bytes"], "too_large")
+        try:
+            bundle = _read_limited(os.path.join(folder, LAST_GOOD_BUNDLE),
+                                   BUDGETS["pack_bytes"] + SIDECAR_BYTES * 2 + 1, "too_large")
+        except FileNotFoundError:
+            # Read older installations' paired cache until the next good
+            # share read saves the bundle. A corrupt bundle never falls back
+            # silently to a superseded pair.
+            meta_raw = _read_limited(os.path.join(folder, LAST_GOOD_META), SIDECAR_BYTES * 2, "invalid")
+            data = _read_limited(os.path.join(folder, LAST_GOOD_PACK), BUDGETS["pack_bytes"], "too_large")
+        else:
+            meta_raw, separator, data = bundle.partition(b"\n")
+            _need(bool(separator) and len(meta_raw) <= SIDECAR_BYTES * 2, "last-good header is invalid")
         meta = json.loads(meta_raw.decode("ascii"))
         _need(isinstance(meta, dict) and set(meta) == {"name", "sha256", "sidecar"}
               and isinstance(meta["name"], str) and bool(PACK_NAME.match(meta["name"]))
@@ -485,7 +510,8 @@ class PackSource:
         state = {"pack": pack, "data": data, "identity": identity(pack, data),
                  "origin": "share", "name": name, "category": None}
         saved = load_last_good(self._last_good) if self._last_good else None
-        if self._last_good and (saved is None or saved[2] != data):
+        if self._last_good and (saved is None or saved[2] != data or
+                                not os.path.isfile(os.path.join(self._last_good, LAST_GOOD_BUNDLE))):
             try:
                 save_last_good(self._last_good, name, data, sidecar)
             except OSError:
@@ -559,7 +585,7 @@ class PackSource:
                                                     "normalization_contract")}
         try:
             age = _days_between(ident["calibrated_through"], today)
-        except ValueError:
+        except (TypeError, ValueError):
             age = None
         out["stale"] = None if age is None else age > MODEL_STALE_DAYS
         out["calibration_age_days"] = age

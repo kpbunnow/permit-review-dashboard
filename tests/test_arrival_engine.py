@@ -407,6 +407,8 @@ class PackReaderTests(unittest.TestCase):
         arrival_model.parse_pack_bytes(self.mutated(add))
         self.assertRefused(self.mutated(lambda p: (add(p), p["validation"].update(base_fingerprint="0" * 16))))
         self.assertRefused(self.mutated(lambda p: (add(p), p["validation"].update(fidelity="guess"))))
+        self.assertRefused(self.mutated(lambda p: (add(p), p["validation"].update(date_to="2026-11-31"))))
+        self.assertRefused(self.mutated(lambda p: (add(p), p["validation"].update(validated_at="2026-12-01T00:61:00Z"))))
 
 
 class PurityTests(unittest.TestCase):

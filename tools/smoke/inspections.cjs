@@ -148,4 +148,27 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => /could not be read \(/.test(document.getElementById("arrivalsBoard").textContent));
     assert.equal(await stops(p).count(), 0);
   });
+
+  await scenario("Inspections: an unanswered refresh times out, retains the prior read and can recover", async p => {
+    const html = fs.readFileSync(path.join(root, "Permit_Review_Dashboard.html"), "utf8")
+      .replace("REQUEST_TIMEOUT_MS: 120000", "REQUEST_TIMEOUT_MS: 250");
+    await p.route(origin + "/", r => r.fulfill({contentType: "text/html", body: html}));
+    await serveArrivals(p);
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled);
+    const hang = () => {}; // deliberately no headers/body from this synthetic endpoint
+    await p.route("**/arrival_predictions.json*", hang);
+    await p.locator("#arrRefresh").click();
+    await p.waitForFunction(() => /latest read failed/.test(document.getElementById("arrivalsBoard").textContent));
+    assert.equal(await p.locator("#arrRefresh").isEnabled(), true);
+    assert.equal(await stops(p).count(), 11);
+    await p.unroute("**/arrival_predictions.json*", hang);
+    await p.locator("#arrRefresh").click();
+    await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled &&
+      !/latest read failed/.test(document.getElementById("arrivalsBoard").textContent));
+    assert.equal(await stops(p).count(), 11);
+  });
 };
