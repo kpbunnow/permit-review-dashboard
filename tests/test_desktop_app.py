@@ -275,6 +275,9 @@ class AppRunTests(Base):
         self._patches = [
             mock.patch.object(sd, "PORT", self.port),
             mock.patch.object(la, "show_message"),
+            # 6.56: no real PowerShells for the database queries here.
+            mock.patch.object(sd, "start_sql_workers"),
+            mock.patch.object(sd, "stop_sql_workers"),
         ]
         for p in self._patches:
             p.start()
@@ -312,6 +315,8 @@ class AppRunTests(Base):
             self.assertEqual(fh.read(), "ok")           # the server answered while the window lived
         self.assertTrue(port_is_closed(self.port))      # ...and is gone now
         self.show.assert_not_called()
+        sd.start_sql_workers.assert_called_once_with()  # 6.56: kept ready while the app runs
+        sd.stop_sql_workers.assert_called_once_with()
 
     def test_window_is_opened_on_the_dashboard_address(self):
         with mock.patch.object(la, "browser_command", wraps=la.browser_command) as cmd, \

@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.56
+
+- **Database answers arrive sooner.** Each database query used to start a new copy of PowerShell and compile the row writer before it could run, on every Refresh and for every list. The dashboard now keeps up to two PowerShells running while it is open. Each one compiles the writer once and then answers query after query. The first is started as the dashboard opens, so the first list does not wait for it either. Queries that run at the same time still get their own PowerShell. One that answers wrongly is ended and the query is retried the old way, so a Refresh never fails because of this. One unused for 15 minutes is ended to free its memory. On a GitHub test computer this saves about a third of a second per query; on city PCs, where security software makes PowerShell slower to start, it should save more.
+- **Developers:** `tools/powershell_timing.py` (Windows) times a PowerShell start, one query in its own process (with and without compiling) and one query sent to a running PowerShell. CI prints it on the Windows job.
+
 ## 6.55
 
 - **The Ready To Issue count is right when the dashboard opens on an intake queue.** Ready To Issue leaves out permits listed under Building Code (6.45), and only the main report says which permits those are. A saved view that opened straight on Intake, Needs Information or Left at Intake never loaded that report, so the Ready To Issue chip counted Building Code permits too. The intake queues now load the main report as well, and the Ready To Issue chip shows "…" until it has arrived.

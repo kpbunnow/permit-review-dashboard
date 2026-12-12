@@ -42,6 +42,7 @@ import logging
 import logging.handlers
 import os
 import re
+import secrets
 import socket
 import socketserver
 import subprocess
@@ -67,7 +68,7 @@ import source_requests
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.55"
+VERSION = "6.56"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -827,6 +828,7 @@ def _run_powershell_fetch(url=None):
 # The PowerShell that runs a report's query and writes report-shaped XML: see
 # report_scripts.py.
 _PS_SQL_SCRIPT = report_scripts.PS_SQL_SCRIPT
+_PS_SQL_WORKER_SCRIPT = report_scripts.PS_SQL_WORKER_SCRIPT
 
 
 def _land_use_connection_string():
@@ -990,6 +992,177 @@ _SQL_REPORTS = {
 source_requests.use_registries(DATABASE_VIEWS, _SQL_REPORTS, globals())
 
 
+# -- Running PowerShells for the database queries (6.56) ----------------------
+# Every database query used to start its own powershell.exe, which then
+# compiled the C# row writer (6.44) before reading a single row: seconds of
+# CPU per query, paid again by each of the several queries a Refresh runs.
+# The server now keeps a few PowerShells running (PS_SQL_WORKER_SCRIPT); each
+# answers one query at a time, compiles the writer once, and is reused. A
+# query that finds none waiting starts one, so queries still run side by
+# side. The first is started (and the writer compiled, on the self-test
+# table) as the server starts. Anything unexpected from a running one ends
+# that PowerShell and the query is run the old way, in its own process.
+# Off until start_sql_workers() (the server and desktop app call it), so the
+# tests' mocked subprocess.run still sees every query.
+SQL_WORKERS_KEPT = 2            # PowerShells kept waiting between queries; 0 = off
+SQL_WORKER_IDLE_SECONDS = 900   # one unused this long is ended (memory)
+_sql_workers = None
+
+
+class _WorkerFailed(Exception):
+    """A running PowerShell did not answer as agreed; the query is retried
+    in its own process."""
+
+
+class _WorkerTimedOut(Exception):
+    """The query did not finish in time (that PowerShell has been ended)."""
+
+
+class _SqlWorker:
+    def __init__(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("REPORT_")}
+        self.proc = subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-NonInteractive",
+             "-ExecutionPolicy", "Bypass", "-Command", _PS_SQL_WORKER_SCRIPT],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env=env, creationflags=_NO_WINDOW)
+        self.last_used = time.monotonic()
+
+    def alive(self):
+        return self.proc.poll() is None
+
+    def run(self, settings, timeout):
+        """One query: `settings` are its REPORT_* values. Returns what the
+        script wrote (the OK:/ERR: answer) as bytes."""
+        marker = secrets.token_hex(16).encode("ascii")
+        line = marker + b" " + base64.b64encode(json.dumps(settings).encode("utf-8")) + b"\n"
+        end = b"\n" + marker + b"\n"
+        out = bytearray()
+        done = threading.Event()
+        failed = []
+
+        def read():
+            fd = self.proc.stdout.fileno()
+            try:
+                while not out.endswith(end):
+                    chunk = os.read(fd, 1 << 20)
+                    if not chunk:
+                        failed.append("ended")
+                        break
+                    out.extend(chunk)
+            except OSError:
+                failed.append("read")
+            done.set()
+
+        reader = threading.Thread(target=read, daemon=True, name="sql-worker-read")
+        try:
+            self.proc.stdin.write(line)
+            self.proc.stdin.flush()
+        except OSError:
+            raise _WorkerFailed("could not send the query")
+        reader.start()
+        if not done.wait(timeout):
+            self.stop()
+            raise _WorkerTimedOut()
+        if failed:
+            self.stop()
+            raise _WorkerFailed("the PowerShell ended")
+        self.last_used = time.monotonic()
+        return bytes(out[:-len(end)])
+
+    def stop(self):
+        try:
+            if self.alive():
+                try:
+                    self.proc.stdin.write(b"QUIT\n")
+                    self.proc.stdin.flush()
+                except OSError:
+                    pass
+                try:
+                    self.proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+        except OSError:
+            pass
+        for pipe in (self.proc.stdin, self.proc.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+
+
+class _SqlWorkerPool:
+    def __init__(self, kept):
+        self.kept = kept
+        self.idle = []
+        self.lock = threading.Lock()
+        self.closed = False
+
+    def _take(self):
+        now = time.monotonic()
+        with self.lock:
+            stale = [w for w in self.idle if not w.alive() or now - w.last_used > SQL_WORKER_IDLE_SECONDS]
+            self.idle = [w for w in self.idle if w not in stale]
+            worker = self.idle.pop() if self.idle else None
+        for w in stale:
+            w.stop()
+        return worker or _SqlWorker()
+
+    def _give(self, worker):
+        with self.lock:
+            if not self.closed and worker.alive() and len(self.idle) < self.kept:
+                self.idle.append(worker)
+                return
+        worker.stop()
+
+    def run(self, settings, timeout):
+        worker = self._take()
+        try:
+            out = worker.run(settings, timeout)
+        except BaseException:
+            worker.stop()
+            raise
+        self._give(worker)
+        return out
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            idle, self.idle = self.idle, []
+        for w in idle:
+            w.stop()
+
+
+def start_sql_workers():
+    """Keep PowerShells running for the database queries (Windows only),
+    and warm the first one up in the background: it compiles the row writer
+    on the self-test table, so the first real query does not wait for it."""
+    global _sql_workers
+    if _sql_workers is not None or os.name != "nt" or SQL_WORKERS_KEPT <= 0:
+        return _sql_workers
+    _sql_workers = _SqlWorkerPool(SQL_WORKERS_KEPT)
+
+    pool = _sql_workers
+
+    def warm():
+        if _sql_workers is not pool:        # already stopped
+            return
+        try:
+            _run_sql_report("land_use", selftest=True)
+        except Exception as exc:  # warming is an optimisation; queries still work
+            log.info("Database query PowerShell was not warmed up (%s)", type(exc).__name__)
+
+    threading.Thread(target=warm, daemon=True, name="sql-worker-warm").start()
+    return _sql_workers
+
+
+def stop_sql_workers():
+    global _sql_workers
+    pool, _sql_workers = _sql_workers, None
+    if pool is not None:
+        pool.close()
+
+
 def _payload_budget(report):
     """Release-controlled budgets only; other current lists stay full scope."""
     return next((view.get("payload", {}) for view in DATABASE_VIEWS.values()
@@ -1028,22 +1201,38 @@ def _run_sql_report(report, selftest=False, request=None, budget=None):
         env["REPORT_SQL_SELFTEST"] = "1"
     label = spec["label"]
     where = spec.get("where") or "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)
-    try:
-        result = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive",
-             "-ExecutionPolicy", "Bypass", "-Command", _PS_SQL_SCRIPT],
-            capture_output=True,
-            timeout=timeout + 30,
-            env=env,
-            creationflags=_NO_WINDOW,
-        )
-    except FileNotFoundError:
-        raise SSRSError(500, "powershell.exe was not found. This server requires PowerShell, "
-                             "which ships with every supported version of Windows.")
-    except subprocess.TimeoutExpired:
-        raise SSRSError(504, "Database: the %s query did not finish within %d seconds. "
-                             "Try Refresh data again later." % (label, timeout + 30))
-    raw = result.stdout.strip()
+    timed_out = SSRSError(504, "Database: the %s query did not finish within %d seconds. "
+                               "Try Refresh data again later." % (label, timeout + 30))
+    raw = None
+    pool = _sql_workers
+    if pool is not None:
+        # 6.56: a PowerShell already running (and the row writer compiled).
+        try:
+            raw = pool.run({k: v for k, v in env.items() if k.startswith("REPORT_")}, timeout + 30).strip()
+            stderr_bytes = b""
+        except _WorkerTimedOut:
+            raise timed_out
+        except (_WorkerFailed, OSError) as exc:
+            log.info("Database query PowerShell failed (%s); running the %s query on its own",
+                     type(exc).__name__, label)
+            raw = None
+    if raw is None:
+        try:
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive",
+                 "-ExecutionPolicy", "Bypass", "-Command", _PS_SQL_SCRIPT],
+                capture_output=True,
+                timeout=timeout + 30,
+                env=env,
+                creationflags=_NO_WINDOW,
+            )
+        except FileNotFoundError:
+            raise SSRSError(500, "powershell.exe was not found. This server requires PowerShell, "
+                                 "which ships with every supported version of Windows.")
+        except subprocess.TimeoutExpired:
+            raise timed_out
+        raw = result.stdout.strip()
+        stderr_bytes = result.stderr
     if raw.startswith(b"OK:"):
         limit = budget.get("max_bytes", 0)
         if limit and len(raw) - 3 > 4 * ((limit + 2) // 3):
@@ -1072,7 +1261,7 @@ def _run_sql_report(report, selftest=False, request=None, budget=None):
         failure = _sql_failure(code, detail, request, spec, label, where)
         failure.sql_number, failure.sql_line = sql_number, sql_line
         raise failure
-    stderr = result.stderr.decode("utf-8", errors="replace").strip()
+    stderr = stderr_bytes.decode("utf-8", errors="replace").strip()
     if request is not None:
         raise SSRSError(500, "The data query returned an unexpected answer. Retry or ask the maintainer to check this source.")
     raise SSRSError(500, "Unexpected PowerShell output from the %s query.\n\n"
@@ -2514,6 +2703,7 @@ def main():
         if not args.no_browser:
             _open_browser_soon()
 
+    start_sql_workers()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -2523,6 +2713,7 @@ def main():
     finally:
         server.shutdown()
         server.server_close()
+        stop_sql_workers()
         log.info("Server stopped.")
 
 
