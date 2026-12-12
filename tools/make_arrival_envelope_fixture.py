@@ -1,0 +1,112 @@
+"""Write the synthetic derived arrival answers the page tests read.
+
+    python tools/make_arrival_envelope_fixture.py           # rewrite them
+    python tools/make_arrival_envelope_fixture.py --check   # fail if stale
+
+The page (src/js/59f-arrivals.js) must read exactly what arrival_service.py
+builds, so its tests use answers built by that code, not hand-written JSON:
+one projected day with the synthetic fixture pack and the same day in
+route-only mode (IA1). Every value is synthetic (BIZ* inspectors, SAMPLE /
+EXAMPLE streets, SYN- permits). tests/test_arrival_service.py checks the
+files are current. Standard library only.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import arrival_engine  # noqa: E402
+import arrival_model  # noqa: E402
+import arrival_service  # noqa: E402
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "arrival")
+DAY = "2026-12-14"
+SOURCE = {"schema": 1, "query_hash": "0123456789abcdef", "fetched_at": "2026-12-14T14:00:00Z",
+          "freshness": "live"}
+STAMP = "2026-12-14T14:00:05Z"
+OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only"}
+
+
+def _row(n, inspector, order, address, typ, record, first="Pat", last="Example", category="",
+         status="Scheduled", result=None, id3=None):
+    return {"Agency": "MADISON", "AccelaID1": "26SYN", "AccelaID2": "00000",
+            "AccelaID3": id3 or "%05d" % (70000 + n), "InspectionId": str(810000 + n), "RecordID": record,
+            "ScheduledDate": DAY, "InspectorId": inspector, "InspectorFirst": first if inspector else None,
+            "InspectorLast": last if inspector else None, "RouteOrder": order, "Address": address,
+            "InspectionType": typ, "InspectionCategory": category, "Status": status, "ResultType": result}
+
+
+def route_rows():
+    """One synthetic day covering the board's states."""
+    return [
+        # BIZAA (Building): five stops, one finished, two on one permit.
+        _row(1, "BIZAA", "1", "100 SAMPLE CT", "Footing", "SYN-2026-01001", result="Approved", status="Resulted"),
+        _row(2, "BIZAA", "2", "101 SAMPLE CT", "Rough", "SYN-2026-01002"),
+        _row(3, "BIZAA", "3", "103 SAMPLE CT", "Final", "SYN-2026-01003", id3="70003"),
+        _row(4, "BIZAA", "4", "103 SAMPLE CT", "Framing", "SYN-2026-01003", id3="70003"),
+        _row(5, "BIZAA", "5", "120 SAMPLE CT", "Final", "SYN-2026-01005"),
+        # BIZBB (Electric): one stop has no address, so no times for the route.
+        _row(6, "BIZBB", "1", "400 EXAMPLE AVE", "Rough", "SYN-2026-02001", first="Lee", last="Sample",
+             category="Electrical"),
+        _row(7, "BIZBB", "2", None, "Final", "SYN-2026-02002", first="Lee", last="Sample",
+             category="Electrical"),
+        # BIZCC (Plumbing): duplicate route orders, kept in source order.
+        _row(8, "BIZCC", "1", "415 N FIXTURE LN", "Rough", "SYN-2026-03001", first="Sam", last="Test",
+             category="Plumbing"),
+        _row(9, "BIZCC", "1", "2 E PLACEHOLDER ST", "Final", "SYN-2026-03002", first="Sam", last="Test",
+             category="Plumbing"),
+        # A code the model does not project, and an unassigned inspection.
+        _row(10, "EIZXX", "1", "900 SAMPLE CT", "Final", "SYN-2026-04001", first="Kim", last="Sample"),
+        _row(11, None, None, "1702 TESTVILLE RD", "Final", "SYN-2026-05001"),
+    ]
+
+
+def build():
+    rows = route_rows()
+    name = "pack_main.json"
+    with open(os.path.join(FIXTURES, name), "rb") as f:
+        data = f.read()
+    with open(os.path.join(FIXTURES, name + ".sha256"), "rb") as f:
+        sidecar = f.read()
+    pack = arrival_model.parse_pack_bytes(data, sidecar, name)
+    state = {"pack": pack, "data": data, "identity": arrival_model.identity(pack, data),
+             "origin": "share", "name": name, "category": None}
+    out = {}
+    out["derived_projected.json"] = arrival_service.build_envelope(
+        DAY, rows, SOURCE, state, arrival_engine.Model(pack), calculated_at=STAMP)
+    out["derived_route_only.json"] = arrival_service.build_envelope(DAY, rows, SOURCE, calculated_at=STAMP)
+    return dict((k, json.dumps(v, indent=1, sort_keys=True, allow_nan=False) + "\n") for k, v in out.items())
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="fail if the files are not current")
+    args = parser.parse_args(argv)
+    stale = []
+    for name, text in sorted(build().items()):
+        path = os.path.join(FIXTURES, name)
+        try:
+            with open(path, encoding="utf-8", newline="") as f:
+                current = f.read()
+        except OSError:
+            current = None
+        if current == text:
+            continue
+        if args.check:
+            stale.append(name)
+        else:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            print("wrote tests/fixtures/arrival/%s" % name)
+    if stale:
+        print("out of date: %s (run python tools/make_arrival_envelope_fixture.py)" % ", ".join(stale))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
