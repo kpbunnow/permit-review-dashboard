@@ -1,7 +1,7 @@
 // Browser scenarios: the Historic view and its report.
 // Run just these with: node tools/browser_smoke.cjs historic
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("Historic reviewer and category must match the same review task", async p => {
@@ -91,15 +91,7 @@ module.exports = async function (scenario, origin) {
     });
 
     await scenario("Historic view: its own email template, sent by copy-and-paste", async p => {
-      await p.addInitScript(() => {
-        window.__mail = []; window.__clip = [];
-        const real = HTMLAnchorElement.prototype.click;
-        HTMLAnchorElement.prototype.click = function () {
-          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
-          return real.call(this);
-        };
-        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
-      });
+      await captureMail(p, "record");
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));
       await p.goto(origin); await count(p, 4);
       await p.locator('input[name=rt][value=hist]').locator('..').click(); await count(p, 7);
@@ -154,16 +146,7 @@ module.exports = async function (scenario, origin) {
       // If the clipboard write is refused, the draft must NOT open saying
       // "paste" (that would paste whatever was copied before); the full link
       // is tried instead, with an explanation.
-      await p.addInitScript(() => {
-        window.__mail = [];
-        const real = HTMLAnchorElement.prototype.click;
-        HTMLAnchorElement.prototype.click = function () {
-          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
-          return real.call(this);
-        };
-        Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } });
-        document.execCommand = () => false;
-      });
+      await captureMail(p, "deny");
       const dialogs = [];
       p.on("dialog", d => { dialogs.push(d.message()); d.accept(); });
       await p.route("**/historic.xml", route => route.fulfill({contentType:"application/xml",body:historicXml}));

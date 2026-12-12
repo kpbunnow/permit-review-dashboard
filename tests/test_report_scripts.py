@@ -36,6 +36,16 @@ class ReportScriptsTests(unittest.TestCase):
             self.assertEqual(imports, allowed, name)
             self.assertNotRegex(code, r"\bopen\(|\bexec\(|\beval\(|__import__", name)
 
+    def test_the_building_permit_lists_share_one_scope(self):
+        # 6.59: the active, non-void Madison Building/Zoning predicate is one
+        # fragment; each candidate list (and so each query) still carries it.
+        scope = report_scripts.BUILDING_PERMIT_SCOPE_SQL
+        for name in ("TASKS_CANDIDATE_FROM_SQL", "ISSUED_CANDIDATE_FROM_SQL",
+                     "ISSUED_CANDIDATE_PER_PERMIT_SQL"):
+            self.assertEqual(getattr(report_scripts, name).count(scope), 1, name)
+        for name in ("TASKS_SQL", "ISSUED_SQL"):
+            self.assertIn(scope.replace("'", "''"), getattr(report_scripts, name), name)
+
     def test_powershell_stays_ascii(self):
         for script in (report_scripts.PS_FETCH_SCRIPT, report_scripts.PS_SQL_SCRIPT,
                        report_scripts.PS_DB_PROBE_SCRIPT):

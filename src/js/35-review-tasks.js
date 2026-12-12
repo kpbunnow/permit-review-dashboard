@@ -200,21 +200,45 @@ function renderReviewBlocks(p){
   }).join("");
 }
 
-function extraTrackAttrs(p){
-  return Object.keys(REVIEW_TRACKS).filter(function(t){ return ["plan", "zon", "hist"].indexOf(t) < 0; })
-    .map(function(track){
-      var tasks = tasksFor(p, track), task = primaryReviewTask(tasks, track);
-      var attrs = {cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
-        days: task && task.days !== null ? task.days : "", stxt: task && task.date ? fmtDate(task.date) : "",
-        waiting: task && (countFromIntake(task.status) || !task.date) ? "1" : "0"};
-      if (task && (REVIEW_TRACKS[track] || {}).startDate) {
-        attrs.startdays = task.startDate ? daysBetween(task.startDate, STATE.today) : "";
-        attrs.starttxt = task.startDate ? fmtDate(task.startDate) : "";
-      }
-      return ' data-has' + track + '="' + (tasks.length ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
-        return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
-      }).join("");
+// A track whose tasks are fixed permit fields (Plan, Zoning, Historic:
+// REVIEW_TRACKS "tasks"), as opposed to a task list a report supplies.
+function fixedFieldTrack(track){
+  return !!(REVIEW_TRACKS[track] || {}).tasks;
+}
+
+// One track's row values: the track's own rowValues (fixed-field tracks,
+// from the row's filter and age state), else its primary task's.
+function trackRowValues(p, track, f, a){
+  var def = REVIEW_TRACKS[track];
+  if (def.rowValues) return def.rowValues(f, a);
+  var tasks = tasksFor(p, track), task = primaryReviewTask(tasks, track);
+  var v = {has: tasks.length > 0, cat: task ? task.cat : "", sub: task ? task.sub : "", rev: task ? task.rev : "",
+    days: task ? task.days : null, stxt: task && task.date ? fmtDate(task.date) : "",
+    waiting: !!task && (countFromIntake(task.status) || !task.date)};
+  // A track whose tasks also carry their own start date (startDate, 6.60).
+  if (task && def.startDate) {
+    v.startdays = task.startDate ? daysBetween(task.startDate, STATE.today) : "";
+    v.starttxt = task.startDate ? fmtDate(task.startDate) : "";
+  }
+  return v;
+}
+
+// Every track's data attributes on a row (data-has<track>, data-<track>-cat,
+// -sub, -rev, -days, -stxt, -waiting, and -startdays / -starttxt where the
+// track reports a start date), which the filters, sorting and
+// metrics read. One writer for all tracks (6.59; Plan, Zoning and Historic
+// used to be written by hand).
+function trackAttrs(p, f, a){
+  return Object.keys(REVIEW_TRACKS).map(function(track){
+    var v = trackRowValues(p, track, f, a);
+    var attrs = {cat: v.cat || "", sub: v.sub || "", rev: v.rev || "",
+      days: v.days !== null && v.days !== undefined && v.days !== "" ? v.days : "",
+      stxt: v.stxt || "", waiting: v.waiting ? "1" : "0"};
+    if (v.startdays !== undefined) { attrs.startdays = v.startdays; attrs.starttxt = v.starttxt; }
+    return ' data-has' + track + '="' + (v.has ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
+      return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
     }).join("");
+  }).join("");
 }
 
 // The person the Staff column shows for a task (6.32): the assignee, or with

@@ -73,4 +73,25 @@ const noSidewaysScroll = async (p, label) => {
   assert.ok(w.page <= w.view, label + ": page is " + w.page + "px wide in a " + w.view + "px window");
 };
 
-module.exports = {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll};
+// Mail links are recorded in window.__mail instead of opening a mail
+// program (6.59: the one copy of what ten scenarios did by hand). clipboard
+// "record": each copy is recorded in window.__clip; "deny": every copy
+// fails, as on a computer that blocks the clipboard.
+async function captureMail(p, clipboard){
+  await p.addInitScript(mode => {
+    window.__mail = []; window.__clip = [];
+    const real = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
+      return real.call(this);
+    };
+    if (mode === "record") {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
+    } else if (mode === "deny") {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } });
+      document.execCommand = () => false;
+    }
+  }, clipboard || "");
+}
+
+module.exports = {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll};

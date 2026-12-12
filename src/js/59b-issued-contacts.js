@@ -17,35 +17,18 @@
 var ISSUED_CONTACT_KINDS = ["professional", "contact", "application"];
 
 function parseIssuedContactsXml(text, sourceLabel){
-  try { return parseIssuedContactsXmlContent(text, sourceLabel || "The issued-permit contacts"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuedContactsXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!issuedContactsRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's issued-permit contacts.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUED.CONTACTS.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.Kind || !row.SortOrder) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID, Kind or SortOrder.");
-    }
+  return parseSourceRows(text, sourceLabel || "The issued-permit contacts", {
+    namespace: CONFIG.ISSUED.CONTACTS.NAMESPACE, what: "issued-permit contacts",
+    check: function(row){
+      return !row.RecordID || !row.Kind || !row.SortOrder ? "a row has no RecordID, Kind or SortOrder." : "";
+    },
     // A kind this page does not know is left out, never shown as something else.
-    if (ISSUED_CONTACT_KINDS.indexOf(row.Kind) < 0) { rows.kindSkipped = (rows.kindSkipped || 0) + 1; continue; }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+    inScope: function(row){ return ISSUED_CONTACT_KINDS.indexOf(row.Kind) >= 0; },
+    skipCount: "kindSkipped"
+  });
 }
 
-function issuedContactsRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUED.CONTACTS.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUED.CONTACTS.NAMESPACE);
-}
+function issuedContactsRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUED.CONTACTS.NAMESPACE); }
 
 // The name line of one contact: business and person (either may be blank),
 // then its type in brackets, e.g. "Example Builders · Pat Example

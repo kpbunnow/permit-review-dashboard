@@ -41,44 +41,54 @@ function scopedSource(id){
   return def;
 }
 
-// One value, normalized exactly as the server does (_normalize_param), or an
+// One value per parameter type, normalized exactly as the server does
+// (source_requests.py _NORMALIZERS, one function per type there too), or an
 // Error naming the parameter (never the value).
-function scopedParamValue(d, raw){
-  var v = raw === undefined || raw === null ? "" : String(raw), n;
-  if (v === "") throw new Error(d.name + " has no value");
-  if (d.type === "record") {
+var SCOPED_PARAM_TYPES = {
+  record: function(d, v){
     v = v.trim().toUpperCase();
     if (!v || v.length > d.max_len || !/^[A-Z0-9][A-Z0-9-]*$/.test(v)) throw new Error(d.name + " is not a permit or record number");
     return v;
-  }
-  if (d.type === "text") {
+  },
+  text: function(d, v){
     v = v.normalize("NFC").trim();
     if (!v || /[\x00-\x1f\x7f]/.test(v) || v.length > d.max_len) throw new Error(d.name + " is not acceptable text");
     return v;
-  }
-  if (d.type === "enum") {
+  },
+  "enum": function(d, v){
     if (d.values.indexOf(v) < 0) throw new Error(d.name + " is not one of its allowed values");
     return v;
-  }
-  if (d.type === "date") {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
-    var day = new Date(0);
-    if (m) day.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
-    if (!m || +m[1] < 1 || day.getUTCMonth() !== +m[2] - 1 || day.getUTCDate() !== +m[3] ||
-        v < (d.min || "1900-01-01") || v > (d.max || "2100-12-31")) throw new Error(d.name + " is not an allowed date");
+  },
+  date: function(d, v){
+    if (!scopedDateOk(v) || v < (d.min || "1900-01-01") || v > (d.max || "2100-12-31")) throw new Error(d.name + " is not an allowed date");
     return v;
-  }
-  if (d.type === "int") {
+  },
+  "int": function(d, v){
     if (!/^-?\d{1,9}$/.test(v)) throw new Error(d.name + " is not a whole number");
-    n = parseInt(v, 10);
+    var n = parseInt(v, 10);
     if (n < d.min || n > d.max) throw new Error(d.name + " is out of range");
     return String(n);
-  }
-  if (d.type === "cursor") {
+  },
+  cursor: function(d, v){
     if (v.length > 512 || !/^[A-Za-z0-9_-]+$/.test(v)) throw new Error(d.name + " is not a page position");
     return v;
   }
-  throw new Error(d.name + " has an unknown type");
+};
+
+// A real calendar date written YYYY-MM-DD (no time, no zone).
+function scopedDateOk(v){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m || +m[1] < 1) return false;
+  var day = new Date(0);
+  day.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
+  return day.getUTCMonth() === +m[2] - 1 && day.getUTCDate() === +m[3];
+}
+
+function scopedParamValue(d, raw){
+  var v = raw === undefined || raw === null ? "" : String(raw);
+  if (v === "") throw new Error(d.name + " has no value");
+  if (!Object.prototype.hasOwnProperty.call(SCOPED_PARAM_TYPES, d.type)) throw new Error(d.name + " has an unknown type");
+  return SCOPED_PARAM_TYPES[d.type](d, v);
 }
 
 // Python's quote(safe=""): like encodeURIComponent, but also !'()*.

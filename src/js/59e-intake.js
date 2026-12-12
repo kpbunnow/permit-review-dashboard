@@ -28,38 +28,17 @@
 // nothing has been set, else from the date the status was set.
 
 function parseIntakeXml(text, sourceLabel){
-  try { return parseIntakeXmlContent(text, sourceLabel || "The online intake queue"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIntakeXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!intakeRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's online intake queue.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.INTAKE.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.FiledDate || !row.RecordType) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID, FiledDate or record type.");
-    }
+  return parseSourceRows(text, sourceLabel || "The online intake queue", {
+    namespace: CONFIG.INTAKE.NAMESPACE, what: "online intake queue",
+    check: function(row){
+      return !row.RecordID || !row.FiledDate || !row.RecordType ? "a row has no RecordID, FiledDate or record type." : "";
+    },
     // The query selects BLD records; anything else is not this queue's.
-    if (clean(row.RecordID).toUpperCase().indexOf("BLD") !== 0) {
-      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
-      continue;
-    }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+    inScope: function(row){ return clean(row.RecordID).toUpperCase().indexOf("BLD") === 0; }
+  });
 }
 
-function intakeRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.INTAKE.NAMESPACE || root.getAttribute("Name") === CONFIG.INTAKE.NAMESPACE);
-}
+function intakeRootMatches(root){ return reportRootMatches(root, CONFIG.INTAKE.NAMESPACE); }
 
 function intakeListed(list, value){
   var v = collapse(value);

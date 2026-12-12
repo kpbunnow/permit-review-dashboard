@@ -18,43 +18,25 @@
 // reported evidence shows.
 
 function parseIssuanceXml(text, sourceLabel){
-  try { return parseIssuanceXmlContent(text, sourceLabel || "The issuance queue"); }
-  catch (err) { err.stage = "parse"; throw err; }
-}
-
-function parseIssuanceXmlContent(text, where){
-  var doc = readXmlDocument(text, where);
-  var root = doc.documentElement;
-  if (!issuanceRootMatches(root)) {
-    throw new Error(where + " is not the dashboard's issuance queue.");
-  }
-  var details = doc.getElementsByTagNameNS(CONFIG.ISSUANCE.NAMESPACE, "Details");
-  var rows = [];
-  for (var i = 0; i < details.length; i++) {
-    var row = attributeRow(details[i]);
-    if (!row.RecordID || !row.Task) {
-      throw new Error(where + " has an unexpected layout: a row has no RecordID or Task.");
-    }
-    if (!clean(row.RecordGroup) || !clean(row.RecordType) || !clean(row.Active) || !clean(row.Complete)) {
-      throw new Error(where + " lacks verified record-type or workflow-stage fields. Load a current issuance XML export from this dashboard (schema 3 or later).");
-    }
+  return parseSourceRows(text, sourceLabel || "The issuance queue", {
+    namespace: CONFIG.ISSUANCE.NAMESPACE, what: "issuance queue",
+    check: function(row, where){
+      if (!row.RecordID || !row.Task) return "a row has no RecordID or Task.";
+      if (!clean(row.RecordGroup) || !clean(row.RecordType) || !clean(row.Active) || !clean(row.Complete)) {
+        throw new Error(where + " lacks verified record-type or workflow-stage fields. Load a current issuance XML export from this dashboard (schema 3 or later).");
+      }
+      return "";
+    },
     // A no-review flag cannot broaden the accepted record population. Check
     // source metadata, never guess the type from its public-number prefix.
-    if (collapse(row.RecordGroup) !== "permitting" || ["building", "zoning"].indexOf(collapse(row.RecordType)) < 0 ||
-        taskNameKey(row.Task) !== "permitissuance" || clean(row.Active).toUpperCase() !== "Y" || clean(row.Complete).toUpperCase() !== "N") {
-      rows.scopeSkipped = (rows.scopeSkipped || 0) + 1;
-      continue;
+    inScope: function(row){
+      return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0 &&
+        taskNameKey(row.Task) === "permitissuance" && clean(row.Active).toUpperCase() === "Y" && clean(row.Complete).toUpperCase() === "N";
     }
-    rows.push(row);
-  }
-  rows.via = root.getAttribute("DashboardSource") || "";
-  return rows;
+  });
 }
 
-function issuanceRootMatches(root){
-  return !!root && root.localName === "Report" &&
-    (root.namespaceURI === CONFIG.ISSUANCE.NAMESPACE || root.getAttribute("Name") === CONFIG.ISSUANCE.NAMESPACE);
-}
+function issuanceRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUANCE.NAMESPACE); }
 
 // A reported number, or null when the column is blank or not a number (not
 // reported is never read as zero).

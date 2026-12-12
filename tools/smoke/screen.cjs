@@ -1,7 +1,7 @@
 // Browser scenarios: layout and screens: widths, phones, Full details window, rows, themes, focus.
 // Run just these with: node tools/browser_smoke.cjs screen
 "use strict";
-const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
     await scenario("display menu closes with Escape on its trigger or controls", async p=>{
@@ -355,15 +355,7 @@ module.exports = async function (scenario, origin) {
     });
 
     await scenario("full details: a large window over the dimmed dashboard, reviews in one table, copy and email", async p => {
-      await p.addInitScript(() => {
-        window.__mail = []; window.__clip = [];
-        const real = HTMLAnchorElement.prototype.click;
-        HTMLAnchorElement.prototype.click = function () {
-          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
-          return real.call(this);
-        };
-        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
-      });
+      await captureMail(p, "record");
       await p.setViewportSize({width:1280, height:900});
       await p.goto(origin); await count(p, 4);
       assert.equal(await p.locator('#drawerBody').innerHTML(), '');                 // nothing built until opened
@@ -545,15 +537,7 @@ module.exports = async function (scenario, origin) {
     });
 
     await scenario("6.57: Report a problem shows the whole report, runs the checks and opens a draft without record data", async p => {
-      await p.addInitScript(() => {
-        window.__mail = []; window.__clip = [];
-        const real = HTMLAnchorElement.prototype.click;
-        HTMLAnchorElement.prototype.click = function () {
-          if (/^mailto:/i.test(this.href)) { window.__mail.push(this.href); return; }
-          return real.call(this);
-        };
-        Object.defineProperty(navigator, "clipboard", { value: { writeText: t => { window.__clip.push(t); return Promise.resolve(); } } });
-      });
+      await captureMail(p, "record");
       let header = null;
       await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({version:"6.57", support_email:"maintainer@example.com"})}));
       await p.route("**/diagnostics.json", r => { header = r.request().headers()["x-permit-dashboard"];

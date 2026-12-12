@@ -24,6 +24,48 @@ function attributeRow(el){
   return row;
 }
 
+// Does a database answer's root belong to the source with this namespace?
+// The page's own exports carry it as the namespace, the server's answers
+// also as the root's Name.
+function reportRootMatches(root, namespace){
+  return !!root && root.localName === "Report" &&
+    (root.namespaceURI === namespace || root.getAttribute("Name") === namespace);
+}
+
+// The rows of one database source's answer (6.59: the steps the seven
+// database parsers each repeated). spec:
+//   namespace  the source's XML namespace (its root and its <Details>)
+//   what       its name in "<where> is not the dashboard's <what>."
+//   check(row, where) "" for a usable row, or the end of "<where> has an
+//              unexpected layout: ..." (one bad row refuses the whole answer;
+//              a check may also throw its own error)
+//   inScope(row) optional: false leaves the row out, counted in
+//              rows[spec.skipCount || "scopeSkipped"]
+//   maxRows    optional: more rows than this throws reportLimitError()
+// Errors carry stage "parse" (the status overlay says the answer was wrong,
+// not unreachable). rows.via is the root's DashboardSource.
+function parseSourceRows(text, where, spec){
+  try {
+    var doc = readXmlDocument(text, where);
+    var root = doc.documentElement;
+    if (!reportRootMatches(root, spec.namespace)) {
+      throw new Error(where + " is not the dashboard's " + spec.what + ".");
+    }
+    var details = doc.getElementsByTagNameNS(spec.namespace, "Details");
+    if (spec.maxRows && details.length > spec.maxRows) throw reportLimitError();
+    var rows = [], skipKey = spec.skipCount || "scopeSkipped";
+    for (var i = 0; i < details.length; i++) {
+      var row = attributeRow(details[i]);
+      var problem = spec.check(row, where);
+      if (problem) throw new Error(where + " has an unexpected layout: " + problem);
+      if (spec.inScope && !spec.inScope(row)) { rows[skipKey] = (rows[skipKey] || 0) + 1; continue; }
+      rows.push(row);
+    }
+    rows.via = root.getAttribute("DashboardSource") || "";
+    return rows;
+  } catch (err) { err.stage = "parse"; throw err; }
+}
+
 // The checks every report needs before its own structure is looked at:
 // not empty, not a web page, well-formed XML. Returns the parsed document.
 function readXmlDocument(text, where){

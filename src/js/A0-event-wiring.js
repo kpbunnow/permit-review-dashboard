@@ -176,20 +176,39 @@ function legacyCopy(text){
   return ok;
 }
 
+// Show `text` on a button for `ms` milliseconds, then put its own label back
+// (6.59: the one copy of what each "Copied!" button did by hand). The label
+// is saved only when no message is showing, so a quick second click never
+// saves "Copied!" as the label. opts:
+//   restore  the HTML to put back (default: the button's text, escaped)
+//   cls      a class held while the message shows
+//   color    a text colour held while it shows
+//   after    run once the label is back
+function flashLabel(btn, text, ms, opts){
+  opts = opts || {};
+  if (!btn._flashTimer) btn._flashRestore = opts.restore !== undefined ? opts.restore : esc(btn.textContent);
+  btn.textContent = text;
+  if (opts.cls) btn.classList.add(opts.cls);
+  if (opts.color) btn.style.color = opts.color;
+  clearTimeout(btn._flashTimer);
+  btn._flashTimer = setTimeout(function(){
+    btn._flashTimer = null;
+    btn.innerHTML = btn._flashRestore;
+    if (opts.cls) btn.classList.remove(opts.cls);
+    if (opts.color) btn.style.color = "";
+    if (opts.after) opts.after();
+  }, ms);
+}
+
+// The list's search marks, put back on a label that was just restored.
+function rehighlightSearch(){
+  var term = document.getElementById("q").value.trim().toLowerCase();
+  if (term) applyHighlight(term);
+}
+
 function flashCopied(btn, originalHTML){
-  btn.classList.add("copied");
-  if (!btn.dataset.orig) {
-    btn.dataset.orig = originalHTML !== undefined ? originalHTML : btn.innerHTML;
-  }
-  btn.textContent = "Copied!";
-  clearTimeout(btn._t);
-  btn._t = setTimeout(function(){
-    btn.innerHTML = btn.dataset.orig;
-    delete btn.dataset.orig;
-    btn.classList.remove("copied");
-    var term = document.getElementById("q").value.trim().toLowerCase();
-    if (term) applyHighlight(term);
-  }, 800);
+  flashLabel(btn, "Copied!", 800, {cls: "copied", after: rehighlightSearch,
+    restore: originalHTML !== undefined ? originalHTML : btn.innerHTML});
 }
 
 // Reviewer checkbox expand/collapse is handled by delegation in
@@ -243,17 +262,7 @@ function copyPermitNumber(btn, ev){
   ev.preventDefault();
   var rec = btn.closest("[data-record-id]");
   syncCopy(rec.getAttribute("data-record-id") || "");
-  // Guard against rapid re-clicks capturing "Copied!" as the label.
-  if (!btn.dataset.label) {
-    btn.dataset.label = btn.textContent;
-  }
-  btn.textContent = "Copied!";
-  btn.style.color = "var(--success)";
-  clearTimeout(btn._t);
-  btn._t = setTimeout(function(){
-    btn.textContent = btn.dataset.label;
-    btn.style.color = "";
-  }, 800);
+  flashLabel(btn, "Copied!", 800, {color: "var(--success)"});
 }
 
 // Address / Balance click-to-copy.
@@ -286,18 +295,7 @@ function copyPhone(btn){
   var dial = btn.getAttribute("data-dial") || "";
   if (!dial) return;
   syncCopy(dial);
-  if (!btn.dataset.label) {
-    btn.dataset.label = btn.textContent;
-  }
-  btn.textContent = "Copied " + dial;
-  btn.classList.add("copied");
-  clearTimeout(btn._t);
-  btn._t = setTimeout(function(){
-    btn.textContent = btn.dataset.label;
-    btn.classList.remove("copied");
-    var term = document.getElementById("q").value.trim().toLowerCase();
-    if (term) applyHighlight(term);
-  }, 1200);
+  flashLabel(btn, "Copied " + dial, 1200, {cls: "copied", after: rehighlightSearch});
 }
 
 // Contact bubble: built on first open (hydrateContactPanel), then toggled.
@@ -481,6 +479,23 @@ function planEmail(picks, subject, body){
   };
 }
 
+// Open a planned draft (planEmail) and say how: done("link") when the link
+// carried everything; otherwise the text is copied first, starting in this
+// same click (the browser only allows it while the click is fresh), and the
+// draft opened only once the copy has really succeeded, so "paste" never
+// pastes something else: done("copied"). The write takes milliseconds, well
+// inside the click's allowance for opening the mail program. When the
+// clipboard could not be reached, the whole message goes as a link anyway (it
+// may still work on this machine): done("not copied"). Shared by the email
+// templates and Report a problem (6.59).
+function openMailDraft(plan, done){
+  if (plan.copyText === null) { launchMail(plan.url); done("link"); return; }
+  copyText(plan.copyText, function(ok){
+    launchMail(ok ? plan.url : plan.longUrl);
+    done(ok ? "copied" : "not copied");
+  });
+}
+
 // Open the user's mail client (or Outlook on the web, in "owa" mode).
 //
 // NOTE: a web page cannot detect whether a mailto: handler actually opened.
@@ -560,30 +575,9 @@ function sendSelectedEmails(btn){
   var subject = asciiFold(tmpl.subjectFn(p));
   var body    = asciiFold(tmpl.body(p));
 
-  var plan = planEmail(picks, subject, body);
-  if (plan.copyText === null) { launchMail(plan.url); return; }
-
-  // Too long for a link. Copy first, starting in this same click (the
-  // browser only allows it while the click is fresh), and open the draft only
-  // once the copy has really succeeded, so "paste" never pastes something
-  // else. The write takes milliseconds, well inside the click's allowance
-  // for opening the mail program.
-  copyText(plan.copyText, function(ok){
-    if (ok) {
-      launchMail(plan.url);
-      var shown = btn.dataset.sendLabel || btn.textContent;
-      btn.dataset.sendLabel = shown;
-      btn.textContent = "Message copied - paste it into the draft (Ctrl+V)";
-      clearTimeout(btn._tSend);
-      btn._tSend = setTimeout(function(){
-        btn.textContent = btn.dataset.sendLabel;
-        delete btn.dataset.sendLabel;
-      }, 10000);
-      return;
-    }
-    // Could not reach the clipboard: try the whole message as a link anyway
-    // (it may still work on this machine) and say what to do if it does not.
-    launchMail(plan.longUrl);
+  openMailDraft(planEmail(picks, subject, body), function(how){
+    if (how === "copied") flashLabel(btn, "Message copied - paste it into the draft (Ctrl+V)", 10000);
+    if (how !== "not copied") return;
     alert("This message is too long to be sure Outlook will open it, and it " +
           "could not be copied for you.\n\nIf the draft does not appear, or " +
           "its text is cut short, write the message by hand.");

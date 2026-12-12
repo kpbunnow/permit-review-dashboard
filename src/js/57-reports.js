@@ -627,30 +627,49 @@ function freshnessState(meta, now){
 // "empty", "partial" (the source says its answer is bounded), "file",
 // "old" or "current", with the source's declared scope. Separate from the
 // freshness class (live / daily copy / unknown) and from fetch time.
+// One source's own coverage state, before its dependencies are looked at.
+function coverageOwnState(meta, now, c){
+  var state = freshnessState(meta, now);
+  if (state === "idle") return "not requested";
+  if (state === "refreshing") state = "loading";
+  if (meta && meta.unsupported) return "unsupported";
+  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) return "empty";
+  if (state === "current" && (c.complete === false || (meta && meta.partial))) return "partial";
+  return state;
+}
+
+// Is this source's own copy complete and current (a copy still showing while
+// a refresh runs counts by its last success)?
+function coverageOwnCurrent(meta, now, c){
+  if (!meta || meta.unsupported || meta.partial || c.complete === false) return false;
+  var copy = meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
+  return freshnessState(copy, now) === "current" && meta.at instanceof Date && !isNaN(meta.at.getTime());
+}
+
 function sourceCoverage(id, meta, now, reports, trail){
   var d = REPORT_SOURCES[id] || {}, c = d.contract || {};
-  var state = freshnessState(meta, now);
-  if (state === "idle") state = "not requested";
-  else if (state === "refreshing") state = "loading";
+  var state = coverageOwnState(meta, now, c);
   if (meta && meta.unsupported) state = "unsupported";
-  else if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) state = "empty";
-  else if (state === "current" && (c.complete === false || (meta && meta.partial))) state = "partial";
   reports = reports || STATE.reports || {}; trail = trail || [];
-  var ownState = state, dependencies = [], invalid = !Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id) || trail.indexOf(id) >= 0;
-  if (!invalid) (c.depends || []).forEach(function(dep){
+  var ownState = state, invalid = !Object.prototype.hasOwnProperty.call(REPORT_SOURCES, id) || trail.indexOf(id) >= 0;
+  var dependencies = invalid ? [] : (c.depends || []).map(function(dep){
     var value = sourceCoverage(dep, reports[dep], now, reports, trail.concat(id));
-    dependencies.push({id: dep, state: value.state, current: value.current});
+    return {id: dep, state: value.state, current: value.current};
   });
   var blocked = dependencies.some(function(dep){ return !dep.current; });
   if (invalid || dependencies.some(function(dep){ return dep.state === "unsupported"; })) state = "unsupported";
   else if (blocked) state = "dependency unavailable";
-  var copy = meta && meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
-  var current = !invalid && !blocked && !(meta && meta.unsupported) && c.complete !== false && !(meta && meta.partial) &&
-    freshnessState(copy, now) === "current" && !!(meta && meta.at instanceof Date && !isNaN(meta.at.getTime()));
-  return {state: state, ownState: ownState, blocked: blocked || invalid, current: current, dependencies: dependencies,
-    scope: c.scope || "", grain: c.grain || "", freshness: (meta && meta.freshness) || "unknown",
-    schema: (meta && meta.schema) || null, sourceAsOf: (meta && meta.sourceAsOf) || null,
-    bounds: c.bounds || null, depends: (c.depends || []).slice(), enriches: (c.enriches || []).slice()};
+  return coverageFacts({state: state, ownState: ownState, blocked: blocked || invalid,
+    current: !invalid && !blocked && coverageOwnCurrent(meta, now, c), dependencies: dependencies}, c, meta || {});
+}
+
+// What a coverage answer also says about the source: its contract's scope,
+// grain, bounds and links, and the answer's freshness, schema and as-of.
+function coverageFacts(out, c, m){
+  out.scope = c.scope || ""; out.grain = c.grain || ""; out.freshness = m.freshness || "unknown";
+  out.schema = m.schema || null; out.sourceAsOf = m.sourceAsOf || null;
+  out.bounds = c.bounds || null; out.depends = (c.depends || []).slice(); out.enriches = (c.enriches || []).slice();
+  return out;
 }
 
 // What the server says about the data underneath (REPORT_PROVENANCE in

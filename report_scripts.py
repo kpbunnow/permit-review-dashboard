@@ -547,13 +547,20 @@ DROP TABLE #rp;
 # One shared record/task predicate for the actual query and count-only probe.
 # Complete=Y is finished context, not current assignment work. Missing flags
 # remain missing and must be verified; never silently turn them into N.
+# The permit population the Building Code sources share (6.59: one copy of
+# the predicate three candidate lists repeated): an active Madison
+# Building or Zoning permit that is not void. Joined into the text at
+# import, so each query is still one fixed string (the text sent did not
+# change); tests/test_report_scripts.py checks each list keeps it.
+BUILDING_PERMIT_SCOPE_SQL = r"""WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
+  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)"""
+
 TASKS_CANDIDATE_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
 JOIN dbo.GPROCESS AS B
   ON A.SERV_PROV_CODE = B.SERV_PROV_CODE AND A.B1_PER_ID1 = B.B1_PER_ID1
  AND A.B1_PER_ID2 = B.B1_PER_ID2 AND A.B1_PER_ID3 = B.B1_PER_ID3
-WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
-  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
-  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+""" + BUILDING_PERMIT_SCOPE_SQL + r"""
   AND (A.B1_APPL_CLASS = 'COMPLETE' OR NULLIF(A.B1_APPL_CLASS,'') IS NULL)
   AND B.SD_CHK_LV1 = 'Y'
   AND (B.SD_CHK_LV2 <> 'Y' OR B.SD_CHK_LV2 IS NULL)
@@ -954,9 +961,7 @@ JOIN dbo.B1PERMIT AS A
 JOIN dbo.BPERMIT_DETAIL AS PD
   ON PD.SERV_PROV_CODE = A.SERV_PROV_CODE AND PD.B1_PER_ID1 = A.B1_PER_ID1
  AND PD.B1_PER_ID2 = A.B1_PER_ID2 AND PD.B1_PER_ID3 = A.B1_PER_ID3
-WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
-  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
-  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+""" + BUILDING_PERMIT_SCOPE_SQL + r"""
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""
 
@@ -974,9 +979,7 @@ CROSS APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate
       AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3
       AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
       AND G.SD_CHK_LV2 = 'Y') AS iss
-WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
-  AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning')
-  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+""" + BUILDING_PERMIT_SCOPE_SQL + r"""
   AND iss.IssuedDate >= DATEADD(day, -1096, CAST(GETDATE() AS date))
   AND iss.IssuedDate < DATEADD(day, 1, CAST(GETDATE() AS date))
   AND PD.B1_CLOSED_DATE IS NULL"""

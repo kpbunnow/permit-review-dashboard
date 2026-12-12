@@ -788,3 +788,24 @@ test("R7: saved observations move from the old label key to the new key only whe
   const both = {at: "x", items: {old: {}, neu: {}}};
   assert.equal(D.migrateWorkKeys(both, {neu: {}}, {neu: "old"}), both);
 });
+
+// 6.59: one reader for every database source's answer.
+test("parseSourceRows: root, layout check, scope, limit, via and parse stage", () => {
+  const ns = "Example_Source";
+  const doc = rows => '<Report xmlns="' + ns + '" Name="' + ns + '" DashboardSource="database">' +
+    rows.map(r => '<Details ' + Object.entries(r).map(([k, v]) => k + '="' + v + '"').join(" ") + '/>').join("") + '</Report>';
+  const spec = {namespace: ns, what: "example list",
+    check: row => row.RecordID ? "" : "a row has no RecordID.",
+    inScope: row => row.RecordID.indexOf("BLD") === 0};
+  const rows = D.parseSourceRows(doc([{RecordID: "BLD-1"}, {RecordID: "ZON-2"}, {RecordID: "BLD-3"}]), "The list", spec);
+  assert.deepEqual([...rows].map(r => r.RecordID), ["BLD-1", "BLD-3"]);
+  assert.equal(rows.scopeSkipped, 1);
+  assert.equal(rows.via, "database");
+  const wrong = (() => { try { D.parseSourceRows('<Report xmlns="Other"/>', "The list", spec); } catch (e) { return e; } })();
+  assert.match(wrong.message, /^The list is not the dashboard's example list\.$/);
+  assert.equal(wrong.stage, "parse");
+  assert.throws(() => D.parseSourceRows(doc([{Other: "x"}]), "The list", spec), /^Error: The list has an unexpected layout: a row has no RecordID\.$/);
+  assert.equal(D.parseSourceRows(doc([{RecordID: "ZON-1"}]), "L", Object.assign({}, spec, {skipCount: "kindSkipped"})).kindSkipped, 1);
+  assert.throws(() => D.parseSourceRows(doc([{RecordID: "BLD-1"}, {RecordID: "BLD-2"}]), "L", Object.assign({}, spec, {maxRows: 1})));
+  assert.equal(D.reportRootMatches(null, ns), false);
+});
