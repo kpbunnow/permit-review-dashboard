@@ -22,6 +22,11 @@
 // many two-year permits, three contacts each and an inspection summary, and
 // times opening it and its
 // queues.
+// SCALE_INTAKE=5000 (6.55) answers the Online Permits intake list with that
+// many records split over Intake, Needs Information and Left at Intake, and
+// times opening the tab, each queue, a search, Metrics and a Refresh. It also
+// FAILS the run if the chip counts are not exactly the synthetic split, or if
+// a failed intake refresh loses the list or does not say so.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), os = require('node:os');
 const {chromium} = require('playwright');
@@ -104,6 +109,30 @@ function issuedContactsXml(records){
   return parts.join('');
 }
 
+// The Online Permits intake answer (6.55): record r is Intake (r % 3 == 0),
+// Needs Information (1: by task status, or by record status every fourth) or
+// Left at Intake (2), with an applicant and a professional on each.
+function intakeSplit(records){
+  const n = [0, 0, 0];
+  for (let r = 0; r < records; r++) n[r % 3]++;
+  return {intake: n[0], needinfo: n[1], intakeother: n[2]};
+}
+function intakeXml(records){
+  const parts = ['<Report xmlns="DashboardOnlineIntake" Name="DashboardOnlineIntake" DashboardSource="database"><Intake><Details_Collection>'];
+  const day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) + 'T09:00:00'; };
+  for (let r = 0; r < records; r++) {
+    const kind = r % 3, byRecord = kind === 1 && r % 4 === 1;
+    const status = kind === 0 ? 'Online Submittal' : kind === 1 ? (byRecord ? 'Additional Info Required' : 'Pending Payment') : ['In Process', 'Issued', 'Withdrawn'][r % 3 === 2 ? (r >> 2) % 3 : 0];
+    parts.push('<Details RecordID="BLDRES-2099-' + String(r).padStart(6, '0') + '" FiledDate="' + day(r % 40) + '" RecordStatus="' + status + '" RecordStatusDate="' + day(r % 30) + '"' +
+      ' RecordGroup="Permitting" RecordType="Building" RecordSubType="Residential" RecordCategory="NA" Address="' + (100 + r) + ' Example Ln" Description="Synthetic online submittal ' + r + '" Balance="' + (r % 5 ? '0.00' : '75.00') + '"' +
+      (kind === 1 && !byRecord ? ' IntakeStatus="Add&apos;l Info Req&apos;d" IntakeStatusDate="' + day(r % 20) + '" IntakeComment="Synthetic request ' + r + '"' : '') +
+      ' ApplicantName="Pat Example ' + (r % 400) + '" ApplicantPhone="60855501' + String(r % 100).padStart(2, '0') + '" ApplicantEmail="pat' + (r % 400) + '@example.com"' +
+      ' ProfType="Contractor" ProfBusiness="Example Builder ' + (r % 300) + '" ProfPhone="6085550199" ProfEmail="builder' + (r % 300) + '@example.com" />');
+  }
+  parts.push('</Details_Collection></Intake></Report>');
+  return parts.join('');
+}
+
 // The page, with a counter of completed filter passes (the same hook as
 // performance_audit.cjs) so a search is timed to the pass it started.
 function pageHtml(){
@@ -111,7 +140,7 @@ function pageHtml(){
   const end = html.lastIndexOf('})();');
   return html.slice(0, end) +
     'window.__scale={STATE:STATE,PERF:PERF,passes:0,taskLoads:0};var scaleFilter=perfFilter;perfFilter=function(ms){window.__scale.passes++;return scaleFilter(ms);};' +
-    'var scaleSource=perfSource;perfSource=function(id,facts){if(id==="tasks")window.__scale.taskLoads++;return scaleSource(id,facts);};' +
+    'var scaleSource=perfSource;perfSource=function(id,facts){if(id==="tasks")window.__scale.taskLoads++;if(id==="intake")window.__scale.intakeLoads=(window.__scale.intakeLoads||0)+1;return scaleSource(id,facts);};' +
     html.slice(end);
 }
 
@@ -132,8 +161,12 @@ async function main(){
     bodies['/db/issued_contacts.xml'] = [issuedContactsXml(+process.env.SCALE_ISSUED), 'application/xml'];
     bodies['/db/issued_inspections.xml'] = [issuedInspectionsXml(+process.env.SCALE_ISSUED), 'application/xml'];
   }
+  const intakeRecords = +(process.env.SCALE_INTAKE || 0);
+  if (intakeRecords) bodies['/db/intake.xml'] = [intakeXml(intakeRecords), 'application/xml'];
+  let failIntake = false;
   const payloadMb = Math.round(Buffer.byteLength(bodies['/db/tasks.xml'][0]) / 1e5) / 10;
   const server = http.createServer((q, r) => {
+    if (failIntake && q.url.split('?')[0] === '/db/intake.xml') { r.writeHead(503, {'Content-Type': 'text/plain'}); return r.end('synthetic outage'); }
     const hit = bodies[q.url.split('?')[0]];
     if (!hit) { r.writeHead(404, {'Content-Type': 'text/plain'}); return r.end('synthetic unavailable source'); }
     r.writeHead(200, {'Content-Type': hit[1], 'X-Dashboard-Freshness': 'live', 'X-Dashboard-Schema': q.url.split('?')[0] === '/db/issued.xml' ? '3' : '1'}); r.end(hit[0]);
@@ -222,9 +255,58 @@ async function main(){
       console.log(JSON.stringify({issued: +process.env.SCALE_ISSUED, issuedMb, shown: await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length),
         heapMb: await p.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null)}));
     }
+    if (intakeRecords) {
+      const intakeMb = Math.round(Buffer.byteLength(bodies['/db/intake.xml'][0]) / 1e5) / 10, want = intakeSplit(intakeRecords);
+      const chips = () => p.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('#queueChips [data-queue-view]'))
+        .map(b => [b.getAttribute('data-queue-view'), b.querySelector('.subchip-n, .card-n').textContent])));
+      await lap('view_online_permits', async () => {
+        await p.locator('input[name=rt][value=issue]').locator('..').click();
+        await p.waitForFunction(() => window.__scale.STATE.reports.intake && window.__scale.STATE.reports.intake.ok &&
+          !document.getElementById('refreshBtn').disabled && /^\d/.test((document.querySelector('#queueChips [data-queue-view=intake]') || {}).textContent || ''));
+      });
+      const counted = await chips();
+      for (const k of Object.keys(want)) if (+counted[k] !== want[k]) throw Error('Online Permits chip ' + k + ' shows ' + counted[k] + ', expected ' + want[k]);
+      for (const view of ['intake', 'needinfo', 'intakeother'])
+        await lap('queue_' + view, async () => {
+          await p.locator('#queueChips [data-queue-view="' + view + '"]').click();
+          await p.waitForFunction(v => document.querySelector('input[name=rt][value="' + v + '"]').checked, view);
+          const shown = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+          if (shown !== want[view]) throw Error('queue ' + view + ' lists ' + shown + ', expected ' + want[view]);
+        });
+      await lap('intake_search', () => search('Example Builder 42 Ln'));
+      const found = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+      await lap('intake_search_clear', () => search(''));
+      await lap('intake_metrics', async () => { await p.locator('#metricsBtn').click(); await p.waitForSelector('#metricsPanel:not(.hidden)'); });
+      const trend = await p.locator('#metricsPanel').innerText();
+      if (!/Daily counts on this computer/.test(trend)) throw Error('the intake Metrics panel has no daily counts');
+      await p.locator('#metricsBtn').click();
+      const loads = await p.evaluate(() => window.__scale.intakeLoads || 0);
+      await lap('intake_refresh', async () => {
+        await p.locator('#refreshBtn').click();
+        await p.waitForFunction(b => (window.__scale.intakeLoads || 0) > b && !document.getElementById('refreshBtn').disabled, loads);
+      });
+      // Recovery: a failed refresh keeps every listed record and says so.
+      const listed = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+      failIntake = true;
+      await lap('intake_failed_refresh', async () => {
+        await p.locator('#refreshBtn').click();
+        await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && window.__scale.STATE.reports.intake &&
+          window.__scale.STATE.reports.intake.stale);
+      });
+      const kept = await p.evaluate(() => document.querySelectorAll('.rec:not(.hidden)').length);
+      if (kept !== listed) throw Error('a failed intake refresh changed the list from ' + listed + ' to ' + kept);
+      failIntake = false;
+      await lap('intake_recovered', async () => {
+        await p.locator('#refreshBtn').click();
+        await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled && window.__scale.STATE.reports.intake &&
+          window.__scale.STATE.reports.intake.ok && !window.__scale.STATE.reports.intake.stale);
+      });
+      console.log(JSON.stringify({intake: intakeRecords, intakeMb, chips: counted, searchFound: found, keptAfterFailure: kept,
+        heapMb: await p.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null)}));
+    }
     console.log(JSON.stringify({ms, end, errors}));
     if (errors.length) throw Error(errors.join('; '));
   } finally { await browser.close(); server.close(); }
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exitCode = 1; });
-module.exports = {mainXml, tasksXml, issuedXml, issuedContactsXml, issuedInspectionsXml};
+module.exports = {mainXml, tasksXml, issuedXml, issuedContactsXml, issuedInspectionsXml, intakeXml, intakeSplit};

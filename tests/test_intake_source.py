@@ -121,5 +121,86 @@ class IntakePopulationTests(unittest.TestCase):
         self.assertEqual(self.run_shared("SELECT COUNT(*)")[0][0], 5)
 
 
+class IntakeQueueProbeTests(unittest.TestCase):
+    """6.55: the three per-queue probes split the population exactly as the
+    page's intakeItemQueue does, and add up to db_intake_live."""
+
+    def setUp(self):
+        db = sqlite3.connect(":memory:")
+        db.executescript("""
+            CREATE TABLE B1PERMIT (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, B1_ALT_ID, REC_STATUS, B1_APPL_STATUS);
+            CREATE TABLE GPROCESS (SERV_PROV_CODE, B1_PER_ID1, B1_PER_ID2, B1_PER_ID3, SD_PRO_DES, SD_CHK_LV1, SD_CHK_LV2,
+                                   SD_APP_DES, G6_STAT_DD, SD_STP_NUM);
+        """)
+        # (id, record status, [(open Intake task status, status date, step)])
+        rows = [
+            ("1", "Online Submittal", [(None, "2026-12-01", 1)]),                       # Intake
+            ("2", "Online Submittal", [("Received", "2026-12-01", 1)]),                 # Intake
+            ("3", " Online Submittal ", [(None, "2026-12-01", 1)]),                     # Intake (spaces)
+            ("4", "Online Submittal", [("Add'l Info Req'd", "2026-12-02", 1)]),         # Needs Information
+            ("5", "In Process", [("Application Incomplete", "2026-12-02", 1)]),         # Needs Information
+            ("6", "Additional Info Required", [(None, "2026-12-02", 1)]),               # Needs Information
+            ("7", "Online Submittal", [("Received", "2026-12-03", 2),
+                                        ("Add'l Info Req'd", "2026-12-01", 1)]),        # latest says Received: Intake
+            ("8", "Online Submittal", [("Received", "2026-12-01", 1),
+                                        ("Add'l Info Req'd", "2026-12-03", 2)]),        # latest asks for more
+            ("9", "Issued", [(None, "2026-12-01", 1)]),                                 # Left at Intake
+            ("10", None, [(None, "2026-12-01", 1)]),                                    # Left at Intake (no status)
+            ("11", "Withdrawn", [("Received", "2026-12-01", 1)]),                       # Left at Intake
+        ]
+        for n, status, tasks in rows:
+            db.execute("INSERT INTO B1PERMIT VALUES ('MADISON', ?, 'X', 'Y', ?, 'A', ?)", (n, "BLDRES-2099-" + n, status))
+            for task_status, day, step in tasks:
+                db.execute("INSERT INTO GPROCESS VALUES ('MADISON', ?, 'X', 'Y', 'Intake', 'Y', 'N', ?, ?, ?)",
+                           (n, task_status, day, step))
+        self.db = db
+
+    def count(self, name):
+        sql = dict(rs.DB_PROBES)[name]
+        self.assertTrue(sql.startswith("EXEC ('SELECT COUNT_BIG(*) ") and sql.endswith("') AT ERDBPROD"), name)
+        inner = sql[len("EXEC ('"):-len("') AT ERDBPROD")].replace("''", "'")
+        # SQLite has no CROSS APPLY / TOP: the latest open Intake task's
+        # status becomes the same query as a correlated subquery.
+        m = re.search(r"CROSS APPLY \(SELECT TOP 1 (.*?) AS TaskStatus(.*?)\) AS it\n", inner, re.S)
+        self.assertTrue(m, name)
+        latest = "(SELECT %s%s LIMIT 1)" % (m.group(1), m.group(2))
+        inner = inner[:m.start()] + inner[m.end():]
+        inner = inner.replace("it.TaskStatus", latest).replace("COUNT_BIG(", "COUNT(")
+        inner = inner.replace("dbo.", "").replace("ISNULL(", "IFNULL(")
+        return self.db.execute(inner).fetchone()[0]
+
+    def test_each_queue_counts_what_its_chip_lists(self):
+        self.assertEqual(self.count("db_intake_queue_intake"), 4)      # 1, 2, 3, 7
+        self.assertEqual(self.count("db_intake_queue_needinfo"), 4)    # 4, 5, 6, 8
+        self.assertEqual(self.count("db_intake_queue_other"), 3)       # 9, 10, 11
+
+    def test_the_queues_add_up_to_the_whole_population(self):
+        total = self.db.execute("SELECT COUNT(*) " + rs.INTAKE_CANDIDATE_FROM_SQL.replace("dbo.", "")
+                                .replace("ISNULL(", "IFNULL(")).fetchone()[0]
+        self.assertEqual(total, 11)
+        self.assertEqual(sum(self.count(n) for n in ("db_intake_queue_intake", "db_intake_queue_needinfo",
+                                                    "db_intake_queue_other")), total)
+
+    def test_the_statuses_are_the_pages(self):
+        with open(os.path.join(ROOT, "src", "js", "10-config.js"), encoding="utf-8") as fh:
+            config = fh.read()
+        lists = {}
+        for key in ("ADDITIONAL_INFO_TASK_STATUSES", "ADDITIONAL_INFO_RECORD_STATUSES"):
+            lists[key] = re.findall(r'"([^"]+)"', re.search(key + r": \[([^\]]*)\]", config).group(1))
+        online = re.search(r'ONLINE_STATUS: "([^"]+)"', config).group(1)
+        sql = rs._INTAKE_NEEDS_INFO_SQL
+        self.assertEqual(re.findall(r"'((?:[^']|'')+)'", sql.split(" OR ")[0]),
+                         [s.replace("'", "''") for s in lists["ADDITIONAL_INFO_TASK_STATUSES"]])
+        self.assertEqual(re.findall(r"'([^']+)'", sql.split(" OR ")[1]), lists["ADDITIONAL_INFO_RECORD_STATUSES"])
+        self.assertEqual(rs._INTAKE_ONLINE_SQL, "A.RecordStatus = '%s'" % online)
+        self.assertEqual(rs.INTAKE_QUEUE_FROM_SQL.count(rs.INTAKE_CANDIDATE_FROM_SQL), 1)
+
+    def test_diagnose_names_each_queue(self):
+        for name in ("db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other"):
+            status, message = sd._db_probe_success(name, 12)
+            self.assertEqual(status, "pass")
+            self.assertIn("(12 ", message)
+            self.assertIn("Ask the database administrator whether", sd._db_probe_failure(name, "!404"))
+
 if __name__ == "__main__":
     unittest.main()

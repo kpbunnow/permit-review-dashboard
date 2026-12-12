@@ -1,0 +1,40 @@
+"""CI runs every browser scenario area (6.55): the areas in
+tools/browser_smoke.cjs, the files in tools/smoke/ and the CI groups agree."""
+import os
+import re
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _read(*parts):
+    with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
+class BrowserAreaTests(unittest.TestCase):
+
+    def areas(self):
+        found = re.search(r"const AREAS = \[([^\]]*)\];", _read("tools", "browser_smoke.cjs"))
+        self.assertTrue(found)
+        return re.findall(r'"([a-z]+)"', found.group(1))
+
+    def test_every_area_file_is_listed(self):
+        files = sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "tools", "smoke"))
+                       if f.endswith(".cjs") and f != "common.cjs")
+        self.assertEqual(sorted(self.areas()), files)
+
+    def test_ci_runs_each_area_exactly_once(self):
+        groups = re.findall(r"^\s+- areas: ([a-z ]+)$", _read(".github", "workflows", "ci.yml"), re.M)
+        self.assertGreater(len(groups), 1)
+        listed = [a for g in groups for a in g.split()]
+        self.assertEqual(sorted(listed), sorted(self.areas()))
+
+    def test_the_combined_result_keeps_its_name(self):
+        ci = _read(".github", "workflows", "ci.yml")
+        self.assertIn("    name: Browser regressions\n    if: always()\n    needs: [browser]", ci)
+        self.assertIn('test "${{ needs.browser.result }}" = "success"', ci)
+
+
+if __name__ == "__main__":
+    unittest.main()

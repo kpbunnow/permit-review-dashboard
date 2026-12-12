@@ -152,7 +152,7 @@ filters store it), selector, cards and source. These fields join them:
 | `queueCards: true` | parent | The chips replace the parent's own status cards (drawn like cards) | Issued permits (6.46) |
 | `queueSelfLabel` | parent | The parent is itself a chip, under this name, after the main ones | Online Permits shows "Ready To Issue" (6.51) |
 | `queueMain: true` | a queue | Drawn among the main chips; queues without it follow under "More" | Intake and Needs Information |
-| `countsNeed: "<source>"` | a queue | Its chip shows "…" until that source has loaded, never a misleading 0 | Issued queues that read the inspection summary |
+| `countsNeed: "<source>"` | a queue, or a `queueSelfLabel` parent | Its chip shows "…" until that source has loaded, never a misleading 0. On the parent it is a second source its own chip waits for; its queues should then `alsoLoads` it | Issued queues that read the inspection summary; Ready To Issue reads `main` (6.55) |
 | `alsoLoads: [...]` | any view | Extra reports fetched with the view, for chip counts (`reportsInSection`) | Online Permits loads `intake`; the intake queues load `issuance` |
 | `loadOnOpen: true` | any view | Its report is fetched only while one of its views is open | Issued permits; the intake queues |
 | `metricsExtra: fn` | a record view | More HTML for its Metrics panel | The intake queues' daily counts (6.53) |

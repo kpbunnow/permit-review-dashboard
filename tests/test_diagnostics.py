@@ -290,7 +290,8 @@ class DatabaseDiagnosticTests(unittest.TestCase):
                "db_issued_assigned": 300, "db_issued_assigned_named": 298,
                "db_issued_one_year": 21000, "db_issued_two_years": 40000, "db_issued_five_years": 90000,
                "db_issued_inspections_live": 25000, "db_issued_old_form": 300,
-               "db_intake_live": 1582}
+               "db_intake_live": 1582, "db_intake_queue_intake": 900,
+               "db_intake_queue_needinfo": 400, "db_intake_queue_other": 282}
 
     def windows(self, stack):
         stack.enter_context(mock.patch.object(sd.os, "name", "nt"))

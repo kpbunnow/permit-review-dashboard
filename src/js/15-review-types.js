@@ -253,7 +253,9 @@ function intakeCardBlurbs(){
 //   queueLabel the queue's chip and Queue-list name (default label)
 //   why        the queue chip's hover text
 //   countsNeed a source the queue's count reads: its chip shows "\u2026"
-//              until that source has loaded
+//              until that source has loaded. On a queueSelfLabel parent it
+//              is a second source its own chip waits for (6.55: Ready To
+//              Issue reads "main" for its Building Code exclusion)
 //   queueCards  its queue views (queueOf) show as its status cards (6.46:
 //              Issued permits); in a queue they stay a chip row
 //   queueSelfLabel  the view is itself one of its queue chips, under this
@@ -311,7 +313,9 @@ var REVIEW_TYPES = [
     queueSelfLabel: "Ready To Issue", alsoLoads: ["intake"],
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
-    requires: ["hasiss"], excludes: ["hasplan"],
+    // That flag comes from the main report, so its chip waits for it too
+    // (6.55: a cold start on an intake queue briefly counted those permits).
+    requires: ["hasiss"], excludes: ["hasplan"], countsNeed: "main",
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -367,7 +371,7 @@ var REVIEW_TYPES = [
   { id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
@@ -377,7 +381,7 @@ var REVIEW_TYPES = [
   { id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
@@ -387,7 +391,7 @@ var REVIEW_TYPES = [
   { id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
-    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance"],
+    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",

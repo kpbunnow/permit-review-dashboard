@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.55
+
+- **The Ready To Issue count is right when the dashboard opens on an intake queue.** Ready To Issue leaves out permits listed under Building Code (6.45), and only the main report says which permits those are. A saved view that opened straight on Intake, Needs Information or Left at Intake never loaded that report, so the Ready To Issue chip counted Building Code permits too. The intake queues now load the main report as well, and the Ready To Issue chip shows "…" until it has arrived.
+- **`--diagnose --database` counts each Online Permits queue.** Three new checks count Intake, Needs Information and Left at Intake with the same rules as the chips, so one run can be compared with the dashboard and with Accela. Together they equal the existing total (`db_intake_live`).
+- **Developers:** CI runs the browser tests in four parallel groups; a final check named "Browser regressions" passes only when all four do. `tools/scale_audit.cjs` gains `SCALE_INTAKE=<records>`, which times the Online Permits tab at that size and fails unless the chip counts are exact and a failed refresh keeps the list.
+
 ## 6.54
 
 Nothing staff see changes; this release reorganizes the program files so they are easier to maintain.

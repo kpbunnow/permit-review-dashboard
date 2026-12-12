@@ -67,7 +67,7 @@ import source_requests
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.54"
+VERSION = "6.55"
 
 # Port the server listens on. 8765 is a high port, which any normal user
 # account can bind - no administrator rights needed. Do not change this to
@@ -1221,6 +1221,9 @@ _DB_PROBE_LABELS = {
     "db_issued_old_form": "the issued permits found the 6.38 way (timing comparison)",
     "db_history_live": "live Accela data for the review history",
     "db_intake_live": "live Accela data for the online intake queue",
+    "db_intake_queue_intake": "the Intake queue",
+    "db_intake_queue_needinfo": "the Needs Information queue",
+    "db_intake_queue_other": "the Left at Intake queue",
 }
 
 
@@ -1240,7 +1243,8 @@ def _db_probe_failure(name, code):
                     "db_issued_contacts_live", "db_inspections_live",
                     "db_issued_assigned", "db_issued_assigned_named",
                     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
-                    "db_issued_inspections_live", "db_issued_old_form", "db_intake_live"):
+                    "db_issued_inspections_live", "db_issued_old_form", "db_intake_live",
+                    "db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1289,6 +1293,9 @@ def _db_probe_success(name, value):
                "db_issued_old_form": "%d permits, which should equal the issued-permit count",
                "db_history_live": "%d review statuses in the last 180 days",
                "db_intake_live": "%d BLD records at an open Intake task",
+               "db_intake_queue_intake": "%d new online submittals",
+               "db_intake_queue_needinfo": "%d waiting on the applicant",
+               "db_intake_queue_other": "%d records that moved on with Intake still open",
                "db_site_plan_live": "%d Site Plan tasks"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
