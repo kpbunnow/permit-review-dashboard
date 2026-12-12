@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import signal
 import socket
 import time
@@ -91,6 +92,17 @@ class VerificationKitTests(unittest.TestCase):
                     try:os.killpg(proc.pid,signal.SIGTERM)
                     except ProcessLookupError:pass
                 proc.communicate(timeout=10)
+                # Windows releases the ended preview's hold on its folder a
+                # moment after the process is gone (WinError 32 on cleanup in
+                # CI), so give it a few seconds before the folder is removed.
+                for _ in range(50):
+                    try:
+                        shutil.rmtree(folder)
+                        break
+                    except FileNotFoundError:
+                        break
+                    except PermissionError:
+                        time.sleep(.1)
 
 
 
