@@ -29,8 +29,8 @@ limits. It keeps exact control labels so staff can find the right button.
 Prose uses short sentences, direct steps and plain words. A local, dictionary-free
 Flesch–Kincaid estimate was about grade 5, with about 10 words per sentence;
 this is an approximate prose check, not a certified reading-level assessment.
-Fixed UI labels, tables, headings and picture captions were excluded from that
-estimate. Keep the target **grade 10 or lower**, but use judgment rather than
+Tables, headings and picture captions were excluded from that estimate;
+control names within the prose were kept. Keep the target **grade 10 or lower**, but use judgment rather than
 changing a correct control name just to improve a score.
 
 ## Coverage map
@@ -50,6 +50,11 @@ changing a correct control name just to improve a score.
 Paths in the middle column are under `src/js/`, except the fixed SQL in
 `report_scripts.py`. This is a documentation map, not another status register.
 See [ROADMAP.md](../ROADMAP.md) for development and external acceptance status.
+
+Review and validation: [PR #209](https://github.com/kpbunnow/permit-review-dashboard/pull/209).
+Local checks passed: 616 Python tests (18 platform skips), 475 JavaScript tests
+and 146 Chromium scenarios. Required Windows/Ubuntu and browser CI is linked
+from the PR and must pass on the exact final head before merge.
 
 ## Editing and validation
 
