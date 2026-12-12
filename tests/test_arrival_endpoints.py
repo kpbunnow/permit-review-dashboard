@@ -201,3 +201,53 @@ class EndpointTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, sd, "ARRIVALS", sd.ARRIVALS)
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_placeholder_without_a_model(self):
+        sd.ARRIVALS = svc.ArrivalRuntime(None, svc.UnverifiedRouteSource(), clock=lambda: NOON)
+        self.assertEqual(sd._arrival_diagnostics(), {
+            "route_source": "not_verified", "model_available": False, "model_origin": None,
+            "model_category": "not_configured", "model_version": None, "model_short_hash": None,
+            "calibrated_through": None, "model_stale": None})
+
+    def test_a_ready_model_names_identity_but_no_folder(self):
+        share = os.path.join(self.tmp, "PRIVATE-share")
+        publish_fixture_pack(share)
+        packs = arrival_model.PackSource(share, os.path.join(self.tmp, "PRIVATE-local"))
+        sd.ARRIVALS = svc.ArrivalRuntime(packs, svc.FixtureRouteSource(ROUTES), clock=lambda: NOON)
+        got = sd._arrival_diagnostics()
+        self.assertEqual((got["route_source"], got["model_available"], got["model_origin"], got["model_version"]),
+                         ("synthetic", True, "share", "v10"))
+        self.assertRegex(got["model_short_hash"], r"^[0-9a-f]{12}$")
+        self.assertNotIn("PRIVATE", json.dumps(got))
+        self.assertNotIn("arrival_model_", json.dumps(got))       # no pack file name
+
+    def test_odd_text_is_dropped_and_failure_is_safe(self):
+        class Odd(object):
+            def status(self):
+                return 200, json.dumps({"route_source": "C:\\\\Users\\\\someone", "available": True,
+                                        "model": {"model_version": "v 10 <b>"}, "stale": "yes"}).encode()
+        sd.ARRIVALS = Odd()
+        got = sd._arrival_diagnostics()
+        self.assertEqual((got["route_source"], got["model_version"], got["model_stale"]), (None, None, None))
+
+        class Broken(object):
+            def status(self):
+                raise OSError("\\\\\\\\server\\\\share")
+        sd.ARRIVALS = Broken()
+        with self.assertLogs("permit_dashboard", "WARNING"):
+            got = sd._arrival_diagnostics()
+        self.assertEqual(got, {"route_source": None, "model_available": False, "model_category": "error"})
+
+    def test_the_report_carries_it_without_changing_the_result(self):
+        sd.ARRIVALS = svc.ArrivalRuntime(None, svc.UnverifiedRouteSource(), clock=lambda: NOON)
+        report = sd.collect_diagnostics(skip_ssrs=True)
+        self.assertEqual(report["arrivals"]["route_source"], "not_verified")
+        self.assertEqual(report["result"], sd.collect_diagnostics(skip_ssrs=True)["result"])
+        self.assertNotIn("arrivals", [c["check"] for c in report["checks"]])

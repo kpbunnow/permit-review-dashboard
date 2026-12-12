@@ -53,6 +53,16 @@ function diagnosticsLines(report){
   (report.checks || []).forEach(function(c){
     lines.push("- " + plain(c.check, 60) + ": " + plain(c.status, 20) + ". " + plain(c.message, 300));
   });
+  // The Inspections state (information only; it never fails the checks).
+  var a = report.arrivals;
+  if (a && typeof a === "object") {
+    var model = a.model_available
+      ? plain(a.model_version, 40) + " (" + plain(a.model_short_hash, 20) + "), calibrated through " +
+        plain(a.calibrated_through, 10) + ", from the " + (a.model_origin === "last_good" ? "saved copy on this computer" : "shared folder") +
+        (a.model_stale ? ", not recalibrated recently" : "")
+      : "not available (" + plain(a.model_category || "unknown", 30) + ")";
+    lines.push("- inspections (information): route source " + plain(a.route_source || "unknown", 20) + "; model " + model);
+  }
   return lines;
 }
 
