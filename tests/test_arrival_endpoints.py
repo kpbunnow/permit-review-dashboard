@@ -1,0 +1,203 @@
+"""6.65: the Inspections endpoints, the model setting and the placeholder
+route source. Synthetic routes and the synthetic fixture pack only."""
+
+import datetime
+import hashlib
+import http.client
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import arrival_model  # noqa: E402
+import arrival_service as svc  # noqa: E402
+import launch_app as la  # noqa: E402
+import make_arrival_envelope_fixture as fx  # noqa: E402
+import serve_dashboard as sd  # noqa: E402
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "arrival")
+NOON = datetime.datetime(2026, 12, 14, 18, 0, tzinfo=datetime.timezone.utc)   # noon in Madison
+ROUTES = json.dumps({"rows": fx.route_rows()}).encode("utf-8")
+
+
+def publish_fixture_pack(folder):
+    with open(os.path.join(FIXTURES, "pack_main.json"), "rb") as f:
+        data = f.read()
+    name = "arrival_model_v10_20261212_%s.json" % hashlib.sha256(data).hexdigest()[:12]
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name), "wb") as f:
+        f.write(data)
+    with open(os.path.join(folder, name + ".sha256"), "w", newline="\n") as f:
+        f.write("%s  %s\n" % (hashlib.sha256(data).hexdigest(), name))
+    with open(os.path.join(folder, "current.txt"), "w") as f:
+        f.write(name + "\n")
+
+
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def runtime(self, routes=None, pack=True, now=NOON):
+        source = svc.FixtureRouteSource(routes or ROUTES) if routes is not False else svc.UnverifiedRouteSource()
+        packs = None
+        if pack:
+            share = os.path.join(self.tmp, "share")
+            publish_fixture_pack(share)
+            packs = arrival_model.PackSource(share, os.path.join(self.tmp, "local"))
+        return svc.ArrivalRuntime(packs, source, clock=lambda: now)
+
+    def test_placeholder_source_shows_nothing(self):
+        rt = self.runtime(routes=False)
+        code, body = rt.status()
+        status = json.loads(body)
+        self.assertEqual((code, status["route_source"], status["today"]), (200, "not_verified", "2026-12-14"))
+        code, body = rt.predictions()
+        env = json.loads(body)
+        self.assertEqual(code, 200)
+        self.assertEqual(env["source"], {"state": "failed", "category": "not_verified"})
+        self.assertEqual(env["stops"], [])
+
+    def test_synthetic_routes_with_a_model(self):
+        rt = self.runtime()
+        code, body = rt.predictions()
+        env = json.loads(body)
+        self.assertEqual(code, 200)
+        self.assertEqual(env["date"], "2026-12-14")
+        self.assertEqual(env["source"]["freshness"], "synthetic")
+        self.assertEqual(env["model"]["state"], "ready")
+        self.assertEqual(env["model"]["origin"], "share")
+        self.assertEqual(env["counts"]["projected_stops"], 7)
+        # Same route and model: the same bytes come back (cache by identity).
+        self.assertIs(rt.predictions()[1], body)
+        status = json.loads(rt.status()[1])
+        self.assertTrue(status["available"])
+        self.assertEqual(status["route_source"], "synthetic")
+
+    def test_no_model_anywhere_is_route_order_only(self):
+        env = json.loads(self.runtime(pack=False).predictions()[1])
+        self.assertEqual(env["model"]["state"], "not_enabled")
+        self.assertEqual(env["counts"]["stops"], 11)
+        status = json.loads(self.runtime(pack=False).status()[1])
+        self.assertEqual((status["available"], status["category"]), (False, "not_configured"))
+
+    def test_dates(self):
+        staff = self.runtime(routes=False)
+        self.assertEqual(staff.predictions("2026-12-13")[0], 400)       # today only
+        self.assertEqual(staff.predictions("2026-12-14")[0], 200)
+        self.assertEqual(staff.predictions("12/14/2026")[0], 400)
+        dev = self.runtime()
+        self.assertEqual(json.loads(dev.predictions("2026-12-01")[1])["date"], "2026-12-01")
+        lost = self.runtime(now=datetime.datetime(2006, 1, 1, tzinfo=datetime.timezone.utc))
+        self.assertEqual(lost.predictions()[0], 503)
+
+    def test_invalid_synthetic_rows_fail_the_answer_not_the_server(self):
+        bad = json.dumps({"rows": [{"Agency": "MADISON"}]}).encode("utf-8")
+        env = json.loads(self.runtime(routes=bad).predictions()[1])
+        self.assertEqual(env["source"], {"state": "failed", "category": "identity"})
+        with self.assertRaises(svc.RouteError):
+            svc.FixtureRouteSource(b"not json")
+
+
+class SettingTests(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, sd, "ARRIVALS", sd.ARRIVALS)
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_default_folder_is_inside_the_update_folder(self):
+        with mock.patch.dict(os.environ, {sd.ARRIVAL_MODEL_ENV: "", sd.ARRIVAL_FIXTURE_ENV: ""}):
+            rt = sd.set_arrival_sources("", os.path.join(self.tmp, "updates"), os.path.join(self.tmp, "local"))
+            self.assertEqual(rt.pack_source._share, os.path.join(self.tmp, "updates", "arrival_model"))
+            self.assertEqual(rt.route_source.state, "not_verified")
+            rt = sd.set_arrival_sources(os.path.join(self.tmp, "models"), os.path.join(self.tmp, "updates"), None)
+            self.assertEqual(rt.pack_source._share, os.path.join(self.tmp, "models"))
+            self.assertIsNone(sd.set_arrival_sources("", "", None).pack_source)
+
+    def test_the_fixture_is_developer_only_and_checked(self):
+        path = os.path.join(self.tmp, "routes.json")
+        with open(path, "wb") as f:
+            f.write(ROUTES)
+        with mock.patch.dict(os.environ, {sd.ARRIVAL_FIXTURE_ENV: path}):
+            self.assertEqual(sd.set_arrival_sources().route_source.state, "synthetic")
+        with open(path, "wb") as f:
+            f.write(b"{")
+        with mock.patch.dict(os.environ, {sd.ARRIVAL_FIXTURE_ENV: path}):
+            with self.assertLogs("permit_dashboard", "WARNING"):
+                self.assertEqual(sd.set_arrival_sources().route_source.state, "not_verified")
+
+    def test_settings_reach_the_server(self):
+        with tempfile.TemporaryDirectory() as root:
+            settings = la.read_settings(root, ROOT)
+            self.assertEqual(settings["arrival_model_source"], "")       # ships blank
+        with mock.patch.dict(os.environ, {sd.ARRIVAL_MODEL_ENV: ""}):
+            la.apply_data_sources({"arrival_model_source": os.path.join(self.tmp, "m"), "update_source": ""},
+                                  self.tmp)
+        self.assertEqual(sd.ARRIVALS.pack_source._share, os.path.join(self.tmp, "m"))
+        self.assertEqual(sd.ARRIVALS.pack_source._last_good, os.path.join(self.tmp, "arrival_model"))
+
+
+class EndpointTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = sd.ThreadingHTTPServer(("127.0.0.1", 0), sd.DashboardHandler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        self.addCleanup(setattr, sd, "ARRIVALS", sd.ARRIVALS)
+        sd.ARRIVALS = svc.ArrivalRuntime(None, svc.FixtureRouteSource(ROUTES), clock=lambda: NOON)
+
+    def get(self, path, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request("GET", path, headers=headers or {})
+            resp = conn.getresponse()
+            return resp.status, resp.getheader("Content-Type"), resp.getheader("Cache-Control"), resp.read()
+        finally:
+            conn.close()
+
+    def test_status_and_predictions(self):
+        code, kind, cache, body = self.get("/arrival_status.json")
+        self.assertEqual((code, kind), (200, "application/json"))
+        self.assertIn("no-store", cache)
+        self.assertEqual(json.loads(body)["route_source"], "synthetic")
+        code, _, _, body = self.get("/arrival_predictions.json?date=2026-12-14")
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body)["counts"]["stops"], 11)
+        self.assertEqual(self.get("/arrival_predictions.json")[0], 200)
+
+    def test_only_a_date_may_be_asked_for(self):
+        for query in ("?sql=select", "?date=2026-12-14&date=2026-12-15", "?date=2026-12-14&x=1", "?%zz"):
+            self.assertEqual(self.get("/arrival_predictions.json" + query)[0], 400, query)
+
+    def test_other_host_names_are_refused(self):
+        self.assertNotEqual(self.get("/arrival_predictions.json", {"Host": "evil.example.com"})[0], 200)
+        self.assertNotEqual(self.get("/arrival_status.json", {"Host": "evil.example.com"})[0], 200)
+
+    def test_a_failure_inside_is_a_safe_500(self):
+        class Broken(object):
+            def status(self):
+                raise RuntimeError("C:\\secret\\path")
+        sd.ARRIVALS = Broken()
+        with self.assertLogs("permit_dashboard", "WARNING"):
+            code, _, _, body = self.get("/arrival_status.json")
+        self.assertEqual(code, 500)
+        self.assertNotIn(b"secret", body)
+
+
+if __name__ == "__main__":
+    unittest.main()

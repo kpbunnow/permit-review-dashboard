@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.65
+
+Groundwork for the Inspections section (projected inspector arrival times, `docs/PLAN_INSPECTION_ARRIVALS.md`). **Nothing changes on screen**: the section appears only once its route data comes from a verified database query, which waits on the route-day intake (`docs/SQL_INTAKE_IA_ROUTE_DAY.md`).
+
+- **New program files** `arrival_engine.py`, `arrival_model.py` and `arrival_service.py` ship with the server. The engine reproduces the model lab's arrival predictor exactly on synthetic test routes.
+- **Two new local answers.** `/arrival_status.json` (whether a model is available, its version, short hash, calibration date and where it came from) and `/arrival_predictions.json` (today's routes and projected times). The route source is a **placeholder** that answers "not verified yet", so the page shows nothing.
+- **New setting `arrival_model_source`** in `launcher_settings.ini`: where the arrival model is published. Blank uses the `arrival_model` folder inside `update_source`. Each computer keeps a checked last-good copy in `%LOCALAPPDATA%\PermitDashboard\arrival_model`, used when the folder cannot be reached; a damaged or incompatible model is never used.
+- **Developers only:** `PERMIT_DASH_ARRIVAL_FIXTURE` points the server at a synthetic route file for testing; the page labels such data as synthetic.
+
 ## 6.64
 
 From a line-by-line reading of the larger files (the server and every page partial, the stylesheet and the page shell).

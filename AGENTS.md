@@ -22,11 +22,15 @@ Two runtime pieces, both deliberately dependency-free:
   `arrival_engine.py` (the Inspections arrival-time engine) and
   `arrival_model.py` (its strict model-pack reader, share pointer and
   per-user last-good copy) and `arrival_service.py` (the derived
-  `arrivalPredictions` answer and the America/Chicago operational date) are phases IA2a/IA2b of
-  `docs/PLAN_INSPECTION_ARRIVALS.md`: the engine is pure, tested against the model lab's
-  reference vectors in `tests/fixtures/arrival/`, not yet imported by the
-  server and not in the release lists (IA2b adds both). Never edit those
-  vectors to match the engine; regenerate them in the model lab.
+  `arrivalPredictions` answer, `/arrival_status.json` and
+  `/arrival_predictions.json`, and the America/Chicago operational date) are
+  the Inspections section of `docs/PLAN_INSPECTION_ARRIVALS.md` (6.65: they
+  ship, but the route source is a PLACEHOLDER, `UnverifiedRouteSource`, until
+  the IA0 intake verifies the route-day query; the page shows nothing until
+  then). The engine is pure, tested against the model lab's reference
+  vectors in `tests/fixtures/arrival/`. Never edit those vectors to match the
+  engine; regenerate them in the model lab. `PERMIT_DASH_ARRIVAL_FIXTURE`
+  (developers only) serves a synthetic route file.
 - `Permit_Review_Dashboard.html` — a single self-contained file (~15,600
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
@@ -153,7 +157,7 @@ no city network and no SSRS access. Therefore:
    Staff open the dashboard from a desktop shortcut that runs
    `Permit_Dashboard.pyw` under `pythonw` (no console at all; see
    `docs/DESKTOP_APP.md`). So on every path that app runs
-   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `source_requests.py`, `sql_workers.py`, `report_cache.py`,
+   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `source_requests.py`, `sql_workers.py`, `report_cache.py`, `arrival_*.py`,
    `report_scripts.py`, `report_powershell.py`):
    `sys.stdout`/`sys.stderr` may be `None`, so do not `print()` or write to
    them unguarded; any failure the user must know about goes through
