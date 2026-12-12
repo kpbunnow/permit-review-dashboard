@@ -19,6 +19,12 @@ Two runtime pieces, both deliberately dependency-free:
   `report_scripts.py` re-export their names). `sql_workers.py` owns the
   reusable child processes and `report_cache.py` the single-flight caches.
   All of these modules ship beside the server in every release.
+  `arrival_engine.py` (the Inspections arrival-time engine) and
+  `arrival_model.py` (its strict model-pack reader) are phase IA2a of
+  `docs/PLAN_INSPECTION_ARRIVALS.md`: pure, tested against the model lab's
+  reference vectors in `tests/fixtures/arrival/`, not yet imported by the
+  server and not in the release lists (IA2b adds both). Never edit those
+  vectors to match the engine; regenerate them in the model lab.
 - `Permit_Review_Dashboard.html` — a single self-contained file (~15,600
   lines): CSS in one `<style>`, all logic in one `<script>` IIFE. Parses the
   SSRS XML in the browser and renders everything client-side. **It is built
@@ -49,7 +55,7 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py report_scripts.py report_powershell.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
+python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py report_scripts.py report_powershell.py arrival_engine.py arrival_model.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
