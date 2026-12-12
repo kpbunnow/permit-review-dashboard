@@ -226,6 +226,26 @@
       <div id="workBody"></div>
     </div>
   </section>
+  <!-- The Inspections section (59f-arrivals.js; plan 10.2): shown in place of
+       the filter bar and permit list while html[data-layout=routes]. Its
+       switch position exists only when the server offers today's routes. -->
+  <section id="arrivalsPanel" class="arr-panel" aria-labelledby="arrivalsTitle">
+    <h2 id="arrivalsTitle">Today's inspections</h2>
+    <p id="arrivalsFresh" class="arr-fresh"></p>
+    <div class="arr-controls" role="group" aria-label="Inspection display">
+      <label class="fb-field">Search <input id="arrSearch" type="search" placeholder="Permit, address, inspector or type" aria-label="Search today's inspections"></label>
+      <details class="arr-pick"><summary id="arrInspectorsLabel">All inspectors</summary><div id="arrInspectors" role="group" aria-label="Inspectors"></div></details>
+      <label class="fb-field">Category <select id="arrCategory"><option value="">All categories</option></select></label>
+      <label class="fb-field">Status <select id="arrStatus"><option value="">All statuses</option></select></label>
+      <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
+      <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
+      <button id="arrRefresh" class="src-act" type="button">Refresh inspections</button>
+      <button id="arrPrint" class="src-act" type="button">Print</button>
+    </div>
+    <p id="arrivalsScope" class="arr-scope"></p>
+    <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
+    <div id="arrivalsBoard"></div>
+  </section>
   <div class="list-wrap">
     <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span>Date</span><span class="lh-r">Days</span></div>
     <div id="list" aria-label="Permit list"></div>

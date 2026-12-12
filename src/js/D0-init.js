@@ -65,6 +65,7 @@ function init(){
   wireFileLoading();
 
   loadData();
+  arrivalsProbe();                  // the Inspections section, when the server offers it
 }
 
 // Per-machine overrides (?email=, ?module=) apply before the first render,
@@ -101,6 +102,7 @@ function wireFilterControls(){
   var lastViewBySection = {};
   document.querySelectorAll('input[name=section]').forEach(function(e){
     e.addEventListener("change", function(){
+      closeLayoutSection();             // leaving Inspections (a layout section) for a view
       lastViewBySection[sectionOf(reviewType())] = reviewType();
       var target = lastViewBySection[this.value] || (viewsInSection(this.value)[0] || REVIEW_TYPES[0]).id;
       var radio = document.querySelector('input[name=rt][value="' + target + '"]');
@@ -148,6 +150,7 @@ function wireResetButton(){
 function wireHeaderButtons(){
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
+    if (ARR.registered) arrivalsLoad();      // today's inspections too (R-UI-16)
   });
   document.getElementById("manualLoadBtn").addEventListener("click", function(){
     document.getElementById("fileInput").click();

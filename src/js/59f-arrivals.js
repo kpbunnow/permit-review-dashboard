@@ -331,7 +331,8 @@ function arrivalStopHtml(stop, trust){
   // Always present (maybe empty) so every row keeps the same columns.
   var flags = '<span class="arr-flags">' + (stop.flags.indexOf("duplicate_order") >= 0
     ? '<span class="arr-flag" title="Another stop on this route has the same order number">Same order as another stop</span>' : "") + '</span>';
-  return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + '" data-stop="' + esc(stop.key) + '">' +
+  return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + '" data-stop="' + esc(stop.key) +
+    '" data-record-id="' + esc(stop.parent.record_id) + '">' +
     '<span class="arr-pos">' + (stop.position ? esc(String(stop.position)) : "–") + '</span>' +
     '<span class="arr-when">' + when + '</span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' + permit +
@@ -373,4 +374,312 @@ function arrivalBoardHtml(board, trust){
   }
   out.push('</div>');
   return out.join("");
+}
+
+// ---------------------------------------------------------------------------
+// The Inspections section on the page (plan 10.1, 10.6). Its layout is
+// "routes": a panel of its own (the board), not the permit list, so it has
+// no REVIEW_TYPES view and no record-row handlers are shared with it. The
+// section exists only once arrivalsAvailable() says so: CONFIG.ARRIVALS
+// .ENABLED (the IA1 release), or a developer's synthetic route file on the
+// local server (PERMIT_DASH_ARRIVAL_FIXTURE). With the shipped placeholder
+// route source the server answers "not_verified" and no tab appears
+// (R-UI-2: ship no empty tab).
+// ---------------------------------------------------------------------------
+
+// One loader state for the board (and, later, the badges): one snapshot,
+// one freshness policy (R-UI-19). `gen` changes with every request and the
+// Madison date, so a late answer for an earlier request never commits
+// (R-UI-18).
+var ARR = {status: null, env: null, problem: "", date: "", gen: 0, inflight: null, loading: false,
+  failures: 0, timer: null, dayTimer: null, notice: "", registered: false, wired: false};
+
+function arrivalsAvailable(status){
+  return !!(CONFIG.ARRIVALS.ENABLED || (status && status.route_source === "synthetic"));
+}
+
+// The wait before the next automatic read (R-UI-16): the refresh interval,
+// or after failures a shorter, doubling retry (30 s, 1, 2, 4 minutes ...)
+// that never exceeds it; +/-10% jitter so staff PCs do not retry together.
+// `rand` is 0..1.
+function arrivalNextDelayMs(failures, rand){
+  var base = CONFIG.ARRIVALS.REFRESH_MINUTES * 60000;
+  var wait = failures > 0 ? Math.min(base, 30000 * Math.pow(2, Math.min(failures, 10) - 1)) : base;
+  return Math.round(wait * (0.9 + 0.2 * (rand || 0)));
+}
+
+function arrivalClock(stamp){
+  var at = Date.parse(stamp || "");
+  if (isNaN(at)) return "unknown";
+  try {
+    return new Date(at).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", timeZone: "America/Chicago"});
+  } catch (e) {
+    return "unknown";
+  }
+}
+
+// The freshness line (plan 10.6): route date, server read time,
+// calculation time and the route snapshot. Fetch time is not an upstream
+// watermark, so it is called "read", never "updated in Accela".
+function arrivalFreshnessText(env){
+  if (!env || env.failed) return "";
+  var parts = ["Routes for " + env.date, "read " + arrivalClock(env.source.fetched_at) + " CT",
+    "calculated " + arrivalClock(env.calculated_at) + " CT"];
+  if (env.source.snapshot_hash) parts.push("snapshot " + String(env.source.snapshot_hash).slice(0, 8));
+  if (env.engine && env.engine.version) parts.push("engine " + env.engine.version);
+  return parts.join(" · ");
+}
+
+// What changed between two reads of the same day (R-UI-17). Says
+// "observed", because the read time is all the page knows.
+function arrivalChangeNotice(prev, env, nowMs){
+  if (!prev || !env || prev.failed || env.failed || prev.date !== env.date) return "";
+  var at = arrivalClock(new Date(nowMs).toISOString());
+  var notes = [];
+  if (prev.source.snapshot_hash !== env.source.snapshot_hash) notes.push("Route change observed at " + at + " CT.");
+  var a = prev.model.identity ? prev.model.identity.short_hash : "", b = env.model.identity ? env.model.identity.short_hash : "";
+  if (a !== b || prev.model.state !== env.model.state) notes.push("Projection model changed at " + at + " CT.");
+  return notes.join(" ");
+}
+
+// The display choices in words, for the printed board (R-UI-10).
+function arrivalFilterText(opts, names){
+  var parts = [];
+  if (String(opts.search || "").trim()) parts.push('search "' + String(opts.search).trim() + '"');
+  if (opts.inspectors && opts.inspectors.length) parts.push("inspectors " + opts.inspectors.map(function(id){
+    return (names && names[id]) || id;
+  }).join(", "));
+  if (opts.categories && opts.categories.length) parts.push("category " + opts.categories.join(", "));
+  if (opts.statuses && opts.statuses.length) parts.push("status " + opts.statuses.join(", "));
+  if (opts.hideDone) parts.push("completed hidden");
+  var sort = {time: "projected time", street: "street name"}[opts.sort] || "route order";
+  return (parts.length ? "Showing " + parts.join("; ") : "Showing every inspection") + "; sorted by " + sort + ".";
+}
+
+function arrivalSynthetic(env){
+  return !!(env && !env.failed && env.source && env.source.freshness === "synthetic");
+}
+
+// Check whether the server offers the section (once, after the first data
+// request has started: arrivals never delay the permit lists, R-UI-14).
+function arrivalsProbe(){
+  if (!/^https?:$/.test(location.protocol) || typeof fetch !== "function") return;
+  arrivalsFetchJson("arrival_status.json").then(function(status){
+    ARR.status = status;
+    arrivalsMaybeRegister();
+  }, function(){
+    arrivalsMaybeRegister();
+  });
+}
+
+function arrivalsMaybeRegister(){
+  if (ARR.registered || !arrivalsAvailable(ARR.status)) return;
+  ARR.registered = true;
+  registerLayoutSection({id: "insp", label: "Inspections", layout: "routes",
+    onOpen: arrivalsOpened, onClose: arrivalsClosed});
+  arrivalsWire();
+  if (CONFIG.ARRIVALS.LOAD_AT_START) setTimeout(function(){ if (!ARR.env && !ARR.inflight) arrivalsLoad(); }, 1500);
+  ARR.dayTimer = setInterval(arrivalsDayCheck, 60000);
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) return;
+    var age = ARR.env && !ARR.env.failed ? arrivalAgeMinutes(ARR.env.source.fetched_at, Date.now()) : null;
+    if (!arrivalsDayCheck() && (age === null || age > CONFIG.ARRIVALS.REFRESH_MINUTES)) arrivalsLoad();
+  });
+}
+
+function arrivalsFetchJson(name){
+  return fetch(name, {cache: "no-store", credentials: "same-origin"}).then(function(resp){
+    return resp.text().then(function(text){
+      var body;
+      try { body = JSON.parse(text); } catch (e) { throw new Error("not JSON"); }
+      if (!resp.ok) { var err = new Error("HTTP " + resp.status); err.body = body; throw err; }
+      return body;
+    });
+  });
+}
+
+// At the Madison date boundary: drop yesterday's claims and read the new
+// day (R-UI-18). Returns true when the day changed.
+function arrivalsDayCheck(){
+  var today = chicagoDateIso();
+  if (!today || !ARR.date || today === ARR.date) return false;
+  ARR.gen++;
+  ARR.env = null; ARR.problem = ""; ARR.notice = ""; ARR.inflight = null; ARR.loading = false;
+  ARR.date = today;
+  renderArrivals();
+  arrivalsLoad();
+  return true;
+}
+
+// Read today's answer (and the model status). Requests in flight for the
+// same day are shared; nothing overlaps (R-UI-16).
+function arrivalsLoad(){
+  var today = chicagoDateIso();
+  if (!today) { ARR.problem = "This browser cannot tell the date in Madison."; renderArrivals(); return null; }
+  if (ARR.inflight && ARR.date === today) return ARR.inflight;
+  if (ARR.date !== today) { ARR.env = null; ARR.notice = ""; }
+  ARR.date = today;
+  var gen = ++ARR.gen;
+  ARR.loading = true;
+  renderArrivals();
+  clearTimeout(ARR.timer);
+  var status = arrivalsFetchJson("arrival_status.json").then(null, function(){ return ARR.status; });
+  var answer = arrivalsFetchJson("arrival_predictions.json?date=" + encodeURIComponent(today));
+  ARR.inflight = Promise.all([answer, status]).then(function(got){
+    if (gen !== ARR.gen) return;
+    ARR.status = got[1];
+    var read = parseArrivalEnvelope(got[0], today);
+    if (read.ok) {
+      ARR.notice = arrivalChangeNotice(ARR.env, read.env, Date.now()) || ARR.notice;
+      ARR.env = read.env;
+      ARR.problem = "";
+      ARR.failures = read.env.failed ? ARR.failures + 1 : 0;
+    } else {
+      ARR.problem = read.problem;
+      ARR.failures++;
+    }
+  }, function(){
+    if (gen !== ARR.gen) return;
+    ARR.problem = "the local dashboard did not answer";
+    ARR.failures++;
+  }).then(function(){
+    if (gen !== ARR.gen) return;
+    ARR.inflight = null;
+    ARR.loading = false;
+    renderArrivals();
+    ARR.timer = setTimeout(function(){
+      if (document.hidden) { ARR.timer = null; return; }       // resumes on visibilitychange
+      arrivalsLoad();
+    }, arrivalNextDelayMs(ARR.failures, Math.random()));
+  });
+  return ARR.inflight;
+}
+
+// The board's display choices (all display-only, R-UI-9).
+function readArrivalControls(){
+  function val(id){ var el = document.getElementById(id); return el ? el.value : ""; }
+  var inspectors = [];
+  document.querySelectorAll("#arrInspectors input:checked").forEach(function(box){ inspectors.push(box.value); });
+  var cat = val("arrCategory"), status = val("arrStatus"), done = document.getElementById("arrHideDone");
+  return {search: val("arrSearch"), inspectors: inspectors, categories: cat ? [cat] : [], statuses: status ? [status] : [],
+    hideDone: !!(done && done.checked), sort: val("arrSort") || "route"};
+}
+
+// Rebuild a choice list only when its values change, so a refresh keeps
+// what is chosen and where the focus is (R-UI-11).
+function arrivalsSyncSelect(id, values, anyLabel){
+  var el = document.getElementById(id);
+  if (!el) return;
+  var key = values.join("\u0001");
+  if (el.getAttribute("data-values") === key) return;
+  var keep = el.value;
+  el.innerHTML = '<option value="">' + esc(anyLabel) + '</option>' + values.map(function(v){
+    return '<option value="' + esc(v) + '">' + esc(v) + '</option>';
+  }).join("");
+  el.setAttribute("data-values", key);
+  el.value = values.indexOf(keep) >= 0 ? keep : "";
+}
+
+function arrivalsSyncInspectors(env){
+  var box = document.getElementById("arrInspectors");
+  if (!box) return;
+  var routes = env && !env.failed ? env.routes : [];
+  var key = routes.map(function(r){ return r.inspector_id + "=" + (r.inspector_name || ""); }).join("\u0001");
+  if (box.getAttribute("data-values") === key) return;
+  var keep = readArrivalControls().inspectors;
+  box.innerHTML = routes.map(function(r){
+    var label = r.inspector_name || r.inspector_id + " (no name on record)";
+    return '<label><input type="checkbox" value="' + esc(r.inspector_id) + '"' +
+      (keep.indexOf(r.inspector_id) >= 0 ? " checked" : "") + '> ' + esc(label) + '</label>';
+  }).join("") || '<p class="arr-none">No inspectors today.</p>';
+  box.setAttribute("data-values", key);
+  arrivalsInspectorCount();
+}
+
+function arrivalsInspectorCount(){
+  var n = readArrivalControls().inspectors.length, label = document.getElementById("arrInspectorsLabel");
+  if (label) label.textContent = n ? "Inspectors (" + n + ")" : "All inspectors";
+}
+
+function arrivalsDistinct(env, field){
+  var seen = {};
+  if (env && !env.failed) env.stops.forEach(function(s){ if (s[field]) seen[s[field]] = true; });
+  return Object.keys(seen).sort();
+}
+
+function renderArrivals(){
+  var board = document.getElementById("arrivalsBoard");
+  if (!board || !ARR.registered) return;
+  var env = ARR.env, today = chicagoDateIso();
+  var trust;
+  if (ARR.problem && (!env || env.date !== today)) {
+    trust = {state: "source_failed", showTimes: false, badgeTimes: false,
+      lines: ["Today's inspections could not be read (" + ARR.problem + "). Try Refresh; if it keeps failing, tell the maintainer."]};
+  } else if (!env && ARR.loading) {
+    trust = {state: "loading", showTimes: false, badgeTimes: false, lines: ["Reading today's inspections…"]};
+  } else {
+    trust = arrivalTrust(env, Date.now(), today, ARR.status);
+    if (ARR.problem) trust.lines.unshift("The latest read failed (" + ARR.problem + "); showing the earlier read.");
+  }
+  if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
+  arrivalsSyncInspectors(env);
+  arrivalsSyncSelect("arrCategory", arrivalsDistinct(env, "inspection_category"), "All categories");
+  arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
+  var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;
+  var html = data ? arrivalBoardHtml(data, trust)
+    : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
+  var keepScroll = window.scrollY;
+  board.innerHTML = html;
+  if (document.documentElement.getAttribute("data-layout") === "routes") window.scrollTo(0, keepScroll);
+  var panel = document.getElementById("arrivalsPanel");
+  if (panel) panel.classList.toggle("arr-synthetic", arrivalSynthetic(env));
+  var scope = document.getElementById("arrivalsScope");
+  if (scope) {
+    var names = {};
+    if (env && !env.failed) env.routes.forEach(function(r){ names[r.inspector_id] = r.inspector_name || r.inspector_id; });
+    scope.textContent = arrivalFilterText(readArrivalControls(), names);
+  }
+  var fresh = document.getElementById("arrivalsFresh");
+  if (fresh) fresh.textContent = arrivalFreshnessText(env && env.date === today ? env : null);
+  var note = document.getElementById("arrivalsNotice");
+  if (note && note.textContent !== ARR.notice) note.textContent = ARR.notice;
+  var btn = document.getElementById("arrRefresh");
+  if (btn) btn.disabled = !!ARR.loading;
+}
+
+function arrivalsOpened(){
+  document.title = "Inspections – Permit Review Dashboard";
+  if (!ARR.env && !ARR.inflight) arrivalsLoad();
+  renderArrivals();
+}
+
+function arrivalsClosed(){
+  document.title = "Permit Review Dashboard";
+}
+
+function arrivalsWire(){
+  if (ARR.wired) return;
+  ARR.wired = true;
+  var rerender = function(){ arrivalsInspectorCount(); renderArrivals(); };
+  ["arrCategory", "arrStatus", "arrSort", "arrHideDone"].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.addEventListener("change", rerender);
+  });
+  var search = document.getElementById("arrSearch");
+  if (search) search.addEventListener("input", rerender);
+  var inspectors = document.getElementById("arrInspectors");
+  if (inspectors) inspectors.addEventListener("change", rerender);
+  var refresh = document.getElementById("arrRefresh");
+  if (refresh) refresh.addEventListener("click", function(){ arrivalsLoad(); });
+  var print = document.getElementById("arrPrint");
+  if (print) print.addEventListener("click", function(){ window.print(); });
+  // The permit link and its Copy Permit Number menu: the shared handlers,
+  // which read the permit from the stop's data-record-id.
+  var board = document.getElementById("arrivalsBoard");
+  if (board) board.addEventListener("click", function(ev){
+    var link = ev.target.closest("a.pid");
+    if (link) { openPermitLink(link, ev); return; }
+    var copy = ev.target.closest(".pid-copy");
+    if (copy) copyPermitNumber(copy, ev);
+  });
 }

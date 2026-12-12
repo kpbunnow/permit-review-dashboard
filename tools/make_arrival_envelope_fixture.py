@@ -2,6 +2,9 @@
 
     python tools/make_arrival_envelope_fixture.py           # rewrite them
     python tools/make_arrival_envelope_fixture.py --check   # fail if stale
+    python tools/make_arrival_envelope_fixture.py --routes routes.json
+        # the same synthetic day as a route file for the developer-only
+        # PERMIT_DASH_ARRIVAL_FIXTURE (the server sets each row to today)
 
 The page (src/js/59f-arrivals.js) must read exactly what arrival_service.py
 builds, so its tests use answers built by that code, not hand-written JSON:
@@ -85,7 +88,14 @@ def build():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail if the files are not current")
+    parser.add_argument("--routes", metavar="FILE", help="write the synthetic route file for PERMIT_DASH_ARRIVAL_FIXTURE instead")
     args = parser.parse_args(argv)
+    if args.routes:
+        with open(args.routes, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"rows": route_rows()}, f, indent=1, sort_keys=True)
+            f.write("\n")
+        print("wrote %s" % args.routes)
+        return 0
     stale = []
     for name, text in sorted(build().items()):
         path = os.path.join(FIXTURES, name)

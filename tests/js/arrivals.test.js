@@ -201,3 +201,48 @@ test('board HTML escapes values, shows reasons and never repeats an id', () => {
   const ee = env(empty);
   assert.match(D.arrivalBoardHtml(D.arrivalBoard(ee, {}), D.arrivalTrust(ee, FETCHED, DAY)), /Routes may not be entered yet/);
 });
+
+test('the section exists only when the server offers routes', () => {
+  assert.equal(D.arrivalsAvailable(null), false);
+  assert.equal(D.arrivalsAvailable({route_source: 'not_verified'}), false);   // the shipped placeholder
+  assert.equal(D.arrivalsAvailable({route_source: 'synthetic'}), true);       // a developer's fixture file
+  assert.equal(D.sectionDef('insp'), null);
+  assert.equal(D.sectionDef('bcr').label, 'Building Code Review');
+});
+
+test('automatic reads: the interval, a bounded doubling retry, and jitter', () => {
+  const base = D.CONFIG.ARRIVALS.REFRESH_MINUTES * MIN;
+  assert.equal(D.arrivalNextDelayMs(0, 0.5), base);
+  assert.equal(D.arrivalNextDelayMs(1, 0.5), 30000);
+  assert.equal(D.arrivalNextDelayMs(2, 0.5), 60000);
+  assert.equal(D.arrivalNextDelayMs(50, 0.5), base);              // never longer than the interval
+  assert.equal(D.arrivalNextDelayMs(0, 0), Math.round(base * 0.9));
+  assert.equal(D.arrivalNextDelayMs(0, 1), Math.round(base * 1.1));
+});
+
+test('freshness line and change notices say what the page knows', () => {
+  const e = env();
+  const line = D.arrivalFreshnessText(e);
+  assert.match(line, /^Routes for 2026-12-14 · read \d{1,2}:\d\d [AP]M CT · calculated \d{1,2}:\d\d [AP]M CT · snapshot [0-9a-f]{8}/);
+  assert.equal(D.arrivalFreshnessText(null), '');
+  const now = Date.parse('2026-12-14T16:05:00Z');
+  assert.equal(D.arrivalChangeNotice(e, env(), now), '');               // same snapshot, same model
+  const changed = copy(PROJECTED); changed.source.snapshot_hash = 'f'.repeat(64);
+  assert.equal(D.arrivalChangeNotice(e, env(changed), now), 'Route change observed at 10:05 AM CT.');
+  assert.equal(D.arrivalChangeNotice(e, env(ROUTE_ONLY), now).indexOf('Projection model changed at 10:05 AM CT.') >= 0, true);
+  assert.equal(D.arrivalChangeNotice(null, e, now), '');
+});
+
+test('the printed board says which stops it shows', () => {
+  assert.equal(D.arrivalFilterText({}), 'Showing every inspection; sorted by route order.');
+  assert.equal(D.arrivalFilterText({search: ' main ', inspectors: ['BIZAA'], hideDone: true, sort: 'time'}, {BIZAA: 'Alex Example'}),
+    'Showing search "main"; inspectors Alex Example; completed hidden; sorted by projected time.');
+});
+
+test('every stop row carries its permit for the shared link and copy handlers', () => {
+  const e = env();
+  const html = D.arrivalBoardHtml(D.arrivalBoard(e, {}), D.arrivalTrust(e, FETCHED + MIN, DAY, null));
+  const rows = html.match(/<li class="arr-stop[^>]*>/g);
+  assert.equal(rows.length, 11);
+  for (const row of rows) assert.match(row, /data-record-id="SYN-/);
+});

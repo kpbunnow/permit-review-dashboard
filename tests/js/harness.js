@@ -37,7 +37,7 @@ const EXPORTS = [
   "recordFilterState", "recordAgeState", "normalizeSavedFilters", "sameFilters", "STATE", "CONFIG", "asciiFold", "readyAwareFilter", "landUseStatusMeaning", "workUntrackedIds", "emptyStateText", "checkMissingFlags", "WORK_ACTIONS"
   , "SCOPED_SOURCES", "SCOPED_CACHE", "scopedParamValue", "scopedQuery", "scopeKey", "scopedUrl", "parseScopedAnswer", "scopedFetch", "scopedImport", "scopedChain", "loadScopedPage", "_scopedChains", "scopedView", "scopedCoverageHtml", "scopedSectionHtml"
   , "parseIssuedContactsXml", "mergeIssuedContactRows", "parseIssuedInspectionsXml", "mergeIssuedInspectionRows", "issuedContactName", "inspectionsHtml", "inspectionRows", "inspectionTone", "reportCompanions", "INSPECTIONS_SOURCE"
-  , "chicagoDateIso", "parseArrivalEnvelope", "arrivalTrust", "arrivalBoard", "arrivalBadge", "arrivalBoardHtml", "arrivalStopDone", "arrivalStreet", "ARRIVAL_PROJECTION_NOTE"
+  , "chicagoDateIso", "parseArrivalEnvelope", "arrivalTrust", "arrivalBoard", "arrivalBadge", "arrivalBoardHtml", "arrivalStopDone", "arrivalStreet", "ARRIVAL_PROJECTION_NOTE", "arrivalsAvailable", "arrivalNextDelayMs", "arrivalFreshnessText", "arrivalChangeNotice", "arrivalFilterText", "sectionDef"
 ];
 
 function extractScript(html) {
