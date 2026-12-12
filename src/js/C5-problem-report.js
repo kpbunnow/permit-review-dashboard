@@ -12,8 +12,8 @@
 //     and function names, never the message);
 //   - on request, the connection checks of --diagnose (/diagnostics.json,
 //     without the database counts).
-// None of it is record data: no permit numbers, names, addresses, file names
-// or paths, the same rule as Support details. The person sees the whole text
+// Automatic fields omit record data and paths, like Support details. The
+// free-form description is included as entered, so the person reviews the text
 // before the draft is made, and nothing is ever sent on its own: it opens in
 // their mail program like the contact emails. The address comes from
 // support_email in launcher_settings.ini (/support.json); blank leaves the
@@ -76,7 +76,7 @@ function problemReportText(info){
   }
   lines.push("");
   lines = lines.concat(diagnosticsLines(info.checks));
-  lines.push("", "(This report holds no permit records. It was made by the dashboard's Report a problem button.)");
+  lines.push("", "(Automatic diagnostics omit permit records and file paths. Your description is included as entered; review everything before sharing.)");
   return lines.join("\n");
 }
 

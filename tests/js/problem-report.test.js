@@ -41,7 +41,7 @@ test('the report holds every part, in order', () => {
   const order = ['What happened:', 'The list stays empty after Refresh', 'Where: Building Code Review > Building Code (plan)',
     'When: 2026-12-12T15:00:00.000Z', 'Browser: Edge 158, window 1366x900', 'Server version: 6.57',
     'Recent page errors:', '- 2026-12-12T15:00:00.000Z TypeError in renderAll < apply', 'Connection checks: pass',
-    'holds no permit records'];
+    'Automatic diagnostics omit permit records'];
   let from = 0;
   order.forEach(part => { const i = text.indexOf(part, from); assert.ok(i >= from, part); from = i; });
 });

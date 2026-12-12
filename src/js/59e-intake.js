@@ -140,7 +140,7 @@ function intakeItemQueue(t){
 }
 
 function mergeIntakeRows(permits, rows){
-  var skipped = rows.scopeSkipped || 0, counts = {};
+  var skipped = rows.scopeSkipped || 0;
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
@@ -163,10 +163,7 @@ function mergeIntakeRows(permits, rows){
     // Headings for a record only this queue lists; one a review view also
     // lists keeps that view's Contractor / Designer headings.
     if (!p.has_plan && !p.has_zon && !p.has_hist && !p.has_iss && !p.has_lu && !p.has_isd) p.contact_labels = CONFIG.INTAKE.LABELS;
-    var q = intakeItemQueue(p.itk_item);
-    counts[q] = (counts[q] || 0) + 1;
   });
-  noteIntakeTrend(counts, new Date());
   return { rows: rows.length, skipped: skipped };
 }
 
@@ -186,27 +183,59 @@ function readIntakeTrend(){
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch (e) { return {}; }
 }
+function intakeTrendCounts(value){
+  return Array.isArray(value) && value.length === 3 && value.every(function(n){
+    return typeof n === "number" && isFinite(n) && n >= 0 && Math.floor(n) === n && n <= 9007199254740991;
+  }) ? value.slice() : null;
+}
+function validIntakeTrend(history){
+  var out = {};
+  Object.keys(history || {}).forEach(function(day){
+    var counts = intakeTrendCounts(history[day]);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && counts) out[day] = counts;
+  });
+  return out;
+}
+// Model rebuilds and downloaded/failed snapshots are not new observations.
+// Date counts by the successful live fetch, not by a later render's clock.
+function intakeTrendObservation(permits, meta, now){
+  if (!meta || !meta.ok || meta.loading || meta.source !== "server" || meta.freshness !== "live" ||
+      !(meta.at instanceof Date) || isNaN(meta.at.getTime()) || meta.at > now ||
+      freshnessState(meta, now) !== "current") return null;
+  var counts = {intake: 0, needinfo: 0, other: 0};
+  permits.forEach(function(p){ var q = intakeQueue(p); if (q) counts[q]++; });
+  return {at: meta.at, counts: counts};
+}
+function observeIntakeTrend(data, now){
+  var observation = intakeTrendObservation(data.permits, (data.reports || {}).intake, now);
+  return observation ? noteIntakeTrend(observation.counts, observation.at) : false;
+}
 // Pure: the history with today's counts set, and only the latest `keep` days.
 function intakeTrendWith(history, day, counts, keep){
-  var out = {};
-  Object.keys(history || {}).forEach(function(k){ if (/^\d{4}-\d{2}-\d{2}$/.test(k)) out[k] = history[k]; });
-  out[day] = [counts.intake || 0, counts.needinfo || 0, counts.other || 0];
+  var out = validIntakeTrend(history);
+  var sample = intakeTrendCounts([counts.intake || 0, counts.needinfo || 0, counts.other || 0]);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day) && sample) out[day] = sample;
   var days = Object.keys(out).sort();
   days.slice(0, Math.max(0, days.length - keep)).forEach(function(k){ delete out[k]; });
   return out;
 }
 function noteIntakeTrend(counts, now){
-  if (typeof localStorage === "undefined") return;
+  if (typeof localStorage === "undefined") return false;
   try {
     var next = intakeTrendWith(readIntakeTrend(), intakeDayKey(now), counts, CONFIG.INTAKE.TREND_DAYS);
-    localStorage.setItem(INTAKE_TREND_KEY, JSON.stringify(next));
+    var text = JSON.stringify(next);
+    if (localStorage.getItem(INTAKE_TREND_KEY) === text) return false;
+    localStorage.setItem(INTAKE_TREND_KEY, text);
+    return true;
   } catch (e) { /* storage blocked or full: the trend is a convenience */ }
+  return false;
 }
 
 // Pure: the Metrics section. Newest day first, at most `rows` days, with the
 // change since the first day noted.
 function intakeTrendHtml(history, rows){
-  var days = Object.keys(history || {}).filter(function(k){ return Array.isArray(history[k]); }).sort();
+  history = validIntakeTrend(history);
+  var days = Object.keys(history).sort();
   var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3>';
   if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
   var first = history[days[0]], last = history[days[days.length - 1]];

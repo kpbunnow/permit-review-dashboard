@@ -340,6 +340,46 @@ module.exports = async function (scenario, origin) {
       assert.equal(hits.issued,2);
     });
 
+    await scenario("intake review: the filed clock stays independent of a joined review's intake date",async p=>{
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
+      const joined=xml.replace('</Details_Collection>','<Details RECORD_ID="BLDRES-2099-00201" Intake_STATUS_DATE="2026-12-08T00:00:00" PlanReview_STATUS="Assigned for Review" /></Details_Collection>');
+      await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:joined}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.goto(origin);await count(p,5);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      const row=p.locator('.rec[data-record-id="BLDRES-2099-00201"]');
+      assert.equal(await row.locator('.rec-date').textContent(),'12/07/2026');
+      assert.equal(await row.getAttribute('data-age'),await row.getAttribute('data-itk-startdays'));
+      assert.notEqual(await row.getAttribute('data-age'),await row.getAttribute('data-intake-days'));
+    });
+
+    await scenario("intake review: downloaded and failed copies do not become live trend samples; stored counts render safely",async p=>{
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
+      let fail=false;
+      await p.route('**/db/intake.xml',r=>r.fulfill(fail?{status:503,body:'synthetic outage'}:
+        {contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#fileInput').setInputFiles({name:'synthetic-intake.xml',mimeType:'application/xml',buffer:Buffer.from(body)});
+      await p.waitForFunction(()=>/Online intake: ready[^\n]*source downloaded file/.test(document.getElementById('supportSummary').textContent));
+      assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend')),null);
+      await p.locator('input[name=rt][value=issue]').locator('..').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      const history=await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend'));
+      assert.deepEqual(Object.values(JSON.parse(history)),[[1,3,1]]);
+      fail=true;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.evaluate(()=>localStorage.getItem('permit-dash-intake-trend')),history);
+      await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
+      await p.evaluate(()=>localStorage.setItem('permit-dash-intake-trend',JSON.stringify({'2026-12-12':[1,2,'<img src=x onerror=alert(1)>']})));
+      await p.locator('#metricsBtn').click();
+      assert.equal(await p.locator('#metricsPanel img').count(),0);
+      assert.match(await p.locator('#metricsPanel').innerText(),/No counts yet/);
+      fail=false;await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#metricsPanel').innerText(),/Left at Intake: 1/);
+    });
+
     await scenario("6.51: Online Permits shows Intake, Needs Information and Ready To Issue chips; intake has its own source, the record status and one entry per contact", async p=>{
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
       let hits=0;

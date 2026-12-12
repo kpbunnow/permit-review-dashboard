@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import unittest
 from unittest import mock
 
@@ -143,6 +144,42 @@ class PoolTests(unittest.TestCase):
         self.assertIsNotNone(FakeWorkerProcess.started[0].poll())
         self.assertEqual(self.pool.idle, [])
 
+    def test_a_blocked_input_pipe_is_inside_the_query_timeout(self):
+        worker = sd._SqlWorker()
+        entered, released = threading.Event(), threading.Event()
+        errors = []
+        original_kill = worker.proc.kill
+
+        def blocked_write(data):
+            entered.set()
+            released.wait(5)
+            raise BrokenPipeError()
+
+        def kill():
+            original_kill()
+            released.set()
+
+        def run():
+            try:
+                worker.run({"REPORT_X": "synthetic"}, .1)
+            except Exception as exc:
+                errors.append(exc)
+
+        worker.proc.stdin.write = blocked_write
+        worker.proc.kill = kill
+        caller = threading.Thread(target=run, daemon=True)
+        caller.start()
+        try:
+            self.assertTrue(entered.wait(1))
+            caller.join(1)
+            self.assertFalse(caller.is_alive(), "query timeout did not cover stdin.write")
+            self.assertIsInstance(errors[0], sd._WorkerTimedOut)
+        finally:
+            released.set()
+            worker.proc.kill()
+            worker.stop()
+            caller.join(2)
+
     def test_unused_processes_are_ended(self):
         self.pool.run({}, 5)
         worker = self.pool.idle[0]
@@ -213,6 +250,21 @@ class ServerUseTests(unittest.TestCase):
         with mock.patch.object(sd.subprocess, "run", return_value=one) as run:
             self.assertEqual(sd._run_sql_report("land_use"), xml)
         self.assertEqual(run.call_args.kwargs["creationflags"], sd._NO_WINDOW)
+
+    def test_bad_framed_answers_retire_the_worker_and_use_the_fallback(self):
+        xml = b'<Report xmlns="x" Name="n"/>'
+        one = subprocess.CompletedProcess([], 0, stdout=b"OK:" + base64.b64encode(xml), stderr=b"")
+        for answer in (b"unexpected output", b"OK:not base64!", b"ERR:broken"):
+            with self.subTest(answer=answer):
+                FakeWorkerProcess.answer = staticmethod(lambda s, answer=answer: answer)
+                self._use_pool()
+                try:
+                    with mock.patch.object(sd.subprocess, "run", return_value=one) as fallback:
+                        self.assertEqual(sd._run_sql_report("land_use"), xml)
+                    fallback.assert_called_once()
+                    self.assertEqual(sd._sql_workers.idle, [])
+                finally:
+                    sd.stop_sql_workers()
 
     def test_a_query_that_takes_too_long_is_reported_not_retried(self):
         FakeWorkerProcess.answer = staticmethod(lambda s: "hang")

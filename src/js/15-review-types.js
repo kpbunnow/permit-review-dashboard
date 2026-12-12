@@ -117,6 +117,7 @@ var REVIEW_TRACKS = {
   // status is set). 6.53: limits from CONFIG.INTAKE.AGE_LIMITS; Left at
   // Intake (sub INTAKE_LEFT_SUB) is never flagged.
   itk: { kind: "record", name: "Online intake", otherName: "", others: [], present: "has_itk", pickup: false,
+         startDate: function(p, t){ return t.filed; },
          namesTasks: false, reviewerLabel: "Intake", emptyReviewer: "Not assigned", emptyStatus: "New submission",
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
          categorize: function(t){ return intakeCategory(t); },

@@ -16,6 +16,7 @@ no console output: it runs under the desktop app (pythonw).
 import base64
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -64,46 +65,62 @@ class SqlWorker:
         failed = []
 
         def read():
-            fd = self.proc.stdout.fileno()
             try:
+                fd = self.proc.stdout.fileno()
                 while not out.endswith(end):
                     chunk = os.read(fd, 1 << 20)
                     if not chunk:
                         failed.append("ended")
                         break
                     out.extend(chunk)
-            except OSError:
+            except (OSError, ValueError):
                 failed.append("read")
             done.set()
 
+        def write():
+            try:
+                self.proc.stdin.write(line)
+                self.proc.stdin.flush()
+            except (OSError, ValueError):
+                failed.append("write")
+                done.set()
+
+        # Pipe writes can block too (for example, a child stuck before it
+        # reads a large query). Both I/O directions belong to the deadline.
         reader = threading.Thread(target=read, daemon=True, name="sql-worker-read")
-        try:
-            self.proc.stdin.write(line)
-            self.proc.stdin.flush()
-        except OSError:
-            raise WorkerFailed("could not send the query")
+        writer = threading.Thread(target=write, daemon=True, name="sql-worker-write")
         reader.start()
+        writer.start()
         if not done.wait(timeout):
             self.stop()
             raise WorkerTimedOut()
         if failed:
             self.stop()
             raise WorkerFailed("the PowerShell ended")
+        payload = bytes(out[:-len(end)])
+        answer = payload.strip()
+        # A marker only establishes framing. A broken worker can still
+        # return junk or corrupt base64; retire it before it re-enters the
+        # pool so _run_sql_report uses the one-process fallback.
+        encoded = memoryview(answer)[3:] if answer.startswith(b"OK:") else None
+        valid = (encoded is not None and len(encoded) % 4 == 0 and
+                 re.fullmatch(rb"[A-Za-z0-9+/]*={0,2}", encoded) is not None)
+        if not valid and re.match(rb"ERR:-?[0-9]{1,9}:", answer) is None:
+            self.stop()
+            raise WorkerFailed("invalid answer")
         self.last_used = time.monotonic()
-        return bytes(out[:-len(end)])
+        return payload
 
     def stop(self):
         try:
             if self.alive():
-                try:
-                    self.proc.stdin.write(b"QUIT\n")
-                    self.proc.stdin.flush()
-                except OSError:
-                    pass
+                # Never write QUIT to a pipe whose reader may be stuck.
+                # Killing first also releases any blocked writer thread.
+                self.proc.kill()
                 try:
                     self.proc.wait(timeout=2)
                 except subprocess.TimeoutExpired:
-                    self.proc.kill()
+                    pass
         except OSError:
             pass
         for pipe in (self.proc.stdin, self.proc.stdout):

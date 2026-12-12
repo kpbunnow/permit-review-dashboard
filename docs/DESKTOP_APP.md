@@ -102,7 +102,8 @@ set it to `report` in the release's `launcher_settings.ini` and publish.
 email draft that holds what the person typed, where they were in the
 dashboard, the Support details lines, where recent page errors happened and,
 if they ask for it, the connection checks of `--diagnose` (without the
-database counts). It holds no permit records, names, file names or paths.
+database counts). Automatic fields omit permit records, names, file names and
+paths. Your description is included as entered; review it before sharing.
 The person sees the whole text first, and they send the draft themselves.
 Set the address once, in the release's `launcher_settings.ini`:
 

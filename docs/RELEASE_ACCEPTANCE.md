@@ -426,3 +426,16 @@ Still open: preview checks of the Issued view on 6.19+ (saved Issued startup,
 record counts, details, metrics); 6.19/6.20 city retest; S1 second-account and
 DBA date confirmation; `--diagnose --database` `db_site_plan_live` was not rerun
 in this session (the live comparison exercised the same query).
+
+
+## 2026-12-11 Accela module own account
+
+The maintainer confirmed that selecting Permitting in Support details and
+applying/reloading the **v6.49 desktop dashboard** corrected record opening.
+The earlier ordinary Edge A → Workflow → B → A sequence passed with the same
+module override. These are dated own-account workstation results, independent
+of synthetic tests and the later 6.51 shared-default change.
+
+Restart persistence, cold sign-in and another intended account remain pending;
+no full-view or multi-account acceptance is inferred from the brief confirmation.
+No case identifiers, staff data or session contents are retained.

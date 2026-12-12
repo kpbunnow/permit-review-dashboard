@@ -422,6 +422,7 @@ function presentLoadedData(data, source, filename){
     throw err;
   }
   _lastGoodData = data;
+  if (observeIntakeTrend(data, new Date())) renderMetrics(trackFor(reviewType()));
   observeWork();
   renderWorkCenter();
   var sources = Object.keys(data.reports || {}).map(function(id){ return data.reports[id]; }).filter(function(r){ return r.at; });
