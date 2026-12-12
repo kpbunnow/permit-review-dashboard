@@ -251,6 +251,8 @@
   .status-strip .src-badges { margin:0; }
   .status-strip .searchrow { margin:0 0 0 auto; }
   .status-strip .countbar { margin:0; }
+  .status-strip .searchrow { display:flex; align-items:center; gap:10px; }
+  .copy-list { font-size:13px; white-space:nowrap; }
   .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */

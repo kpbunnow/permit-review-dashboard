@@ -298,6 +298,14 @@ module.exports = async function (scenario, origin) {
       assert.equal(hits.issued,1);
       // At most 1,000 rows are drawn; the rest wait behind Show more.
       assert.match(await p.locator('#listMore').innerText(),/first 1,000 of 1,005/);
+      // 6.58: Copy list copies every match, the undrawn ones too.
+      await p.evaluate(()=>{window.__clip=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.__clip=await (await items[0].getType('text/plain')).text();},
+        writeText:async t=>{window.__clip=t;}}});});
+      await p.locator('#copyListBtn').click();
+      await p.waitForFunction(()=>window.__clip!==null);
+      assert.equal((await p.evaluate(()=>window.__clip)).split('\r\n').length,1006,'a header and 1,005 permits');
+      assert.match(await p.locator('#copyListBtn').innerText(),/Copied 1,005/);
       assert.equal(await p.locator('#list .rec-shell').count(),5,'unopened row bodies have not been constructed');
       const laterId=await p.locator('#list .rec.rec-capped').last().getAttribute('data-record-id');
       await p.locator('#q').fill(laterId);await count(p,1);

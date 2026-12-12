@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.58
+
+- **Copy list.** A **Copy list** link beside the permit count copies every permit the list matches as a table. That includes the rows not drawn yet behind **Show more**, in the order shown. Each permit has its number, address, description, staff, status, date and days, the same as on screen. It pastes into Excel as columns and into an Outlook message as a table. Contact names, phone numbers and emails are never included. A value Excel would treat as a formula (starting with = + - or @) is pasted as text.
+
 ## 6.57
 
 - **Report a problem.** A new button in Support details, also on the error screen, opens a short form: what happened, and a **Run connection checks** button (the `--diagnose` checks without the database counts, usually under a minute). **Create email** opens a draft to the dashboard maintainer. The draft holds what was typed, the section and view, the browser and window size, the Support details lines, where any recent page errors happened, and the check results. It holds no permit records, names, file names or paths. The whole text is shown before the draft is made, and nothing is sent automatically. **Copy text** copies it instead. The address is `support_email` in `launcher_settings.ini`, set once before publishing; left blank, the draft opens with no recipient.

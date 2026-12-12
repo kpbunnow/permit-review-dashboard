@@ -272,4 +272,33 @@ module.exports = async function (scenario, origin) {
       assert.ok(fit.over && fit.right <= fit.next, 'long name cut short inside its column: ' + JSON.stringify(fit));
       assert.deepEqual(new Set(await statusX()), before);
     });
+
+    await scenario("6.58: Copy list copies the matching permits in list order as a table, without contacts", async p=>{
+      await p.addInitScript(()=>{window.__clip=[];window.__html=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.__clip.push(await (await items[0].getType('text/plain')).text());
+          window.__html.push(await (await items[0].getType('text/html')).text());},
+        writeText:async t=>{window.__clip.push(t);}}});});
+      await p.goto(origin);await count(p,4);
+      const ids=await p.locator('.rec:not(.hidden)').evaluateAll(rs=>rs.map(r=>r.getAttribute('data-record-id')));
+      await p.locator('#copyListBtn').click();
+      await p.waitForFunction(()=>window.__clip.length===1);
+      const lines=(await p.evaluate(()=>window.__clip[0])).split('\r\n');
+      assert.equal(lines[0],'Record\tAddress\tDescription\tStaff\tStatus\tDate\tDays');
+      assert.deepEqual(lines.slice(1).map(l=>l.split('\t')[0]),ids,'every row, in the order shown');
+      lines.slice(1).forEach(l=>assert.equal(l.split('\t').length,7));
+      // The Days cell is the number on the row's age badge.
+      const first=await p.locator('.rec:not(.hidden)').first();
+      assert.equal(lines[1].split('\t')[6],(await first.locator('.age-t').innerText()).replace('\u2014',''));
+      assert.match(await p.evaluate(()=>window.__html[0]),/^<table/);
+      // No contact details: no email addresses or phone numbers from the report.
+      assert.doesNotMatch(lines.join('\n'),/@example\.com|555-01/);
+      assert.match(await p.locator('#copyListBtn').innerText(),/Copied 4 permits/);
+      // A search narrows what is copied.
+      await p.locator('#q').fill(ids[1]);await count(p,1);
+      await p.locator('#copyListBtn').click();
+      await p.waitForFunction(()=>window.__clip.length===2);
+      const narrowed=(await p.evaluate(()=>window.__clip[1])).split('\r\n');
+      assert.equal(narrowed.length,2);assert.equal(narrowed[1].split('\t')[0],ids[1]);
+      await p.waitForFunction(()=>document.getElementById('copyListBtn').textContent==='Copy list',null,{timeout:6000});
+    });
 };
