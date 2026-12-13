@@ -135,10 +135,19 @@ published reference pack for paired comparison and the approved street map.
    acceptance thresholds before deciding that the model is better.
 
 The trainer learns first-visit and site-time tables, keeping the agreed floors,
-compression, spread rules and low-confidence behavior. It subtracts a written
-street drive timed at inferred departure; ambiguous slowdown-boundary gaps are
-excluded. Per-inspector offsets, drift and the lab's daily-load term are not
-silently reintroduced. Current compatible reference vectors stay unchanged.
+spread rules and low-confidence behavior. It subtracts a written street drive
+timed at inferred departure; ambiguous slowdown-boundary gaps are excluded.
+Per-inspector offsets and the lab's daily-load term are not silently
+reintroduced. Current compatible reference vectors stay unchanged.
+
+6.77 (maintainer decision, 2026-12-13, after the first city run projected
+17 minutes early): two global day rules are fitted on the training days and
+printed by `train`: extra minutes per visit (whole minutes, -10 to +30) and
+the end-of-day compression point (3:15-4:15 PM, replacing the lab's fixed
+3:15 PM). Both minimize average error on route-sheet visits, as the morning
+board projects; `train` reports that view first. `--refit` exports a model
+refitted on every approved day after scoring. Schema-1 (6.76) packs run
+unchanged. Per-inspector extra time remains a possible later refinement.
 
 **Completion criteria:** a dated run summary names eligible/held-out days,
 refused days, paired coverage, routed/all-visit scope, errors and limitations.
@@ -300,9 +309,11 @@ measured on the real workstation; preserve failed-release evidence.
 
 1. Run the Q-7 board/Accela comparison and close the explicitly outstanding
    field/address/snapshot checks in the intake.
-2. Review/reapprove older input digests, run the corrected trainer and record
-   usable-day, routed/all-visit and reference-coverage results. Confirm street
-   parameters and compare replay with actual planned-route snapshots.
+2. Done 2026-12-13: older digests reapproved, trainer run on 27 weekdays,
+   street-001 activated (37.3 vs 46.0 min average error; 17 min early). 6.77
+   fits the day rules that bias suggested: retrain with `--refit`, compare on
+   the board table and record the result. Confirm street parameters and compare
+   replay with actual planned-route snapshots.
 3. Once results support promotion, rehearse the implemented street-model
    export/activation/rollback on city clients and record the accepted limits. Finish
    composite-parent discovery/details and source lifecycle tests in parallel.

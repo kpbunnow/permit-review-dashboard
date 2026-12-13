@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.77
+
+**Nothing changes on screen until the maintainer exports and activates a new model.** Training corrects the early projections seen in the first city run (6.76 street model, 2026-12-13: 17 minutes early on average over ten held-out days):
+
+- Two day rules are now fitted on the training days instead of fixed: extra minutes per visit that the site-time tables and drive leave unexplained (lunch, meetings, visits without coordinates and inspections added during the day, which the morning board cannot know about), and the end-of-day compression point, which was fixed at 3:15 PM although recorded days often run to 3:30-3:45 PM (now one of 3:15, 3:30, 3:45, 4:00 or 4:15 PM). Both are chosen for the lowest average error on route-sheet visits, as the morning board projects them; `train` prints the fitted values.
+- `train` prints a second score table first: **as the morning board projects** (route-sheet visits only, added inspections unknown), beside the existing replay of every recorded visit. Compare models on the board table.
+- `train --export VERSION --refit` scores on the held-out days as before, then refits on every approved day (the held-out ones included) and exports that model, so staff get the most recent weeks. The pack records "holdout-then-refit"; its scores describe the scored fit.
+- Training runs much faster: the street-route cache now holds a whole training run (it held 2,048 trips and never reused one).
+- 6.76 street packs (schema 1) keep loading and projecting exactly as before. Update every client to 6.77 before activating a 6.77 export: 6.76 refuses it and keeps its last good model.
+
 ## 6.76
 
 - Integrates the street-network model into staff arrival predictions through a distinct, checked engine contract. Travel uses the quickest mapped route first, calculated at the written speeds and departure-time factors, with **three minutes per transition**. Missing/off-map legs use an explicit estimated-drive fallback.

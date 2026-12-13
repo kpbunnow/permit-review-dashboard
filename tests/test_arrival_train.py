@@ -163,6 +163,82 @@ class TrainTests(unittest.TestCase):
         self.assertIn("Approve more days", str(ctx.exception))
 
 
+def _minutes(row):
+    h, m = (int(x) for x in row["CompletedClock"].split(":"))
+    return (h % 12 + (12 if row["CompletedAmPm"] == "PM" else 0)) * 60 + m
+
+
+def with_added_visit(rows, after=2, stay=40):
+    """Each inspector's day with one inspection added during the day (no
+    route order) after route stop `after`: everything later is `stay`
+    minutes later, as on a real day the morning board could not foresee."""
+    out, seen = [], {}
+    for r in rows:
+        k = seen.get(r["InspectorId"], 0)
+        seen[r["InspectorId"]] = k + 1
+        if k > after:
+            ck, ap = clock(_minutes(r) + stay)
+            r = dict(r, CompletedClock=ck, CompletedAmPm=ap)
+        out.append(r)
+        if k == after:
+            ck, ap = clock(_minutes(r) + stay // 2)
+            out.append(dict(r, InspectionId=r["InspectionId"] + "9", RecordID=r["RecordID"] + "A",
+                            RouteOrder="", Address="9" + r["Address"], CompletedClock=ck, CompletedAmPm=ap))
+    return out
+
+
+class DayRuleTests(unittest.TestCase):
+    """6.77: time per leg and the end of the day are fitted on training days."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.map = st.parse_map(as_bytes(grid_map()))
+
+    def board_bias(self, model, days):
+        sm = at.StreetModel(model, self.map)
+        errors = []
+        for _d, by in days:
+            for who, visits in by.items():
+                board = at.board_visits(visits)
+                errors += [p[0] - v["minutes"] for v, p in zip(board, sm.predict(who, board))]
+        return sum(errors) / len(errors)
+
+    def test_unforeseen_time_between_route_stops_is_learned(self):
+        days = [(d, at.day_visits(with_added_visit(make_day(self.map, d)))) for d in WEEKDAYS]
+        self.assertTrue(any(not v["routed"] for v in days[0][1]["BIZAA"]))
+        model = at.train(days, self.map)
+        self.assertGreater(model["globals"]["leg_extra"], 3.0)
+        fixed = json.loads(json.dumps(model))
+        fixed["globals"].update(leg_extra=0.0, end_max=at.SETTINGS["END_MAX"])
+        early = self.board_bias(fixed, days)
+        self.assertLess(early, -5.0)
+        self.assertLess(abs(self.board_bias(model, days)), abs(early) / 2)
+        result = at.evaluate(days, self.map, 5)
+        self.assertEqual(result["board_street"]["added"], 0)
+        self.assertLess(result["board_street"]["stops"], result["all_street"]["stops"])
+
+    def test_a_clean_day_learns_nothing_extra(self):
+        model = at.train([(d, at.day_visits(make_day(self.map, d))) for d in WEEKDAYS], self.map)
+        self.assertLess(abs(model["globals"]["leg_extra"]), 1.0)
+        self.assertEqual(model["globals"]["end_max"], at.SETTINGS["END_MAX"])
+
+    def test_end_of_day_follows_days_that_run_late(self):
+        days = [(d, at.day_visits(make_day(self.map, d, start=840, extra=6))) for d in WEEKDAYS]
+        last = days[-1][1]["BIZBB"][-1]["minutes"]
+        self.assertGreater(last, at.SETTINGS["END_MAX"] + 15)
+        model = at.train(days, self.map)
+        self.assertGreater(model["globals"]["end_max"], at.SETTINGS["END_MAX"])
+        self.assertIn(model["globals"]["end_max"], at.SETTINGS["END_MAX_CHOICES"])
+        sm = at.StreetModel(model, self.map)
+        visits = days[-1][1]["BIZBB"]
+        self.assertAlmostEqual(sm.predict("BIZBB", visits)[-1][0], last, delta=5)
+
+    def test_refit_uses_every_usable_day(self):
+        days = [(d, at.day_visits(make_day(self.map, d))) for d in WEEKDAYS] + [("2026-11-21", {})]
+        model = at.train_all(days, self.map)
+        self.assertEqual(model["trained_on"]["days"], WEEKDAYS)
+
+
 class TrainCommandTests(unittest.TestCase):
     def test_train_command(self):
         street_map = st.parse_map(as_bytes(grid_map()))

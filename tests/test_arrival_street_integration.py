@@ -227,6 +227,63 @@ class StreetIntegrationTests(unittest.TestCase):
             self.assertEqual(admin.main(["train", "--folder", folder, "--export", "../bad"], reader=reader), 2)
         reader.assert_not_called()
 
+    def test_schema_one_packs_keep_running_unchanged(self):
+        # 6.76 exports (live on the share) must stay valid after 6.77, with
+        # the lab's fixed rules: no extra time per leg, compressed at 3:15 PM.
+        old = copy.deepcopy(self.pack)
+        old["model"]["schema"] = 1
+        old["model"]["settings"] = dict(train.SETTINGS_V1)
+        for key in ("leg_extra", "end_max"):
+            del old["model"]["globals"][key]
+        arrival_model.parse_pack_bytes(sm.canonical(old))
+        same = copy.deepcopy(self.pack)
+        same["model"]["globals"].update(leg_extra=0.0, end_max=915)
+        stops = [{"inspector": "BIZAA", "site": "%d SAMPLE ST" % i, "type": "FINAL", "xy": (X0 + 300 * i, Y0)}
+                 for i in range(12)]
+        self.assertEqual([r["pred_min"] for r in sm.Model(old).predict_route(stops)],
+                         [r["pred_min"] for r in sm.Model(same).predict_route(stops)])
+        refit = copy.deepcopy(old)
+        refit["validation"]["method"] = "holdout-then-refit"
+        with self.assertRaises(arrival_model.PackError):
+            arrival_model.parse_pack_bytes(sm.canonical(refit))
+
+    def test_day_rules_are_bounded(self):
+        for change in ({"end_max": 920}, {"end_max": 915.0}, {"leg_extra": 31.0}, {"leg_extra": True}):
+            bad = copy.deepcopy(self.pack)
+            bad["model"]["globals"].update(change)
+            with self.assertRaises(arrival_model.PackError, msg=str(change)):
+                arrival_model.parse_pack_bytes(sm.canonical(bad))
+        missing = copy.deepcopy(self.pack)
+        del missing["model"]["globals"]["end_max"]
+        with self.assertRaises(arrival_model.PackError):
+            arrival_model.parse_pack_bytes(sm.canonical(missing))
+
+    def test_refit_export_covers_the_holdout_and_says_so(self):
+        network = streets.parse_map(as_bytes(grid_map()))
+        raw = {d: make_day(network, d) for d in WEEKDAYS}
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()) as out:
+            with open(os.path.join(folder, streets.MAP_NAME), "wb") as f:
+                f.write(as_bytes(grid_map()))
+            aa.save_approvals(folder, aa.approve(aa.empty_approvals(), {
+                d: raw.get(d, []) for d in aa.days_between(WEEKDAYS[0], WEEKDAYS[-1])}, "checked"))
+            reader = mock.Mock(side_effect=AssertionError("must not query"))
+            self.assertEqual(admin.main(["train", "--folder", folder, "--refit"], reader=reader), 2)
+            reader.assert_not_called()
+            self.assertEqual(admin.main(["train", "--folder", folder, "--holdout", "3", "--export", "refit-1",
+                                         "--refit"], reader=lambda d: raw.get(d, [])), 0)
+            name = [n for n in os.listdir(folder) if n.startswith("arrival_model_refit-1_") and n.endswith(".json")][0]
+            with open(os.path.join(folder, name), "rb") as f:
+                pack = arrival_model.parse_pack_bytes(f.read())
+            self.assertEqual(admin.main(["activate", "--folder", folder, name]), 0)
+        self.assertEqual(pack["validation"]["method"], "holdout-then-refit")
+        self.assertEqual(pack["model"]["trained_on"]["days"], WEEKDAYS)
+        self.assertEqual(pack["provenance"]["calibrated_through"], WEEKDAYS[-1])
+        self.assertEqual(pack["validation"]["days"], WEEKDAYS[-3:])
+        text = out.getvalue()
+        self.assertIn("As the morning board projects", text)
+        self.assertIn("Refitted on all %d usable day(s)" % len(WEEKDAYS), text)
+        self.assertIn("--refit only changes what --export writes", text)
+
     def test_cached_paths_reapply_departure_slowdown_and_do_not_cross_maps(self):
         model = streets.parse_map(as_bytes(grid_map()))
         a, b = (X0 + 1100, Y0), (X0 + 1900, Y0)

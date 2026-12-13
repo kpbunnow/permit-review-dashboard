@@ -12,7 +12,10 @@ the model's typical calculated travel time, including one transition. The
 board and connection checks identify this fallback.
 
 This changes the model format. Existing reference packs retain their original
-engine until you activate a newly trained street pack. They cannot supply
+engine until you activate a newly trained street pack. 6.77 packs (model schema
+2, fitted day rules) need 6.77 clients: update every client before activating
+one; an older client refuses it and keeps its last good model. 6.76 street
+packs keep working unchanged on 6.77. They cannot supply
 site-duration tables because their transit tables include both site and drive
 time. Retrain with 6.76; do not edit an older export to change its allowance.
 The existing end-of-day compression rule is unchanged; an overloaded route
@@ -45,7 +48,7 @@ can still have optimistic late-day projections and needs separate review.
 ```text
 python arrival_admin.py streets --folder "MODEL_FOLDER"
 python arrival_admin.py drives --folder "MODEL_FOLDER" 2026-12-11
-python arrival_admin.py train --folder "MODEL_FOLDER" --holdout 10 --export street-001
+python arrival_admin.py train --folder "MODEL_FOLDER" --holdout 10 --export street-002 --refit
 ```
 
 Replace the example date with an available completed day. `train` rereads
@@ -56,11 +59,29 @@ are excluded from primary routed-visit errors. A day with no usable visits
 does not replace a holdout workday. Invalid or insufficient inputs do not
 produce an export.
 
+`train` prints two score tables, each beside the published pack. Compare on the
+first, **as the morning board projects**: route-sheet visits only, so time
+spent on inspections added during the day counts against the projection, as it
+does for staff at 8 AM. The second replays every recorded visit, added ones
+included. Since 6.77 it also prints two day rules fitted on the training days:
+extra minutes per visit beyond learned site time and drive (lunch, meetings,
+added work, visits without coordinates) and the end-of-day compression point
+(3:15 to 4:15 PM). Both are chosen for the lowest average error on the
+board's visits, not for zero bias: most days run to plan and a few lose an
+hour, so a zero-bias correction would make the typical day late. The window
+carries the late days.
+
 `--export` creates one immutable `arrival_model_…json` file and its matching
-`.sha256` file. It does **not** activate it. It contains the exact scored
-tables, the full checked map, written drive settings, input/approval/code
-fingerprints and a dated held-out summary. Holdout days are not silently
-refitted after scoring. This is replay of recorded visit order; it does not
+`.sha256` file. It does **not** activate it. With `--refit` (6.77), the scores
+are computed exactly as without it, then the model is refitted on every
+approved day, the held-out ones included, and that model is exported; its
+validation records `holdout-then-refit`. Use it once the scores support the
+model, so staff get the most recent weeks. Without `--refit` the exported
+tables are exactly those scored. It contains the exact scored
+tables (or, with `--refit`, the refitted ones), the full checked map, written
+drive settings, input/approval/code fingerprints and a dated held-out summary.
+Holdout days are never silently refitted: only `--refit` does it, and the pack
+says so. This is replay of recorded visit order; it does not
 prove the accuracy of a forecast made from that morning's route sheet.
 
 Review street coverage and a representative set of short/downtown/highway/
