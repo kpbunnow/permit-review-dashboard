@@ -79,6 +79,18 @@ Cancelled row were not shown. `GA_USERID` is the inspector selected on that
 screen; two inspectors share a last name, so routes are keyed by user ID only.
 The Accela screen shows orders in steps of 10 (10, 20, 30, ...).
 
+### Live versus daily copy, one past day (2026-12-11, counts only)
+
+The report's filters (Building, that scheduled day) counted by status and by
+whether `ROUTE_ORDER` is set gave **identical** results live
+(`V_INSPECTION` + `V_RECORD` on ERDBPROD) and in the `AccelaReporting` copy
+(`BI_PERMIT_INSPECTION` + `BI_PERMIT_RECORD`): 83 rows with an order (32
+Scheduled, 41 Approved, the rest Failed/No Access/Not Approved/partial) across
+4 inspectors, and 62 without an order (excluded by the sheet). Resulted stops
+keep their order. A Cancelled row had no order. No Rescheduled rows appear in
+`V_INSPECTION` (a Rescheduled `G6ACTION` row that day was absent). Same-day
+behaviour (reorders after the nightly copy) is still Q-8.
+
 ## What earlier verified work already says
 
 From the December 2026 discovery for `INSPECTIONS_SQL` and `ISSUED_INSPECTIONS_SQL` (6.33; [plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), comments in `report_scripts.py`):
