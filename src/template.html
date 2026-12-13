@@ -231,6 +231,13 @@
        switch position exists only when the server offers today's routes. -->
   <section id="arrivalsPanel" class="arr-panel" aria-labelledby="arrivalsTitle">
     <h2 id="arrivalsTitle">Today's inspections</h2>
+    <!-- 6.79: today's board, or an earlier day's projected-against-entered
+         comparison (59g-arrival-review.js). -->
+    <div class="arr-modes" role="group" aria-label="Inspections view">
+      <button id="arrModeToday" class="arr-mode" type="button" aria-pressed="true">Today's routes</button>
+      <button id="arrModeReview" class="arr-mode" type="button" aria-pressed="false">Earlier day's results</button>
+    </div>
+    <div id="arrToday">
     <p id="arrivalsFresh" class="arr-fresh"></p>
     <div class="arr-controls" role="group" aria-label="Inspection display">
       <label class="fb-field">Search <input id="arrSearch" type="search" placeholder="Permit, address, inspector or type" aria-label="Search today's inspections"></label>
@@ -251,6 +258,19 @@
       <summary>How close were the projected times?</summary>
       <div id="arrAccuracyBody"></div>
     </details>
+    </div>
+    <div id="arrReview" hidden>
+      <p id="arrReviewFresh" class="arr-fresh"></p>
+      <div class="arr-controls" role="group" aria-label="Earlier day display">
+        <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
+        <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
+        <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">No projection</option></select></label>
+        <button id="arrReviewRefresh" class="src-act" type="button">Read again</button>
+        <button id="arrReviewCopy" class="src-act" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
+        <button id="arrReviewPrint" class="src-act" type="button">Print</button>
+      </div>
+      <div id="arrReviewBody"></div>
+    </div>
   </section>
   <div class="list-wrap">
     <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span>Date</span><span class="lh-r">Days</span></div>

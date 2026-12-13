@@ -362,7 +362,7 @@ class EnvelopeTests(unittest.TestCase):
                 imports.update(a.name for a in node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
-        self.assertEqual(imports, {"arrival_accuracy", "arrival_engine", "arrival_model", "arrival_progress",
+        self.assertEqual(imports, {"arrival_accuracy", "arrival_engine", "arrival_model", "arrival_progress", "arrival_review",
                                    "datetime", "hashlib", "json", "threading"})
 
 

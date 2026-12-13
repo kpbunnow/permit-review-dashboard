@@ -24,6 +24,7 @@ sys.path.insert(0, ROOT)
 
 import arrival_engine  # noqa: E402
 import arrival_model  # noqa: E402
+import arrival_review  # noqa: E402
 import arrival_service  # noqa: E402
 import arrival_street_model  # noqa: E402
 import arrival_streets  # noqa: E402
@@ -35,7 +36,8 @@ SOURCE = {"schema": 1, "query_hash": "0123456789abcdef", "fetched_at": "2026-12-
           "freshness": "live"}
 STAMP = "2026-12-14T14:00:05Z"
 OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only",
-           "derived_street.json": "street", "derived_progress.json": "progress"}
+           "derived_street.json": "street", "derived_progress.json": "progress",
+           "derived_review.json": "review"}
 
 
 def _row(n, inspector, order, address, typ, record, first="Pat", last="Example", category="",
@@ -87,6 +89,26 @@ def actual_rows():
     return [done(street[0], "8:42", "AM"), done(street[2], "9:50", "AM")]
 
 
+def review_actual_rows():
+    """6.79: a finished synthetic day for the earlier-day results view: the
+    two progress results, an inspection whose type was changed on site, one
+    on no projected route (a Zoning inspector), one entered without AM/PM,
+    and one far outside its window."""
+    rows = actual_rows()
+    first = rows[0]
+    changed = dict(first, InspectionId="819001", InspectionType="Rough", Address="120 SAMPLE CT",
+                   AccelaID3="70005", RecordID="SYN-2026-01005", CompletedClock="11:30", CompletedAmPm="AM", X=None, Y=None)
+    zoning = dict(first, InspectionId="819002", InspectorId="ZIZQQ", Address="5 EXAMPLE RD", AccelaID3="79002",
+                  RecordID="SYN-2026-09002", RecordType="Zoning", InspectionCategory="", CompletedClock="1:10",
+                  CompletedAmPm="PM", X=None, Y=None)
+    unreadable = dict(first, InspectionId="819003", AccelaID3="79003", RecordID="SYN-2026-09003",
+                      CompletedClock="9:15", CompletedAmPm="")
+    late = dict(first, InspectionId=str(810008), InspectorId="BIZCC", Address="415 N FIXTURE LN",
+                AccelaID3="70008", RecordID="SYN-2026-03001", InspectionType="Rough", InspectionCategory="Plumbing",
+                CompletedClock="10:40", CompletedAmPm="AM", X=None, Y=None)
+    return rows + [changed, zoning, unreadable, late]
+
+
 def build():
     rows = route_rows()
     name = "pack_main.json"
@@ -103,6 +125,7 @@ def build():
     out["derived_route_only.json"] = arrival_service.build_envelope(DAY, rows, SOURCE, calculated_at=STAMP)
     out["derived_street.json"] = street_envelope()
     out["derived_progress.json"] = street_envelope(actual_rows())
+    out["derived_review.json"] = arrival_review.answer(DAY, street_envelope(), review_actual_rows(), "2026-12-15", STAMP)
     return dict((k, json.dumps(v, indent=1, sort_keys=True, allow_nan=False) + "\n") for k, v in out.items())
 
 
