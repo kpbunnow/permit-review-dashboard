@@ -157,6 +157,13 @@ computer shows the same times. In order:
      route order, impossible gaps, duplicate times;
    - the published pack records the approved range and fingerprints it was
      trained on.
+   - **Even on an approved day, training leaves out stops whose time is
+     probably the entry time (maintainer's choice B, 2026-12-13;
+     `arrival_actuals.training_stops`):** an unreadable or AM/PM-slipped
+     time, a recorded date different from the scheduled date (the
+     approval of 2026-11-03 to 12-11 showed whole Sundays of results, 44 on
+     11-15, dated the day they were typed in), no route order (end-of-day
+     batches of unrouted repairs at one minute), or a cancelled status.
 2. Port model building and per-inspector calibration (`build_model`,
    `ia-feedback`) with tests that reproduce the model lab's output on
    synthetic history, then retrain on Accela coordinates.

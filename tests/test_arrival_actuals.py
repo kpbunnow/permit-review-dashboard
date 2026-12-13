@@ -44,6 +44,23 @@ class TimeTests(unittest.TestCase):
             self.assertIsNone(aa.parse_minutes(clock, half), (clock, half))
 
 
+class TrainingStopTests(unittest.TestCase):
+    def test_choice_b_leaves_out_entry_time_stops_even_on_approved_days(self):
+        kept, skipped = aa.training_stops([
+            row(1, "9:40"),
+            row(2, "10:20", day="2026-11-15", ScheduledDate="2026-11-13"),   # dated the day it was entered
+            row(3, "4:04", "PM", RouteOrder=""),                              # unrouted end-of-day batch
+            row(4, "10:50", ScheduledDate=""),                                # no scheduled day
+            row(5, "2:15", "AM"),
+            row(6, "9:30", None),
+            row(7, "11:30", Status="Cancelled"),
+        ])
+        self.assertEqual([s["inspection"] for s in kept], ["3900001"])
+        self.assertEqual(skipped, {"date_not_scheduled": 2, "not_routed": 1, "am_pm": 1,
+                                   "time_unreadable": 1, "cancelled": 1})
+        self.assertTrue(all(aa.SKIP_REASONS[r] for r in skipped))
+
+
 class FingerprintTests(unittest.TestCase):
     def test_order_does_not_matter_but_times_dates_and_inspectors_do(self):
         rows = [row(1), row(2, "11:10")]
@@ -201,6 +218,7 @@ class CommandTests(unittest.TestCase):
         code, text = self.run_cmd("review", "2026-12-11")
         self.assertEqual(code, 0)
         self.assertIn("2 completed inspections, 1 to check", text)
+        self.assertIn("Training would use 1 of them; leave out 1 the time looks like an AM/PM slip", text)
         self.assertIn("AM/PM slip", text)
         code, text = self.run_cmd("approve", "--folder", self.tmp.name, "--from", "2026-12-10", "--through", "2026-12-11")
         self.assertEqual(code, 0)

@@ -84,7 +84,10 @@ def cmd_review(args, reader):
         raise arrival_actuals.ApprovalError("Give dates as YYYY-MM-DD.")
     rows = reader(args.day)
     found = arrival_actuals.review(rows)
+    kept, skipped = arrival_actuals.training_stops(rows)
     _out("%s: %d completed inspections, %d to check." % (args.day, len(rows), len(found)))
+    _out("Training would use %d of them%s." % (len(kept), "".join(
+        "; leave out %d %s" % (n, arrival_actuals.SKIP_REASONS[r]) for r, n in sorted(skipped.items()))))
     for stop, names in found:
         _out("  %-8s %-18s insp %-10s recorded %s %-9s sched %-10s order %-4s %s"
              % (stop["inspector"] or "-", stop["record"], stop["inspection"], stop["date"],
@@ -102,7 +105,9 @@ def cmd_approve(args, reader, today):
     for day in days:
         rows = reader(day)
         rows_by_day[day] = rows
-        _out("  %s  %4d inspections, %d to check" % (day, len(rows), len(arrival_actuals.review(rows))))
+        kept, _skipped = arrival_actuals.training_stops(rows)
+        _out("  %s  %4d inspections, %d to check, %d usable for training"
+             % (day, len(rows), len(arrival_actuals.review(rows)), len(kept)))
     at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     data = arrival_actuals.approve(data, rows_by_day, at)
     arrival_actuals.save_approvals(folder, data)

@@ -186,6 +186,46 @@ def review(rows):
     return [(s, names) for s, names in order]
 
 
+# Why training leaves a stop out even on an approved day (maintainer's
+# choice B, 2026-12-13). On these the recorded time is probably when the
+# result was entered, not when the inspector was there: results dated on a
+# Sunday they were typed in, end-of-day batches of unrouted repairs.
+SKIP_REASONS = {
+    "time_unreadable": "the recorded time cannot be read",
+    "am_pm": "the time looks like an AM/PM slip",
+    "date_not_scheduled": "recorded on a different day from the scheduled day",
+    "not_routed": "not on a route (no route order)",
+    "cancelled": "cancelled",
+}
+
+
+def training_stops(rows):
+    """(stops a model may learn from, {reason: count of stops left out}).
+
+    Applied to every approved day. A stop is left out when its time cannot
+    be read or looks like an AM/PM slip, when its recorded date is not its
+    scheduled date (or it has no scheduled date), when it has no route order,
+    or when its status says cancelled. The first reason found is counted."""
+    kept, skipped = [], {}
+    for s in stops(rows):
+        m = s["minutes"]
+        if m is None:
+            reason = "time_unreadable"
+        elif m < AM_PM_SLIP_BEFORE or m >= AM_PM_SLIP_AFTER:
+            reason = "am_pm"
+        elif not s["scheduled"] or s["scheduled"] != s["date"]:
+            reason = "date_not_scheduled"
+        elif _order_number(s["route_order"]) is None:
+            reason = "not_routed"
+        elif "CANCEL" in s["status"].upper():
+            reason = "cancelled"
+        else:
+            kept.append(s)
+            continue
+        skipped[reason] = skipped.get(reason, 0) + 1
+    return kept, skipped
+
+
 # -- The approvals file ----------------------------------------------------
 
 def empty_approvals():
