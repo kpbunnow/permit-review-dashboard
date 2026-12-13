@@ -21,6 +21,11 @@ ENGINE_CONTRACT = "arrival-street-engine-v1"
 NORMALIZATION_CONTRACT = "arrival-street-input-v1"
 MAX_BYTES = 24 * 1024 * 1024
 MAX_TABLE_ROWS = 5000
+# "recorded-order-holdout": the exported tables are those scored on the
+# held-out days. "holdout-then-refit" (6.77, train --refit): scored the same
+# way, then refitted on every approved day, the held-out ones included, so the
+# staff model uses the most recent weeks; its scores describe the scored fit.
+VALIDATION_METHODS = ("recorded-order-holdout", "holdout-then-refit")
 
 
 def canonical(obj):
@@ -85,11 +90,19 @@ def validate(pack):
     datetime.datetime.fromisoformat(p["exported_at"])
     m = pack["model"]
     _keys(m, ("format", "schema", "settings", "drive_settings", "globals", "tables", "trained_on"))
-    _need(m["format"] == arrival_train.FORMAT and type(m["schema"]) is int and m["schema"] == arrival_train.SCHEMA)
-    _need(canonical(m["settings"]) == canonical(arrival_train.SETTINGS)
+    _need(m["format"] == arrival_train.FORMAT and type(m["schema"]) is int and m["schema"] in arrival_train.SCHEMAS)
+    # Schema 1 (6.76) packs keep running exactly as exported: the lab's
+    # fixed rules, no fitted day rules. Schema 2 (6.77) adds the two.
+    v1 = m["schema"] == 1
+    _need(canonical(m["settings"]) == canonical(arrival_train.SETTINGS_V1 if v1 else arrival_train.SETTINGS)
           and canonical(m["drive_settings"]) == canonical(pack["drive_settings"]))
     g = m["globals"]
-    _keys(g, ("first", "site", "drive_fallback", "z_early", "z_late"))
+    base = ("first", "site", "drive_fallback", "z_early", "z_late")
+    _keys(g, base if v1 else base + ("leg_extra", "end_max"))
+    if not v1:
+        limit = arrival_train.SETTINGS["LEG_EXTRA_LIMIT"]
+        _need(_number(g["leg_extra"], -limit, limit))
+        _need(type(g["end_max"]) is int and g["end_max"] in arrival_train.SETTINGS["END_MAX_CHOICES"])
     def stats(v):
         _need(isinstance(v, list) and len(v) == 3 and _number(v[0], -1440, 2880)
               and _number(v[1], 0, 1440) and type(v[2]) is int and 1 <= v[2] <= 10 ** 7)
@@ -117,9 +130,15 @@ def validate(pack):
     _need(all(_text(k, 32) and k == k.strip().upper() and _text(v, 40) for k, v in cats.items()))
     v = pack["validation"]
     _keys(v, ("method", "fidelity", "date_from", "date_to", "days", "samples", "inspectors", "coverage", "bias", "mae"))
-    _need(v["method"] == "recorded-order-holdout" and v["fidelity"] == "directional")
-    _need(_day(v["date_from"]) and _day(v["date_to"]) and t["days"][-1] < v["date_from"] <= v["date_to"]
+    _need(v["method"] in VALIDATION_METHODS and v["fidelity"] == "directional")
+    _need(_day(v["date_from"]) and _day(v["date_to"]) and v["date_from"] <= v["date_to"]
           and p["calibrated_through"] == t["days"][-1])
+    if v["method"] == "recorded-order-holdout":
+        # The exported tables are exactly those scored: trained before the holdout.
+        _need(t["days"][-1] < v["date_from"])
+    else:
+        # Scored on the holdout first, then refitted on every day including it.
+        _need(not v1 and set(v["days"]) <= set(t["days"]))
     _need(type(v["samples"]) is int and 0 < v["samples"] <= 10 ** 8
           and type(v["inspectors"]) is int and 0 < v["inspectors"] <= 500)
     _need(_number(v["coverage"], 0, 1) and _number(v["mae"], 0, 2880) and _number(v["bias"], -2880, 2880))
@@ -127,7 +146,7 @@ def validate(pack):
           and all(_day(d) for d in v["days"]) and sorted(set(v["days"])) == v["days"]
           and v["days"][0] == v["date_from"] and v["days"][-1] == v["date_to"])
     inputs = pack["input_fingerprints"]
-    _keys(inputs, t["days"] + v["days"])
+    _keys(inputs, set(t["days"]) | set(v["days"]))
     for item in inputs.values():
         _need(isinstance(item, list) and len(item) == 2 and type(item[0]) is int
               and 0 <= item[0] <= 10 ** 7 and _hash(item[1]))

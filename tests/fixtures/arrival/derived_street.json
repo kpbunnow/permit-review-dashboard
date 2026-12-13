@@ -23,8 +23,8 @@
    "engine_contract": "arrival-street-engine-v1",
    "model_version": "synthetic-street",
    "normalization_contract": "arrival-street-input-v1",
-   "sha256": "88502ce9c30a705f34bc399d0852e596e0ae102c72a1bc35de9100f93459772d",
-   "short_hash": "88502ce9c30a"
+   "sha256": "89197b045b266b46d7ff06dc5a0e0003bb3e9cc6026f1a83d9d9c5e87b854d3e",
+   "short_hash": "89197b045b26"
   },
   "origin": "share",
   "state": "ready"

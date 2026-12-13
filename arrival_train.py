@@ -34,10 +34,12 @@ import arrival_engine
 import arrival_streets
 
 FORMAT = "DashboardStreetModel"
-SCHEMA = 1
+SCHEMA = 2
+SCHEMAS = (1, 2)             # 1: 6.76 packs, still read and run exactly as before
 
 # The model lab's operating rules, unchanged (core/domain.py, core/tuning.py).
-SETTINGS = {
+# Schema 1 packs carry exactly these.
+SETTINGS_V1 = {
     "START_MIN": 480,          # 8:00 AM: no projection earlier
     "END_MAX": 915,            # 3:15 PM: a route running later is compressed into the day
     "EARLIEST_FLOOR": 480,
@@ -52,6 +54,22 @@ SETTINGS = {
     "LOW_CONFIDENCE_BANDS": ["1-5"],
     "LOW_CONFIDENCE_WIDEN": 1.5,
 }
+
+# Schema 2 (6.77): two day rules are fitted on the training days instead of
+# fixed. The first city run (6.76, 2026-12-13) projected 17 minutes early on
+# average over ten held-out days. Two fixed rules pull projections early:
+#   * site times are learned only from gaps the trainer can split (under
+#     MAX_GAP, with coordinates, ...), so lunch, long meetings and visits
+#     without coordinates never reach a table, and every leg comes out short;
+#   * the lab's fixed 3:15 PM end compressed any longer route into the day,
+#     although recorded days often run to 3:30-3:45 PM.
+# "leg_extra" is extra time per leg (minutes) and "end_max" the end-of-day
+# compression point (one of END_MAX_CHOICES): both chosen for the lowest
+# average error on the training days, measured the way the morning board
+# projects (route-sheet visits only: inspections added during the day are
+# unknown at 8 AM but still take time). fit_day_rules says why.
+SETTINGS = dict(SETTINGS_V1, END_MAX_CHOICES=[915, 930, 945, 960, 975], LEG_EXTRA_LIMIT=30.0)
+
 MIN_COUNTS = {"FL1": 3, "FL2": 1, "FL3": 3, "SL1": 5, "SL2": 3, "SL3": 5}
 MAD_K, MAD_SCALE, MAD_MIN = 2.5, 1.4826, 5
 TABLE_KEYS = {"FL1": ("inspector", "band"), "FL2": ("inspector",), "FL3": ("band",),
@@ -185,7 +203,8 @@ def build(first, site, drives, trained_on):
         "drive_settings": arrival_streets.settings(),
         "globals": {"first": [round(fmean, 3), round(fstd, 3), fn], "site": [round(smean, 3), round(sstd, 3), sn],
                     "drive_fallback": round(_median(drives) if drives else 10.0, 3),
-                    "z_early": 1.15, "z_late": 1.15},
+                    "z_early": 1.15, "z_late": 1.15,
+                    "leg_extra": 0.0, "end_max": SETTINGS["END_MAX"]},
         "tables": tables,
         "trained_on": trained_on,
     }
@@ -205,6 +224,10 @@ class StreetModel(object):
         self.m = model
         self.s = model["settings"]
         self.streets = street_map
+        g = model["globals"]
+        # Schema 1 has neither: no extra time per leg, the lab's fixed end.
+        self.leg_extra = g.get("leg_extra", 0.0)
+        self.end_max = g.get("end_max", self.s["END_MAX"])
 
     def _walk(self, levels, glob, floor):
         tables = self.m["tables"]
@@ -242,12 +265,12 @@ class StreetModel(object):
                 "drive_minutes": max(0.0, minutes - arrival_streets.TRIP_ALLOWANCE_MINUTES),
                 "road_feet": trip.road_feet if trip is not None else None}
 
-    def predict(self, inspector, stops, z=None):
+    def predict(self, inspector, stops, z=None, compress=True):
         """[(minutes, sd, earliest, latest)] for stops in order; each stop a
         dict with "type" (type_key) and "xy" (or None)."""
-        return self.predict_with_legs(inspector, stops, z)[0]
+        return self.predict_with_legs(inspector, stops, z, compress)[0]
 
-    def predict_with_legs(self, inspector, stops, z=None):
+    def predict_with_legs(self, inspector, stops, z=None, compress=True):
         """The same projections plus travel provenance for the staff API.
         Each transition appears exactly once, including fallback legs.
         """
@@ -263,19 +286,20 @@ class StreetModel(object):
         legs = [None]
         for prev, stop in zip(stops, stops[1:]):
             smean, ssd, _level = self.site(inspector, prev["type"])
-            leave = out[-1][0] + max(smean, 0.0)
+            leave = out[-1][0] + max(smean + self.leg_extra, 0.0)
             leg = self.travel(prev["xy"], stop["xy"], leave)
             minutes = leg["travel_minutes"]
             legs.append(leg)
             var += ((ssd * widen) ** 2) * s["VARIANCE_DAMPEN"]
             out.append([max(leave + minutes, out[-1][0]), math.sqrt(var)])
-        if out[-1][0] > s["END_MAX"]:
+        end = self.end_max
+        if compress and out[-1][0] > end:
             f0 = out[0][0]
-            if f0 >= s["END_MAX"]:
+            if f0 >= end:
                 for p in out:
-                    p[0] = s["END_MAX"]
+                    p[0] = end
             else:
-                k = (s["END_MAX"] - f0) / (out[-1][0] - f0)
+                k = (end - f0) / (out[-1][0] - f0)
                 for p in out:
                     p[0] = f0 + (p[0] - f0) * k
                     p[1] *= k
@@ -284,16 +308,72 @@ class StreetModel(object):
                  for p in out], legs)
 
 
-def fit_window(model, street_map, days):
-    """Set z_early / z_late so SETTINGS["COVERAGE"] of the training days'
-    actual times fall inside the window, split evenly above and below."""
-    sm = StreetModel(model, street_map)
-    ratios = []
+def board_visits(visits):
+    """The visits the morning board would project: those on the route sheet
+    (a route order), in recorded order. Inspections added during the day are
+    unknown at 8 AM; their time shows up as later arrivals for the rest."""
+    return [v for v in visits if v["routed"]]
+
+
+def _board_days(days):
     for _day, visits_by in days:
         for who, visits in visits_by.items():
-            for v, p in zip(visits, sm.predict(who, visits, z=(0.0, 0.0))):
-                if p[1] > 0:
-                    ratios.append((v["minutes"] - p[0]) / p[1])
+            board = board_visits(visits)
+            if board:
+                yield who, board
+
+
+def _board_mae(model, street_map, days):
+    sm = StreetModel(model, street_map)
+    errors = []
+    for who, visits in _board_days(days):
+        for v, p in zip(visits, sm.predict(who, visits, z=(0.0, 0.0))):
+            errors.append(abs(p[0] - v["minutes"]))
+    return sum(errors) / len(errors) if errors else None
+
+
+def fit_day_rules(model, street_map, days):
+    """Set globals leg_extra and end_max from the training days (schema 2):
+    the values that give the lowest average error on the training days'
+    route-sheet visits, as the morning board projects them.
+
+    leg_extra is a whole number of minutes from -10 to LEG_EXTRA_LIMIT;
+    end_max one of END_MAX_CHOICES; two rounds, one rule at a time (ties go
+    to the smaller value). Lowest average error, not zero bias, on purpose:
+    on a synthetic rehearsal (2026-12-13) fitting the mean leg residual
+    removed the bias but made the typical error worse, because delays are
+    lopsided (most days run to plan, a few lose an hour to added work or a
+    meeting). The window carries those late days."""
+    g = model["globals"]
+    s = model["settings"]
+    g["leg_extra"], g["end_max"] = 0.0, max(s["END_MAX_CHOICES"])
+    if _board_mae(model, street_map, days) is None:
+        g["end_max"] = s["END_MAX"]
+        return model
+    choices = {"leg_extra": [float(x) for x in range(-10, int(s["LEG_EXTRA_LIMIT"]) + 1)],
+               "end_max": list(s["END_MAX_CHOICES"])}
+    for _round in range(2):
+        for rule in ("leg_extra", "end_max"):
+            best = None
+            for value in choices[rule]:
+                g[rule] = value
+                key = (round(_board_mae(model, street_map, days), 6), value)
+                if best is None or key < best:
+                    best = key
+            g[rule] = best[1]
+    return model
+
+
+def fit_window(model, street_map, days):
+    """Set z_early / z_late so SETTINGS["COVERAGE"] of the training days'
+    actual times fall inside the window, split evenly above and below.
+    Measured on route-sheet visits, as the board projects them."""
+    sm = StreetModel(model, street_map)
+    ratios = []
+    for who, visits in _board_days(days):
+        for v, p in zip(visits, sm.predict(who, visits, z=(0.0, 0.0))):
+            if p[1] > 0:
+                ratios.append((v["minutes"] - p[0]) / p[1])
     if len(ratios) >= 20:
         tail = (1.0 - SETTINGS["COVERAGE"]) / 2.0
         model["globals"]["z_early"] = round(max(0.0, -_quantile(ratios, tail)), 3)
@@ -306,6 +386,7 @@ def train(days, street_map):
     first, site, drives, counts = samples(days, street_map)
     model = build(first, site, drives, {"days": [d for d, _v in days], "first_visits": len(first),
                                         "site_visits": len(site), "gaps": counts})
+    fit_day_rules(model, street_map, days)
     return fit_window(model, street_map, days)
 
 
@@ -376,6 +457,7 @@ def evaluate(days, street_map, holdout, pack_model=None):
     sm = StreetModel(model, street_map)
     street, pack, all_street = empty_score(), empty_score(), empty_score()
     routed_street, routed_pack = empty_score(), empty_score()
+    board_street, board_pack = empty_score(), empty_score()
     coverage = {"empty_days": empty_days, "pack_unprojectable_routes": 0, "pack_unprojectable_stops": 0}
     paired_inspectors = set()
     for _day, visits_by in test_part:
@@ -385,6 +467,14 @@ def evaluate(days, street_map, holdout, pack_model=None):
                 continue
             ours = sm.predict(who, visits)
             add_score(all_street, visits, ours)
+            # As the morning board projects: route-sheet visits only, so
+            # time spent on inspections added during the day is not known.
+            board = board_visits(visits)
+            board_theirs = pack_predictions(pack_model, who, board) if pack_model is not None and board else None
+            if board and (pack_model is None or board_theirs is not None):
+                add_score(board_street, board, sm.predict(who, board))
+                if board_theirs is not None:
+                    add_score(board_pack, board, board_theirs)
             theirs = None
             if pack_model is not None:
                 theirs = pack_predictions(pack_model, who, visits)
@@ -403,4 +493,12 @@ def evaluate(days, street_map, holdout, pack_model=None):
             "street": summary(street), "pack": summary(pack) if pack_model is not None else None,
             "routed_street": summary(routed_street),
             "routed_pack": summary(routed_pack) if pack_model is not None else None,
-            "all_street": summary(all_street), "coverage": coverage}
+            "all_street": summary(all_street), "coverage": coverage,
+            "board_street": summary(board_street),
+            "board_pack": summary(board_pack) if pack_model is not None else None}
+
+
+def train_all(days, street_map):
+    """The final model on every usable day (the scored holdout included),
+    for `train --refit`: scored first, then refitted on everything."""
+    return train([(d, by) for d, by in days if any(by.values())], street_map)

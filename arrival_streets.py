@@ -225,8 +225,13 @@ class StreetMap(object):
         # Bound caches to this immutable map instance. Route refreshes often
         # repeat the same legs; time-of-day factors are applied after caching
         # the free-flow path, never cached as a stale rush-hour drive.
-        self.snap = lru_cache(maxsize=4096)(self.snap)
-        self._path = lru_cache(maxsize=2048)(self._path)
+        # Sized for training (6.77): one pass over ~30 approved days is
+        # about 5,000 legs, and training walks them several times. A cache
+        # smaller than one pass never hits (LRU evicts each leg before it
+        # comes round again), which made a city training run take minutes.
+        # An entry is two small tuples; 65,536 of them is a few MB.
+        self.snap = lru_cache(maxsize=65536)(self.snap)
+        self._path = lru_cache(maxsize=65536)(self._path)
 
     def summary(self):
         return {"junctions": len(self.nodes), "streets": len(self.edge_from),

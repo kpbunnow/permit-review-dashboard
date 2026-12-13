@@ -11,7 +11,7 @@ console (never by staff, never by the desktop app):
     python arrival_admin.py status  --folder "F:\\...\\arrival_model" [--recheck]
     python arrival_admin.py streets --folder "F:\\...\\arrival_model"
     python arrival_admin.py drives  --folder "F:\\...\\arrival_model" 2026-12-10
-    python arrival_admin.py train   --folder "F:\\...\\arrival_model" [--holdout 10]
+    python arrival_admin.py train   --folder "F:\\...\\arrival_model" [--holdout 10] [--export V [--refit]]
 
 `review` lists a day's suspect entries (AM/PM slips, a result dated off its
 scheduled day, ...) to support the maintainer's daily check; it changes
@@ -32,8 +32,11 @@ never a way of learning drive times from recorded times.
 
 `train` reads every approved day that still matches its fingerprint, trains
 the street-based model (arrival_train.py) on all but the most recent
---holdout days and scores it beside the published pack on those days. It
-publishes nothing.
+--holdout days and scores it beside the published pack on those days, first
+as the morning board projects (route-sheet visits only), then as a replay of
+every recorded visit. It publishes nothing. --export writes a checked pack
+of the scored model; with --refit (6.77), of the model refitted afterwards on
+every usable day, held-out ones included.
 """
 
 import argparse
@@ -57,13 +60,18 @@ import arrival_train
 VIEW = "inspection_actuals"
 
 
-def export_street_model(folder, version, result, days, fingerprints, approvals, street_map, categories):
+def export_street_model(folder, version, result, days, fingerprints, approvals, street_map, categories,
+                        refit=None):
     """Write immutable checked artifacts. current.txt is deliberately untouched.
-    The exported tables are exactly those scored (holdout days not refitted).
+    The exported tables are exactly those scored (holdout days not refitted),
+    unless `refit` (6.77, train --refit) is the model refitted on every day
+    after scoring; the validation block then says so.
     """
     import report_scripts
     score = result["routed_street"]
     fingerprints = {d: fingerprints[d] for d in result["train_days"] + result["test_days"]}
+    model = refit if refit is not None else result["model"]
+    method = "holdout-then-refit" if refit is not None else "recorded-order-holdout"
     code = hashlib.sha256()
     for name in ("arrival_engine.py", "arrival_actuals.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_admin.py"):
         with open(os.path.join(os.path.dirname(__file__), name), "rb") as fh:
@@ -73,14 +81,14 @@ def export_street_model(folder, version, result, days, fingerprints, approvals, 
             "engine_contract": arrival_street_model.ENGINE_CONTRACT,
             "normalization_contract": arrival_street_model.NORMALIZATION_CONTRACT,
             "model_version": version, "base_fingerprint": arrival_street_model.digest(fingerprints),
-            "provenance": {"exported_at": stamp, "calibrated_through": result["train_days"][-1],
+            "provenance": {"exported_at": stamp, "calibrated_through": model["trained_on"]["days"][-1],
                            "code_sha256": code.hexdigest(), "approvals_sha256": arrival_street_model.digest(approvals),
                            "source_query_sha256": hashlib.sha256(report_scripts.INSPECTION_ACTUALS_SQL.encode("utf-8")).hexdigest()},
             "input_fingerprints": fingerprints,
-            "model": result["model"], "map": street_map.document,
+            "model": model, "map": street_map.document,
             "map_sha256": arrival_street_model.digest(street_map.document),
             "drive_settings": arrival_streets.settings(), "inspector_categories": categories,
-            "validation": {"method": "recorded-order-holdout", "fidelity": "directional",
+            "validation": {"method": method, "fidelity": "directional",
                            "date_from": result["test_days"][0], "date_to": result["test_days"][-1],
                            "days": result["test_days"],
                            "samples": score["stops"], "inspectors": len(result["coverage"]["paired_inspectors"]),
@@ -307,6 +315,8 @@ def cmd_train(args, reader):
     folder = _folder(args)
     if args.holdout < 1:
         raise arrival_actuals.ApprovalError("Hold out at least one usable day (--holdout 1 or more).")
+    if args.refit and not args.export:
+        raise arrival_actuals.ApprovalError("--refit only changes what --export writes; add --export VERSION.")
     if args.export and re.fullmatch(r"[A-Za-z0-9.-]{1,32}", args.export) is None:
         raise arrival_actuals.ApprovalError("Use a model version of 1-32 letters, numbers, dots or hyphens (--export).")
     approvals = arrival_actuals.load_approvals(folder)
@@ -370,9 +380,34 @@ def cmd_train(args, reader):
     _out("Scored on the %d most recent day(s), %s to %s: %d routed visits in %d inspector-days (%d added visits excluded from errors)."
          % (len(result["test_days"]), result["test_days"][0], result["test_days"][-1],
             street["stops"], street["routes"], street["added"]))
-    _out("Retrospective replay of recorded visit order; not live route-sheet forecast accuracy.")
     if pack is None:
         _out("  (no published pack to compare: %s)" % why if why else "  (no published pack to compare)")
+    _out("As the morning board projects (route-sheet visits only; added inspections unknown):")
+    _score_table(result["board_street"], result["board_pack"])
+    _out("Replay of every recorded visit, added ones included (errors on route-sheet visits):")
+    _score_table(street, pack)
+    _out("Retrospective replays of recorded visit order; not live route-sheet forecast accuracy.")
+    g = result["model"]["globals"]
+    _out("Fitted on the training days: %+.1f minutes per visit beyond learned site time and drive; "
+         "routes compressed to end by %s." % (g["leg_extra"], arrival_engine.format_minutes(g["end_max"])))
+    _out("Window fitted on the training days: %.2f sd early, %.2f sd late." % (g["z_early"], g["z_late"]))
+    if args.export:
+        refit = None
+        if args.refit:
+            refit = arrival_train.train_all(days, street_map)
+            rg = refit["globals"]
+            _out("Refitted on all %d usable day(s) through %s for export: %+.1f minutes per visit; end by %s."
+                 % (len(refit["trained_on"]["days"]), refit["trained_on"]["days"][-1], rg["leg_extra"],
+                    arrival_engine.format_minutes(rg["end_max"])))
+        name = export_street_model(folder, args.export, result, days, fingerprints, approvals, street_map, categories,
+                                   refit=refit)
+        _out("Exported a checked street-model pack: %s" % name)
+        _out("Review its held-out scores, then activate it with: arrival_admin.py activate --folder MODEL_FOLDER " + name)
+    _out("Nothing was published.")
+    return 0
+
+
+def _score_table(street, pack):
     rows = (("average error (minutes)", "mae", "%.1f"), ("median error (minutes)", "median", "%.1f"),
             ("within 15 minutes", "within15", "pct"), ("within 30 minutes", "within30", "pct"),
             ("inside the window", "inside", "pct"), ("bias (+ = projected later)", "bias", "%+.1f"),
@@ -386,14 +421,6 @@ def cmd_train(args, reader):
                 return "not scored"
             return "%d%%" % round(100 * score[key]) if fmt == "pct" else fmt % score[key]
         _out("  %-30s %14s %16s" % (label, cell(street), cell(pack)))
-    g = result["model"]["globals"]
-    _out("Window fitted on the training days: %.2f sd early, %.2f sd late." % (g["z_early"], g["z_late"]))
-    if args.export:
-        name = export_street_model(folder, args.export, result, days, fingerprints, approvals, street_map, categories)
-        _out("Exported a checked street-model pack: %s" % name)
-        _out("Review its held-out scores, then activate it with: arrival_admin.py activate --folder MODEL_FOLDER " + name)
-    _out("Nothing was published.")
-    return 0
 
 
 def build_parser():
@@ -427,6 +454,8 @@ def build_parser():
     t.add_argument("--folder")
     t.add_argument("--holdout", type=int, default=10, help="most recent approved days kept out of training to score on")
     t.add_argument("--export", metavar="VERSION", help="write a checked model/map pack and checksum; does not activate it")
+    t.add_argument("--refit", action="store_true",
+                   help="with --export: after scoring, refit on every usable day (the held-out ones included) and export that")
     act = sub.add_parser("activate", help="activate a checked exported pack, or roll back to an older compatible pack")
     act.add_argument("--folder")
     act.add_argument("name", help="immutable arrival_model_*.json basename")
