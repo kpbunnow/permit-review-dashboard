@@ -13,9 +13,11 @@ board, positions and flags are computed here for every route; the engine
 then adds times to the routes it can calculate. An engine failure keeps the
 routes and drops only the times (R-EN-4).
 
-The raw column names in ROUTE_COLUMNS are the plan's DRAFT (section 7.2).
-IA0 has not verified any of them; the live query will be written only after
-it does, and this table changes with it. Synthetic tests only until then.
+The raw column names in ROUTE_COLUMNS are what report_scripts.ROUTE_DAY_SQL
+returns (IA1, 6.70). Their sources were verified in the IA0 intake
+(docs/SQL_INTAKE_IA_ROUTE_DAY.md); the comparison of a live day with Accela's
+Inspections screen (Q-7) is still pending, so the live source is off unless
+a computer's settings turn it on (serve_dashboard.set_arrival_sources).
 
 Standard library only, like the server.
 """
@@ -30,7 +32,7 @@ import arrival_engine
 FORMAT = "DashboardArrivalPredictions"
 SCHEMA = 1
 
-# Draft raw route-day columns (plan 7.2/7.3), UNVERIFIED until IA0.
+# Raw route-day columns (plan 7.2/7.3), as ROUTE_DAY_SQL returns them.
 IDENTITY_COLUMNS = ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "InspectionId")
 REQUIRED_COLUMNS = IDENTITY_COLUMNS + ("RecordID", "ScheduledDate")
 NULLABLE_COLUMNS = ("InspectorId", "InspectorFirst", "InspectorLast", "RouteOrder", "Address",
@@ -160,8 +162,15 @@ def check_rows(rows, date):
         clean.append(out)
     # Both the route board and engine use stable sorting for tied orders.
     # Canonical input makes those ties independent of SQL/fixture row order,
-    # matching the order-independent snapshot hash (R-RD-7).
-    return sorted(clean, key=stop_key)
+    # matching the order-independent snapshot hash (R-RD-7). Maintainer
+    # decision, December 13, 2026: tied stops go lowest inspection number
+    # first, so a refresh never swaps them.
+    return sorted(clean, key=_tie_key)
+
+
+def _tie_key(row):
+    ident = row["InspectionId"]
+    return (0, int(ident), stop_key(row)) if ident.isdigit() and ident.isascii() else (1, 0, stop_key(row))
 
 
 def snapshot_hash(rows):
@@ -220,8 +229,7 @@ def route_board(rows):
         members = groups[inspector]
         usable = [m for m in members if m[0] is not None]
         ordered = sorted(usable, key=lambda m: m[0]) + [m for m in members if m[0] is None]
-        orders = [m[0] for m in usable]
-        dupes = set(o for o in orders if orders.count(o) > 1)
+        dupes = _different_site_ties(usable)
         flags = []
         if dupes:
             flags.append("duplicate_orders")
@@ -239,6 +247,21 @@ def route_board(rows):
             "permits": len(set(m[1]["parent"]["record_id"] for m in members)),
         })
     return routes, stops, unassigned
+
+
+def _different_site_ties(usable):
+    """The route orders shared by stops at different sites. Over four weeks,
+    54 of 70 tied groups were several inspections at one site (one visit, no
+    travel between them), which need no note; the other 16 were at different
+    sites, where nobody knows which comes first (IA0, December 13, 2026).
+    Sites compare by the model's own address key."""
+    sites = {}
+    for order, stop in usable:
+        sites.setdefault(order, set()).add(arrival_engine.address_key(stop["address"] or ""))
+    counts = {}
+    for order, _ in usable:
+        counts[order] = counts.get(order, 0) + 1
+    return set(o for o, n in counts.items() if n > 1 and len(sites[o]) > 1)
 
 
 # -- Envelope ------------------------------------------------------------------
@@ -272,6 +295,10 @@ def _apply_projection(routes, stops, day, model):
         # (plan 10.3); stops keep their own raw category for filtering.
         route["home_category"] = model.inspector_categories.get(route["inspector_id"])
         for flag in calc["flags"]:
+            # The board decides which ties deserve a note (same-site ties
+            # do not); the engine flags every tie.
+            if flag == "duplicate_orders":
+                continue
             if flag not in route["flags"]:
                 route["flags"].append(flag)
     for key, stop in stops.items():
@@ -366,9 +393,10 @@ def encode(envelope):
 # -- Route sources -------------------------------------------------------------
 #
 # Where one day's raw route rows come from. A source returns
-# (rows, source_meta) for a date or raises RouteError. The live SQL source
-# (ROUTE_DAY_SQL through the existing ERDBPROD path, plan 7.1) is written
-# only after IA0 verifies its columns; until then the server uses
+# (rows, source_meta) for a date or raises RouteError. The live source
+# (ROUTE_DAY_SQL through the existing ERDBPROD path, plan 7.1) is used only
+# where a computer's settings turn it on (arrival_routes = live) until the
+# Q-7 comparison with Accela is accepted; otherwise the server uses
 # UnverifiedRouteSource, so the page shows no Inspections section at all.
 
 ROUTE_SOURCE_STATES = ("not_verified", "synthetic", "live")
@@ -411,6 +439,19 @@ class FixtureRouteSource(object):
         meta = {"schema": 1, "query_hash": "synthetic", "freshness": "synthetic",
                 "fetched_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         return rows, meta
+
+
+class LiveRouteSource(object):
+    """Today's routes from live Accela (ROUTE_DAY_SQL). ``fetch_rows`` is the
+    server's reader: date -> (rows, source_meta), raising RouteError; this
+    module itself opens no database."""
+    state = "live"
+
+    def __init__(self, fetch_rows):
+        self._fetch_rows = fetch_rows
+
+    def fetch(self, date):
+        return self._fetch_rows(date)
 
 
 # -- The two endpoints (plan 8.1 R-MP-5, 11.1, R-SV-8) ---------------------------

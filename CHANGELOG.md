@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.70
+
+**Nothing changes on screen unless a computer turns it on.** The Inspections section gains its live route source (roadmap IA1), off by default:
+
+- a fixed, read-only query reads one day's Building inspections that have a route order, live from Accela through ERDBPROD (the same population as the "Inspection Route Sheet For Projection" report, verified on a city PC in the IA0 intake). The server reads it; the page never names it;
+- `arrival_routes = live` in `launcher_settings.ini` (or `PERMIT_DASH_ARRIVAL_ROUTES=live`) turns it on for that computer; the shipped setting is `off`, so the section stays hidden until the 20-stop comparison with Accela (intake Q-7) is done;
+- stops sharing an order number are sorted by inspection number; two stops at the same address share an order without a note, and two at different addresses keep their times with the note "Same order as another stop; times may swap";
+- the connection checks gain a count of inspections on today's routes (counts only).
+
 ## 6.69
 
 **Nothing changes on screen.** The connection checks in "Report a problem" (and `--diagnose`) gain one information line about the PowerShells kept running for database queries (roadmap PERF2: measure reuse before tuning it):

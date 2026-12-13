@@ -37,6 +37,10 @@ test('Q1: every database view the server registers is read by the page', () => {
   const pageUrls = Object.values(D.REPORT_SOURCES).map(d => d.url).concat([D.CONFIG.HISTORY_PROXY_URL])
     .concat(Object.values(D.SCOPED_SOURCES).map(d => d.url));
   for (const [id, v] of Object.entries(manifest.database_views)) {
+    if (v.reader === 'server') {          // 6.70: read by the server (Inspections routes)
+      assert.ok(pageUrls.indexOf(v.path) < 0, id + ' is server-read but the page asks for it');
+      continue;
+    }
     assert.ok(pageUrls.indexOf(v.path) >= 0, id + ' has no page reader');
   }
   const h = manifest.database_views.history;

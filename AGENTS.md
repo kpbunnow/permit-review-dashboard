@@ -25,9 +25,10 @@ Two runtime pieces, both deliberately dependency-free:
   `arrivalPredictions` answer, `/arrival_status.json` and
   `/arrival_predictions.json`, and the America/Chicago operational date) are
   the Inspections section of `docs/PLAN_INSPECTION_ARRIVALS.md` (6.65: they
-  ship, but the route source is a PLACEHOLDER, `UnverifiedRouteSource`, until
-  the IA0 intake verifies the route-day query; the page shows nothing until
-  then). The engine is pure, tested against the model lab's reference
+  ship; the route source is the placeholder `UnverifiedRouteSource` unless a
+  computer sets `arrival_routes = live` (6.70: `LiveRouteSource` over the
+  server-read `route_day` database view, `ROUTE_DAY_SQL`); the shipped setting
+  is `off` until the intake's Q-7 comparison is done). The engine is pure, tested against the model lab's reference
   vectors in `tests/fixtures/arrival/`. Never edit those vectors to match the
   engine; regenerate them in the model lab. `PERMIT_DASH_ARRIVAL_FIXTURE`
   (developers only) serves a synthetic route file.

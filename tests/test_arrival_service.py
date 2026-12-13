@@ -186,8 +186,8 @@ class RouteBoardTests(unittest.TestCase):
 
     def test_positions_follow_route_order_with_stable_ties(self):
         rows = [row(InspectionId="a", RouteOrder="3"), row(InspectionId="b", RouteOrder="1"),
-                row(InspectionId="c", RouteOrder="2.7"), row(InspectionId="d", RouteOrder="2"),
-                row(InspectionId="e", RouteOrder=None)]
+                row(InspectionId="c", RouteOrder="2.7", Address="200 OTHER AVE"),
+                row(InspectionId="d", RouteOrder="2"), row(InspectionId="e", RouteOrder=None)]
         env = envelope(rows, mode="route_only")
         order = [s["inspection_id"] for s in env["stops"]]
         self.assertEqual(order, ["b", "c", "d", "a", "e"])            # 2.7 truncates to 2; ties keep source order
@@ -196,6 +196,35 @@ class RouteBoardTests(unittest.TestCase):
         self.assertEqual(flags["d"], ["duplicate_order"])
         self.assertEqual(env["routes"][0]["flags"], ["duplicate_orders"])
         self.assertEqual([s["position"] for s in env["stops"]], [1, 2, 3, 4, 5])
+
+    def test_ties_go_lowest_inspection_number_first_whatever_the_row_order(self):
+        # Maintainer decision, December 13, 2026 (R-RD-7): a refresh never
+        # swaps tied stops, and numbers compare as numbers (9 before 10).
+        rows = [row(InspectionId="10", RouteOrder="20", Address="1 FIRST ST"),
+                row(InspectionId="9", RouteOrder="20", Address="2 SECOND ST"),
+                row(InspectionId="3", RouteOrder="10")]
+        for ordering in (rows, list(reversed(rows))):
+            env = envelope(ordering, mode="route_only")
+            self.assertEqual([s["inspection_id"] for s in env["stops"]], ["3", "9", "10"])
+
+    def test_same_site_ties_are_one_visit_and_carry_no_note(self):
+        # 54 of 70 ties in four weeks were several inspections at one site
+        # (IA0): no note. A different-site tie keeps its note.
+        rows = [row(InspectionId="1", RouteOrder="10", Address="12 MAIN ST"),
+                row(InspectionId="2", RouteOrder="10", Address=" 12 main st "),
+                row(InspectionId="3", RouteOrder="20", Address="40 ELM ST")]
+        for mode in ("route_only", "projected"):
+            env = envelope(rows, mode=mode)
+            self.assertEqual([s["flags"] for s in env["stops"]], [[], [], []], mode)
+            self.assertNotIn("duplicate_orders", env["routes"][0]["flags"], mode)
+        rows[1]["Address"] = "14 MAIN ST"
+        for mode in ("route_only", "projected"):
+            env = envelope(rows, mode=mode)
+            flags = dict((s["inspection_id"], s["flags"]) for s in env["stops"])
+            self.assertEqual(flags["1"], ["duplicate_order"], mode)
+            self.assertEqual(flags["2"], ["duplicate_order"], mode)
+            self.assertEqual(flags["3"], [], mode)
+            self.assertIn("duplicate_orders", env["routes"][0]["flags"], mode)
 
     def test_two_inspections_on_one_permit_are_two_stops_one_permit(self):
         env = envelope([row(), row(InspectionId="2", RouteOrder="2")], mode="route_only")

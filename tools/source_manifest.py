@@ -61,6 +61,7 @@ def manifest(sd=None):
             "probe": spec["probe"],
             "acceptance": spec["acceptance"],
             "deprecated": spec.get("deprecated"),
+            "reader": spec.get("reader", "page"),
         }
     reports = {}
     for path in sorted(sd.REPORT_ENDPOINTS):

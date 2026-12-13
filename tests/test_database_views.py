@@ -129,9 +129,15 @@ class RegistryTests(unittest.TestCase):
                  "issued_contacts": "59b-issued-contacts.js", "inspections": "59c-inspections.js",
                  "issued_inspections": "59d-issued-inspections.js", "intake": "59e-intake.js",
                  "history": "91-history.js"}
-        self.assertEqual(set(pages), set(sd.DATABASE_VIEWS))
+        # 6.70: a server-read view (the Inspections routes) has no page URL.
+        server_read = set(v for v, s in sd.DATABASE_VIEWS.items() if s.get("reader") == "server")
+        self.assertEqual(server_read, {"route_day"})
+        self.assertEqual(set(pages), set(sd.DATABASE_VIEWS) - server_read)
         for view_id, spec in sd.DATABASE_VIEWS.items():
             self.assertIn("db_%s_live" % view_id, probes)
+            if view_id in server_read:
+                self.assertNotIn('"/db/%s.xml"' % view_id, config)
+                continue
             self.assertIn('"/db/%s.xml"' % view_id, config)
             self.assertIn('NAMESPACE: "%s"' % sd._SQL_REPORTS[spec["report"]]["ns"], config)
             with open(os.path.join(ROOT, "src", "js", pages[view_id]), encoding="utf-8") as fh:
@@ -444,8 +450,8 @@ class FoundationContractTests(unittest.TestCase):
         with open(os.path.join(root, "src", "js", "57-reports.js"), encoding="utf-8") as f:
             page = f.read()
         for view_id, view in sd.DATABASE_VIEWS.items():
-            if view["role"] in ("history", "detail"):
-                continue    # read by 91-history.js / SCOPED_SOURCES, not a REPORT_SOURCES entry
+            if view["role"] in ("history", "detail") or view.get("reader") == "server":
+                continue    # read by 91-history.js / SCOPED_SOURCES / the server, not a REPORT_SOURCES entry
             self.assertIn('grain: "%s"' % view["grain"], page, view_id)
             self.assertIn('scope: "%s"' % view["scope"], page, view_id)
 

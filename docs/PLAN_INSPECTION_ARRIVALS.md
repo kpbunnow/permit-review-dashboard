@@ -81,6 +81,14 @@ inspector-day route, independently of plan-review or issued-summary coverage.
 Requirements R-RD-1–R-RD-8, R-UI-1/R-UI-2/R-UI-9 and R-SV-1/R-SV-4 remain the
 source-integration contract.
 
+**Status (6.70):** steps 1–3 and the route source half of step 5 are built:
+`ROUTE_DAY_SQL`, `DATABASE_VIEWS["route_day"]` (read by the server only),
+`db_route_day_live`, `LiveRouteSource` and the per-computer `arrival_routes`
+setting (shipped `off`). The tie rule is the one in the intake (numeric order,
+then inspection number; a note only for different addresses). Still open: the
+city-PC check and Q-7 comparison listed in the intake, step 4's route-only
+gate, and the diagnostics line in step 5.
+
 **Instructions:**
 
 1. Implement fixed, date-bound `ROUTE_DAY_SQL` in `report_scripts.py` using the

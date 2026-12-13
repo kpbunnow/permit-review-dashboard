@@ -27,6 +27,7 @@
       },
       "probe": "db_history_live",
       "query": "HISTORY_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "ProcessId",
@@ -78,6 +79,7 @@
       },
       "probe": "db_inspections_live",
       "query": "INSPECTIONS_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "InspectionId",
@@ -137,6 +139,7 @@
       },
       "probe": "db_intake_live",
       "query": "INTAKE_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "FiledDate",
@@ -169,6 +172,7 @@
       "payload": null,
       "probe": "db_issuance_live",
       "query": "ISSUANCE_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "Task",
@@ -216,6 +220,7 @@
       },
       "probe": "db_issued_live",
       "query": "ISSUED_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "IssuedDate",
@@ -255,6 +260,7 @@
       },
       "probe": "db_issued_contacts_live",
       "query": "ISSUED_CONTACTS_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "Kind",
@@ -292,6 +298,7 @@
       },
       "probe": "db_issued_inspections_live",
       "query": "ISSUED_INSPECTIONS_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "InspectionsDone",
@@ -300,6 +307,61 @@
       "role": "enrichment",
       "schema": 1,
       "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits"
+    },
+    "route_day": {
+      "acceptance": "none yet (IA1 6.70: 20-stop comparison with Accela's Inspections screen pending, Q-7)",
+      "bound": [
+        "@p_date"
+      ],
+      "bounds": null,
+      "columns": [
+        "InspectorId",
+        "InspectorFirst",
+        "InspectorLast",
+        "RouteOrder",
+        "Address",
+        "InspectionType",
+        "InspectionCategory",
+        "Status",
+        "ResultType"
+      ],
+      "deprecated": null,
+      "freshness": "live",
+      "grain": "one row per routed inspection",
+      "linked": "ERDBPROD",
+      "load": "on demand",
+      "name": "DashboardRouteDay",
+      "namespace": "DashboardRouteDay",
+      "need_rows": false,
+      "paging": null,
+      "params": [
+        {
+          "name": "date",
+          "required": true,
+          "type": "date"
+        }
+      ],
+      "path": "/db/route_day.xml",
+      "payload": {
+        "max_bytes": 2097152,
+        "max_rows": 2000,
+        "max_value_chars": 400
+      },
+      "probe": "db_route_day_live",
+      "query": "ROUTE_DAY_SQL",
+      "reader": "server",
+      "required": [
+        "Agency",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "InspectionId",
+        "RecordID",
+        "ScheduledDate"
+      ],
+      "role": "records",
+      "schema": 1,
+      "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status; says nothing about inspections without a route order or on other record types"
     },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",
@@ -320,6 +382,7 @@
       "payload": null,
       "probe": "db_tasks_live",
       "query": "TASKS_SQL",
+      "reader": "page",
       "required": [
         "RecordID",
         "ProcessId",

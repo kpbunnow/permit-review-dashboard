@@ -363,7 +363,7 @@ function arrivalCopyRows(board, trust){
       var p = trust.showTimes ? s.prediction : null;
       var notes = s.reasons.length ? [arrivalReasonText(s)] : [];
       if (p && p.low_confidence) notes.push("Low confidence");
-      if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same order as another stop");
+      if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
       rows.push([who, s.position || "", p ? p.projected : "", p ? p.earliest + "-" + p.latest : "",
         s.address || "", s.parent.record_id, s.inspection_type || "", s.inspection_category || "",
         s.result || s.status || "", notes.join("; ")]);
@@ -394,7 +394,7 @@ function arrivalStopHtml(stop, trust){
     accela_id2: stop.parent.id2, accela_id3: stop.parent.id3});
   // Always present (maybe empty) so every row keeps the same columns.
   var flags = '<span class="arr-flags">' + (stop.flags.indexOf("duplicate_order") >= 0
-    ? '<span class="arr-flag" title="Another stop on this route has the same order number">Same order as another stop</span>' : "") + '</span>';
+    ? '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>' : "") + '</span>';
   return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + '" data-stop="' + esc(stop.key) +
     '" data-record-id="' + esc(stop.parent.record_id) + '">' +
     '<span class="arr-pos">' + (stop.position ? esc(String(stop.position)) : "–") + '</span>' +
@@ -431,7 +431,7 @@ function arrivalBoardHtml(board, trust, collapsed){
       '<span class="arr-caret" aria-hidden="true"></span>' + esc(heading) + '</button></h3>' +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
         (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + times + state +
-        (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops share an order number" : "") +
+        (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops at different addresses share an order number" : "") +
         (g.unknownInspector && g.state === "projected" ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
       '<ol class="arr-stops" id="' + listId + '"' + (folded ? " hidden" : "") + '>' +
       g.stops.map(function(s){ return arrivalStopHtml(s, trust); }).join("") + '</ol></section>');
@@ -454,10 +454,11 @@ function arrivalBoardHtml(board, trust, collapsed){
 // "routes": a panel of its own (the board), not the permit list, so it has
 // no REVIEW_TYPES view and no record-row handlers are shared with it. The
 // section exists only once arrivalsAvailable() says so: CONFIG.ARRIVALS
-// .ENABLED (the IA1 release), or a developer's synthetic route file on the
-// local server (PERMIT_DASH_ARRIVAL_FIXTURE). With the shipped placeholder
-// route source the server answers "not_verified" and no tab appears
-// (R-UI-2: ship no empty tab).
+// .ENABLED, a computer whose server reads live routes (arrival_routes =
+// live, the 6.70 trial), or a developer's synthetic route file on the local
+// server (PERMIT_DASH_ARRIVAL_FIXTURE). With the shipped setting (off) the
+// server answers "not_verified" and no tab appears (R-UI-2: ship no empty
+// tab).
 // ---------------------------------------------------------------------------
 
 // One loader state for the board (and, later, the badges): one snapshot,
@@ -469,7 +470,7 @@ var ARR = {status: null, env: null, problem: "", date: "", gen: 0, inflight: nul
   collapsed: {}, announced: ""};
 
 function arrivalsAvailable(status){
-  return !!(CONFIG.ARRIVALS.ENABLED || (status && status.route_source === "synthetic"));
+  return !!(CONFIG.ARRIVALS.ENABLED || (status && (status.route_source === "synthetic" || status.route_source === "live")));
 }
 
 // The wait before the next automatic read (R-UI-16): the refresh interval,

@@ -199,18 +199,24 @@ The engine reproduces the model lab's loader on the spreadsheet text it receives
 - **Blank-like text.** The old path reads the sheet with pandas, which turns cells such as `N/A`, `NA`, `NULL`, `None`, `#N/A` and `nan` into blanks before the loader sees them. SQL returns that text as written. The engine treats only blank and `nan` (any case) as unusable, as the loader does after pandas. If real types or addresses use the other spellings, record the decision here before IA1 maps them.
 - **Spreadsheet formatting.** Excel may have reformatted route orders and IDs, for example `2.0` for `2`. The engine reads orders as the loader does (`float`, then truncation). Record the raw SQL type of the order column.
 
-## Query and request contract (draft; fixed after IA0)
+## Query and request contract (built in 6.70, IA1)
 
-- **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`date`).
+- **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`@p_date`). It reads `V_INSPECTION` joined to `V_RECORD`, `RECORD_TYPE_TYPE = 'Building'`, `ROUTE_ORDER IS NOT NULL`, the scheduled date on that day: the route sheet's population (Q-1). The address is `ROUTE_ADDRESS_SQL`: the sheet's format, primary address first (Q-6 measurements above).
 - **Registration:**
-  - `DATABASE_VIEWS["route_day"]` (plan 7.3 draft) and `_SQL_REPORTS` entry `DashboardRouteDay` / `RouteDay`, with `omit_null=False`.
-  - Probe: `db_route_day_live`, counts only, same population.
-  - Regenerate `docs/SOURCE_MANIFEST.json`.
+  - `DATABASE_VIEWS["route_day"]` with `"reader": "server"` (only the server's arrival service reads it; the page has no URL for it) and `_SQL_REPORTS` entry `DashboardRouteDay` / `RouteDay`, with `omit_null=False`.
+  - Probe: `db_route_day_live`, counts only, today's population.
+  - `docs/SOURCE_MANIFEST.json` regenerated.
 - **Required / nullable:** only structural identity and `ScheduledDate` are required. The projection inputs are nullable columns. A complete empty answer is valid.
-- **Population:** the complete verified route population for one date, independent of review presence and the issued-summary window (R-RD-1). Membership rules come from Q-4.
-- **Stable ordering:** InspectorId, then verified RouteOrder, then the full composite key, unless Q-1 establishes another tie-break (R-RD-7).
-- **Limits (initial):** 2,000 rows, 2 MiB and 400-character values, with a 60 s timeout. Q-9 replaces the estimates. An over-budget answer fails whole and is never truncated (R-RD-8).
-- **Cache:** date-scoped identity with the existing typed binding and scope-aware cache. The derived service reuses it (plan 11).
+- **Population:** the complete route population for one date, independent of review presence and the issued-summary window (R-RD-1).
+- **Stable ordering:** InspectorId, then numeric RouteOrder, then inspection number (the tie rule above, R-RD-7).
+- **Limits (initial):** 2,000 rows, 2 MiB and 400-character values, with a 60 s timeout (four weeks held at most a few hundred stops a day). An over-budget answer fails whole and is never truncated (R-RD-8).
+- **Cache:** date-scoped identity with the existing typed binding and scope-aware cache.
+- **Switch:** `arrival_routes = live` in `launcher_settings.ini` (or `PERMIT_DASH_ARRIVAL_ROUTES=live`) per computer. The shipped value is `off` until Q-7 below is done.
+
+### Still to verify on a city PC before anyone turns it on
+
+1. `python tools/sql_dev.py check route_day --live --param date=<a recent workday>` answers `ok` (permission, plan and columns).
+2. Q-7: on a workday morning after routes are set, with `arrival_routes = live` on the maintainer's own computer, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
 
 ## Discovery steps (DEV1, manual, on the authorized city workstation)
 
@@ -231,7 +237,7 @@ Record the candidate route-order, assigned-inspector-ID and address columns here
 | Evidence category | Result / Unknown | Safe reference |
 |---|---|---|
 | Metadata fixture / dictionary complete | Unknown | |
-| Parameter validation and actual binding tests | Unknown (IA1) | |
+| Parameter validation and actual binding tests | Pass (synthetic, 6.70) | `tests/test_route_day_source.py` |
 | Scoped cache/late-response/coverage tests | Unknown (IA1/IA2b) | |
 | Adapter identity, lifecycle and subject tests | Unknown (IA1) | |
 | Shared-view/detail/notes browser tests | Unknown (IA1) | |
