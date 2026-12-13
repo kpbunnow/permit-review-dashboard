@@ -148,7 +148,7 @@ class ShareTests(SourceTestCase):
 
     def test_oversized_pack_falls_back_without_reading_it_all(self):
         def damage():
-            publish(self.share, b" " * (arrival_model.BUDGETS["pack_bytes"] + 10))
+            publish(self.share, b" " * (arrival_model.arrival_street_model.MAX_BYTES + 10))
         self.check_falls_back("too_large", damage)
 
     def test_a_newer_good_pack_replaces_last_good(self):

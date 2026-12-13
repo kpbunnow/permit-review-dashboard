@@ -137,8 +137,12 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 
 New releases enable routes and times by default. Your support contact can turn
 either off in the computer's settings. Staff acceptance and the 20-stop Accela
-comparison are still pending; verify the current record in Accela. Training
-and scoring tools are for the maintainer and do not replace the published model.
+comparison are still pending; verify the current record in Accela. When a street
+model is active, the board says **Street-network travel with a 3-minute transition
+between visits**. It also reports travel legs that use an estimate because no
+street route was available. Consecutive inspections at one address share one
+arrival, with each inspection still shown. Your support contact handles model
+updates and rollback; staff need no model commands.
 
 ### Building Code and Zoning
 

@@ -34,6 +34,18 @@ const sections = p => p.locator("#sectionSwitch .section-opt span").allInnerText
 const stops = p => p.locator("#arrivalsBoard .arr-stop");
 
 module.exports = async function (scenario, origin) {
+  await scenario("Inspections: street predictions show three-minute transitions and fallback coverage", async p => {
+    const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_street.json"), "utf8"));
+    await serveArrivals(p, {answer});
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    const text = await p.locator("#arrivalsBoard").innerText();
+    assert.match(text, /Street-network travel with a 3-minute transition/);
+    assert.match(text, /travel legs use an estimated drive/);
+    assert.doesNotMatch(text, /not a supported arrival engine/);
+  });
   await scenario("Inspections: no section while the route source is the shipped placeholder", async p => {
     await serveArrivals(p, {status: {route_source: "not_verified"}});
     let asked = 0;

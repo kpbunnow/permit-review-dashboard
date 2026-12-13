@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.76
+
+- Integrates the street-network model into staff arrival predictions through a distinct, checked engine contract. Travel uses the quickest mapped route first, calculated at the written speeds and departure-time factors, with **three minutes per transition**. Missing/off-map legs use an explicit estimated-drive fallback.
+- Consecutive inspections at one address remain separate rows but share one arrival/visit, without duplicated travel or transitions.
+- `train --export VERSION` writes immutable, checksummed model/map/settings packs using the exact held-out-scored tables. `activate NAME` checks and atomically switches the model pointer; the same command can roll back. Ordinary `train` remains read-only.
+- Map, settings and model share one content identity, deadline and atomic per-user last-good copy. Legacy reference packs keep their original calculations for compatibility/rollback. Old site tables trained with a different transition policy cannot be silently reused.
+- The board and support diagnostics identify street-network travel and fallback coverage. No live traffic, city acceptance or accuracy guarantee is implied. See [city-workstation instructions](docs/INSPECTION_STREET_MODEL.md).
+
 ## 6.75
 
 **Nothing changes on screen.** The maintainer can train the arrival model on approved days and see how it would have done:

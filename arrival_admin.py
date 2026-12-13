@@ -38,8 +38,10 @@ publishes nothing.
 
 import argparse
 import datetime
+import hashlib
 import io
 import os
+import re
 import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -49,9 +51,67 @@ import arrival_engine
 import arrival_model
 import arrival_service
 import arrival_streets
+import arrival_street_model
 import arrival_train
 
 VIEW = "inspection_actuals"
+
+
+def export_street_model(folder, version, result, days, fingerprints, approvals, street_map, categories):
+    """Write immutable checked artifacts. current.txt is deliberately untouched.
+    The exported tables are exactly those scored (holdout days not refitted).
+    """
+    import report_scripts
+    score = result["routed_street"]
+    fingerprints = {d: fingerprints[d] for d in result["train_days"] + result["test_days"]}
+    code = hashlib.sha256()
+    for name in ("arrival_engine.py", "arrival_actuals.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_admin.py"):
+        with open(os.path.join(os.path.dirname(__file__), name), "rb") as fh:
+            code.update(name.encode("ascii") + b"\0" + fh.read())
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    pack = {"format": arrival_street_model.FORMAT, "schema": 1,
+            "engine_contract": arrival_street_model.ENGINE_CONTRACT,
+            "normalization_contract": arrival_street_model.NORMALIZATION_CONTRACT,
+            "model_version": version, "base_fingerprint": arrival_street_model.digest(fingerprints),
+            "provenance": {"exported_at": stamp, "calibrated_through": result["train_days"][-1],
+                           "code_sha256": code.hexdigest(), "approvals_sha256": arrival_street_model.digest(approvals),
+                           "source_query_sha256": hashlib.sha256(report_scripts.INSPECTION_ACTUALS_SQL.encode("utf-8")).hexdigest()},
+            "input_fingerprints": fingerprints,
+            "model": result["model"], "map": street_map.document,
+            "map_sha256": arrival_street_model.digest(street_map.document),
+            "drive_settings": arrival_streets.settings(), "inspector_categories": categories,
+            "validation": {"method": "recorded-order-holdout", "fidelity": "directional",
+                           "date_from": result["test_days"][0], "date_to": result["test_days"][-1],
+                           "days": result["test_days"],
+                           "samples": score["stops"], "inspectors": len(result["coverage"]["paired_inspectors"]),
+                           "coverage": score["inside"], "bias": score["bias"], "mae": score["mae"]}}
+    data = arrival_street_model.canonical(pack)
+    arrival_model.parse_pack_bytes(data)             # same check as staff
+    sha = hashlib.sha256(data).hexdigest()
+    name = "arrival_model_%s_%s_%s.json" % (version, stamp[:10].replace("-", ""), sha[:12])
+    sidecar = (sha + "  " + name + "\n").encode("ascii")
+    # Exclusive creation: existing immutable exports are never overwritten.
+    with open(os.path.join(folder, name), "xb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    with open(os.path.join(folder, name + ".sha256"), "xb") as fh:
+        fh.write(sidecar)
+        fh.flush()
+        os.fsync(fh.fileno())
+    return name
+
+
+def cmd_activate(args):
+    folder = _folder(args)
+    name = arrival_model.read_pointer(args.name.encode("ascii"))
+    data = arrival_model._read_limited(os.path.join(folder, name), arrival_street_model.MAX_BYTES, "too_large")
+    sidecar = arrival_model._read_limited(os.path.join(folder, name + ".sha256"), arrival_model.SIDECAR_BYTES, "checksum")
+    arrival_model.parse_pack_bytes(data, sidecar, name)
+    arrival_model._atomic_write(os.path.join(folder, arrival_model.POINTER_NAME), (name + "\n").encode("ascii"))
+    _out("Active model updated. Use Refresh after one minute; check the model version and travel method in Inspections.")
+    _out("To roll back, activate the previous checked pack's basename.")
+    return 0
 
 
 def _out(text=""):
@@ -238,7 +298,7 @@ def _published_model(folder):
     """The published pack as an engine Model, or None (with why)."""
     try:
         _name, data, sidecar = arrival_model.read_share(folder)
-        return arrival_engine.Model(arrival_model.parse_pack_bytes(data, sidecar, _name)), None
+        return arrival_model.make_model(arrival_model.parse_pack_bytes(data, sidecar, _name)), None
     except arrival_model.PackError as exc:
         return None, getattr(exc, "category", "invalid")
 
@@ -247,23 +307,40 @@ def cmd_train(args, reader):
     folder = _folder(args)
     if args.holdout < 1:
         raise arrival_actuals.ApprovalError("Hold out at least one usable day (--holdout 1 or more).")
+    if args.export and re.fullmatch(r"[A-Za-z0-9.-]{1,32}", args.export) is None:
+        raise arrival_actuals.ApprovalError("Use a model version of 1-32 letters, numbers, dots or hyphens (--export).")
     approvals = arrival_actuals.load_approvals(folder)
     street_map = arrival_streets.load_map(folder)
     wanted = arrival_actuals.training_days(approvals)
     if not wanted:
         raise arrival_actuals.ApprovalError("No approved days to train on. Approve checked days first.")
     days, changed = [], []
+    fingerprints = {}
+    categories = {}
     for day in wanted:
         rows = reader(day)
         if arrival_actuals.day_state(approvals, day, rows) != "usable":
             changed.append(day)
             continue
         days.append((day, arrival_train.day_visits(rows)))
+        fingerprints[day] = arrival_actuals.fingerprint(rows)
+        for row in rows:
+            who = str(row.get("InspectorId") or "").strip().upper()
+            cat = str(row.get("InspectionCategory") or "").strip()
+            if who.startswith("BI"):
+                old = categories.get(who)
+                categories[who] = cat if old is None and cat else old or "Unknown"
+                if cat and old and old != cat:
+                    categories[who] = "Mixed"
         _out("  read %s: %d inspections" % (day, len(rows)))
     _out("Read %d approved day(s): %d usable." % (len(wanted), len(days)))
     for day in changed:
         _out("  left out %s: data or approval input checks changed; review it and approve it again" % day)
     pack_model, why = _published_model(folder)
+    if pack_model is not None:
+        # Preserve the accepted home-category mapping for known inspectors;
+        # observed categories only supply new codes, never replace lab policy.
+        categories.update(pack_model.inspector_categories)
     result = arrival_train.evaluate(days, street_map, args.holdout, pack_model)
     coverage = result["coverage"]
     if coverage["empty_days"]:
@@ -311,6 +388,10 @@ def cmd_train(args, reader):
         _out("  %-30s %14s %16s" % (label, cell(street), cell(pack)))
     g = result["model"]["globals"]
     _out("Window fitted on the training days: %.2f sd early, %.2f sd late." % (g["z_early"], g["z_late"]))
+    if args.export:
+        name = export_street_model(folder, args.export, result, days, fingerprints, approvals, street_map, categories)
+        _out("Exported a checked street-model pack: %s" % name)
+        _out("Review its held-out scores, then activate it with: arrival_admin.py activate --folder MODEL_FOLDER " + name)
     _out("Nothing was published.")
     return 0
 
@@ -345,6 +426,10 @@ def build_parser():
     t = sub.add_parser("train", help="train the street model on approved days and score it (publishes nothing)")
     t.add_argument("--folder")
     t.add_argument("--holdout", type=int, default=10, help="most recent approved days kept out of training to score on")
+    t.add_argument("--export", metavar="VERSION", help="write a checked model/map pack and checksum; does not activate it")
+    act = sub.add_parser("activate", help="activate a checked exported pack, or roll back to an older compatible pack")
+    act.add_argument("--folder")
+    act.add_argument("name", help="immutable arrival_model_*.json basename")
     return p
 
 
@@ -366,7 +451,13 @@ def main(argv=None, reader=read_day, today=None):
         if args.command == "drives":
             return cmd_drives(args, reader)
         if args.command == "train":
+            if args.export:
+                with arrival_actuals.approval_writer(_folder(args)):
+                    return cmd_train(args, reader)
             return cmd_train(args, reader)
+        if args.command == "activate":
+            with arrival_actuals.approval_writer(_folder(args)):
+                return cmd_activate(args)
         return cmd_status(args, reader)
     except arrival_actuals.ApprovalError as exc:
         _out(str(exc))
@@ -375,8 +466,13 @@ def main(argv=None, reader=read_day, today=None):
     except arrival_streets.StreetMapError as exc:
         _out(str(exc))
         return 2
+    except (arrival_model.PackError, UnicodeError) as exc:
+        _out("The model was not activated or exported. Check its version, basename and checksum, then try again.")
+        if isinstance(exc, arrival_model.PackError):
+            _out(str(exc))
+        return 2
     except OSError:
-        _out("The approvals file could not be written. Check the folder exists and you may write to it.")
+        _out("The model or approvals files could not be read or written. Check the folder, file names and your access.")
         _out("Nothing was saved.")
         return 2
 

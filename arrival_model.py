@@ -38,11 +38,12 @@ import time
 import uuid
 
 import arrival_engine
+import arrival_street_model
 
 FORMAT = "DashboardArrivalModel"
 SCHEMA = 1
-SUPPORTED_ENGINE_CONTRACTS = (arrival_engine.ENGINE_CONTRACT,)
-SUPPORTED_NORMALIZATION_CONTRACTS = (arrival_engine.NORMALIZATION_CONTRACT,)
+SUPPORTED_ENGINE_CONTRACTS = (arrival_engine.ENGINE_CONTRACT, arrival_street_model.ENGINE_CONTRACT)
+SUPPORTED_NORMALIZATION_CONTRACTS = (arrival_engine.NORMALIZATION_CONTRACT, arrival_street_model.NORMALIZATION_CONTRACT)
 
 # Initial budgets (R-MP-7), the same numbers as the exporter's. Measured
 # real sizes may revise them before release; change both sides together.
@@ -127,7 +128,7 @@ def parse_pack_bytes(data, sidecar=None, name=None):
     The size is checked before parsing; JSON with NaN/Infinity, repeated
     keys or invalid UTF-8 is refused."""
     _need(isinstance(data, bytes), "pack is not bytes")
-    _need(len(data) <= BUDGETS["pack_bytes"], "pack exceeds its size budget", "too_large")
+    _need(len(data) <= arrival_street_model.MAX_BYTES, "pack exceeds its size budget", "too_large")
     if sidecar is not None:
         check_sidecar(data, sidecar, name)
 
@@ -147,6 +148,8 @@ def parse_pack_bytes(data, sidecar=None, name=None):
         if isinstance(exc, PackError):
             raise
         raise PackError("invalid", "pack is not valid JSON")
+    if not isinstance(pack, dict) or pack.get("format") != arrival_street_model.FORMAT:
+        _need(len(data) <= BUDGETS["pack_bytes"], "pack exceeds its size budget", "too_large")
     validate_pack(pack)
     return pack
 
@@ -167,12 +170,18 @@ def check_sidecar(data, sidecar, name=None):
 
 def validate_pack(pack):
     """Refuse a pack this engine cannot use exactly (raises PackError)."""
+    if isinstance(pack, dict) and pack.get("format") == arrival_street_model.FORMAT:
+        try:
+            arrival_street_model.validate(pack)
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            raise PackError("incompatible", "The street model cannot be used. Export it again with this dashboard.") from None
+        return
     _exact_keys(pack, TOP_LEVEL, ("validation",), "pack")
     _need(pack["format"] == FORMAT and _is_int(pack["schema"]) and pack["schema"] == SCHEMA,
           "not a schema 1 arrival model pack", "incompatible")
-    _need(pack["engine_contract"] in SUPPORTED_ENGINE_CONTRACTS,
+    _need(pack["engine_contract"] == arrival_engine.ENGINE_CONTRACT,
           "pack needs a newer dashboard (engine contract)", "incompatible")
-    _need(pack["normalization_contract"] in SUPPORTED_NORMALIZATION_CONTRACTS,
+    _need(pack["normalization_contract"] == arrival_engine.NORMALIZATION_CONTRACT,
           "pack needs a newer dashboard (normalization contract)", "incompatible")
     _text(pack["model_version"], BUDGETS["id_chars"], "model_version")
     _text(pack["calibration_type"], BUDGETS["id_chars"], "calibration_type")
@@ -359,6 +368,15 @@ def identity(pack, data):
     }
 
 
+def make_model(pack):
+    """Dispatch only an already validated pack; never reinterpret transit
+    tables as site times or read a separate mutable map during prediction.
+    """
+    if pack.get("format") == arrival_street_model.FORMAT:
+        return arrival_street_model.Model(pack)
+    return arrival_engine.Model(pack)
+
+
 # -- Distribution: the approved share and the per-user last-good copy ---------
 
 POINTER_NAME = "current.txt"          # in the share's arrival_model folder
@@ -405,7 +423,7 @@ def read_share(folder):
     the bytes are usable is done by the caller with parse_pack_bytes."""
     try:
         name = read_pointer(_read_limited(os.path.join(folder, POINTER_NAME), POINTER_BYTES, "pointer"))
-        data = _read_limited(os.path.join(folder, name), BUDGETS["pack_bytes"], "too_large")
+        data = _read_limited(os.path.join(folder, name), arrival_street_model.MAX_BYTES, "too_large")
         sidecar = _read_limited(os.path.join(folder, name + ".sha256"), SIDECAR_BYTES, "checksum")
     except OSError:
         raise PackError("unreachable", "the model folder could not be read")
@@ -444,13 +462,13 @@ def load_last_good(folder):
     try:
         try:
             bundle = _read_limited(os.path.join(folder, LAST_GOOD_BUNDLE),
-                                   BUDGETS["pack_bytes"] + SIDECAR_BYTES * 2 + 1, "too_large")
+                                   arrival_street_model.MAX_BYTES + SIDECAR_BYTES * 2 + 1, "too_large")
         except FileNotFoundError:
             # Read older installations' paired cache until the next good
             # share read saves the bundle. A corrupt bundle never falls back
             # silently to a superseded pair.
             meta_raw = _read_limited(os.path.join(folder, LAST_GOOD_META), SIDECAR_BYTES * 2, "invalid")
-            data = _read_limited(os.path.join(folder, LAST_GOOD_PACK), BUDGETS["pack_bytes"], "too_large")
+            data = _read_limited(os.path.join(folder, LAST_GOOD_PACK), arrival_street_model.MAX_BYTES, "too_large")
         else:
             meta_raw, separator, data = bundle.partition(b"\n")
             _need(bool(separator) and len(meta_raw) <= SIDECAR_BYTES * 2, "last-good header is invalid")

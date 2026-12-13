@@ -12,6 +12,7 @@ const {load} = require('./harness');
 const DIR = path.join(__dirname, '../fixtures/arrival');
 const PROJECTED = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_projected.json'), 'utf8'));
 const ROUTE_ONLY = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_route_only.json'), 'utf8'));
+const STREET = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_street.json'), 'utf8'));
 const DAY = '2026-12-14';
 const FETCHED = Date.parse('2026-12-14T14:00:00Z');
 const MIN = 60000;
@@ -20,6 +21,22 @@ const D = load();
 const copy = (o) => JSON.parse(JSON.stringify(o));
 const read = (o) => D.parseArrivalEnvelope(copy(o), DAY);
 const env = (o) => { const r = read(o || PROJECTED); assert.ok(r.ok, r.problem); return r.env; };
+
+test('street-model answers show three-minute transitions and identify fallback travel', () => {
+  const e = env(STREET);
+  assert.equal(e.engine.engine_contract, D.CONFIG.ARRIVALS.STREET_ENGINE_CONTRACT);
+  assert.equal(e.stops[1].prediction.transition_minutes, 3);
+  assert.equal(e.stops[1].prediction.distance_method, 'road_network');
+  assert.equal(e.stops[2].prediction.pred_min, e.stops[3].prediction.pred_min, 'same-site inspection rows share a visit');
+  const trust = D.arrivalTrust(e, FETCHED, DAY);
+  assert.equal(trust.showTimes, true);
+  assert.match(trust.lines.join('\n'), /3-minute transition/);
+  assert.match(trust.lines.join('\n'), /street route was unavailable/);
+  const wrong = copy(STREET);
+  wrong.engine.engine_contract = D.CONFIG.ARRIVALS.ENGINE_CONTRACT;
+  wrong.engine.normalization_contract = D.CONFIG.ARRIVALS.NORMALIZATION_CONTRACT;
+  assert.equal(read(wrong).ok, false, 'a street pack may not masquerade as the old engine');
+});
 
 test('the feature is off until the route-day source exists', () => {
   assert.equal(D.CONFIG.ARRIVALS.ENABLED, false);

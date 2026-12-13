@@ -185,6 +185,9 @@ function diagnosticsLines(report, reports){
     var legs = L && typeof L === "object" && whole(L.geocode) && whole(L.street) && whole(L.none)
       ? "; distance " + (whole(L.coords) ? L.coords + " by Accela coordinates, " : "") + L.geocode + " geocoded, " +
         L.street + " by house number, " + L.none + " unknown" : "";
+    if (L && whole(L.road_network) && whole(L.drive_fallback) && (L.road_network || L.drive_fallback)) {
+      legs += "; travel " + L.road_network + " by street network, " + L.drive_fallback + " estimated fallback";
+    }
     lines.push("- inspections (information): routes " + source + "; " + read + legs + "; " + times + "; model " + model);
   }
   var workers = workerStatsLine(report.sql_workers);

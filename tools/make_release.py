@@ -48,6 +48,7 @@ VERSION_FILES = [
     "arrival_actuals.py",      # imported by arrival_admin.py (6.73)
     "arrival_admin.py",        # maintainer commands: review and approve actual days (6.73)
     "arrival_streets.py",      # street-network drive times, imported by arrival_admin.py (6.74)
+    "arrival_street_model.py", # checked street-model pack and runtime adapter (6.76)
     "arrival_train.py",        # training and held-out scoring, imported by arrival_admin.py (6.75)
     "launch_app.py",
     "Permit_Review_Dashboard.html",

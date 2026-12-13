@@ -315,7 +315,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual((got["route_source"], got["model_version"], got["model_stale"]), (None, None, None))
         self.assertEqual((got["route_read"], got["route_stops"], got["route_read_minutes_ago"], got["times"]),
                          (None, None, None, None))
-        self.assertEqual(got["route_legs"], {"coords": None, "geocode": None, "street": None, "none": None})
+        self.assertEqual(got["route_legs"], dict((m, None) for m in svc.LEG_METHODS))
 
         class Broken(object):
             def status(self):

@@ -22,12 +22,14 @@ How a drive is calculated:
     is added for leaving one site and parking at the next.
 The speeds were approved by the maintainer as starting points (Madison
 staff: residential 20 mph, collectors 25, arterials 30, Beltline and
-highways 45-55). The slowdown factors and the allowance are starting values
-awaiting the maintainer's review. All of them are written settings, changed
+highways 45-55). The slowdown factors await the maintainer's review; the
+maintainer selected a three-minute transition allowance in 6.76. These are
+written settings, changed
 only by the maintainer's decision, never fitted to recorded times.
 """
 
 import heapq
+from functools import lru_cache
 import json
 import math
 import os
@@ -56,10 +58,17 @@ CLASS_MPH = {
 POSTED_FLOOR_MPH = 15        # a lower posted value is a parking aisle or a data slip
 SLOWDOWNS = ((11 * 60 + 30, 13 * 60, 1.15),           # (from, until, factor) minutes after midnight
              (15 * 60 + 30, 17 * 60 + 30, 1.25))
-TRIP_ALLOWANCE_MINUTES = 2.0
+TRIP_ALLOWANCE_MINUTES = 3.0  # maintainer: three-minute transition per leg (6.76)
 SNAP_FEET = 1500.0
 CELL_FEET = 1000.0
 FEET_PER_MILE = 5280.0
+
+
+def settings():
+    """Written policy bound into each exported model, never fitted."""
+    return {"class_mph": dict(CLASS_MPH), "posted_floor_mph": POSTED_FLOOR_MPH,
+            "slowdowns": [list(v) for v in SLOWDOWNS], "transition_minutes": TRIP_ALLOWANCE_MINUTES,
+            "snap_feet": SNAP_FEET}
 
 
 class StreetMapError(ValueError):
@@ -80,7 +89,7 @@ def _in_box(x, y):
     return box["x_min"] <= x <= box["x_max"] and box["y_min"] <= y <= box["y_max"]
 
 
-def parse_map(data):
+def parse_map(data, *, build=True):
     """A StreetMap from the file's bytes, checked strictly."""
     rebuild = " Rebuild it with tools/make_street_map.py."
     _need(isinstance(data, (bytes, bytearray)) and len(data) <= MAP_BYTES,
@@ -114,7 +123,7 @@ def parse_map(data):
         for i in range(0, len(e[6]), 2):
             _need(_int(e[6][i]) and _int(e[6][i + 1]) and _in_box(e[6][i], e[6][i + 1]),
                   "A street's shape in the street map is not on the grid." + rebuild)
-    return StreetMap(doc)
+    return StreetMap(doc) if build else doc
 
 
 def load_map(folder):
@@ -183,6 +192,7 @@ class Trip(object):
 
 class StreetMap(object):
     def __init__(self, doc):
+        self.document = doc  # exact checked map exported with the trained model
         self.source, self.attribution = doc["source"], doc["attribution"]
         self.license, self.built = doc["license"], doc["built"]
         self.nodes = [tuple(n) for n in doc["nodes"]]
@@ -212,6 +222,11 @@ class StreetMap(object):
                 for cx in range(int(min(ax, bx) // CELL_FEET), int(max(ax, bx) // CELL_FEET) + 1):
                     for cy in range(int(min(ay, by) // CELL_FEET), int(max(ay, by) // CELL_FEET) + 1):
                         self.grid.setdefault((cx, cy), []).append((i, k))
+        # Bound caches to this immutable map instance. Route refreshes often
+        # repeat the same legs; time-of-day factors are applied after caching
+        # the free-flow path, never cached as a stale rush-hour drive.
+        self.snap = lru_cache(maxsize=4096)(self.snap)
+        self._path = lru_cache(maxsize=2048)(self._path)
 
     def summary(self):
         return {"junctions": len(self.nodes), "streets": len(self.edge_from),
@@ -297,15 +312,17 @@ class StreetMap(object):
                     heapq.heappush(heap, (nm, feet + self.edge_feet[edge], other))
         return best
 
-    def drive(self, start, end, clock=None):
-        """The calculated Trip from start to end ((x, y) feet), leaving at
-        clock (minutes after midnight, or None), or None when either stop is
-        off the map."""
+    def _path(self, start, end):
         a = self.snap(*start)
         b = self.snap(*end)
         if a is None or b is None:
             return None
-        found = self._quickest(a, b)
+        return self._quickest(a, b)
+
+    def drive(self, start, end, clock=None):
+        """The calculated Trip from start to end ((x, y) feet), leaving at
+        clock (minutes after midnight, or None), or None without a path."""
+        found = self._path(tuple(start), tuple(end))
         if found is None:
             return None
         free, feet = found
