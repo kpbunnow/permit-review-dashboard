@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.69
+
+**Nothing changes on screen.** The connection checks in "Report a problem" (and `--diagnose`) gain one information line about the PowerShells kept running for database queries (roadmap PERF2: measure reuse before tuning it):
+
+- how many were started, how often a query reused a waiting one, how many queries they answered, failed or timed out, how many were ended after sitting unused, and how many queries fell back to a PowerShell of their own; plus how many are waiting and busy now;
+- counts only, since the dashboard started: never a query, a setting, a message or a time. The page keeps them only when every field is a whole number, and they never change the checks' result.
+
 ## 6.68
 
 Inspection-arrivals correctness review (the live route source remains unverified;

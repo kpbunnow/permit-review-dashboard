@@ -78,7 +78,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.68"
+VERSION = "6.69"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -1178,6 +1178,26 @@ def start_sql_workers():
     return _sql_workers
 
 
+# Queries a failed worker handed to a PowerShell of their own (PERF2,
+# 6.68), since the server started. Counted here because the pool only knows
+# that its worker failed, not that the query then ran elsewhere.
+_sql_fallbacks = {"count": 0}
+_sql_fallbacks_lock = threading.Lock()
+
+
+def sql_worker_stats():
+    """Counts only, for the connection checks (information; never a check):
+    whether the PowerShells are kept running, the pool's counts and the
+    fallbacks to one-process queries."""
+    pool = _sql_workers
+    with _sql_fallbacks_lock:
+        fallbacks = _sql_fallbacks["count"]
+    out = {"running": pool is not None, "fallbacks": fallbacks}
+    if pool is not None:
+        out.update(pool.stats())
+    return out
+
+
 def stop_sql_workers():
     global _sql_workers
     pool, _sql_workers = _sql_workers, None
@@ -1231,6 +1251,8 @@ def _sql_worker_answer(env, timeout, timed_out, label, worker_pool=None):
     except (_WorkerFailed, OSError) as exc:
         log.info("Database query PowerShell failed (%s); running the %s query on its own",
                  type(exc).__name__, label)
+        with _sql_fallbacks_lock:
+            _sql_fallbacks["count"] += 1
         return None
 
 
@@ -2551,7 +2573,8 @@ def collect_diagnostics(skip_ssrs=False, database=False):
     result = "fail" if "fail" in statuses else "incomplete" if "skipped" in statuses else "pass"
     return {"schema_version": 1, "dashboard_version": VERSION,
             "python_version": "%d.%d.%d" % tuple(sys.version_info[:3]),
-            "result": result, "checks": checks, "arrivals": _arrival_diagnostics()}
+            "result": result, "checks": checks, "arrivals": _arrival_diagnostics(),
+            "sql_workers": sql_worker_stats()}
 
 
 def page_diagnostics(report, state, age_seconds):

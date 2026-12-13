@@ -146,3 +146,18 @@ test('ages read in minutes', () => {
   assert.equal(d.problemAgeText(60), '1 minute ago');
   assert.equal(d.problemAgeText(600), '10 minutes ago');
 });
+
+// PERF2 (6.68): the query processes' counts, as one information line.
+test('database query process counts are kept only as whole numbers', () => {
+  const d = D();
+  const w = {running: true, started: 2, reused: 14, answered: 15, failed: 1, timed_out: 0, idle_ended: 1, fallbacks: 1, waiting: 1, busy: 0};
+  const v = d.validDiagnostics({result: 'pass', checks: [], sql_workers: {...w, extra: 'dropped'}});
+  assert.deepEqual({...v.sql_workers}, w);
+  for (const bad of [{...w, started: -1}, {...w, reused: 1.5}, {...w, failed: '2'}, {started: 1}, [], 'x']) {
+    assert.equal(d.validDiagnostics({result: 'pass', checks: [], sql_workers: bad}).sql_workers, undefined, JSON.stringify(bad));
+  }
+  const lines = d.diagnosticsLines(v, {});
+  assert.equal(lines[lines.length - 1], '- database query processes (information): started 2, reused 14, answered 15, failed 1, timed out 0, ended when idle 1, fallbacks 1; now waiting 1, busy 0');
+  assert.equal(lines[0], 'Connection checks: pass (for this page: everything checked works)');
+  assert.equal(d.workerStatsLine({running: false, fallbacks: 0}), '- database query processes (information): not kept running here; fallbacks 0');
+});

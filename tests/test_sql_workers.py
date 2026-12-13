@@ -120,6 +120,16 @@ class PoolTests(unittest.TestCase):
         FakeWorkerProcess.answer = staticmethod(lambda s: b"ERR:0:a\nBODY64:b\n0000\n")
         self.assertEqual(self.pool.run({}, 5), b"ERR:0:a\nBODY64:b\n0000\n")
 
+    def test_counts_say_how_processes_were_used(self):
+        # PERF2 (6.68): reuse is measured before it is tuned.
+        for _ in range(3):
+            self.pool.run({"REPORT_X": "1"}, 5)
+        FakeWorkerProcess.answer = staticmethod(lambda s: None)
+        with self.assertRaises(sql_workers.WorkerFailed):
+            self.pool.run({"REPORT_X": "1"}, 5)
+        self.assertEqual(self.pool.stats(), {"started": 1, "reused": 3, "answered": 3, "failed": 1,
+                                             "timed_out": 0, "idle_ended": 0, "waiting": 0, "busy": 0})
+
     def test_queries_side_by_side_each_get_a_process(self):
         FakeWorkerProcess.answer = staticmethod(lambda s: b"OK:")
         first = self.pool._take()
@@ -144,6 +154,7 @@ class PoolTests(unittest.TestCase):
             self.pool.run({}, 0.2)
         self.assertIsNotNone(FakeWorkerProcess.started[0].poll())
         self.assertEqual(self.pool.idle, [])
+        self.assertEqual((self.pool.stats()["timed_out"], self.pool.stats()["failed"]), (1, 0))
 
     def test_a_blocked_input_pipe_is_inside_the_query_timeout(self):
         worker = sd._SqlWorker()
@@ -348,6 +359,20 @@ class ServerUseTests(unittest.TestCase):
         with mock.patch.object(sd.subprocess, "run", return_value=one) as run:
             self.assertEqual(sd._run_sql_report("land_use"), xml)
         self.assertEqual(run.call_args.kwargs["creationflags"], sd._NO_WINDOW)
+
+    def test_fallbacks_are_counted_for_the_connection_checks(self):
+        FakeWorkerProcess.answer = staticmethod(lambda s: None)
+        self._use_pool()
+        sd._sql_fallbacks["count"] = 0
+        self.addCleanup(sd._sql_fallbacks.update, count=0)
+        one = subprocess.CompletedProcess([], 0, stdout=b"OK:" + base64.b64encode(b'<Report xmlns="x" Name="n"/>'), stderr=b"")
+        with mock.patch.object(sd.subprocess, "run", return_value=one):
+            sd._run_sql_report("land_use")
+        stats = sd.sql_worker_stats()
+        self.assertEqual((stats["running"], stats["fallbacks"], stats["failed"]), (True, 1, 1))
+        sd.stop_sql_workers()
+        self.assertEqual(sd.sql_worker_stats(), {"running": False, "fallbacks": 1})
+        self.assertTrue(all(isinstance(v, (bool, int)) for v in stats.values()))   # counts only
 
     def test_bad_framed_answers_retire_the_worker_and_use_the_fallback(self):
         xml = b'<Report xmlns="x" Name="n"/>'

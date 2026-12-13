@@ -145,6 +145,12 @@ class SqlWorker:
                 pass
 
 
+# What stats() counts (PERF2, 6.68): how often a query found a running
+# PowerShell, how often one had to start, and how runs ended. Counts only:
+# never a query, a setting, a message or a time of day.
+POOL_COUNTS = ("started", "reused", "answered", "failed", "timed_out", "idle_ended")
+
+
 class SqlWorkerPool:
     """Running workers kept waiting between queries: at most `kept`, each
     ended once unused for `idle_seconds`. A query that finds none waiting
@@ -158,6 +164,20 @@ class SqlWorkerPool:
         self.active = set()
         self.lock = threading.Lock()
         self.closed = False
+        self.counts = dict.fromkeys(POOL_COUNTS, 0)
+
+    def _count(self, name):
+        with self.lock:
+            self.counts[name] += 1
+
+    def stats(self):
+        """The counts since this pool started, and how many processes are
+        waiting and busy now (PERF2: measure reuse before tuning it)."""
+        with self.lock:
+            out = dict(self.counts)
+            out["waiting"] = len(self.idle)
+            out["busy"] = len(self.active)
+        return out
 
     def _take(self):
         now = time.monotonic()
@@ -167,6 +187,8 @@ class SqlWorkerPool:
             stale = [w for w in self.idle if not w.alive() or now - w.last_used > self.idle_seconds]
             self.idle = [w for w in self.idle if w not in stale]
             worker = self.idle.pop() if self.idle else None
+            self.counts["idle_ended"] += len(stale)
+            self.counts["reused" if worker else "started"] += 1
         for w in stale:
             w.stop()
         worker = worker or SqlWorker(self.script)
@@ -200,11 +222,17 @@ class SqlWorkerPool:
             with self.lock:
                 self.active.discard(worker)
                 closed = self.closed
+                if not closed:
+                    if isinstance(exc, WorkerTimedOut):
+                        self.counts["timed_out"] += 1
+                    elif isinstance(exc, Exception):
+                        self.counts["failed"] += 1
             if closed and isinstance(exc, Exception):
                 raise WorkerClosed() from None
             raise
         if not self._give(worker):
             raise WorkerClosed()
+        self._count("answered")
         return out
 
     def close(self):
