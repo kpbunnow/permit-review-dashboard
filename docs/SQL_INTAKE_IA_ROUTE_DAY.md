@@ -91,6 +91,17 @@ keep their order. A Cancelled row had no order. No Rescheduled rows appear in
 `V_INSPECTION` (a Rescheduled `G6ACTION` row that day was absent). Same-day
 behaviour (reorders after the nightly copy) is still Q-8.
 
+### Four weeks of route orders (2026-11-13 to 2026-12-11, live, counts only)
+
+Building records with a `ROUTE_ORDER`: 2,362 stops, 12 inspectors, 171
+inspector-days (1 to 27 stops, mean 13.8). Every order is a whole number
+(`TRY_CAST` to int never failed); none is zero or negative; none lacks an
+inspector; no inspection ID repeats. 373 orders are not multiples of 10;
+lowest 1, highest 900 (meaning of high values being checked). **39 of 171
+inspector-days contain a repeated order** (tie), so the tie rule (R-RD-7) needs
+a decision: what the ties represent is being checked next (same permit/address
+or not).
+
 ## What earlier verified work already says
 
 From the December 2026 discovery for `INSPECTIONS_SQL` and `ISSUED_INSPECTIONS_SQL` (6.33; [plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), comments in `report_scripts.py`):
