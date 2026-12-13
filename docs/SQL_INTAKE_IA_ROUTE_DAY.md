@@ -31,7 +31,7 @@ item IA.
 
 | ID | Question / evidence required | Status | Safe reference |
 |---|---|---|---|
-| Q-1 | The exact query or definition behind today's route spreadsheet, including its population and how it orders ties | Unknown | |
+| Q-1 | The exact query or definition behind today's route spreadsheet, including its population and how it orders ties | **Answered 2026-12-13** (below) | Maintainer read the SSRS dataset query; the report file stays local |
 | Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | Unknown | |
 | Q-3 | The assigned inspector's user ID and name fields, as distinct from the person who records the result | Unknown | |
 | Q-4 | The scheduled date, assignment, and the scheduled/resulted/cancelled/rescheduled rules (status AND result type); whether past rows change later | Partly known (below) | |
@@ -46,6 +46,38 @@ item IA.
 | Q-13 | Any public or contractor recipients and the approved end-of-service notice | Unknown (IA6) | |
 
 **IA0 exit** (remaining plan section 2): Q-1 to Q-7 and Q-9 answered, with composite identities and the row-completeness policy agreed and the source fields verified.
+
+## Route sheet source (Q-1, answered 2026-12-13)
+
+The maintainer read the dataset query of the SSRS report "Inspection Route
+Sheet For Projection" (converted from an Accela ad hoc report). The report file
+is not committed. What it does:
+
+- **Tables:** `dbo.BI_PERMIT_INSPECTION` joined to `dbo.BI_PERMIT_RECORD` on
+  `RECORD_ID`, in the `AccelaReporting` database: the once-a-day copy (see
+  `report_scripts.py`). So the sheet shows route orders as of the last copy,
+  not reorders made since.
+- **Population:** `RECORD_TYPE_TYPE = 'Building'` (a report parameter, default
+  Building); `DATE_SCHEDULED` on the chosen day(s); `ROUTE_ORDER IS NOT NULL`.
+  **No status filter**: a stop is on the sheet while it has a route order.
+- **Columns:** `INSPECTOR_USERID`, `ROUTE_ORDER`, `RECORD_ID` (the public
+  permit number), `ADDR_LINE` (the record's address), `INSPECTION_TYPE`, and
+  `RECORD_TYPE_CATEGORY`, printed as "Inspection Category" but **the record's
+  category, not the inspection's** (Q-5).
+- **Ordering:** `INSPECTOR_USERID`, then `ROUTE_ORDER` ascending. `ROUTE_ORDER`
+  is text, so the sheet sorts "100" before "20"; the engine (like the model
+  lab loader) reads orders as numbers and re-sorts. No further tie-break.
+
+Live equivalents found on ERDBPROD (catalog metadata, 2026-12-13):
+`dbo.V_INSPECTION.ROUTE_ORDER` (varchar) and `INSPECTOR_USERID`.
+`G6ACTION.INSP_SEQ_NBR` is **not** the route order: on one inspector-day it
+repeated across stops and grouped by inspection type. `G6ACTION` has no
+route-order column; its scheduled/estimated time columns were all empty that
+day. On that inspector-day, the Accela Inspections screen's 15 stops were
+exactly the inspector's `G6_STATUS = 'Scheduled'` rows; a Rescheduled and a
+Cancelled row were not shown. `GA_USERID` is the inspector selected on that
+screen; two inspectors share a last name, so routes are keyed by user ID only.
+The Accela screen shows orders in steps of 10 (10, 20, 30, ...).
 
 ## What earlier verified work already says
 
