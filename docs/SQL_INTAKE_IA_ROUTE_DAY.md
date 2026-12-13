@@ -212,6 +212,8 @@ Over the same four weeks of routed stops (2,362), read live through ERDBPROD:
 
 The actuals report filters: `REC_STATUS = 'A'` on both tables, status not Rescheduled or Scheduled, `B1_PER_GROUP = 'Permitting'`, types Building and Zoning, by completion date.
 
+**Actuals query, verified on a city PC (2026-12-13):** `INSPECTION_ACTUALS_SQL` (6.72, view `inspection_actuals`), `sql_dev check inspection_actuals --live --param date=2026-12-11`: ok, 96 rows, 20 columns, no problems, 5.6 s, `query_sha256` `61d545a1…`. The recorded time marks roughly when the inspector was at the site (give or take a few minutes, maintainer); it is never read as a drive or a start/finish stamp.
+
 ## Query and request contract (built in 6.70, IA1)
 
 - **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`@p_date`). It reads `V_INSPECTION` joined to `V_RECORD`, `RECORD_TYPE_TYPE = 'Building'`, `ROUTE_ORDER IS NOT NULL`, the scheduled date on that day: the route sheet's population (Q-1). The address is `ROUTE_ADDRESS_SQL`: the sheet's format, primary address first (Q-6 measurements above).

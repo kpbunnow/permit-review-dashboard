@@ -1,0 +1,337 @@
+"""Completed inspections for the arrival model: reading, checking, approving.
+
+Standard library only; no network, no database. The rows come from the
+server-read database view ``inspection_actuals`` (report_scripts.
+INSPECTION_ACTUALS_SQL, 6.72); arrival_admin.py fetches them and this module
+decides what they mean.
+
+The maintainer's rules (docs/PLAN_INSPECTION_ARRIVALS.md, 2026-12-13):
+
+- An inspector's recorded time marks roughly when they were at the site,
+  give or take a few minutes. It is never read as a start or finish stamp,
+  and the drive between two stops is calculated from the street network,
+  never from the gap between recorded times.
+- Each day's results are reviewed by the maintainer (AM/PM slips, results
+  entered on the wrong date) and corrected in Accela first. Only days the
+  maintainer has approved train or score the model. Approving a day records
+  a fingerprint of its rows; if Accela's rows for that day change later, the
+  day is refused until it is approved again, so what trains the model is
+  exactly what was checked.
+
+The approvals live in one small JSON file beside the published model pack
+(APPROVALS_FILE in the arrival_model folder), written only by an explicit
+maintainer command and replaced whole (written beside it, then renamed).
+"""
+
+import datetime
+import hashlib
+import json
+import os
+import re
+
+APPROVALS_FILE = "approved_days.json"
+APPROVALS_FORMAT = "DashboardArrivalApprovals"
+APPROVALS_SCHEMA = 1
+NOTE_MAX_CHARS = 120
+MAX_APPROVAL_DAYS = 400         # one command approves at most this many days
+
+# What a recorded time may look like: the clock ("10:35", "1035") and AM/PM
+# as Accela keeps them (G6_COMPL_T2 and G6_COMPL_T1). The report used T1
+# alone when T2 was blank, so T1 may hold the whole time.
+_TIME = re.compile(r"^(\d{1,2}):?(\d{2})(?::\d{2})?\s*(?:([AaPp])\.?\s*[Mm]?\.?)?$")
+
+# Suspect-entry rules for the maintainer's daily review. Each is a hint for a
+# person to check, never a correction made here.
+REVIEW_EARLIEST = 7 * 60          # before 7:00 AM is unusual
+REVIEW_LATEST = 17 * 60 + 30      # after 5:30 PM is unusual
+AM_PM_SLIP_BEFORE = 6 * 60        # before 6:00 AM: probably PM entered as AM
+AM_PM_SLIP_AFTER = 19 * 60        # 7:00 PM or later: probably AM entered as PM
+LONG_GAP_MINUTES = 150            # between one inspector's consecutive sites
+ORDER_JUMP = 3                    # positions between route order and recorded order
+
+FLAGS = {
+    "time_unreadable": "the recorded time cannot be read",
+    "am_pm": "the time looks like an AM/PM slip",
+    "early_or_late": "the time is before 7:00 AM or after 5:30 PM",
+    "date_not_scheduled": "the recorded date differs from the scheduled date",
+    "same_time": "another stop by the same inspector has the same time",
+    "long_gap": "more than %d minutes after the inspector's previous site" % LONG_GAP_MINUTES,
+    "order_jump": "recorded order is %d or more places from the route order" % ORDER_JUMP,
+    "cancelled": "the status says cancelled; check the inspector was on site",
+}
+
+
+class ApprovalError(ValueError):
+    """A request the approvals cannot carry out; the message says what to do."""
+
+
+def _clean(value):
+    return "" if value is None else str(value).strip()
+
+
+def parse_minutes(clock, am_pm):
+    """Minutes after midnight for a recorded time, or None when it cannot be
+    read without guessing (no AM/PM on a 1-12 o'clock time, out of range)."""
+    clock, am_pm = _clean(clock), _clean(am_pm)
+    text = (clock + " " + am_pm).strip() if clock else am_pm
+    m = _TIME.match(text)
+    if not m:
+        return None
+    hour, minute, half = int(m.group(1)), int(m.group(2)), (m.group(3) or "").upper()
+    if minute > 59:
+        return None
+    if half:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if half == "P" else 0)
+    elif not 13 <= hour <= 23:
+        return None          # "9:30" alone could be morning or evening
+    return hour * 60 + minute
+
+
+def valid_day(text):
+    try:
+        return datetime.date.fromisoformat(_clean(text)).isoformat() == _clean(text)
+    except ValueError:
+        return False
+
+
+def fingerprint(rows):
+    """(count, sha256) of what decides a day's arrival times: each inspection's
+    ID, recorded date and time as entered, and inspector. Order-independent.
+    A changed time, a result moved to or from the day, a re-assigned or an
+    added or removed inspection all change it; a changed result type does not."""
+    lines = sorted("|".join(_clean(r.get(k)) for k in
+                            ("InspectionId", "CompletedDate", "CompletedClock", "CompletedAmPm", "InspectorId"))
+                   for r in rows)
+    return len(lines), hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def stops(rows):
+    """The rows as stops: dicts with the parsed minutes (None if unreadable)
+    and the fields the review and the trainer read."""
+    out = []
+    for r in rows:
+        out.append({
+            "inspection": _clean(r.get("InspectionId")),
+            "record": _clean(r.get("RecordID")),
+            "date": _clean(r.get("CompletedDate")),
+            "minutes": parse_minutes(r.get("CompletedClock"), r.get("CompletedAmPm")),
+            "time_text": (" ".join(x for x in (_clean(r.get("CompletedClock")), _clean(r.get("CompletedAmPm"))) if x)),
+            "inspector": _clean(r.get("InspectorId")).upper(),
+            "type": _clean(r.get("InspectionType")),
+            "status": _clean(r.get("Status")),
+            "scheduled": _clean(r.get("ScheduledDate")),
+            "route_order": _clean(r.get("RouteOrder")),
+            "address": _clean(r.get("Address")),
+            "x": _clean(r.get("X")),
+            "y": _clean(r.get("Y")),
+        })
+    return out
+
+
+def _order_number(text):
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if value == value and value > 0 else None
+
+
+def review(rows):
+    """The day's suspect entries for the maintainer: [(stop, [flag, ...])],
+    by inspector and recorded time. Only entries with at least one flag."""
+    flagged = {}
+    all_stops = stops(rows)
+
+    def flag(stop, name):
+        flagged.setdefault(id(stop), (stop, []))[1].append(name)
+
+    by_inspector = {}
+    for s in all_stops:
+        m = s["minutes"]
+        if m is None:
+            flag(s, "time_unreadable")
+        elif m < AM_PM_SLIP_BEFORE or m >= AM_PM_SLIP_AFTER:
+            flag(s, "am_pm")
+        elif m < REVIEW_EARLIEST or m > REVIEW_LATEST:
+            flag(s, "early_or_late")
+        if s["scheduled"] and s["date"] and s["scheduled"] != s["date"]:
+            flag(s, "date_not_scheduled")
+        if "CANCEL" in s["status"].upper():
+            flag(s, "cancelled")
+        by_inspector.setdefault(s["inspector"], []).append(s)
+    for inspector, own in by_inspector.items():
+        # A time already flagged as an AM/PM slip is left out of the
+        # sequence, so one slip is reported once, not as gaps around it.
+        timed = sorted((s for s in own if s["minutes"] is not None
+                        and "am_pm" not in flagged.get(id(s), (None, []))[1]),
+                       key=lambda s: (s["minutes"], s["inspection"]))
+        for prev, cur in zip(timed, timed[1:]):
+            if cur["minutes"] == prev["minutes"] and cur["address"] != prev["address"]:
+                flag(cur, "same_time")
+                if "same_time" not in flagged.get(id(prev), (None, []))[1]:
+                    flag(prev, "same_time")
+            elif cur["minutes"] - prev["minutes"] > LONG_GAP_MINUTES:
+                flag(cur, "long_gap")
+        routed = [s for s in timed if _order_number(s["route_order"]) is not None]
+        by_route = sorted(routed, key=lambda s: (_order_number(s["route_order"]), s["inspection"]))
+        rank = {id(s): i for i, s in enumerate(by_route)}
+        for i, s in enumerate(routed):
+            if abs(rank[id(s)] - i) >= ORDER_JUMP:
+                flag(s, "order_jump")
+    order = sorted(flagged.values(), key=lambda pair: (pair[0]["inspector"],
+                                                       pair[0]["minutes"] if pair[0]["minutes"] is not None else -1,
+                                                       pair[0]["inspection"]))
+    return [(s, names) for s, names in order]
+
+
+# -- The approvals file ----------------------------------------------------
+
+def empty_approvals():
+    return {"format": APPROVALS_FORMAT, "schema": APPROVALS_SCHEMA,
+            "checked_through": None, "days": {}, "excluded": {}}
+
+
+def check_approvals(data):
+    """The approvals as read, or ApprovalError naming what is wrong. Strict:
+    a damaged file must never widen what trains the model."""
+    def need(ok, what):
+        if not ok:
+            raise ApprovalError("The approvals file is damaged (%s). Restore it from a backup, or "
+                                "start again by approving checked days." % what)
+    need(isinstance(data, dict) and set(data) == {"format", "schema", "checked_through", "days", "excluded"},
+         "unexpected fields")
+    need(data["format"] == APPROVALS_FORMAT and data["schema"] == APPROVALS_SCHEMA, "unknown format")
+    through = data["checked_through"]
+    need(through is None or (isinstance(through, str) and valid_day(through)), "checked_through")
+    need(isinstance(data["days"], dict) and isinstance(data["excluded"], dict), "day lists")
+    for day, entry in data["days"].items():
+        need(valid_day(day) and through is not None and day <= through, "an approved day after checked_through")
+        need(isinstance(entry, dict) and set(entry) == {"rows", "fingerprint", "approved_at"}, "a day entry")
+        need(isinstance(entry["rows"], int) and not isinstance(entry["rows"], bool) and entry["rows"] >= 0,
+             "a row count")
+        need(isinstance(entry["fingerprint"], str) and re.match(r"^[0-9a-f]{64}$", entry["fingerprint"]),
+             "a fingerprint")
+        need(isinstance(entry["approved_at"], str), "an approval time")
+    for day, note in data["excluded"].items():
+        need(valid_day(day) and isinstance(note, str) and len(note) <= NOTE_MAX_CHARS, "an excluded day")
+    return data
+
+
+def approvals_path(folder):
+    return os.path.join(folder, APPROVALS_FILE)
+
+
+def load_approvals(folder):
+    """The folder's approvals, or empty ones when there is no file yet."""
+    path = approvals_path(folder)
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+    except FileNotFoundError:
+        return empty_approvals()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise ApprovalError("The approvals file cannot be read. Restore it from a backup, or start "
+                            "again by approving checked days.") from None
+    return check_approvals(data)
+
+
+def save_approvals(folder, data):
+    """Replace the approvals file whole: write beside it, then rename."""
+    check_approvals(data)
+    if not os.path.isdir(folder):
+        raise ApprovalError("The model folder %r does not exist. Check the folder name." % folder)
+    path = approvals_path(folder)
+    temp = path + ".new"
+    with open(temp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(data, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    os.replace(temp, path)
+
+
+def days_between(first, last):
+    a, b = datetime.date.fromisoformat(first), datetime.date.fromisoformat(last)
+    if b < a:
+        raise ApprovalError("The first day (%s) is after the last (%s)." % (first, last))
+    count = (b - a).days + 1
+    if count > MAX_APPROVAL_DAYS:
+        raise ApprovalError("Approve at most %d days at a time." % MAX_APPROVAL_DAYS)
+    return [(a + datetime.timedelta(days=i)).isoformat() for i in range(count)]
+
+
+def approval_range(data, through, first=None, today=None):
+    """The days one approval covers: from `first`, or the day after
+    checked_through; through `through`, which must be before `today`."""
+    if not valid_day(through) or (first is not None and not valid_day(first)):
+        raise ApprovalError("Give dates as YYYY-MM-DD.")
+    if today is not None and through >= today:
+        raise ApprovalError("Only past days can be approved; %s is not over yet." % through)
+    if first is None:
+        if data["checked_through"] is None:
+            raise ApprovalError("Nothing is approved yet. Say where the checked days start "
+                                "(--from YYYY-MM-DD).")
+        first = (datetime.date.fromisoformat(data["checked_through"]) + datetime.timedelta(days=1)).isoformat()
+    return days_between(first, through)
+
+
+def approve(data, rows_by_day, approved_at):
+    """New approvals with each day in rows_by_day recorded (count and
+    fingerprint of its rows as read now). Re-approving a day replaces its
+    fingerprint. checked_through moves forward only."""
+    out = json.loads(json.dumps(data))
+    for day, rows in rows_by_day.items():
+        count, digest = fingerprint(rows)
+        out["days"][day] = {"rows": count, "fingerprint": digest, "approved_at": approved_at}
+        if out["checked_through"] is None or day > out["checked_through"]:
+            out["checked_through"] = day
+    # Every day up to checked_through must have been approved: a gap would be
+    # a day nobody checked inside the checked range.
+    if out["days"]:
+        first = min(out["days"])
+        missing = [d for d in days_between(first, out["checked_through"]) if d not in out["days"]]
+        if missing:
+            raise ApprovalError("Days inside the checked range were never approved (first: %s). "
+                                "Approve from that day." % missing[0])
+    return check_approvals(out)
+
+
+def exclude(data, day, note):
+    if not valid_day(day):
+        raise ApprovalError("Give dates as YYYY-MM-DD.")
+    note = " ".join(_clean(note).split())
+    if len(note) > NOTE_MAX_CHARS:
+        raise ApprovalError("Keep the note under %d characters." % NOTE_MAX_CHARS)
+    out = json.loads(json.dumps(data))
+    out["excluded"][day] = note
+    return check_approvals(out)
+
+
+def include(data, day):
+    out = json.loads(json.dumps(data))
+    if out["excluded"].pop(day, None) is None:
+        raise ApprovalError("%s was not excluded." % day)
+    return check_approvals(out)
+
+
+def day_state(data, day, rows=None):
+    """One day's standing for training: "usable", "changed" (Accela's rows
+    differ from the approved fingerprint), "excluded" or "not_approved".
+    Without rows, an approved day is "approved" (not yet re-checked)."""
+    if day in data["excluded"]:
+        return "excluded"
+    entry = data["days"].get(day)
+    if entry is None:
+        return "not_approved"
+    if rows is None:
+        return "approved"
+    count, digest = fingerprint(rows)
+    return "usable" if (count, digest) == (entry["rows"], entry["fingerprint"]) else "changed"
+
+
+def training_days(data, first=None, last=None):
+    """The approved, not excluded days in [first, last], oldest first."""
+    return [d for d in sorted(data["days"])
+            if d not in data["excluded"] and (first is None or d >= first) and (last is None or d <= last)]

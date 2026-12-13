@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.73
+
+**Nothing changes on screen.** The maintainer can now review and approve the days of completed inspections the arrival model may learn from (only checked days ever train it):
+
+- `python arrival_admin.py review 2026-12-11` lists that day's entries to check: likely AM/PM slips, times before 7:00 AM or after 5:30 PM, unreadable times, a result dated off its scheduled day, two sites at the same minute, long gaps, a recorded order far from the route order, and cancelled statuses. It changes nothing;
+- `approve --folder <arrival_model folder> --from <first day> --through <last day>` records each checked day with a fingerprint of its inspections, times and inspectors; later approvals continue from the last checked day. A day changed in Accela after approval is refused for training until approved again (`status --recheck` lists them). `exclude` / `include` leave single days out or back in;
+- the approvals are kept in `approved_days.json` beside the published model: dates, counts and fingerprints only.
+
 ## 6.72
 
 **Nothing changes on screen.** First step of moving the arrival model's calibration into the dashboard:

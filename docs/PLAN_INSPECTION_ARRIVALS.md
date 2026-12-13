@@ -138,6 +138,10 @@ computer shows the same times. In order:
    **Only checked days are used (maintainer's rule, 2026-12-13).** The
    maintainer reviews each day's results (AM/PM slips, wrong result dates)
    and corrects them in Accela before the day may train the model. So:
+   **Built in 6.73:** `arrival_actuals.py` (time reading, review rules,
+   fingerprints, the approvals file `approved_days.json`) and the
+   maintainer commands `arrival_admin.py review | approve | exclude |
+   include | status [--recheck]`.
    - nothing is used until the maintainer approves it: a "checked through"
      date moved forward after each review, plus any single days to leave
      out, kept in a small approvals file beside the published pack and
@@ -178,7 +182,11 @@ the gap between two recorded times cannot be read as a drive. Instead:
   shortest driving route between the two stops' Accela coordinates, each
   stop placed on its own street, one-way streets respected, at expected
   speeds per road class adjusted for time of day, plus a fixed allowance
-  per trip for leaving and parking. The speeds and allowances are written,
+  per trip for leaving and parking. Starting speeds approved by the
+  maintainer (2026-12-13): residential 20 mph, collectors 25, arterials 30,
+  the Beltline and highways 45-55, slower around noon and 3:30-5:30 PM.
+  City vehicles have no GPS tracking, so there are no measured drives to
+  check them against. The speeds and allowances are written,
   reviewable settings, not values fitted to the recorded times.
 - **Recorded times are used only for what they are good for:** roughly
   when the inspector reached each site. They train the first-stop time,
