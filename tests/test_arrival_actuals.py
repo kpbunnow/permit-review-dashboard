@@ -252,10 +252,10 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("checked through 2026-12-11", text)
         code, text = self.run_cmd("status", "--folder", self.tmp.name, "--recheck")
-        self.assertIn("0 changed", text)
+        self.assertIn("0 need reapproval", text)
         self.days["2026-12-11"][1]["CompletedAmPm"] = "PM"                # corrected in Accela afterwards
         code, text = self.run_cmd("status", "--folder", self.tmp.name, "--recheck")
-        self.assertIn("1 changed", text)
+        self.assertIn("1 need reapproval", text)
         self.assertIn("changed 2026-12-11", text)
 
     def test_errors_say_what_to_do(self):

@@ -267,9 +267,9 @@ class CommandTests(unittest.TestCase):
             self.assertIn("synthetic test map", text)
             code, text = self.run_main(["drives", "--folder", folder, "2026-12-10"], rows)
             self.assertEqual(code, 0)
-            self.assertIn("3 drives between consecutive visits, 2 with both stops on the map", text)
+            self.assertIn("3 drives between consecutive visits, 2 with usable street drives", text)
             self.assertIn("Gaps shorter than the calculated drive: 1 of 2", text)
-            self.assertIn("no drive (a stop has no coordinates", text)
+            self.assertIn("no drive (missing coordinates", text)
 
 
 if __name__ == "__main__":

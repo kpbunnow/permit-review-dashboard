@@ -24,11 +24,13 @@ maintainer command and replaced whole (written beside it, then renamed).
 """
 
 import datetime
+from contextlib import contextmanager
 import hashlib
 import math
 import json
 import os
 import re
+import tempfile
 
 import arrival_engine
 
@@ -37,11 +39,16 @@ APPROVALS_FORMAT = "DashboardArrivalApprovals"
 APPROVALS_SCHEMA = 1
 NOTE_MAX_CHARS = 120
 MAX_APPROVAL_DAYS = 400         # one command approves at most this many days
+MAX_APPROVAL_BYTES = 4 * 1024 * 1024
+FINGERPRINT_FIELDS = ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "RecordID", "InspectionId",
+                      "CompletedDate", "CompletedClock", "CompletedAmPm", "InspectorId",
+                      "ScheduledDate", "RouteOrder", "InspectionType", "RecordType",
+                      "InspectionCategory", "Status", "Address", "X", "Y")
 
 # What a recorded time may look like: the clock ("10:35", "1035") and AM/PM
 # as Accela keeps them (G6_COMPL_T2 and G6_COMPL_T1). The report used T1
 # alone when T2 was blank, so T1 may hold the whole time.
-_TIME = re.compile(r"^(\d{1,2}):?(\d{2})(?::\d{2})?\s*(?:([AaPp])\.?\s*[Mm]?\.?)?$")
+_TIME = re.compile(r"^(\d{1,2}):?(\d{2})(?::[0-5]\d)?\s*(?:([AaPp])\.?\s*[Mm]?\.?)?$")
 
 # Suspect-entry rules for the maintainer's daily review. Each is a hint for a
 # person to check, never a correction made here.
@@ -102,14 +109,17 @@ def valid_day(text):
 
 
 def fingerprint(rows):
-    """(count, sha256) of what decides a day's arrival times: each inspection's
-    ID, recorded date and time as entered, and inspector. Order-independent.
-    A changed time, a result moved to or from the day, a re-assigned or an
-    added or removed inspection all change it; a changed result type does not."""
-    lines = sorted("|".join(_clean(r.get(k)) for k in
-                            ("InspectionId", "CompletedDate", "CompletedClock", "CompletedAmPm", "InspectorId"))
-                   for r in rows)
-    return len(lines), hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+    """Bind approval to the identity, eligibility and inputs actually used.
+
+    ResultType still does not affect training (maintainer's rule). All other
+    checked fields do: changing a site/type/date/cancellation can change the
+    visits even when its recorded clock has not changed. Structured values
+    avoid separator collisions. Old five-field approvals remain readable but
+    do not match this v2 digest: review and explicitly approve them again.
+    """
+    frozen = sorted([_clean(r.get(k)) for k in FINGERPRINT_FIELDS] for r in rows)
+    data = json.dumps(["arrival-approval-input-v2", frozen], ensure_ascii=True, separators=(",", ":"))
+    return len(frozen), hashlib.sha256(data.encode("ascii")).hexdigest()
 
 
 def stops(rows):
@@ -118,6 +128,7 @@ def stops(rows):
     out = []
     for r in rows:
         out.append({
+            "identity": tuple(_clean(r.get(k)) for k in ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "RecordID")),
             "inspection": _clean(r.get("InspectionId")),
             "record": _clean(r.get("RecordID")),
             "date": _clean(r.get("CompletedDate")),
@@ -158,7 +169,7 @@ def _order_number(text):
         value = float(text)
     except ValueError:
         return None
-    return value if value == value and value > 0 else None
+    return value if math.isfinite(value) and value > 0 else None
 
 
 def review(rows):
@@ -277,6 +288,33 @@ def training_stops(rows):
     return kept, skipped
 
 
+def visits_by_inspector(rows):
+    """One deterministic visit per same-minute/site group, for both the
+    trainer and drive review. SQL row order cannot choose the learned type.
+    """
+    kept, _skipped = training_stops(rows)
+    groups = {}
+    for stop in kept:
+        if not stop["inspector"]:
+            continue  # unknown people cannot be combined into one route
+        groups.setdefault(stop["inspector"], []).append(stop)
+
+    def order(stop):
+        n = stop["inspection"]
+        inspection = (0, int(n)) if n.isdecimal() else (1, n)
+        return stop["minutes"], inspection, stop["identity"], stop["type"], stop["address"]
+
+    out = {}
+    for who in sorted(groups):
+        visits = []
+        for stop in sorted(groups[who], key=order):
+            if visits and visits[-1]["minutes"] == stop["minutes"] and same_visit(visits[-1], stop):
+                continue
+            visits.append(stop)
+        out[who] = visits
+    return out
+
+
 # -- The approvals file ----------------------------------------------------
 
 def empty_approvals():
@@ -293,7 +331,8 @@ def check_approvals(data):
                                 "start again by approving checked days." % what)
     need(isinstance(data, dict) and set(data) == {"format", "schema", "checked_through", "days", "excluded"},
          "unexpected fields")
-    need(data["format"] == APPROVALS_FORMAT and data["schema"] == APPROVALS_SCHEMA, "unknown format")
+    need(data["format"] == APPROVALS_FORMAT and type(data["schema"]) is int
+         and data["schema"] == APPROVALS_SCHEMA, "unknown format")
     through = data["checked_through"]
     need(through is None or (isinstance(through, str) and valid_day(through)), "checked_through")
     need(isinstance(data["days"], dict) and isinstance(data["excluded"], dict), "day lists")
@@ -319,11 +358,20 @@ def load_approvals(folder):
     path = approvals_path(folder)
     try:
         with open(path, "rb") as fh:
-            raw = fh.read()
+            raw = fh.read(MAX_APPROVAL_BYTES + 1)
     except FileNotFoundError:
         return empty_approvals()
+    def distinct(pairs):
+        out = {}
+        for key, value in pairs:
+            if key in out:
+                raise ValueError("duplicate key")
+            out[key] = value
+        return out
     try:
-        data = json.loads(raw.decode("utf-8"))
+        if len(raw) > MAX_APPROVAL_BYTES:
+            raise ValueError("too large")
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=distinct)
     except (UnicodeDecodeError, ValueError):
         raise ApprovalError("The approvals file cannot be read. Restore it from a backup, or start "
                             "again by approving checked days.") from None
@@ -351,11 +399,56 @@ def save_approvals(folder, data):
     if not os.path.isdir(folder):
         raise ApprovalError("The model folder %r does not exist. Check the folder name." % folder)
     path = approvals_path(folder)
-    temp = path + ".new"
-    with open(temp, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(data, fh, indent=1, sort_keys=True)
-        fh.write("\n")
-    os.replace(temp, path)
+    raw = (json.dumps(data, indent=1, sort_keys=True) + "\n").encode("utf-8")
+    if len(raw) > MAX_APPROVAL_BYTES:
+        raise ApprovalError("The approvals exceed their size limit. Archive old approvals before adding more.")
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="wb", dir=folder, prefix="approved_days.", suffix=".new", delete=False) as fh:
+            temp = fh.name
+            fh.write(raw)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(temp, path)
+    finally:
+        if temp is not None:
+            try:
+                os.remove(temp)
+            except FileNotFoundError:
+                pass
+
+
+@contextmanager
+def approval_writer(folder):
+    """One CLI read/modify/write at a time, including shared Windows folders.
+    OS locks release on process exit; a crashed command leaves no stale lock.
+    The small lock file stays in place to avoid unlink/recreate races.
+    """
+    if not os.path.isdir(folder):
+        check_folder(folder)
+    with open(approvals_path(folder) + ".lock", "a+b") as fh:
+        fh.seek(0, os.SEEK_END)
+        if fh.tell() == 0:
+            fh.write(b"\0")
+            fh.flush()
+        fh.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            lock = lambda: msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            unlock = lambda: msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            lock = lambda: fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            unlock = lambda: fcntl.flock(fh, fcntl.LOCK_UN)
+        try:
+            lock()
+        except OSError:
+            raise ApprovalError("Another command is updating these approvals. Let it finish, then try again.") from None
+        try:
+            yield
+        finally:
+            fh.seek(0)
+            unlock()
 
 
 def days_between(first, last):
@@ -413,11 +506,12 @@ def approve(data, rows_by_day, approved_at):
     # Every day up to checked_through must have been approved: a gap would be
     # a day nobody checked inside the checked range.
     if out["days"]:
-        first = min(out["days"])
-        missing = [d for d in days_between(first, out["checked_through"]) if d not in out["days"]]
-        if missing:
-            raise ApprovalError("Days inside the checked range were never approved (first: %s). "
-                                "Approve from that day." % missing[0])
+        ordered = sorted(out["days"])
+        for previous, following in zip(ordered, ordered[1:]):
+            next_day = (datetime.date.fromisoformat(previous) + datetime.timedelta(days=1)).isoformat()
+            if next_day != following:
+                raise ApprovalError("Days inside the checked range were never approved (first: %s). "
+                                    "Approve from that day." % next_day)
     return check_approvals(out)
 
 

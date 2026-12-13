@@ -11,6 +11,7 @@ console (never by staff, never by the desktop app):
     python arrival_admin.py status  --folder "F:\\...\\arrival_model" [--recheck]
     python arrival_admin.py streets --folder "F:\\...\\arrival_model"
     python arrival_admin.py drives  --folder "F:\\...\\arrival_model" 2026-12-10
+    python arrival_admin.py train   --folder "F:\\...\\arrival_model" [--holdout 10]
 
 `review` lists a day's suspect entries (AM/PM slips, a result dated off its
 scheduled day, ...) to support the maintainer's daily check; it changes
@@ -28,6 +29,11 @@ which holds only dates, counts and fingerprints.
 `drives` shows, for one day, the drive each inspector's next stop needed by
 the street network beside the recorded gap: a check of the approved speeds,
 never a way of learning drive times from recorded times.
+
+`train` reads every approved day that still matches its fingerprint, trains
+the street-based model (arrival_train.py) on all but the most recent
+--holdout days and scores it beside the published pack on those days. It
+publishes nothing.
 """
 
 import argparse
@@ -40,8 +46,10 @@ import xml.etree.ElementTree as ET
 
 import arrival_actuals
 import arrival_engine
+import arrival_model
 import arrival_service
 import arrival_streets
+import arrival_train
 
 VIEW = "inspection_actuals"
 
@@ -150,13 +158,13 @@ def cmd_status(args, reader):
     data = arrival_actuals.load_approvals(folder)
     days = arrival_actuals.training_days(data)
     _out("Checked through: %s" % (data["checked_through"] or "nothing approved yet"))
-    _out("Approved days: %d (%d usable for training, %d excluded)"
+    _out("Approved days: %d (%d eligible before recheck, %d excluded)"
          % (len(data["days"]), len(days), len(data["excluded"])))
     for day, note in sorted(data["excluded"].items()):
         _out("  excluded %s %s" % (day, note))
     if args.recheck:
         changed = [d for d in days if arrival_actuals.day_state(data, d, reader(d)) == "changed"]
-        _out("Re-read %d day(s): %d changed in Accela since approval." % (len(days), len(changed)))
+        _out("Re-read %d day(s): %d need reapproval (data or approval input checks changed)." % (len(days), len(changed)))
         for day in changed:
             _out("  changed %s: review it, then approve it again (--from %s --through %s)" % (day, day, day))
     return 0
@@ -182,21 +190,13 @@ def day_drives(rows, street_map):
     """(inspector, from stop, to stop, gap minutes, Trip or None) for each
     inspector's consecutive visits that training would use, in time order.
     Stops recorded in the same minute at the same site are one visit."""
-    kept, _skipped = arrival_actuals.training_stops(rows)
-    by_who = {}
-    for stop in kept:
-        by_who.setdefault(stop["inspector"], []).append(stop)
     out = []
-    for who in sorted(by_who):
-        visits = []
-        for stop in sorted(by_who[who], key=lambda s: s["minutes"]):
-            if visits and visits[-1]["minutes"] == stop["minutes"] and arrival_actuals.same_visit(visits[-1], stop):
-                continue
-            visits.append(stop)
+    for who, visits in arrival_actuals.visits_by_inspector(rows).items():
         for a, b in zip(visits, visits[1:]):
             pa = arrival_engine.parse_coords(a["x"], a["y"])
             pb = arrival_engine.parse_coords(b["x"], b["y"])
-            trip = street_map.drive(pa, pb, a["minutes"]) if pa and pb else None
+            base = street_map.drive(pa, pb, None) if pa and pb else None
+            trip = arrival_streets.trip_arriving_at(base, b["minutes"]) if base is not None else None
             out.append((who, a, b, b["minutes"] - a["minutes"], trip))
     return out
 
@@ -207,7 +207,7 @@ def cmd_drives(args, reader):
     street_map = arrival_streets.load_map(_folder(args))
     hops = day_drives(reader(args.day), street_map)
     timed = [(gap, trip) for _w, _a, _b, gap, trip in hops if trip is not None]
-    _out("%s: %d drives between consecutive visits, %d with both stops on the map."
+    _out("%s: %d drives between consecutive visits, %d with usable street drives."
          % (args.day, len(hops), len(timed)))
     if timed:
         _out("Median recorded gap %.0f min; median calculated drive %.1f min (%.2f road miles, %.2f straight)."
@@ -223,7 +223,7 @@ def cmd_drives(args, reader):
             _out("  %s" % (who or "-"))
             who_now = who
         if trip is None:
-            _out("    %s -> %s  gap %3d   no drive (a stop has no coordinates or is off the map)"
+            _out("    %s -> %s  gap %3d   no drive (missing coordinates, off map or ambiguous slowdown boundary)"
                  % (_clock(a["minutes"]), _clock(b["minutes"]), gap))
         else:
             _out("    %s -> %s  gap %3d   drive %4.1f (%.2f road mi, %.2f straight)  leaves %3.0f%s"
@@ -231,6 +231,87 @@ def cmd_drives(args, reader):
                     trip.road_feet / arrival_streets.FEET_PER_MILE,
                     trip.straight_feet / arrival_streets.FEET_PER_MILE, gap - trip.minutes,
                     "  shorter than the drive" if gap < trip.minutes else ""))
+    return 0
+
+
+def _published_model(folder):
+    """The published pack as an engine Model, or None (with why)."""
+    try:
+        _name, data, sidecar = arrival_model.read_share(folder)
+        return arrival_engine.Model(arrival_model.parse_pack_bytes(data, sidecar, _name)), None
+    except arrival_model.PackError as exc:
+        return None, getattr(exc, "category", "invalid")
+
+
+def cmd_train(args, reader):
+    folder = _folder(args)
+    if args.holdout < 1:
+        raise arrival_actuals.ApprovalError("Hold out at least one usable day (--holdout 1 or more).")
+    approvals = arrival_actuals.load_approvals(folder)
+    street_map = arrival_streets.load_map(folder)
+    wanted = arrival_actuals.training_days(approvals)
+    if not wanted:
+        raise arrival_actuals.ApprovalError("No approved days to train on. Approve checked days first.")
+    days, changed = [], []
+    for day in wanted:
+        rows = reader(day)
+        if arrival_actuals.day_state(approvals, day, rows) != "usable":
+            changed.append(day)
+            continue
+        days.append((day, arrival_train.day_visits(rows)))
+        _out("  read %s: %d inspections" % (day, len(rows)))
+    _out("Read %d approved day(s): %d usable." % (len(wanted), len(days)))
+    for day in changed:
+        _out("  left out %s: data or approval input checks changed; review it and approve it again" % day)
+    pack_model, why = _published_model(folder)
+    result = arrival_train.evaluate(days, street_map, args.holdout, pack_model)
+    coverage = result["coverage"]
+    if coverage["empty_days"]:
+        _out("Left out %d approved day(s) with no usable BI visits; holdout counts days with visits."
+             % len(coverage["empty_days"]))
+    info = result["model"]["trained_on"]
+    gaps = info["gaps"]
+    _out("Trained on %d day(s), %s to %s: %d first visits, %d visits followed by another with a calculated drive."
+         % (len(result["train_days"]), result["train_days"][0], result["train_days"][-1],
+            info["first_visits"], info["site_visits"]))
+    _out("  Gaps left out: %d over %d minutes (lunch, meetings), %d without coordinates, %d off the street map, "
+         "%d shorter than the drive by over %d minutes." % (
+             gaps["long_gap"], arrival_train.SETTINGS["MAX_GAP"], gaps["no_coordinates"], gaps["off_map"],
+             gaps["too_short"], -int(arrival_train.SETTINGS["MIN_SITE"])))
+    _out("  Gaps left out at an ambiguous slowdown boundary: %d." % gaps["slowdown_ambiguous"])
+    all_score = result["all_street"]
+    if all_score is not None:
+        _out("Candidate on all held-out visits: %d visits, average error %.1f minutes."
+             % (all_score["stops"], all_score["mae"]))
+    if coverage["pack_unprojectable_routes"]:
+        _out("Paired comparison left out %d inspector-days / %d visits the published pack could not project."
+             % (coverage["pack_unprojectable_routes"], coverage["pack_unprojectable_stops"]))
+    street, pack = result["routed_street"], result["routed_pack"]
+    if street is None:
+        _out("No common routed visits to score. Nothing was published.")
+        return 2
+    _out("Scored on the %d most recent day(s), %s to %s: %d routed visits in %d inspector-days (%d added visits excluded from errors)."
+         % (len(result["test_days"]), result["test_days"][0], result["test_days"][-1],
+            street["stops"], street["routes"], street["added"]))
+    _out("Retrospective replay of recorded visit order; not live route-sheet forecast accuracy.")
+    if pack is None:
+        _out("  (no published pack to compare: %s)" % why if why else "  (no published pack to compare)")
+    rows = (("average error (minutes)", "mae", "%.1f"), ("median error (minutes)", "median", "%.1f"),
+            ("within 15 minutes", "within15", "pct"), ("within 30 minutes", "within30", "pct"),
+            ("inside the window", "inside", "pct"), ("bias (+ = projected later)", "bias", "%+.1f"),
+            ("first visit average error", "first_mae", "%.1f"))
+    _out("  %-30s %14s %16s" % ("", "street model", "published pack" if pack else ""))
+    for label, key, fmt in rows:
+        def cell(score):
+            if score is None:
+                return ""
+            if score[key] is None:
+                return "not scored"
+            return "%d%%" % round(100 * score[key]) if fmt == "pct" else fmt % score[key]
+        _out("  %-30s %14s %16s" % (label, cell(street), cell(pack)))
+    g = result["model"]["globals"]
+    _out("Window fitted on the training days: %.2f sd early, %.2f sd late." % (g["z_early"], g["z_late"]))
+    _out("Nothing was published.")
     return 0
 
 
@@ -261,6 +342,9 @@ def build_parser():
     d = sub.add_parser("drives", help="show one day's calculated drives beside the recorded gaps (changes nothing)")
     d.add_argument("--folder")
     d.add_argument("day")
+    t = sub.add_parser("train", help="train the street model on approved days and score it (publishes nothing)")
+    t.add_argument("--folder")
+    t.add_argument("--holdout", type=int, default=10, help="most recent approved days kept out of training to score on")
     return p
 
 
@@ -270,16 +354,19 @@ def main(argv=None, reader=read_day, today=None):
     try:
         if args.command == "review":
             return cmd_review(args, reader)
-        if args.command == "approve":
-            return cmd_approve(args, reader, today)
-        if args.command == "exclude":
-            return cmd_exclude(args)
-        if args.command == "include":
-            return cmd_include(args)
+        if args.command in ("approve", "exclude", "include"):
+            with arrival_actuals.approval_writer(_folder(args)):
+                if args.command == "approve":
+                    return cmd_approve(args, reader, today)
+                if args.command == "exclude":
+                    return cmd_exclude(args)
+                return cmd_include(args)
         if args.command == "streets":
             return cmd_streets(args)
         if args.command == "drives":
             return cmd_drives(args, reader)
+        if args.command == "train":
+            return cmd_train(args, reader)
         return cmd_status(args, reader)
     except arrival_actuals.ApprovalError as exc:
         _out(str(exc))

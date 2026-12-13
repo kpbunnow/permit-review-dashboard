@@ -4,7 +4,7 @@
 // (tests/fixtures/arrival/, built by arrival_service.py itself).
 // Run just these with: node tools/browser_smoke.cjs inspections
 "use strict";
-const {captureMail, assert, fs, path, root, count} = require("./common.cjs");
+const {captureMail, assert, fs, path, root, count, openSupport} = require("./common.cjs");
 
 const DIR = path.join(root, "tests/fixtures/arrival");
 const PROJECTED = JSON.parse(fs.readFileSync(path.join(DIR, "derived_projected.json"), "utf8"));
@@ -147,6 +147,20 @@ module.exports = async function (scenario, origin) {
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => /could not be read \(/.test(document.getElementById("arrivalsBoard").textContent));
     assert.equal(await stops(p).count(), 0);
+  });
+
+  await scenario("Inspections: problem reports name the visible section rather than its hidden permit view", async p => {
+    await serveArrivals(p);
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator('#sectionSwitch input[value=insp]').locator('..').click();
+    await openSupport(p);
+    await p.locator('#problemBtn').click();
+    assert.match(await p.locator('#problemPreview').innerText(), /Where: Inspections \(insp\)/);
+    await p.keyboard.press('Escape');
+    await p.locator('#sectionSwitch input[value=bcr]').locator('..').click();
+    await p.locator('#problemBtn').click();
+    assert.match(await p.locator('#problemPreview').innerText(), /Where: Building Code Review > Building Code \(plan\)/);
   });
 
   await scenario("Inspections: an unanswered refresh times out, retains the prior read and can recover", async p => {

@@ -75,7 +75,7 @@ For land use work, use [Site Plan Review](#site-plan-review).
 
 ![The main screen with numbered callouts](images/overview.png "The numbers match the list below.")
 
-1. **Section switch:** Building Code Review or Site Plan Review.
+1. **Section switch:** Building Code Review, Site Plan Review, or Inspections when enabled.
 2. **Header buttons:** Refresh data, My work & team, Metrics, Save my filters
    and Display settings.
 3. **View tabs:** the kind of work you want to see.
@@ -101,8 +101,9 @@ For land use work, use [Site Plan Review](#site-plan-review).
 
 ## Sections and views
 
-Use the two section buttons at the top left. Building Code Review contains
+Use the section buttons at the top left. Building Code Review contains
 several view tabs. Site Plan Review has its own task list and filters.
+Inspections has a route board and appears when its source is enabled.
 
 ![View tabs and filters](images/filterbar.png "View tabs (1), Queue (2), search (3), Filters (4), Reset (5) and status cards (6).")
 
@@ -116,8 +117,28 @@ several view tabs. Site Plan Review has its own task list and filters.
 | Issued permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
 | Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
 
-The inspection-arrival route board is still in development. It is not a
-released staff view. Use the issued-permit inspection lists described below.
+### Inspection routes
+
+The **Inspections** section shows today's routed Building inspections. Routes
+are entered by inspectors in the morning; before then a route can be empty.
+This board is separate from the [Issued permits](#issued-permits) follow-up lists.
+
+- Use search, inspector/category/status filters, sort and **Hide completed**
+  to choose what you see. These choices do not change the full route calculation.
+- Select an inspector heading to fold or open the group. **Copy list** and
+  **Print** use the matching inspections, one row per inspection.
+- Use **Refresh** on the board or **Refresh data** in the header after a change.
+  The board also checks about every ten minutes while the page is visible.
+- A time appears only when a compatible published model is available and
+  times are enabled. Otherwise the board shows route order without times.
+- A time is a **route-based projection, not live progress or an appointment**.
+  Completed stops stay in the calculation. Check freshness and incomplete-route
+  notices before answering a caller. Tied orders at different sites may swap.
+
+New releases enable routes and times by default. Your support contact can turn
+either off in the computer's settings. Staff acceptance and the 20-stop Accela
+comparison are still pending; verify the current record in Accela. Training
+and scoring tools are for the maintainer and do not replace the published model.
 
 ### Building Code and Zoning
 

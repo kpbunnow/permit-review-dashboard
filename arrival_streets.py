@@ -89,7 +89,8 @@ def parse_map(data):
         doc = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         raise StreetMapError("The street map is not readable JSON." + rebuild) from None
-    _need(isinstance(doc, dict) and doc.get("format") == FORMAT and doc.get("schema") == SCHEMA,
+    _need(isinstance(doc, dict) and doc.get("format") == FORMAT and _int(doc.get("schema"))
+          and doc.get("schema") == SCHEMA,
           "This is not a street map this version can read." + rebuild)
     _need(doc.get("crs") == "EPSG:7599" and doc.get("units") == "US survey feet",
           "The street map is not on Accela's grid (EPSG:7599 feet)." + rebuild)
@@ -140,6 +141,24 @@ def slowdown(clock):
         if start <= clock < end:
             return factor
     return 1.0
+
+
+def trip_arriving_at(base, arrival):
+    """A free-flow Trip adjusted for a known arrival, using its inferred
+    departure rather than the previous site's arrival. The written slowdown
+    has only three factors: keep a factor only when arrival - drive falls
+    inside its own departure interval. A discontinuous boundary can have
+    zero or multiple solutions; refuse it instead of learning the ambiguity
+    as time spent at a site. Speeds and factors are never fitted here.
+    """
+    allowance = base.minutes - base.drive_minutes
+    choices = []
+    for factor in sorted({1.0} | {factor for _a, _b, factor in SLOWDOWNS}):
+        drive = base.drive_minutes * factor
+        minutes = drive + allowance
+        if slowdown(arrival - minutes) == factor:
+            choices.append(Trip(minutes, base.road_feet, base.straight_feet, drive))
+    return choices[0] if len(choices) == 1 else None
 
 
 class Snap(object):
@@ -245,11 +264,11 @@ class StreetMap(object):
         # leave a's street at either end its direction allows
         starts = [(self.edge_to[ea], (self.edge_feet[ea] - a.along) * self.edge_rate[ea],
                    self.edge_feet[ea] - a.along)]
-        if not self.edge_oneway[ea]:
+        if not self.edge_oneway[ea] or a.along <= 1e-6:
             starts.append((self.edge_from[ea], a.along * self.edge_rate[ea], a.along))
         # arrive on b's street from either end its direction allows
         ends = {self.edge_from[eb]: (b.along * self.edge_rate[eb], b.along)}
-        if not self.edge_oneway[eb]:
+        if not self.edge_oneway[eb] or self.edge_feet[eb] - b.along <= 1e-6:
             back = (self.edge_feet[eb] - b.along)
             tail = (back * self.edge_rate[eb], back)
             node = self.edge_to[eb]

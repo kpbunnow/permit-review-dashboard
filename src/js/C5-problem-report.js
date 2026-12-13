@@ -219,7 +219,8 @@ function problemReportText(info){
 function problemWhere(){
   var rt = reviewType();
   var def = reviewTypeDef(rt);
-  var section = SECTIONS.filter(function(s){ return s.id === sectionOf(rt); })[0];
+  var section = sectionDef(_layoutSection || sectionOf(rt));
+  if (section && section.layout) return section.label + " (" + section.id + ")";
   return (section ? section.label + " > " : "") + (def.label || rt) + " (" + rt + ")";
 }
 
