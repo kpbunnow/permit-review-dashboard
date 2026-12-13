@@ -47,6 +47,7 @@ VERSION_FILES = [
     "arrival_service.py",      # imported by serve_dashboard.py (6.65)
     "arrival_actuals.py",      # imported by arrival_admin.py (6.73)
     "arrival_admin.py",        # maintainer commands: review and approve actual days (6.73)
+    "arrival_streets.py",      # street-network drive times, imported by arrival_admin.py (6.74)
     "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",

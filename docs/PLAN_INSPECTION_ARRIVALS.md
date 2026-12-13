@@ -203,7 +203,7 @@ the site, give or take a few minutes; it is not a start or finish stamp. So
 the gap between two recorded times cannot be read as a drive. Instead:
 
 - **Drive minutes come from the street network** (OpenStreetMap streets,
-  refreshed by a maintainer tool and carried in the model pack): the
+  refreshed by a maintainer tool and kept beside the model pack): the
   shortest driving route between the two stops' Accela coordinates, each
   stop placed on its own street, one-way streets respected, at expected
   speeds per road class adjusted for time of day, plus a fixed allowance
@@ -221,6 +221,29 @@ the gap between two recorded times cannot be read as a drive. Instead:
   score accuracy.
 - Measured driving times (city vehicle GPS, or test drives) would be the
   only acceptable way to adjust the expected speeds.
+
+**Street map (6.74).** `tools/make_street_map.py` (maintainer only, dev
+packages pyarrow and pyproj in a throwaway environment) reads OpenStreetMap's
+drivable roads through Overture Maps (release 2026-11-18.0 for the first
+map) around Madison, splits them at every junction, turns one-way
+restrictions into directed streets, keeps the largest part every junction
+can reach and leave, and writes `street_map.json` on Accela's grid
+(EPSG:7599 feet). The file is OpenStreetMap data (ODbL, "(c) OpenStreetMap
+contributors"): it is never committed here and goes in the share's
+`arrival_model` folder. The first map: about 15,000 junctions, 21,800
+streets (6,700 one-way), 2,000 road miles, 1.1 MB. `arrival_streets.py`
+reads it strictly and calculates a drive: each stop placed on the nearest
+street (1,500 ft at most), the quickest route obeying one-way streets at
+the class speed (residential, unclassified and living streets 20 mph;
+tertiary 25; primary and secondary 30; ramps 30; trunk 45; motorway 55),
+or the posted limit when it is lower; times 1.15 from 11:30 AM to 1:00 PM
+and 1.25 from 3:30 to 5:30 PM; plus 2 minutes per trip. The class mapping
+follows the approved speeds; the two factors and the allowance are starting
+values awaiting the maintainer's review. Lakes need no special handling:
+the streets go around them. `arrival_admin.py streets` checks the map and
+`drives DAY` lists each inspector's calculated drives beside the recorded
+gaps, a check of the speeds (many gaps shorter than the drive would mean
+they are too slow), never a way of fitting them.
 
 **Instructions:**
 
