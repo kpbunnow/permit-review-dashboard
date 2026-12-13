@@ -1,6 +1,6 @@
 # Inspection arrivals: remaining development plan
 
-*Revised 2026-12-13 against main v6.74 and PR #217 (v6.75). This is the
+*Revised 2026-12-13 for the v6.76 street-model integration. This is the
 remaining-work plan. [ROADMAP.md](ROADMAP.md), item IA, owns current status.
 The [December 13 review](reviews/ARRIVAL_REVIEW_2026-12-13.md) records corrections;
 [the intake](SQL_INTAKE_IA_ROUTE_DAY.md) owns dated source evidence and Q-1–Q-13.
@@ -9,9 +9,11 @@ stable requirement and decision IDs, subject to the later decisions below.*
 
 The live route source and release settings already exist. Do not rebuild them.
 The next work is to verify the remaining real-source cases, run the corrected
-maintainer trainer, and compare results before designing a publishable street
-model. The current staff runtime still uses its compatible published reference
-pack. **Training does not publish or replace staff predictions.**
+maintainer trainer, and validate the street pack on city workstations. Version
+6.76 implements the strict street-model/map pack and staff engine, with three
+minutes per transition. [Training, export, activation and rollback instructions](INSPECTION_STREET_MODEL.md)
+are implemented; they still need city acceptance. **Training does not activate
+a model. Staff use the reference pack until a street pack is explicitly activated.**
 
 ## 1. Development boundaries
 
@@ -151,8 +153,9 @@ requirements. Real ODbL map data stays outside Git and carries its attribution.
   snapping on city data. Review the 1,500-foot snap distance, ignored posted
   limits below the current 15 mph floor, restricted/partial access and turn-rule
   limitations before treating approximate drive times as operationally proven.
-- The class speeds are approved. The noon/late-afternoon factors and two-minute
-  per-trip allowance still need their stated maintainer review. No inference
+- The class speeds are approved. The noon/late-afternoon factors still need maintainer review. The
+  maintainer selected a three-minute per-trip transition for 6.76; confirm it
+  against representative trips. No inference
   from recorded arrival gaps can approve different driving speeds.
 - Record map source/release, CRS, full content hash, builder version and drive
   settings for reproducibility. Test missing/off-map routes and ambiguous
@@ -160,8 +163,8 @@ requirements. Real ODbL map data stays outside Git and carries its attribution.
 
 ## 4. IA2b — finish integration and model operations (P1)
 
-**Objective:** complete staff integration and the separate street-model publish
-path without bypassing source/accuracy proof.
+**Objective:** complete cross-view staff integration and validate street-model
+activation without bypassing source/accuracy proof.
 
 **Dependencies:** IA1 results and Q-10/Q-11 for real accounts/model access.
 
@@ -190,15 +193,16 @@ path without bypassing source/accuracy proof.
 
 ### 4.3 Shared model, concurrency and recovery
 
-- Before a street-model publishing feature, define a new strict engine/model
-  contract, immutable map identity, schema validation and compatibility tests.
-  The v6.75 trained object is not a pack the current staff reader may consume.
+- Exercise the implemented 6.76 strict street-model contract, embedded map
+  identity, schema checks and compatibility/rollback on city clients. A raw
+  v6.75 trained object remains incompatible; retrain/export with 6.76.
 - Capture source/query/approval fingerprints, training/holdout boundaries,
   map hash, speed/settings identity, code/normalization versions and score
   coverage. Recheck approval provenance before any future promotion.
-- Implement export/publish only with explicit promotion thresholds and a
-  single writer, atomic pointer/last-good handling and mixed-app-version
-  rollback tests. Publishing is a separate later action; training remains dry.
+- Agree real promotion thresholds, then rehearse `train --export` and explicit
+  `activate` using the [runbook](INSPECTION_STREET_MODEL.md). Single-writer,
+  checksum, atomic pointer/map/model last-good and legacy rollback checks are
+  implemented. Verify real share/client behavior; ordinary training stays dry.
 - Test two intended accounts, share permissions and Q-11 inspector aliases.
   Rehearse interrupted approval saves, concurrent commands and unavailable
   storage on a real shared folder. Synthetic OS-lock tests are not SMB acceptance.
@@ -208,7 +212,7 @@ path without bypassing source/accuracy proof.
 
 **Completion criteria:** joined staff flows, real two-account recovery evidence,
 strict compatible distribution and an approved promotion/rollback runbook. No
-new publishable model contract or staff acceptance is implied by this review.
+staff acceptance is implied by automated pack/engine tests.
 
 ## 5. IA3 — prove three different kinds of parity (P1)
 
@@ -299,7 +303,7 @@ measured on the real workstation; preserve failed-release evidence.
 2. Review/reapprove older input digests, run the corrected trainer and record
    usable-day, routed/all-visit and reference-coverage results. Confirm street
    parameters and compare replay with actual planned-route snapshots.
-3. Once results support promotion, define the new compatible street-model pack,
-   immutable map identity and explicit publish/rollback workflow. Finish
+3. Once results support promotion, rehearse the implemented street-model
+   export/activation/rollback on city clients and record the accepted limits. Finish
    composite-parent discovery/details and source lifecycle tests in parallel.
 4. Complete staff pilot, SA18 trial and weekly handover before retiring old jobs.

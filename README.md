@@ -159,3 +159,5 @@ request with synthetic data; they never call SSRS or city applications.
 ## Dependency maintenance and security
 
 See [the dependency/security review](docs/DEPENDENCIES_AND_SECURITY.md) for the runtime inventory, verified package versions, update-source trust boundary and staff-machine patch requirements. Install the development linter with `python -m pip install --require-hashes --only-binary=:all: -r tools/requirements-dev.txt`. Browser dependencies are checked with `npm audit --prefix tools/browser`. Dependabot proposes weekly updates for Actions, browser packages and lint requirements; merge only after review and CI.
+
+Street-based inspection predictions (6.76): see the [model training and activation runbook](docs/INSPECTION_STREET_MODEL.md). New street packs include the map and a three-minute transition policy; existing reference packs retain their original engine until explicitly replaced.

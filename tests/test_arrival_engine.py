@@ -431,7 +431,7 @@ class PackReaderTests(unittest.TestCase):
         arrival_model.parse_pack_bytes(data)
 
     def test_size_budget_is_checked_before_parsing(self):
-        self.assertRefused(b" " * (arrival_model.BUDGETS["pack_bytes"] + 1), "too_large")
+        self.assertRefused(b" " * (arrival_model.arrival_street_model.MAX_BYTES + 1), "too_large")
 
     def test_validation_summary_must_belong_to_the_pack(self):
         summary = {"method": "walk-forward", "fidelity": "full", "date_from": "2026-09-01",
@@ -471,7 +471,7 @@ class PurityTests(unittest.TestCase):
         self.assertNotIn("open", engine_calls)
         self.assertNotIn("print", engine_calls)
         model_imports, model_calls = self.imports("arrival_model.py")
-        self.assertEqual(model_imports, {"arrival_engine", "datetime", "hashlib", "json", "math",
+        self.assertEqual(model_imports, {"arrival_engine", "arrival_street_model", "datetime", "hashlib", "json", "math",
                                          "os", "re", "threading", "time", "uuid"})
         self.assertNotIn("print", model_calls)
         # Only the two distribution helpers touch files; checking bytes

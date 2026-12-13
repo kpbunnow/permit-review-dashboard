@@ -128,13 +128,17 @@ function parseArrivalEnvelope(obj, date){
     return no("the answer has more stops than allowed");
   }
   function compatible(contract){
-    return contract && contract.engine_contract === C.ENGINE_CONTRACT &&
-      contract.normalization_contract === C.NORMALIZATION_CONTRACT;
+    return contract && ((contract.engine_contract === C.ENGINE_CONTRACT &&
+      contract.normalization_contract === C.NORMALIZATION_CONTRACT) ||
+      (contract.engine_contract === C.STREET_ENGINE_CONTRACT &&
+       contract.normalization_contract === C.STREET_NORMALIZATION_CONTRACT));
   }
   if (!compatible(obj.engine)) return no("not a supported arrival engine contract");
   var model = obj.model;
   if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0) return no("the model state is missing");
   if (model.state === "ready" && !(compatible(model.identity) &&
+      model.identity.engine_contract === obj.engine.engine_contract &&
+      model.identity.normalization_contract === obj.engine.normalization_contract &&
       typeof model.identity.sha256 === "string" && /^[0-9a-f]{64}$/.test(model.identity.sha256) &&
       model.identity.short_hash === model.identity.sha256.slice(0, 12))) {
     return no("a ready model has no identity");
@@ -222,6 +226,13 @@ function arrivalTrust(env, nowMs, today){
   if (showTimes) {
     var id = env.model.identity;
     lines.push(ARRIVAL_PROJECTION_NOTE);
+    if (id.engine_contract === C.STREET_ENGINE_CONTRACT) {
+      lines.push("Street-network travel with a 3-minute transition between visits.");
+      var fallbackLegs = env.stops.filter(function(s){
+        return s.prediction && s.prediction.distance_method === "drive_fallback";
+      }).length;
+      if (fallbackLegs) lines.push(fallbackLegs + " travel legs use an estimated drive because a street route was unavailable.");
+    }
     lines.push("Model " + id.model_version + " (" + id.short_hash + "), calibrated through " + (id.calibrated_through || "unknown") +
       (env.model.origin === "last_good" ? "; the saved copy on this computer (the shared model could not be used)" : "") + ".");
     // Status and predictions are separate requests and may straddle a model

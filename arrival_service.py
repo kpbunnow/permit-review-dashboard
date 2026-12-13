@@ -28,6 +28,7 @@ import json
 import threading
 
 import arrival_engine
+import arrival_model
 
 FORMAT = "DashboardArrivalPredictions"
 SCHEMA = 1
@@ -354,8 +355,8 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
                    "freshness": source.get("freshness"), "rows": len(clean),
                    "snapshot_hash": snapshot_hash(clean)},
         "model": model_block,
-        "engine": {"engine_contract": arrival_engine.ENGINE_CONTRACT,
-                   "normalization_contract": arrival_engine.NORMALIZATION_CONTRACT},
+        "engine": {"engine_contract": getattr(model, "engine_contract", arrival_engine.ENGINE_CONTRACT),
+                   "normalization_contract": getattr(model, "normalization_contract", arrival_engine.NORMALIZATION_CONTRACT)},
         "calculated_at": calculated_at, "counts": counts, "routes": routes,
         "unassigned": unassigned, "stops": ordered,
     }
@@ -523,7 +524,7 @@ class ArrivalRuntime(object):
         sha = ident["sha256"]
         if sha not in self._models:
             self._models.clear()             # keep one: packs are megabytes
-            self._models[sha] = arrival_engine.Model(state["pack"])
+            self._models[sha] = arrival_model.make_model(state["pack"])
         return self._models[sha]
 
     def predictions(self, date=None):
@@ -567,7 +568,7 @@ class ArrivalRuntime(object):
             return 200, body
 
 
-LEG_METHODS = ("coords", "geocode", "street", "none")
+LEG_METHODS = ("coords", "geocode", "street", "none", "road_network", "drive_fallback")
 
 
 def leg_methods(env):
@@ -577,7 +578,10 @@ def leg_methods(env):
     address coordinates (6.71); "geocode" = both addresses were in the
     model pack's geocode table (straight-line miles); "street" = the
     house-number difference, the reference model's fallback; "none" =
-    neither, so the leg is treated as far. A route's first stop has no leg."""
+    neither, so the leg is treated as far. "road_network" identifies the
+    street model's calculated path; "drive_fallback" its explicit typical
+    calculated drive when a path is unavailable. A first/same-visit stop
+    has no incoming leg."""
     counts = dict((m, 0) for m in LEG_METHODS)
     seen = False
     for stop in env.get("stops") or []:

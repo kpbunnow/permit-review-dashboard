@@ -569,8 +569,8 @@ def _project_route(model, inspector, members):
             if not inputs["reasons"]:
                 stop["reasons"].append(REASON_ROUTE_INCOMPLETE)
         return route
-    calc = [{"inspector": inspector, "site": inputs["site"], "type": inputs["type"], "xy": inputs["xy"]}
-            for inputs, _ in ordered]
+    calc = [{"inspector": inspector, "site": inputs["site"], "type": inputs["type"], "xy": inputs["xy"],
+             "key": stop["key"]} for inputs, stop in ordered]
     for (_, stop), result in zip(ordered, model.predict_route(calc)):
         stop["prediction"] = result
     return route

@@ -25,13 +25,17 @@ sys.path.insert(0, ROOT)
 import arrival_engine  # noqa: E402
 import arrival_model  # noqa: E402
 import arrival_service  # noqa: E402
+import arrival_street_model  # noqa: E402
+import arrival_streets  # noqa: E402
+import arrival_train  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "arrival")
 DAY = "2026-12-14"
 SOURCE = {"schema": 1, "query_hash": "0123456789abcdef", "fetched_at": "2026-12-14T14:00:00Z",
           "freshness": "live"}
 STAMP = "2026-12-14T14:00:05Z"
-OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only"}
+OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only",
+           "derived_street.json": "street"}
 
 
 def _row(n, inspector, order, address, typ, record, first="Pat", last="Example", category="",
@@ -82,7 +86,45 @@ def build():
     out["derived_projected.json"] = arrival_service.build_envelope(
         DAY, rows, SOURCE, state, arrival_engine.Model(pack), calculated_at=STAMP)
     out["derived_route_only.json"] = arrival_service.build_envelope(DAY, rows, SOURCE, calculated_at=STAMP)
+    out["derived_street.json"] = street_envelope()
     return dict((k, json.dumps(v, indent=1, sort_keys=True, allow_nan=False) + "\n") for k, v in out.items())
+
+
+def street_envelope():
+    """Synthetic site-time tables plus a synthetic road, through the real
+    pack checker, engine factory and service. No downloaded map or city rows.
+    """
+    road = {"format": arrival_streets.FORMAT, "schema": 1, "source": "synthetic road",
+            "attribution": "Synthetic test map", "license": "none", "built": "2026-12-13",
+            "crs": "EPSG:7599", "units": "US survey feet", "classes": list(arrival_streets.CLASSES),
+            "nodes": [[800000, 480000], [802000, 480000]],
+            "edges": [[0, 1, arrival_streets.CLASSES.index("residential"), 0, 0, 2000, []]]}
+    first = [{"inspector": "BIZAA", "band": "1-5", "value": 510} for _ in range(5)]
+    site = [{"inspector": "BIZAA", "type": "FINAL", "value": 20} for _ in range(20)]
+    gaps = dict.fromkeys(("gaps", "long_gap", "no_coordinates", "off_map", "too_short", "slowdown_ambiguous"), 0)
+    model = arrival_train.build(first, site, [5], {"days": ["2026-12-10"], "first_visits": 5,
+                                                "site_visits": 20, "gaps": gaps})
+    fingerprints = {"2026-12-10": [20, "0" * 64], "2026-12-11": [5, "0" * 64]}
+    pack = {"format": arrival_street_model.FORMAT, "schema": 1,
+            "engine_contract": arrival_street_model.ENGINE_CONTRACT,
+            "normalization_contract": arrival_street_model.NORMALIZATION_CONTRACT,
+            "model_version": "synthetic-street", "base_fingerprint": arrival_street_model.digest(fingerprints),
+            "input_fingerprints": fingerprints,
+            "provenance": {"exported_at": STAMP, "calibrated_through": "2026-12-10",
+                           "code_sha256": "0" * 64, "approvals_sha256": "0" * 64, "source_query_sha256": "0" * 64},
+            "model": model, "map": road, "map_sha256": arrival_street_model.digest(road),
+            "drive_settings": arrival_streets.settings(), "inspector_categories": {"BIZAA": "Building"},
+            "validation": {"method": "recorded-order-holdout", "fidelity": "directional",
+                           "date_from": "2026-12-11", "date_to": "2026-12-11", "samples": 5,
+                           "days": ["2026-12-11"],
+                           "inspectors": 1, "coverage": 0.8, "bias": 0, "mae": 2}}
+    data = arrival_street_model.canonical(pack)
+    arrival_model.parse_pack_bytes(data)
+    state = {"pack": pack, "data": data, "identity": arrival_model.identity(pack, data), "origin": "share", "category": None}
+    rows = route_rows()
+    for i, row in enumerate(rows[:4]):
+        row.update(X=str(800100 + 200 * i), Y="480000")
+    return arrival_service.build_envelope(DAY, rows, SOURCE, state, arrival_model.make_model(pack), STAMP)
 
 
 def main(argv=None):

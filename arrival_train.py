@@ -182,6 +182,7 @@ def build(first, site, drives, trained_on):
         tables[name] = _table(rows, keys, MIN_COUNTS[name], floor)
     return {
         "format": FORMAT, "schema": SCHEMA, "settings": dict(SETTINGS),
+        "drive_settings": arrival_streets.settings(),
         "globals": {"first": [round(fmean, 3), round(fstd, 3), fn], "site": [round(smean, 3), round(sstd, 3), sn],
                     "drive_fallback": round(_median(drives) if drives else 10.0, 3),
                     "z_early": 1.15, "z_late": 1.15},
@@ -230,28 +231,42 @@ class StreetModel(object):
                           self.m["globals"]["site"], self.s["MIN_SITE_STD"])
 
     def drive(self, a, b, clock):
-        if a is not None and b is not None:
-            trip = self.streets.drive(a, b, clock)
-            if trip is not None:
-                return trip.minutes, "streets"
-        return self.m["globals"]["drive_fallback"], "fallback"
+        leg = self.travel(a, b, clock)
+        return leg["travel_minutes"], "streets" if leg["method"] == "road_network" else "fallback"
+
+    def travel(self, a, b, clock):
+        trip = self.streets.drive(a, b, clock) if a is not None and b is not None else None
+        minutes = trip.minutes if trip is not None else self.m["globals"]["drive_fallback"]
+        return {"method": "road_network" if trip is not None else "drive_fallback",
+                "travel_minutes": minutes, "transition_minutes": arrival_streets.TRIP_ALLOWANCE_MINUTES,
+                "drive_minutes": max(0.0, minutes - arrival_streets.TRIP_ALLOWANCE_MINUTES),
+                "road_feet": trip.road_feet if trip is not None else None}
 
     def predict(self, inspector, stops, z=None):
         """[(minutes, sd, earliest, latest)] for stops in order; each stop a
         dict with "type" (type_key) and "xy" (or None)."""
+        return self.predict_with_legs(inspector, stops, z)[0]
+
+    def predict_with_legs(self, inspector, stops, z=None):
+        """The same projections plus travel provenance for the staff API.
+        Each transition appears exactly once, including fallback legs.
+        """
         s = self.s
         n = len(stops)
         if not n:
-            return []
+            return [], []
         widen = s["LOW_CONFIDENCE_WIDEN"] if arrival_engine.stop_band(n) in s["LOW_CONFIDENCE_BANDS"] else 1.0
         mean, sd, _level = self.first(inspector, n)
         mean = max(mean, s["START_MIN"])
         var = (sd * widen) ** 2
         out = [[mean, math.sqrt(var)]]
+        legs = [None]
         for prev, stop in zip(stops, stops[1:]):
             smean, ssd, _level = self.site(inspector, prev["type"])
             leave = out[-1][0] + max(smean, 0.0)
-            minutes, _how = self.drive(prev["xy"], stop["xy"], leave)
+            leg = self.travel(prev["xy"], stop["xy"], leave)
+            minutes = leg["travel_minutes"]
+            legs.append(leg)
             var += ((ssd * widen) ** 2) * s["VARIANCE_DAMPEN"]
             out.append([max(leave + minutes, out[-1][0]), math.sqrt(var)])
         if out[-1][0] > s["END_MAX"]:
@@ -265,8 +280,8 @@ class StreetModel(object):
                     p[0] = f0 + (p[0] - f0) * k
                     p[1] *= k
         ze, zl = z or (self.m["globals"]["z_early"], self.m["globals"]["z_late"])
-        return [(p[0], p[1], max(p[0] - p[1] * ze, s["EARLIEST_FLOOR"]), min(p[0] + p[1] * zl, s["LATEST_CAP"]))
-                for p in out]
+        return ([(p[0], p[1], max(p[0] - p[1] * ze, s["EARLIEST_FLOOR"]), min(p[0] + p[1] * zl, s["LATEST_CAP"]))
+                 for p in out], legs)
 
 
 def fit_window(model, street_map, days):
@@ -362,6 +377,7 @@ def evaluate(days, street_map, holdout, pack_model=None):
     street, pack, all_street = empty_score(), empty_score(), empty_score()
     routed_street, routed_pack = empty_score(), empty_score()
     coverage = {"empty_days": empty_days, "pack_unprojectable_routes": 0, "pack_unprojectable_stops": 0}
+    paired_inspectors = set()
     for _day, visits_by in test_part:
         for who in sorted(visits_by):
             visits = visits_by[who]
@@ -380,6 +396,9 @@ def evaluate(days, street_map, holdout, pack_model=None):
                 add_score(routed_pack, visits, theirs, routed_only=True)
             add_score(street, visits, ours)
             add_score(routed_street, visits, ours, routed_only=True)
+            if any(v["routed"] for v in visits):
+                paired_inspectors.add(who)
+    coverage["paired_inspectors"] = sorted(paired_inspectors)
     return {"model": model, "train_days": [d for d, _v in train_part], "test_days": [d for d, _v in test_part],
             "street": summary(street), "pack": summary(pack) if pack_model is not None else None,
             "routed_street": summary(routed_street),

@@ -125,6 +125,8 @@ var CONFIG = {
     SCHEMA: 1,
     ENGINE_CONTRACT: "arrival-engine-v1",
     NORMALIZATION_CONTRACT: "arrival-input-v1",
+    STREET_ENGINE_CONTRACT: "arrival-street-engine-v1",
+    STREET_NORMALIZATION_CONTRACT: "arrival-street-input-v1",
     REFRESH_MINUTES: 10,
     BADGE_MAX_AGE_MINUTES: 15,
     REQUEST_TIMEOUT_MS: 120000,
