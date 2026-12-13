@@ -168,6 +168,27 @@ computer shows the same times. In order:
    term to the range it was learned on, and test short routes.
 5. Freeze the reference vectors as regression tests and retire the model lab.
 
+**Drive time is calculated, never learned from actual times (maintainer,
+2026-12-13).** An inspector's recorded time marks roughly when they were at
+the site, give or take a few minutes; it is not a start or finish stamp. So
+the gap between two recorded times cannot be read as a drive. Instead:
+
+- **Drive minutes come from the street network** (OpenStreetMap streets,
+  refreshed by a maintainer tool and carried in the model pack): the
+  shortest driving route between the two stops' Accela coordinates, each
+  stop placed on its own street, one-way streets respected, at expected
+  speeds per road class adjusted for time of day, plus a fixed allowance
+  per trip for leaving and parking. The speeds and allowances are written,
+  reviewable settings, not values fitted to the recorded times.
+- **Recorded times are used only for what they are good for:** roughly
+  when the inspector reached each site. They train the first-stop time,
+  the time spent at a site by inspection type and inspector (the gap
+  between two recorded times minus the calculated drive, which absorbs the
+  few-minute uncertainty), and the per-inspector corrections; and they
+  score accuracy.
+- Measured driving times (city vehicle GPS, or test drives) would be the
+  only acceptable way to adjust the expected speeds.
+
 **Instructions:**
 
 1. Implement fixed, date-bound `ROUTE_DAY_SQL` in `report_scripts.py` using the
