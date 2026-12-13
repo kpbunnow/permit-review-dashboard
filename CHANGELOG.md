@@ -2,12 +2,14 @@
 
 ## 6.70
 
-**Nothing changes on screen unless a computer turns it on.** The Inspections section gains its live route source (roadmap IA1), off by default:
+**The Inspections section appears, with today's routes read live from Accela** (roadmap IA1):
 
 - a fixed, read-only query reads one day's Building inspections that have a route order, live from Accela through ERDBPROD (the same population as the "Inspection Route Sheet For Projection" report, verified on a city PC in the IA0 intake). The server reads it; the page never names it;
-- `arrival_routes = live` in `launcher_settings.ini` (or `PERMIT_DASH_ARRIVAL_ROUTES=live`) turns it on for that computer; the shipped setting is `off`, so the section stays hidden until the 20-stop comparison with Accela (intake Q-7) is done;
+- it is on by default: the release's `launcher_settings.ini` says `arrival_routes = live`. A computer that should not show the section sets `arrival_routes = off` in its own `settings.ini`. The 20-stop comparison with Accela (intake Q-7) is still to be done;
 - stops sharing an order number are sorted by inspection number; two stops at the same address share an order without a note, and two at different addresses keep their times with the note "Same order as another stop; times may swap";
-- the connection checks gain a count of inspections on today's routes (counts only).
+- **no times without an approved model:** a new setting, `arrival_times`, ships `off`, so the section shows route order only, even when a model has been published to the shared folder. The maintainer approves a model by setting `arrival_times = on`. Until then the model is still read and checked, so the connection checks can say whether it would be usable;
+- the connection checks' Inspections line now says, in plain words, where routes come from (live from Accela, off, or a test file), how the latest route read went (ok with its stop count, or the failure code) and how many minutes ago, and whether times are on;
+- `--diagnose --database` gains a count of inspections on today's routes (counts only).
 
 ## 6.69
 

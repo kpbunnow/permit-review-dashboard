@@ -133,18 +133,18 @@ class SettingTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {sd.ARRIVAL_FIXTURE_ENV: "", sd.ARRIVAL_ROUTES_ENV: "live"}):
             self.assertEqual(sd.set_arrival_sources(routes="off").route_source.state, "live")
 
-    def test_the_shipped_setting_is_off_and_reaches_the_server(self):
+    def test_the_shipped_setting_is_live_and_a_computer_can_turn_it_off(self):
         with tempfile.TemporaryDirectory() as root:
             settings = la.read_settings(root, ROOT)
-            self.assertEqual(settings["arrival_routes"], "off")
-            with open(os.path.join(root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:
-                fh.write("[launcher]\narrival_routes = live\n")
-            settings = la.read_settings(root, ROOT)
             self.assertEqual(settings["arrival_routes"], "live")
+            with open(os.path.join(root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:
+                fh.write("[launcher]\narrival_routes = off\n")
+            settings = la.read_settings(root, ROOT)
+            self.assertEqual(settings["arrival_routes"], "off")
             with mock.patch.dict(os.environ, {sd.ARRIVAL_FIXTURE_ENV: "", sd.ARRIVAL_ROUTES_ENV: "",
                                               sd.ARRIVAL_MODEL_ENV: ""}):
                 la.apply_data_sources(dict(settings, update_source=""), root)
-            self.assertEqual(sd.ARRIVALS.route_source.state, "live")
+            self.assertEqual(sd.ARRIVALS.route_source.state, "not_verified")
 
 
 class LiveReadTests(unittest.TestCase):

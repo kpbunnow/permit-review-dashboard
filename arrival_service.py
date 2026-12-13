@@ -464,11 +464,23 @@ class ArrivalRuntime(object):
     of the sources above. One calculation runs at a time; answers are cached
     by every identity they depend on (cache_key), so a repeated request for
     an unchanged route and model reuses the bytes. ``clock`` returns the
-    current UTC datetime (tests pin it)."""
+    current UTC datetime (tests pin it).
 
-    def __init__(self, pack_source, route_source, clock=None):
+    ``times`` (6.70, plan IA1 step 4): False keeps every answer route-only
+    even when a usable model is configured, so publishing a model can never
+    turn on projected times by itself; the maintainer approves a model by
+    setting arrival_times = on. The model is still read and checked, so the
+    status (and the connection checks) say whether it would be usable.
+
+    ``last_read`` is the outcome of the latest route read, for the
+    connection checks: None before the first, else {"at": UTC datetime,
+    "outcome": "ok" or a RouteError category, "stops": count or None}."""
+
+    def __init__(self, pack_source, route_source, clock=None, times=True):
         self.pack_source = pack_source
         self.route_source = route_source
+        self.times = bool(times)
+        self.last_read = None
         self._clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         self._lock = threading.Lock()
         self._models = {}            # pack sha256 -> arrival_engine.Model
@@ -476,6 +488,15 @@ class ArrivalRuntime(object):
 
     def today(self):
         return operational_date(self._clock())
+
+    def last_read_summary(self):
+        """The latest route read for the connection checks: None before the
+        first, else its outcome code, stop count and age in whole minutes."""
+        read = self.last_read
+        if read is None:
+            return None
+        minutes = max(0, int((self._clock() - read["at"]).total_seconds() // 60))
+        return {"outcome": read["outcome"], "stops": read["stops"], "minutes_ago": minutes}
 
     def status(self):
         """(http_status, body) for /arrival_status.json."""
@@ -487,6 +508,7 @@ class ArrivalRuntime(object):
                     "origin": None, "category": "not_configured" if self.pack_source is None else "date_unresolved",
                     "model": None, "stale": None, "validation": None}
         body["route_source"] = self.route_source.state
+        body["times"] = "on" if self.times else "off"
         body["today"] = today
         return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
 
@@ -517,10 +539,13 @@ class ArrivalRuntime(object):
                 rows, meta = self.route_source.fetch(date)
                 clean = check_rows(rows, date)
             except RouteError as exc:
+                self.last_read = {"at": self._clock(), "outcome": exc.category, "stops": None}
                 return 200, encode(failed_envelope(date, exc.category))
+            self.last_read = {"at": self._clock(), "outcome": "ok", "stops": len(clean)}
             # A pack state without identity (unavailable) still gives routes,
-            # without times; None (no model configured) is route-only.
-            state = self.pack_source.current() if self.pack_source is not None else None
+            # without times; None (no model configured, or times switched
+            # off) is route-only.
+            state = self.pack_source.current() if self.pack_source is not None and self.times else None
             key = cache_key(date, meta, snapshot_hash(clean), state)
             cached = self._answers.get(date)
             if cached is not None and cached[0] == key:

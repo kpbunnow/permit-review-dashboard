@@ -170,7 +170,8 @@ def call_with_timeout(fn, seconds, default=None):
 
 def read_settings(root, version_dir):
     """update_source, window_size, active_workflow_source, historic_source,
-    land_use_source, support_email, arrival_model_source and arrival_routes.
+    land_use_source, support_email, arrival_model_source, arrival_routes and
+    arrival_times.
     Per-machine settings.ini beats the default shipped in the release;
     PERMIT_DASH_UPDATE_SOURCE beats both for the update folder (and
     PERMIT_DASH_*_SOURCE for the data sources, see apply_data_sources)."""
@@ -193,9 +194,12 @@ def read_settings(root, version_dir):
         # 6.65: the Inspections model folder (sd.set_arrival_sources); blank
         # = the update folder's arrival_model subfolder.
         "arrival_model_source": str(section.get("arrival_model_source", "")).strip().strip('"'),
-        # 6.70: where the Inspections section's routes come from ("off", or
-        # "live" for a trial before the Q-7 comparison is accepted).
+        # 6.70: where the Inspections section's routes come from ("live",
+        # the shipped default, or "off").
         "arrival_routes": str(section.get("arrival_routes", "")).strip().strip('"'),
+        # 6.70: "on" lets an approved model show projected times; anything
+        # else is route order only.
+        "arrival_times": str(section.get("arrival_times", "")).strip().strip('"'),
     }
 
 
@@ -704,4 +708,4 @@ def apply_data_sources(settings, root=None):
     # (outside versions/, so an update never replaces it).
     sd.set_arrival_sources(settings.get("arrival_model_source", ""), settings.get("update_source", ""),
                            os.path.join(root, sd.ARRIVAL_MODEL_FOLDER) if root else None,
-                           settings.get("arrival_routes", ""))
+                           settings.get("arrival_routes", ""), settings.get("arrival_times", ""))

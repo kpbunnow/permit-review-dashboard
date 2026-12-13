@@ -46,14 +46,27 @@ class RuntimeTests(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
 
-    def runtime(self, routes=None, pack=True, now=NOON):
+    def runtime(self, routes=None, pack=True, now=NOON, times=True):
         source = svc.FixtureRouteSource(routes or ROUTES) if routes is not False else svc.UnverifiedRouteSource()
         packs = None
         if pack:
             share = os.path.join(self.tmp, "share")
             publish_fixture_pack(share)
             packs = arrival_model.PackSource(share, os.path.join(self.tmp, "local"))
-        return svc.ArrivalRuntime(packs, source, clock=lambda: now)
+        return svc.ArrivalRuntime(packs, source, clock=lambda: now, times=times)
+
+    def test_times_off_is_route_order_only_even_with_a_ready_model(self):
+        # 6.70 (plan IA1 step 4): publishing a model never turns times on.
+        rt = self.runtime(times=False)
+        env = json.loads(rt.predictions()[1])
+        self.assertEqual(env["model"]["state"], "not_enabled")
+        self.assertEqual(env["counts"]["projected_stops"], 0)
+        self.assertTrue(all(s.get("prediction") is None for s in env["stops"]))
+        self.assertTrue(all(r["state"] != "projected" for r in env["routes"]))
+        # The model is still checked, so the status says it would be usable.
+        status = json.loads(rt.status()[1])
+        self.assertEqual((status["available"], status["times"]), (True, "off"))
+        self.assertEqual(json.loads(self.runtime().status()[1])["times"], "on")
 
     def test_placeholder_source_shows_nothing(self):
         rt = self.runtime(routes=False)
@@ -154,6 +167,25 @@ class SettingTests(unittest.TestCase):
             with self.assertLogs("permit_dashboard", "WARNING"):
                 self.assertEqual(sd.set_arrival_sources().route_source.state, "not_verified")
 
+    def test_times_are_off_unless_switched_on(self):
+        with mock.patch.dict(os.environ, {sd.ARRIVAL_TIMES_ENV: "", sd.ARRIVAL_FIXTURE_ENV: ""}):
+            self.assertFalse(sd.set_arrival_sources().times)
+            self.assertFalse(sd.set_arrival_sources(times="off").times)
+            self.assertTrue(sd.set_arrival_sources(times=" ON ").times)
+            with self.assertLogs("permit_dashboard", "WARNING"):
+                self.assertFalse(sd.set_arrival_sources(times="yes").times)
+        with mock.patch.dict(os.environ, {sd.ARRIVAL_TIMES_ENV: "on"}):
+            self.assertTrue(sd.set_arrival_sources(times="off").times)
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(la.read_settings(root, ROOT)["arrival_times"], "off")   # ships off
+            with open(os.path.join(root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:
+                fh.write("[launcher]\narrival_times = on\n")
+            settings = la.read_settings(root, ROOT)
+            self.assertEqual(settings["arrival_times"], "on")
+            with mock.patch.dict(os.environ, {sd.ARRIVAL_TIMES_ENV: "", sd.ARRIVAL_MODEL_ENV: ""}):
+                la.apply_data_sources(dict(settings, update_source=""), root)
+            self.assertTrue(sd.ARRIVALS.times)
+
     def test_settings_reach_the_server(self):
         with tempfile.TemporaryDirectory() as root:
             settings = la.read_settings(root, ROOT)
@@ -232,7 +264,8 @@ class DiagnosticsTests(unittest.TestCase):
     def test_placeholder_without_a_model(self):
         sd.ARRIVALS = svc.ArrivalRuntime(None, svc.UnverifiedRouteSource(), clock=lambda: NOON)
         self.assertEqual(sd._arrival_diagnostics(), {
-            "route_source": "not_verified", "model_available": False, "model_origin": None,
+            "route_source": "not_verified", "route_read": None, "route_stops": None,
+            "route_read_minutes_ago": None, "times": "on", "model_available": False, "model_origin": None,
             "model_category": "not_configured", "model_version": None, "model_short_hash": None,
             "calibrated_through": None, "model_stale": None})
 
@@ -252,10 +285,16 @@ class DiagnosticsTests(unittest.TestCase):
         class Odd(object):
             def status(self):
                 return 200, json.dumps({"route_source": "C:\\\\Users\\\\someone", "available": True,
-                                        "model": {"model_version": "v 10 <b>"}, "stale": "yes"}).encode()
+                                        "model": {"model_version": "v 10 <b>"}, "stale": "yes",
+                                        "times": "on; drop"}).encode()
+
+            def last_read_summary(self):
+                return {"outcome": "C:\\Users\\someone", "stops": True, "minutes_ago": "5"}
         sd.ARRIVALS = Odd()
         got = sd._arrival_diagnostics()
         self.assertEqual((got["route_source"], got["model_version"], got["model_stale"]), (None, None, None))
+        self.assertEqual((got["route_read"], got["route_stops"], got["route_read_minutes_ago"], got["times"]),
+                         (None, None, None, None))
 
         class Broken(object):
             def status(self):
@@ -264,6 +303,28 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertLogs("permit_dashboard", "WARNING"):
             got = sd._arrival_diagnostics()
         self.assertEqual(got, {"route_source": None, "model_available": False, "model_category": "error"})
+
+    def test_the_latest_route_read_and_the_times_switch_are_reported(self):
+        clock = [NOON]
+        sd.ARRIVALS = svc.ArrivalRuntime(None, svc.FixtureRouteSource(ROUTES), clock=lambda: clock[0], times=False)
+        sd.ARRIVALS.predictions()
+        clock[0] = NOON + datetime.timedelta(minutes=7, seconds=30)
+        got = sd._arrival_diagnostics()
+        self.assertEqual((got["route_read"], got["route_read_minutes_ago"], got["times"]), ("ok", 7, "off"))
+        self.assertIsInstance(got["route_stops"], int)
+        self.assertGreater(got["route_stops"], 0)
+
+        class Down(object):
+            state = "live"
+
+            def fetch(self, date):
+                raise svc.RouteError("unavailable", "\\\\server\\share")
+        sd.ARRIVALS = svc.ArrivalRuntime(None, Down(), clock=lambda: NOON)
+        sd.ARRIVALS.predictions()
+        got = sd._arrival_diagnostics()
+        self.assertEqual((got["route_source"], got["route_read"], got["route_stops"], got["route_read_minutes_ago"]),
+                         ("live", "unavailable", None, 0))
+        self.assertNotIn("server", json.dumps(got))
 
     def test_the_report_carries_it_without_changing_the_result(self):
         sd.ARRIVALS = svc.ArrivalRuntime(None, svc.UnverifiedRouteSource(), clock=lambda: NOON)

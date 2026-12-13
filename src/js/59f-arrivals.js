@@ -454,11 +454,11 @@ function arrivalBoardHtml(board, trust, collapsed){
 // "routes": a panel of its own (the board), not the permit list, so it has
 // no REVIEW_TYPES view and no record-row handlers are shared with it. The
 // section exists only once arrivalsAvailable() says so: CONFIG.ARRIVALS
-// .ENABLED, a computer whose server reads live routes (arrival_routes =
-// live, the 6.70 trial), or a developer's synthetic route file on the local
-// server (PERMIT_DASH_ARRIVAL_FIXTURE). With the shipped setting (off) the
-// server answers "not_verified" and no tab appears (R-UI-2: ship no empty
-// tab).
+// .ENABLED, a server that reads live routes (arrival_routes = live, the
+// release's setting since 6.70), or a developer's synthetic route file on
+// the local server (PERMIT_DASH_ARRIVAL_FIXTURE). Where a computer sets off
+// the server answers "not_verified" and no tab appears (R-UI-2: ship no
+// empty tab).
 // ---------------------------------------------------------------------------
 
 // One loader state for the board (and, later, the badges): one snapshot,

@@ -211,12 +211,13 @@ The engine reproduces the model lab's loader on the spreadsheet text it receives
 - **Stable ordering:** InspectorId, then numeric RouteOrder, then inspection number (the tie rule above, R-RD-7).
 - **Limits (initial):** 2,000 rows, 2 MiB and 400-character values, with a 60 s timeout (four weeks held at most a few hundred stops a day). An over-budget answer fails whole and is never truncated (R-RD-8).
 - **Cache:** date-scoped identity with the existing typed binding and scope-aware cache.
-- **Switch:** `arrival_routes = live` in `launcher_settings.ini` (or `PERMIT_DASH_ARRIVAL_ROUTES=live`) per computer. The shipped value is `off` until Q-7 below is done.
+- **Times:** `arrival_times` ships `off` (route order only) until the maintainer approves a model by setting it `on`.
+- **Switch:** `arrival_routes = live` in `launcher_settings.ini` (or `PERMIT_DASH_ARRIVAL_ROUTES=live`) The release ships `live` (the maintainer's choice, 2026-12-13); a computer can set `off` in its own `settings.ini`.
 
-### Still to verify on a city PC before anyone turns it on
+### Still to verify on a city PC
 
 1. Done 2026-12-13: `python tools/sql_dev.py check route_day --live --param date=2026-12-11` answered `ok` on a city PC. It returned 83 rows (the same as the SSMS count of routed stops for that day), all 16 columns and no contract problems, in about 19 s. The query SHA-256 starts `5504357d19063d35`, matching 6.70. That is inside the 60 s timeout. The first read of a day is slow, and later reads come from the cache. If mornings run close to the timeout, measure again before raising it.
-2. Q-7: on a workday morning after routes are set, with `arrival_routes = live` on the maintainer's own computer, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
+2. Q-7: on a workday morning after routes are set, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
 
 ## Discovery steps (DEV1, manual, on the authorized city workstation)
 

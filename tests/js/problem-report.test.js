@@ -33,11 +33,26 @@ test('connection checks become plain short lines', () => {
 
 test('the Inspections state is one information line, never a check', () => {
   const d = D();
-  const off = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'not_verified', model_available: false, model_category: 'not_configured'}});
-  assert.deepEqual([...off], ['Connection checks: pass (for this page: everything checked works)', '- inspections (information): route source not_verified; model not available (not_configured)']);
-  const on = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'synthetic', model_available: true, model_origin: 'last_good',
+  const off = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'not_verified', times: 'off',
+    model_available: false, model_category: 'not_configured'}});
+  assert.deepEqual([...off], ['Connection checks: pass (for this page: everything checked works)',
+    '- inspections (information): routes off; no read since the app started; times off (route order only); model not available (not_configured)']);
+  const on = d.diagnosticsLines({result: 'pass', checks: [], arrivals: {route_source: 'synthetic', times: 'on', model_available: true, model_origin: 'last_good',
     model_version: 'v10', model_short_hash: '53cae4f454ec', calibrated_through: '2026-11-30', model_stale: true}});
-  assert.equal(on[1], '- inspections (information): route source synthetic; model v10 (53cae4f454ec), calibrated through 2026-11-30, from the saved copy on this computer, not recalibrated recently');
+  assert.equal(on[1], '- inspections (information): routes a synthetic test file; no read since the app started; times on; model v10 (53cae4f454ec), calibrated through 2026-11-30, from the saved copy on this computer, not recalibrated recently');
+});
+
+test('the Inspections line says how the latest live route read went (6.70)', () => {
+  const d = D();
+  const line = function(a){ return d.diagnosticsLines({result: 'pass', checks: [], arrivals: a})[1]; };
+  assert.equal(line({route_source: 'live', route_read: 'ok', route_stops: 83, route_read_minutes_ago: 4, times: 'off',
+    model_available: true, model_origin: 'shared', model_version: 'v11', model_short_hash: 'abc123', calibrated_through: '2026-12-01', model_stale: false}),
+    '- inspections (information): routes live from Accela; last read ok, 83 stops, 4 min ago; times off (route order only); model v11 (abc123), calibrated through 2026-12-01, from the shared folder');
+  assert.equal(line({route_source: 'live', route_read: 'unavailable', route_stops: null, route_read_minutes_ago: 0, model_available: false, model_category: 'not_configured'}),
+    '- inspections (information): routes live from Accela; last read failed (unavailable), 0 min ago; times unknown; model not available (not_configured)');
+  // Only whole, non-negative counts are printed.
+  assert.equal(line({route_source: 'live', route_read: 'ok', route_stops: '9; drop', route_read_minutes_ago: -1, times: 'on', model_available: false, model_category: 'x'}),
+    '- inspections (information): routes live from Accela; last read ok; times on; model not available (x)');
 });
 
 test('the report holds every part, in order', () => {

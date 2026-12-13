@@ -375,16 +375,24 @@ _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT
 #   last-good copy (launch_app passes its folder). No folder anywhere: the
 #   answer is route order only.
 #   The routes: live Accela (ROUTE_DAY_SQL, the route_day database view,
-#   6.70) only where arrival_routes = live in launcher_settings.ini (or
-#   PERMIT_DASH_ARRIVAL_ROUTES=live). It ships off until today's routes are
-#   compared with Accela's Inspections screen (Q-7 in
-#   docs/SQL_INTAKE_IA_ROUTE_DAY.md); off, the route source is
-#   "not_verified" and the page shows no Inspections section.
+#   6.70) where arrival_routes = live (or PERMIT_DASH_ARRIVAL_ROUTES=live).
+#   The release's launcher_settings.ini ships it live (the maintainer's
+#   choice, 2026-12-13), so the desktop app turns it on; a computer's own
+#   settings.ini can say off. Blank here (the server run on its own, tests)
+#   stays off: the route source is "not_verified" and the page shows no
+#   Inspections section.
 #   PERMIT_DASH_ARRIVAL_FIXTURE (developers only) points at a synthetic route
 #   file instead, labelled synthetic on the page; it wins over the setting.
+#   The times: arrival_times = on (or PERMIT_DASH_ARRIVAL_TIMES=on) lets a
+#   usable model project arrival times (6.70, plan IA1 step 4). Anything
+#   else, blank included, is route order only, so a model published to the
+#   shared folder never turns times on by itself: the maintainer approves a
+#   model by switching this on. The release ships it off.
 ARRIVAL_FIXTURE_ENV = "PERMIT_DASH_ARRIVAL_FIXTURE"
 ARRIVAL_ROUTES_ENV = "PERMIT_DASH_ARRIVAL_ROUTES"
 ARRIVAL_ROUTE_CHOICES = ("off", "live")
+ARRIVAL_TIMES_ENV = "PERMIT_DASH_ARRIVAL_TIMES"
+ARRIVAL_TIMES_CHOICES = ("off", "on")
 ARRIVAL_MODEL_ENV = "PERMIT_DASH_ARRIVAL_MODEL_SOURCE"
 ARRIVAL_MODEL_FOLDER = "arrival_model"
 ARRIVAL_FIXTURE_BYTES = 2 * 1024 * 1024
@@ -443,17 +451,27 @@ def _live_route_rows(date):
 ARRIVALS = arrival_service.ArrivalRuntime(None, arrival_service.UnverifiedRouteSource())
 
 
-def set_arrival_sources(model_source="", update_source="", last_good_folder=None, routes=""):
+def _arrival_times_on(times=""):
+    choice = str(os.environ.get(ARRIVAL_TIMES_ENV, "") or times or "off").strip().lower()
+    if choice not in ARRIVAL_TIMES_CHOICES:
+        log.warning("arrival_times is not one of %s; times stay off", "/".join(ARRIVAL_TIMES_CHOICES))
+        return False
+    return choice == "on"
+
+
+def set_arrival_sources(model_source="", update_source="", last_good_folder=None, routes="", times=""):
     """Choose the model folder and the per-user last-good folder, and read
-    the route-source choice. Blank model_source: the update folder's
-    arrival_model subfolder; neither: no model (route order only).
-    ``routes``: the arrival_routes setting ("off" or "live"; blank = off)."""
+    the route-source and times choices. Blank model_source: the update
+    folder's arrival_model subfolder; neither: no model (route order only).
+    ``routes``: the arrival_routes setting ("off" or "live"; blank = off).
+    ``times``: the arrival_times setting ("off" or "on"; blank = off)."""
     global ARRIVALS
     folder = str(os.environ.get(ARRIVAL_MODEL_ENV, "") or model_source or "").strip().strip('"')
     if not folder and str(update_source or "").strip():
         folder = os.path.join(str(update_source).strip().strip('"'), ARRIVAL_MODEL_FOLDER)
     pack_source = arrival_model.PackSource(folder, last_good_folder) if (folder or last_good_folder) else None
-    ARRIVALS = arrival_service.ArrivalRuntime(pack_source, _arrival_route_source(routes))
+    ARRIVALS = arrival_service.ArrivalRuntime(pack_source, _arrival_route_source(routes),
+                                              times=_arrival_times_on(times))
     return ARRIVALS
 # The page's connection checks (/diagnostics.json) are the --diagnose report
 # without the database counts. They download each report once, so one answer
@@ -2686,8 +2704,9 @@ _DIAG_TOKEN = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 def _arrival_diagnostics():
     """The Inspections state for the diagnostics report (plan R-SV-3):
     which route source runs and whether a projection model is usable, from
-    where and how old. Informational: it never changes the report's result
-    (the section is off until its route source is verified). Fixed codes and
+    where and how old, whether times are switched on, and how the latest
+    route read went. Informational: it never changes the report's result.
+    Fixed codes, counts and
     model identity only, each checked against a plain-token pattern; never a
     folder, file name or error text. --diagnose run by itself sees only the
     environment variables, not launcher_settings.ini."""
@@ -2695,11 +2714,21 @@ def _arrival_diagnostics():
         return value if isinstance(value, str) and _DIAG_TOKEN.match(value) else None
     try:
         status = json.loads(ARRIVALS.status()[1])
+        read = ARRIVALS.last_read_summary() or {}
     except Exception as exc:  # pylint: disable=broad-except
         log.warning("Inspections diagnostics failed (%s)", type(exc).__name__)
         return {"route_source": None, "model_available": False, "model_category": "error"}
+    # 6.70: the latest route read on this server (plan IA1 step 5): its
+    # outcome code, stop count and age in whole minutes; None when there has
+    # been no read since the app started.
+    def count(value):
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
     model = status.get("model") or {}
     return {"route_source": token(status.get("route_source")),
+            "route_read": token(read.get("outcome")),
+            "route_stops": count(read.get("stops")),
+            "route_read_minutes_ago": count(read.get("minutes_ago")),
+            "times": token(status.get("times")),
             "model_available": status.get("available") is True,
             "model_origin": token(status.get("origin")),
             "model_category": token(status.get("category")),

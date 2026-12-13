@@ -84,10 +84,12 @@ source-integration contract.
 **Status (6.70):** steps 1–3 and the route source half of step 5 are built:
 `ROUTE_DAY_SQL`, `DATABASE_VIEWS["route_day"]` (read by the server only),
 `db_route_day_live`, `LiveRouteSource` and the per-computer `arrival_routes`
-setting (shipped `off`). The tie rule is the one in the intake (numeric order,
-then inspection number; a note only for different addresses). Still open: the
-city-PC check and Q-7 comparison listed in the intake, step 4's route-only
-gate, and the diagnostics line in step 5.
+setting (shipped `live`, the maintainer's choice). The tie rule is the one in the intake (numeric order,
+then inspection number; a note only for different addresses). Step 4's gate
+is `arrival_times` (shipped `off`: route order only until the maintainer
+approves a model by switching it on), and step 5's diagnostics line reports
+the route source, the latest read's outcome, stop count and age, and the
+times switch. Still open: the Q-7 comparison listed in the intake.
 
 **Instructions:**
 
