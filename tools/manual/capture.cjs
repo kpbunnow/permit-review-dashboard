@@ -229,9 +229,19 @@ SHOTS["save-filters"] = async p => {
 };
 SHOTS["copy-list"] = async p => {
   await ready(p);
-  await mark(p, [["#copyListBtn", 1, "below"]]);
+  // The page copies through the clipboard; grant it so the confirmation shows.
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"], {origin: new URL(p.url()).origin});
+  await p.locator("#copyListBtn").click();
+  await p.waitForFunction(() => /Copied/.test(document.getElementById("copyListBtn").textContent));
   const b = await p.locator("#copyListBtn").boundingBox();
-  await shot(p, "copy-list", {clip: {x: 900, y: b.y - 20, width: 540, height: 110}});
+  await shot(p, "copy-list", {clip: {x: 560, y: b.y - 24, width: 880, height: 190}});
+};
+SHOTS["needs-review-chips"] = async p => {
+  await ready(p);
+  await p.locator('#cardsArea .card', {hasText: "Needs Review"}).first().click(); await p.waitForTimeout(400);
+  await mark(p, [["#subChips .subchip:last-child", 1, "right"]]);
+  const b = await p.locator("#subChips").boundingBox();
+  await shot(p, "needs-review-chips", {clip: {x: 0, y: 134, width: 1440, height: b.y + b.height - 134 + 70}});
 };
 SHOTS["support-details"] = async p => {
   await ready(p);
@@ -249,7 +259,8 @@ SHOTS["report-problem"] = async p => {
 };
 SHOTS["source-unavailable"] = async p => {
   await ready(p);
-  await shot(p, "source-unavailable", {clip: {x: 0, y: 260, width: 1440, height: 80}});
+  const b = await p.locator("#reportBadges").boundingBox();
+  await shot(p, "source-unavailable", {clip: {x: 0, y: b.y - 16, width: 1440, height: 170}});
 };
 SHOTS["source-unavailable"].opts = {routes: async page => {
   await page.route("**/db/issuance.xml", r => r.fulfill({status: 503, contentType: "text/plain", body: "Synthetic outage"}));

@@ -10,7 +10,9 @@ Your screen shows real permits, but it looks and works the same way.
 
 > **Tip:** Type a word in the **Search the manual** box at the top left to find
 > every section that mentions it, for example *email*, *overdue* or *Historic*.
-> Press **/** on your keyboard to jump to the search box.
+> Press **/** on your keyboard to jump to the search box. The [Index](#index) at
+> the end lists every topic in A to Z order, and the [Glossary](#glossary)
+> explains the dashboard's terms. Click any picture to enlarge it.
 
 ## Getting started
 
@@ -72,7 +74,7 @@ The data does not change by itself while the window is open: click
    only those permits.
 6. **Count and Copy list.** How many permits match your filters, and a link to
    copy the list for Excel or an email.
-7. **Permit rows.** One row per permit, with the most recent stage date at the top.
+7. **Permit rows.** One row per permit, newest stage date first.
 
 The rest of this manual walks through each of these parts.
 
@@ -98,8 +100,6 @@ The dashboard has two **sections**, switched with the buttons at the top left:
 **Building Code Review** and **Site Plan Review**. Each section has its own
 **view tabs** below the header.
 
-![The view tabs, Queue, search, Filters and Reset](images/filterbar.png "The filter bar: view tabs (1), Queue (2), search (3), Filters (4), Reset (5) and the status cards (6).")
-
 | View | What it lists |
 |---|---|
 | Building Code | Permits with a Building Code (Plan) Review task in progress or waiting. |
@@ -111,41 +111,53 @@ The dashboard has two **sections**, switched with the buttons at the top left:
 | Site Plan | (Site Plan Review section) Land use records and their open workflow tasks. |
 
 The status cards change with the view, because each kind of work has its own
-stages. The next sections describe each view.
+stages. The next sections describe each view. (The ages that turn rows yellow
+or red are in [Age colours](#age-colours-how-long-a-permit-has-waited).)
 
 ### Building Code and Zoning
 
 These two views list the same kind of permit from two sides: Building Code
-shows the Plan Review task and Zoning shows the Zoning Review task. Each
-permit's status cards are:
+shows the Plan Review task and Zoning shows the Zoning Review task. Their
+status cards are:
 
 | Card | Meaning |
 |---|---|
 | In Line For Initial Review | Submitted, not yet picked up by a reviewer. |
 | Needs Review | With a reviewer now: assigned, or revisions received and awaiting re-review. |
 | Revisions Needed | Revisions requested; waiting on the applicant to send them back. |
-| Approved – Zoning Review Due (Building Code) / Approved – Building Review Due (Zoning) | This review is approved; the permit is held by the other review or by payment. |
-| At Permit Issuance | Both reviews are done and the permit is at Permit Issuance (Building Code view only). |
+| Approved – Zoning Review Due (Building Code) / Approved – Building Review Due (Zoning and Sign) | This review is approved; the permit is held by the other review or by payment. |
+| At Permit Issuance | Both reviews are done and the permit is at Permit Issuance (Building Code and Sign; the Zoning view has no such card). |
+| Other | The task status is one the dashboard does not recognise. Shown only when a permit has one. |
 
-A permit listed in Building Code at Permit Issuance is worked from its
-**At Permit Issuance** card there, so Online Permits leaves it out.
+![The Needs Review breakdown](images/needs-review-chips.png "With Needs Review selected, two chips (1) split it into Assigned For Initial Review and Revision Received.")
+
+When **Needs Review** is selected, two smaller chips appear under the cards:
+**Assigned For Initial Review** (picked up but not yet reviewed) and
+**Revision Received** (revisions are back and waiting to be checked). Click one
+to see only those permits.
+
+A permit that has a Building Code review is worked from the Building Code view
+(its **At Permit Issuance** card), so Online Permits' *Ready To Issue* leaves it
+out.
 
 ### Sign
 
-![The Sign view](images/sign-view.png "The Sign view lists sign permits, which are zoning reviews.")
+![The Sign view](images/sign-view.png "The Sign view: each sign permit carries a green Sign tag, and the cards match Zoning's.")
 
 Sign permits are zoning reviews, so the Sign view uses the same stages as
 Zoning. Sign permits are not counted twice: they appear under Sign, not Zoning.
 
 ### Historic
 
-![The Historic view](images/view-historic.png "The Historic view, with its own report and district filter.")
+![The Historic view](images/view-historic.png "The Historic view: district and landmark tags on each row, and the latest comment under it.")
 
 The Historic view reads a separate report of Landmarks / Historic Preservation
-review work. It lists unfinished Historic work only. Open **Filters** to narrow
-the list by **District or landmark** (for example Mansion Hill, Third Lake
-Ridge, Landmark, Adjacent to Landmark). The Historic view also has its own email
-template, *Historic or Landmark Application Instructions*.
+review work. It lists unfinished Historic work only, so its cards are *In Line
+For Initial Review*, *Needs Review*, *Revisions Needed* and, when needed,
+*Other*. Each row is tagged with its historic district or landmark status. Open
+**Filters** to narrow the list by **District or landmark** (for example Mansion
+Hill, Third Lake Ridge, Landmark, Adjacent to Landmark). The Historic view also
+has its own email template, *Historic or Landmark Application Instructions*.
 
 ### Online Permits
 
@@ -153,17 +165,24 @@ template, *Historic or Landmark Application Instructions*.
 
 Online Permits is the counter's tab for online submittals, from Intake to
 issuance. The chips under the view tabs switch between its queues, and each chip
-shows how many records it holds:
+shows how many records it holds. The everyday queues are under **Show**; the
+trial and clean-up queues are under **More**. The **Queue** list offers the same
+choices.
 
 | Chip | What it lists |
 |---|---|
 | Intake | Records with status *Online Submittal* at an open Intake task: new submissions to accept, or to ask for more information. |
 | Needs Information | Records at Intake waiting on the applicant (Intake status *Add'l Info Req'd* or *Application Incomplete*, or record status *Additional Info Required*). |
 | Ready To Issue | Permits at an active Permit Issuance task. |
-| No review needed (trial) | Permits at Permit Issuance with no Plan or Zoning Review task, or with those tasks marked Not Required. |
+| No review needed (trial) | Permits at Permit Issuance with no Plan or Zoning Review task, or with those tasks marked Not Required. They are also listed under Ready To Issue, with the same cards. |
 | Left at Intake | Records that have moved on (In Process, Issued, Withdrawn...) but whose Intake task is still open. Close the task in Accela. |
 
-![The Intake queue](images/view-online-intake.png "The Intake queue of Online Permits.")
+![The Intake queue](images/view-online-intake.png "The Intake queue of Online Permits, with its New submissions card.")
+
+Each intake queue has one card: **New submissions** (Intake),
+**Needs Information** (Needs Information) and **Intake task still open** (Left
+at Intake). The Intake queues offer the *In Line For Review* and *Blank email*
+templates (see [Sending an email from a template](#sending-an-email-from-a-template)).
 
 In **Ready To Issue** the status cards sort the permits by what is still in the
 way:
@@ -178,7 +197,8 @@ way:
 > dashboard has. Always confirm in Accela before issuing a permit.
 
 Queues marked *(trial)* are still being checked against Accela by staff. Tell
-your support contact if one lists something it should not.
+your support contact if one lists something it should not (see
+[Report a problem](#report-a-problem)).
 
 ### Issued permits
 
@@ -186,8 +206,8 @@ your support contact if one lists something it should not.
 
 Issued permits lists permits issued in the last 1,097 days (three years) that
 are not closed. It loads only when you open the tab, so the first open can take
-a few seconds. The six cards across the top are its queues; click one to list
-only those permits:
+a few seconds. The six cards across the top are its queues (the **Queue** list
+offers the same choices); click one to list only those permits:
 
 | Queue | What it lists |
 |---|---|
@@ -198,10 +218,17 @@ only those permits:
 | Need Renewal Or Final Inspection | Issued more than 24 and up to 28 months ago. |
 | Expired Close Permit | Issued more than 28 and up to 36 months ago. |
 
+Once you pick a queue, its own cards split it by where the inspections stand,
+for example *Not scheduled* and *Inspection scheduled* (Needs Inspection), or
+*Failed 31–90 days ago* and *Failed over 90 days ago* (Failed Inspection Needs
+Follow-up). An *Inspections not loaded* card means the inspection summary did
+not load; refresh to try again. An *Issued date unreadable* card lists permits
+whose issued date is missing in Accela.
+
 Each row shows a short inspection summary under the description (for example
 *Last inspection 11/10/2026 (Failed, Rough Electrical)* or *Next scheduled
-12/12/2026*). **Full details** for an issued permit leads with its completed
-inspections and contacts.
+12/12/2026*). The **Date** column is the issued date. **Full details** for an
+issued permit leads with its completed inspections and contacts.
 
 ### Site Plan Review
 
@@ -213,8 +240,12 @@ open task under the staff name (for example *Planning Review* or *Zoning
 Review*).
 
 - **Open task type** narrows the list to records with an open task of one type.
+  Under **Filters**, **Department** narrows it to tasks assigned to one
+  department. When you also pick staff, the type and the staff must match the
+  same open task.
 - The **Queue** list adds **LM ready to advance**, for records whose Landmarks
-  verification is ready to move on.
+  verification is ready to move on. When there are some, a notice above the
+  list offers **Show ready records**.
 - Its cards: *In Line For Initial Review* (not started and not assigned),
   *Needs Review* (with City staff), *Revisions Needed* (waiting on the
   applicant) and *Has completed tasks*.
@@ -245,6 +276,10 @@ is the reviewer the task is assigned to (a dash means nobody is reported). A
 grey line under a row adds a short note, such as the latest comment, a hold, or
 an inspection summary.
 
+If the dashboard cannot confirm that Accela opened, a notice appears above the
+list. If a tab did open, use it; otherwise click **Copy record link** and paste
+the link into your signed-in Edge window.
+
 ### Copying the permit number
 
 ![Copy Permit Number](images/permit-link-menu.png "Hover over a permit number to see Copy Permit Number.")
@@ -272,15 +307,30 @@ The limits depend on whose turn it is:
 | Revisions Needed (waiting on the applicant) | 30 business days | 45 business days |
 | Permit Ready To Issue | 60 business days | 120 business days |
 | Approved, awaiting the other review | never | never |
+| Online Permits: Intake | 3 business days | 5 business days |
+| Online Permits: Needs Information | 7 business days | 10 business days |
+| Online Permits: Left at Intake | never | never |
 | Anything else | 15 business days | 30 business days |
 
 An approved review is never flagged, because the permit is waiting on someone
-else and the finished work should not look late.
+else and the finished work should not look late. *Left at Intake* is a clean-up
+list, so it is never flagged either.
 
 > **Note:** The dashboard re-counts the days at midnight, even if you leave the
 > window open overnight.
 
 ## Finding the permits you need
+
+![The view tabs, Queue, search, Filters and Reset](images/filterbar.png "The filter bar. The numbers match the list below.")
+
+1. **View tabs**: which list you see (see [Sections and views](#sections-and-views)).
+2. **Queue**: a ready-made subset, such as your own work or what is overdue.
+3. **Search**: find a permit by typing.
+4. **Filters**: more choices, such as reviewer.
+5. **Reset**: start over.
+6. **Status cards**: how many permits are at each stage.
+
+The filter bar stays at the top of the window while you scroll the list.
 
 ### Status cards
 
@@ -289,6 +339,8 @@ else and the finished work should not look late.
 Each card shows how many permits in the current view are at that stage. Click a
 card to show only those permits; click it again to show everything. You can
 select more than one card at a time. Hover over a card to see what it means.
+The selected card also appears as a chip under the cards (for example
+*Status: Revisions Needed ×*).
 
 ### The Queue list
 
@@ -297,23 +349,24 @@ The **Queue** list picks a ready-made subset of the current view:
 | Queue | What it shows |
 |---|---|
 | All permits | Everything in the view. |
-| My review queue | Tasks assigned to you. Choose your reviewer name in the box that appears. |
+| My review queue | Tasks assigned to you. Choose your reviewer name in the **Reviewer** box that appears; the dashboard remembers it. |
 | Unassigned | Tasks with no reviewer reported. |
 | Overdue | Tasks whose age is red. |
 | Waiting on Applicant | Tasks where it is the applicant's turn (revisions requested, information needed). |
 | LM ready to advance | (Site Plan only) Records whose Landmarks verification is ready to move on. |
 
-In Online Permits and Issued permits the queues are the chips or cards at the
-top instead of this list.
+In Online Permits and Issued permits the **Queue** list offers that tab's own
+queues instead; choosing one is the same as clicking its chip or card.
 
 ### Search
 
 ![Searching for garage](images/search.png "Typing in the search box filters the list as you type.")
 
 Type in the search box to filter the list as you type. It matches the permit
-number, address, description, reviewer and contact names. You can type part of
-a permit number (for example *01202*) or part of a street name. Clear the box to
-show everything again.
+number, address, description, reviewer and contact names, and highlights the
+matching text. You can type part of a permit number (for example *01202*) or
+part of a street name. The search also shows as a chip under the cards. Clear
+the box (or click the × in it) to show everything again.
 
 The search box is not saved with your filters; it is for quick lookups.
 
@@ -326,29 +379,36 @@ Click **Filters** to show more choices for the current view:
 - **Reviewer**: click one or more names to show only their permits.
 - **District or landmark** (Historic view) or **Department** (Site Plan).
 
-The **Filters** button shows how many filters are on. Each active filter also
-appears as a chip under the cards (for example *Reviewer: Casey Codes ×*):
-click the × on a chip to remove that one filter, or **Clear filters** to remove
-them all.
+The **Filters** button shows how many filters are on. Each active filter,
+selected card and search appears as a chip under the cards (for example
+*Reviewer: Casey Codes ×*): click the × on a chip to remove that one, or
+**Clear filters** to remove them all.
 
 ### Reset
 
-**Reset** returns to the Building Code view with every filter, card and search
-cleared. Your saved filters are not changed.
+**Reset** returns to the first view of the section you are in (Building Code,
+or Site Plan) with every filter, card and search cleared. Your saved filters are
+not changed.
 
 ### The count line
 
 Above the list, the count line says how many permits match, for example
-*3 of 18 permits shown*. If nothing matches, the list says so and offers a way
-to reset the filters.
+*3 of 18 permits shown*. If nothing matches, the list says so and offers a
+**Reset filters** button.
+
+When more than 1,000 permits match, the dashboard draws the first 1,000 to
+stay quick, and a line under the list says so. Click **Show more** (the next 1,000) or
+**Show all**, or narrow the list with a queue, card or search. Counts and
+[Copy list](#copy-list) always include every match.
 
 ## The contact panel and email templates
 
-![The contact panel](images/contact-panel.png "The contact panel: contacts, email checkboxes and the Email templates list.")
+![The contact panel](images/contact-panel.png "The contact panel. The numbers match steps 1 to 3 below.")
 
 Click **Contact (n)** on a row to open the contact panel. It lists the record's
 contractor, designer and other contacts with their business name, phone number
-and email address.
+and email address. Click an email address to start a plain email to it. Press
+**Esc** or click **Contact** again to close the panel.
 
 ### Sending an email from a template
 
@@ -390,19 +450,20 @@ dashboard knows about the permit:
   assigned to, the department, the status date, its age and the latest
   comment.
 - **Contacts and email**, the same as the contact panel.
-- For issued permits, the completed **Inspections** come first.
+- For issued permits, the completed **Inspections** come first; for Online
+  Permits intake records, the intake facts come first.
 
 Close the window with its close button or the **Esc** key; the list stays
 where you left it.
 
 ## Copy list
 
-![The Copy list link](images/copy-list.png "Copy list copies every row that matches your filters.")
+![The Copy list link](images/copy-list.png "After clicking Copy list, the link confirms how many rows were copied.")
 
 **Copy list** copies every permit that matches your current filters and search
 as a table. Paste it into Excel (each column lands in its own column) or into an
 Outlook email (it pastes as a table). A short message such as *Copied 18
-permits* confirms it.
+permits* confirms it. Contact details are not included.
 
 Typical uses: send a reviewer their overdue list, or paste the *Balance due*
 permits into a spreadsheet.
@@ -440,13 +501,13 @@ The buttons under **My work** are queues of your tasks:
 
 | Queue | What it lists |
 |---|---|
-| Data checks | Records with missing or puzzling data to verify (see below). |
+| Data checks | Records with missing or puzzling data to verify (see [Data checks](#data-checks)). |
 | Needs my action | Tasks assigned to you that are your turn. |
 | Approaching / past warning | Your tasks that are yellow or red. |
 | Ready for handoff | Records ready for the next step (Landmarks verification, permit issuance). |
 | Other open reviews | Other people's open reviews on your records or watched records. |
 | Waiting on applicant | Your tasks where it is the applicant's turn. |
-| Follow-ups | Records you set a follow-up date on. |
+| Follow-ups | Records you set a follow-up date on. The *personal follow-ups due through today* button above the queues lists the ones that are due. |
 | Watchlist | Records you are watching. |
 | All reported work | Every task the reports show for you. |
 
@@ -472,7 +533,9 @@ computer**: coworkers cannot see them and they do not change Accela.
 > **Important:** Personal tracking is stored in this computer's browser
 > storage. It is not backed up and does not follow you to another computer.
 > Keep official notes in Accela. Use **Export personal backup** now and then
-> to save a copy, and **Restore personal backup** to bring it back.
+> to save a copy, and **Restore personal backup** to bring it back (you review
+> what it will change before you apply it). If you use the dashboard in two
+> windows, **Reload saved tracking** picks up what the other window saved.
 
 ### Changes
 
@@ -499,8 +562,9 @@ verify it in Accela:
 - **Reviewer / assignment**: actionable work with no reviewer reported.
 - **Missing dates**: an open task has no status date, so its age cannot be
   counted.
-- **Status**: a missing or unrecognised task status.
-- **Completion flags**: Site Plan task flags that disagree with the status.
+- **Unrecognized / missing status**: a missing or unrecognised task status.
+- **Workflow completion flags**: Site Plan task flags that disagree with the
+  status.
 
 A data check is a request to look, not proof of a problem. The dashboard never
 corrects data itself.
@@ -512,8 +576,9 @@ corrects data itself.
 **Metrics** shows numbers for the current view, counting every active permit in
 it (even ones hidden by your search or filters):
 
-- The tiles across the top: *Needs review*, *Unassigned*, *Overdue*,
-  *Revisions needed*, *Building review done* and *Ready to issue*.
+- The tiles across the top, for example *Needs review*, *Unassigned*,
+  *Overdue*, *Revisions needed*, *Building review done* and *Ready to issue*
+  in the Building Code view. The tiles follow the view.
 - **Who is working on what**: each reviewer's counts. Click a number to see
   those permits.
 - **What is still holding** permits whose review here is complete (for
@@ -522,7 +587,10 @@ it (even ones hidden by your search or filters):
   the first time you open Metrics. The text under it explains how each figure
   is counted.
 
-Click **Metrics** again (or press **Esc**) to close it.
+The Online Permits intake queues add their daily counts over recent months.
+
+Click **Metrics** again to close it. When a number's list is open, **Esc**
+closes that list.
 
 ## Display settings
 
@@ -549,17 +617,20 @@ and search stay as they are.
 When every report loaded normally, there is nothing extra on the screen. If a
 report has a problem, a badge appears above the list:
 
-![Report status badges](images/source-unavailable.png "Two reports could not be loaded. The rest of the dashboard still works.")
+![Report status badges](images/source-unavailable.png "Two reports could not be loaded: Historic and Issuance show Unavailable. The rest of the dashboard still works.")
 
 | Badge | Meaning | What to do |
 |---|---|---|
+| Loading… | The report is still loading for the first time. | Wait a moment. |
 | Unavailable | That report could not be loaded at all. Views that need it are empty or incomplete. | Click **Refresh data**. Check your network or VPN. |
-| Not refreshed recently / stale | The last refresh failed, so you are seeing an older copy. | Click **Refresh data** to retry. |
-| Downloaded copy | You loaded a saved XML file. It does not update by itself. | Refresh when the report server is reachable. |
+| Refresh failed | The last refresh failed, so you are seeing the earlier copy. | Click **Refresh data** to retry. |
+| Not refreshed recently | The report loaded more than 4 hours ago (for example the window was left open overnight). | Click **Refresh data**. |
+| Downloaded file | You loaded a saved XML file. It does not update by itself. | Click **Refresh data** when the network is back. |
 
 Hover over a badge to see exactly when that report was loaded and which views
 use it. One report failing does not stop the others: everything that did load
-keeps working.
+keeps working. Reports used only by one view (such as Issued permits) load the
+first time you open that view, so before then they are simply not loaded yet.
 
 ## When the dashboard cannot load
 
@@ -573,24 +644,41 @@ dashboard shows a recovery screen:
 2. **Why is this failing?** explains the error in plain words.
 3. If you need the data right now, download the report yourself: click
    **Open the permit report** (and the Historic or Site Plan report if needed),
-   save the XML file, then drop it on the box or click **choose a file**.
-4. **Report a problem** sends the details to your support contact (see
-   below).
+   save the XML file, then drop it on the box or click **choose a file**. A
+   downloaded file does not update by itself.
+4. **Report a problem** prepares an email to your support contact (see
+   [Report a problem](#report-a-problem)).
 5. **Clear saved preferences** resets your saved filters and settings if they
    seem to be causing trouble.
 
 If a refresh fails after the dashboard has already loaded once, the last good
-data stays on screen with a notice, so you can keep working.
+data stays on screen with a notice, so you can keep working. If the recovery
+screen opens then, **Return to last successful data** (or **Esc**) takes you
+back to that data.
 
 ## Report a problem and Support details
 
 ### Support details
 
-At the very bottom of the page, **Support details** shows the dashboard
-version, when each report loaded and how many rows it had. It contains no
-permit or contact information.
+At the very bottom of the page, click **Support details** to open it. It shows
+the dashboard version, when each report loaded, where it came from and how many
+rows it had. It contains no permit or contact information.
 
-![Support details](images/support-details.png "Support details at the bottom of the page.")
+![Support details](images/support-details.png "Support details opened at the bottom of the page.")
+
+Its buttons:
+
+- **Data notes** (when shown) counts rows the dashboard could not place, such
+  as an unrecognised status. Click **Details** to see them.
+- **Report a problem**: see the next section.
+- **Load XML reports**: load downloaded report files by hand (see
+  [When the dashboard cannot load](#when-the-dashboard-cannot-load)).
+- **Accela link module**: if permit links open the wrong part of Accela for
+  your account, choose the module you were told to use and click **Apply and
+  reload**. This changes only the dashboard's links, not your Accela
+  permissions.
+- **Clear saved view**: forget the view and filters saved with **Save my
+  filters**.
 
 ### Report a problem
 
@@ -656,7 +744,8 @@ everyone. You never choose or type the address yourself unless it is missing.
 
 The dashboard shows data as of the last load. Click **Refresh data**. Some
 reports are copies that are updated on a schedule, so a very recent change can
-take a little while to appear.
+take a little while to appear. Hover over a report's badge, or open
+[Support details](#support-details), to see when each report was loaded.
 
 ### Clicking Refresh twice quickly gave me the same data.
 
@@ -668,7 +757,9 @@ overload the report server. Wait a moment and refresh again.
 Check, in order: the **view tab** (Sign permits are under Sign, not Zoning);
 the **status cards** (a selected card hides the others); the **Queue** list;
 active **filter chips**; and the **search box**. Click **Reset** to clear
-everything. Inactive permits and finished reviews are not listed.
+everything. Inactive permits and finished reviews are not listed. In a very long
+list, check for **Show more** under the last row (see
+[The count line](#the-count-line)).
 
 ### Why does my reviewer name appear twice, or spelled differently?
 
@@ -680,7 +771,8 @@ set for everyone.
 
 Personal tracking lives in this computer's browser storage. A different
 computer, a cleared browser, or a reinstall can lose it. Use **Restore personal
-backup** with your last exported backup.
+backup** with your last exported backup (see
+[Personal tracking](#personal-tracking-watch-follow-up-notes)).
 
 ### Can a coworker see my notes or saved filters?
 
@@ -695,8 +787,8 @@ is done in Accela.
 ### The dashboard window did not open, or a message appeared at start-up.
 
 Read the message; it says what to do. If another copy is already running, close
-it first. If nothing happens at all, contact your support contact and mention
-the file `launcher_error.log` in `%LOCALAPPDATA%\PermitDashboard\logs`.
+it first. If nothing happens at all, tell your support contact and mention the
+file `launcher_error.log` in `%LOCALAPPDATA%\PermitDashboard\logs`.
 
 ## Glossary
 
@@ -709,8 +801,176 @@ the file `launcher_error.log` in `%LOCALAPPDATA%\PermitDashboard\logs`.
 | Business days | Weekdays that are not City holidays. Ages are counted in business days. |
 | Warning (yellow) / Overdue (red) | The row has waited longer than expected for its stage. |
 | Report | One of the Accela data sources the dashboard reads (active workflow, Historic, Site Plan and so on). |
-| Badge | A notice above the list that a report is unavailable, old or a downloaded copy. |
+| Badge | A notice above the list that a report is loading, unavailable, old or a downloaded file. |
+| Chip | A small rounded button: a queue in Online Permits, an active filter (with ×), or a Needs Review breakdown. |
+| Contact panel | The list of a record's contacts and email templates, opened with **Contact (n)**. |
 | Full details | The window with everything known about one permit. |
 | Copy list | Copies the matching rows as a table. |
 | Personal tracking | Your private watch list, follow-ups and notes, kept on this computer. |
 | Trial | A queue still being checked against Accela by staff. |
+
+## Index
+
+Every topic in this manual, A to Z. Click a topic to go to it.
+
+**A**
+
+- [Accela change not shown](#i-changed-something-in-accela-why-doesn-t-the-dashboard-show-it)
+- [Accela, does the dashboard change it?](#does-the-dashboard-change-anything-in-accela)
+- [Accela, link opens the wrong module](#support-details)
+- [Accela, notice that it did not open](#reading-a-permit-row)
+- [Accela, opening a record](#reading-a-permit-row)
+- [Acknowledge (Changes)](#changes)
+- [Address, copying](#reading-a-permit-row)
+- [Age colours (yellow and red)](#age-colours-how-long-a-permit-has-waited)
+- [Approved – Building / Zoning Review Due](#building-code-and-zoning)
+- [At Permit Issuance](#building-code-and-zoning)
+
+**B**
+
+- [Backup of personal tracking](#personal-tracking-watch-follow-up-notes)
+- [Badges (report status)](#refreshing-data-and-report-status)
+- [Balance due](#online-permits)
+- [Building Code view](#building-code-and-zoning)
+- [Business days](#age-colours-how-long-a-permit-has-waited)
+
+**C**
+
+- [Cards, see Status cards](#status-cards)
+- [Changes (My work & team)](#changes)
+- [Chips, active filters](#filters)
+- [Clear saved view](#support-details)
+- [Closing the dashboard](#opening-the-dashboard)
+- [Connection checks](#about-the-connection-checks)
+- [Contact panel](#the-contact-panel-and-email-templates)
+- [Copy list](#copy-list)
+- [Copy Permit Number](#copying-the-permit-number)
+- [Count line](#the-count-line)
+
+**D**
+
+- [Dark theme](#display-settings)
+- [Data checks](#data-checks)
+- [Data notes](#support-details)
+- [Days column](#age-colours-how-long-a-permit-has-waited)
+- [Department filter (Site Plan)](#site-plan-review)
+- [Display settings (Compact, Comfortable)](#display-settings)
+- [District or landmark filter](#historic)
+- [Downloaded file](#when-the-dashboard-cannot-load)
+
+**E**
+
+- [Email templates](#sending-an-email-from-a-template)
+- [Error screen](#when-the-dashboard-cannot-load)
+
+**F**
+
+- [Filter bar](#finding-the-permits-you-need)
+- [Filters](#filters)
+- [Finding permits](#finding-the-permits-you-need)
+- [Follow-ups](#personal-tracking-watch-follow-up-notes)
+- [Frequently asked questions](#frequently-asked-questions)
+- [Full details](#full-details)
+
+**G**
+
+- [Getting started](#getting-started)
+- [Glossary](#glossary)
+
+**H**
+
+- [Header buttons](#header-buttons)
+- [Historic view](#historic)
+
+**I**
+
+- [Inspections (issued permits)](#issued-permits)
+- [Intake queue](#online-permits)
+- [Issued permits view](#issued-permits)
+
+**L**
+
+- [Landmarks (LM ready to advance)](#site-plan-review)
+- [Left at Intake](#online-permits)
+- [Load XML reports](#support-details)
+- [Loaded time](#when-the-data-was-loaded)
+
+**M**
+
+- [Metrics](#metrics)
+- [Missing permit](#a-permit-i-expected-is-missing)
+- [My review queue](#the-queue-list)
+- [My work & team](#my-work-team)
+
+**N**
+
+- [Needs Information](#online-permits)
+- [Needs Review breakdown](#building-code-and-zoning)
+- [Needs verification](#online-permits)
+- [No review needed (trial)](#online-permits)
+- [Notes (personal)](#personal-tracking-watch-follow-up-notes)
+- [Notes and follow-ups lost](#my-notes-and-follow-ups-are-gone)
+
+**O**
+
+- [Online Permits view](#online-permits)
+- [Opening the dashboard](#opening-the-dashboard)
+- [Overdue](#age-colours-how-long-a-permit-has-waited)
+
+**P**
+
+- [Privacy of your notes and filters](#can-a-coworker-see-my-notes-or-saved-filters)
+- [Problems, reporting and support](#report-a-problem-and-support-details)
+
+**Q**
+
+- [Queue list](#the-queue-list)
+
+**R**
+
+- [Ready To Issue](#online-permits)
+- [Refresh data](#refreshing-data-and-report-status)
+- [Refresh gave the same data](#clicking-refresh-twice-quickly-gave-me-the-same-data)
+- [Report a problem](#report-a-problem)
+- [Reset](#reset)
+- [Review history](#metrics)
+- [Reviewer filter](#filters)
+- [Reviewer names](#why-does-my-reviewer-name-appear-twice-or-spelled-differently)
+- [Revisions Needed](#building-code-and-zoning)
+
+**S**
+
+- [Save my filters](#save-my-filters)
+- [Screen at a glance](#the-screen-at-a-glance)
+- [Search](#search)
+- [Sections](#sections-and-views)
+- [Show more / Show all](#the-count-line)
+- [Sign permits](#sign)
+- [Sign view](#sign)
+- [Site Plan Review](#site-plan-review)
+- [Start-up problems](#the-dashboard-window-did-not-open-or-a-message-appeared-at-start-up)
+- [Status cards](#status-cards)
+- [Support contact (who receives reports)](#who-receives-the-report)
+- [Support details](#support-details)
+
+**T**
+
+- [Team workload](#team-workload)
+- [Trial queues](#online-permits)
+
+**U**
+
+- [Updates](#updates-happen-by-themselves)
+
+**V**
+
+- [Views](#sections-and-views)
+
+**W**
+
+- [Watchlist](#personal-tracking-watch-follow-up-notes)
+- [What the dashboard is](#what-the-dashboard-is)
+
+**Z**
+
+- [Zoning view](#building-code-and-zoning)
