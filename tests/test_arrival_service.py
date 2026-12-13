@@ -317,7 +317,7 @@ class EnvelopeTests(unittest.TestCase):
     def test_envelope_shape_and_encoding(self):
         env = envelope([row(), row(InspectionId="2", RouteOrder="2", InspectorId=None)])
         self.assertEqual(set(env), {"format", "schema", "date", "source", "model", "engine", "calculated_at",
-                                    "counts", "routes", "unassigned", "stops"})
+                                    "counts", "routes", "unassigned", "stops", "progress"})
         self.assertEqual((env["format"], env["schema"], env["date"]), (svc.FORMAT, 1, DAY))
         data = svc.encode(env)
         self.assertEqual(json.loads(data.decode("utf-8")), env)
@@ -362,7 +362,8 @@ class EnvelopeTests(unittest.TestCase):
                 imports.update(a.name for a in node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
-        self.assertEqual(imports, {"arrival_engine", "arrival_model", "datetime", "hashlib", "json", "threading"})
+        self.assertEqual(imports, {"arrival_accuracy", "arrival_engine", "arrival_model", "arrival_progress",
+                                   "datetime", "hashlib", "json", "threading"})
 
 
 if __name__ == "__main__":

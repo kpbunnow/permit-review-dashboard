@@ -131,9 +131,15 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   The board also checks about every ten minutes while the page is visible.
 - A time appears only when a compatible published model is available and
   times are enabled. Otherwise the board shows route order without times.
-- A time is a **route-based projection, not live progress or an appointment**.
-  Completed stops stay in the calculation. Check freshness and incomplete-route
-  notices before answering a caller. Tied orders at different sites may swap.
+- A time is a **projection, not an appointment**. Once an inspector enters a
+  result in Accela, the stop shows **Done** and the time the result was
+  entered, and the stops after it are projected again from that result. A
+  stop before it with no result of its own says **No result yet**: probably
+  done, not entered. Results are often entered late, so check freshness and
+  incomplete-route notices before answering a caller. Tied orders at different
+  sites may swap.
+- **How close were the projected times?** (below the board) compares the times
+  this computer showed with the entered times over the last ten days it kept.
 
 New releases enable routes and times by default. Your support contact can turn
 either off in the computer's settings. Staff acceptance and the 20-stop Accela

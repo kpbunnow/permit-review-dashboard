@@ -708,4 +708,5 @@ def apply_data_sources(settings, root=None):
     # (outside versions/, so an update never replaces it).
     sd.set_arrival_sources(settings.get("arrival_model_source", ""), settings.get("update_source", ""),
                            os.path.join(root, sd.ARRIVAL_MODEL_FOLDER) if root else None,
-                           settings.get("arrival_routes", ""), settings.get("arrival_times", ""))
+                           settings.get("arrival_routes", ""), settings.get("arrival_times", ""),
+                           os.path.join(root, sd.ARRIVAL_HISTORY_FOLDER) if root else None)

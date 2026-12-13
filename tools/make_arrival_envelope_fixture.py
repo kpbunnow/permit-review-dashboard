@@ -35,7 +35,7 @@ SOURCE = {"schema": 1, "query_hash": "0123456789abcdef", "fetched_at": "2026-12-
           "freshness": "live"}
 STAMP = "2026-12-14T14:00:05Z"
 OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only",
-           "derived_street.json": "street"}
+           "derived_street.json": "street", "derived_progress.json": "progress"}
 
 
 def _row(n, inspector, order, address, typ, record, first="Pat", last="Example", category="",
@@ -72,6 +72,21 @@ def route_rows():
     ]
 
 
+def actual_rows():
+    """6.78: synthetic completed inspections for live progress. BIZAA has
+    entered results for stops 1 and 3 (so stop 2 is passed, probably done
+    and not yet entered); the rest of the route follows the 9:50 result."""
+    keep = ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "RecordID", "InspectionId", "InspectorId",
+            "ScheduledDate", "RouteOrder", "InspectionType", "InspectionCategory", "Address")
+
+    def done(row, clock, am_pm):
+        return dict([(k, row.get(k)) for k in keep],
+                    CompletedDate=DAY, CompletedClock=clock, CompletedAmPm=am_pm, Status="Approved",
+                    RecordType="Building", X=row.get("X"), Y=row.get("Y"))
+    street = street_rows()
+    return [done(street[0], "8:42", "AM"), done(street[2], "9:50", "AM")]
+
+
 def build():
     rows = route_rows()
     name = "pack_main.json"
@@ -87,10 +102,18 @@ def build():
         DAY, rows, SOURCE, state, arrival_engine.Model(pack), calculated_at=STAMP)
     out["derived_route_only.json"] = arrival_service.build_envelope(DAY, rows, SOURCE, calculated_at=STAMP)
     out["derived_street.json"] = street_envelope()
+    out["derived_progress.json"] = street_envelope(actual_rows())
     return dict((k, json.dumps(v, indent=1, sort_keys=True, allow_nan=False) + "\n") for k, v in out.items())
 
 
-def street_envelope():
+def street_rows():
+    rows = route_rows()
+    for i, row in enumerate(rows[:4]):
+        row.update(X=str(800100 + 200 * i), Y="480000")
+    return rows
+
+
+def street_envelope(actuals=None):
     """Synthetic site-time tables plus a synthetic road, through the real
     pack checker, engine factory and service. No downloaded map or city rows.
     """
@@ -121,10 +144,8 @@ def street_envelope():
     data = arrival_street_model.canonical(pack)
     arrival_model.parse_pack_bytes(data)
     state = {"pack": pack, "data": data, "identity": arrival_model.identity(pack, data), "origin": "share", "category": None}
-    rows = route_rows()
-    for i, row in enumerate(rows[:4]):
-        row.update(X=str(800100 + 200 * i), Y="480000")
-    return arrival_service.build_envelope(DAY, rows, SOURCE, state, arrival_model.make_model(pack), STAMP)
+    return arrival_service.build_envelope(DAY, street_rows(), SOURCE, state, arrival_model.make_model(pack), STAMP,
+                                          actual_rows=actuals)
 
 
 def main(argv=None):
@@ -134,7 +155,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.routes:
         with open(args.routes, "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"rows": route_rows()}, f, indent=1, sort_keys=True)
+            json.dump({"rows": street_rows(), "actuals": actual_rows()}, f, indent=1, sort_keys=True)
             f.write("\n")
         print("wrote %s" % args.routes)
         return 0

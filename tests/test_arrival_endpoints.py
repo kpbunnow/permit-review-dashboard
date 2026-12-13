@@ -173,6 +173,12 @@ class SettingTests(unittest.TestCase):
             rt = sd.set_arrival_sources(os.path.join(self.tmp, "models"), os.path.join(self.tmp, "updates"), None)
             self.assertEqual(rt.pack_source._share, os.path.join(self.tmp, "models"))
             self.assertIsNone(sd.set_arrival_sources("", "", None).pack_source)
+            # 6.78: the live source reads completed inspections too, and the
+            # history is kept only where launch_app names a folder.
+            rt = sd.set_arrival_sources(routes="live", history_folder=os.path.join(self.tmp, "history"))
+            self.assertIs(rt.route_source.fetch_actuals, sd._live_actual_rows)
+            self.assertEqual(rt.history.folder, os.path.join(self.tmp, "history"))
+            self.assertIsNone(sd.set_arrival_sources(routes="live").history)
 
     def test_the_fixture_is_developer_only_and_checked(self):
         path = os.path.join(self.tmp, "routes.json")
@@ -250,6 +256,14 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(json.loads(body)["counts"]["stops"], 11)
         self.assertEqual(self.get("/arrival_predictions.json")[0], 200)
+
+    def test_accuracy_answer(self):
+        # 6.78: no history folder (the server alone) keeps nothing.
+        code, kind, cache, body = self.get("/arrival_accuracy.json")
+        self.assertEqual((code, kind), (200, "application/json"))
+        self.assertIn("no-store", cache)
+        self.assertEqual(json.loads(body)["state"], "not_kept")
+        self.assertNotEqual(self.get("/arrival_accuracy.json", {"Host": "evil.example.com"})[0], 200)
 
     def test_only_a_date_may_be_asked_for(self):
         for query in ("?sql=select", "?date=2026-12-14&date=2026-12-15", "?date=2026-12-14&x=1", "?%zz"):

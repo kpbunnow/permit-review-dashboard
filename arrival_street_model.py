@@ -172,6 +172,16 @@ class Model:
         return str(raw or "").strip() or self.inspector_categories.get(inspector)
 
     def predict_route(self, stops):
+        return self._route(stops)
+
+    def predict_route_from(self, anchor, stops, total):
+        """6.78 live progress: the remaining ``stops`` (same shape as
+        predict_route's) projected from the inspector's latest recorded
+        visit today, ``anchor`` = {"minutes", "type", "xy"}, instead of the
+        morning's first-visit time. ``total`` is the whole route's size."""
+        return self._route(stops, anchor, total)
+
+    def _route(self, stops, anchor=None, total=None):
         if not stops:
             return []
         # The board keeps one row per inspection, while training learns
@@ -190,14 +200,15 @@ class Model:
                 return (0, int(number)) if number.isdecimal() else (1, number)
             return min(members, key=order)
         inputs = [{"type": representative(g)["type"], "xy": representative(g).get("xy")} for _site, g in groups]
-        predictions, legs = self.model.predict_with_legs(stops[0]["inspector"], inputs)
-        first_level = self.model.first(stops[0]["inspector"], len(inputs))[2]
+        size = len(inputs) if total is None else total
+        predictions, legs = self.model.predict_with_legs(stops[0]["inspector"], inputs, anchor=anchor, total=size)
+        first_level = None if anchor is not None else self.model.first(stops[0]["inspector"], size)[2]
         out = []
         for i, (p, leg, (_site, members)) in enumerate(zip(predictions, legs, groups)):
             row = {"pred_min": p[0], "pred_sd": p[1], "earliest_min": p[2], "latest_min": p[3],
                    "projected": arrival_engine.format_minutes(p[0]), "earliest": arrival_engine.format_minutes(p[2]),
                    "latest": arrival_engine.format_minutes(p[3]), "rank": i + 1,
-                   "low_confidence": arrival_engine.stop_band(len(inputs)) in self.model.s["LOW_CONFIDENCE_BANDS"],
+                   "low_confidence": arrival_engine.stop_band(size) in self.model.s["LOW_CONFIDENCE_BANDS"],
                    "first_level": first_level if i == 0 else None, "transit_level": None,
                    "distance_band": None, "distance_method": None if leg is None else leg["method"]}
             if leg is not None:

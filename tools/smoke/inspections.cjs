@@ -46,6 +46,35 @@ module.exports = async function (scenario, origin) {
     assert.match(text, /travel legs use an estimated drive/);
     assert.doesNotMatch(text, /not a supported arrival engine/);
   });
+  await scenario("Inspections: entered results show as done and later stops follow them; accuracy panel reads", async p => {
+    const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_progress.json"), "utf8"));
+    await serveArrivals(p, {answer});
+    let accuracyReads = 0;
+    const summary = {n: 2, mae: 18.2, median: 18.2, within15: 0.5, within30: 1, inside: 0.5, bias: -9};
+    await p.route("**/arrival_accuracy.json", r => {
+      accuracyReads++;
+      return r.fulfill({contentType: "application/json", body: JSON.stringify({format: "DashboardArrivalAccuracy",
+        schema: 1, state: "kept", today: "2026-12-14", days: [{date: "2026-12-14", state: "so_far", stops: 5, scored: 2,
+        first: summary, last: summary}], totals: {first: summary, last: summary}})});
+    });
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    const text = await p.locator("#arrivalsBoard").innerText();
+    assert.match(text, /Done 8:42 AM/);
+    assert.match(text, /No result yet/);
+    assert.match(text, /later stops follow the one entered at 9:50 AM/);
+    assert.match(text, /projected from that result/);
+    assert.equal(await p.locator("#arrivalsBoard .arr-done").count(), 2);
+    await p.locator("#arrHideDone").check();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 9);
+    assert.equal(accuracyReads, 0, "the accuracy panel reads only when opened");
+    await p.locator("#arrAccuracy summary").click();
+    await p.waitForFunction(() => !!document.querySelector("#arrAccuracyBody table.arr-acc"));
+    assert.match(await p.locator("#arrAccuracyBody").innerText(), /18 min/);
+    assert.equal(accuracyReads, 1);
+  });
   await scenario("Inspections: no section while the route source is the shipped placeholder", async p => {
     await serveArrivals(p, {status: {route_source: "not_verified"}});
     let asked = 0;

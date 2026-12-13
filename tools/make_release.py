@@ -50,6 +50,8 @@ VERSION_FILES = [
     "arrival_streets.py",      # street-network drive times, imported by arrival_admin.py (6.74)
     "arrival_street_model.py", # checked street-model pack and runtime adapter (6.76)
     "arrival_train.py",        # training and held-out scoring, imported by arrival_admin.py (6.75)
+    "arrival_progress.py",     # live progress from entered results, imported by arrival_service.py (6.78)
+    "arrival_accuracy.py",     # each day's shown times kept and scored, imported by arrival_service.py (6.78)
     "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",

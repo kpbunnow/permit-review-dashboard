@@ -27,8 +27,10 @@ import hashlib
 import json
 import threading
 
+import arrival_accuracy
 import arrival_engine
 import arrival_model
+import arrival_progress
 
 FORMAT = "DashboardArrivalPredictions"
 SCHEMA = 1
@@ -210,6 +212,9 @@ def route_board(rows):
             "inspection_category": row["InspectionCategory"], "status": row["Status"],
             "result": row["ResultType"], "flags": ["fractional_order"] if fractional else [],
             "reasons": [], "prediction": None,
+            # 6.78 live progress (arrival_progress): the recorded result
+            # time, and the stop's place in the day; None until applied.
+            "actual": None, "progress": None,
         }
         stops[key] = stop
         if stop["inspector_id"] is None:
@@ -246,6 +251,7 @@ def route_board(rows):
             "state": "not_projected", "flags": flags, "unknown_inspector": None, "home_category": None,
             "stops": [m[1]["key"] for m in ordered],
             "permits": len(set(m[1]["parent"]["record_id"] for m in members)),
+            "progress": None,
         })
     return routes, stops, unassigned
 
@@ -313,17 +319,35 @@ def _apply_projection(routes, stops, day, model):
         stop["prediction"] = calc["prediction"]
 
 
-def build_envelope(date, rows, source, pack_state=None, model=None, calculated_at=None):
+def _apply_progress(routes, stops, clean, actual_rows, model):
+    """arrival_progress.apply, all or nothing: a failure keeps the morning
+    projection and says progress is unavailable."""
+    saved = dict((k, s["prediction"]) for k, s in stops.items())
+    try:
+        return arrival_progress.apply(routes, stops, dict((stop_key(r), r) for r in clean), actual_rows, model)
+    except Exception:                                        # pylint: disable=broad-except
+        for key, stop in stops.items():
+            stop.update(prediction=saved[key], actual=None, progress=None)
+        for route in routes:
+            route["progress"] = None
+        return {"state": "unavailable", "results": None, "updated": None}
+
+
+def build_envelope(date, rows, source, pack_state=None, model=None, calculated_at=None,
+                   actual_rows=None, actuals_failed=False):
     """The derived answer for ``date``.
 
     ``rows``: the raw route-day rows (validated here). ``source``: safe raw
     source metadata {"schema", "query_hash", "fetched_at", "freshness"}.
     ``pack_state``: None in route-only mode, else PackSource.current();
     ``model``: the arrival_engine.Model built from that state's pack (the
-    caller caches it by hash). Raises RouteError for an unusable answer."""
+    caller caches it by hash). ``actual_rows`` (6.78): the day's completed
+    inspections so far (None: not read); ``actuals_failed``: they could not
+    be read. Raises RouteError for an unusable answer."""
     clean = check_rows(rows, date)
     routes, stops, unassigned = route_board(clean)
     model_block = _model_block(pack_state)
+    progress = {"state": "not_read", "results": None, "updated": None}
     if model_block["state"] == "ready":
         if model is None:
             raise ValueError("a ready pack state needs its Model")
@@ -337,6 +361,10 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
                 route["state"] = "not_projected"
                 route["home_category"] = None
             model_block["state"] = "engine_failed"
+        if model_block["state"] == "ready" and actuals_failed:
+            progress["state"] = "unavailable"
+        elif model_block["state"] == "ready" and actual_rows is not None:
+            progress = _apply_progress(routes, stops, clean, actual_rows, model)
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     ordered = [stops[key] for route in routes for key in route["stops"]] + [stops[k] for k in unassigned]
@@ -357,7 +385,7 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
         "model": model_block,
         "engine": {"engine_contract": getattr(model, "engine_contract", arrival_engine.ENGINE_CONTRACT),
                    "normalization_contract": getattr(model, "normalization_contract", arrival_engine.NORMALIZATION_CONTRACT)},
-        "calculated_at": calculated_at, "counts": counts, "routes": routes,
+        "calculated_at": calculated_at, "counts": counts, "routes": routes, "progress": progress,
         "unassigned": unassigned, "stops": ordered,
     }
 
@@ -370,10 +398,11 @@ def failed_envelope(date, category, calculated_at=None):
     return {"format": FORMAT, "schema": SCHEMA, "date": date,
             "source": {"state": "failed", "category": category},
             "model": None, "engine": None, "calculated_at": calculated_at,
-            "counts": None, "routes": [], "unassigned": [], "stops": []}
+            "counts": None, "routes": [], "unassigned": [], "stops": [],
+            "progress": {"state": "not_read", "results": None, "updated": None}}
 
 
-def cache_key(date, source, rows_hash, pack_state):
+def cache_key(date, source, rows_hash, pack_state, actuals_hash=None):
     """Derived answers are cached by every identity they depend on (11.1),
     never by date or model label alone."""
     ident = (pack_state or {}).get("identity") or {}
@@ -383,7 +412,15 @@ def cache_key(date, source, rows_hash, pack_state):
     return (date, source.get("schema"), source.get("query_hash"), rows_hash,
             source.get("fetched_at"), source.get("freshness"),
             ident.get("sha256"), state.get("origin"), state.get("category"),
-            arrival_engine.ENGINE_CONTRACT, arrival_engine.NORMALIZATION_CONTRACT)
+            arrival_engine.ENGINE_CONTRACT, arrival_engine.NORMALIZATION_CONTRACT, actuals_hash)
+
+
+def actuals_hash(rows):
+    """A digest of the completed rows the progress step reads (order-free)."""
+    if rows is None:
+        return None
+    lines = sorted(json.dumps(r, sort_keys=True, default=str) for r in rows)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
 
 
 def encode(envelope):
@@ -431,6 +468,13 @@ class FixtureRouteSource(object):
         if not isinstance(doc, dict) or not isinstance(doc.get("rows"), list):
             raise RouteError("invalid", "the synthetic route file has no rows list")
         self._rows = doc["rows"]
+        # 6.78: optional synthetic completed inspections ("actuals", the
+        # inspection_actuals shape) for live progress and accuracy. Absent:
+        # none are recorded yet. A string value is a failure category the
+        # read reports (to exercise the "unavailable" state).
+        self._actuals = doc.get("actuals", [])
+        if not isinstance(self._actuals, (list, str)):
+            raise RouteError("invalid", "the synthetic route file's actuals are not a list")
 
     def fetch(self, date):
         rows = []
@@ -444,15 +488,29 @@ class FixtureRouteSource(object):
                 "fetched_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         return rows, meta
 
+    def fetch_actuals(self, date):
+        if isinstance(self._actuals, str):
+            raise RouteError(self._actuals, "the synthetic completed inspections could not be read")
+        rows = []
+        for row in self._actuals:
+            if not isinstance(row, dict):
+                raise RouteError("invalid", "a synthetic completed row is not an object")
+            rows.append(dict(row, ScheduledDate=date, CompletedDate=date))
+        return rows
+
 
 class LiveRouteSource(object):
     """Today's routes from live Accela (ROUTE_DAY_SQL). ``fetch_rows`` is the
     server's reader: date -> (rows, source_meta), raising RouteError; this
-    module itself opens no database."""
+    module itself opens no database. ``fetch_actuals`` (6.78): date -> the
+    day's completed-inspection rows so far, raising RouteError; None: live
+    progress and accuracy are not read."""
     state = "live"
 
-    def __init__(self, fetch_rows):
+    def __init__(self, fetch_rows, fetch_actuals=None):
         self._fetch_rows = fetch_rows
+        if fetch_actuals is not None:
+            self.fetch_actuals = fetch_actuals
 
     def fetch(self, date):
         return self._fetch_rows(date)
@@ -478,12 +536,19 @@ class ArrivalRuntime(object):
 
     ``last_read`` is the outcome of the latest route read, for the
     connection checks: None before the first, else {"at": UTC datetime,
-    "outcome": "ok" or a RouteError category, "stops": count or None}."""
+    "outcome": "ok" or a RouteError category, "stops": count or None}.
 
-    def __init__(self, pack_source, route_source, clock=None, times=True):
+    6.78: when the route source can read completed inspections
+    (``fetch_actuals``) and times are projected, today's answer follows each
+    inspector's latest recorded result (arrival_progress). ``history`` (an
+    arrival_accuracy.SnapshotStore, or None) keeps the times this computer
+    showed, for /arrival_accuracy.json."""
+
+    def __init__(self, pack_source, route_source, clock=None, times=True, history=None):
         self.pack_source = pack_source
         self.route_source = route_source
         self.times = bool(times)
+        self.history = history
         self.last_read = None
         self._clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         self._lock = threading.Lock()
@@ -552,7 +617,16 @@ class ArrivalRuntime(object):
             # without times; None (no model configured, or times switched
             # off) is route-only.
             state = self.pack_source.current() if self.pack_source is not None and self.times else None
-            key = cache_key(date, meta, snapshot_hash(clean), state)
+            actual_rows, actuals_failed = None, False
+            fetch_actuals = getattr(self.route_source, "fetch_actuals", None)
+            if fetch_actuals is not None and state is not None and state.get("identity") is not None:
+                try:
+                    actual_rows = fetch_actuals(date)
+                except RouteError:
+                    actuals_failed = True
+            read["progress"] = "unavailable" if actuals_failed else ("read" if actual_rows is not None else None)
+            key = cache_key(date, meta, snapshot_hash(clean), state,
+                            "failed" if actuals_failed else actuals_hash(actual_rows))
             cached = self._answers.get(date)
             if cached is not None and cached[0] == key:
                 read["legs"] = cached[2]
@@ -561,11 +635,35 @@ class ArrivalRuntime(object):
                 model = self._model_for(state) if state is not None else None
             except Exception:                                # pylint: disable=broad-except
                 model, state = None, {"identity": None, "category": "incompatible"}
-            env = build_envelope(date, clean, meta, state, model)
+            env = build_envelope(date, clean, meta, state, model, actual_rows=actual_rows,
+                                 actuals_failed=actuals_failed)
             read["legs"] = leg_methods(env)
             body = encode(env)
             self._answers = {date: (key, body, read["legs"])}
+            if self.history is not None and date == today:
+                self.history.record(env, self._chicago_minutes())
             return 200, body
+
+    def _chicago_minutes(self):
+        utc = self._clock()
+        local = utc + datetime.timedelta(hours=central_offset_hours(utc))
+        return local.hour * 60 + local.minute
+
+    def accuracy(self):
+        """(http_status, body) for /arrival_accuracy.json: how the times this
+        computer showed compared with the recorded times, latest days first."""
+        today = self.today()
+        if today is None:
+            return 503, _error("date_unresolved", "Today's date in Madison could not be worked out on this computer.")
+        fetch_actuals = getattr(self.route_source, "fetch_actuals", None)
+        if self.history is None or fetch_actuals is None:
+            body = {"format": arrival_accuracy.ANSWER_FORMAT, "schema": 1, "today": today,
+                    "state": "not_kept", "days": [], "totals": arrival_accuracy.totals([])}
+            return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
+        with self._lock:
+            body = self.history.report(today, fetch_actuals)
+        body["state"] = "kept"
+        return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
 
 
 LEG_METHODS = ("coords", "geocode", "street", "none", "road_network", "drive_fallback")

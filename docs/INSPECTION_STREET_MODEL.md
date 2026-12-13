@@ -21,6 +21,14 @@ time. Retrain with 6.76; do not edit an older export to change its allowance.
 The existing end-of-day compression rule is unchanged; an overloaded route
 can still have optimistic late-day projections and needs separate review.
 
+Since 6.78 the board also follows the day (`arrival_progress.py`): the stops
+after an inspector's latest entered result today are projected from that
+result (anchored at its entered time; no first-visit table), and each
+computer keeps the times it showed (`arrival_history`, `arrival_accuracy.py`)
+and compares them with the entered times under **How close were the projected
+times?**. Those figures measure what staff actually saw, including the
+progress updates; the `train` tables remain the way to compare models.
+
 ## Prepare on the city workstation
 
 1. Use the 6.76 application or developer kit. Staff need no extra Python
