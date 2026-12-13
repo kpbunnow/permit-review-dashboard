@@ -49,15 +49,18 @@ class TrainingStopTests(unittest.TestCase):
         kept, skipped = aa.training_stops([
             row(1, "9:40"),
             row(2, "10:20", day="2026-11-15", ScheduledDate="2026-11-13"),   # dated the day it was entered
-            row(3, "4:04", "PM", RouteOrder=""),                              # unrouted end-of-day batch
-            row(4, "10:50", ScheduledDate=""),                                # no scheduled day
+            row(3, "1:05", "PM", RouteOrder=""),                              # added during the day: kept
+            row(4, "10:50", ScheduledDate=""),                                # no scheduled day: kept
             row(5, "2:15", "AM"),
             row(6, "9:30", None),
             row(7, "11:30", Status="Cancelled"),
+            row(8, "4:04", "PM", RouteOrder="", X="811000.00"),               # one minute, sites apart
+            row(9, "4:04", "PM", RouteOrder="", X="813000.00"),
+            row(10, "3:20", "PM", X="810100.00"), row(11, "3:20", "PM"),     # one minute, one visit: kept
         ])
-        self.assertEqual([s["inspection"] for s in kept], ["3900001"])
-        self.assertEqual(skipped, {"date_not_scheduled": 2, "not_routed": 1, "am_pm": 1,
-                                   "time_unreadable": 1, "cancelled": 1})
+        self.assertEqual([s["inspection"] for s in kept], ["3900001", "3900003", "3900004", "3900010", "3900011"])
+        self.assertEqual(skipped, {"date_not_scheduled": 1, "am_pm": 1, "time_unreadable": 1,
+                                   "cancelled": 1, "same_time_apart": 2})
         self.assertTrue(all(aa.SKIP_REASONS[r] for r in skipped))
 
 
@@ -97,7 +100,7 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("date_not_scheduled", found["3900005"])
         self.assertIn("cancelled", found["3900006"])
 
-    def test_same_time_long_gap_and_order_jump_per_inspector(self):
+    def test_same_time_and_long_gap_per_inspector(self):
         found = self.flags([row(1, "9:40"), row(2, "9:40", X="812000.00"),   # two sites, one minute
                             row(3, "1:30", "PM")])                   # 230 minutes later
         self.assertEqual(found["3900001"], ["same_time"])
@@ -109,10 +112,11 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.flags([row(1, "9:40", X="810000.00"), row(2, "9:40", X="810450.00")]), {})
         self.assertEqual(set(self.flags([row(1, "9:40", X="810000.00"), row(2, "9:40", X="810600.00")])),
                          {"3900001", "3900002"})
-        # Recorded order far from route order.
+        # Recorded order different from the route order is normal (diversions,
+        # added inspections): never flagged.
         rows = [row(n, "%d:%02d" % (9 + (n * 15) // 60, (n * 15) % 60), RouteOrder=str(o))
                 for n, o in ((1, 1), (2, 2), (3, 6), (4, 3), (5, 4), (6, 5))]
-        self.assertEqual(self.flags(rows), {"3900003": ["order_jump"]})
+        self.assertEqual(self.flags(rows), {})
         # Different inspectors never compare.
         self.assertEqual(self.flags([row(1, "9:40"), row(2, "9:40", inspector="BIZBB")]), {})
 
@@ -235,12 +239,12 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("2 completed inspections, 1 to check", text)
         self.assertIn("Training would use 1 of them; leave out 1 the time looks like an AM/PM slip", text)
-        self.assertNotIn("Not on a route", text)
+        self.assertNotIn("no route order", text)
         self.days["2026-12-11"].append(row(4, "9:00", RouteOrder="", RecordType="Zoning", inspector="ZNZAA"))
         self.days["2026-12-11"].append(row(5, "11:00", X="812000.00"))
         self.days["2026-12-11"].append(row(6, "11:00"))
         code, text = self.run_cmd("review", "2026-12-11")
-        self.assertIn("Not on a route, by inspector and record type: ZNZAA Zoning 1", text)
+        self.assertIn("(no route order; kept), by inspector and record type: ZNZAA Zoning 1", text)
         self.assertIn("same time (2,000 ft apart)", text)
         del self.days["2026-12-11"][2:]
         self.assertIn("AM/PM slip", text)

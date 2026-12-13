@@ -50,7 +50,6 @@ REVIEW_LATEST = 17 * 60 + 30      # after 5:30 PM is unusual
 AM_PM_SLIP_BEFORE = 6 * 60        # before 6:00 AM: probably PM entered as AM
 AM_PM_SLIP_AFTER = 19 * 60        # 7:00 PM or later: probably AM entered as PM
 LONG_GAP_MINUTES = 150            # between one inspector's consecutive sites
-ORDER_JUMP = 3                    # positions between route order and recorded order
 # Two stops recorded at the same minute this close together (Accela grid
 # feet) are one visit: two permits at one building or next door (maintainer,
 # 2026-12-13). The same address counts as one visit too.
@@ -63,7 +62,6 @@ FLAGS = {
     "date_not_scheduled": "the recorded date differs from the scheduled date",
     "same_time": "another stop by the same inspector has the same time",
     "long_gap": "more than %d minutes after the inspector's previous site" % LONG_GAP_MINUTES,
-    "order_jump": "recorded order is %d or more places from the route order" % ORDER_JUMP,
     "cancelled": "the status says cancelled; check the inspector was on site",
 }
 
@@ -202,12 +200,9 @@ def review(rows):
                     prev.setdefault("apart", cur["apart"])
             elif cur["minutes"] - prev["minutes"] > LONG_GAP_MINUTES:
                 flag(cur, "long_gap")
-        routed = [s for s in timed if _order_number(s["route_order"]) is not None]
-        by_route = sorted(routed, key=lambda s: (_order_number(s["route_order"]), s["inspection"]))
-        rank = {id(s): i for i, s in enumerate(by_route)}
-        for i, s in enumerate(routed):
-            if abs(rank[id(s)] - i) >= ORDER_JUMP:
-                flag(s, "order_jump")
+        # No check against the route order: inspectors are diverted and add
+        # inspections during the day, so the recorded day often differs from
+        # the route sheet (maintainer, 2026-12-13). That is not an error.
     order = sorted(flagged.values(), key=lambda pair: (pair[0]["inspector"],
                                                        pair[0]["minutes"] if pair[0]["minutes"] is not None else -1,
                                                        pair[0]["inspection"]))
@@ -217,19 +212,22 @@ def review(rows):
 # Why training leaves a stop out even on an approved day (maintainer's
 # choice B, 2026-12-13). On these the recorded time is probably when the
 # result was entered, not when the inspector was there: results dated on a
-# Sunday they were typed in, end-of-day batches of unrouted repairs.
+# Sunday they were typed in, several sites given one minute at the end of
+# the day. A stop without a route order is NOT left out: inspectors are
+# diverted and add inspections during the day, and those visits took real
+# time, so the recorded day (not the route sheet) is what training follows.
 SKIP_REASONS = {
     "time_unreadable": "the recorded time cannot be read",
     "am_pm": "the time looks like an AM/PM slip",
     "date_not_scheduled": "recorded on a different day from the scheduled day",
-    "not_routed": "not on a route (no route order)",
+    "same_time_apart": "the same minute as another site of the inspector's",
     "cancelled": "cancelled",
 }
 
 
 def not_routed_summary(rows):
-    """{(inspector, record type): count} of stops without a route order, so
-    the maintainer can see who and what they are."""
+    """{(inspector, record type): count} of stops without a route order
+    (added or diverted during the day), for the maintainer's information."""
     out = {}
     for r, s in zip(rows, stops(rows)):
         if _order_number(s["route_order"]) is None:
@@ -242,20 +240,34 @@ def training_stops(rows):
     """(stops a model may learn from, {reason: count of stops left out}).
 
     Applied to every approved day. A stop is left out when its time cannot
-    be read or looks like an AM/PM slip, when its recorded date is not its
-    scheduled date (or it has no scheduled date), when it has no route order,
-    or when its status says cancelled. The first reason found is counted."""
+    be read or looks like an AM/PM slip, when its recorded date differs from
+    its scheduled date, when the same inspector recorded another site more
+    than SAME_VISIT_FEET away at the same minute, or when its status says
+    cancelled. The first reason found is counted. Stops with or without a
+    route order are treated alike."""
+    all_stops = stops(rows)
+    clash = set()
+    by_key = {}
+    for s in all_stops:
+        if s["minutes"] is not None:
+            by_key.setdefault((s["inspector"], s["minutes"]), []).append(s)
+    for group in by_key.values():
+        for i, a in enumerate(group):
+            for b in group[i + 1:]:
+                if not same_visit(a, b):
+                    clash.add(id(a))
+                    clash.add(id(b))
     kept, skipped = [], {}
-    for s in stops(rows):
+    for s in all_stops:
         m = s["minutes"]
         if m is None:
             reason = "time_unreadable"
         elif m < AM_PM_SLIP_BEFORE or m >= AM_PM_SLIP_AFTER:
             reason = "am_pm"
-        elif not s["scheduled"] or s["scheduled"] != s["date"]:
+        elif s["scheduled"] and s["scheduled"] != s["date"]:
             reason = "date_not_scheduled"
-        elif _order_number(s["route_order"]) is None:
-            reason = "not_routed"
+        elif id(s) in clash:
+            reason = "same_time_apart"
         elif "CANCEL" in s["status"].upper():
             reason = "cancelled"
         else:

@@ -96,7 +96,7 @@ def cmd_review(args, reader):
                           for n in names)))
     unrouted = arrival_actuals.not_routed_summary(rows)
     if unrouted:
-        _out("Not on a route, by inspector and record type: " + ", ".join(
+        _out("Added or diverted during the day (no route order; kept), by inspector and record type: " + ", ".join(
             "%s %s %d" % (who, kind, n) for (who, kind), n in sorted(unrouted.items())))
     return 0
 

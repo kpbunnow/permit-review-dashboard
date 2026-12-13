@@ -153,8 +153,8 @@ computer shows the same times. In order:
      trains the model is exactly what was checked;
    - the dashboard can list each day's suspect entries to support the
      review: times outside working hours or likely AM/PM slips, a completed
-     date different from the scheduled date, completion order far from
-     route order, impossible gaps, duplicate times;
+     date different from the scheduled date, impossible gaps, duplicate
+     times;
    - the published pack records the approved range and fingerprints it was
      trained on.
    - **Even on an approved day, training leaves out stops whose time is
@@ -162,8 +162,17 @@ computer shows the same times. In order:
      `arrival_actuals.training_stops`):** an unreadable or AM/PM-slipped
      time, a recorded date different from the scheduled date (the
      approval of 2026-11-03 to 12-11 showed whole Sundays of results, 44 on
-     11-15, dated the day they were typed in), no route order (end-of-day
-     batches of unrouted repairs at one minute), or a cancelled status.
+     11-15, dated the day they were typed in), another site recorded by the
+     same inspector at the same minute more than 500 feet away (end-of-day
+     batches), or a cancelled status.
+   - **A stop without a route order is kept (maintainer, 2026-12-13).**
+     Inspectors are diverted and add inspections during the day; the route
+     sheet is the plan when they leave, and the recorded results are how the
+     day went, so the two often differ. Training follows the recorded day:
+     an added visit took real time between the routed ones. The review does
+     not flag a recorded order different from the route order. When scoring
+     projections, a day's added stops explain some of the error and are
+     reported beside it, not counted against the model.
    - Two stops recorded at the same minute at one address or within 500 feet
      (Accela coordinates) are one visit and are not flagged (maintainer,
      2026-12-13). The 12-11 review list matched the maintainer's own check.
