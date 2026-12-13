@@ -99,8 +99,13 @@ inspector-days (1 to 27 stops, mean 13.8). Every order is a whole number
 inspector; no inspection ID repeats. 373 orders are not multiples of 10;
 lowest 1, highest 900 (meaning of high values being checked). **39 of 171
 inspector-days contain a repeated order** (tie), so the tie rule (R-RD-7) needs
-a decision: what the ties represent is being checked next (same permit/address
-or not).
+a decision. What the ties are (same window, counts only; site = house number,
+direction, street name and suffix of the record's primary `B3ADDRES` address,
+unit ignored): 70 tied groups, 145 stops, largest group 4; 30 groups share a
+permit, **54 share a site** (several inspections in one visit, no travel), **16
+are at different sites** (the order between them is genuinely unknown); no tied
+stop lacks an address. `V_RECORD` has no `ADDR_LINE`; the live address comes
+from `B3ADDRES` (as `ADDRESS_LINE_SQL`), joined through `V_INSPECTION.T_ID1..3`.
 
 ### When routes are set (Q-8, maintainer, 2026-12-13)
 
