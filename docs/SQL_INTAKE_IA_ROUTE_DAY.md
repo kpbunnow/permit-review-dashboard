@@ -38,7 +38,7 @@ item IA.
 | Q-5 | How raw type and category text compare with archived spreadsheets, including blank, NaN-like, Unicode and unknown spellings | Unknown | |
 | Q-6 | Address formatting compared with the model's address keys: units, directionals, geocode hit rate | Unknown | |
 | Q-7 | CAP tuple and permit aliases; whether G6_ACT_NUM is unique only within a record; repeated types and multiple visits (20 stops) | Partly known (below) | |
-| Q-8 | When the spreadsheet is extracted, how routes are finalized, known mid-day changes; per-day model/code snapshots or their absence | Unknown | |
+| Q-8 | When the spreadsheet is extracted, how routes are finalized, known mid-day changes; per-day model/code snapshots or their absence | Partly answered 2026-12-13 (orders set the same morning; below) | |
 | Q-9 | Median and maximum inspections per inspector-day, duplicate joins, incomplete or unassigned rows over four weeks; what counts as a stop versus several inspections in one visit | Unknown | |
 | Q-10 | Model-share access and last-good behaviour from two staff accounts | Unknown (IA2b) | |
 | Q-11 | Active inspector IDs compared with the model vocabulary; departed and new IDs, aliases | Unknown (IA2b) | |
@@ -101,6 +101,17 @@ lowest 1, highest 900 (meaning of high values being checked). **39 of 171
 inspector-days contain a repeated order** (tie), so the tie rule (R-RD-7) needs
 a decision: what the ties represent is being checked next (same permit/address
 or not).
+
+### When routes are set (Q-8, maintainer, 2026-12-13)
+
+Inspectors set their route order **the morning of the inspection day**. The
+`AccelaReporting` copy is refreshed once a day, so on the day itself it has no
+orders for that day: **the dashboard must read live** (ERDBPROD). Before an
+inspector sets the order, that inspector has no route to project; the page
+must say so rather than show nothing. Archived sheets built from the copy can
+only show a day's orders from the following day on, so the model learned from
+end-of-day orders; mid-day live orders may still change (record later
+reorders through `AUDIT_MOD_DATE` if needed).
 
 ## What earlier verified work already says
 
