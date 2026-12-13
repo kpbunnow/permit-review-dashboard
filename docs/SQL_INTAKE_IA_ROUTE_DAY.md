@@ -130,6 +130,20 @@ their projected times and show a short note that another stop has the same
 route order and their times may swap (the engine's `duplicate_order` flag
 limited to different-site ties). Routes with ties are not withheld.
 
+### Live text versus the route sheet (Q-5, Q-6; same four weeks, counts only)
+
+Every one of the 2,362 sheet stops was found live by inspection ID, and the
+inspection type and record category text are **identical for all 2,362**. The
+address differs in format: the sheet's `ADDR_LINE` writes the unit number
+between the street direction and the street name, without "#" or unit type
+(number, fraction, direction, unit, street name, suffix, suffix direction),
+where `ADDRESS_LINE_SQL` writes ", #unit" at the end (2,201 identical, 161
+not). Built in the sheet's order from `B3ADDRES`, 2,313 match exactly with the
+dashboard's primary-address-first rule and 2,314 with lowest address number
+first; 48 match neither. Mismatched addresses only lose the model's geocoded
+distance for that leg (house-number fallback). Sample pairs were inspected by
+the maintainer and are not recorded.
+
 ## What earlier verified work already says
 
 From the December 2026 discovery for `INSPECTIONS_SQL` and `ISSUED_INSPECTIONS_SQL` (6.33; [plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), comments in `report_scripts.py`):
