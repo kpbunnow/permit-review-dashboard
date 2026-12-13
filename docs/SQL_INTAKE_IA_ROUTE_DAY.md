@@ -118,6 +118,15 @@ only show a day's orders from the following day on, so the model learned from
 end-of-day orders; mid-day live orders may still change (record later
 reorders through `AUDIT_MOD_DATE` if needed).
 
+### Tie rule (R-RD-7, maintainer decision 2026-12-13)
+
+Within one inspector-day, stops are ordered by `ROUTE_ORDER` as a number, then
+by inspection ID (lowest first), so tied stops keep the same order on every
+refresh. Ties at the same site need no note. Tied stops at different sites keep
+their projected times and show a short note that another stop has the same
+route order and their times may swap (the engine's `duplicate_order` flag
+limited to different-site ties). Routes with ties are not withheld.
+
 ## What earlier verified work already says
 
 From the December 2026 discovery for `INSPECTIONS_SQL` and `ISSUED_INSPECTIONS_SQL` (6.33; [plan](PLAN_ISSUED_CONTACTS_AND_INSPECTIONS.md), comments in `report_scripts.py`):
