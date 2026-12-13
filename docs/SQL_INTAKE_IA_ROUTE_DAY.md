@@ -199,6 +199,19 @@ The engine reproduces the model lab's loader on the spreadsheet text it receives
 - **Blank-like text.** The old path reads the sheet with pandas, which turns cells such as `N/A`, `NA`, `NULL`, `None`, `#N/A` and `nan` into blanks before the loader sees them. SQL returns that text as written. The engine treats only blank and `nan` (any case) as unusable, as the loader does after pandas. If real types or addresses use the other spellings, record the decision here before IA1 maps them.
 - **Spreadsheet formatting.** Excel may have reformatted route orders and IDs, for example `2.0` for `2`. The engine reads orders as the loader does (`float`, then truncation). Record the raw SQL type of the order column.
 
+## Coordinates and actual times (2026-12-13, counts only)
+
+Over the same four weeks of routed stops (2,362), read live through ERDBPROD:
+
+| Field | Filled | Note |
+|---|---|---|
+| `B3ADDRES.B1_X_COORD` / `B1_Y_COORD` (primary address first) | 2,243 (95%) | X 771k–859k, Y 456k–516k: a city grid in US feet (Dane County's coordinate system; about 17 × 11 miles). Used from 6.71 for leg distances. |
+| `G6ACTION.LATITUDE_COORDINATE` / `LONGITUDE_COORDINATE` | 0 | Not used. |
+| `G6ACTION.G6_COMPL_DD` + `G6_COMPL_T2`/`T1` | 2,332 (98.7%) | The actual inspection date and time. `T2` holds the time and `T1` AM/PM, as the "Inspection Data - Actual Results" report (the model's actuals source, AccelaReporting base tables `B1PERMIT`/`G6ACTION`) combines them. Entered after the visit, often the next morning: suited to calibration, not to same-day re-projection. |
+| `G6_START_TIME` / `G6_END_TIME` | 0 | Not used. |
+
+The actuals report filters: `REC_STATUS = 'A'` on both tables, status not Rescheduled or Scheduled, `B1_PER_GROUP = 'Permitting'`, types Building and Zoning, by completion date.
+
 ## Query and request contract (built in 6.70, IA1)
 
 - **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`@p_date`). It reads `V_INSPECTION` joined to `V_RECORD`, `RECORD_TYPE_TYPE = 'Building'`, `ROUTE_ORDER IS NOT NULL`, the scheduled date on that day: the route sheet's population (Q-1). The address is `ROUTE_ADDRESS_SQL`: the sheet's format, primary address first (Q-6 measurements above).

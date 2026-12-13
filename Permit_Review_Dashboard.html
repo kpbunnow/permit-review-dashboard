@@ -16043,10 +16043,12 @@ function diagnosticsLines(report, reports){
       : "last read failed (" + plain(a.route_read, 20) + ")" + ago;
     var times = a.times === "on" ? "times on" : a.times === "off" ? "times off (route order only)" : "times unknown";
     // How the projected legs measured distance: the geocode coverage in use.
-    var legs = a.route_legs && typeof a.route_legs === "object" && whole(a.route_legs.geocode) &&
-      whole(a.route_legs.street) && whole(a.route_legs.none)
-      ? "; distance " + a.route_legs.geocode + " geocoded, " + a.route_legs.street + " by house number, " +
-        a.route_legs.none + " unknown" : "";
+    // 6.71: "coords" = Accela's own address coordinates (absent from an
+    // older server's report, then not shown).
+    var L = a.route_legs;
+    var legs = L && typeof L === "object" && whole(L.geocode) && whole(L.street) && whole(L.none)
+      ? "; distance " + (whole(L.coords) ? L.coords + " by Accela coordinates, " : "") + L.geocode + " geocoded, " +
+        L.street + " by house number, " + L.none + " unknown" : "";
     lines.push("- inspections (information): routes " + source + "; " + read + legs + "; " + times + "; model " + model);
   }
   var workers = workerStatsLine(report.sql_workers);

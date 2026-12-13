@@ -323,7 +323,9 @@
         "InspectionType",
         "InspectionCategory",
         "Status",
-        "ResultType"
+        "ResultType",
+        "X",
+        "Y"
       ],
       "deprecated": null,
       "freshness": "live",
