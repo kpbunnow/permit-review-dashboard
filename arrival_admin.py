@@ -92,7 +92,12 @@ def cmd_review(args, reader):
         _out("  %-8s %-18s insp %-10s recorded %s %-9s sched %-10s order %-4s %s"
              % (stop["inspector"] or "-", stop["record"], stop["inspection"], stop["date"],
                 stop["time_text"] or "-", stop["scheduled"] or "-", stop["route_order"] or "-",
-                "; ".join(arrival_actuals.FLAGS[n] for n in names)))
+                "; ".join(arrival_actuals.FLAGS[n] + (" (%s)" % stop["apart"] if n == "same_time" and stop.get("apart") else "")
+                          for n in names)))
+    unrouted = arrival_actuals.not_routed_summary(rows)
+    if unrouted:
+        _out("Not on a route, by inspector and record type: " + ", ".join(
+            "%s %s %d" % (who, kind, n) for (who, kind), n in sorted(unrouted.items())))
     return 0
 
 

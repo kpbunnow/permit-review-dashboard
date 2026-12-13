@@ -137,15 +137,22 @@ def stops(rows):
     return out
 
 
+def apart_feet(a, b):
+    """Feet between two stops by Accela coordinates, or None without them."""
+    pa = arrival_engine.parse_coords(a["x"], a["y"])
+    pb = arrival_engine.parse_coords(b["x"], b["y"])
+    if pa is None or pb is None:
+        return None
+    return math.hypot(pa[0] - pb[0], pa[1] - pb[1])
+
+
 def same_visit(a, b):
     """True when two stops are one visit: the same address, or Accela
     coordinates within SAME_VISIT_FEET of each other."""
     if a["address"] and a["address"] == b["address"]:
         return True
-    pa = arrival_engine.parse_coords(a["x"], a["y"])
-    pb = arrival_engine.parse_coords(b["x"], b["y"])
-    return (pa is not None and pb is not None
-            and math.hypot(pa[0] - pb[0], pa[1] - pb[1]) <= SAME_VISIT_FEET)
+    feet = apart_feet(a, b)
+    return feet is not None and feet <= SAME_VISIT_FEET
 
 
 def _order_number(text):
@@ -188,8 +195,11 @@ def review(rows):
         for prev, cur in zip(timed, timed[1:]):
             if cur["minutes"] == prev["minutes"] and not same_visit(cur, prev):
                 flag(cur, "same_time")
+                feet = apart_feet(cur, prev)
+                cur["apart"] = "no coordinates" if feet is None else "%s ft apart" % format(int(round(feet)), ",")
                 if "same_time" not in flagged.get(id(prev), (None, []))[1]:
                     flag(prev, "same_time")
+                    prev.setdefault("apart", cur["apart"])
             elif cur["minutes"] - prev["minutes"] > LONG_GAP_MINUTES:
                 flag(cur, "long_gap")
         routed = [s for s in timed if _order_number(s["route_order"]) is not None]
@@ -215,6 +225,17 @@ SKIP_REASONS = {
     "not_routed": "not on a route (no route order)",
     "cancelled": "cancelled",
 }
+
+
+def not_routed_summary(rows):
+    """{(inspector, record type): count} of stops without a route order, so
+    the maintainer can see who and what they are."""
+    out = {}
+    for r, s in zip(rows, stops(rows)):
+        if _order_number(s["route_order"]) is None:
+            key = (s["inspector"] or "-", _clean(r.get("RecordType")) or "-")
+            out[key] = out.get(key, 0) + 1
+    return out
 
 
 def training_stops(rows):
