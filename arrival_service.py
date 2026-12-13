@@ -554,6 +554,9 @@ class ArrivalRuntime(object):
         self.last_read = None
         self._clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         self._lock = threading.Lock()
+        self._model_lock = threading.Lock()
+        self._review_lock = threading.Lock()
+        self._accuracy_lock = threading.Lock()
         self._models = {}            # pack sha256 -> arrival_engine.Model
         self._answers = {}           # date -> (cache key, bytes, leg_methods)
 
@@ -591,10 +594,11 @@ class ArrivalRuntime(object):
         if ident is None:
             return None
         sha = ident["sha256"]
-        if sha not in self._models:
-            self._models.clear()             # keep one: packs are megabytes
-            self._models[sha] = arrival_model.make_model(state["pack"])
-        return self._models[sha]
+        with self._model_lock:
+            if sha not in self._models:
+                self._models.clear()             # keep one: packs are megabytes
+                self._models[sha] = arrival_model.make_model(state["pack"])
+            return self._models[sha]
 
     def predictions(self, date=None):
         """(http_status, body) for /arrival_predictions.json?date=."""
@@ -634,6 +638,8 @@ class ArrivalRuntime(object):
             cached = self._answers.get(date)
             if cached is not None and cached[0] == key:
                 read["legs"] = cached[2]
+                if self.history is not None:
+                    self._record_history(json.loads(cached[1]))
                 return 200, cached[1]
             try:
                 model = self._model_for(state) if state is not None else None
@@ -644,8 +650,7 @@ class ArrivalRuntime(object):
             read["legs"] = leg_methods(env)
             body = encode(env)
             self._answers = {date: (key, body, read["legs"])}
-            if self.history is not None and date == today:
-                self.history.record(env, self._chicago_minutes())
+            self._record_history(env)
             return 200, body
 
     def review(self, date=None):
@@ -667,7 +672,9 @@ class ArrivalRuntime(object):
         fetch_actuals = getattr(self.route_source, "fetch_actuals", None)
         if fetch_actuals is None:
             return 200, encode(arrival_review.failed(date, today, "not_verified", stamp))
-        with self._lock:
+        if not self._review_lock.acquire(blocking=False):
+            return 503, _error("busy", "Another earlier-day read is running. Try again shortly.")
+        try:
             try:
                 rows, meta = self.route_source.fetch(date)
                 clean = check_rows(rows, date)
@@ -675,7 +682,7 @@ class ArrivalRuntime(object):
             except RouteError as exc:
                 return 200, encode(arrival_review.failed(date, today, exc.category, stamp))
             state = self.pack_source.current() if self.pack_source is not None and self.times else None
-            key = cache_key(date, dict(meta, fetched_at=None), snapshot_hash(clean), state, actuals_hash(actual_rows))
+            key = (today, cache_key(date, dict(meta, fetched_at=None), snapshot_hash(clean), state, actuals_hash(actual_rows)))
             cached = self._reviews.get(date)
             if cached is not None and cached[0] == key:
                 return 200, cached[1]
@@ -689,9 +696,20 @@ class ArrivalRuntime(object):
                 self._reviews.clear()
             self._reviews[date] = (key, body)
             return 200, body
+        finally:
+            self._review_lock.release()
 
-    def _chicago_minutes(self):
-        utc = self._clock()
+    def _record_history(self, env):
+        # A bounded SQL read can still cross midnight. Never timestamp an
+        # old day's answer with the new day's minute zero as an early forecast.
+        if self.history is None:
+            return
+        at = self._clock()
+        if env.get("date") == operational_date(at):
+            self.history.record(env, self._chicago_minutes(at))
+
+    def _chicago_minutes(self, utc=None):
+        utc = utc or self._clock()
         local = utc + datetime.timedelta(hours=central_offset_hours(utc))
         return local.hour * 60 + local.minute
 
@@ -706,8 +724,12 @@ class ArrivalRuntime(object):
             body = {"format": arrival_accuracy.ANSWER_FORMAT, "schema": 1, "today": today,
                     "state": "not_kept", "days": [], "totals": arrival_accuracy.totals([])}
             return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
-        with self._lock:
+        if not self._accuracy_lock.acquire(blocking=False):
+            return 503, _error("busy", "The accuracy read is already running. Try again shortly.")
+        try:
             body = self.history.report(today, fetch_actuals)
+        finally:
+            self._accuracy_lock.release()
         body["state"] = "kept"
         return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
 

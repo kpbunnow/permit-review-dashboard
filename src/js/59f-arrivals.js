@@ -72,6 +72,20 @@ function arrivalLabels(list){
   });
 }
 
+function arrivalContractsMatch(contract){
+  var C = CONFIG.ARRIVALS;
+  return contract && ((contract.engine_contract === C.ENGINE_CONTRACT &&
+    contract.normalization_contract === C.NORMALIZATION_CONTRACT) ||
+    (contract.engine_contract === C.STREET_ENGINE_CONTRACT &&
+     contract.normalization_contract === C.STREET_NORMALIZATION_CONTRACT));
+}
+
+function arrivalModelIdentityOk(id, engine){
+  return !!(arrivalContractsMatch(id) && id.engine_contract === engine.engine_contract &&
+    id.normalization_contract === engine.normalization_contract && typeof id.sha256 === "string" &&
+    /^[0-9a-f]{64}$/.test(id.sha256) && id.short_hash === id.sha256.slice(0, 12));
+}
+
 // Check one stop object; returns an error string or "".
 function arrivalStopProblem(s){
   if (!s || typeof s !== "object") return "a stop is not an object";
@@ -160,20 +174,10 @@ function parseArrivalEnvelope(obj, date){
   if (obj.stops.length > C.MAX_STOPS || obj.routes.length > C.MAX_STOPS || obj.unassigned.length > C.MAX_STOPS) {
     return no("the answer has more stops than allowed");
   }
-  function compatible(contract){
-    return contract && ((contract.engine_contract === C.ENGINE_CONTRACT &&
-      contract.normalization_contract === C.NORMALIZATION_CONTRACT) ||
-      (contract.engine_contract === C.STREET_ENGINE_CONTRACT &&
-       contract.normalization_contract === C.STREET_NORMALIZATION_CONTRACT));
-  }
-  if (!compatible(obj.engine)) return no("not a supported arrival engine contract");
+  if (!arrivalContractsMatch(obj.engine)) return no("not a supported arrival engine contract");
   var model = obj.model;
   if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0) return no("the model state is missing");
-  if (model.state === "ready" && !(compatible(model.identity) &&
-      model.identity.engine_contract === obj.engine.engine_contract &&
-      model.identity.normalization_contract === obj.engine.normalization_contract &&
-      typeof model.identity.sha256 === "string" && /^[0-9a-f]{64}$/.test(model.identity.sha256) &&
-      model.identity.short_hash === model.identity.sha256.slice(0, 12))) {
+  if (model.state === "ready" && !arrivalModelIdentityOk(model.identity, obj.engine)) {
     return no("a ready model has no identity");
   }
   var byKey = Object.create(null);
@@ -393,6 +397,9 @@ function arrivalBadge(env, recordId, trust){
   var more = mine.length > 1 ? " (" + mine.length + " today)" : "";
   if (!pending.length) return {text: "Today's inspections completed" + more, stop: mine[0].key, timed: false};
   var next = pending[0];
+  if (next.progress === "passed") {
+    return {text: "Inspection today: no result entered yet" + more, stop: next.key, timed: false};
+  }
   if (trust && trust.badgeTimes && next.prediction) {
     return {text: "Inspection today ~" + next.prediction.projected + more, stop: next.key, timed: true,
       lowConfidence: next.prediction.low_confidence};
@@ -555,11 +562,11 @@ function arrivalAccuracyHtml(answer){
   var t = answer.totals;
   rows.push('<tr class="arr-acc-total"><th scope="row">All days shown</th><td>' + esc(String(t.first ? t.first.n : 0)) + '</td>' +
     cells(t.first) + cells(t.last) + '</tr>');
-  return '<p class="arr-acc-help">Morning is the first time shown for each inspection; Latest is the last time shown ' +
-    'before its result was entered. Only times shown before the result count. The entered time can be later than the arrival. ' +
+  return '<p class="arr-acc-help">First loaded is the first forecast kept on this computer; Latest is the last retained forecast ' +
+    'before its result was entered. Only forecasts loaded before the entered minute count. First loaded may be later than morning. The entered time can be later than the arrival. ' +
     'Lean: whether the projections were usually earlier or later than the entered times.</p>' +
     '<div class="arr-acc-wrap"><table class="arr-acc"><thead><tr><th rowspan="2" scope="col">Day</th><th rowspan="2" scope="col">Inspections compared</th>' +
-    '<th colspan="4" scope="colgroup">Morning</th><th colspan="4" scope="colgroup">Latest</th></tr><tr>' +
+    '<th colspan="4" scope="colgroup">First loaded</th><th colspan="4" scope="colgroup">Latest before result</th></tr><tr>' +
     ["Average miss", "Within 15 min", "Inside window", "Lean", "Average miss", "Within 15 min", "Inside window", "Lean"].map(function(h){
       return '<th scope="col">' + esc(h) + '</th>';
     }).join("") + '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
@@ -572,8 +579,10 @@ function arrivalsAccuracyLoad(){
   body.innerHTML = '<p>Reading…</p>';
   arrivalsFetchJson("arrival_accuracy.json").then(function(answer){
     body.innerHTML = arrivalAccuracyHtml(answer);
-  }, function(){
-    body.innerHTML = '<p class="arr-none">The local dashboard did not answer. Try again later.</p>';
+  }, function(err){
+    var message = err && err.body && err.body.message ? String(err.body.message)
+      : "The local dashboard did not answer. Try again later.";
+    body.innerHTML = '<p class="arr-none">' + esc(message) + '</p>';
   });
 }
 

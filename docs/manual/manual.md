@@ -139,14 +139,19 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   incomplete-route notices before answering a caller. Tied orders at different
   sites may swap.
 - **How close were the projected times?** (below the board) compares the times
-  this computer showed with the entered times over the last ten days it kept.
+  this computer loaded with the entered times over the last ten days it kept.
+  **First loaded** may be later than morning. **Latest before result** uses the
+  latest retained forecast from before the entered minute. The following working
+  day must end before a score becomes final, so late entries are still included.
 - **Earlier day's results** (the switch under the heading) shows a past day's
   morning projection beside each inspection's entered time: summary cards,
   one row per inspector, then every inspection with its difference and whether
   it fell within the window. It opens on the previous working day (weekends and city
   holidays skipped); choose another
   with **Day**. **Copy list** gives the same columns as the emailed comparison
-  spreadsheet.
+  spreadsheet. Summary cards cover the full day; Inspector and Show narrow the
+  inspection rows. A type-change match must be on the same permit and be clear.
+  Work on another permit or an ambiguous match stays unpaired.
 
 New releases enable routes and times by default. Your support contact can turn
 either off in the computer's settings. Staff acceptance and the 20-stop Accela

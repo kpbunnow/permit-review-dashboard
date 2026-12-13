@@ -439,3 +439,21 @@ of synthetic tests and the later 6.51 shared-default change.
 Restart persistence, cold sign-in and another intended account remain pending;
 no full-view or multi-account acceptance is inferred from the brief confirmation.
 No case identifiers, staff data or session contents are retained.
+
+
+## 2026-12-13 final deployment review — 6.81, automated evidence only
+
+Reviewed main 6.80 and PRs #219–#222, preserving accepted earlier source and
+staff results. Version 6.81 corrects live same-site anchors, local accuracy
+eligibility/history recovery, independent read channels and the earlier-day
+comparison's matching and response checks. Model schemas 1/2, three-minute
+transitions, fixed SQL and explicit source/profile choices are preserved.
+
+On December 13 the maintainer confirmed that the new live-progress and earlier-day comparison views are **not yet tested on a city workstation**. The maintainer also confirmed that type-change fallback must require the same Accela parent record. This is **not a new city-workstation acceptance record**. The already recorded
+first street-001 city training/activation remains evidence for that run, not
+proof of a later fitted model, live-progress behavior or historical comparison.
+Use the [dated deployment checklist](DEPLOYMENT_CHECKS_2026-12-14.md) and record
+Pass/Fail/Blocked, particularly for the second intended account, Q-7, current
+query load, same-site progress, exact/type-change/unpaired matching and rollback.
+My work & team testing remains deferred. No live city service was contacted or
+staff/model deployment performed during automated review.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.81
+
+Final deployment review of 6.77–6.80:
+
+- Live progress reuses the entered visit for another inspection at that same address, without inventing a new drive/site duration. Low-confidence windows use the full route's visit count. The three-minute transition policy and model schemas 1/2 remain compatible.
+- Accuracy excludes already-resulted and same-minute-or-later responses; bounded distinct forecast revisions retain the latest eligible forecast through delayed result reads. Damaged local history is ignored safely. Scores wait until at least two calendar days and after the following city working day; older cached scores are recomputed once under the corrected policy. First loaded is no longer labelled Morning.
+- Accuracy and historical comparison reads have separate bounded channels, so slow past-day queries cannot hold today's board lock. Duplicate requests return actionable busy messages. Accuracy stops starting further queries after its read budget.
+- Earlier-day type-change fallback requires the same inspector, Accela parent and site, different types and an unambiguous match on both sides. Unusable results cannot steal a candidate. Zero-result inspectors stay in summaries/filters. Outside-window distances round upward and flags use the actual boundary.
+- The page rejects wrong-day comparisons, duplicate/incomplete identities, unsupported models and inconsistent summaries. Completed-result and route budgets stay separate. Retry/refresh messages identify what is still being read.
+- [Deployment checks](docs/DEPLOYMENT_CHECKS_2026-12-14.md) separate automated evidence from pending city acceptance. No live SQL/SSRS/Accela, staff deployment, model activation or source/query change was performed during the review.
+
 ## 6.80
 
 - **Earlier day's results skips city holidays.** The view now opens on the previous working day, skipping weekends and City of Madison holidays (the Monday after Christmas 2026 opens on Wednesday the 23rd; the Monday after Thanksgiving on the Wednesday before). The server uses the same holiday rules as the page's business-day counts, including Ho-Chunk Day, Christmas Eve and New Year's Eve, a Sunday holiday observed on Monday and a Saturday holiday closing no weekday. A test holds the two copies of the rules to the same answer for 2020-2045.

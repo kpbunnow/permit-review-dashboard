@@ -11,27 +11,26 @@ rows stay visible. Trips without usable coordinates or a mapped route use
 the model's typical calculated travel time, including one transition. The
 board and connection checks identify this fallback.
 
-This changes the model format. Existing reference packs retain their original
-engine until you activate a newly trained street pack. 6.77 packs (model schema
-2, fitted day rules) need 6.77 clients: update every client before activating
-one; an older client refuses it and keeps its last good model. 6.76 street
-packs keep working unchanged on 6.77. They cannot supply
-site-duration tables because their transit tables include both site and drive
-time. Retrain with 6.76; do not edit an older export to change its allowance.
-The existing end-of-day compression rule is unchanged; an overloaded route
-can still have optimistic late-day projections and needs separate review.
+Reference packs retain their original combined-transit engine; they cannot
+supply the separate site-duration tables. Street packs from 6.76 (model schema
+1) and 6.77 onward (schema 2 with fitted day rules) remain supported by 6.81.
+Update all clients before activating a newer-format pack. Version 6.81 fixes
+live progress and local comparison/history handling; it does not retrain,
+activate or change the parameters in the existing street-001 pack. The fitted
+end-of-day compression policy remains in use and can still make overloaded
+late-day routes optimistic; do not silently change a pack's written rules.
 
 Since 6.78 the board also follows the day (`arrival_progress.py`): the stops
 after an inspector's latest entered result today are projected from that
 result (anchored at its entered time; no first-visit table), and each
 computer keeps the times it showed (`arrival_history`, `arrival_accuracy.py`)
 and compares them with the entered times under **How close were the projected
-times?**. Those figures measure what staff actually saw, including the
+times?**. These figures compare retained forecasts supplied to this computer, including
 progress updates; the `train` tables remain the way to compare models.
 
 ## Prepare on the city workstation
 
-1. Use the 6.76 application or developer kit. Staff need no extra Python
+1. Use the reviewed 6.81 application or developer kit. Staff need no extra Python
    packages, map download, Git or database permissions beyond the existing
    approved sources. Update pilot clients before activating the new format;
    an older client rejects it and uses its compatible last-good pack, if any.
@@ -68,10 +67,10 @@ does not replace a holdout workday. Invalid or insufficient inputs do not
 produce an export.
 
 `train` prints two score tables, each beside the published pack. Compare on the
-first, **as the morning board projects**: route-sheet visits only, so time
-spent on inspections added during the day counts against the projection, as it
-does for staff at 8 AM. The second replays every recorded visit, added ones
-included. Since 6.77 it also prints two day rules fitted on the training days:
+first, **routed visits replayed in recorded order**: route-sheet visits only,
+so time spent on inspections added during the day counts against the projection.
+This is not the planned route order staff saw at 8 AM. The second replays every
+recorded visit, added ones included. Since 6.77 it also prints two day rules fitted on the training days:
 extra minutes per visit beyond learned site time and drive (lunch, meetings,
 added work, visits without coordinates) and the end-of-day compression point
 (3:15 to 4:15 PM). Both are chosen for the lowest average error on the
@@ -137,3 +136,26 @@ leave a compatible per-user last-good copy in use; its map and model are one
 atomic bundle. With neither usable pack nor saved copy, staff see routes with
 no times. Real city accuracy, two-account/share recovery and SA18 acceptance
 remain separate from automated tests.
+
+## Final-review checks (6.81)
+
+- A pending inspection at the anchor's same address shares that visit, without
+  a second drive/site duration. The full visit count sets its confidence band.
+- Earlier-day fallback matching requires a different type, the same inspector,
+  Accela parent and address, and an unambiguous match on both sides. Other cases
+  stay unpaired. An inspector with zero entered results remains selectable.
+- Local accuracy keeps the first forecast and up to sixteen latest distinct
+  revisions per inspection, inside the existing file/retention limits. Only
+  observations strictly before the entered minute qualify. Old files remain
+  readable; they cannot recover revisions that older versions never retained.
+- Scores become final only after at least two calendar days and after the
+  following city working day has ended. Older cached scores are recomputed
+  once under the corrected policy. Damaged files are ignored rather than
+  allowed to break the board; a slow accuracy read stops starting more queries
+  after its budget. Existing individual source deadlines are unchanged.
+- A read crossing midnight does not write the previous day's answer with the
+  new day's timestamp. Busy past-day/accuracy reads do not hold the board lock.
+
+Use the [deployment checklist](DEPLOYMENT_CHECKS_2026-12-14.md) for the actual
+city source, second-account, progress, matching and rollback checks. Automated
+fixtures do not establish those results.

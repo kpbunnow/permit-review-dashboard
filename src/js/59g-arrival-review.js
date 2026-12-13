@@ -6,8 +6,8 @@
 // emailed morning spreadsheet ("Inspection Projection Comparison"). The
 // server (arrival_review.py) projects the chosen day's route sheet again
 // with the model in use today and matches each entered result to its stop:
-// the exact inspection first, then the same inspector at the same site
-// when the type was changed on site. This partial reads that answer
+// the exact inspection first, then a unique different-type candidate for the same inspector, parent and
+// site. This partial reads that answer
 // strictly and lays it out in the board's own style: summary tiles, one
 // row per inspector, then each inspector's inspections, then the entered
 // results with no projection and the projected stops with no result.
@@ -30,45 +30,67 @@ var ARRIVAL_REVIEW_COPY_COLUMNS = ["Inspector ID", "Inspector", "Permit Number",
   "Flag (>45 min outside)", "Type Changed On-Site?", "Inspection Result"];
 
 function arrivalReviewNumber(v){ return typeof v === "number" && isFinite(v); }
+function arrivalReviewCount(v){ return arrivalReviewNumber(v) && v >= 0 && Math.floor(v) === v &&
+  v <= CONFIG.ARRIVALS.MAX_STOPS + CONFIG.ARRIVALS.MAX_REVIEW_RESULTS; }
 
 function arrivalReviewProjectedOk(p){
   return p === null || !!(p && typeof p === "object" &&
     ["pred_min", "earliest_min", "latest_min"].every(function(f){ return arrivalReviewNumber(p[f]); }) &&
     p.earliest_min <= p.pred_min && p.pred_min <= p.latest_min &&
-    ["projected", "earliest", "latest"].every(function(f){ return ARRIVAL_TIME_RE.test(p[f] || ""); }));
+    ["projected", "earliest", "latest"].every(function(f){ return ARRIVAL_TIME_RE.test(p[f] || ""); }) &&
+    typeof p.low_confidence === "boolean");
 }
 
 function arrivalReviewStopOk(r){
   if (!r || typeof r !== "object" || typeof r.key !== "string" || !r.key) return false;
   var parent = r.parent;
   if (!parent || typeof parent !== "object" || !["agency", "id1", "id2", "id3", "record_id"].every(function(f){
-    return typeof parent[f] === "string" && parent[f].length <= 400;
+    return typeof parent[f] === "string" && !!parent[f] && parent[f].length <= 400 &&
+      (f === "record_id" || parent[f].indexOf("|") < 0);
   })) return false;
   var texts = ["inspector_id", "inspector_name", "address", "inspection_type", "inspection_category", "status"];
   for (var i = 0; i < texts.length; i++) {
     if (r[texts[i]] !== undefined && !arrivalText(r[texts[i]], 801)) return false;
   }
-  return arrivalText(r.inspection_id) && arrivalReviewProjectedOk(r.projected);
+  return typeof r.inspection_id === "string" && !!r.inspection_id && r.inspection_id.length <= 400 &&
+    r.inspection_id.indexOf("|") < 0 && r.key === [parent.agency, parent.id1, parent.id2, parent.id3, r.inspection_id].join("|") &&
+    arrivalText(r.actual_text === undefined ? null : r.actual_text, 801) && arrivalReviewProjectedOk(r.projected);
 }
 
 // Read /arrival_review.json. Returns {ok: true, review} or {ok: false,
 // problem}; a malformed answer is refused whole.
-function parseArrivalReview(obj){
+function parseArrivalReview(obj, expectedDate){
   function no(problem){ return {ok: false, problem: problem}; }
   if (!obj || typeof obj !== "object" || obj.format !== "DashboardArrivalReview" || obj.schema !== 1) {
     return no("not a supported results answer");
   }
   if (typeof obj.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(obj.date)) return no("the answer has no day");
+  var dayMs = Date.parse(obj.date + "T12:00:00Z");
+  if (!isFinite(dayMs) || new Date(dayMs).toISOString().slice(0, 10) !== obj.date ||
+      (expectedDate && obj.date !== expectedDate)) return no("the answer is for another or invalid day");
   if (obj.state === "failed") return {ok: true, review: {date: obj.date, failed: true, category: String(obj.category || "unknown")}};
   if (obj.state !== "complete" && obj.state !== "no_projection") return no("the answer state is unknown");
   if (!Array.isArray(obj.rows) || !Array.isArray(obj.unentered) || !Array.isArray(obj.inspectors) ||
       !obj.summary || typeof obj.summary !== "object") return no("the answer has no rows");
-  if (obj.rows.length > CONFIG.ARRIVALS.MAX_STOPS || obj.unentered.length > CONFIG.ARRIVALS.MAX_STOPS) {
+  if (obj.rows.length > CONFIG.ARRIVALS.MAX_REVIEW_RESULTS || obj.unentered.length > CONFIG.ARRIVALS.MAX_STOPS ||
+      obj.inspectors.length > CONFIG.ARRIVALS.MAX_REVIEW_RESULTS + CONFIG.ARRIVALS.MAX_STOPS) {
     return no("the answer has more inspections than allowed");
+  }
+  var model = obj.model;
+  if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0 || !arrivalContractsMatch(obj.engine) ||
+      (model.state === "ready" && !arrivalModelIdentityOk(model.identity, obj.engine)) || obj.flag_minutes !== 45) {
+    return no("the comparison model or rule is unsupported");
+  }
+  var keys = Object.create(null), owners = Object.create(null);
+  function place(r){
+    if (keys[r.key]) return false;
+    keys[r.key] = true;
+    if (r.inspector_id) owners[r.inspector_id] = true;
+    return true;
   }
   for (var i = 0; i < obj.rows.length; i++) {
     var r = obj.rows[i];
-    if (!arrivalReviewStopOk(r) || ARRIVAL_REVIEW_RESULTS.indexOf(r.result) < 0 ||
+    if (!arrivalReviewStopOk(r) || !place(r) || ARRIVAL_REVIEW_RESULTS.indexOf(r.result) < 0 ||
         typeof r.flag !== "boolean" || typeof r.type_changed !== "boolean" ||
         !(r.actual === null || (r.actual && arrivalMinutes(r.actual.minutes) && ARRIVAL_TIME_RE.test(r.actual.time || ""))) ||
         !(r.reason === null || typeof r.reason === "string") ||
@@ -80,20 +102,41 @@ function parseArrivalReview(obj){
     if (compared !== !!(r.projected && r.actual && arrivalReviewNumber(r.diff) && arrivalReviewNumber(r.outside_by))) {
       return no("a result row's comparison is incomplete");
     }
+    if ((compared && model.state !== "ready") || (r.projected && model.state !== "ready") ||
+        (!compared && (r.diff !== null || r.outside_by !== null || r.flag)) ||
+        (r.result === "within" && r.outside_by !== 0) || (r.result === "outside" && r.outside_by <= 0) ||
+        r.flag !== (r.result === "outside" && r.outside_by > obj.flag_minutes)) return no("a comparison is inconsistent");
   }
   for (var u = 0; u < obj.unentered.length; u++) {
-    if (!arrivalReviewStopOk(obj.unentered[u]) || !obj.unentered[u].projected) return no("a projected stop is malformed");
+    if (!arrivalReviewStopOk(obj.unentered[u]) || !place(obj.unentered[u]) || !obj.unentered[u].projected ||
+        model.state !== "ready") return no("a projected stop is malformed");
   }
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
-  if (!counts.every(function(f){ return arrivalReviewNumber(obj.summary[f]); })) return no("the summary is malformed");
+  if (!counts.every(function(f){ return arrivalReviewCount(obj.summary[f]); })) return no("the summary is malformed");
+  function consistent(summary, rows, unentered){
+    function n(result){ return rows.filter(function(r){ return r.result === result; }).length; }
+    var within = n("within"), outside = n("outside"), matched = within + outside;
+    return summary.completed === rows.length && summary.matched === matched && summary.within === within &&
+      summary.outside === outside && summary.no_projection === n("no_projection") && summary.not_usable === n("not_usable") &&
+      summary.flagged === rows.filter(function(r){ return r.flag; }).length && summary.unentered === unentered.length &&
+      (matched ? arrivalReviewNumber(summary.within_share) && Math.abs(summary.within_share - within / matched) <= 0.000501 &&
+        arrivalReviewNumber(summary.mean_diff) && arrivalReviewNumber(summary.mean_abs) && summary.mean_abs >= 0
+        : summary.within_share === null && summary.mean_diff === null && summary.mean_abs === null);
+  }
+  if (!consistent(obj.summary, obj.rows, obj.unentered)) return no("the summary does not match its inspections");
+  var inspectors = Object.create(null);
   for (var k = 0; k < obj.inspectors.length; k++) {
     var ins = obj.inspectors[k];
-    if (!ins || typeof ins.inspector_id !== "string" || !arrivalText(ins.inspector_name === undefined ? null : ins.inspector_name, 801) ||
-        !["completed", "matched", "within", "outside", "flagged", "unentered"].every(function(f){ return arrivalReviewNumber(ins[f]); })) {
+    if (!ins || typeof ins.inspector_id !== "string" || !ins.inspector_id || inspectors[ins.inspector_id] ||
+        !arrivalText(ins.inspector_name === undefined ? null : ins.inspector_name, 801) ||
+        !consistent(ins, obj.rows.filter(function(r){ return r.inspector_id === ins.inspector_id; }),
+          obj.unentered.filter(function(r){ return r.inspector_id === ins.inspector_id; }))) {
       return no("an inspector summary is malformed");
     }
+    inspectors[ins.inspector_id] = true;
   }
-  var model = obj.model && typeof obj.model === "object" ? obj.model : {state: "not_enabled", identity: null};
+  if (Object.keys(inspectors).length !== Object.keys(owners).length ||
+      Object.keys(owners).some(function(who){ return !inspectors[who]; })) return no("an inspector summary is missing");
   return {ok: true, review: {date: obj.date, failed: false, state: obj.state, model: model,
     calculated_at: obj.calculated_at, source: obj.source || {}, flagMinutes: obj.flag_minutes || 45,
     rows: obj.rows, unentered: obj.unentered, summary: obj.summary, inspectors: obj.inspectors}};
@@ -172,6 +215,7 @@ function arrivalReviewHtml(review, opts){
   }
   lines.push("Entered is when the result was entered in Accela, which can be after the arrival. " +
     "Difference is entered minus projected: positive means later than projected.");
+  if (opts.inspector || opts.show) lines.push("Summary counts cover the full day; your choices narrow the inspection rows below.");
   out.push('<div class="arr-trust">' + lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div>');
   function tile(n, label, cls){
     return '<div class="m-tile' + (cls ? " " + cls : "") + '"><span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span></div>';
@@ -198,7 +242,7 @@ function arrivalReviewHtml(review, opts){
           '<td>' + ins.flagged + '</td><td>' + ins.unentered + '</td></tr>';
       }).join("") + '</tbody></table></div>');
   }
-  var compared = {}, order = [], extra = [];
+  var compared = Object.create(null), order = [], extra = [];
   review.rows.forEach(function(r){
     if (!arrivalReviewShown(r, opts)) return;
     if ((r.result === "within" || r.result === "outside" || r.result === "not_usable") && r.inspector_id) {
@@ -208,7 +252,7 @@ function arrivalReviewHtml(review, opts){
       extra.push(r);
     }
   });
-  var names = {};
+  var names = Object.create(null);
   review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
   function group(key, heading, meta, rows, cls){
     out.push('<section class="arr-group' + (cls ? " " + cls : "") + '" data-group="' + esc(key) + '"><h3>' + esc(heading) + '</h3>' +
@@ -302,7 +346,7 @@ function arrivalReviewLoad(){
   renderArrivalReview();
   return arrivalsFetchJson("arrival_review.json" + (date ? "?date=" + encodeURIComponent(date) : "")).then(function(body){
     if (gen !== ARV.gen) return;
-    var read = parseArrivalReview(body);
+    var read = parseArrivalReview(body, date);
     ARV.review = read.ok ? read.review : null;
     ARV.problem = read.ok ? "" : read.problem;
   }, function(err){
@@ -343,7 +387,8 @@ function renderArrivalReview(){
     }
   }
   var fresh = document.getElementById("arrReviewFresh");
-  if (fresh) fresh.textContent = r && !r.failed ? "Results for " + r.date + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
+  if (fresh) fresh.textContent = ARV.loading ? "Reading results; any values below are from the previous read…"
+    : r && !r.failed ? "Results for " + r.date + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
   if (ARV.loading && !r) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>Reading that day\'s routes and results…</p></div></div>';
   else if (ARV.problem) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>' + esc("That day's results could not be read (" + ARV.problem + ").") + '</p></div></div>';
   else body.innerHTML = arrivalReviewHtml(r, arrivalReviewOpts());

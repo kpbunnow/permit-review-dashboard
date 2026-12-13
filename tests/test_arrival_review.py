@@ -7,6 +7,7 @@ Synthetic only: the page fixtures' day and its synthetic completed rows
 import datetime
 import importlib.util
 import json
+import math
 import os
 import sys
 import unittest
@@ -50,7 +51,7 @@ class CompareTests(unittest.TestCase):
         r = rows(answer())["810008"]
         p = r["projected"]
         self.assertEqual(r["diff"], round(640 - p["pred_min"]))           # positive: later than projected
-        self.assertEqual(r["outside_by"], round(640 - p["latest_min"]))
+        self.assertEqual(r["outside_by"], math.ceil(640 - p["latest_min"]))
         self.assertTrue(r["flag"])
         self.assertGreater(r["outside_by"], rv.FLAG_MINUTES)
 
@@ -99,7 +100,7 @@ class CompareTests(unittest.TestCase):
                 imports.update(a.name for a in node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
-        self.assertEqual(imports, {"arrival_actuals", "arrival_engine"})
+        self.assertEqual(imports, {"arrival_actuals", "arrival_engine", "math"})
 
 
 class RuntimeTests(unittest.TestCase):

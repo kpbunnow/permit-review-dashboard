@@ -167,7 +167,7 @@
    "inspector_id": "BIZAA",
    "inspector_name": "Pat Example",
    "key": "MADISON|26SYN|00000|70005|819001",
-   "outside_by": 80,
+   "outside_by": 81,
    "parent": {
     "agency": "MADISON",
     "id1": "26SYN",
@@ -209,7 +209,7 @@
    "inspector_id": "BIZCC",
    "inspector_name": "Sam Test",
    "key": "MADISON|26SYN|00000|70008|810008",
-   "outside_by": 104,
+   "outside_by": 105,
    "parent": {
     "agency": "MADISON",
     "id1": "26SYN",
