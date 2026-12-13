@@ -168,7 +168,22 @@ function diagnosticsLines(report, reports){
         plain(a.calibrated_through, 10) + ", from the " + (a.model_origin === "last_good" ? "saved copy on this computer" : "shared folder") +
         (a.model_stale ? ", not recalibrated recently" : "")
       : "not available (" + plain(a.model_category || "unknown", 30) + ")";
-    lines.push("- inspections (information): route source " + plain(a.route_source || "unknown", 20) + "; model " + model);
+    // 6.70: which routes this server reads, how its latest read went, and
+    // whether times are switched on (arrival_routes / arrival_times).
+    var source = {live: "live from Accela", not_verified: "off", synthetic: "a synthetic test file"}[a.route_source] ||
+      plain(a.route_source || "unknown", 20);
+    var whole = function(v){ return typeof v === "number" && isFinite(v) && v >= 0 && Math.floor(v) === v; };
+    var ago = whole(a.route_read_minutes_ago) ? ", " + a.route_read_minutes_ago + " min ago" : "";
+    var read = !a.route_read ? "no read since the app started"
+      : a.route_read === "ok" ? "last read ok" + (whole(a.route_stops) ? ", " + a.route_stops + " stops" : "") + ago
+      : "last read failed (" + plain(a.route_read, 20) + ")" + ago;
+    var times = a.times === "on" ? "times on" : a.times === "off" ? "times off (route order only)" : "times unknown";
+    // How the projected legs measured distance: the geocode coverage in use.
+    var legs = a.route_legs && typeof a.route_legs === "object" && whole(a.route_legs.geocode) &&
+      whole(a.route_legs.street) && whole(a.route_legs.none)
+      ? "; distance " + a.route_legs.geocode + " geocoded, " + a.route_legs.street + " by house number, " +
+        a.route_legs.none + " unknown" : "";
+    lines.push("- inspections (information): routes " + source + "; " + read + legs + "; " + times + "; model " + model);
   }
   var workers = workerStatsLine(report.sql_workers);
   if (workers) lines.push(workers);

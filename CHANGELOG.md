@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.70
+
+**The Inspections section appears, with today's routes read live from Accela and projected times once a model is published** (roadmap IA1; everything on by default at the maintainer's request: expect some rough edges):
+
+- a fixed, read-only query reads one day's Building inspections that have a route order, live from Accela through ERDBPROD (the same population as the "Inspection Route Sheet For Projection" report, verified on a city PC in the IA0 intake). The server reads it; the page never names it;
+- it is on by default: the release's `launcher_settings.ini` says `arrival_routes = live`. A computer that should not show the section sets `arrival_routes = off` in its own `settings.ini`. The 20-stop comparison with Accela (intake Q-7) is still to be done;
+- stops sharing an order number are sorted by inspection number; two stops at the same address share an order without a note, and two at different addresses keep their times with the note "Same order as another stop; times may swap";
+- **projected times are on by default:** a new setting, `arrival_times`, ships `on`. Times appear once a model pack is published to the `arrival_model` folder (inside `update_source`, or `arrival_model_source`); until then the section shows route order only. Set `arrival_times = off` to keep route order only even when a model is published (the model is still read and checked, so the connection checks say whether it would be usable);
+- the connection checks' Inspections line now says, in plain words, where routes come from (live from Accela, off, or a test file), how the latest route read went (ok with its stop count, or the failure code) and how many minutes ago, how today's projected travel legs measured distance (geocoded, by house number, or unknown), and whether times are on;
+- `--diagnose --database` gains a count of inspections on today's routes (counts only).
+
 ## 6.69
 
 **Nothing changes on screen.** The connection checks in "Report a problem" (and `--diagnose`) gain one information line about the PowerShells kept running for database queries (roadmap PERF2: measure reuse before tuning it):

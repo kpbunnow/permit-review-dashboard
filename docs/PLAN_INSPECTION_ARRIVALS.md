@@ -81,6 +81,41 @@ inspector-day route, independently of plan-review or issued-summary coverage.
 Requirements R-RD-1–R-RD-8, R-UI-1/R-UI-2/R-UI-9 and R-SV-1/R-SV-4 remain the
 source-integration contract.
 
+**Status (6.70):** steps 1–3 and the route source half of step 5 are built:
+`ROUTE_DAY_SQL`, `DATABASE_VIEWS["route_day"]` (read by the server only),
+`db_route_day_live`, `LiveRouteSource` and the per-computer `arrival_routes`
+setting (shipped `live`, the maintainer's choice). The tie rule is the one in the intake (numeric order,
+then inspection number; a note only for different addresses). Step 4's gate
+is `arrival_times` (route order only when off); at the maintainer's request
+(2026-12-13) the release ships routes and times on, so times appear as soon
+as a model pack is published. Step 5's diagnostics line reports the route
+source, the latest read's outcome, stop count and age, how the projected
+legs measured distance, and the times switch. Still open: the Q-7
+comparison listed in the intake, and the distance findings below.
+
+**Distance and geocoding (reviewed 2026-12-13).** The dashboard never calls
+a geocoder or a map service. A leg's distance band comes from the model
+pack's `geocodes` table (Census-geocoded `[lat, lon]` per canonical address
+key, about 85,000 Madison addresses in the model lab's cache, exported by
+`ia-export-dashboard-model`): straight-line (haversine) miles, near under
+0.5, mid to 2.0, far beyond. The band only picks which historical
+travel-time bucket applies; there is no road distance or traffic. When
+either address is missing from the table the reference fallback applies:
+the difference in house numbers (even on different streets), else "far".
+This matches the model lab exactly (parity vectors); changing it is a
+model-lab change. Known gaps, to measure with the connection checks'
+leg counts once a pack is published:
+
+- `address_key` strips a unit only directly after the house number. The
+  live (and route sheet) format puts a unit after the direction
+  (`415 N 2 LAKE ST`), and fractions (`415 1/2 LAKE ST`) stay, so those keys
+  are unlikely to be in the table and fall back to house numbers.
+- New addresses (new construction) are missing until the model lab's cache
+  is extended (`geocode.py prepare/process`, Census batch) and a pack is
+  re-exported; the dashboard has no live lookup.
+- The house-number fallback can call two stops on different streets "near".
+  A same-street-only rule would need retraining with the same rule.
+
 **Instructions:**
 
 1. Implement fixed, date-bound `ROUTE_DAY_SQL` in `report_scripts.py` using the

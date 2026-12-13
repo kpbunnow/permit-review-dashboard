@@ -1216,6 +1216,77 @@ WHERE A.SERV_PROV_CODE = 'MADISON' AND A.B1_ALT_ID = ?
 ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC;
 """, params=("@p_record",))
 
+# One day's inspection routes for the Inspections section (IA1, 6.70). Every
+# rule here was checked on the city PC on December 13, 2026
+# (docs/SQL_INTAKE_IA_ROUTE_DAY.md; counts only):
+#   - It copies the SSRS report "Inspection Route Sheet For Projection" (the
+#     sheet the arrival model learned from): Building records
+#     (V_RECORD.RECORD_TYPE_TYPE), inspections scheduled on the day, and only
+#     those the inspector has given a route order. No status filter: a
+#     resulted stop keeps its order and stays on the route. That report reads
+#     the AccelaReporting daily copy; inspectors set the order the same
+#     morning, so this reads live V_INSPECTION through ERDBPROD instead.
+#     Over four weeks the live and copied inspections, types and categories
+#     agreed for all 2,362 routed stops.
+#   - ROUTE_ORDER (varchar) is a whole positive number, a relative rank;
+#     G6ACTION.INSP_SEQ_NBR is NOT the route order (it follows the type).
+#   - The address is written as the sheet writes it: number, fraction,
+#     direction, UNIT, street, suffix, suffix direction, no "#" (the model's
+#     address keys come from the sheet; ADDRESS_LINE_SQL's ", #unit" form
+#     matched only 93%). Primary address first, as everywhere else: 2,313 of
+#     2,362 identical.
+#   - The inspector is INSPECTOR_USERID (two inspectors share a last name);
+#     the names come from G6ACTION (one row per inspection, G6_ACT_NUM unique
+#     per agency) for display only.
+#   - At most 27 stops on one route and 171 routes in four weeks. TOP (2001)
+#     bounds the answer; over 2,000 the server refuses it whole.
+# The date is a bound parameter (? / @p_date), never text.
+ROUTE_ADDRESS_SQL = """    SELECT TOP 1 UPPER(LTRIM(
+             ISNULL(RTRIM(CAST(y.B1_HSE_NBR_START AS CHAR)),'')
+           + CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'') <> '' THEN ' ' + y.B1_HSE_FRAC_NBR_START ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_DIR,'')            <> '' THEN ' ' + y.B1_STR_DIR            ELSE '' END
+           + CASE WHEN ISNULL(y.B1_UNIT_START,'')         <> '' THEN ' ' + y.B1_UNIT_START         ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
+           + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
+           )) AS Address
+    FROM dbo.B3ADDRES AS y
+    WHERE y.SERV_PROV_CODE = 'MADISON' AND y.B1_PER_ID1 = i.T_ID1
+      AND y.B1_PER_ID2 = i.T_ID2 AND y.B1_PER_ID3 = i.T_ID3 AND y.REC_STATUS = 'A'
+    ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR"""
+
+# The routed stops: shared by ROUTE_DAY_SQL and its count-only probe.
+ROUTE_DAY_CANDIDATE_FROM_SQL = (
+    "FROM dbo.V_INSPECTION AS i JOIN dbo.V_RECORD AS r ON r.RECORD_ID = i.RECORD_ID "
+    "WHERE r.RECORD_TYPE_TYPE = 'Building' AND i.ROUTE_ORDER IS NOT NULL")
+
+ROUTE_DAY_SQL = remote_batch(r"""
+SET NOCOUNT ON;
+DECLARE @d date = ?;
+
+SELECT TOP (2001) 'MADISON' AS Agency,
+       i.T_ID1 AS AccelaID1, i.T_ID2 AS AccelaID2, i.T_ID3 AS AccelaID3,
+       CONVERT(varchar(20), i.INSPECTION_ID) AS InspectionId,
+       i.RECORD_ID AS RecordID,
+       CONVERT(varchar(10), i.DATE_SCHEDULED, 23) AS ScheduledDate,
+       NULLIF(LTRIM(RTRIM(i.INSPECTOR_USERID)),'') AS InspectorId,
+       NULLIF(LTRIM(RTRIM(g.GA_FNAME)),'') AS InspectorFirst,
+       NULLIF(LTRIM(RTRIM(g.GA_LNAME)),'') AS InspectorLast,
+       NULLIF(LTRIM(RTRIM(i.ROUTE_ORDER)),'') AS RouteOrder,
+       NULLIF(a.Address,'') AS Address,
+       i.INSPECTION_TYPE AS InspectionType,
+       r.RECORD_TYPE_CATEGORY AS InspectionCategory,
+       i.STATUS AS Status, i.RESULT_TYPE AS ResultType
+/* ROUTE_DAY_CANDIDATES */
+  AND i.DATE_SCHEDULED >= @d AND i.DATE_SCHEDULED < DATEADD(day, 1, @d)
+ORDER BY i.INSPECTOR_USERID, i.INSPECTION_ID;
+""".replace("/* ROUTE_DAY_CANDIDATES */",
+            ROUTE_DAY_CANDIDATE_FROM_SQL.replace(" WHERE ",
+            "\nLEFT JOIN dbo.G6ACTION AS g\n  ON g.SERV_PROV_CODE = 'MADISON' AND g.B1_PER_ID1 = i.T_ID1"
+            " AND g.B1_PER_ID2 = i.T_ID2\n AND g.B1_PER_ID3 = i.T_ID3 AND g.G6_ACT_NUM = i.INSPECTION_ID"
+            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL + "\n) AS a\nWHERE ", 1)),
+    params=("@p_date",))
+
 # Online intake (6.50, trial; maintainer scope December 11, 2026). One row per
 # BLD record (building, plumbing, electrical and HVAC permits: every record
 # number starting BLD) whose Intake workflow task is active and not complete,
@@ -1466,6 +1537,11 @@ DB_PROBES = (
      remote_count("FROM (SELECT DISTINCT A.SERV_PROV_CODE, A.B1_PER_ID1, "
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND nr.REVIEW_BASIS IS NOT NULL) AS permits")),
+    # 6.70: today's routed Building inspections, the stops ROUTE_DAY_SQL lists
+    # (0 is normal before inspectors set their routes, and on weekends).
+    ("db_route_day_live",
+     remote_count(ROUTE_DAY_CANDIDATE_FROM_SQL + " AND i.DATE_SCHEDULED >= CAST(GETDATE() AS date) "
+     "AND i.DATE_SCHEDULED < DATEADD(day, 1, CAST(GETDATE() AS date))")),
     # Roadmap D1 (5.75): the review-history statuses HISTORY_SQL starts from
     # (Plan / Zoning Review statuses recorded in the last 180 days).
     ("db_history_live",

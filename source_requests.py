@@ -99,6 +99,9 @@ SOURCE_CONTRACT = {
     "bounds": (False, lambda v: isinstance(v, dict), "the query's own hard bounds"),
     "deprecated": (False, lambda v: v is None or isinstance(v, str), "None or what replaces it"),
     "test_only": (False, lambda v: v is True, "True (registered by a test, never shipped)"),
+    # 6.70: a view the server itself reads (the Inspections routes feed the
+    # derived /arrival_predictions.json); the page never asks for it.
+    "reader": (False, lambda v: v == "server", "\"server\" (read by the server, not the page)"),
 }
 
 

@@ -36,6 +36,7 @@ administrator approval.
 import argparse
 import base64
 import collections
+import hashlib
 import http.client
 import http.server
 import io
@@ -78,7 +79,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.69"
+VERSION = "6.70"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -279,6 +280,14 @@ INSPECTIONS_SQL_TIMEOUT = 30
 INSPECTIONS_SQL = report_scripts.INSPECTIONS_SQL
 INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 500, "max_bytes": 2 * 1024 * 1024, "max_value_chars": 4000}
 
+# One day's inspection routes (report_scripts.ROUTE_DAY_SQL, IA1 6.70): read
+# by the server for the Inspections section (arrival_service). The busiest
+# route in four weeks had 27 stops and a day about 90; 2,000 rows is far
+# above that, and an answer over it is refused whole (R-RD-8).
+ROUTE_DAY_SQL_TIMEOUT = 60
+ROUTE_DAY_SQL = report_scripts.ROUTE_DAY_SQL
+ROUTE_DAY_PAYLOAD_BUDGET = {"max_rows": 2000, "max_bytes": 2 * 1024 * 1024, "max_value_chars": 400}
+
 # Review history for the Metrics panel (report_scripts.HISTORY_SQL, roadmap
 # D1): fetched only when someone opens Metrics. Up to 180 days of statuses,
 # so it may take longer than the queues.
@@ -365,20 +374,40 @@ _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT
 #   arrival_model subfolder; validated packs are kept per user as the
 #   last-good copy (launch_app passes its folder). No folder anywhere: the
 #   answer is route order only.
-#   The routes: PLACEHOLDER. The route-day query is written after the IA0
-#   intake verifies its columns (docs/SQL_INTAKE_IA_ROUTE_DAY.md); until
-#   then the route source is "not_verified" and the page shows no
-#   Inspections section. PERMIT_DASH_ARRIVAL_FIXTURE (developers only)
-#   points at a synthetic route file instead, labelled synthetic on the page.
+#   The routes: live Accela (ROUTE_DAY_SQL, the route_day database view,
+#   6.70) where arrival_routes = live (or PERMIT_DASH_ARRIVAL_ROUTES=live).
+#   The release's launcher_settings.ini ships it live (the maintainer's
+#   choice, 2026-12-13), so the desktop app turns it on; a computer's own
+#   settings.ini can say off. Blank here (the server run on its own, tests)
+#   stays off: the route source is "not_verified" and the page shows no
+#   Inspections section.
+#   PERMIT_DASH_ARRIVAL_FIXTURE (developers only) points at a synthetic route
+#   file instead, labelled synthetic on the page; it wins over the setting.
+#   The times: arrival_times = on (or PERMIT_DASH_ARRIVAL_TIMES=on) lets a
+#   usable model project arrival times (6.70, plan IA1 step 4). Anything
+#   else, blank included, is route order only, so a model published to the
+#   shared folder never turns times on by itself where this is off. The
+#   release's launcher_settings.ini ships it on (the maintainer's choice,
+#   2026-12-13); blank here (the server alone, tests) stays off.
 ARRIVAL_FIXTURE_ENV = "PERMIT_DASH_ARRIVAL_FIXTURE"
+ARRIVAL_ROUTES_ENV = "PERMIT_DASH_ARRIVAL_ROUTES"
+ARRIVAL_ROUTE_CHOICES = ("off", "live")
+ARRIVAL_TIMES_ENV = "PERMIT_DASH_ARRIVAL_TIMES"
+ARRIVAL_TIMES_CHOICES = ("off", "on")
 ARRIVAL_MODEL_ENV = "PERMIT_DASH_ARRIVAL_MODEL_SOURCE"
 ARRIVAL_MODEL_FOLDER = "arrival_model"
 ARRIVAL_FIXTURE_BYTES = 2 * 1024 * 1024
 
 
-def _arrival_route_source():
+def _arrival_route_source(routes=""):
     path = os.environ.get(ARRIVAL_FIXTURE_ENV, "").strip()
     if not path:
+        choice = str(os.environ.get(ARRIVAL_ROUTES_ENV, "") or routes or "off").strip().lower()
+        if choice not in ARRIVAL_ROUTE_CHOICES:
+            log.warning("arrival_routes is not one of %s; inspections stay off", "/".join(ARRIVAL_ROUTE_CHOICES))
+            choice = "off"
+        if choice == "live":
+            return arrival_service.LiveRouteSource(_live_route_rows)
         return arrival_service.UnverifiedRouteSource()
     try:
         with open(path, "rb") as fh:
@@ -392,19 +421,58 @@ def _arrival_route_source():
         return arrival_service.UnverifiedRouteSource()
 
 
+def _live_route_rows(date):
+    """One day's live routes for arrival_service.LiveRouteSource: the
+    route_day database view (its cache, budget and answer checks) read into
+    rows. Failures become a RouteError category; no upstream text passes."""
+    try:
+        request = parse_view_request("route_day", urllib.parse.urlencode([("date", date)]))
+        data, cache = fetch_database_view_with_cache("route_day", request)
+    except ParameterError:
+        raise arrival_service.RouteError("date", "the requested date is not a valid YYYY-MM-DD date") from None
+    except SSRSError as exc:
+        category = "too_large" if exc.http_code == 413 else "unavailable"
+        raise arrival_service.RouteError(category, "today's inspection routes could not be read") from None
+    rows = []
+    try:
+        for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
+            if el.tag.rsplit("}", 1)[-1] == "Details":
+                rows.append(dict(el.attrib))
+                el.clear()
+    except ET.ParseError:
+        raise arrival_service.RouteError("invalid", "the route answer is not readable") from None
+    at = cache.fetched_at_for(data)
+    meta = {"schema": DATABASE_VIEWS["route_day"]["schema"],
+            "query_hash": hashlib.sha256(ROUTE_DAY_SQL.encode("utf-8")).hexdigest()[:16],
+            "freshness": "live",
+            "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at if at is not None else time.time()))}
+    return rows, meta
+
+
 ARRIVALS = arrival_service.ArrivalRuntime(None, arrival_service.UnverifiedRouteSource())
 
 
-def set_arrival_sources(model_source="", update_source="", last_good_folder=None):
+def _arrival_times_on(times=""):
+    choice = str(os.environ.get(ARRIVAL_TIMES_ENV, "") or times or "off").strip().lower()
+    if choice not in ARRIVAL_TIMES_CHOICES:
+        log.warning("arrival_times is not one of %s; times stay off", "/".join(ARRIVAL_TIMES_CHOICES))
+        return False
+    return choice == "on"
+
+
+def set_arrival_sources(model_source="", update_source="", last_good_folder=None, routes="", times=""):
     """Choose the model folder and the per-user last-good folder, and read
-    the route-source choice. Blank model_source: the update folder's
-    arrival_model subfolder; neither: no model (route order only)."""
+    the route-source and times choices. Blank model_source: the update
+    folder's arrival_model subfolder; neither: no model (route order only).
+    ``routes``: the arrival_routes setting ("off" or "live"; blank = off).
+    ``times``: the arrival_times setting ("off" or "on"; blank = off)."""
     global ARRIVALS
     folder = str(os.environ.get(ARRIVAL_MODEL_ENV, "") or model_source or "").strip().strip('"')
     if not folder and str(update_source or "").strip():
         folder = os.path.join(str(update_source).strip().strip('"'), ARRIVAL_MODEL_FOLDER)
     pack_source = arrival_model.PackSource(folder, last_good_folder) if (folder or last_good_folder) else None
-    ARRIVALS = arrival_service.ArrivalRuntime(pack_source, _arrival_route_source())
+    ARRIVALS = arrival_service.ArrivalRuntime(pack_source, _arrival_route_source(routes),
+                                              times=_arrival_times_on(times))
     return ARRIVALS
 # The page's connection checks (/diagnostics.json) are the --diagnose report
 # without the database counts. They download each report once, so one answer
@@ -604,6 +672,18 @@ DATABASE_VIEWS = {
                     "scope": "inspections with a recorded result (approved or denied) on the requested permit, newest first; leaves out cancelled, rescheduled and not yet resulted inspections",
                     "params": ({"name": "record", "type": "record", "required": True, "max_len": 30},),
                     "payload": INSPECTIONS_PAYLOAD_BUDGET},
+    "route_day": {"report": "route_day", "freshness": "live", "need_rows": False, "schema": 1,
+                  "role": "records", "load": "on demand", "probe": "db_route_day_live",
+                  "acceptance": "none yet (IA1 6.70: 20-stop comparison with Accela's Inspections screen pending, Q-7)",
+                  "required": ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "InspectionId",
+                               "RecordID", "ScheduledDate"),
+                  "columns": ("InspectorId", "InspectorFirst", "InspectorLast", "RouteOrder", "Address",
+                              "InspectionType", "InspectionCategory", "Status", "ResultType"),
+                  "grain": "one row per routed inspection",
+                  "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status; says nothing about inspections without a route order or on other record types",
+                  "params": ({"name": "date", "type": "date", "required": True},),
+                  "reader": "server",
+                  "payload": ROUTE_DAY_PAYLOAD_BUDGET},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "role": "history", "load": "on demand", "probe": "db_history_live",
                 "acceptance": "SA14 review history (accepted 2026-12-08)",
@@ -1107,6 +1187,18 @@ _SQL_REPORTS = {
                 "use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "route_day": {
+        "sql": "ROUTE_DAY_SQL", "timeout": "ROUTE_DAY_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardRouteDay", "name": "DashboardRouteDay", "tablix": "RouteDay",
+        "prefix": "", "omit_null": False,
+        "label": "inspection routes", "query_name": "ROUTE_DAY_SQL",
+        "where": "live Accela data for today's inspection routes",
+        "why": ("Today's inspection routes are read only from live Accela data, through the "
+                "reporting database's link to it, which your own account must be allowed to "
+                "use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -1454,6 +1546,7 @@ _DB_PROBE_LABELS = {
     "db_intake_queue_intake": "the Intake queue",
     "db_intake_queue_needinfo": "the Needs Information queue",
     "db_intake_queue_other": "the Left at Intake queue",
+    "db_route_day_live": "live Accela data for today's inspection routes",
 }
 
 
@@ -1474,7 +1567,8 @@ def _db_probe_failure(name, code):
                     "db_issued_assigned", "db_issued_assigned_named",
                     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
                     "db_issued_inspections_live", "db_issued_old_form", "db_intake_live",
-                    "db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other"):
+                    "db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other",
+                    "db_route_day_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1526,7 +1620,8 @@ def _db_probe_success(name, value):
                "db_intake_queue_intake": "%d new online submittals",
                "db_intake_queue_needinfo": "%d waiting on the applicant",
                "db_intake_queue_other": "%d records that moved on with Intake still open",
-               "db_site_plan_live": "%d Site Plan tasks"}[name] % value
+               "db_site_plan_live": "%d Site Plan tasks",
+               "db_route_day_live": "%d inspections on today's routes"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
 
@@ -2610,8 +2705,9 @@ _DIAG_TOKEN = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 def _arrival_diagnostics():
     """The Inspections state for the diagnostics report (plan R-SV-3):
     which route source runs and whether a projection model is usable, from
-    where and how old. Informational: it never changes the report's result
-    (the section is off until its route source is verified). Fixed codes and
+    where and how old, whether times are switched on, and how the latest
+    route read went. Informational: it never changes the report's result.
+    Fixed codes, counts and
     model identity only, each checked against a plain-token pattern; never a
     folder, file name or error text. --diagnose run by itself sees only the
     environment variables, not launcher_settings.ini."""
@@ -2619,11 +2715,26 @@ def _arrival_diagnostics():
         return value if isinstance(value, str) and _DIAG_TOKEN.match(value) else None
     try:
         status = json.loads(ARRIVALS.status()[1])
+        read = ARRIVALS.last_read_summary() or {}
     except Exception as exc:  # pylint: disable=broad-except
         log.warning("Inspections diagnostics failed (%s)", type(exc).__name__)
         return {"route_source": None, "model_available": False, "model_category": "error"}
+    # 6.70: the latest route read on this server (plan IA1 step 5): its
+    # outcome code, stop count and age in whole minutes; None when there has
+    # been no read since the app started.
+    def count(value):
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+    legs = read.get("legs")
     model = status.get("model") or {}
     return {"route_source": token(status.get("route_source")),
+            "route_read": token(read.get("outcome")),
+            "route_stops": count(read.get("stops")),
+            "route_read_minutes_ago": count(read.get("minutes_ago")),
+            # How today's projected legs measured distance (geocode, house
+            # number, neither): the model pack's geocode coverage in use.
+            "route_legs": (dict((m, count(legs.get(m))) for m in arrival_service.LEG_METHODS)
+                           if isinstance(legs, dict) else None),
+            "times": token(status.get("times")),
             "model_available": status.get("available") is True,
             "model_origin": token(status.get("origin")),
             "model_category": token(status.get("category")),

@@ -31,14 +31,14 @@ item IA.
 
 | ID | Question / evidence required | Status | Safe reference |
 |---|---|---|---|
-| Q-1 | The exact query or definition behind today's route spreadsheet, including its population and how it orders ties | Unknown | |
-| Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | Unknown | |
+| Q-1 | The exact query or definition behind today's route spreadsheet, including its population and how it orders ties | **Answered 2026-12-13** (below) | Maintainer read the SSRS dataset query; the report file stays local |
+| Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | **Answered 2026-12-13**: `V_INSPECTION.ROUTE_ORDER` (varchar, whole positive numbers, relative rank; unset = not on a route; resulted stops keep it; ties below) | |
 | Q-3 | The assigned inspector's user ID and name fields, as distinct from the person who records the result | Unknown | |
 | Q-4 | The scheduled date, assignment, and the scheduled/resulted/cancelled/rescheduled rules (status AND result type); whether past rows change later | Partly known (below) | |
 | Q-5 | How raw type and category text compare with archived spreadsheets, including blank, NaN-like, Unicode and unknown spellings | Unknown | |
 | Q-6 | Address formatting compared with the model's address keys: units, directionals, geocode hit rate | Unknown | |
 | Q-7 | CAP tuple and permit aliases; whether G6_ACT_NUM is unique only within a record; repeated types and multiple visits (20 stops) | Partly known (below) | |
-| Q-8 | When the spreadsheet is extracted, how routes are finalized, known mid-day changes; per-day model/code snapshots or their absence | Unknown | |
+| Q-8 | When the spreadsheet is extracted, how routes are finalized, known mid-day changes; per-day model/code snapshots or their absence | Partly answered 2026-12-13 (orders set the same morning; below) | |
 | Q-9 | Median and maximum inspections per inspector-day, duplicate joins, incomplete or unassigned rows over four weeks; what counts as a stop versus several inspections in one visit | Unknown | |
 | Q-10 | Model-share access and last-good behaviour from two staff accounts | Unknown (IA2b) | |
 | Q-11 | Active inspector IDs compared with the model vocabulary; departed and new IDs, aliases | Unknown (IA2b) | |
@@ -46,6 +46,103 @@ item IA.
 | Q-13 | Any public or contractor recipients and the approved end-of-service notice | Unknown (IA6) | |
 
 **IA0 exit** (remaining plan section 2): Q-1 to Q-7 and Q-9 answered, with composite identities and the row-completeness policy agreed and the source fields verified.
+
+## Route sheet source (Q-1, answered 2026-12-13)
+
+The maintainer read the dataset query of the SSRS report "Inspection Route
+Sheet For Projection" (converted from an Accela ad hoc report). The report file
+is not committed. What it does:
+
+- **Tables:** `dbo.BI_PERMIT_INSPECTION` joined to `dbo.BI_PERMIT_RECORD` on
+  `RECORD_ID`, in the `AccelaReporting` database: the once-a-day copy (see
+  `report_scripts.py`). So the sheet shows route orders as of the last copy,
+  not reorders made since.
+- **Population:** `RECORD_TYPE_TYPE = 'Building'` (a report parameter, default
+  Building); `DATE_SCHEDULED` on the chosen day(s); `ROUTE_ORDER IS NOT NULL`.
+  **No status filter**: a stop is on the sheet while it has a route order.
+- **Columns:** `INSPECTOR_USERID`, `ROUTE_ORDER`, `RECORD_ID` (the public
+  permit number), `ADDR_LINE` (the record's address), `INSPECTION_TYPE`, and
+  `RECORD_TYPE_CATEGORY`, printed as "Inspection Category" but **the record's
+  category, not the inspection's** (Q-5).
+- **Ordering:** `INSPECTOR_USERID`, then `ROUTE_ORDER` ascending. `ROUTE_ORDER`
+  is text, so the sheet sorts "100" before "20"; the engine (like the model
+  lab loader) reads orders as numbers and re-sorts. No further tie-break.
+
+Live equivalents found on ERDBPROD (catalog metadata, 2026-12-13):
+`dbo.V_INSPECTION.ROUTE_ORDER` (varchar) and `INSPECTOR_USERID`.
+`G6ACTION.INSP_SEQ_NBR` is **not** the route order: on one inspector-day it
+repeated across stops and grouped by inspection type. `G6ACTION` has no
+route-order column; its scheduled/estimated time columns were all empty that
+day. On that inspector-day, the Accela Inspections screen's 15 stops were
+exactly the inspector's `G6_STATUS = 'Scheduled'` rows; a Rescheduled and a
+Cancelled row were not shown. `GA_USERID` is the inspector selected on that
+screen; two inspectors share a last name, so routes are keyed by user ID only.
+The Accela screen shows orders in steps of 10 (10, 20, 30, ...).
+
+### Live versus daily copy, one past day (2026-12-11, counts only)
+
+The report's filters (Building, that scheduled day) counted by status and by
+whether `ROUTE_ORDER` is set gave **identical** results live
+(`V_INSPECTION` + `V_RECORD` on ERDBPROD) and in the `AccelaReporting` copy
+(`BI_PERMIT_INSPECTION` + `BI_PERMIT_RECORD`): 83 rows with an order (32
+Scheduled, 41 Approved, the rest Failed/No Access/Not Approved/partial) across
+4 inspectors, and 62 without an order (excluded by the sheet). Resulted stops
+keep their order. A Cancelled row had no order. No Rescheduled rows appear in
+`V_INSPECTION` (a Rescheduled `G6ACTION` row that day was absent). Same-day
+behaviour (reorders after the nightly copy) is still Q-8.
+
+### Four weeks of route orders (2026-11-13 to 2026-12-11, live, counts only)
+
+Building records with a `ROUTE_ORDER`: 2,362 stops, 12 inspectors, 171
+inspector-days (1 to 27 stops, mean 13.8). Every order is a whole number
+(`TRY_CAST` to int never failed); none is zero or negative; none lacks an
+inspector; no inspection ID repeats. 373 orders are not multiples of 10;
+lowest 1, highest 900. Orders above 300 run smoothly in steps of 10 to 50
+(320 to 900, mostly multiples of 20, each used by 1 to 3 inspectors): long
+or widely spaced numbering, not a placeholder. **Q-2 answer:** the order is a
+relative rank; only the numeric sort matters, gaps mean nothing. **39 of 171
+inspector-days contain a repeated order** (tie), so the tie rule (R-RD-7) needs
+a decision. What the ties are (same window, counts only; site = house number,
+direction, street name and suffix of the record's primary `B3ADDRES` address,
+unit ignored): 70 tied groups, 145 stops, largest group 4; 30 groups share a
+permit, **54 share a site** (several inspections in one visit, no travel), **16
+are at different sites** (the order between them is genuinely unknown); no tied
+stop lacks an address. `V_RECORD` has no `ADDR_LINE`; the live address comes
+from `B3ADDRES` (as `ADDRESS_LINE_SQL`), joined through `V_INSPECTION.T_ID1..3`.
+
+### When routes are set (Q-8, maintainer, 2026-12-13)
+
+Inspectors set their route order **the morning of the inspection day**. The
+`AccelaReporting` copy is refreshed once a day, so on the day itself it has no
+orders for that day: **the dashboard must read live** (ERDBPROD). Before an
+inspector sets the order, that inspector has no route to project; the page
+must say so rather than show nothing. Archived sheets built from the copy can
+only show a day's orders from the following day on, so the model learned from
+end-of-day orders; mid-day live orders may still change (record later
+reorders through `AUDIT_MOD_DATE` if needed).
+
+### Tie rule (R-RD-7, maintainer decision 2026-12-13)
+
+Within one inspector-day, stops are ordered by `ROUTE_ORDER` as a number, then
+by inspection ID (lowest first), so tied stops keep the same order on every
+refresh. Ties at the same site need no note. Tied stops at different sites keep
+their projected times and show a short note that another stop has the same
+route order and their times may swap (the engine's `duplicate_order` flag
+limited to different-site ties). Routes with ties are not withheld.
+
+### Live text versus the route sheet (Q-5, Q-6; same four weeks, counts only)
+
+Every one of the 2,362 sheet stops was found live by inspection ID, and the
+inspection type and record category text are **identical for all 2,362**. The
+address differs in format: the sheet's `ADDR_LINE` writes the unit number
+between the street direction and the street name, without "#" or unit type
+(number, fraction, direction, unit, street name, suffix, suffix direction),
+where `ADDRESS_LINE_SQL` writes ", #unit" at the end (2,201 identical, 161
+not). Built in the sheet's order from `B3ADDRES`, 2,313 match exactly with the
+dashboard's primary-address-first rule and 2,314 with lowest address number
+first; 48 match neither. Mismatched addresses only lose the model's geocoded
+distance for that leg (house-number fallback). Sample pairs were inspected by
+the maintainer and are not recorded.
 
 ## What earlier verified work already says
 
@@ -102,18 +199,25 @@ The engine reproduces the model lab's loader on the spreadsheet text it receives
 - **Blank-like text.** The old path reads the sheet with pandas, which turns cells such as `N/A`, `NA`, `NULL`, `None`, `#N/A` and `nan` into blanks before the loader sees them. SQL returns that text as written. The engine treats only blank and `nan` (any case) as unusable, as the loader does after pandas. If real types or addresses use the other spellings, record the decision here before IA1 maps them.
 - **Spreadsheet formatting.** Excel may have reformatted route orders and IDs, for example `2.0` for `2`. The engine reads orders as the loader does (`float`, then truncation). Record the raw SQL type of the order column.
 
-## Query and request contract (draft; fixed after IA0)
+## Query and request contract (built in 6.70, IA1)
 
-- **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`date`).
+- **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`@p_date`). It reads `V_INSPECTION` joined to `V_RECORD`, `RECORD_TYPE_TYPE = 'Building'`, `ROUTE_ORDER IS NOT NULL`, the scheduled date on that day: the route sheet's population (Q-1). The address is `ROUTE_ADDRESS_SQL`: the sheet's format, primary address first (Q-6 measurements above).
 - **Registration:**
-  - `DATABASE_VIEWS["route_day"]` (plan 7.3 draft) and `_SQL_REPORTS` entry `DashboardRouteDay` / `RouteDay`, with `omit_null=False`.
-  - Probe: `db_route_day_live`, counts only, same population.
-  - Regenerate `docs/SOURCE_MANIFEST.json`.
+  - `DATABASE_VIEWS["route_day"]` with `"reader": "server"` (only the server's arrival service reads it; the page has no URL for it) and `_SQL_REPORTS` entry `DashboardRouteDay` / `RouteDay`, with `omit_null=False`.
+  - Probe: `db_route_day_live`, counts only, today's population.
+  - `docs/SOURCE_MANIFEST.json` regenerated.
 - **Required / nullable:** only structural identity and `ScheduledDate` are required. The projection inputs are nullable columns. A complete empty answer is valid.
-- **Population:** the complete verified route population for one date, independent of review presence and the issued-summary window (R-RD-1). Membership rules come from Q-4.
-- **Stable ordering:** InspectorId, then verified RouteOrder, then the full composite key, unless Q-1 establishes another tie-break (R-RD-7).
-- **Limits (initial):** 2,000 rows, 2 MiB and 400-character values, with a 60 s timeout. Q-9 replaces the estimates. An over-budget answer fails whole and is never truncated (R-RD-8).
-- **Cache:** date-scoped identity with the existing typed binding and scope-aware cache. The derived service reuses it (plan 11).
+- **Population:** the complete route population for one date, independent of review presence and the issued-summary window (R-RD-1).
+- **Stable ordering:** InspectorId, then numeric RouteOrder, then inspection number (the tie rule above, R-RD-7).
+- **Limits (initial):** 2,000 rows, 2 MiB and 400-character values, with a 60 s timeout (four weeks held at most a few hundred stops a day). An over-budget answer fails whole and is never truncated (R-RD-8).
+- **Cache:** date-scoped identity with the existing typed binding and scope-aware cache.
+- **Times:** `arrival_times` ships `on` (maintainer's request); times appear once a model pack is published. `off` keeps route order only.
+- **Switch:** `arrival_routes = live` in `launcher_settings.ini` (or `PERMIT_DASH_ARRIVAL_ROUTES=live`) The release ships `live` (the maintainer's choice, 2026-12-13); a computer can set `off` in its own `settings.ini`.
+
+### Still to verify on a city PC
+
+1. Done 2026-12-13: `python tools/sql_dev.py check route_day --live --param date=2026-12-11` answered `ok` on a city PC. It returned 83 rows (the same as the SSMS count of routed stops for that day), all 16 columns and no contract problems, in about 19 s. The query SHA-256 starts `5504357d19063d35`, matching 6.70. That is inside the 60 s timeout. The first read of a day is slow, and later reads come from the cache. If mornings run close to the timeout, measure again before raising it.
+2. Q-7: on a workday morning after routes are set, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
 
 ## Discovery steps (DEV1, manual, on the authorized city workstation)
 
@@ -134,13 +238,13 @@ Record the candidate route-order, assigned-inspector-ID and address columns here
 | Evidence category | Result / Unknown | Safe reference |
 |---|---|---|
 | Metadata fixture / dictionary complete | Unknown | |
-| Parameter validation and actual binding tests | Unknown (IA1) | |
+| Parameter validation and actual binding tests | Pass (synthetic, 6.70) | `tests/test_route_day_source.py` |
 | Scoped cache/late-response/coverage tests | Unknown (IA1/IA2b) | |
 | Adapter identity, lifecycle and subject tests | Unknown (IA1) | |
 | Shared-view/detail/notes browser tests | Unknown (IA1) | |
 | Synthetic maximum load/memory budget | Engine: 300 synthetic stops in about 5 ms (Linux CI box), IA2a | `tests/test_arrival_engine.py` |
 | Engine parity with the reference Predictor (synthetic) | Pass: 24 cases, minutes within 1e-9, text exact (IA2a) | `tests/fixtures/arrival/` |
-| Actual SQL query execution / plan / permission checks | Unknown | |
+| Actual SQL query execution / plan / permission checks | Pass 2026-12-13: city PC, one past day, 83 rows, about 19 s | `sql_dev.py check route_day --live` |
 | Intended account and source freshness verification | Unknown | |
 | Representative Accela comparisons and business rules | Unknown | |
 | Feature enabled / trial / accepted decision | Not enabled; SA18 pending | |

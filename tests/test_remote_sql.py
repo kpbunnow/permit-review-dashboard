@@ -50,7 +50,12 @@ class GeneratorTests(unittest.TestCase):
 
     def test_live_queries_share_one_street_address_expression(self):
         # 6.30 audit: the four copies became ADDRESS_LINE_SQL; keep it one.
-        self.assertEqual(SOURCE.count("+ CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'')"), 1)
+        # 6.70: ROUTE_ADDRESS_SQL is the second, deliberately different: the
+        # route sheet's own order (unit before the street, no "#"), which the
+        # arrival model's address keys were learned from.
+        self.assertEqual(SOURCE.count("+ CASE WHEN ISNULL(y.B1_HSE_FRAC_NBR_START,'')"), 2)
+        self.assertIn(rs.remote_text(rs.ROUTE_ADDRESS_SQL), rs.ROUTE_DAY_SQL)
+        self.assertNotIn("#", rs.ROUTE_ADDRESS_SQL)
         for name in ("HISTORIC_SQL", "TASKS_SQL", "ISSUANCE_SQL", "ISSUED_SQL"):
             self.assertIn(rs.remote_text(rs.ADDRESS_LINE_SQL), getattr(rs, name), name)
 
