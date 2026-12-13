@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.75
+
+**Nothing changes on screen.** The maintainer can train the arrival model on approved days and see how it would have done:
+
+- `python arrival_admin.py train --folder <arrival_model folder>` reads every approved day that still matches its approval, and trains a model that splits the time between two recorded visits into the drive calculated over the streets (6.74) and the time at the site, learned by inspector and inspection type. The first visit's time is learned by inspector and how many visits the day has, as before;
+- it holds out the 10 most recent approved days (`--holdout N` to change), trains on the rest, and prints how far its projections fall from the recorded times on those days beside the published model's: average and median error, the share within 15 and 30 minutes, the share inside the projection window, any lean early or late, and the first visit's error;
+- it publishes nothing: staff keep the published model until the maintainer decides to switch.
+
 ## 6.74
 
 **Nothing changes on screen.** Drive times for the arrival model can now be calculated over Madison's streets:

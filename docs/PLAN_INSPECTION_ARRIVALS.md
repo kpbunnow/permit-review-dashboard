@@ -185,6 +185,26 @@ computer shows the same times. In order:
 2. Port model building and per-inspector calibration (`build_model`,
    `ia-feedback`) with tests that reproduce the model lab's output on
    synthetic history, then retrain on Accela coordinates.
+   **Built in 6.75 (training and scoring; no publishing yet):**
+   `arrival_train.py` and `arrival_admin.py train`. Because drive time is
+   calculated, the lab's transit tables (inspector x previous type x
+   distance band) are replaced by site-time tables: the gap between two
+   recorded visits minus the calculated drive, by inspector and the type
+   at the site left (SL1 inspector x type, min 5; SL2 inspector, min 3;
+   SL3 type, min 5). The first-visit tables (FL1-FL3) and their minimum
+   counts, the robust spread (2.5 scaled MADs), the spread shrinkage
+   (k = 8), the 8:00 AM floor, the 3:15 PM compression, the variance
+   dampening (0.7) and the low-confidence widening carry over unchanged.
+   Gaps over 120 minutes (lunch, meetings) and gaps shorter than the
+   drive by over 15 minutes are left out. The window is fitted so three
+   in four training visits fall inside (the lab's z 1.15). The lab's
+   per-inspector offsets, drift and daily-load term are not carried over:
+   the inspector-level tables already personalize, and the load term's
+   extrapolation on short routes (below) does not arise. `train` holds out
+   the most recent approved days and scores the new model and the
+   published pack on the same visits, each projecting the recorded order.
+   Next: once the scores favour it, a new engine contract that projects
+   with the street map, a pack schema for it, and a `publish` command.
 3. One command (later a scheduled job) that reads history, calibrates,
    validates walk-forward accuracy and publishes the pack to `arrival_model`.
 4. Daily accuracy (projected versus actual) in Metrics.
