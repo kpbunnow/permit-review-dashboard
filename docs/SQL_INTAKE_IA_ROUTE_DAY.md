@@ -32,7 +32,7 @@ item IA.
 | ID | Question / evidence required | Status | Safe reference |
 |---|---|---|---|
 | Q-1 | The exact query or definition behind today's route spreadsheet, including its population and how it orders ties | **Answered 2026-12-13** (below) | Maintainer read the SSRS dataset query; the report file stays local |
-| Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | Unknown | |
+| Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | **Answered 2026-12-13**: `V_INSPECTION.ROUTE_ORDER` (varchar, whole positive numbers, relative rank; unset = not on a route; resulted stops keep it; ties below) | |
 | Q-3 | The assigned inspector's user ID and name fields, as distinct from the person who records the result | Unknown | |
 | Q-4 | The scheduled date, assignment, and the scheduled/resulted/cancelled/rescheduled rules (status AND result type); whether past rows change later | Partly known (below) | |
 | Q-5 | How raw type and category text compare with archived spreadsheets, including blank, NaN-like, Unicode and unknown spellings | Unknown | |
@@ -97,7 +97,10 @@ Building records with a `ROUTE_ORDER`: 2,362 stops, 12 inspectors, 171
 inspector-days (1 to 27 stops, mean 13.8). Every order is a whole number
 (`TRY_CAST` to int never failed); none is zero or negative; none lacks an
 inspector; no inspection ID repeats. 373 orders are not multiples of 10;
-lowest 1, highest 900 (meaning of high values being checked). **39 of 171
+lowest 1, highest 900. Orders above 300 run smoothly in steps of 10 to 50
+(320 to 900, mostly multiples of 20, each used by 1 to 3 inspectors): long
+or widely spaced numbering, not a placeholder. **Q-2 answer:** the order is a
+relative rank; only the numeric sort matters, gaps mean nothing. **39 of 171
 inspector-days contain a repeated order** (tie), so the tie rule (R-RD-7) needs
 a decision. What the ties are (same window, counts only; site = house number,
 direction, street name and suffix of the record's primary `B3ADDRES` address,
