@@ -178,6 +178,9 @@ function diagnosticsLines(report, reports){
       : a.route_read === "ok" ? "last read ok" + (whole(a.route_stops) ? ", " + a.route_stops + " stops" : "") + ago
       : "last read failed (" + plain(a.route_read, 20) + ")" + ago;
     var times = a.times === "on" ? "times on" : a.times === "off" ? "times off (route order only)" : "times unknown";
+    // 6.80: whether today's read also read entered results (live progress).
+    if (a.route_progress === "read") read += ", results read";
+    else if (a.route_progress === "unavailable") read += ", results unavailable";
     // How the projected legs measured distance: the geocode coverage in use.
     // 6.71: "coords" = Accela's own address coordinates (absent from an
     // older server's report, then not shown).

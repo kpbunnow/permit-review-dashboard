@@ -307,7 +307,7 @@ class DiagnosticsTests(unittest.TestCase):
         sd.ARRIVALS = svc.ArrivalRuntime(None, svc.UnverifiedRouteSource(), clock=lambda: NOON)
         self.assertEqual(sd._arrival_diagnostics(), {
             "route_source": "not_verified", "route_read": None, "route_stops": None,
-            "route_read_minutes_ago": None, "route_legs": None, "times": "on", "model_available": False, "model_origin": None,
+            "route_read_minutes_ago": None, "route_legs": None, "route_progress": None, "times": "on", "model_available": False, "model_origin": None,
             "model_category": "not_configured", "model_version": None, "model_short_hash": None,
             "calibrated_through": None, "model_stale": None})
 
@@ -322,6 +322,9 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertRegex(got["model_short_hash"], r"^[0-9a-f]{12}$")
         self.assertNotIn("PRIVATE", json.dumps(got))
         self.assertNotIn("arrival_model_", json.dumps(got))       # no pack file name
+        self.assertIsNone(got["route_progress"])                   # no read yet
+        sd.ARRIVALS.predictions()
+        self.assertEqual(sd._arrival_diagnostics()["route_progress"], "read")
 
     def test_odd_text_is_dropped_and_failure_is_safe(self):
         class Odd(object):
@@ -332,13 +335,14 @@ class DiagnosticsTests(unittest.TestCase):
 
             def last_read_summary(self):
                 return {"outcome": "C:\\Users\\someone", "stops": True, "minutes_ago": "5",
-                        "legs": {"geocode": "9", "street": 1.5, "none": None}}
+                        "legs": {"geocode": "9", "street": 1.5, "none": None}, "progress": "read; x"}
         sd.ARRIVALS = Odd()
         got = sd._arrival_diagnostics()
         self.assertEqual((got["route_source"], got["model_version"], got["model_stale"]), (None, None, None))
         self.assertEqual((got["route_read"], got["route_stops"], got["route_read_minutes_ago"], got["times"]),
                          (None, None, None, None))
         self.assertEqual(got["route_legs"], dict((m, None) for m in svc.LEG_METHODS))
+        self.assertIsNone(got["route_progress"])
 
         class Broken(object):
             def status(self):

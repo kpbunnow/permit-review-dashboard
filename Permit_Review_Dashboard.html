@@ -1945,7 +1945,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
         <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">No projection</option></select></label>
         <button id="arrReviewRefresh" class="src-act" type="button">Read again</button>
-        <button id="arrReviewCopy" class="src-act" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
+        <button id="arrReviewCopy" class="src-act" type="button" title="Copy every completed inspection shown as a table for Excel or an email">Copy list</button>
         <button id="arrReviewPrint" class="src-act" type="button">Print</button>
       </div>
       <div id="arrReviewBody"></div>
@@ -2128,11 +2128,13 @@ var CONFIG = {
     // "Ready to issue" (roadmap R1). Unknown or daily-copy data cannot.
     READY_FRESHNESS: ["live"]
   },
-  // Inspections section: projected inspector arrival times (59f-arrivals.js;
-  // docs/archive/INSPECTION_ARRIVALS_DESIGN_2026-12-12.md, section 10.7). In development.
-  //   ENABLED false: no Inspections section, no request, no badge. It
-  //   turns on only with the IA1 route-day source (plan R-UI-2: ship no
-  //   empty tab).
+  // Inspections section: projected inspector arrival times (59f-arrivals.js,
+  // 59g-arrival-review.js; docs/PLAN_INSPECTION_ARRIVALS.md).
+  //   ENABLED: forces the section on. Left false, the section appears when
+  //   the server reports a real route source (arrivalsAvailable: the live
+  //   route_day view, which the release's arrival_routes = live selects, or a
+  //   developer's synthetic file); the placeholder source shows no section
+  //   (plan R-UI-2: ship no empty tab).
   //   REFRESH_MINUTES: a route read older than this is marked stale.
   //   BADGE_MAX_AGE_MINUTES: after this long without a good read, badges
   //   stop showing times (R-UI-19).
@@ -2155,7 +2157,6 @@ var CONFIG = {
     LOAD_AT_START: true,
     MAX_STOPS: 2000,
     GROUP_ORDER: ["Building", "Electric", "Plumbing", "HVAC"],
-    SHOW_ACCURACY_SENTENCE: true,
     COMPLETED_WHEN_RESULT: true
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).
@@ -3621,6 +3622,9 @@ function buildDate(year, month, day){
 // be celebrated on the following Monday. Saturday holidays are transferred
 // to an extra vacation day." So a Sunday holiday closes the office on
 // Monday, but a Saturday holiday closes nothing - there is no Friday shift.
+// The server keeps a copy for the Inspections earlier-day default
+// (arrival_actuals.city_holidays, 6.80): change both; tests/fixtures/
+// city_holidays.json and its tests hold them to one answer.
 // ---------------------------------------------------------------------------
 
 // nth (1-based) given weekday of a month. weekday: 0=Sun .. 6=Sat
@@ -8264,7 +8268,7 @@ function intakeDetailHtml(p){
 }
 // ============================================================================
 // INSPECTIONS — today's inspector routes and projected arrival times
-// (docs/PLAN_INSPECTION_ARRIVALS.md; in development, CONFIG.ARRIVALS.ENABLED)
+// (docs/PLAN_INSPECTION_ARRIVALS.md; shown when the server has a route source, arrivalsAvailable)
 // ============================================================================
 //
 // The page never calculates a time. The local server's arrival_service.py
@@ -9457,8 +9461,11 @@ function arrivalReviewHtml(review, opts){
     group("noproj", "Entered, no projection", arrivalCount(extra.length, "inspection") +
       " with an entered result and no projected stop (not on a projected route, or a route without times)", extra, "arr-unassigned");
   }
-  var unentered = review.unentered.filter(function(u){ return arrivalReviewShown(u, {inspector: opts.inspector, show: opts.show === "no_projection" ? "" : opts.show ? "none" : ""}); });
-  if (unentered.length && (!opts.show || opts.show === "no_projection")) {
+  // Projected stops with no result have no window to be outside of: they
+  // show with every inspection and with "No projection", by inspector.
+  var unenteredShown = !opts.show || opts.show === "no_projection";
+  var unentered = !unenteredShown ? [] : review.unentered.filter(function(u){ return arrivalReviewShown(u, {inspector: opts.inspector}); });
+  if (unentered.length) {
     out.push('<section class="arr-group arr-unassigned" data-group="unentered"><h3>Projected, no result entered</h3>' +
       '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet with a projected time and no entered result that day") + '</p>' +
       '<div class="arr-acc-wrap"><table class="arr-rv"><thead><tr><th scope="col">Inspector</th><th scope="col">Projected · window</th>' +
@@ -9474,7 +9481,7 @@ function arrivalReviewHtml(review, opts){
   }
   if (!review.rows.length && !review.unentered.length) {
     out.push('<p class="arr-empty">No routed or completed inspections were found for ' + esc(review.date) + '.</p>');
-  } else if (!order.length && !extra.length && !(unentered.length && (!opts.show || opts.show === "no_projection"))) {
+  } else if (!order.length && !extra.length && !unentered.length) {
     out.push('<p class="arr-empty">No inspection matches these choices.</p>');
   }
   out.push('</div>');
@@ -16614,6 +16621,9 @@ function diagnosticsLines(report, reports){
       : a.route_read === "ok" ? "last read ok" + (whole(a.route_stops) ? ", " + a.route_stops + " stops" : "") + ago
       : "last read failed (" + plain(a.route_read, 20) + ")" + ago;
     var times = a.times === "on" ? "times on" : a.times === "off" ? "times off (route order only)" : "times unknown";
+    // 6.80: whether today's read also read entered results (live progress).
+    if (a.route_progress === "read") read += ", results read";
+    else if (a.route_progress === "unavailable") read += ", results unavailable";
     // How the projected legs measured distance: the geocode coverage in use.
     // 6.71: "coords" = Accela's own address coordinates (absent from an
     // older server's report, then not shown).

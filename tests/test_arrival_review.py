@@ -83,6 +83,11 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(rv.previous_working_day("2026-12-14"), "2026-12-11")       # Monday -> Friday
         self.assertEqual(rv.previous_working_day("2026-12-15"), "2026-12-14")
         self.assertEqual(rv.previous_working_day("2026-12-13"), "2026-12-11")       # Sunday -> Friday
+        # City holidays are skipped (6.80): Dec 24-25 2026 (Thu, Fri) and
+        # Thanksgiving with Ho-Chunk Day (Nov 26-27).
+        self.assertEqual(rv.previous_working_day("2026-12-28"), "2026-12-23")
+        self.assertEqual(rv.previous_working_day("2026-11-30"), "2026-11-25")
+        self.assertEqual(rv.previous_working_day("2027-01-04"), "2026-12-30")       # Dec 31 closed
 
     def test_pure(self):
         import ast
@@ -94,7 +99,7 @@ class CompareTests(unittest.TestCase):
                 imports.update(a.name for a in node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
-        self.assertEqual(imports, {"arrival_actuals", "arrival_engine", "datetime"})
+        self.assertEqual(imports, {"arrival_actuals", "arrival_engine"})
 
 
 class RuntimeTests(unittest.TestCase):
@@ -155,3 +160,33 @@ class RuntimeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VocabularyTests(unittest.TestCase):
+    """The modules' state lists name every value their answers use (the
+    page validates against the same words); the derived fixtures hold them
+    to it."""
+
+    def test_answers_use_only_their_listed_states(self):
+        import arrival_progress
+        fixtures = os.path.join(ROOT, "tests", "fixtures", "arrival")
+
+        def load(name):
+            with open(os.path.join(fixtures, name), encoding="utf-8") as f:
+                return json.load(f)
+        for name in ("derived_route_only.json", "derived_projected.json", "derived_street.json",
+                     "derived_progress.json"):
+            env = load(name)
+            self.assertIn(env["model"]["state"], svc.MODEL_STATES, name)
+            self.assertIn(env["source"]["state"], svc.SOURCE_STATES, name)
+            if "progress" in env:
+                self.assertIn(env["progress"]["state"], arrival_progress.STATES, name)
+                for stop in env["stops"]:
+                    if stop.get("progress") is not None:
+                        self.assertIn(stop["progress"], arrival_progress.STOP_STATES, name)
+        review = load("derived_review.json")
+        self.assertTrue(review["rows"])
+        for row in review["rows"]:
+            self.assertIn(row["result"], rv.RESULTS)
+        self.assertEqual(set(svc.ROUTE_SOURCE_STATES),
+                         {svc.UnverifiedRouteSource().state, "synthetic", "live"})

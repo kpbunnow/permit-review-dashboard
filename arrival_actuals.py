@@ -247,15 +247,10 @@ def not_routed_summary(rows):
     return out
 
 
-def training_stops(rows):
-    """(stops a model may learn from, {reason: count of stops left out}).
-
-    Applied to every approved day. A stop is left out when its time cannot
-    be read or looks like an AM/PM slip, when its recorded date differs from
-    its scheduled date, when the same inspector recorded another site more
-    than SAME_VISIT_FEET away at the same minute, or when its status says
-    cancelled. The first reason found is counted. Stops with or without a
-    route order are treated alike."""
+def stop_reasons(rows):
+    """(every stop, {id(stop): reason}) for the stops a model may not learn
+    from; training_stops and the earlier-day review (arrival_review) both
+    read it, so they give a stop the same reason."""
     all_stops = stops(rows)
     clash = set()
     by_key = {}
@@ -268,23 +263,39 @@ def training_stops(rows):
                 if not same_visit(a, b):
                     clash.add(id(a))
                     clash.add(id(b))
-    kept, skipped = [], {}
+    reasons = {}
     for s in all_stops:
         m = s["minutes"]
         if m is None:
-            reason = "time_unreadable"
+            reasons[id(s)] = "time_unreadable"
         elif m < AM_PM_SLIP_BEFORE or m >= AM_PM_SLIP_AFTER:
-            reason = "am_pm"
+            reasons[id(s)] = "am_pm"
         elif s["scheduled"] and s["scheduled"] != s["date"]:
-            reason = "date_not_scheduled"
+            reasons[id(s)] = "date_not_scheduled"
         elif id(s) in clash:
-            reason = "same_time_apart"
+            reasons[id(s)] = "same_time_apart"
         elif "CANCEL" in s["status"].upper():
-            reason = "cancelled"
-        else:
+            reasons[id(s)] = "cancelled"
+    return all_stops, reasons
+
+
+def training_stops(rows):
+    """(stops a model may learn from, {reason: count of stops left out}).
+
+    Applied to every approved day. A stop is left out when its time cannot
+    be read or looks like an AM/PM slip, when its recorded date differs from
+    its scheduled date, when the same inspector recorded another site more
+    than SAME_VISIT_FEET away at the same minute, or when its status says
+    cancelled. The first reason found is counted. Stops with or without a
+    route order are treated alike."""
+    all_stops, reasons = stop_reasons(rows)
+    kept, skipped = [], {}
+    for s in all_stops:
+        reason = reasons.get(id(s))
+        if reason is None:
             kept.append(s)
-            continue
-        skipped[reason] = skipped.get(reason, 0) + 1
+        else:
+            skipped[reason] = skipped.get(reason, 0) + 1
     return kept, skipped
 
 
@@ -461,11 +472,73 @@ def days_between(first, last):
     return [(a + datetime.timedelta(days=i)).isoformat() for i in range(count)]
 
 
+# City of Madison office closures: the same rules as cityHolidays() in the
+# page (src/js/20-helpers.js; tests/fixtures/city_holidays.json holds both to
+# the same answer). A fixed-date holiday on a Sunday is observed on Monday;
+# on a Saturday it closes no weekday (staff get a floating day instead).
+_HOLIDAY_CACHE = {}
+
+
+def _nth_weekday(year, month, weekday, n):
+    """The nth (1-based) `weekday` (Monday 0) of a month."""
+    first = datetime.date(year, month, 1)
+    return first + datetime.timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+
+
+def _last_weekday(year, month, weekday):
+    last = datetime.date(year + month // 12, month % 12 + 1, 1) - datetime.timedelta(days=1)
+    return last - datetime.timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def city_holidays(year):
+    """The set of YYYY-MM-DD days City offices are closed in `year`."""
+    if year in _HOLIDAY_CACHE:
+        return _HOLIDAY_CACHE[year]
+    days = set()
+
+    def fixed(month, day):
+        d = datetime.date(year, month, day)
+        if d.weekday() == 6:
+            days.add((d + datetime.timedelta(days=1)).isoformat())
+        elif d.weekday() != 5:
+            days.add(d.isoformat())
+
+    thanksgiving = _nth_weekday(year, 11, 3, 4)
+    fixed(1, 1)                                               # New Year's Day
+    days.add(_nth_weekday(year, 1, 0, 3).isoformat())         # Martin Luther King Jr. Day
+    days.add(_last_weekday(year, 5, 0).isoformat())           # Memorial Day
+    fixed(6, 19)                                              # Juneteenth
+    fixed(7, 4)                                               # Independence Day
+    days.add(_nth_weekday(year, 9, 0, 1).isoformat())         # Labor Day
+    days.add(thanksgiving.isoformat())                        # Thanksgiving
+    days.add((thanksgiving + datetime.timedelta(days=1)).isoformat())  # Ho-Chunk Day
+    fixed(12, 24)                                             # Christmas Eve
+    fixed(12, 25)                                             # Christmas Day
+    fixed(12, 31)                                             # New Year's Eve
+    _HOLIDAY_CACHE[year] = frozenset(days)
+    return _HOLIDAY_CACHE[year]
+
+
+def is_working_day(d):
+    """True for a Monday-to-Friday date (datetime.date) that is not a city holiday."""
+    return d.weekday() < 5 and d.isoformat() not in city_holidays(d.year)
+
+
 def next_working_day(day):
-    """The next Monday-to-Friday day after `day` (YYYY-MM-DD)."""
+    """The next working day after `day` (YYYY-MM-DD): weekends and city
+    holidays skipped (6.80; before, holidays counted)."""
     d = datetime.date.fromisoformat(day) + datetime.timedelta(days=1)
-    while d.weekday() >= 5:
+    while not is_working_day(d):
         d += datetime.timedelta(days=1)
+    return d.isoformat()
+
+
+def previous_working_day(day):
+    """The working day before `day` (YYYY-MM-DD): weekends and city holidays
+    skipped, so the Monday after Christmas gives the 23rd in 2026."""
+    d = datetime.date.fromisoformat(day) - datetime.timedelta(days=1)
+    while not is_working_day(d):
+        d -= datetime.timedelta(days=1)
     return d.isoformat()
 
 

@@ -1,6 +1,6 @@
 // ============================================================================
 // INSPECTIONS — today's inspector routes and projected arrival times
-// (docs/PLAN_INSPECTION_ARRIVALS.md; in development, CONFIG.ARRIVALS.ENABLED)
+// (docs/PLAN_INSPECTION_ARRIVALS.md; shown when the server has a route source, arrivalsAvailable)
 // ============================================================================
 //
 // The page never calculates a time. The local server's arrival_service.py

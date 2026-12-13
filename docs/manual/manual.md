@@ -143,7 +143,8 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 - **Earlier day's results** (the switch under the heading) shows a past day's
   morning projection beside each inspection's entered time: summary cards,
   one row per inspector, then every inspection with its difference and whether
-  it fell within the window. It opens on the previous weekday; choose another
+  it fell within the window. It opens on the previous working day (weekends and city
+  holidays skipped); choose another
   with **Day**. **Copy list** gives the same columns as the emailed comparison
   spreadsheet.
 

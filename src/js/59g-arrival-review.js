@@ -225,8 +225,11 @@ function arrivalReviewHtml(review, opts){
     group("noproj", "Entered, no projection", arrivalCount(extra.length, "inspection") +
       " with an entered result and no projected stop (not on a projected route, or a route without times)", extra, "arr-unassigned");
   }
-  var unentered = review.unentered.filter(function(u){ return arrivalReviewShown(u, {inspector: opts.inspector, show: opts.show === "no_projection" ? "" : opts.show ? "none" : ""}); });
-  if (unentered.length && (!opts.show || opts.show === "no_projection")) {
+  // Projected stops with no result have no window to be outside of: they
+  // show with every inspection and with "No projection", by inspector.
+  var unenteredShown = !opts.show || opts.show === "no_projection";
+  var unentered = !unenteredShown ? [] : review.unentered.filter(function(u){ return arrivalReviewShown(u, {inspector: opts.inspector}); });
+  if (unentered.length) {
     out.push('<section class="arr-group arr-unassigned" data-group="unentered"><h3>Projected, no result entered</h3>' +
       '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet with a projected time and no entered result that day") + '</p>' +
       '<div class="arr-acc-wrap"><table class="arr-rv"><thead><tr><th scope="col">Inspector</th><th scope="col">Projected · window</th>' +
@@ -242,7 +245,7 @@ function arrivalReviewHtml(review, opts){
   }
   if (!review.rows.length && !review.unentered.length) {
     out.push('<p class="arr-empty">No routed or completed inspections were found for ' + esc(review.date) + '.</p>');
-  } else if (!order.length && !extra.length && !(unentered.length && (!opts.show || opts.show === "no_projection"))) {
+  } else if (!order.length && !extra.length && !unentered.length) {
     out.push('<p class="arr-empty">No inspection matches these choices.</p>');
   }
   out.push('</div>');
