@@ -215,7 +215,7 @@ The engine reproduces the model lab's loader on the spreadsheet text it receives
 
 ### Still to verify on a city PC before anyone turns it on
 
-1. `python tools/sql_dev.py check route_day --live --param date=<a recent workday>` answers `ok` (permission, plan and columns).
+1. Done 2026-12-13: `python tools/sql_dev.py check route_day --live --param date=2026-12-11` answered `ok` on a city PC. It returned 83 rows (the same as the SSMS count of routed stops for that day), all 16 columns and no contract problems, in about 19 s. The query SHA-256 starts `5504357d19063d35`, matching 6.70. That is inside the 60 s timeout. The first read of a day is slow, and later reads come from the cache. If mornings run close to the timeout, measure again before raising it.
 2. Q-7: on a workday morning after routes are set, with `arrival_routes = live` on the maintainer's own computer, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
 
 ## Discovery steps (DEV1, manual, on the authorized city workstation)
@@ -243,7 +243,7 @@ Record the candidate route-order, assigned-inspector-ID and address columns here
 | Shared-view/detail/notes browser tests | Unknown (IA1) | |
 | Synthetic maximum load/memory budget | Engine: 300 synthetic stops in about 5 ms (Linux CI box), IA2a | `tests/test_arrival_engine.py` |
 | Engine parity with the reference Predictor (synthetic) | Pass: 24 cases, minutes within 1e-9, text exact (IA2a) | `tests/fixtures/arrival/` |
-| Actual SQL query execution / plan / permission checks | Unknown | |
+| Actual SQL query execution / plan / permission checks | Pass 2026-12-13: city PC, one past day, 83 rows, about 19 s | `sql_dev.py check route_day --live` |
 | Intended account and source freshness verification | Unknown | |
 | Representative Accela comparisons and business rules | Unknown | |
 | Feature enabled / trial / accepted decision | Not enabled; SA18 pending | |
