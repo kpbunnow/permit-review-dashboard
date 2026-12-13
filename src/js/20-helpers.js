@@ -88,6 +88,9 @@ function buildDate(year, month, day){
 // be celebrated on the following Monday. Saturday holidays are transferred
 // to an extra vacation day." So a Sunday holiday closes the office on
 // Monday, but a Saturday holiday closes nothing - there is no Friday shift.
+// The server keeps a copy for the Inspections earlier-day default
+// (arrival_actuals.city_holidays, 6.80): change both; tests/fixtures/
+// city_holidays.json and its tests hold them to one answer.
 // ---------------------------------------------------------------------------
 
 // nth (1-based) given weekday of a month. weekday: 0=Sun .. 6=Sat

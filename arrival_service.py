@@ -562,13 +562,15 @@ class ArrivalRuntime(object):
 
     def last_read_summary(self):
         """The latest route read for the connection checks: None before the
-        first, else its outcome code, stop count and age in whole minutes."""
+        first, else its outcome code, stop count, age in whole minutes, how
+        its legs were measured and whether completed inspections were read
+        for live progress ("read", "unavailable", or None when not asked)."""
         read = self.last_read
         if read is None:
             return None
         minutes = max(0, int((self._clock() - read["at"]).total_seconds() // 60))
         return {"outcome": read["outcome"], "stops": read["stops"], "minutes_ago": minutes,
-                "legs": read.get("legs")}
+                "legs": read.get("legs"), "progress": read.get("progress")}
 
     def status(self):
         """(http_status, body) for /arrival_status.json."""
@@ -649,7 +651,8 @@ class ArrivalRuntime(object):
     def review(self, date=None):
         """(http_status, body) for /arrival_review.json?date= (6.79): an
         earlier day's route sheet projected again with today's model, beside
-        that day's entered results. Default: the previous weekday."""
+        that day's entered results. Default: the previous working day
+        (weekends and city holidays skipped, 6.80)."""
         today = self.today()
         if today is None:
             return 503, _error("date_unresolved", "Today's date in Madison could not be worked out on this computer.")

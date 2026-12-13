@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.79"
+VERSION = "6.80"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2811,6 +2811,9 @@ def _arrival_diagnostics():
             # number, neither): the model pack's geocode coverage in use.
             "route_legs": (dict((m, count(legs.get(m))) for m in arrival_service.LEG_METHODS)
                            if isinstance(legs, dict) else None),
+            # 6.80: whether today's read also read completed inspections
+            # for live progress ("read", "unavailable"; None when not asked).
+            "route_progress": token(read.get("progress")),
             "times": token(status.get("times")),
             "model_available": status.get("available") is True,
             "model_origin": token(status.get("origin")),

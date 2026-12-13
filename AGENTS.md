@@ -217,7 +217,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | All configuration | `10-config.js` — `var CONFIG = {` |
 | The sections and views (Building Code Review: Building Code, Zoning, Sign, Historic; Site Plan Review) | `15-review-types.js` — `SECTIONS`, `REVIEW_TYPES`, `REVIEW_TRACKS`, `inReviewType`, `syncSectionUi` |
 | Status → category mapping | `10-config.js` — `STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
-| Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween` |
+| Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween`; the server's copy is `arrival_actuals.city_holidays` (6.80; `tests/fixtures/city_holidays.json` holds both to one answer) |
 | Permit model, tracks, categories | `30-permit-model.js` — `mergeRow`, `permitCategories` |
 | Staff names: one display name per person across every source | `33-staff-names.js` — `combineStaffNames` (run by `renderAll`), `staffName`; `CONFIG.STAFF_DISPLAY_NAMES`; `docs/STAFF_NAMES.md` |
 | Record identity, membership, lifecycle facts, subjects, eligibility rules, record selectors, extra detail sections (foundation F1–F6) | `32-records.js` — `recordIdentity`, `recordListed`, `recordFact`, `attachSubject`, `ELIGIBILITY_RULES`, `RECORD_SELECTORS`, `DETAIL_SECTIONS`; source contracts in `REPORT_SOURCES[..].contract`; see `docs/FOUNDATION_READINESS.md` |

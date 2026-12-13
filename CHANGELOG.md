@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.80
+
+- **Earlier day's results skips city holidays.** The view now opens on the previous working day, skipping weekends and City of Madison holidays (the Monday after Christmas 2026 opens on Wednesday the 23rd; the Monday after Thanksgiving on the Wednesday before). The server uses the same holiday rules as the page's business-day counts, including Ho-Chunk Day, Christmas Eve and New Year's Eve, a Sunday holiday observed on Monday and a Saturday holiday closing no weekday. A test holds the two copies of the rules to the same answer for 2020-2045.
+- The maintainer's `approve` command waits for a day's next *working* day the same way (the Wednesday before Thanksgiving can be approved from the Tuesday after, since its late results are entered on Monday, unless `--recent` is given).
+- **Report a problem** now says whether today's Inspections read also read the entered results ("results read" or "results unavailable").
+- Upkeep: the earlier-day view and training now share one rule for which entered times are usable, so a stop is never given different reasons in the two places; an unused Inspections setting and an outdated settings comment were removed; the "Projected, no result entered" filter was simplified (no change on screen); **Copy list** in the earlier-day view now says it copies the completed inspections shown.
+
 ## 6.79
 
 **Earlier day's results**: the emailed morning comparison spreadsheet, now in the dashboard. In the Inspections section, switch from **Today's routes** to **Earlier day's results**:

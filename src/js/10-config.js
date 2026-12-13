@@ -107,11 +107,13 @@ var CONFIG = {
     // "Ready to issue" (roadmap R1). Unknown or daily-copy data cannot.
     READY_FRESHNESS: ["live"]
   },
-  // Inspections section: projected inspector arrival times (59f-arrivals.js;
-  // docs/archive/INSPECTION_ARRIVALS_DESIGN_2026-12-12.md, section 10.7). In development.
-  //   ENABLED false: no Inspections section, no request, no badge. It
-  //   turns on only with the IA1 route-day source (plan R-UI-2: ship no
-  //   empty tab).
+  // Inspections section: projected inspector arrival times (59f-arrivals.js,
+  // 59g-arrival-review.js; docs/PLAN_INSPECTION_ARRIVALS.md).
+  //   ENABLED: forces the section on. Left false, the section appears when
+  //   the server reports a real route source (arrivalsAvailable: the live
+  //   route_day view, which the release's arrival_routes = live selects, or a
+  //   developer's synthetic file); the placeholder source shows no section
+  //   (plan R-UI-2: ship no empty tab).
   //   REFRESH_MINUTES: a route read older than this is marked stale.
   //   BADGE_MAX_AGE_MINUTES: after this long without a good read, badges
   //   stop showing times (R-UI-19).
@@ -134,7 +136,6 @@ var CONFIG = {
     LOAD_AT_START: true,
     MAX_STOPS: 2000,
     GROUP_ORDER: ["Building", "Electric", "Plumbing", "HVAC"],
-    SHOW_ACCURACY_SENTENCE: true,
     COMPLETED_WHEN_RESULT: true
   },
   // The issued-permit summary (59a-issued.js; report_scripts.ISSUED_SQL).

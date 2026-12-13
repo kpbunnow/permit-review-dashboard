@@ -144,6 +144,22 @@ class ApprovalTests(unittest.TestCase):
         with self.assertRaises(aa.ApprovalError):
             aa.approval_range(aa.empty_approvals(), "2026-12-13", "2026-12-12", "2026-12-13")
 
+    def test_city_holidays(self):
+        self.assertEqual(sorted(aa.city_holidays(2026)), [
+            "2026-01-01", "2026-01-19", "2026-05-25", "2026-06-19", "2026-09-07",
+            "2026-11-26", "2026-11-27", "2026-12-24", "2026-12-25", "2026-12-31"])
+        self.assertIn("2023-01-02", aa.city_holidays(2023))        # Sunday New Year's -> Monday
+        self.assertNotIn("2026-07-03", aa.city_holidays(2026))     # Saturday July 4 closes nothing
+        self.assertEqual(aa.next_working_day("2026-12-23"), "2026-12-28")
+        self.assertEqual(aa.previous_working_day("2026-12-28"), "2026-12-23")
+
+    def test_city_holidays_fixture_is_current(self):
+        # tests/js/dashboard.test.js holds the page's cityHolidays() to this file.
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
+                               "city_holidays.json"), encoding="utf-8") as f:
+            years = json.load(f)["years"]
+        self.assertEqual(years, {str(y): sorted(aa.city_holidays(y)) for y in range(2020, 2046)})
+
     def test_a_day_waits_for_its_next_working_day(self):
         # Friday 2026-12-11: its results are often entered Monday 12-14.
         self.assertEqual(aa.next_working_day("2026-12-11"), "2026-12-14")

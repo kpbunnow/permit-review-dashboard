@@ -77,6 +77,17 @@ test("cityHolidays 2026 matches the Madison calendar", () => {
   ]);
 });
 
+test("cityHolidays agrees with the server's city_holidays for 2020-2045", () => {
+  // The server skips the same closures for the Inspections earlier-day
+  // default (arrival_actuals.city_holidays, 6.80); the fixture is written
+  // from it and tests/test_arrival_actuals.py checks it is current.
+  const fx = JSON.parse(require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "..", "fixtures", "city_holidays.json"), "utf8"));
+  for (const year of Object.keys(fx.years)) {
+    assert.deepEqual(Object.keys(D.cityHolidays(Number(year))).sort(), fx.years[year], year);
+  }
+});
+
 test("observance: Saturday holiday closes nothing (Madison rule, not federal)", () => {
   // July 4, 2026 is a Saturday: no Friday July 3 closure.
   const h = D.cityHolidays(2026);

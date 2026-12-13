@@ -29,7 +29,6 @@ result time.
 Pure: the caller supplies the rows and the model. Standard library only.
 """
 
-import datetime
 
 import arrival_actuals
 import arrival_engine
@@ -60,35 +59,12 @@ def _summary(rows):
     return out
 
 
-def _skip_reasons(actual_rows):
-    """{id(stop): reason} for every entered stop training_stops leaves out."""
-    every = arrival_actuals.stops(actual_rows)
-    kept, _counts = arrival_actuals.training_stops(actual_rows)
-    usable = set((_key(s), s["minutes"]) for s in kept)
-    reasons = {}
-    for s in every:
-        if (_key(s), s["minutes"]) in usable:
-            continue
-        m = s["minutes"]
-        if m is None:
-            reasons[id(s)] = "time_unreadable"
-        elif m < arrival_actuals.AM_PM_SLIP_BEFORE or m >= arrival_actuals.AM_PM_SLIP_AFTER:
-            reasons[id(s)] = "am_pm"
-        elif s["scheduled"] and s["scheduled"] != s["date"]:
-            reasons[id(s)] = "date_not_scheduled"
-        elif "CANCEL" in s["status"].upper():
-            reasons[id(s)] = "cancelled"
-        else:
-            reasons[id(s)] = "same_time_apart"
-    return every, reasons
-
-
 def compare(env, actual_rows, actual_raw=None):
     """The comparison for ``env`` (arrival_service.build_envelope for the
     day, without progress) and that day's completed rows. Returns the
     answer's "rows", "unentered", "summary" and "inspectors" blocks."""
     actual_raw = actual_raw or {}
-    every, reasons = _skip_reasons(actual_rows)
+    every, reasons = arrival_actuals.stop_reasons(actual_rows)
     raw_by_id = dict(zip([id(s) for s in every], actual_rows))
     projected = dict((s["key"], s) for s in env["stops"] if s["prediction"] is not None)
     names = dict((r["inspector_id"], r["inspector_name"]) for r in env["routes"])
@@ -182,12 +158,9 @@ def compare(env, actual_rows, actual_raw=None):
 
 
 def previous_working_day(today):
-    """The weekday before ``today`` (YYYY-MM-DD): Friday on a Monday. City
-    holidays are not skipped; the page offers the date picker for those."""
-    day = datetime.date.fromisoformat(today) - datetime.timedelta(days=1)
-    while day.weekday() >= 5:
-        day -= datetime.timedelta(days=1)
-    return day.isoformat()
+    """The working day before ``today`` (YYYY-MM-DD): Friday on a Monday,
+    and city holidays skipped (6.80; arrival_actuals.city_holidays)."""
+    return arrival_actuals.previous_working_day(today)
 
 
 def answer(date, env, actual_rows, today, calculated_at):
