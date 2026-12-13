@@ -25,9 +25,12 @@ maintainer command and replaced whole (written beside it, then renamed).
 
 import datetime
 import hashlib
+import math
 import json
 import os
 import re
+
+import arrival_engine
 
 APPROVALS_FILE = "approved_days.json"
 APPROVALS_FORMAT = "DashboardArrivalApprovals"
@@ -48,6 +51,10 @@ AM_PM_SLIP_BEFORE = 6 * 60        # before 6:00 AM: probably PM entered as AM
 AM_PM_SLIP_AFTER = 19 * 60        # 7:00 PM or later: probably AM entered as PM
 LONG_GAP_MINUTES = 150            # between one inspector's consecutive sites
 ORDER_JUMP = 3                    # positions between route order and recorded order
+# Two stops recorded at the same minute this close together (Accela grid
+# feet) are one visit: two permits at one building or next door (maintainer,
+# 2026-12-13). The same address counts as one visit too.
+SAME_VISIT_FEET = 500.0
 
 FLAGS = {
     "time_unreadable": "the recorded time cannot be read",
@@ -130,6 +137,17 @@ def stops(rows):
     return out
 
 
+def same_visit(a, b):
+    """True when two stops are one visit: the same address, or Accela
+    coordinates within SAME_VISIT_FEET of each other."""
+    if a["address"] and a["address"] == b["address"]:
+        return True
+    pa = arrival_engine.parse_coords(a["x"], a["y"])
+    pb = arrival_engine.parse_coords(b["x"], b["y"])
+    return (pa is not None and pb is not None
+            and math.hypot(pa[0] - pb[0], pa[1] - pb[1]) <= SAME_VISIT_FEET)
+
+
 def _order_number(text):
     try:
         value = float(text)
@@ -168,7 +186,7 @@ def review(rows):
                         and "am_pm" not in flagged.get(id(s), (None, []))[1]),
                        key=lambda s: (s["minutes"], s["inspection"]))
         for prev, cur in zip(timed, timed[1:]):
-            if cur["minutes"] == prev["minutes"] and cur["address"] != prev["address"]:
+            if cur["minutes"] == prev["minutes"] and not same_visit(cur, prev):
                 flag(cur, "same_time")
                 if "same_time" not in flagged.get(id(prev), (None, []))[1]:
                     flag(prev, "same_time")

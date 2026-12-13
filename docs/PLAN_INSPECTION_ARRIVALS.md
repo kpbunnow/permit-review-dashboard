@@ -164,6 +164,9 @@ computer shows the same times. In order:
      approval of 2026-11-03 to 12-11 showed whole Sundays of results, 44 on
      11-15, dated the day they were typed in), no route order (end-of-day
      batches of unrouted repairs at one minute), or a cancelled status.
+   - Two stops recorded at the same minute at one address or within 500 feet
+     (Accela coordinates) are one visit and are not flagged (maintainer,
+     2026-12-13). The 12-11 review list matched the maintainer's own check.
 2. Port model building and per-inspector calibration (`build_model`,
    `ia-feedback`) with tests that reproduce the model lab's output on
    synthetic history, then retrain on Accela coordinates.

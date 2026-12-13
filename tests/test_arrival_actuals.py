@@ -98,13 +98,17 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("cancelled", found["3900006"])
 
     def test_same_time_long_gap_and_order_jump_per_inspector(self):
-        found = self.flags([row(1, "9:40"), row(2, "9:40"),          # two sites, one minute
+        found = self.flags([row(1, "9:40"), row(2, "9:40", X="812000.00"),   # two sites, one minute
                             row(3, "1:30", "PM")])                   # 230 minutes later
         self.assertEqual(found["3900001"], ["same_time"])
         self.assertEqual(found["3900002"], ["same_time"])
         self.assertEqual(found["3900003"], ["long_gap"])
         # The same minute at the same address (two inspections, one visit) is fine.
         self.assertEqual(self.flags([row(1, "9:40", Address="1 EXAMPLE ST"), row(2, "9:40", Address="1 EXAMPLE ST")]), {})
+        # Within 500 feet is one visit (two permits next door); farther is not.
+        self.assertEqual(self.flags([row(1, "9:40", X="810000.00"), row(2, "9:40", X="810450.00")]), {})
+        self.assertEqual(set(self.flags([row(1, "9:40", X="810000.00"), row(2, "9:40", X="810600.00")])),
+                         {"3900001", "3900002"})
         # Recorded order far from route order.
         rows = [row(n, "%d:%02d" % (9 + (n * 15) // 60, (n * 15) % 60), RouteOrder=str(o))
                 for n, o in ((1, 1), (2, 2), (3, 6), (4, 3), (5, 4), (6, 5))]
