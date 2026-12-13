@@ -164,7 +164,7 @@ class StreetIntegrationTests(unittest.TestCase):
     def test_runtime_dispatch_and_disabled_times(self):
         ps = mock.Mock()
         ps.current.return_value = self.state()
-        routes = mock.Mock(state="synthetic")
+        routes = mock.Mock(spec=["state", "fetch"], state="synthetic")   # reads no actuals
         routes.fetch.return_value = self.rows(), SOURCE
         runtime = svc.ArrivalRuntime(ps, routes)
         body = json.loads(runtime.predictions(DAY)[1])

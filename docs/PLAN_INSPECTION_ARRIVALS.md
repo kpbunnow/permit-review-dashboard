@@ -313,7 +313,10 @@ measured on the real workstation; preserve failed-release evidence.
    street-001 activated (37.3 vs 46.0 min average error; 17 min early). 6.77
    fits the day rules that bias suggested: retrain with `--refit`, compare on
    the board table and record the result. Confirm street parameters and compare
-   replay with actual planned-route snapshots.
+   replay with actual planned-route snapshots. 6.78 adds live progress (later
+   stops projected from each inspector's latest entered result) and the
+   per-computer record of shown times scored against entered times; review its
+   Morning/Latest figures weekly alongside the `train` tables.
 3. Once results support promotion, rehearse the implemented street-model
    export/activation/rollback on city clients and record the accepted limits. Finish
    composite-parent discovery/details and source lifecycle tests in parallel.

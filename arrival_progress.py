@@ -1,0 +1,106 @@
+"""Live progress on today's board (6.78): projections that follow the day.
+
+The morning board projects each route from the first-visit table. Once an
+inspector has entered a result today, that result is better evidence than
+the morning's guess: the stops still ahead of them are projected again from
+their latest recorded visit (its learned site time, then the calculated
+drive), while finished stops show their recorded time.
+
+Inputs are today's completed inspections, read by the server through the
+same checked inspection_actuals query the trainer uses (report_scripts.
+INSPECTION_ACTUALS_SQL): no new query, nothing the page names. A recorded
+time is when the result was entered, which is usually at the site but can
+be later (sometimes the next morning). So:
+
+  * no wall clock is used: a stop is never moved because time has passed,
+    only because a result was recorded. A route whose results are entered
+    late keeps its morning projection rather than inventing a delay;
+  * the anchor is the inspector's latest recorded visit today, on or off
+    the route sheet (an added inspection is real time on their day);
+  * a route stop without a result before the furthest route position that
+    has one is "passed": probably done and not yet entered. It keeps its
+    morning projection and is not projected again;
+  * only street-model packs (arrival_street_model.Model.predict_route_from)
+    can project from an anchor. The lab's reference engine keeps the
+    morning projection and the answer says progress is not supported.
+
+Pure: the caller supplies the rows and the model. Standard library only.
+"""
+
+import arrival_actuals
+import arrival_engine
+
+# Envelope "progress.state" values.
+STATES = ("applied", "not_supported", "unavailable", "not_read")
+# A stop's place in the day ("progress" on each stop of a projected route).
+STOP_STATES = ("planned", "done", "passed", "updated")
+
+
+def _key(stop):
+    agency, id1, id2, id3, _record = stop["identity"]
+    return "|".join(str(v) for v in (agency, id1, id2, id3, stop["inspection"]))
+
+
+def results_today(actual_rows):
+    """({route stop key: recorded minutes}, {inspector: [visit, ...]}) from
+    today's completed rows, using the trainer's checks (unreadable times,
+    AM/PM slips, results dated off their scheduled day, cancelled)."""
+    kept, _skipped = arrival_actuals.training_stops(actual_rows)
+    times = {}
+    for stop in kept:
+        if stop["inspection"] and all(stop["identity"][:4]):
+            times.setdefault(_key(stop), stop["minutes"])
+    return times, arrival_actuals.visits_by_inspector(actual_rows)
+
+
+def apply(routes, stops, rows_by_key, actual_rows, model):
+    """Mark finished stops and project the rest from each inspector's latest
+    recorded visit. ``routes`` and ``stops`` (key -> stop) are the envelope's,
+    already projected from the morning plan; ``rows_by_key`` the checked
+    route rows. Mutates them; returns the envelope's progress block."""
+    times, visits = results_today(actual_rows)
+    supported = hasattr(model, "predict_route_from")
+    updated = 0
+    for key, stop in stops.items():
+        minutes = times.get(key)
+        stop["actual"] = None if minutes is None else {
+            "minutes": minutes, "time": arrival_engine.format_minutes(minutes)}
+    for route in routes:
+        route["progress"] = None
+        members = [stops[k] for k in route["stops"]]
+        for stop in members:
+            if stop["prediction"] is not None:
+                stop["progress"] = "done" if stop["actual"] else "planned"
+        done = [s for s in members if s["actual"]]
+        seen = visits.get(route["inspector_id"]) or []
+        if route["state"] != "projected" or not seen:
+            continue
+        anchor_visit = seen[-1]
+        through = max([s["position"] for s in done if s["position"]] or [0])
+        ahead = [s for s in members if not s["actual"] and (s["position"] or 0) > through]
+        for stop in members:
+            if not stop["actual"] and (stop["position"] or 0) <= through:
+                stop["progress"] = "passed"
+        route["progress"] = {"through": arrival_engine.format_minutes(anchor_visit["minutes"]),
+                             "through_min": anchor_visit["minutes"], "completed": len(done),
+                             "updated": 0}
+        if not supported or not ahead:
+            continue
+        anchor = {"minutes": anchor_visit["minutes"],
+                  "type": model.normalize_type(anchor_visit["type"]) or "",
+                  "xy": arrival_engine.parse_coords(anchor_visit["x"], anchor_visit["y"])}
+        calc = []
+        for stop in ahead:
+            row = rows_by_key[stop["key"]]
+            calc.append({"inspector": route["inspector_id"], "key": stop["key"],
+                         "site": arrival_engine.address_key(row["Address"] or ""),
+                         "type": model.normalize_type(row["InspectionType"]),
+                         "xy": arrival_engine.parse_coords(row.get("X"), row.get("Y"))})
+        for stop, result in zip(ahead, model.predict_route_from(anchor, calc, len(members))):
+            result["basis"] = "progress"
+            stop["prediction"] = result
+            stop["progress"] = "updated"
+        route["progress"]["updated"] = len(ahead)
+        updated += len(ahead)
+    return {"state": "applied" if supported else "not_supported", "results": len(times),
+            "updated": updated}

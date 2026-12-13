@@ -270,21 +270,33 @@ class StreetModel(object):
         dict with "type" (type_key) and "xy" (or None)."""
         return self.predict_with_legs(inspector, stops, z, compress)[0]
 
-    def predict_with_legs(self, inspector, stops, z=None, compress=True):
+    def predict_with_legs(self, inspector, stops, z=None, compress=True, anchor=None, total=None):
         """The same projections plus travel provenance for the staff API.
         Each transition appears exactly once, including fallback legs.
+
+        ``anchor`` (6.78, live progress): the inspector's latest recorded
+        visit today, {"minutes", "type", "xy"}. The stops then follow it
+        (its learned site time, then the drive) instead of the first-visit
+        table, and their spread grows from zero at the anchor. ``total`` is
+        the whole route's size, which sets the low-confidence band.
         """
         s = self.s
         n = len(stops)
         if not n:
             return [], []
-        widen = s["LOW_CONFIDENCE_WIDEN"] if arrival_engine.stop_band(n) in s["LOW_CONFIDENCE_BANDS"] else 1.0
-        mean, sd, _level = self.first(inspector, n)
-        mean = max(mean, s["START_MIN"])
-        var = (sd * widen) ** 2
+        size = total or n
+        widen = s["LOW_CONFIDENCE_WIDEN"] if arrival_engine.stop_band(size) in s["LOW_CONFIDENCE_BANDS"] else 1.0
+        if anchor is None:
+            mean, sd, _level = self.first(inspector, size)
+            mean = max(mean, s["START_MIN"])
+            var = (sd * widen) ** 2
+            chain = stops
+        else:
+            mean, var = float(anchor["minutes"]), 0.0
+            chain = [anchor] + list(stops)
         out = [[mean, math.sqrt(var)]]
         legs = [None]
-        for prev, stop in zip(stops, stops[1:]):
+        for prev, stop in zip(chain, chain[1:]):
             smean, ssd, _level = self.site(inspector, prev["type"])
             leave = out[-1][0] + max(smean + self.leg_extra, 0.0)
             leg = self.travel(prev["xy"], stop["xy"], leave)
@@ -295,17 +307,23 @@ class StreetModel(object):
         end = self.end_max
         if compress and out[-1][0] > end:
             f0 = out[0][0]
-            if f0 >= end:
-                for p in out:
-                    p[0] = end
-            else:
+            if f0 < end:
                 k = (end - f0) / (out[-1][0] - f0)
                 for p in out:
                     p[0] = f0 + (p[0] - f0) * k
                     p[1] *= k
+            elif anchor is None:
+                for p in out:
+                    p[0] = end
+            # A recorded visit already past the end of the day: the rest
+            # follow it uncompressed (never earlier than what happened).
+        if anchor is not None:
+            out, legs = out[1:], legs[1:]
         ze, zl = z or (self.m["globals"]["z_early"], self.m["globals"]["z_late"])
-        return ([(p[0], p[1], max(p[0] - p[1] * ze, s["EARLIEST_FLOOR"]), min(p[0] + p[1] * zl, s["LATEST_CAP"]))
-                 for p in out], legs)
+        # The floor and cap never put the window on the wrong side of the
+        # projection (a late recorded visit can project past the cap).
+        return ([(p[0], p[1], min(max(p[0] - p[1] * ze, s["EARLIEST_FLOOR"]), p[0]),
+                  max(min(p[0] + p[1] * zl, s["LATEST_CAP"]), p[0])) for p in out], legs)
 
 
 def board_visits(visits):

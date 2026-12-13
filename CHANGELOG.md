@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.78
+
+The Inspections board now follows the day, and keeps score:
+
+- **Live progress.** Each read of the board (every ten minutes, or **Refresh inspections**) also reads today's entered results, through the same checked completed-inspections query the trainer uses. A stop with a result shows **Done** and the time the result was entered. The stops after an inspector's latest entered result are projected again from that result (its learned site time, then the calculated drive), instead of from the morning's guess. A route stop before that result with none of its own says **No result yet** (probably done, not yet entered) and keeps its morning time. The inspector's heading says how many results are entered and which one the later stops follow.
+- Nothing moves because the clock moved: a route whose results are entered late keeps its morning projection rather than inventing a delay. Results that look wrong (no AM/PM, dated off their scheduled day, cancelled, two distant sites in one minute) are ignored, as in training.
+- Only street-model packs (6.76 onward) project from a result; the older reference engine keeps the morning projection. If the results cannot be read, the board says so and keeps the morning projection.
+- **How close were the projected times?** A new panel under the board compares the times this computer showed with the entered times for the last ten days kept: for each inspection, the first time shown ("Morning") and the last one shown before its result was entered ("Latest"). Only times shown before the result count. The figures are the average miss, the share within 15 minutes, the share inside the window, and whether the times were usually early or late.
+- Each person's computer keeps these in its own `arrival_history` folder beside the model's saved copy (outside the release folders, so updates keep them): inspection keys, inspector codes and minutes only, no addresses, permits or names. Days older than 120 are deleted. A day's score is final, and kept, two days later, because results are often entered late.
+- New `/arrival_accuracy.json` (loopback only, like the other Inspections answers). No new query and no new database permission.
+
 ## 6.77
 
 **Nothing changes on screen until the maintainer exports and activates a new model.** Training corrects the early projections seen in the first city run (6.76 street model, 2026-12-13: 17 minutes early on average over ten held-out days):

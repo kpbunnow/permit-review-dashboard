@@ -329,3 +329,79 @@ test('Copy list rows: the shown stops in board order, times only where allowed',
   const table = D.listCopyTable(rows, D.ARRIVAL_COPY_COLUMNS);
   assert.equal(table.text.split('\r\n')[0], D.ARRIVAL_COPY_COLUMNS.join('\t'));
 });
+
+// 6.78: live progress from entered results, and the accuracy panel.
+const PROGRESS = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_progress.json'), 'utf8'));
+const byId = (e) => Object.fromEntries(e.stops.map((s) => [s.inspection_id, s]));
+
+test('entered results: done, passed and re-projected stops are read and shown', () => {
+  const e = env(PROGRESS);
+  assert.equal(e.progress, 'applied');
+  const s = byId(e);
+  assert.equal(D.arrivalStopDone(s['810001']), true);
+  assert.equal(D.arrivalStopDone(s['810002']), false, 'passed is not done: no result is entered');
+  const trust = D.arrivalTrust(e, FETCHED, DAY);
+  assert.ok(trust.lines.includes(D.ARRIVAL_PROGRESS_NOTE));
+  assert.ok(!trust.lines.includes(D.ARRIVAL_PROJECTION_NOTE));
+  const html = D.arrivalBoardHtml(D.arrivalBoard(e, {}), trust);
+  assert.match(html, /Done 8:42 AM/);
+  assert.match(html, /Done 9:50 AM/);
+  assert.match(html, /No result yet/);
+  assert.match(html, /2 results entered; later stops follow the one entered at 9:50 AM/);
+  assert.match(D.arrivalStopHtml(s['810004'], trust), /Projected from the inspector&#39;s latest entered result|Projected from the inspector's latest entered result/);
+  const rows = D.arrivalCopyRows(D.arrivalBoard(e, {}), trust);
+  const first = rows.find((r) => r[5] === s['810001'].parent.record_id);
+  assert.equal(first[2], '', 'a done stop copies its entered time, not a projection');
+  assert.match(first[9], /Result entered 8:42 AM/);
+  assert.ok(rows.some((r) => /No result entered yet/.test(r[9])));
+  assert.ok(rows.some((r) => /Projected from the latest entered result/.test(r[9])));
+  // The badge leads with the next stop not done.
+  const badge = D.arrivalBadge(e, s['810001'].parent.record_id, trust);
+  assert.match(badge.text, /completed/);
+});
+
+test('progress fields are checked strictly but stay optional', () => {
+  const old = copy(PROJECTED);
+  delete old.progress;
+  old.stops.forEach((s) => { delete s.actual; delete s.progress; });
+  old.routes.forEach((r) => { delete r.progress; });
+  assert.equal(env(old).progress, 'not_read', 'an earlier server sends no progress');
+  const bad = (change) => { const o = copy(PROGRESS); change(o); return read(o).ok; };
+  assert.equal(bad((o) => { o.stops[0].actual = {minutes: 522, time: '8:42'}; }), false);
+  assert.equal(bad((o) => { o.stops[0].actual = {minutes: 2000, time: '8:42 AM'}; }), false);
+  assert.equal(bad((o) => { o.stops[0].progress = 'late'; }), false);
+  assert.equal(bad((o) => { o.stops[3].prediction.basis = 'guess'; }), false);
+  assert.equal(bad((o) => { o.stops[3].progress = 'planned'; }), false, 'a re-projected time must say so');
+  assert.equal(bad((o) => { o.routes[0].progress.through = 'soon'; }), false);
+  assert.equal(bad((o) => { o.progress.state = 'maybe'; }), false);
+  const unavailable = copy(STREET);
+  unavailable.progress = {state: 'unavailable', results: null, updated: null};
+  assert.match(D.arrivalTrust(env(unavailable), FETCHED, DAY).lines.join('\n'), /entered results could not be read/);
+});
+
+const SUMMARY = {n: 4, mae: 22.4, median: 20, within15: 0.25, within30: 0.75, inside: 0.5, bias: -12.3};
+const ACCURACY = {format: 'DashboardArrivalAccuracy', schema: 1, state: 'kept', today: DAY,
+  days: [{date: DAY, state: 'so_far', stops: 6, scored: 4, first: SUMMARY, last: null, model: {version: 'm', short_hash: 'abc'}},
+         {date: '2026-12-11', state: 'final', stops: 5, scored: 4, first: SUMMARY, last: Object.assign({}, SUMMARY, {bias: 3})},
+         {date: '2026-12-10', state: 'unavailable', stops: 5, scored: 0, first: null, last: null}],
+  totals: {first: Object.assign({}, SUMMARY, {n: 8, median: null}), last: Object.assign({}, SUMMARY, {median: null})}};
+
+test('accuracy panel: kept days, totals, and safe refusals', () => {
+  const html = D.arrivalAccuracyHtml(copy(ACCURACY));
+  assert.match(html, /<table class="arr-acc">/);
+  assert.match(html, /2026-12-14 <span class="arr-acc-note">so far<\/span>/);
+  assert.match(html, /results could not be read/);
+  assert.match(html, /22 min/);
+  assert.match(html, /12 min early/);
+  assert.match(html, /3 min late/);
+  assert.match(html, /All days shown<\/th><td>8<\/td>/);
+  assert.match(D.arrivalAccuracyHtml(Object.assign(copy(ACCURACY), {state: 'not_kept', days: []})), /does not keep/);
+  assert.match(D.arrivalAccuracyHtml(Object.assign(copy(ACCURACY), {days: []})), /No days kept yet/);
+  const broken = copy(ACCURACY);
+  broken.days[0].first.mae = 'x';
+  assert.match(D.arrivalAccuracyHtml(broken), /could not be read/);
+  const injected = copy(ACCURACY);
+  injected.days[0].date = '<b>2026-12-14</b>';
+  assert.match(D.arrivalAccuracyHtml(injected), /could not be read/);
+  assert.match(D.arrivalAccuracyHtml(null), /could not be read/);
+});

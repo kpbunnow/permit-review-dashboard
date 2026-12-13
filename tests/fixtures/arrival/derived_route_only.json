@@ -22,6 +22,11 @@
   "origin": null,
   "state": "not_enabled"
  },
+ "progress": {
+  "results": null,
+  "state": "not_read",
+  "updated": null
+ },
  "routes": [
   {
    "flags": [],
@@ -29,6 +34,7 @@
    "inspector_id": "BIZAA",
    "inspector_name": "Pat Example",
    "permits": 4,
+   "progress": null,
    "state": "not_projected",
    "stops": [
     "MADISON|26SYN|00000|70001|810001",
@@ -45,6 +51,7 @@
    "inspector_id": "BIZBB",
    "inspector_name": "Lee Sample",
    "permits": 2,
+   "progress": null,
    "state": "not_projected",
    "stops": [
     "MADISON|26SYN|00000|70006|810006",
@@ -60,6 +67,7 @@
    "inspector_id": "BIZCC",
    "inspector_name": "Sam Test",
    "permits": 2,
+   "progress": null,
    "state": "not_projected",
    "stops": [
     "MADISON|26SYN|00000|70008|810008",
@@ -75,6 +83,7 @@
    "inspector_id": "EIZXX",
    "inspector_name": "Kim Sample",
    "permits": 1,
+   "progress": null,
    "state": "not_projected",
    "stops": [
     "MADISON|26SYN|00000|70010|810010"
@@ -94,6 +103,7 @@
  },
  "stops": [
   {
+   "actual": null,
    "address": "100 SAMPLE CT",
    "flags": [],
    "inspection_category": null,
@@ -111,12 +121,14 @@
    },
    "position": 1,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": "Approved",
    "route_order": "1",
    "status": "Resulted"
   },
   {
+   "actual": null,
    "address": "101 SAMPLE CT",
    "flags": [],
    "inspection_category": null,
@@ -134,12 +146,14 @@
    },
    "position": 2,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "2",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "103 SAMPLE CT",
    "flags": [],
    "inspection_category": null,
@@ -157,12 +171,14 @@
    },
    "position": 3,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "3",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "103 SAMPLE CT",
    "flags": [],
    "inspection_category": null,
@@ -180,12 +196,14 @@
    },
    "position": 4,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "4",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "120 SAMPLE CT",
    "flags": [],
    "inspection_category": null,
@@ -203,12 +221,14 @@
    },
    "position": 5,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "5",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "400 EXAMPLE AVE",
    "flags": [],
    "inspection_category": "Electrical",
@@ -226,12 +246,14 @@
    },
    "position": 1,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "1",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": null,
    "flags": [],
    "inspection_category": "Electrical",
@@ -249,6 +271,7 @@
    },
    "position": 2,
    "prediction": null,
+   "progress": null,
    "reasons": [
     "address_unusable"
    ],
@@ -257,6 +280,7 @@
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "415 N FIXTURE LN",
    "flags": [
     "duplicate_order"
@@ -276,12 +300,14 @@
    },
    "position": 1,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "1",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "2 E PLACEHOLDER ST",
    "flags": [
     "duplicate_order"
@@ -301,12 +327,14 @@
    },
    "position": 2,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "1",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "900 SAMPLE CT",
    "flags": [],
    "inspection_category": null,
@@ -324,12 +352,14 @@
    },
    "position": 1,
    "prediction": null,
+   "progress": null,
    "reasons": [],
    "result": null,
    "route_order": "1",
    "status": "Scheduled"
   },
   {
+   "actual": null,
    "address": "1702 TESTVILLE RD",
    "flags": [],
    "inspection_category": null,
@@ -347,6 +377,7 @@
    },
    "position": null,
    "prediction": null,
+   "progress": null,
    "reasons": [
     "unassigned"
    ],

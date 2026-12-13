@@ -69,6 +69,7 @@ import report_cache
 # And (6.65) the Inspections section's arrival engine, model-pack reader and
 # derived answer (docs/PLAN_INSPECTION_ARRIVALS.md). The page shows nothing
 # from them until a verified route source exists.
+import arrival_accuracy
 import arrival_model
 import arrival_service
 
@@ -79,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.77"
+VERSION = "6.78"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -403,6 +404,7 @@ ARRIVAL_TIMES_ENV = "PERMIT_DASH_ARRIVAL_TIMES"
 ARRIVAL_TIMES_CHOICES = ("off", "on")
 ARRIVAL_MODEL_ENV = "PERMIT_DASH_ARRIVAL_MODEL_SOURCE"
 ARRIVAL_MODEL_FOLDER = "arrival_model"
+ARRIVAL_HISTORY_FOLDER = "arrival_history"
 ARRIVAL_FIXTURE_BYTES = 2 * 1024 * 1024
 
 
@@ -414,7 +416,7 @@ def _arrival_route_source(routes=""):
             log.warning("arrival_routes is not one of %s; inspections stay off", "/".join(ARRIVAL_ROUTE_CHOICES))
             choice = "off"
         if choice == "live":
-            return arrival_service.LiveRouteSource(_live_route_rows)
+            return arrival_service.LiveRouteSource(_live_route_rows, _live_actual_rows)
         return arrival_service.UnverifiedRouteSource()
     try:
         with open(path, "rb") as fh:
@@ -428,18 +430,17 @@ def _arrival_route_source(routes=""):
         return arrival_service.UnverifiedRouteSource()
 
 
-def _live_route_rows(date):
-    """One day's live routes for arrival_service.LiveRouteSource: the
-    route_day database view (its cache, budget and answer checks) read into
-    rows. Failures become a RouteError category; no upstream text passes."""
+def _view_rows(view, date):
+    """One day's rows of a date-keyed database view, through its cache,
+    budget and answer checks. Failures become a RouteError category."""
     try:
-        request = parse_view_request("route_day", urllib.parse.urlencode([("date", date)]))
-        data, cache = fetch_database_view_with_cache("route_day", request)
+        request = parse_view_request(view, urllib.parse.urlencode([("date", date)]))
+        data, cache = fetch_database_view_with_cache(view, request)
     except ParameterError:
         raise arrival_service.RouteError("date", "the requested date is not a valid YYYY-MM-DD date") from None
     except SSRSError as exc:
         category = "too_large" if exc.http_code == 413 else "unavailable"
-        raise arrival_service.RouteError(category, "today's inspection routes could not be read") from None
+        raise arrival_service.RouteError(category, "the inspection answer could not be read") from None
     rows = []
     try:
         for _event, el in ET.iterparse(io.BytesIO(data), events=("end",)):
@@ -447,7 +448,21 @@ def _live_route_rows(date):
                 rows.append(dict(el.attrib))
                 el.clear()
     except ET.ParseError:
-        raise arrival_service.RouteError("invalid", "the route answer is not readable") from None
+        raise arrival_service.RouteError("invalid", "the inspection answer is not readable") from None
+    return rows, data, cache
+
+
+def _live_actual_rows(date):
+    """6.78: one day's completed inspections so far (the inspection_actuals
+    view the trainer reads) for live progress and the accuracy scores."""
+    return _view_rows("inspection_actuals", date)[0]
+
+
+def _live_route_rows(date):
+    """One day's live routes for arrival_service.LiveRouteSource: the
+    route_day database view (its cache, budget and answer checks) read into
+    rows. Failures become a RouteError category; no upstream text passes."""
+    rows, data, cache = _view_rows("route_day", date)
     at = cache.fetched_at_for(data)
     meta = {"schema": DATABASE_VIEWS["route_day"]["schema"],
             "query_hash": hashlib.sha256(ROUTE_DAY_SQL.encode("utf-8")).hexdigest()[:16],
@@ -467,19 +482,23 @@ def _arrival_times_on(times=""):
     return choice == "on"
 
 
-def set_arrival_sources(model_source="", update_source="", last_good_folder=None, routes="", times=""):
+def set_arrival_sources(model_source="", update_source="", last_good_folder=None, routes="", times="",
+                        history_folder=None):
     """Choose the model folder and the per-user last-good folder, and read
     the route-source and times choices. Blank model_source: the update
     folder's arrival_model subfolder; neither: no model (route order only).
     ``routes``: the arrival_routes setting ("off" or "live"; blank = off).
-    ``times``: the arrival_times setting ("off" or "on"; blank = off)."""
+    ``times``: the arrival_times setting ("off" or "on"; blank = off).
+    ``history_folder`` (6.78): this person's folder for the times shown each
+    day (arrival_accuracy); None keeps none."""
     global ARRIVALS
     folder = str(os.environ.get(ARRIVAL_MODEL_ENV, "") or model_source or "").strip().strip('"')
     if not folder and str(update_source or "").strip():
         folder = os.path.join(str(update_source).strip().strip('"'), ARRIVAL_MODEL_FOLDER)
     pack_source = arrival_model.PackSource(folder, last_good_folder) if (folder or last_good_folder) else None
+    history = arrival_accuracy.SnapshotStore(history_folder) if history_folder else None
     ARRIVALS = arrival_service.ArrivalRuntime(pack_source, _arrival_route_source(routes),
-                                              times=_arrival_times_on(times))
+                                              times=_arrival_times_on(times), history=history)
     return ARRIVALS
 # The page's connection checks (/diagnostics.json) are the --diagnose report
 # without the database counts. They download each report once, so one answer
@@ -2208,6 +2227,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._send_bytes(*self._arrival_answer(lambda runtime: runtime.status()))
         elif path == "/arrival_predictions.json":
             self._send_bytes(*self._arrival_answer(self._arrival_predictions))
+        elif path == "/arrival_accuracy.json":
+            self._send_bytes(*self._arrival_answer(lambda runtime: runtime.accuracy()))
         else:
             self.send_error(404, "Not found")
 
