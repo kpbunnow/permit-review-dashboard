@@ -2,14 +2,10 @@
 
 Filled from [the intake template](SQL_SOURCE_INTAKE_TEMPLATE.md) for phase IA0
 of the [Inspections plan](PLAN_INSPECTION_ARRIVALS.md#2-ia0--establish-source-facts-first-p0).
-**Nothing below is verified for this source yet.** Facts carried over from
-earlier, separately verified work are marked with where they came from. Every
-row marked **Unknown** blocks the live query (IA1). Do not fill them in from a
-screenshot, a column name or the synthetic fixtures. Record catalog metadata,
-counts, query hashes and sanitized source-owner decisions here. Real rows,
-inspector names, addresses and exported report definitions stay in the
-approved local location. Current status belongs to [ROADMAP](ROADMAP.md),
-item IA.
+**Updated 2026-12-13:** source/query and counts evidence below has been
+recorded from a city workstation. The question table distinguishes that scoped
+evidence from remaining field, GUI and account checks. No automated review
+contacted city services or completed staff acceptance.
 
 ## Request and ownership
 
@@ -33,13 +29,13 @@ item IA.
 |---|---|---|---|
 | Q-1 | The exact query or definition behind today's route spreadsheet, including its population and how it orders ties | **Answered 2026-12-13** (below) | Maintainer read the SSRS dataset query; the report file stays local |
 | Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | **Answered 2026-12-13**: `V_INSPECTION.ROUTE_ORDER` (varchar, whole positive numbers, relative rank; unset = not on a route; resulted stops keep it; ties below) | |
-| Q-3 | The assigned inspector's user ID and name fields, as distinct from the person who records the result | Unknown | |
-| Q-4 | The scheduled date, assignment, and the scheduled/resulted/cancelled/rescheduled rules (status AND result type); whether past rows change later | Partly known (below) | |
-| Q-5 | How raw type and category text compare with archived spreadsheets, including blank, NaN-like, Unicode and unknown spellings | Unknown | |
-| Q-6 | Address formatting compared with the model's address keys: units, directionals, geocode hit rate | Unknown | |
+| Q-3 | The assigned inspector ID/name versus result author | ID mapping checked on one inspector-day (2026-12-13); display names/20-stop comparison pending | Source findings below; Q-7 |
+| Q-4 | Scheduled/resulted/cancelled population and later changes | Route-sheet population and sample status counts established 2026-12-13; late-change/snapshot limits remain Q-8 | Source findings below |
+| Q-5 | Raw type/category and normalization | Text identical for 2,362 paired stops; vocabulary/edge spelling checks remain | Four-week comparison below |
+| Q-6 | Display address and distance inputs | Address format compared; 48 unmatched cases remain. Coordinates present for 95% | Text/coordinate measurements below |
 | Q-7 | CAP tuple and permit aliases; whether G6_ACT_NUM is unique only within a record; repeated types and multiple visits (20 stops) | Partly known (below) | |
 | Q-8 | When the spreadsheet is extracted, how routes are finalized, known mid-day changes; per-day model/code snapshots or their absence | Partly answered 2026-12-13 (orders set the same morning; below) | |
-| Q-9 | Median and maximum inspections per inspector-day, duplicate joins, incomplete or unassigned rows over four weeks; what counts as a stop versus several inspections in one visit | Unknown | |
+| Q-9 | Route sizes, duplicates, incomplete inputs and visit grouping | Four-week counts measured: 171 inspector-days, 1–27 stops, no repeated ID; median/completeness checks remain. Same-minute/site grouping approved | Measurements below; plan |
 | Q-10 | Model-share access and last-good behaviour from two staff accounts | Unknown (IA2b) | |
 | Q-11 | Active inspector IDs compared with the model vocabulary; departed and new IDs, aliases | Unknown (IA2b) | |
 | Q-12 | Which staff groups use the email and Power BI outputs; retirement agreement | Unknown (IA6) | |
@@ -154,50 +150,33 @@ From the December 2026 discovery for `INSPECTIONS_SQL` and `ISSUED_INSPECTIONS_S
 - `G6_ACT_DD` is the scheduled date and `G6_COMPL_DD` the inspection (result) date.
 - `G6ACTION` carries `GA_FNAME` / `GA_LNAME`. **Whose name this is (assigned inspector or result author) is unverified for routes (Q-3).**
 
-None of this establishes route order, the assigned inspector's ID, the address the spreadsheet prints, or the spreadsheet's population.
+These earlier findings alone did not establish routes. The newer route-sheet
+query, counts and comparisons above now supply scoped evidence; remaining
+Q-3/Q-7 checks are still explicit.
 
 ## Schema and meaning
 
-| Fact | Verified mapping / Unknown | Evidence date and safe reference |
+The registered `route_day` contract and fixed `ROUTE_DAY_SQL` are the current
+software authority. Preserve composite identity even though no repeated
+inspection ID appeared in the measured window. The 20-stop parent/assignment
+comparison is still pending.
+
+| Field | Current mapped source / meaning | Remaining check |
 |---|---|---|
-| Source database role/class | Live Accela through `ERDBPROD`, as the existing inspection queries | Existing queries; DBA to confirm for this population |
-| Table/view/schema names and join path | Candidate: `dbo.G6ACTION` joined to `dbo.B1PERMIT` on the CAP tuple; address source Unknown (Q-6) | |
-| One row represents | One inspection (candidate); "stop" versus several inspections in one visit is Q-9 | 6.33 discovery |
-| Permit agency/internal key and public number | `SERV_PROV_CODE`, `B1_PER_ID1..3`; public number `B1_ALT_ID` (alias only) | Existing queries |
-| Subject key, attempt/result/event key and parent | Candidate `G6_ACT_NUM` within the record (Q-7); parent = CAP tuple | 6.33 discovery |
-| Join cardinality / duplicate handling | Unknown (Q-9); duplicate composite keys fail the source (plan 7.2) | |
-| Required work versus scheduled work/results | Scheduled/completed rules partly known (above); route membership Unknown (Q-4) | |
-| Current assignee versus actor/result author | Unknown (Q-3) | |
-| Route order | Unknown (Q-2) | |
-| Date/timezone/NULL/correction semantics | Unknown; operational date is America/Chicago (plan 7.5) | |
-| Source schedule and verified watermark | Live source assumed; no watermark (fetch time is not one) | |
-| Intended-role access and remote identity guarantees | Unknown | |
-| Encryption/certificate guarantee (X1 where applicable) | Record the source's applicable decision (R-SP-6); not inferred | |
+| Agency / AccelaID1–3 | MADISON and `V_INSPECTION.T_ID1..3` | Q-7 parent comparison |
+| InspectionId / RecordID | Inspection number / public record number | Do not assume globally unique inspection numbers |
+| ScheduledDate / RouteOrder | Scheduled date and `V_INSPECTION.ROUTE_ORDER`; numeric relative order | Same-day changes; different-site ties |
+| InspectorId | `V_INSPECTION.INSPECTOR_USERID` | Q-3/Q-7 intended assignee |
+| InspectorFirst/Last | Joined G6ACTION name fields | Verify names against the assigned user |
+| Address | `ROUTE_ADDRESS_SQL`, primary address first, sheet format | 48 unmatched text cases |
+| InspectionType / InspectionCategory | Inspection type / **record** category | Edge spelling/normalization checks |
+| Status / ResultType | Raw status/result from the inspection view | Keep full routed population; no added status filter |
+| X / Y | Nullable primary-address grid coordinates in feet | 95% observed coverage is not universal |
 
-Draft columns (plan 7.2). All are **unverified** until the rows above are filled in:
-
-| Column / semantic field | SQL type and length | Nullable? | Meaning / authority | Key or relationship | Sensitive? |
-|---|---|---|---|---|---|
-| Agency | Unknown | No | Fixed MADISON | Key part | No |
-| InspectionId | Unknown | No | Inspection number | Key part (Q-7) | No |
-| RecordID | Unknown | No | Public permit number | Alias of the CAP tuple | No |
-| AccelaID1/2/3 | Unknown | No | CAP tuple as text, zero padding kept | Key part | No |
-| ScheduledDate | Unknown | No | Must equal the bound date | Scope | No |
-| InspectorId | Unknown | Yes (unassigned) | Assigned inspector user ID (Q-3) | Model lookup | Internal staff ID |
-| InspectorFirst/Last | Unknown | Yes | Display name (Q-3) | Display only | Internal staff name |
-| RouteOrder | Unknown | Yes | Inspector-set order (Q-2) | Calculation order | No |
-| Address | Unknown | Yes | Display and model-input address (Q-6) | Distance lookup | Case data |
-| InspectionType / InspectionCategory | Unknown | Yes | Raw text (Q-5) | Normalization | No |
-| Status / ResultType | Unknown | Yes | Raw status and result (Q-4) | Membership, display | No |
-
-Do not infer lateness, arrival or completion from a projected time. Do not infer that an inspection is missing because a permit has no row.
-
-## Normalization notes for Q-5 and Q-6
-
-The engine reproduces the model lab's loader on the spreadsheet text it receives (`arrival_engine.py`). Two differences between the spreadsheet path and a SQL path need checking against archived spreadsheets:
-
-- **Blank-like text.** The old path reads the sheet with pandas, which turns cells such as `N/A`, `NA`, `NULL`, `None`, `#N/A` and `nan` into blanks before the loader sees them. SQL returns that text as written. The engine treats only blank and `nan` (any case) as unusable, as the loader does after pandas. If real types or addresses use the other spellings, record the decision here before IA1 maps them.
-- **Spreadsheet formatting.** Excel may have reformatted route orders and IDs, for example `2.0` for `2`. The engine reads orders as the loader does (`float`, then truncation). Record the raw SQL type of the order column.
+Raw route fields have named budgets and required identity/date checks. X/Y are
+used on the server and are not transmitted in the derived page envelope.
+Blank projection inputs retain the stop; incomplete modeled routes receive no
+times. Duplicate composite identities fail the full answer.
 
 ## Coordinates and actual times (2026-12-13, counts only)
 
@@ -246,7 +225,10 @@ python tools/sql_discovery.py search ORDER --live --linked
 python tools/sql_discovery.py search SEQ --live --linked
 ```
 
-Record the candidate route-order, assigned-inspector-ID and address columns here as candidates. Then confirm their meanings with the Accela owner (Q-2, Q-3, Q-6) before any query uses them. Compare 20 stops against Accela and the day's spreadsheet (Q-7). Counts for Q-9 need a reviewed counts-only probe query added to the kit; no such query exists yet.
+Use the catalog commands for unresolved mappings only; do not rebuild verified
+source infrastructure. Compare the remaining Q-7 stops with Accela and record
+Q-3/Q-5/Q-6/Q-9 deltas. Preserve the dated aggregate measurements above; do not
+mark their unmeasured parts complete.
 
 ## Software proof versus real-source acceptance
 
@@ -259,7 +241,7 @@ Record the candidate route-order, assigned-inspector-ID and address columns here
 | Shared-view/detail/notes browser tests | Unknown (IA1) | |
 | Synthetic maximum load/memory budget | Engine: 300 synthetic stops in about 5 ms (Linux CI box), IA2a | `tests/test_arrival_engine.py` |
 | Engine parity with the reference Predictor (synthetic) | Pass: 24 cases, minutes within 1e-9, text exact (IA2a) | `tests/fixtures/arrival/` |
-| Actual SQL query execution / plan / permission checks | Pass 2026-12-13: city PC, one past day, 83 rows, about 19 s | `sql_dev.py check route_day --live` |
+| Actual SQL query execution / plan / permission checks | Pass 2026-12-13: route 83 rows / 6.9 s after X/Y update; actuals 96 rows / 5.6 s; scoped execution only | `sql_dev.py check route_day --live` |
 | Intended account and source freshness verification | Unknown | |
 | Representative Accela comparisons and business rules | Unknown | |
-| Feature enabled / trial / accepted decision | Not enabled; SA18 pending | |
+| Feature enabled / trial / accepted decision | Routes and times ship on from 6.70 by maintainer request; SA18 pending | `launcher_settings.ini`; plan |

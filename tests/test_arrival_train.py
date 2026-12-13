@@ -183,7 +183,7 @@ class TrainCommandTests(unittest.TestCase):
         text = out.getvalue()
         self.assertEqual(code, 0)
         self.assertIn("No approved days to train on", text)
-        self.assertIn("left out %s: changed in Accela" % WEEKDAYS[3], text)
+        self.assertIn("left out %s: data or approval input checks changed" % WEEKDAYS[3], text)
         self.assertIn("street model", text)
         self.assertIn("no published pack to compare", text)
         self.assertIn("Nothing was published.", text)

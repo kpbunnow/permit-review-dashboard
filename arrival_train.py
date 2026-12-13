@@ -31,6 +31,7 @@ import math
 
 import arrival_actuals
 import arrival_engine
+import arrival_streets
 
 FORMAT = "DashboardStreetModel"
 SCHEMA = 1
@@ -67,21 +68,16 @@ def day_visits(rows):
     """{inspector: [visit, ...]} in recorded time order for one day's rows:
     only BI inspectors (the modelled ones), only the stops training keeps,
     and stops recorded at the same minute at one site counted once."""
-    kept, _skipped = arrival_actuals.training_stops(rows)
-    by_who = {}
-    for stop in kept:
-        if stop["inspector"].startswith("BI"):
-            by_who.setdefault(stop["inspector"], []).append(stop)
     out = {}
-    for who, stops in by_who.items():
+    for who, stops in arrival_actuals.visits_by_inspector(rows).items():
+        if not who.startswith("BI"):
+            continue
         visits = []
-        for stop in sorted(stops, key=lambda s: s["minutes"]):
-            if visits and visits[-1]["minutes"] == stop["minutes"] and arrival_actuals.same_visit(visits[-1]["stop"], stop):
-                continue
+        for stop in stops:
             visits.append({"minutes": stop["minutes"], "type": type_key(stop["type"]),
                            "raw_type": stop["type"], "address": stop["address"],
                            "xy": arrival_engine.parse_coords(stop["x"], stop["y"]),
-                           "routed": bool(stop["route_order"]), "stop": stop})
+                           "routed": arrival_actuals._order_number(stop["route_order"]) is not None, "stop": stop})
         out[who] = visits
     return out
 
@@ -89,7 +85,8 @@ def day_visits(rows):
 def samples(days, street_map):
     """(first, site, drives, counts) from [(day, {inspector: visits})]."""
     first, site, drives = [], [], []
-    counts = {"gaps": 0, "long_gap": 0, "no_coordinates": 0, "off_map": 0, "too_short": 0}
+    counts = {"gaps": 0, "long_gap": 0, "no_coordinates": 0, "off_map": 0, "too_short": 0,
+              "slowdown_ambiguous": 0}
     for day, visits_by in days:
         for who, visits in visits_by.items():
             if not visits:
@@ -105,15 +102,19 @@ def samples(days, street_map):
                 if a["xy"] is None or b["xy"] is None:
                     counts["no_coordinates"] += 1
                     continue
-                trip = street_map.drive(a["xy"], b["xy"], a["minutes"])
-                if trip is None:
+                base = street_map.drive(a["xy"], b["xy"], None)
+                if base is None:
                     counts["off_map"] += 1
                     continue
-                drives.append(trip.minutes)
+                trip = arrival_streets.trip_arriving_at(base, b["minutes"])
+                if trip is None:
+                    counts["slowdown_ambiguous"] += 1
+                    continue
                 left = gap - trip.minutes
                 if left < SETTINGS["MIN_SITE"]:
                     counts["too_short"] += 1
                     continue
+                drives.append(trip.minutes)
                 site.append({"inspector": who, "type": a["type"], "value": left, "day": day})
     return first, site, drives, counts
 
@@ -240,6 +241,8 @@ class StreetModel(object):
         dict with "type" (type_key) and "xy" (or None)."""
         s = self.s
         n = len(stops)
+        if not n:
+            return []
         widen = s["LOW_CONFIDENCE_WIDEN"] if arrival_engine.stop_band(n) in s["LOW_CONFIDENCE_BANDS"] else 1.0
         mean, sd, _level = self.first(inspector, n)
         mean = max(mean, s["START_MIN"])
@@ -297,9 +300,13 @@ def empty_score():
     return {"stops": 0, "abs": [], "signed": 0.0, "inside": 0, "first_abs": [], "routes": 0, "added": 0}
 
 
-def add_score(score, visits, predictions):
-    score["routes"] += 1
+def add_score(score, visits, predictions, routed_only=False):
+    score["routes"] += int(not routed_only or any(v["routed"] for v in visits))
     for i, (v, p) in enumerate(zip(visits, predictions)):
+        if not v["routed"]:
+            score["added"] += 1
+            if routed_only:
+                continue
         err = p[0] - v["minutes"]
         score["stops"] += 1
         score["abs"].append(abs(err))
@@ -308,8 +315,6 @@ def add_score(score, visits, predictions):
             score["inside"] += 1
         if i == 0:
             score["first_abs"].append(abs(err))
-        if not v["routed"]:
-            score["added"] += 1
 
 
 def summary(score):
@@ -324,7 +329,7 @@ def summary(score):
             "within15": sum(1 for e in score["abs"] if e <= 15) / float(n),
             "within30": sum(1 for e in score["abs"] if e <= 30) / float(n),
             "inside": score["inside"] / float(n), "bias": score["signed"] / n,
-            "first_mae": sum(score["first_abs"]) / len(score["first_abs"])}
+            "first_mae": sum(score["first_abs"]) / len(score["first_abs"]) if score["first_abs"] else None}
 
 
 def pack_predictions(pack_model, who, visits):
@@ -346,24 +351,37 @@ def evaluate(days, street_map, holdout, pack_model=None):
     those. Returns {"model", "train_days", "test_days", "street", "pack"}
     where street/pack are summary() dicts over the same inspector-days (a
     route the pack cannot project is left out of both, so they compare)."""
+    empty_days = [d for d, by in days if not any(by.values())]
+    days = [(d, by) for d, by in days if any(by.values())]
     if holdout < 1 or len(days) <= holdout:
         raise arrival_actuals.ApprovalError(
             "Hold out fewer days than are approved (%d usable approved days)." % len(days))
     train_part, test_part = days[:-holdout], days[-holdout:]
     model = train(train_part, street_map)
     sm = StreetModel(model, street_map)
-    street, pack = empty_score(), empty_score()
+    street, pack, all_street = empty_score(), empty_score(), empty_score()
+    routed_street, routed_pack = empty_score(), empty_score()
+    coverage = {"empty_days": empty_days, "pack_unprojectable_routes": 0, "pack_unprojectable_stops": 0}
     for _day, visits_by in test_part:
         for who in sorted(visits_by):
             visits = visits_by[who]
             if not visits:
                 continue
+            ours = sm.predict(who, visits)
+            add_score(all_street, visits, ours)
             theirs = None
             if pack_model is not None:
                 theirs = pack_predictions(pack_model, who, visits)
                 if theirs is None:
+                    coverage["pack_unprojectable_routes"] += 1
+                    coverage["pack_unprojectable_stops"] += len(visits)
                     continue
                 add_score(pack, visits, theirs)
-            add_score(street, visits, sm.predict(who, visits))
+                add_score(routed_pack, visits, theirs, routed_only=True)
+            add_score(street, visits, ours)
+            add_score(routed_street, visits, ours, routed_only=True)
     return {"model": model, "train_days": [d for d, _v in train_part], "test_days": [d for d, _v in test_part],
-            "street": summary(street), "pack": summary(pack) if pack_model is not None else None}
+            "street": summary(street), "pack": summary(pack) if pack_model is not None else None,
+            "routed_street": summary(routed_street),
+            "routed_pack": summary(routed_pack) if pack_model is not None else None,
+            "all_street": summary(all_street), "coverage": coverage}
