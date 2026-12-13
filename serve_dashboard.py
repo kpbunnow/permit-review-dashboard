@@ -79,7 +79,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.71"
+VERSION = "6.72"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -287,6 +287,13 @@ INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 500, "max_bytes": 2 * 1024 * 1024, "ma
 ROUTE_DAY_SQL_TIMEOUT = 60
 ROUTE_DAY_SQL = report_scripts.ROUTE_DAY_SQL
 ROUTE_DAY_PAYLOAD_BUDGET = {"max_rows": 2000, "max_bytes": 2 * 1024 * 1024, "max_value_chars": 400}
+
+# One day's completed inspections (report_scripts.INSPECTION_ACTUALS_SQL,
+# 6.72): the actual times the arrival model is trained and scored on. Read by
+# the server only. About 120 a day; over 3,000 the answer is refused whole.
+INSPECTION_ACTUALS_SQL_TIMEOUT = 120
+INSPECTION_ACTUALS_SQL = report_scripts.INSPECTION_ACTUALS_SQL
+INSPECTION_ACTUALS_PAYLOAD_BUDGET = {"max_rows": 3000, "max_bytes": 3 * 1024 * 1024, "max_value_chars": 400}
 
 # Review history for the Metrics panel (report_scripts.HISTORY_SQL, roadmap
 # D1): fetched only when someone opens Metrics. Up to 180 days of statuses,
@@ -687,6 +694,19 @@ DATABASE_VIEWS = {
                   "params": ({"name": "date", "type": "date", "required": True},),
                   "reader": "server",
                   "payload": ROUTE_DAY_PAYLOAD_BUDGET},
+    "inspection_actuals": {"report": "inspection_actuals", "freshness": "live", "need_rows": False, "schema": 1,
+                           "role": "records", "load": "on demand", "probe": "db_inspection_actuals_live",
+                           "acceptance": "none yet (6.72: city-PC check pending)",
+                           "required": ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "InspectionId",
+                                        "RecordID", "CompletedDate"),
+                           "columns": ("CompletedClock", "CompletedAmPm", "InspectorId", "InspectionType",
+                                       "RecordType", "InspectionCategory", "Status", "ResultType",
+                                       "ScheduledDate", "RouteOrder", "Address", "X", "Y"),
+                           "grain": "one row per completed inspection",
+                           "scope": "inspections on Building and Zoning records completed on the requested day, except Rescheduled and Scheduled ones (the maintainer's Actual Results report); the arrival model's training and scoring data",
+                           "params": ({"name": "date", "type": "date", "required": True},),
+                           "reader": "server",
+                           "payload": INSPECTION_ACTUALS_PAYLOAD_BUDGET},
     "history": {"report": "history", "freshness": "live", "need_rows": False, "schema": 1,
                 "role": "history", "load": "on demand", "probe": "db_history_live",
                 "acceptance": "SA14 review history (accepted 2026-12-08)",
@@ -1202,6 +1222,18 @@ _SQL_REPORTS = {
                 "use. Ask the database administrator for that access. The rest of the "
                 "dashboard keeps working without it."),
     },
+    "inspection_actuals": {
+        "sql": "INSPECTION_ACTUALS_SQL", "timeout": "INSPECTION_ACTUALS_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardInspectionActuals", "name": "DashboardInspectionActuals", "tablix": "Actuals",
+        "prefix": "", "omit_null": False,
+        "label": "completed inspections", "query_name": "INSPECTION_ACTUALS_SQL",
+        "where": "live Accela data for completed inspections",
+        "why": ("Completed inspections are read only from live Accela data, through the "
+                "reporting database's link to it, which your own account must be allowed to "
+                "use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
+    },
     "active_workflow": {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
@@ -1550,6 +1582,7 @@ _DB_PROBE_LABELS = {
     "db_intake_queue_needinfo": "the Needs Information queue",
     "db_intake_queue_other": "the Left at Intake queue",
     "db_route_day_live": "live Accela data for today's inspection routes",
+    "db_inspection_actuals_live": "live Accela data for yesterday's completed inspections",
 }
 
 
@@ -1571,7 +1604,7 @@ def _db_probe_failure(name, code):
                     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
                     "db_issued_inspections_live", "db_issued_old_form", "db_intake_live",
                     "db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other",
-                    "db_route_day_live"):
+                    "db_route_day_live", "db_inspection_actuals_live"):
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
         return "%s was not found in the reporting database. Ask the dashboard maintainer to check it." % _sentence(label)
@@ -1624,7 +1657,8 @@ def _db_probe_success(name, value):
                "db_intake_queue_needinfo": "%d waiting on the applicant",
                "db_intake_queue_other": "%d records that moved on with Intake still open",
                "db_site_plan_live": "%d Site Plan tasks",
-               "db_route_day_live": "%d inspections on today's routes"}[name] % value
+               "db_route_day_live": "%d inspections on today's routes",
+               "db_inspection_actuals_live": "%d inspections completed yesterday"}[name] % value
     return "pass", "%s can be read (%s)." % (_sentence(_DB_PROBE_LABELS[name]), counted)
 
 

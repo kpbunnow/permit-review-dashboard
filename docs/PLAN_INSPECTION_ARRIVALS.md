@@ -130,8 +130,29 @@ maintainer tools; staff computers keep reading one published pack, so every
 computer shows the same times. In order:
 
 1. A fixed actuals query: the "Inspection Data - Actual Results" report's
-   rules (intake, "Coordinates and actual times") on the AccelaReporting
-   daily copy, joined to the route order and X/Y the route query uses.
+   rules (intake, "Coordinates and actual times"), joined to the route order
+   and X/Y the route query uses. **Built in 6.72** as the server-read view
+   `inspection_actuals` (`INSPECTION_ACTUALS_SQL`, live through ERDBPROD,
+   one completed day per request, probe `db_inspection_actuals_live`);
+   city-PC check pending.
+   **Only checked days are used (maintainer's rule, 2026-12-13).** The
+   maintainer reviews each day's results (AM/PM slips, wrong result dates)
+   and corrects them in Accela before the day may train the model. So:
+   - nothing is used until the maintainer approves it: a "checked through"
+     date moved forward after each review, plus any single days to leave
+     out, kept in a small approvals file beside the published pack and
+     written only by an explicit maintainer command;
+   - approving a day records a fingerprint of that day's results (count and
+     a hash of inspection, date and time). If Accela's rows for the day
+     change afterwards (a later correction, a re-result, a date moved), the
+     trainer refuses the day and says it needs approving again, so what
+     trains the model is exactly what was checked;
+   - the dashboard can list each day's suspect entries to support the
+     review: times outside working hours or likely AM/PM slips, a completed
+     date different from the scheduled date, completion order far from
+     route order, impossible gaps, duplicate times;
+   - the published pack records the approved range and fingerprints it was
+     trained on.
 2. Port model building and per-inspector calibration (`build_model`,
    `ia-feedback`) with tests that reproduce the model lab's output on
    synthetic history, then retrain on Accela coordinates.

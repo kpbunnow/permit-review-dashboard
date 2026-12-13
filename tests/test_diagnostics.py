@@ -292,7 +292,7 @@ class DatabaseDiagnosticTests(unittest.TestCase):
                "db_issued_inspections_live": 25000, "db_issued_old_form": 300,
                "db_intake_live": 1582, "db_intake_queue_intake": 900,
                "db_intake_queue_needinfo": 400, "db_intake_queue_other": 282,
-               "db_route_day_live": 31}
+               "db_route_day_live": 31, "db_inspection_actuals_live": 118}
 
     def windows(self, stack):
         stack.enter_context(mock.patch.object(sd.os, "name", "nt"))

@@ -131,7 +131,7 @@ class RegistryTests(unittest.TestCase):
                  "history": "91-history.js"}
         # 6.70: a server-read view (the Inspections routes) has no page URL.
         server_read = set(v for v, s in sd.DATABASE_VIEWS.items() if s.get("reader") == "server")
-        self.assertEqual(server_read, {"route_day"})
+        self.assertEqual(server_read, {"route_day", "inspection_actuals"})
         self.assertEqual(set(pages), set(sd.DATABASE_VIEWS) - server_read)
         for view_id, spec in sd.DATABASE_VIEWS.items():
             self.assertIn("db_%s_live" % view_id, probes)
