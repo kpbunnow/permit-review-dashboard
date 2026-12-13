@@ -31,6 +31,24 @@ class ManualTests(unittest.TestCase):
         self.assertTrue(title)
         self.assertGreaterEqual(len(chapters), 10)
 
+    def test_links_and_index(self):
+        # Only "[text](#section)" and picture links are understood; anything
+        # else would show as raw text. The Index lists every chapter, A to Z.
+        for line in self.text.splitlines():
+            if line.startswith("!["):
+                self.assertRegex(line, build_manual.IMAGE_RE)   # a whole picture line
+                continue
+            for m in re.finditer(r"\]\(([^)]*)\)", line):
+                self.assertRegex(m.group(1), r"^#[a-z0-9-]+$", line)
+        _, _, chapters, _, _ = build_manual.parse(self.text)
+        self.assertEqual(chapters[-1]["title"], "Index")
+        index = self.text.split("## Index", 1)[1]
+        names = re.findall(r"^- \[(.+?)\]\(#", index, re.M)
+        self.assertEqual(names, sorted(names, key=str.lower))
+        linked = set(re.findall(r"\]\(#([a-z0-9-]+)\)", index))
+        for ch in chapters[:-1]:
+            self.assertIn(ch["id"], linked, ch["title"])
+
     def test_pictures_are_png(self):
         for name in os.listdir(build_manual.IMAGES):
             with open(os.path.join(build_manual.IMAGES, name), "rb") as fh:

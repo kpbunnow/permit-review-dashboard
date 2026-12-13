@@ -11,6 +11,7 @@ Pictures use made-up records. Your counts, dates and version may differ.
 > the search box and **Esc** to clear it. Links take you to related sections.
 > Use **Alt+Left Arrow** to go back. Choose **Contents** to return to the menu.
 > Use **Print or save PDF** to print the full guide, even while a search is on.
+> The [Index](#index) at the end lists every topic from A to Z.
 
 ## Getting started
 
@@ -130,6 +131,12 @@ The cards show who needs to act next:
 | Revisions Needed | Waiting on the applicant. |
 | Approved – Zoning Review Due / Approved – Building Review Due | This review is done; another review or payment may still be needed. |
 | At Permit Issuance | The permit is at issuance. This card appears in Building Code, not Zoning. |
+
+![The Needs Review breakdown](images/needs-review-chips.png "With Needs Review selected, two chips (1) split it in two.")
+
+When **Needs Review** is selected, two chips appear under the cards:
+**Assigned For Initial Review** (picked up, not yet reviewed) and **Revision
+Received** (revisions back and waiting). Select one to see only those permits.
 
 Permits worked from Building Code's **At Permit Issuance** card are left out of
 Online Permits' **Ready To Issue** queue. If you cannot find one there, check
@@ -423,7 +430,7 @@ your list stays where you left it.
 
 ## Copy list
 
-![The Copy list link](images/copy-list.png "Copy every matching row, then paste it into a table.")
+![The Copy list link](images/copy-list.png "After Copy list, the link confirms how many rows were copied.")
 
 Select **Copy list**, then paste into Excel or an email. It includes every
 record that matches your filters and search, including later batches.
@@ -486,7 +493,8 @@ another staff member's view.
 > Anyone using the same profile may see them. Keep official notes in Accela.
 > Use **Export personal backup**
 > to save a copy and **Restore personal backup** to recover it. Clearing browser
-> data or changing profiles can make your notes unavailable.
+> data or changing profiles can make your notes unavailable. With two dashboard
+> windows open, **Reload saved tracking** picks up what the other one saved.
 
 ### Changes
 
@@ -503,8 +511,10 @@ not staff productivity or a live record of what someone is doing right now.
 
 ### Data checks
 
-Missing staff, dates, unknown statuses or conflicting completion flags may
-appear here. These are prompts to check Accela, not proof that its data are wrong.
+Its check types are **Reviewer / assignment** (missing staff), **Missing
+dates**, **Unrecognized / missing status** and **Workflow completion flags**
+(Site Plan flags that disagree with the status). These are prompts to check
+Accela, not proof that its data are wrong.
 
 ## Metrics
 
@@ -521,7 +531,8 @@ by your main-list search or filters. The contents depend on the view:
 - Intake views can show daily queue counts saved on this computer. Gaps in
   that history are not zero counts or a complete office-wide history.
 
-Select Metrics again or press **Esc** to close it. For a list matching your
+Select **Metrics** again to close it. When a count's list is open, **Esc**
+closes that list. For a list matching your
 filters, use [Copy list](#copy-list).
 
 ## Display settings
@@ -560,14 +571,15 @@ and filters stay on. Large or separate views load when you open them. For
 example, Issued permits refreshes while open, or loads again when you return
 to it after a refresh elsewhere.
 
-![Report status badges](images/source-unavailable.png "Some sources failed, but the other views can still work.")
+![Report status badges](images/source-unavailable.png "Historic and Issuance show Unavailable. The other views still work.")
 
 | Message | Meaning and next step |
 |---|---|
 | Loading / Refreshing | Wait for the request to finish. Avoid repeated clicks. |
 | Unavailable | No usable data from that source. Check the network/VPN, then retry. |
-| Not refreshed recently / stale | Data is old or the latest refresh failed. Retry and confirm urgent work in Accela. |
-| Downloaded copy | A saved file, not a live read. Its age may be unknown. |
+| Refresh failed | The latest refresh failed, so you see the earlier copy. Retry and confirm urgent work in Accela. |
+| Not refreshed recently | The data loaded more than 4 hours ago (for example, the window stayed open overnight). Select **Refresh data**. |
+| Downloaded file | A saved file, not a live read. Its age may be unknown. |
 | Source age unknown | The app cannot confirm freshness. Check the source and Accela. |
 
 Source notices may be hidden when all needed data loaded normally.
@@ -728,3 +740,150 @@ what the message said and whether you are on the City network or VPN.
 | Personal tracking | Local watch flags, follow-ups and notes; not shared with the team. |
 | Profile | The saved choices for this app or browser on this computer. |
 | Trial | A feature whose real data or staff use is still being checked. |
+
+## Index
+
+Every topic in this manual, A to Z. Select a topic to go to it.
+
+**A**
+
+- [Accela change not shown](#i-changed-something-in-accela-why-doesn-t-it-show)
+- [Accela, blank page or wrong record](#accela-opens-blank-or-shows-the-wrong-record)
+- [Accela, link module](#support-details)
+- [Accela, opening a record](#reading-a-permit-row)
+- [Acknowledge (Changes)](#changes)
+- [Age colours (yellow and red)](#age-colours-how-long-a-permit-has-waited)
+- [At Permit Issuance](#building-code-and-zoning)
+
+**B**
+
+- [Backup of personal tracking](#personal-tracking-watch-follow-up-notes)
+- [Badges (report status)](#refreshing-data-and-report-status)
+- [Building Code view](#building-code-and-zoning)
+- [Business days](#age-colours-how-long-a-permit-has-waited)
+
+**C**
+
+- [Changes](#changes)
+- [Clear saved view](#support-details)
+- [Closing the dashboard](#opening-and-closing-the-dashboard)
+- [Connection checks](#about-the-connection-checks)
+- [Contact panel](#the-contact-panel-and-email-templates)
+- [Copy list](#copy-list)
+- [Copy Permit Number](#copying-the-permit-number)
+- [Count line](#the-count-line-and-longer-lists)
+
+**D**
+
+- [Daily routine](#a-simple-daily-routine)
+- [Dark theme](#display-settings)
+- [Data checks](#data-checks)
+- [Display settings](#display-settings)
+- [District or landmark filter](#historic)
+
+**E**
+
+- [Email draft blank or not opening](#an-email-draft-is-blank-or-does-not-open)
+- [Email templates](#sending-an-email-from-a-template)
+- [Error screen](#when-the-dashboard-cannot-load)
+
+**F**
+
+- [Filter bar](#finding-the-permits-you-need)
+- [Filters](#filters)
+- [Follow-ups](#personal-tracking-watch-follow-up-notes)
+- [Frequently asked questions](#frequently-asked-questions)
+- [Full details](#full-details)
+
+**G**
+
+- [Getting started](#getting-started)
+- [Glossary](#glossary)
+
+**H**
+
+- [Header buttons](#header-buttons)
+- [Historic view](#historic)
+
+**I**
+
+- [Issued permits view](#issued-permits)
+
+**K**
+
+- [Keyboard shortcuts](#keyboard-shortcuts)
+
+**L**
+
+- [LM ready to advance](#lm-ready-to-advance)
+- [Load XML reports](#support-details)
+- [Loaded time](#when-the-data-was-loaded)
+
+**M**
+
+- [Metrics](#metrics)
+- [Missing permit](#a-permit-i-expected-is-missing)
+- [My review queue](#the-queue-list)
+- [My work and team](#my-work-and-team)
+- [My work queues](#my-work)
+
+**N**
+
+- [Needs Review breakdown](#building-code-and-zoning)
+- [Notes and saved filters lost](#my-notes-or-saved-filters-are-gone)
+
+**O**
+
+- [Online Permits view](#online-permits)
+- [Opening the dashboard](#opening-and-closing-the-dashboard)
+- [Overdue](#age-colours-how-long-a-permit-has-waited)
+
+**P**
+
+- [Personal notes, privacy](#can-a-coworker-see-my-personal-notes)
+- [Problems, reporting and support](#report-a-problem-and-support-details)
+
+**Q**
+
+- [Queue list](#the-queue-list)
+
+**R**
+
+- [Ready To Issue](#online-permits)
+- [Refresh data](#refreshing-data-and-report-status)
+- [Refresh gave the same data](#clicking-refresh-quickly-gave-me-the-same-data)
+- [Report a problem](#report-a-problem)
+- [Reset](#reset)
+- [Review history](#metrics)
+
+**S**
+
+- [Save my filters](#save-my-filters)
+- [Screen at a glance](#the-screen-at-a-glance)
+- [Search](#search)
+- [Sections and views](#sections-and-views)
+- [Show more / Show all](#the-count-line-and-longer-lists)
+- [Sign view](#sign)
+- [Site Plan Review](#site-plan-review)
+- [Staff names](#why-is-a-staff-name-missing-or-spelled-differently)
+- [Start-up problems](#the-dashboard-window-did-not-open)
+- [Status cards](#status-cards)
+- [Support contact](#who-receives-the-report)
+- [Support details](#support-details)
+
+**T**
+
+- [Team workload](#team-workload)
+
+**U**
+
+- [Updates](#updates)
+
+**W**
+
+- [Watchlist](#personal-tracking-watch-follow-up-notes)
+- [What the dashboard is](#what-the-dashboard-is)
+
+**Z**
+
+- [Zoning view](#building-code-and-zoning)

@@ -33,6 +33,16 @@ Tables, headings and picture captions were excluded from that estimate;
 control names within the prose were kept. Keep the target **grade 10 or lower**, but use judgment rather than
 changing a correct control name just to improve a score.
 
+## December 13 follow-up
+
+Corrected against the code: Metrics closes with its button (**Esc** closes an
+open count list); badge names (Refresh failed, Not refreshed recently after
+4 hours, Downloaded file); Data checks types by their on-screen names. Added
+the Needs Review breakdown chips with a picture, Reload saved tracking, and an
+A to Z **Index** chapter. Copy list and the report badges were retaken with
+more context. `tests/test_manual.py` checks that the Index is sorted and links
+every chapter.
+
 ## Coverage map
 
 | Staff task | Program reference | Manual section |
@@ -67,7 +77,7 @@ from the PR and must pass on the exact final head before merge.
   Markdown is documented in `tools/build_manual.py`.
 - Check each pictured screen. Retake only affected pictures with
   `node tools/manual/capture.cjs [name]`, using its synthetic data. Never use
-  real rows, staff names, contacts or credentials. The 28 existing pictures
+  real rows, staff names, contacts or credentials. The 29 pictures (the Needs Review breakdown added on December 13)
   remain valid for this revision; counts/dates/version differences are explained.
 - Run the repo checks in [AGENTS.md](../../AGENTS.md). The six Python manual
   tests validate assets, link destinations, unique IDs, self-contained output

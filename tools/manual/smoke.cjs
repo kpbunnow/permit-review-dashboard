@@ -59,7 +59,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.evaluate(() => window.__printed), 1);
     await p.emulateMedia({media:'print', colorScheme:'dark'});
     assert.equal(await p.locator('#noResults').isVisible(), false);
-    assert.equal(await p.locator('main .chapter:not(#noResults):visible').count(), 19);
+    assert.equal(await p.locator('main .chapter:not(#noResults):visible').count(), 20);   // 19 chapters and the Index
     assert.equal(await p.locator('.print-contents').isVisible(), true);
     assert.equal(await p.locator('th').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)');
     assert.deepEqual(external, []);
