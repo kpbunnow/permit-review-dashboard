@@ -45,6 +45,8 @@ VERSION_FILES = [
     "arrival_engine.py",       # imported by arrival_model.py and arrival_service.py (6.65)
     "arrival_model.py",        # imported by serve_dashboard.py (6.65)
     "arrival_service.py",      # imported by serve_dashboard.py (6.65)
+    "arrival_actuals.py",      # imported by arrival_admin.py (6.73)
+    "arrival_admin.py",        # maintainer commands: review and approve actual days (6.73)
     "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",

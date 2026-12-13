@@ -138,6 +138,10 @@ computer shows the same times. In order:
    **Only checked days are used (maintainer's rule, 2026-12-13).** The
    maintainer reviews each day's results (AM/PM slips, wrong result dates)
    and corrects them in Accela before the day may train the model. So:
+   **Built in 6.73:** `arrival_actuals.py` (time reading, review rules,
+   fingerprints, the approvals file `approved_days.json`) and the
+   maintainer commands `arrival_admin.py review | approve | exclude |
+   include | status [--recheck]`.
    - nothing is used until the maintainer approves it: a "checked through"
      date moved forward after each review, plus any single days to leave
      out, kept in a small approvals file beside the published pack and
@@ -149,10 +153,35 @@ computer shows the same times. In order:
      trains the model is exactly what was checked;
    - the dashboard can list each day's suspect entries to support the
      review: times outside working hours or likely AM/PM slips, a completed
-     date different from the scheduled date, completion order far from
-     route order, impossible gaps, duplicate times;
+     date different from the scheduled date, impossible gaps, duplicate
+     times;
    - the published pack records the approved range and fingerprints it was
      trained on.
+   - **Even on an approved day, training leaves out stops whose time is
+     probably the entry time (maintainer's choice B, 2026-12-13;
+     `arrival_actuals.training_stops`):** an unreadable or AM/PM-slipped
+     time, a recorded date different from the scheduled date (the
+     approval of 2026-11-03 to 12-11 showed whole Sundays of results, 44 on
+     11-15, dated the day they were typed in), another site recorded by the
+     same inspector at the same minute more than 500 feet away (end-of-day
+     batches), or a cancelled status.
+   - **A stop without a route order is kept (maintainer, 2026-12-13).**
+     Inspectors are diverted and add inspections during the day; the route
+     sheet is the plan when they leave, and the recorded results are how the
+     day went, so the two often differ. Training follows the recorded day:
+     an added visit took real time between the routed ones. The review does
+     not flag a recorded order different from the route order. When scoring
+     projections, a day's added stops explain some of the error and are
+     reported beside it, not counted against the model.
+   - Two stops recorded at the same minute at one address or within 500 feet
+     (Accela coordinates) are one visit and are not flagged (maintainer,
+     2026-12-13). The 12-11 review list matched the maintainer's own check.
+   - Results are often entered on the next working day (a Friday's on the
+     Monday; maintainer, 2026-12-13): 2026-12-11 had 96 results when read on
+     12-13 against 140-200 on a full weekday. A day may be approved only once
+     its next working day is over (`--recent` overrides when every result is
+     in); a day approved early is refused by its fingerprint until approved
+     again.
 2. Port model building and per-inspector calibration (`build_model`,
    `ia-feedback`) with tests that reproduce the model lab's output on
    synthetic history, then retrain on Accela coordinates.
@@ -167,6 +196,31 @@ computer shows the same times. In order:
    never-earlier rule then flattened every stop to one time. Bound the
    term to the range it was learned on, and test short routes.
 5. Freeze the reference vectors as regression tests and retire the model lab.
+
+**Drive time is calculated, never learned from actual times (maintainer,
+2026-12-13).** An inspector's recorded time marks roughly when they were at
+the site, give or take a few minutes; it is not a start or finish stamp. So
+the gap between two recorded times cannot be read as a drive. Instead:
+
+- **Drive minutes come from the street network** (OpenStreetMap streets,
+  refreshed by a maintainer tool and carried in the model pack): the
+  shortest driving route between the two stops' Accela coordinates, each
+  stop placed on its own street, one-way streets respected, at expected
+  speeds per road class adjusted for time of day, plus a fixed allowance
+  per trip for leaving and parking. Starting speeds approved by the
+  maintainer (2026-12-13): residential 20 mph, collectors 25, arterials 30,
+  the Beltline and highways 45-55, slower around noon and 3:30-5:30 PM.
+  City vehicles have no GPS tracking, so there are no measured drives to
+  check them against. The speeds and allowances are written,
+  reviewable settings, not values fitted to the recorded times.
+- **Recorded times are used only for what they are good for:** roughly
+  when the inspector reached each site. They train the first-stop time,
+  the time spent at a site by inspection type and inspector (the gap
+  between two recorded times minus the calculated drive, which absorbs the
+  few-minute uncertainty), and the per-inspector corrections; and they
+  score accuracy.
+- Measured driving times (city vehicle GPS, or test drives) would be the
+  only acceptable way to adjust the expected speeds.
 
 **Instructions:**
 
