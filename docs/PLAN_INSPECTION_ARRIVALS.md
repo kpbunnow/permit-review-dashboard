@@ -138,6 +138,13 @@ computer shows the same times. In order:
 3. One command (later a scheduled job) that reads history, calibrates,
    validates walk-forward accuracy and publishes the pack to `arrival_model`.
 4. Daily accuracy (projected versus actual) in Metrics.
+   Known model behaviour to fix while porting (found 2026-12-13 with the
+   2026-10-07 calibration; the engine reproduces the reference exactly):
+   the daily-load term (`load_coef × (stops − load_ref)`) extrapolates on
+   routes far shorter than the inspector's typical day (`load_ref` 12–20).
+   On a 5-stop route it pushed the first stops over an hour later and the
+   never-earlier rule then flattened every stop to one time. Bound the
+   term to the range it was learned on, and test short routes.
 5. Freeze the reference vectors as regression tests and retire the model lab.
 
 **Instructions:**
