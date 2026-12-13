@@ -231,7 +231,7 @@ The actuals report filters: `REC_STATUS = 'A'` on both tables, status not Resche
 
 ### Still to verify on a city PC
 
-1. Done 2026-12-13: `python tools/sql_dev.py check route_day --live --param date=2026-12-11` answered `ok` on a city PC. It returned 83 rows (the same as the SSMS count of routed stops for that day), all 16 columns and no contract problems, in about 19 s. The query SHA-256 starts `5504357d19063d35`, matching 6.70. That is inside the 60 s timeout. The first read of a day is slow, and later reads come from the cache. If mornings run close to the timeout, measure again before raising it.
+1. Done 2026-12-13: `python tools/sql_dev.py check route_day --live --param date=2026-12-11` answered `ok` on a city PC. It returned 83 rows (the same as the SSMS count of routed stops for that day), all 16 columns and no contract problems, in about 19 s. The query SHA-256 starts `5504357d19063d35`, matching 6.70. That is inside the 60 s timeout. The first read of a day is slow, and later reads come from the cache. If mornings run close to the timeout, measure again before raising it. Re-checked 2026-12-13 after the 6.71 coordinate change (6.72 kit): `ok`, 83 rows, all 18 columns (X and Y added), no problems, 6.9 s, query SHA-256 `3fff01c080d7d9bc`.
 2. Q-7: on a workday morning after routes are set, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
 
 ## Discovery steps (DEV1, manual, on the authorized city workstation)
