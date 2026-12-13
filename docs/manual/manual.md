@@ -140,6 +140,12 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   sites may swap.
 - **How close were the projected times?** (below the board) compares the times
   this computer showed with the entered times over the last ten days it kept.
+- **Earlier day's results** (the switch under the heading) shows a past day's
+  morning projection beside each inspection's entered time: summary cards,
+  one row per inspector, then every inspection with its difference and whether
+  it fell within the window. It opens on the previous weekday; choose another
+  with **Day**. **Copy list** gives the same columns as the emailed comparison
+  spreadsheet.
 
 New releases enable routes and times by default. Your support contact can turn
 either off in the computer's settings. Staff acceptance and the 20-stop Accela

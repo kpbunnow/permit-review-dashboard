@@ -405,3 +405,59 @@ test('accuracy panel: kept days, totals, and safe refusals', () => {
   assert.match(D.arrivalAccuracyHtml(injected), /could not be read/);
   assert.match(D.arrivalAccuracyHtml(null), /could not be read/);
 });
+
+// 6.79: an earlier day's results (arrival_review.py's own answer).
+const REVIEW = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_review.json'), 'utf8'));
+const review = (o) => { const r = D.parseArrivalReview(copy(o || REVIEW)); assert.ok(r.ok, r.problem); return r.review; };
+
+test('earlier day: summary tiles, inspector table and grouped rows', () => {
+  const r = review();
+  const html = D.arrivalReviewHtml(r, {});
+  assert.match(html, /<span class="m-n">6<\/span><span class="m-l">completed inspections/);
+  assert.match(html, /<span class="m-n">25%<\/span><span class="m-l">1 within the window/);
+  assert.match(html, /more than 45 min outside/);
+  assert.match(html, /<table class="arr-acc arr-rv-sum">/);
+  assert.match(html, /Pat Example · BIZAA/);
+  assert.match(html, /Was Final/, 'a type changed on site says what was projected');
+  assert.match(html, /Outside by 104 min/);
+  assert.match(html, /class="arr-rv-flagged"/);
+  assert.match(html, /Entered time cannot be read/);
+  assert.match(html, /Entered, no projection/);
+  assert.match(html, /Projected, no result entered/);
+  assert.match(html, /calculated again from that day&#39;s route sheet with model synthetic-street/);
+  assert.equal((html.match(/data-record-id=/g) || []).length, r.rows.length + r.unentered.length);
+});
+
+test('earlier day: filters and the spreadsheet-shaped Copy list', () => {
+  const r = review();
+  const flagged = D.arrivalReviewHtml(r, {show: 'flag'});
+  assert.equal((flagged.match(/<tr data-stop=/g) || []).length, 2);
+  assert.doesNotMatch(flagged, /Projected, no result entered/);
+  const one = D.arrivalReviewHtml(r, {inspector: 'BIZCC'});
+  assert.doesNotMatch(one, /Pat Example · BIZAA<\/h3>/);
+  const rows = D.arrivalReviewCopyRows(r, {});
+  assert.equal(rows.length, 6);
+  assert.equal(D.ARRIVAL_REVIEW_COPY_COLUMNS.length, rows[0].length);
+  const late = rows.find((x) => x[2] === 'SYN-2026-03001');
+  assert.equal(late[12], 'Outside');
+  assert.equal(late[14], 'FLAG');
+  assert.ok(late[10] > 0, 'difference is entered minus projected');
+  assert.ok(rows.some((x) => x[12] === 'No Projection'));
+  assert.ok(rows.some((x) => /^Yes \(projected Final\)$/.test(x[15])));
+  assert.equal(D.arrivalSignedMinutes(-8), '−8 min');
+  assert.equal(D.arrivalSignedMinutes(12.4), '+12 min');
+});
+
+test('earlier day: malformed answers are refused whole; failures explain', () => {
+  const bad = (change) => { const o = copy(REVIEW); change(o); return D.parseArrivalReview(o).ok; };
+  assert.equal(bad((o) => { o.rows[0].result = 'late'; }), false);
+  assert.equal(bad((o) => { o.rows[0].diff = null; }), false);
+  assert.equal(bad((o) => { o.rows[0].projected.projected = '8:30'; }), false);
+  assert.equal(bad((o) => { o.summary.within = 'one'; }), false);
+  assert.equal(bad((o) => { o.format = 'Other'; }), false);
+  const failed = D.parseArrivalReview({format: 'DashboardArrivalReview', schema: 1, date: DAY, state: 'failed', category: 'not_verified'});
+  assert.match(D.arrivalReviewHtml(failed.review, {}), /live inspection source/);
+  const injected = copy(REVIEW);
+  injected.rows[0].address = '<img src=x>';
+  assert.doesNotMatch(D.arrivalReviewHtml(review(injected), {}), /<img/);
+});

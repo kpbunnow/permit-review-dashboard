@@ -75,6 +75,40 @@ module.exports = async function (scenario, origin) {
     assert.match(await p.locator("#arrAccuracyBody").innerText(), /18 min/);
     assert.equal(accuracyReads, 1);
   });
+  await scenario("Inspections: an earlier day's results compare projected and entered times", async p => {
+    const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+    await serveArrivals(p);
+    const asked = [];
+    await p.route("**/arrival_review.json*", r => {
+      const date = new URL(r.request().url()).searchParams.get("date");
+      asked.push(date);
+      const body = Object.assign({}, review, {date: date || review.date});
+      return r.fulfill({contentType: "application/json", body: JSON.stringify(body)});
+    });
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    assert.equal(asked.length, 0, "the earlier day is read only when asked for");
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => !!document.querySelector("#arrReviewBody .arr-rv-sum"));
+    assert.equal(await p.locator("#arrivalsBoard").isVisible(), false);
+    assert.equal(await p.locator("#arrivalsTitle").innerText(), "Earlier day's inspection results");
+    assert.deepEqual(asked, [null], "the server picks the previous weekday");
+    assert.equal(await p.locator("#arrReviewDate").inputValue(), review.date);
+    const text = await p.locator("#arrReviewBody").innerText();
+    assert.match(text, /completed inspections/i);
+    assert.match(text, /Outside by 104 min/);
+    assert.match(text, /Projected, no result entered/);
+    await p.locator("#arrReviewShow").selectOption("flag");
+    assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 2);
+    await p.locator("#arrReviewDate").fill("2026-12-10");
+    await p.waitForFunction(() => /2026-12-10/.test(document.getElementById("arrReviewFresh").textContent));
+    assert.deepEqual(asked, [null, "2026-12-10"]);
+    await p.locator("#arrModeToday").click();
+    assert.equal(await p.locator("#arrivalsBoard").isVisible(), true);
+    assert.equal(await p.locator("#arrivalsTitle").innerText(), "Today's inspections");
+  });
   await scenario("Inspections: no section while the route source is the shipped placeholder", async p => {
     await serveArrivals(p, {status: {route_source: "not_verified"}});
     let asked = 0;

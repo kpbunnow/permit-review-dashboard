@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.79
+
+**Earlier day's results**: the emailed morning comparison spreadsheet, now in the dashboard. In the Inspections section, switch from **Today's routes** to **Earlier day's results**:
+
+- It opens on the previous weekday (Friday on a Monday); pick any day in the last 62 days with **Day**.
+- The day's route sheet is projected again with the model in use now (the view names it), so every computer shows the same numbers whether or not anyone had the board open that morning. Each completed inspection that day is matched to its projected stop: the same inspection first, then, when the type was changed on site, the projected stop of the same inspector at the same site (marked "Was Final" and so on).
+- Summary cards: completed inspections, matched, share within the window, outside the window, average difference (entered minus projected; positive means later), average miss, more than 45 minutes outside, entered but not compared, and projected with no result. Then one row per inspector, then each inspector's inspections: entered time, projected time and window, difference, Within or Outside by N minutes (red past 45), address, permit link, type and result.
+- Below them, **Entered, no projection** (not on a projected route, or a route without times) and **Projected, no result entered**. An entered time that cannot be used (no AM/PM, an AM/PM slip, entered on another day, cancelled) is listed with the reason and left out of the figures.
+- **Show** narrows the list to outside the window, more than 45 minutes outside, or no projection; **Inspector** to one person. **Copy list** copies the shown inspections in the spreadsheet's columns for Excel; **Print** prints the view.
+- New `/arrival_review.json` (loopback only). It reads the existing route and completed-inspection queries for the chosen day: no new query and no new permission.
+
 ## 6.78
 
 The Inspections board now follows the day, and keeps score:

@@ -37,7 +37,7 @@ const EXPORTS = [
   "recordFilterState", "recordAgeState", "normalizeSavedFilters", "sameFilters", "STATE", "CONFIG", "asciiFold", "readyAwareFilter", "landUseStatusMeaning", "workUntrackedIds", "emptyStateText", "checkMissingFlags", "WORK_ACTIONS"
   , "SCOPED_SOURCES", "SCOPED_CACHE", "scopedParamValue", "scopedQuery", "scopeKey", "scopedUrl", "parseScopedAnswer", "scopedFetch", "scopedImport", "scopedChain", "loadScopedPage", "_scopedChains", "scopedView", "scopedCoverageHtml", "scopedSectionHtml"
   , "parseIssuedContactsXml", "mergeIssuedContactRows", "parseIssuedInspectionsXml", "mergeIssuedInspectionRows", "issuedContactName", "inspectionsHtml", "inspectionRows", "inspectionTone", "reportCompanions", "INSPECTIONS_SOURCE"
-  , "chicagoDateIso", "parseArrivalEnvelope", "arrivalTrust", "arrivalBoard", "arrivalBadge", "arrivalBoardHtml", "arrivalStopDone", "arrivalStreet", "ARRIVAL_PROJECTION_NOTE", "arrivalsAvailable", "arrivalNextDelayMs", "arrivalFreshnessText", "arrivalChangeNotice", "arrivalFilterText", "sectionDef", "arrivalCopyRows", "ARRIVAL_COPY_COLUMNS", "arrivalAccuracyHtml", "ARRIVAL_PROGRESS_NOTE", "arrivalStopHtml"
+  , "chicagoDateIso", "parseArrivalEnvelope", "arrivalTrust", "arrivalBoard", "arrivalBadge", "arrivalBoardHtml", "arrivalStopDone", "arrivalStreet", "ARRIVAL_PROJECTION_NOTE", "arrivalsAvailable", "arrivalNextDelayMs", "arrivalFreshnessText", "arrivalChangeNotice", "arrivalFilterText", "sectionDef", "arrivalCopyRows", "ARRIVAL_COPY_COLUMNS", "arrivalAccuracyHtml", "ARRIVAL_PROGRESS_NOTE", "arrivalStopHtml", "parseArrivalReview", "arrivalReviewHtml", "arrivalReviewCopyRows", "ARRIVAL_REVIEW_COPY_COLUMNS", "arrivalSignedMinutes"
 ];
 
 function extractScript(html) {

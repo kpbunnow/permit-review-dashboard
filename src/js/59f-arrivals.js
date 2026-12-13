@@ -916,6 +916,8 @@ function arrivalsOpened(){
   document.title = "Inspections – Permit Review Dashboard";
   if (!ARR.env && !ARR.inflight) arrivalsLoad();
   renderArrivals();
+  // 6.79: an earlier day's results, when that view was the one left open.
+  if (ARV.mode === "review") arrivalsSetMode("review");
 }
 
 function arrivalsClosed(){
@@ -925,6 +927,7 @@ function arrivalsClosed(){
 function arrivalsWire(){
   if (ARR.wired) return;
   ARR.wired = true;
+  arrivalReviewWire();
   var rerender = function(){ arrivalsInspectorCount(); renderArrivals(); };
   ["arrCategory", "arrStatus", "arrSort", "arrHideDone"].forEach(function(id){
     var el = document.getElementById(id);

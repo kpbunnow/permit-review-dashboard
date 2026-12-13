@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.78"
+VERSION = "6.79"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2229,6 +2229,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._send_bytes(*self._arrival_answer(self._arrival_predictions))
         elif path == "/arrival_accuracy.json":
             self._send_bytes(*self._arrival_answer(lambda runtime: runtime.accuracy()))
+        elif path == "/arrival_review.json":
+            self._send_bytes(*self._arrival_answer(self._arrival_review))
         else:
             self.send_error(404, "Not found")
 
@@ -2241,6 +2243,23 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if pairs is None or any(name != "date" for name, _ in pairs) or len(pairs) > 1:
             return 400, b'{"error": "request", "message": "Only a date may be asked for."}'
         return runtime.predictions(pairs[0][1] if pairs else None)
+
+    def _arrival_date(self):
+        """The one optional ?date= of an Inspections request, or False."""
+        query = self.path.split("?", 1)[1] if "?" in self.path else ""
+        try:
+            pairs = urllib.parse.parse_qsl(query, keep_blank_values=True, strict_parsing=bool(query))
+        except ValueError:
+            return False
+        if any(name != "date" for name, _ in pairs) or len(pairs) > 1:
+            return False
+        return pairs[0][1] if pairs else None
+
+    def _arrival_review(self, runtime):
+        date = self._arrival_date()
+        if date is False:
+            return 400, b'{"error": "request", "message": "Only a date may be asked for."}'
+        return runtime.review(date)
 
     def _arrival_answer(self, answer):
         """(status, content type, body) for an Inspections endpoint. A

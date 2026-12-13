@@ -31,6 +31,7 @@ import arrival_accuracy
 import arrival_engine
 import arrival_model
 import arrival_progress
+import arrival_review
 
 FORMAT = "DashboardArrivalPredictions"
 SCHEMA = 1
@@ -549,6 +550,7 @@ class ArrivalRuntime(object):
         self.route_source = route_source
         self.times = bool(times)
         self.history = history
+        self._reviews = {}           # date -> (cache key, bytes): past days (6.79)
         self.last_read = None
         self._clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         self._lock = threading.Lock()
@@ -642,6 +644,47 @@ class ArrivalRuntime(object):
             self._answers = {date: (key, body, read["legs"])}
             if self.history is not None and date == today:
                 self.history.record(env, self._chicago_minutes())
+            return 200, body
+
+    def review(self, date=None):
+        """(http_status, body) for /arrival_review.json?date= (6.79): an
+        earlier day's route sheet projected again with today's model, beside
+        that day's entered results. Default: the previous weekday."""
+        today = self.today()
+        if today is None:
+            return 503, _error("date_unresolved", "Today's date in Madison could not be worked out on this computer.")
+        if date in (None, ""):
+            date = arrival_review.previous_working_day(today)
+        if not valid_date(date):
+            return 400, _error("date", "The date must be YYYY-MM-DD.")
+        back = (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(date)).days
+        if not 1 <= back <= arrival_review.MAX_DAYS_BACK:
+            return 400, _error("date", "Choose a day from the last %d days, before today." % arrival_review.MAX_DAYS_BACK)
+        stamp = self._clock().strftime("%Y-%m-%dT%H:%M:%SZ")
+        fetch_actuals = getattr(self.route_source, "fetch_actuals", None)
+        if fetch_actuals is None:
+            return 200, encode(arrival_review.failed(date, today, "not_verified", stamp))
+        with self._lock:
+            try:
+                rows, meta = self.route_source.fetch(date)
+                clean = check_rows(rows, date)
+                actual_rows = fetch_actuals(date)
+            except RouteError as exc:
+                return 200, encode(arrival_review.failed(date, today, exc.category, stamp))
+            state = self.pack_source.current() if self.pack_source is not None and self.times else None
+            key = cache_key(date, dict(meta, fetched_at=None), snapshot_hash(clean), state, actuals_hash(actual_rows))
+            cached = self._reviews.get(date)
+            if cached is not None and cached[0] == key:
+                return 200, cached[1]
+            try:
+                model = self._model_for(state) if state is not None else None
+            except Exception:                                # pylint: disable=broad-except
+                model, state = None, {"identity": None, "category": "incompatible"}
+            env = build_envelope(date, clean, meta, state, model, calculated_at=stamp)
+            body = encode(arrival_review.answer(date, env, actual_rows, today, stamp))
+            if len(self._reviews) >= 5:
+                self._reviews.clear()
+            self._reviews[date] = (key, body)
             return 200, body
 
     def _chicago_minutes(self):

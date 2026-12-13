@@ -52,6 +52,7 @@ VERSION_FILES = [
     "arrival_train.py",        # training and held-out scoring, imported by arrival_admin.py (6.75)
     "arrival_progress.py",     # live progress from entered results, imported by arrival_service.py (6.78)
     "arrival_accuracy.py",     # each day's shown times kept and scored, imported by arrival_service.py (6.78)
+    "arrival_review.py",       # an earlier day projected against entered, imported by arrival_service.py (6.79)
     "launch_app.py",
     "Permit_Review_Dashboard.html",
     "INSTALL_SERVICE.md",

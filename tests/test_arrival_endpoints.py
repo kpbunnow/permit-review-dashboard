@@ -265,6 +265,15 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(json.loads(body)["state"], "not_kept")
         self.assertNotEqual(self.get("/arrival_accuracy.json", {"Host": "evil.example.com"})[0], 200)
 
+    def test_review_answer(self):
+        # 6.79: an earlier day; the fixture source reads synthetic actuals.
+        code, kind, _, body = self.get("/arrival_review.json?date=2026-12-11")
+        self.assertEqual((code, kind), (200, "application/json"))
+        self.assertEqual(json.loads(body)["format"], "DashboardArrivalReview")
+        self.assertEqual(self.get("/arrival_review.json?date=2026-12-11&x=1")[0], 400)
+        self.assertEqual(self.get("/arrival_review.json?sql=select")[0], 400)
+        self.assertNotEqual(self.get("/arrival_review.json", {"Host": "evil.example.com"})[0], 200)
+
     def test_only_a_date_may_be_asked_for(self):
         for query in ("?sql=select", "?date=2026-12-14&date=2026-12-15", "?date=2026-12-14&x=1", "?%zz"):
             self.assertEqual(self.get("/arrival_predictions.json" + query)[0], 400, query)

@@ -316,7 +316,10 @@ measured on the real workstation; preserve failed-release evidence.
    replay with actual planned-route snapshots. 6.78 adds live progress (later
    stops projected from each inspector's latest entered result) and the
    per-computer record of shown times scored against entered times; review its
-   Morning/Latest figures weekly alongside the `train` tables.
+   Morning/Latest figures weekly alongside the `train` tables. 6.79 adds the
+   earlier-day view (`arrival_review.py`, `/arrival_review.json`): a past day's
+   route sheet projected again with the current model, matched to its entered
+   results, in place of the emailed comparison spreadsheet.
 3. Once results support promotion, rehearse the implemented street-model
    export/activation/rollback on city clients and record the accepted limits. Finish
    composite-parent discovery/details and source lifecycle tests in parallel.
