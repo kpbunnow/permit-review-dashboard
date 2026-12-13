@@ -220,6 +220,8 @@ class CommandTests(unittest.TestCase):
                                   "--from", "2026-12-11", "--through", "2026-12-11")
         self.assertEqual(code, 2)
         self.assertIn("does not exist", text)
+        self.assertIn("Nothing was saved", text)
+        self.assertNotIn("inspections,", text)          # refused before reading any day
         code, text = self.run_cmd("review", "12/11/2026")
         self.assertEqual(code, 2)
 

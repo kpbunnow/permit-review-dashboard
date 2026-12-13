@@ -239,6 +239,21 @@ def load_approvals(folder):
     return check_approvals(data)
 
 
+def check_folder(folder):
+    """Refuse before any day is read when the approvals cannot be saved:
+    the folder must exist and accept a new file."""
+    if not os.path.isdir(folder):
+        raise ApprovalError("The model folder %r does not exist. Check the folder name, or create the "
+                            "arrival_model folder (unzip the model pack there)." % folder)
+    probe = approvals_path(folder) + ".check"
+    try:
+        with open(probe, "w", encoding="utf-8") as fh:
+            fh.write("ok\n")
+        os.remove(probe)
+    except OSError:
+        raise ApprovalError("This account cannot save files in %r. Ask for write access to that folder." % folder) from None
+
+
 def save_approvals(folder, data):
     """Replace the approvals file whole: write beside it, then rename."""
     check_approvals(data)

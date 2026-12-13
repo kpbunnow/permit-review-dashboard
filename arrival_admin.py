@@ -95,6 +95,7 @@ def cmd_review(args, reader):
 
 def cmd_approve(args, reader, today):
     folder = _folder(args)
+    arrival_actuals.check_folder(folder)            # before minutes of reading
     data = arrival_actuals.load_approvals(folder)
     days = arrival_actuals.approval_range(data, args.through, args.first, today)
     rows_by_day = {}
@@ -180,9 +181,11 @@ def main(argv=None, reader=read_day, today=None):
         return cmd_status(args, reader)
     except arrival_actuals.ApprovalError as exc:
         _out(str(exc))
+        _out("Nothing was saved.")
         return 2
     except OSError:
         _out("The approvals file could not be written. Check the folder exists and you may write to it.")
+        _out("Nothing was saved.")
         return 2
 
 
