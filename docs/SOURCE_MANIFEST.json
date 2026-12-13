@@ -41,6 +41,65 @@
       "schema": 1,
       "scope": "Plan and Zoning review task instances with a status in the last 180 days"
     },
+    "inspection_actuals": {
+      "acceptance": "none yet (6.72: city-PC check pending)",
+      "bound": [
+        "@p_date"
+      ],
+      "bounds": null,
+      "columns": [
+        "CompletedClock",
+        "CompletedAmPm",
+        "InspectorId",
+        "InspectionType",
+        "RecordType",
+        "InspectionCategory",
+        "Status",
+        "ResultType",
+        "ScheduledDate",
+        "RouteOrder",
+        "Address",
+        "X",
+        "Y"
+      ],
+      "deprecated": null,
+      "freshness": "live",
+      "grain": "one row per completed inspection",
+      "linked": "ERDBPROD",
+      "load": "on demand",
+      "name": "DashboardInspectionActuals",
+      "namespace": "DashboardInspectionActuals",
+      "need_rows": false,
+      "paging": null,
+      "params": [
+        {
+          "name": "date",
+          "required": true,
+          "type": "date"
+        }
+      ],
+      "path": "/db/inspection_actuals.xml",
+      "payload": {
+        "max_bytes": 3145728,
+        "max_rows": 3000,
+        "max_value_chars": 400
+      },
+      "probe": "db_inspection_actuals_live",
+      "query": "INSPECTION_ACTUALS_SQL",
+      "reader": "server",
+      "required": [
+        "Agency",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "InspectionId",
+        "RecordID",
+        "CompletedDate"
+      ],
+      "role": "records",
+      "schema": 1,
+      "scope": "inspections on Building and Zoning records completed on the requested day, except Rescheduled and Scheduled ones (the maintainer's Actual Results report); the arrival model's training and scoring data"
+    },
     "inspections": {
       "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
       "bound": [

@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.72
+
+**Nothing changes on screen.** First step of moving the arrival model's calibration into the dashboard:
+
+- a fixed, read-only query reads one day's completed inspections live from Accela (the "Inspection Data - Actual Results" report's population: Building and Zoning records, neither Rescheduled nor Scheduled), with the completed time as entered, the scheduled day and route order, and the same address and coordinates the route query uses. The server reads it; the page never does. Nothing uses it yet: model training (only on days the maintainer has checked) comes next;
+- `--diagnose --database` gains a count of yesterday's completed inspections (counts only).
+
 ## 6.71
 
 **Projected travel between stops uses Accela's own address coordinates.** No geocoding list is needed for the Inspections times:

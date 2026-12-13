@@ -1294,6 +1294,68 @@ ORDER BY i.INSPECTOR_USERID, i.INSPECTION_ID;
             "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL + "\n) AS a\nWHERE ", 1)),
     params=("@p_date",))
 
+# Completed inspections on one day (6.72): the actual times the arrival
+# model is trained and scored on (docs/PLAN_INSPECTION_ARRIVALS.md, "Next:
+# calibration inside the dashboard"). Read by the server, never the page.
+# Its population is the maintainer's "Inspection Data - Actual Results"
+# report, which the model lab was trained on:
+#   - B1PERMIT joined to G6ACTION, both REC_STATUS 'A'; Permitting group,
+#     Building and Zoning record types (a Zoning stop is still time on an
+#     inspector's day, so leaving it out would stretch the gap around it);
+#     status neither Rescheduled nor Scheduled; G6_COMPL_DD on the day.
+#   - The time: G6_COMPL_T2 is the clock time ("10:35") and G6_COMPL_T1 the
+#     AM/PM; the report used T1 alone when T2 was blank. Both come back as
+#     text and arrival_train.py parses them; an unreadable time is counted
+#     there, never guessed. Results are often entered after the visit
+#     (sometimes the next morning), so the trainer checks each day's times
+#     before using them.
+#   - The planned route order and scheduled day come from V_INSPECTION
+#     (the route_day source), so a day's planned order and its completed
+#     order can be compared; blank when Accela has none.
+#   - The address and Accela's coordinates are the route_day address
+#     (ROUTE_ADDRESS_SQL), so legs are measured the same way when training
+#     as when projecting.
+#   - Over four weeks in December 2026, 2,362 routed Building stops: about
+#     120 a day. TOP (3001) bounds the answer; over 3,000 it is refused.
+# The date is a bound parameter (? / @p_date), never text.
+INSPECTION_ACTUALS_FROM_SQL = (
+    "FROM dbo.B1PERMIT AS A JOIN dbo.G6ACTION AS B "
+    "ON B.SERV_PROV_CODE = A.SERV_PROV_CODE AND B.B1_PER_ID1 = A.B1_PER_ID1 "
+    "AND B.B1_PER_ID2 = A.B1_PER_ID2 AND B.B1_PER_ID3 = A.B1_PER_ID3 "
+    "WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A' AND B.REC_STATUS = 'A' "
+    "AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning') "
+    "AND ISNULL(B.G6_STATUS,'') NOT IN ('Rescheduled','Scheduled')")
+
+INSPECTION_ACTUALS_SQL = remote_batch(r"""
+SET NOCOUNT ON;
+DECLARE @d date = ?;
+
+SELECT TOP (3001) 'MADISON' AS Agency,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
+       CONVERT(varchar(20), B.G6_ACT_NUM) AS InspectionId,
+       A.B1_ALT_ID AS RecordID,
+       CONVERT(varchar(10), B.G6_COMPL_DD, 23) AS CompletedDate,
+       NULLIF(LTRIM(RTRIM(B.G6_COMPL_T2)),'') AS CompletedClock,
+       NULLIF(LTRIM(RTRIM(B.G6_COMPL_T1)),'') AS CompletedAmPm,
+       NULLIF(LTRIM(RTRIM(B.GA_USERID)),'') AS InspectorId,
+       B.G6_ACT_TYP AS InspectionType,
+       A.B1_PER_TYPE AS RecordType,
+       A.B1_PER_CATEGORY AS InspectionCategory,
+       B.G6_STATUS AS Status, B.INSP_RESULT_TYPE AS ResultType,
+       CONVERT(varchar(10), v.DATE_SCHEDULED, 23) AS ScheduledDate,
+       NULLIF(LTRIM(RTRIM(v.ROUTE_ORDER)),'') AS RouteOrder,
+       NULLIF(ad.Address,'') AS Address,
+       ad.X AS X, ad.Y AS Y
+/* ACTUALS_CANDIDATES */
+  AND B.G6_COMPL_DD >= @d AND B.G6_COMPL_DD < DATEADD(day, 1, @d)
+ORDER BY B.GA_USERID, B.G6_ACT_NUM;
+""".replace("/* ACTUALS_CANDIDATES */",
+            INSPECTION_ACTUALS_FROM_SQL.replace(" WHERE ",
+            "\nLEFT JOIN dbo.V_INSPECTION AS v\n  ON v.T_ID1 = A.B1_PER_ID1 AND v.T_ID2 = A.B1_PER_ID2"
+            " AND v.T_ID3 = A.B1_PER_ID3 AND v.INSPECTION_ID = B.G6_ACT_NUM"
+            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL.replace("i.T_ID", "A.B1_PER_ID") + "\n) AS ad\nWHERE ", 1)),
+    params=("@p_date",))
+
 # Online intake (6.50, trial; maintainer scope December 11, 2026). One row per
 # BLD record (building, plumbing, electrical and HVAC permits: every record
 # number starting BLD) whose Intake workflow task is active and not complete,
@@ -1549,6 +1611,11 @@ DB_PROBES = (
     ("db_route_day_live",
      remote_count(ROUTE_DAY_CANDIDATE_FROM_SQL + " AND i.DATE_SCHEDULED >= CAST(GETDATE() AS date) "
      "AND i.DATE_SCHEDULED < DATEADD(day, 1, CAST(GETDATE() AS date))")),
+    # 6.72: yesterday's completed inspections, the actuals the arrival model
+    # is trained on (0 after a weekend or holiday).
+    ("db_inspection_actuals_live",
+     remote_count(INSPECTION_ACTUALS_FROM_SQL + " AND B.G6_COMPL_DD >= DATEADD(day, -1, CAST(GETDATE() AS date)) "
+     "AND B.G6_COMPL_DD < CAST(GETDATE() AS date)")),
     # Roadmap D1 (5.75): the review-history statuses HISTORY_SQL starts from
     # (Plan / Zoning Review statuses recorded in the last 180 days).
     ("db_history_live",
