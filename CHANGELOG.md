@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.74
+
+**Nothing changes on screen.** Drive times for the arrival model can now be calculated over Madison's streets:
+
+- a street map built from OpenStreetMap (`street_map.json`, kept in the arrival model folder, never in this repository) holds the drivable streets around Madison with their one-way rules; the lakes need no special handling because the streets go around them;
+- a drive between two stops is the quickest street route at the approved speeds (residential 20 mph, collectors 25, arterials 30, highways 45 and the Beltline 55, or a lower posted limit), slower around noon and from 3:30 to 5:30 PM, plus 2 minutes per trip. Recorded inspection times are never used to set these speeds;
+- `python arrival_admin.py streets --folder <arrival_model folder>` checks the map, and `drives --folder <folder> <day>` lists each inspector's calculated drives beside the recorded gaps (changes nothing). Nothing else uses the drives yet: model training comes next.
+
 ## 6.73
 
 **Nothing changes on screen.** The maintainer can now review and approve the days of completed inspections the arrival model may learn from (only checked days ever train it):

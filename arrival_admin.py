@@ -9,6 +9,8 @@ console (never by staff, never by the desktop app):
     python arrival_admin.py exclude --folder "F:\\...\\arrival_model" 2026-12-05 --note "training day"
     python arrival_admin.py include --folder "F:\\...\\arrival_model" 2026-12-05
     python arrival_admin.py status  --folder "F:\\...\\arrival_model" [--recheck]
+    python arrival_admin.py streets --folder "F:\\...\\arrival_model"
+    python arrival_admin.py drives  --folder "F:\\...\\arrival_model" 2026-12-10
 
 `review` lists a day's suspect entries (AM/PM slips, a result dated off its
 scheduled day, ...) to support the maintainer's daily check; it changes
@@ -21,6 +23,11 @@ with the signed-in user's Windows account; nothing else is contacted.
 Prints to the console: record and inspection numbers are shown to the
 maintainer here and never written to a file other than the approvals file,
 which holds only dates, counts and fingerprints.
+
+`streets` checks the street map (street_map.json, arrival_streets.py) and
+`drives` shows, for one day, the drive each inspector's next stop needed by
+the street network beside the recorded gap: a check of the approved speeds,
+never a way of learning drive times from recorded times.
 """
 
 import argparse
@@ -32,7 +39,9 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 
 import arrival_actuals
+import arrival_engine
 import arrival_service
+import arrival_streets
 
 VIEW = "inspection_actuals"
 
@@ -153,9 +162,81 @@ def cmd_status(args, reader):
     return 0
 
 
+def cmd_streets(args):
+    info = arrival_streets.load_map(_folder(args)).summary()
+    _out("Street map: %(junctions)d junctions, %(streets)d streets (%(one_way)d one-way), "
+         "%(road_miles)d road miles; built %(built)s." % info)
+    _out("Source: %s. %s (%s)." % (info["source"], info["attribution"], info["license"]))
+    return 0
+
+
+def _median(values):
+    values = sorted(values)
+    if not values:
+        return 0.0
+    mid = len(values) // 2
+    return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2.0
+
+
+def day_drives(rows, street_map):
+    """(inspector, from stop, to stop, gap minutes, Trip or None) for each
+    inspector's consecutive visits that training would use, in time order.
+    Stops recorded in the same minute at the same site are one visit."""
+    kept, _skipped = arrival_actuals.training_stops(rows)
+    by_who = {}
+    for stop in kept:
+        by_who.setdefault(stop["inspector"], []).append(stop)
+    out = []
+    for who in sorted(by_who):
+        visits = []
+        for stop in sorted(by_who[who], key=lambda s: s["minutes"]):
+            if visits and visits[-1]["minutes"] == stop["minutes"] and arrival_actuals.same_visit(visits[-1], stop):
+                continue
+            visits.append(stop)
+        for a, b in zip(visits, visits[1:]):
+            pa = arrival_engine.parse_coords(a["x"], a["y"])
+            pb = arrival_engine.parse_coords(b["x"], b["y"])
+            trip = street_map.drive(pa, pb, a["minutes"]) if pa and pb else None
+            out.append((who, a, b, b["minutes"] - a["minutes"], trip))
+    return out
+
+
+def cmd_drives(args, reader):
+    if not arrival_actuals.valid_day(args.day):
+        raise arrival_actuals.ApprovalError("Give dates as YYYY-MM-DD.")
+    street_map = arrival_streets.load_map(_folder(args))
+    hops = day_drives(reader(args.day), street_map)
+    timed = [(gap, trip) for _w, _a, _b, gap, trip in hops if trip is not None]
+    _out("%s: %d drives between consecutive visits, %d with both stops on the map."
+         % (args.day, len(hops), len(timed)))
+    if timed:
+        _out("Median recorded gap %.0f min; median calculated drive %.1f min (%.2f road miles, %.2f straight)."
+             % (_median([g for g, _t in timed]), _median([t.minutes for _g, t in timed]),
+                _median([t.road_feet for _g, t in timed]) / arrival_streets.FEET_PER_MILE,
+                _median([t.straight_feet for _g, t in timed]) / arrival_streets.FEET_PER_MILE))
+        short = sum(1 for g, t in timed if g < t.minutes)
+        _out("Gaps shorter than the calculated drive: %d of %d (recorded times are approximate; "
+             "many would mean the speeds are too slow)." % (short, len(timed)))
+    who_now = None
+    for who, a, b, gap, trip in hops:
+        if who != who_now:
+            _out("  %s" % (who or "-"))
+            who_now = who
+        if trip is None:
+            _out("    %s -> %s  gap %3d   no drive (a stop has no coordinates or is off the map)"
+                 % (_clock(a["minutes"]), _clock(b["minutes"]), gap))
+        else:
+            _out("    %s -> %s  gap %3d   drive %4.1f (%.2f road mi, %.2f straight)  leaves %3.0f%s"
+                 % (_clock(a["minutes"]), _clock(b["minutes"]), gap, trip.minutes,
+                    trip.road_feet / arrival_streets.FEET_PER_MILE,
+                    trip.straight_feet / arrival_streets.FEET_PER_MILE, gap - trip.minutes,
+                    "  shorter than the drive" if gap < trip.minutes else ""))
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="arrival_admin.py",
-                                description="Review and approve completed-inspection days for the arrival model.")
+                                description="Review and approve completed-inspection days for the arrival model, and check its street map.")
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("review", help="list a day's suspect entries (changes nothing)")
     r.add_argument("day")
@@ -175,6 +256,11 @@ def build_parser():
     s = sub.add_parser("status", help="show what is approved")
     s.add_argument("--folder")
     s.add_argument("--recheck", action="store_true", help="re-read each approved day and report changes")
+    m = sub.add_parser("streets", help="check the street map in the model folder")
+    m.add_argument("--folder")
+    d = sub.add_parser("drives", help="show one day's calculated drives beside the recorded gaps (changes nothing)")
+    d.add_argument("--folder")
+    d.add_argument("day")
     return p
 
 
@@ -190,10 +276,17 @@ def main(argv=None, reader=read_day, today=None):
             return cmd_exclude(args)
         if args.command == "include":
             return cmd_include(args)
+        if args.command == "streets":
+            return cmd_streets(args)
+        if args.command == "drives":
+            return cmd_drives(args, reader)
         return cmd_status(args, reader)
     except arrival_actuals.ApprovalError as exc:
         _out(str(exc))
         _out("Nothing was saved.")
+        return 2
+    except arrival_streets.StreetMapError as exc:
+        _out(str(exc))
         return 2
     except OSError:
         _out("The approvals file could not be written. Check the folder exists and you may write to it.")
