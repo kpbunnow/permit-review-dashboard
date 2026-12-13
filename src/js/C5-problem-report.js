@@ -58,7 +58,35 @@ function validDiagnostics(report){
   var age = report.age_seconds;
   if (typeof age === "number" && isFinite(age) && age >= 0) out.age_seconds = Math.floor(age);
   if (report.arrivals && typeof report.arrivals === "object" && !Array.isArray(report.arrivals)) out.arrivals = report.arrivals;
+  var w = validWorkerStats(report.sql_workers);
+  if (w) out.sql_workers = w;
   return out;
+}
+
+// The database query processes' counts (PERF2, 6.68): kept only when every
+// field is what the server sends (a yes/no and small whole numbers), so
+// nothing else can ride along into the report.
+var PROBLEM_WORKER_COUNTS = ["started", "reused", "answered", "failed", "timed_out", "idle_ended", "fallbacks", "waiting", "busy"];
+function validWorkerStats(w){
+  if (!w || typeof w !== "object" || Array.isArray(w) || typeof w.running !== "boolean") return null;
+  var out = { running: w.running };
+  for (var i = 0; i < PROBLEM_WORKER_COUNTS.length; i++) {
+    var k = PROBLEM_WORKER_COUNTS[i], v = w[k];
+    if (v === undefined) continue;
+    if (typeof v !== "number" || v < 0 || v > 1e9 || Math.floor(v) !== v) return null;
+    out[k] = v;
+  }
+  return out;
+}
+
+// One information line; it never changes the checks' result.
+function workerStatsLine(w){
+  if (!w) return null;
+  if (!w.running) return "- database query processes (information): not kept running here; fallbacks " + (w.fallbacks || 0);
+  return "- database query processes (information): started " + (w.started || 0) + ", reused " + (w.reused || 0) +
+    ", answered " + (w.answered || 0) + ", failed " + (w.failed || 0) + ", timed out " + (w.timed_out || 0) +
+    ", ended when idle " + (w.idle_ended || 0) + ", fallbacks " + (w.fallbacks || 0) +
+    "; now waiting " + (w.waiting || 0) + ", busy " + (w.busy || 0);
 }
 
 // Which page report each report-server check stands behind.
@@ -142,6 +170,8 @@ function diagnosticsLines(report, reports){
       : "not available (" + plain(a.model_category || "unknown", 30) + ")";
     lines.push("- inspections (information): route source " + plain(a.route_source || "unknown", 20) + "; model " + model);
   }
+  var workers = workerStatsLine(report.sql_workers);
+  if (workers) lines.push(workers);
   return lines;
 }
 

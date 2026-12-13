@@ -647,6 +647,10 @@ Checks can take up to three minutes. Their results are added to the draft.
 | Already running for another window | Wait, then try the button again. |
 | Taking too long | The app stops waiting after three minutes. Checks keep running; try again later for the result. |
 
+The checks also add information lines (for example about the Inspections
+section and the database query processes). They help support and never change
+the result.
+
 ### Who receives the report
 
 The **To:** line shows your office's support address. If it is missing, the
