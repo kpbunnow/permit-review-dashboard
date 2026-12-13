@@ -68,7 +68,12 @@ class RuntimeTests(unittest.TestCase):
 
     def test_synthetic_routes_with_a_model(self):
         rt = self.runtime()
-        code, body = rt.predictions()
+        rows, meta = rt.route_source.fetch("2026-12-14")
+        # Pin provenance too: a new fetched_at legitimately changes the
+        # response even when its content hash is unchanged.
+        with mock.patch.object(rt.route_source, "fetch", return_value=(rows, meta)):
+            code, body = rt.predictions()
+            self.assertIs(rt.predictions()[1], body)
         env = json.loads(body)
         self.assertEqual(code, 200)
         self.assertEqual(env["date"], "2026-12-14")
@@ -76,8 +81,6 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(env["model"]["state"], "ready")
         self.assertEqual(env["model"]["origin"], "share")
         self.assertEqual(env["counts"]["projected_stops"], 7)
-        # Same route and model: the same bytes come back (cache by identity).
-        self.assertIs(rt.predictions()[1], body)
         status = json.loads(rt.status()[1])
         self.assertTrue(status["available"])
         self.assertEqual(status["route_source"], "synthetic")
@@ -88,6 +91,23 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(env["counts"]["stops"], 11)
         status = json.loads(self.runtime(pack=False).status()[1])
         self.assertEqual((status["available"], status["category"]), (False, "not_configured"))
+
+    def test_unchanged_routes_refresh_provenance_and_model_fallback(self):
+        rt = self.runtime()
+        rows, meta = rt.route_source.fetch("2026-12-14")
+        with mock.patch.object(rt.route_source, "fetch", return_value=(rows, meta)):
+            first = json.loads(rt.predictions()[1])
+            meta["fetched_at"] = "2026-12-14T18:20:00Z"
+            second = json.loads(rt.predictions()[1])
+            self.assertEqual(first["source"]["snapshot_hash"], second["source"]["snapshot_hash"])
+            self.assertEqual(second["source"]["fetched_at"], meta["fetched_at"])
+            state = dict(rt.pack_source.current(), origin="last_good", category="unreachable")
+            with mock.patch.object(rt.pack_source, "current", return_value=state):
+                fallback = json.loads(rt.predictions()[1])
+            self.assertEqual(fallback["model"]["origin"], "last_good")
+            self.assertEqual(fallback["model"]["category"], "unreachable")
+            self.assertEqual(fallback["model"]["identity"], first["model"]["identity"])
+            self.assertEqual(json.loads(rt.predictions()[1])["model"]["origin"], "share")
 
     def test_dates(self):
         staff = self.runtime(routes=False)

@@ -10,8 +10,8 @@
 // calculate the whole route. This partial reads that answer strictly,
 // decides what it may claim (arrivalTrust), and arranges it for display
 // (arrivalBoard): search, filters and sort change only what is shown,
-// never the calculation (R-EN-5, R-UI-9). Nothing here is wired to a view
-// yet: the Inspections section arrives with the IA1 route-day source.
+// never the calculation (R-EN-5, R-UI-9). The section is available with
+// synthetic developer routes; live routes still require IA0 verification.
 //
 // One displayed row is one inspection (D-14), keyed by its composite
 // identity, not by the permit: a permit with two inspections is two stops.
@@ -55,26 +55,37 @@ function arrivalText(value, limit){
   return value === null || (typeof value === "string" && value.length <= (limit || 400));
 }
 
+function arrivalLabels(list){
+  return Array.isArray(list) && list.length <= 10 && list.every(function(v){
+    return typeof v === "string" && !!v && v.length <= 80;
+  });
+}
+
 // Check one stop object; returns an error string or "".
 function arrivalStopProblem(s){
   if (!s || typeof s !== "object") return "a stop is not an object";
-  if (typeof s.key !== "string" || !s.key || s.key.length > 400) return "a stop has no key";
+  if (typeof s.key !== "string" || !s.key || s.key.length > 2004) return "a stop has no key";
   var parent = s.parent;
   if (!parent || typeof parent !== "object") return "a stop has no parent record";
   var fields = ["agency", "id1", "id2", "id3", "record_id"];
   for (var i = 0; i < fields.length; i++) {
-    if (typeof parent[fields[i]] !== "string" || !parent[fields[i]]) return "a stop's parent record is incomplete";
+    if (!arrivalText(parent[fields[i]]) || !parent[fields[i]]) return "a stop's parent record is incomplete";
   }
-  if (typeof s.inspection_id !== "string" || !s.inspection_id) return "a stop has no inspection number";
+  if (!arrivalText(s.inspection_id) || !s.inspection_id) return "a stop has no inspection number";
+  var identity = [parent.agency, parent.id1, parent.id2, parent.id3, s.inspection_id];
+  if (identity.some(function(v){ return v.indexOf("|") >= 0; }) || s.key !== identity.join("|")) {
+    return "a stop key does not match its identity";
+  }
   var texts = ["inspector_id", "inspector_name", "route_order", "address", "inspection_type",
                "inspection_category", "status", "result"];
   for (var j = 0; j < texts.length; j++) {
-    if (!arrivalText(s[texts[j]])) return "a stop field is not text";
+    if (!arrivalText(s[texts[j]], texts[j] === "inspector_name" ? 801 : 400)) return "a stop field is not text";
   }
-  if (s.position !== null && !(typeof s.position === "number" && s.position >= 1 && Math.floor(s.position) === s.position)) {
+  if (s.position !== null && !(typeof s.position === "number" && s.position >= 1 &&
+      s.position <= CONFIG.ARRIVALS.MAX_STOPS && Math.floor(s.position) === s.position)) {
     return "a stop position is not a whole number";
   }
-  if (!Array.isArray(s.flags) || !Array.isArray(s.reasons) || s.flags.length > 10 || s.reasons.length > 10) {
+  if (!arrivalLabels(s.flags) || !arrivalLabels(s.reasons)) {
     return "a stop's flags are malformed";
   }
   var p = s.prediction;
@@ -113,13 +124,22 @@ function parseArrivalEnvelope(obj, date){
   if (!Array.isArray(obj.stops) || !Array.isArray(obj.routes) || !Array.isArray(obj.unassigned)) {
     return no("the answer has no stop list");
   }
-  if (obj.stops.length > C.MAX_STOPS) return no("the answer has more stops than allowed");
+  if (obj.stops.length > C.MAX_STOPS || obj.routes.length > C.MAX_STOPS || obj.unassigned.length > C.MAX_STOPS) {
+    return no("the answer has more stops than allowed");
+  }
+  function compatible(contract){
+    return contract && contract.engine_contract === C.ENGINE_CONTRACT &&
+      contract.normalization_contract === C.NORMALIZATION_CONTRACT;
+  }
+  if (!compatible(obj.engine)) return no("not a supported arrival engine contract");
   var model = obj.model;
   if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0) return no("the model state is missing");
-  if (model.state === "ready" && !(model.identity && typeof model.identity.short_hash === "string")) {
+  if (model.state === "ready" && !(compatible(model.identity) &&
+      typeof model.identity.sha256 === "string" && /^[0-9a-f]{64}$/.test(model.identity.sha256) &&
+      model.identity.short_hash === model.identity.sha256.slice(0, 12))) {
     return no("a ready model has no identity");
   }
-  var byKey = {};
+  var byKey = Object.create(null);
   for (var i = 0; i < obj.stops.length; i++) {
     var problem = arrivalStopProblem(obj.stops[i]);
     if (problem) return no(problem);
@@ -127,7 +147,7 @@ function parseArrivalEnvelope(obj, date){
     byKey[obj.stops[i].key] = obj.stops[i];
   }
   // Every stop belongs to exactly one route or to the unassigned list.
-  var placed = {};
+  var placed = Object.create(null), inspectors = Object.create(null);
   function place(key){
     if (!Object.prototype.hasOwnProperty.call(byKey, key) || placed[key]) return false;
     placed[key] = true;
@@ -137,16 +157,23 @@ function parseArrivalEnvelope(obj, date){
     var route = obj.routes[r];
     if (!route || typeof route.inspector_id !== "string" || !route.inspector_id || !Array.isArray(route.stops)
         || !arrivalText(route.home_category === undefined ? null : route.home_category, 40)
-        || ARRIVAL_ROUTE_STATES.indexOf(route.state) < 0 || !Array.isArray(route.flags)) {
+        || ARRIVAL_ROUTE_STATES.indexOf(route.state) < 0 || !arrivalLabels(route.flags)
+        || !arrivalText(route.inspector_name, 801) || !route.stops.length || inspectors[route.inspector_id]) {
       return no("a route is malformed");
     }
+    inspectors[route.inspector_id] = true;
     for (var s = 0; s < route.stops.length; s++) {
       if (!place(route.stops[s])) return no("a route names an unknown or repeated stop");
+      if (byKey[route.stops[s]].inspector_id !== route.inspector_id || byKey[route.stops[s]].position !== s + 1) {
+        return no("a stop belongs to another inspector or route position");
+      }
       if (byKey[route.stops[s]].prediction && route.state !== "projected") return no("a route without times has a time");
     }
   }
   for (var u = 0; u < obj.unassigned.length; u++) {
-    if (!place(obj.unassigned[u]) || byKey[obj.unassigned[u]].prediction) return no("an unassigned stop is malformed");
+    if (!place(obj.unassigned[u]) || byKey[obj.unassigned[u]].prediction || byKey[obj.unassigned[u]].inspector_id !== null) {
+      return no("an unassigned stop is malformed");
+    }
   }
   if (Object.keys(placed).length !== obj.stops.length) return no("a stop belongs to no route");
   if (model.state !== "ready") {
@@ -163,19 +190,21 @@ function arrivalStopDone(stop){
 
 function arrivalAgeMinutes(stamp, nowMs){
   var at = Date.parse(stamp || "");
-  return isNaN(at) ? null : (nowMs - at) / 60000;
+  return isNaN(at) || at > nowMs ? null : (nowMs - at) / 60000;
 }
 
 // What the board and badges may claim (plan 10.5, 10.6, R-UI-19). Returns
 // {state, showTimes, badgeTimes, lines}: lines are staff sentences, most
-// important first. `status` is /arrival_status.json's model summary, when
-// the page has one (origin, stale, category).
-function arrivalTrust(env, nowMs, today, status){
+// important first. Model trust comes from this answer, not a separate
+// status request which may have observed a different model promotion.
+function arrivalTrust(env, nowMs, today){
   var C = CONFIG.ARRIVALS;
   var lines = [];
   if (!env) return {state: "not_checked", showTimes: false, badgeTimes: false,
     lines: ["Today's inspections not checked."]};
-  if (today && env.date !== today) return {state: "other_day", showTimes: false, badgeTimes: false,
+  if (!today) return {state: "not_checked", showTimes: false, badgeTimes: false,
+    lines: ["This browser cannot tell the date in Madison. Today's inspections are not checked."]};
+  if (env.date !== today) return {state: "other_day", showTimes: false, badgeTimes: false,
     lines: ["These inspections are for " + env.date + ", not today. Refresh to read today's."]};
   if (env.failed) return {state: "source_failed", showTimes: false, badgeTimes: false,
     lines: ["Today's inspection routes could not be read. Try Refresh; if it keeps failing, tell the maintainer."]};
@@ -193,9 +222,16 @@ function arrivalTrust(env, nowMs, today, status){
   if (showTimes) {
     var id = env.model.identity;
     lines.push(ARRIVAL_PROJECTION_NOTE);
-    lines.push("Model " + id.model_version + " (" + id.short_hash + "), calibrated through " + id.calibrated_through +
+    lines.push("Model " + id.model_version + " (" + id.short_hash + "), calibrated through " + (id.calibrated_through || "unknown") +
       (env.model.origin === "last_good" ? "; the saved copy on this computer (the shared model could not be used)" : "") + ".");
-    if (status && status.stale) {
+    // Status and predictions are separate requests and may straddle a model
+    // promotion. Judge the model that actually produced these times.
+    var calibrated = id.calibrated_through && Date.parse(id.calibrated_through + "T00:00:00Z");
+    var modelAge = calibrated ? (Date.parse(today + "T00:00:00Z") - calibrated) / 86400000 : null;
+    if (modelAge === null || !isFinite(modelAge) || modelAge < 0) {
+      state = "model_stale";
+      lines.push("The model's calibration age is unknown; times may be less reliable.");
+    } else if (modelAge > C.MODEL_STALE_DAYS) {
       state = "model_stale";
       lines.push("The model has not been recalibrated in over " + C.MODEL_STALE_DAYS + " days; times may be less reliable.");
     }
@@ -526,13 +562,24 @@ function arrivalsMaybeRegister(){
 }
 
 function arrivalsFetchJson(name){
-  return fetch(name, {cache: "no-store", credentials: "same-origin"}).then(function(resp){
-    return resp.text().then(function(text){
-      var body;
-      try { body = JSON.parse(text); } catch (e) { throw new Error("not JSON"); }
-      if (!resp.ok) { var err = new Error("HTTP " + resp.status); err.body = body; throw err; }
-      return body;
-    });
+  // Bound both headers and body: a lost response must release the shared
+  // in-flight read, re-enable Refresh and enter the ordinary retry path.
+  return new Promise(function(resolve, reject){
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = setTimeout(function(){
+      if (controller) controller.abort();
+      reject(new Error("arrival read timed out"));
+    }, CONFIG.ARRIVALS.REQUEST_TIMEOUT_MS);
+    var options = {cache: "no-store", credentials: "same-origin"};
+    if (controller) options.signal = controller.signal;
+    fetch(name, options).then(function(resp){
+      return resp.text().then(function(text){
+        var body;
+        try { body = JSON.parse(text); } catch (e) { throw new Error("not JSON"); }
+        if (!resp.ok) { var err = new Error("HTTP " + resp.status); err.body = body; throw err; }
+        return body;
+      });
+    }).then(function(body){ clearTimeout(timer); resolve(body); }, function(err){ clearTimeout(timer); reject(err); });
   });
 }
 
@@ -657,7 +704,7 @@ function renderArrivals(){
   } else if (!env && ARR.loading) {
     trust = {state: "loading", showTimes: false, badgeTimes: false, lines: ["Reading today's inspections…"]};
   } else {
-    trust = arrivalTrust(env, Date.now(), today, ARR.status);
+    trust = arrivalTrust(env, Date.now(), today);
     if (ARR.problem) trust.lines.unshift("The latest read failed (" + ARR.problem + "); showing the earlier read.");
   }
   if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
@@ -728,7 +775,7 @@ function arrivalsCopy(btn){
   var env = ARR.env, today = chicagoDateIso();
   function say(text){ flashLabel(btn, text, 4000); }
   if (!env || env.failed || env.date !== today) { say("Nothing to copy"); return; }
-  var trust = arrivalTrust(env, Date.now(), today, ARR.status);
+  var trust = arrivalTrust(env, Date.now(), today);
   var rows = arrivalCopyRows(arrivalBoard(env, readArrivalControls()), trust);
   if (!rows.length) { say("Nothing to copy"); return; }
   copyTable(listCopyTable(rows, ARRIVAL_COPY_COLUMNS), function(ok){

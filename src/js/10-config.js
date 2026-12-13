@@ -108,7 +108,7 @@ var CONFIG = {
     READY_FRESHNESS: ["live"]
   },
   // Inspections section: projected inspector arrival times (59f-arrivals.js;
-  // docs/PLAN_INSPECTION_ARRIVALS.md, section 10.7). In development.
+  // docs/archive/INSPECTION_ARRIVALS_DESIGN_2026-12-12.md, section 10.7). In development.
   //   ENABLED false: no Inspections section, no request, no badge. It
   //   turns on only with the IA1 route-day source (plan R-UI-2: ship no
   //   empty tab).
@@ -123,8 +123,11 @@ var CONFIG = {
     ENABLED: false,
     FORMAT: "DashboardArrivalPredictions",
     SCHEMA: 1,
+    ENGINE_CONTRACT: "arrival-engine-v1",
+    NORMALIZATION_CONTRACT: "arrival-input-v1",
     REFRESH_MINUTES: 10,
     BADGE_MAX_AGE_MINUTES: 15,
+    REQUEST_TIMEOUT_MS: 120000,
     MODEL_STALE_DAYS: 21,
     LOAD_AT_START: true,
     MAX_STOPS: 2000,

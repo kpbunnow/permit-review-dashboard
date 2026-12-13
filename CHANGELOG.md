@@ -1,5 +1,32 @@
 # Changelog
 
+## 6.68
+
+Inspection-arrivals correctness review (the live route source remains unverified;
+the board is still developer-only with synthetic routes).
+
+- Refreshed route reads and model fallback/recovery update their provenance even
+  when the route and model hashes are unchanged. Duplicate route orders use a
+  stable composite-identity tie-break before board rendering and calculation.
+- A model with unknown calibration date no longer breaks status. Impossible
+  calendar dates/times are refused. A single atomic last-good bundle preserves
+  the prior model on an interrupted save; older paired caches remain readable.
+- The page rejects incompatible engine/input contracts, mismatched stop/parent
+  identities and wrong inspector/position placement. Unknown Madison date and
+  future read timestamps cannot certify current predictions; calibration warnings
+  refer to the model that actually produced the displayed times.
+- An unanswered arrivals request has a two-minute deadline, so Refresh and
+  automatic retries can recover while keeping an earlier read labelled honestly.
+- The inspection-arrivals plan now contains remaining work only. The original
+  design/requirement IDs are archived; the roadmap distinguishes packaged
+  synthetic groundwork from live source integration and staff acceptance.
+
+Staff manual follow-up (standalone guide; no dashboard runtime change): shorter
+instructions, daily task links, corrected view/refresh/age guidance and new
+Accela/email help. Generated manuals now have Previous/Next/Contents navigation,
+full-guide printing and keyboard picture controls. Search-hidden body links and
+printing after a no-match search are corrected.
+
 ## 6.67
 
 **Report a problem stays usable when something is broken** (roadmap SUP1).

@@ -1,6 +1,6 @@
 """Projected inspector arrival times: the dashboard's one calculation engine.
 
-Plan: docs/PLAN_INSPECTION_ARRIVALS.md (sections 9.1-9.6, decision D-11).
+Plan: docs/archive/INSPECTION_ARRIVALS_DESIGN_2026-12-12.md (9.1-9.6, D-11).
 This module is a standard-library port of the model lab's reference
 ``Predictor`` (kpbunnow/inspector-arrival-prediction, core/predictor.py,
 core/utils.py and the route-sheet loader's normalization). It reads one

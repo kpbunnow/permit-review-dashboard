@@ -139,6 +139,7 @@ class RouteAnswerTests(unittest.TestCase):
         for name in svc.REQUIRED_COLUMNS:
             self.assert_refused([row(**{name: "  "})], "identity")
         self.assert_refused([row(), row(RouteOrder="2")], "identity")
+        self.assert_refused([row(InspectionId="1|2")], "identity")
         # The same inspection number on another CAP tuple is a different stop (Q-7).
         env = envelope([row(), row(AccelaID3="00002", RouteOrder="2")], mode="route_only")
         self.assertEqual(env["counts"]["stops"], 2)
@@ -178,6 +179,11 @@ class RouteAnswerTests(unittest.TestCase):
 
 
 class RouteBoardTests(unittest.TestCase):
+    def test_tied_route_predictions_are_independent_of_source_row_order(self):
+        rows = [row(InspectionId="2", RouteOrder="1", InspectionType="Final"), row()]
+        a, b = envelope(rows), envelope(list(reversed(rows)))
+        self.assertEqual(a, b)
+
     def test_positions_follow_route_order_with_stable_ties(self):
         rows = [row(InspectionId="a", RouteOrder="3"), row(InspectionId="b", RouteOrder="1"),
                 row(InspectionId="c", RouteOrder="2.7"), row(InspectionId="d", RouteOrder="2"),

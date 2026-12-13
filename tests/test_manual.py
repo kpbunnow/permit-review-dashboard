@@ -12,6 +12,7 @@ import re
 import sys
 import tempfile
 import unittest
+from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -69,6 +70,33 @@ class ManualTests(unittest.TestCase):
         for m in re.finditer(r"[\w.+-]+@([\w-]+\.)+\w+", self.text):
             self.assertTrue(m.group(0).endswith("example.com"), m.group(0))
         self.assertIsNone(re.search(r"\b\d{3}[-.]\d{3}[-.]\d{4}\b", self.text))
+
+    def test_every_built_link_has_one_destination(self):
+        class Links(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.ids, self.targets = [], []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if "id" in attrs:
+                    self.ids.append(attrs["id"])
+                href = attrs.get("href", "")
+                if href.startswith("#"):
+                    self.targets.append(href[1:])
+
+        title, intro, chapters, _, _ = build_manual.parse(self.text)
+        links = Links()
+        links.feed(build_manual.build(title, intro, chapters, "test"))
+        self.assertEqual(len(links.ids), len(set(links.ids)), "duplicate HTML id")
+        self.assertTrue(links.targets)
+        self.assertEqual(set(links.targets) - set(links.ids), set())
+
+    def test_unsupported_markdown_fails_instead_of_stalling(self):
+        for line in ("#### Unsupported heading", "![Broken picture](images/broken.png"):
+            with self.subTest(line=line):
+                _, _, _, problems, _ = build_manual.parse("# Guide\n\n## Chapter\n\n" + line)
+                self.assertTrue(any("unsupported Markdown" in p for p in problems))
 
 
 if __name__ == "__main__":
