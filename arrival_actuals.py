@@ -356,13 +356,30 @@ def days_between(first, last):
     return [(a + datetime.timedelta(days=i)).isoformat() for i in range(count)]
 
 
-def approval_range(data, through, first=None, today=None):
+def next_working_day(day):
+    """The next Monday-to-Friday day after `day` (YYYY-MM-DD)."""
+    d = datetime.date.fromisoformat(day) + datetime.timedelta(days=1)
+    while d.weekday() >= 5:
+        d += datetime.timedelta(days=1)
+    return d.isoformat()
+
+
+def approval_range(data, through, first=None, today=None, recent=False):
     """The days one approval covers: from `first`, or the day after
-    checked_through; through `through`, which must be before `today`."""
+    checked_through; through `through`, which must be before `today`.
+
+    Results are often entered on the next working day (a Friday's on
+    Monday; maintainer, 2026-12-13), so unless `recent` says the maintainer
+    has seen the day complete, `through` must be a day whose next working
+    day is also over."""
     if not valid_day(through) or (first is not None and not valid_day(first)):
         raise ApprovalError("Give dates as YYYY-MM-DD.")
     if today is not None and through >= today:
         raise ApprovalError("Only past days can be approved; %s is not over yet." % through)
+    if today is not None and not recent and next_working_day(through) >= today:
+        raise ApprovalError("Results for %s are often entered on %s. Approve it from the day after that, or "
+                            "add --recent if you have checked that every result is in."
+                            % (through, next_working_day(through)))
     if first is None:
         if data["checked_through"] is None:
             raise ApprovalError("Nothing is approved yet. Say where the checked days start "

@@ -105,7 +105,7 @@ def cmd_approve(args, reader, today):
     folder = _folder(args)
     arrival_actuals.check_folder(folder)            # before minutes of reading
     data = arrival_actuals.load_approvals(folder)
-    days = arrival_actuals.approval_range(data, args.through, args.first, today)
+    days = arrival_actuals.approval_range(data, args.through, args.first, today, args.recent)
     rows_by_day = {}
     for day in days:
         rows = reader(day)
@@ -163,6 +163,8 @@ def build_parser():
     a.add_argument("--folder")
     a.add_argument("--from", dest="first")
     a.add_argument("--through", required=True)
+    a.add_argument("--recent", action="store_true",
+                   help="approve a day whose next working day is not over (only when every result is in)")
     e = sub.add_parser("exclude", help="leave one day out of training")
     e.add_argument("--folder")
     e.add_argument("day")

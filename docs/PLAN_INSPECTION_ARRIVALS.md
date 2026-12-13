@@ -167,6 +167,12 @@ computer shows the same times. In order:
    - Two stops recorded at the same minute at one address or within 500 feet
      (Accela coordinates) are one visit and are not flagged (maintainer,
      2026-12-13). The 12-11 review list matched the maintainer's own check.
+   - Results are often entered on the next working day (a Friday's on the
+     Monday; maintainer, 2026-12-13): 2026-12-11 had 96 results when read on
+     12-13 against 140-200 on a full weekday. A day may be approved only once
+     its next working day is over (`--recent` overrides when every result is
+     in); a day approved early is refused by its fingerprint until approved
+     again.
 2. Port model building and per-inspector calibration (`build_model`,
    `ia-feedback`) with tests that reproduce the model lab's output on
    synthetic history, then retrain on Accela coordinates.

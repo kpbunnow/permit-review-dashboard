@@ -133,12 +133,24 @@ class ApprovalTests(unittest.TestCase):
         self.assertEqual(data, aa.empty_approvals())
         with self.assertRaises(aa.ApprovalError):
             aa.approval_range(data, "2026-12-11", None, "2026-12-13")
-        self.assertEqual(aa.approval_range(data, "2026-12-11", "2026-12-09", "2026-12-13"),
+        self.assertEqual(aa.approval_range(data, "2026-12-11", "2026-12-09", "2026-12-15"),
                          ["2026-12-09", "2026-12-10", "2026-12-11"])
 
     def test_only_past_days(self):
         with self.assertRaises(aa.ApprovalError):
             aa.approval_range(aa.empty_approvals(), "2026-12-13", "2026-12-12", "2026-12-13")
+
+    def test_a_day_waits_for_its_next_working_day(self):
+        # Friday 2026-12-11: its results are often entered Monday 12-14.
+        self.assertEqual(aa.next_working_day("2026-12-11"), "2026-12-14")
+        self.assertEqual(aa.next_working_day("2026-12-09"), "2026-12-10")
+        with self.assertRaises(aa.ApprovalError) as caught:
+            aa.approval_range(aa.empty_approvals(), "2026-12-11", "2026-12-11", "2026-12-14")
+        self.assertIn("2026-12-14", str(caught.exception))
+        self.assertEqual(aa.approval_range(aa.empty_approvals(), "2026-12-11", "2026-12-11", "2026-12-15"),
+                         ["2026-12-11"])
+        self.assertEqual(aa.approval_range(aa.empty_approvals(), "2026-12-11", "2026-12-11", "2026-12-13",
+                                           recent=True), ["2026-12-11"])
 
     def test_approve_save_load_and_continue_from_checked_through(self):
         data = aa.approve(aa.empty_approvals(), {"2026-12-10": [row(1)], "2026-12-11": [row(2), row(3)]},
@@ -147,7 +159,7 @@ class ApprovalTests(unittest.TestCase):
         again = aa.load_approvals(self.folder)
         self.assertEqual(again["checked_through"], "2026-12-11")
         self.assertEqual(again["days"]["2026-12-11"]["rows"], 2)
-        self.assertEqual(aa.approval_range(again, "2026-12-12", None, "2026-12-14"), ["2026-12-12"])
+        self.assertEqual(aa.approval_range(again, "2026-12-12", None, "2026-12-15"), ["2026-12-12"])
         self.assertFalse(os.path.exists(aa.approvals_path(self.folder) + ".new"))
         with open(aa.approvals_path(self.folder), encoding="utf-8") as fh:
             text = fh.read()
@@ -215,7 +227,7 @@ class CommandTests(unittest.TestCase):
     def run_cmd(self, *argv):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = arrival_admin.main(list(argv), reader=lambda d: self.days.get(d, []), today="2026-12-13")
+            code = arrival_admin.main(list(argv), reader=lambda d: self.days.get(d, []), today="2026-12-15")
         return code, out.getvalue()
 
     def test_review_approve_status_and_recheck(self):
