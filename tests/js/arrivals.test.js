@@ -419,7 +419,7 @@ test('earlier day: summary tiles, inspector table and grouped rows', () => {
   assert.match(html, /<table class="arr-acc arr-rv-sum">/);
   assert.match(html, /Pat Example · BIZAA/);
   assert.match(html, /Was Final/, 'a type changed on site says what was projected');
-  assert.match(html, /Outside by 104 min/);
+  assert.match(html, /Outside by 105 min/);
   assert.match(html, /class="arr-rv-flagged"/);
   assert.match(html, /Entered time cannot be read/);
   assert.match(html, /Entered, no projection/);
@@ -460,4 +460,43 @@ test('earlier day: malformed answers are refused whole; failures explain', () =>
   const injected = copy(REVIEW);
   injected.rows[0].address = '<img src=x>';
   assert.doesNotMatch(D.arrivalReviewHtml(review(injected), {}), /<img/);
+});
+
+test('deployment review: comparison identities, days, totals and model contracts are checked', () => {
+  const bad = change => { const o = copy(REVIEW); change(o); assert.equal(D.parseArrivalReview(o, DAY).ok, false); };
+  assert.equal(D.parseArrivalReview(copy(REVIEW), '2026-12-13').ok, false);
+  bad(o => { o.rows[0].parent.id3 = 'OTHER'; });
+  bad(o => { o.rows.push(copy(o.rows[0])); });
+  bad(o => { o.summary.matched += 1; });
+  bad(o => { o.inspectors[0].completed += 1; });
+  bad(o => { o.model.identity.sha256 = 'bad'; });
+  bad(o => { o.engine.engine_contract = 'unknown'; });
+  bad(o => { o.rows[0].flag = !o.rows[0].flag; });
+  bad(o => { o.date = '2026-02-30'; });
+});
+
+test('deployment review: completed-result and route budgets are independent', () => {
+  const o = copy(REVIEW);
+  const original = o.rows.find(r => r.result === 'no_projection');
+  const n = D.CONFIG.ARRIVALS.MAX_STOPS + 1;
+  o.rows = Array.from({length: n}, (_, i) => {
+    const r = copy(original);
+    r.inspection_id = String(990000 + i);
+    r.key = [r.parent.agency, r.parent.id1, r.parent.id2, r.parent.id3, r.inspection_id].join('|');
+    return r;
+  });
+  o.unentered = [];
+  const summary = {completed: n, matched: 0, within: 0, outside: 0, flagged: 0, no_projection: n,
+    not_usable: 0, unentered: 0, within_share: null, mean_diff: null, mean_abs: null};
+  o.summary = copy(summary);
+  o.inspectors = [Object.assign(copy(summary), {inspector_id: original.inspector_id, inspector_name: null})];
+  assert.equal(D.parseArrivalReview(o, DAY).ok, true);
+});
+
+test('deployment review: a passed stop is not advertised as an upcoming arrival', () => {
+  const e = env(PROGRESS);
+  const s = byId(e)['810002'];
+  const badge = D.arrivalBadge(e, s.parent.record_id, D.arrivalTrust(e, FETCHED, DAY));
+  assert.equal(badge.timed, false);
+  assert.match(badge.text, /no result entered yet/);
 });

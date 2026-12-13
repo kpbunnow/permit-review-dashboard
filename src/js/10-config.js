@@ -135,6 +135,7 @@ var CONFIG = {
     MODEL_STALE_DAYS: 21,
     LOAD_AT_START: true,
     MAX_STOPS: 2000,
+    MAX_REVIEW_RESULTS: 3000, // inspection_actuals' independent source budget
     GROUP_ORDER: ["Building", "Electric", "Plumbing", "HVAC"],
     COMPLETED_WHEN_RESULT: true
   },

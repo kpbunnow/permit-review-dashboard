@@ -88,15 +88,19 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
             continue
         anchor = {"minutes": anchor_visit["minutes"],
                   "type": model.normalize_type(anchor_visit["type"]) or "",
+                  "site": arrival_engine.address_key(anchor_visit["address"] or ""),
                   "xy": arrival_engine.parse_coords(anchor_visit["x"], anchor_visit["y"])}
-        calc = []
-        for stop in ahead:
+        all_calc = []
+        for stop in members:
             row = rows_by_key[stop["key"]]
-            calc.append({"inspector": route["inspector_id"], "key": stop["key"],
+            all_calc.append({"inspector": route["inspector_id"], "key": stop["key"],
                          "site": arrival_engine.address_key(row["Address"] or ""),
                          "type": model.normalize_type(row["InspectionType"]),
                          "xy": arrival_engine.parse_coords(row.get("X"), row.get("Y"))})
-        for stop, result in zip(ahead, model.predict_route_from(anchor, calc, len(members))):
+        keys = {stop["key"] for stop in ahead}
+        calc = [s for s in all_calc if s["key"] in keys]
+        total = model.visit_count(all_calc) if hasattr(model, "visit_count") else len(members)
+        for stop, result in zip(ahead, model.predict_route_from(anchor, calc, total)):
             result["basis"] = "progress"
             stop["prediction"] = result
             stop["progress"] = "updated"

@@ -15,9 +15,9 @@ result time.
     be after the arrival.
   * Matching: first the exact inspection (agency, record ids, inspection
     number). An entered result still unmatched is then paired with a still
-    unmatched projected stop of the same inspector at the same site (the
-    type was changed on site, as the spreadsheet allowed); those pairs are
-    marked "type_changed".
+    unmatched projected stop of the same inspector, Accela parent and site,
+    with a different type and a unique candidate on both sides. Added work
+    at another permit and ambiguous pairings stay unmatched.
   * Window: "within" when the entered time is inside earliest..latest;
     "outside_by" is the minutes past the nearer edge; "flag" when that is
     more than FLAG_MINUTES. Difference = entered - projected (positive:
@@ -29,6 +29,8 @@ result time.
 Pure: the caller supplies the rows and the model. Standard library only.
 """
 
+
+import math
 
 import arrival_actuals
 import arrival_engine
@@ -78,15 +80,30 @@ def compare(env, actual_rows, actual_raw=None):
             pairs.append((s, projected[key], False))
         else:
             late.append(s)
+    candidate_sets, references = {}, {}
     for s in late:
+        if id(s) in reasons:
+            continue
         site = arrival_engine.address_key(s["address"] or "")
-        found = None
+        candidates = []
         for key, stop in projected.items():
             if key in used or stop["inspector_id"] != (s["inspector"] or None):
                 continue
-            if site and arrival_engine.address_key(stop["address"] or "") == site:
-                found = key
-                break
+            parent = stop["parent"]
+            same_parent = (parent["agency"], parent["id1"], parent["id2"], parent["id3"]) == s["identity"][:4]
+            old_type = " ".join((stop["inspection_type"] or "").split()).upper()
+            new_type = " ".join(s["type"].split()).upper()
+            if (same_parent and site and arrival_engine.address_key(stop["address"] or "") == site
+                    and old_type and new_type and old_type != new_type):
+                candidates.append(key)
+                references[key] = references.get(key, 0) + 1
+        candidate_sets[id(s)] = candidates
+    for s in late:
+        candidates = candidate_sets.get(id(s), [])
+        # A changed inspection type cannot move to another permit. When
+        # either side has multiple candidates, source row order cannot
+        # choose which result belongs to which planned inspection.
+        found = candidates[0] if len(candidates) == 1 and references[candidates[0]] == 1 else None
         if found is not None:
             used.add(found)
             pairs.append((s, projected[found], True))
@@ -124,9 +141,10 @@ def compare(env, actual_rows, actual_raw=None):
             t = s["minutes"]
             row["diff"] = int(round(t - p["pred_min"]))
             below, above = p["earliest_min"] - t, t - p["latest_min"]
-            row["outside_by"] = int(round(max(below, above, 0)))
+            outside = max(below, above, 0)
+            row["outside_by"] = int(math.ceil(outside))
             row["result"] = "within" if below <= 0 and above <= 0 else "outside"
-            row["flag"] = row["outside_by"] > FLAG_MINUTES
+            row["flag"] = outside > FLAG_MINUTES
         rows.append(row)
 
     def order(r):
@@ -149,7 +167,8 @@ def compare(env, actual_rows, actual_raw=None):
                                         "low_confidence": p["low_confidence"]}})
     unentered.sort(key=lambda u: (u["inspector_id"] or "~", u["projected"]["pred_min"]))
     inspectors = []
-    for who in sorted(set(r["inspector_id"] for r in rows if r["inspector_id"])):
+    owners = {r["inspector_id"] for r in rows + unentered if r["inspector_id"]}
+    for who in sorted(owners):
         mine = [r for r in rows if r["inspector_id"] == who]
         inspectors.append(dict(_summary(mine), inspector_id=who, inspector_name=names.get(who),
                                unentered=sum(1 for u in unentered if u["inspector_id"] == who)))

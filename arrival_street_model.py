@@ -181,9 +181,8 @@ class Model:
         morning's first-visit time. ``total`` is the whole route's size."""
         return self._route(stops, anchor, total)
 
-    def _route(self, stops, anchor=None, total=None):
-        if not stops:
-            return []
+    @staticmethod
+    def _groups(stops):
         # The board keeps one row per inspection, while training learns
         # visits. Consecutive inspections at the same address share an
         # arrival: no invented drive/transition between tasks at one site.
@@ -194,6 +193,15 @@ class Model:
                 groups[-1][1].append(s)
             else:
                 groups.append((site, [s]))
+        return groups
+
+    def visit_count(self, stops):
+        return len(self._groups(stops))
+
+    def _route(self, stops, anchor=None, total=None):
+        if not stops:
+            return []
+        groups = self._groups(stops)
         def representative(members):
             def order(s):
                 number = s.get("key", "").rsplit("|", 1)[-1]
@@ -201,7 +209,15 @@ class Model:
             return min(members, key=order)
         inputs = [{"type": representative(g)["type"], "xy": representative(g).get("xy")} for _site, g in groups]
         size = len(inputs) if total is None else total
-        predictions, legs = self.model.predict_with_legs(stops[0]["inspector"], inputs, anchor=anchor, total=size)
+        same_site = anchor is not None and groups[0][0] and groups[0][0] == anchor.get("site")
+        predictions, legs = self.model.predict_with_legs(stops[0]["inspector"], inputs[1:] if same_site else inputs,
+                                                         anchor=anchor, total=size)
+        if same_site:
+            # One entered result at this site already anchors the visit.
+            # Other tasks there have no new drive or site-time before them.
+            at = float(anchor["minutes"])
+            predictions.insert(0, (at, 0.0, at, at))
+            legs.insert(0, None)
         first_level = None if anchor is not None else self.model.first(stops[0]["inspector"], size)[2]
         out = []
         for i, (p, leg, (_site, members)) in enumerate(zip(predictions, legs, groups)):

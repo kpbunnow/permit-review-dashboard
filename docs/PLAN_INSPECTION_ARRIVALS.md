@@ -1,6 +1,6 @@
 # Inspection arrivals: remaining development plan
 
-*Revised 2026-12-13 for the v6.76 street-model integration. This is the
+*Revised 2026-12-13 through the v6.81 final deployment review. This is the
 remaining-work plan. [ROADMAP.md](ROADMAP.md), item IA, owns current status.
 The [December 13 review](reviews/ARRIVAL_REVIEW_2026-12-13.md) records corrections;
 [the intake](SQL_INTAKE_IA_ROUTE_DAY.md) owns dated source evidence and Q-1–Q-13.
@@ -8,12 +8,14 @@ The [archived design](archive/INSPECTION_ARRIVALS_DESIGN_2026-12-12.md) preserve
 stable requirement and decision IDs, subject to the later decisions below.*
 
 The live route source and release settings already exist. Do not rebuild them.
-The next work is to verify the remaining real-source cases, run the corrected
-maintainer trainer, and validate the street pack on city workstations. Version
+The next work is to run the [city deployment checks](DEPLOYMENT_CHECKS_2026-12-14.md),
+verify remaining real-source cases and validate the fitted/refit model before
+broader staff use. The first city run and street-001 activation on December 13
+are recorded; do not repeat that implementation work or erase its evidence. Version
 6.76 implements the strict street-model/map pack and staff engine, with three
 minutes per transition. [Training, export, activation and rollback instructions](INSPECTION_STREET_MODEL.md)
 are implemented; they still need city acceptance. **Training does not activate
-a model. Staff use the reference pack until a street pack is explicitly activated.**
+a model. Existing activated packs remain in use until explicitly replaced.**
 
 ## 1. Development boundaries
 
@@ -45,7 +47,9 @@ Apply the maintainer's December 13 decisions, which supersede earlier defaults:
   primary routed-visit error metrics.
 - Initially keep weekly maintainer calibration, one production writer and old
   scheduled outputs. No automatic publishing, retirement, optimization, public
-  output, live-progress ETA, notifications or shared tracking is authorized here.
+  output, notifications or shared tracking is authorized here. Entered-result
+  progress, local accuracy history and the earlier-day comparison were later
+  authorized in 6.78/6.79; preserve their tested scope and staff acceptance gates.
 
 ## 2. IA0 — establish source facts first (P0)
 
@@ -144,8 +148,9 @@ reintroduced. Current compatible reference vectors stay unchanged.
 17 minutes early): two global day rules are fitted on the training days and
 printed by `train`: extra minutes per visit (whole minutes, -10 to +30) and
 the end-of-day compression point (3:15-4:15 PM, replacing the lab's fixed
-3:15 PM). Both minimize average error on route-sheet visits, as the morning
-board projects; `train` reports that view first. `--refit` exports a model
+3:15 PM). Both minimize average error on route-sheet visits replayed in recorded order;
+`train` reports that view first. This is separate from measuring the actual
+planned order or forecasts delivered to staff. `--refit` exports a model
 refitted on every approved day after scoring. Schema-1 (6.76) packs run
 unchanged. Per-inspector extra time remains a possible later refinement.
 
@@ -316,10 +321,13 @@ measured on the real workstation; preserve failed-release evidence.
    replay with actual planned-route snapshots. 6.78 adds live progress (later
    stops projected from each inspector's latest entered result) and the
    per-computer record of shown times scored against entered times; review its
-   Morning/Latest figures weekly alongside the `train` tables. 6.79 adds the
+   First loaded/Latest before result figures weekly alongside the `train` tables. 6.79 adds the
    earlier-day view (`arrival_review.py`, `/arrival_review.json`): a past day's
    route sheet projected again with the current model, matched to its entered
-   results, in place of the emailed comparison spreadsheet.
+   results, in place of the emailed comparison spreadsheet. Version 6.81 fixes
+   same-visit anchors, temporal/working-day history eligibility, independent
+   read channels and conservative identity matching. Run the targeted city
+   checks before treating these new views as accepted.
 3. Once results support promotion, rehearse the implemented street-model
    export/activation/rollback on city clients and record the accepted limits. Finish
    composite-parent discovery/details and source lifecycle tests in parallel.

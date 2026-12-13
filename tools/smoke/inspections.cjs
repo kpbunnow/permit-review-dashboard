@@ -66,6 +66,7 @@ module.exports = async function (scenario, origin) {
     assert.match(text, /No result yet/);
     assert.match(text, /later stops follow the one entered at 9:50 AM/);
     assert.match(text, /projected from that result/);
+    assert.equal(await p.locator('#arrivalsBoard [data-stop$="|810004"] .arr-time').innerText(), "9:50 AM");
     assert.equal(await p.locator("#arrivalsBoard .arr-done").count(), 2);
     await p.locator("#arrHideDone").check();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 9);
@@ -73,6 +74,7 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrAccuracy summary").click();
     await p.waitForFunction(() => !!document.querySelector("#arrAccuracyBody table.arr-acc"));
     assert.match(await p.locator("#arrAccuracyBody").innerText(), /18 min/);
+    assert.match(await p.locator("#arrAccuracyBody").innerText(), /First loaded/);
     assert.equal(accuracyReads, 1);
   });
   await scenario("Inspections: an earlier day's results compare projected and entered times", async p => {
@@ -98,7 +100,7 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator("#arrReviewDate").inputValue(), review.date);
     const text = await p.locator("#arrReviewBody").innerText();
     assert.match(text, /completed inspections/i);
-    assert.match(text, /Outside by 104 min/);
+    assert.match(text, /Outside by 105 min/);
     assert.match(text, /Projected, no result entered/);
     await p.locator("#arrReviewShow").selectOption("flag");
     assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 2);
@@ -108,6 +110,43 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrModeToday").click();
     assert.equal(await p.locator("#arrivalsBoard").isVisible(), true);
     assert.equal(await p.locator("#arrivalsTitle").innerText(), "Today's inspections");
+  });
+  await scenario("Inspections: wrong-day comparison answers are refused and a retry recovers", async p => {
+    const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+    await serveArrivals(p);
+    let wrong = false;
+    await p.route("**/arrival_review.json*", r => {
+      const requested = new URL(r.request().url()).searchParams.get("date");
+      return r.fulfill({contentType: "application/json", body: JSON.stringify(Object.assign({}, review,
+        {date: wrong ? review.date : requested || review.date}))});
+    });
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator('#sectionSwitch input[value=insp]').locator('..').click();
+    await p.locator('#arrModeReview').click();
+    await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
+    wrong = true;
+    await p.locator('#arrReviewDate').fill('2026-12-10');
+    await p.waitForFunction(() => /another or invalid day/.test(document.getElementById('arrReviewBody').textContent));
+    assert.equal(await p.locator('#arrReviewBody tr[data-stop]').count(), 0);
+    assert.equal(await p.locator('#arrReviewDate').inputValue(), '2026-12-10');
+    wrong = false;
+    await p.locator('#arrReviewRefresh').click();
+    await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
+    assert.match(await p.locator('#arrReviewFresh').innerText(), /2026-12-10/);
+  });
+  await scenario("Inspections: an inspector with no entered results remains selectable", async p => {
+    const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review_empty.json"), "utf8"));
+    await serveArrivals(p);
+    await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator('#sectionSwitch input[value=insp]').locator('..').click();
+    await p.locator('#arrModeReview').click();
+    await p.waitForFunction(() => !!document.querySelector('#arrReviewBody .arr-rv-sum'));
+    await p.locator('#arrReviewInspector').selectOption('BIZCC');
+    assert.equal(await p.locator('#arrReviewBody tr[data-stop]').count(), 2);
+    assert.match(await p.locator('#arrReviewBody').innerText(), /Projected, no result entered/);
   });
   await scenario("Inspections: no section while the route source is the shipped placeholder", async p => {
     await serveArrivals(p, {status: {route_source: "not_verified"}});

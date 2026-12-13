@@ -37,7 +37,7 @@ SOURCE = {"schema": 1, "query_hash": "0123456789abcdef", "fetched_at": "2026-12-
 STAMP = "2026-12-14T14:00:05Z"
 OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only",
            "derived_street.json": "street", "derived_progress.json": "progress",
-           "derived_review.json": "review"}
+           "derived_review.json": "review", "derived_review_empty.json": "review_empty"}
 
 
 def _row(n, inspector, order, address, typ, record, first="Pat", last="Example", category="",
@@ -124,6 +124,7 @@ def build():
         DAY, rows, SOURCE, state, arrival_engine.Model(pack), calculated_at=STAMP)
     out["derived_route_only.json"] = arrival_service.build_envelope(DAY, rows, SOURCE, calculated_at=STAMP)
     out["derived_street.json"] = street_envelope()
+    out["derived_review_empty.json"] = arrival_review.answer(DAY, street_envelope(), [], "2026-12-15", STAMP)
     out["derived_progress.json"] = street_envelope(actual_rows())
     out["derived_review.json"] = arrival_review.answer(DAY, street_envelope(), review_actual_rows(), "2026-12-15", STAMP)
     return dict((k, json.dumps(v, indent=1, sort_keys=True, allow_nan=False) + "\n") for k, v in out.items())

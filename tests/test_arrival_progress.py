@@ -52,7 +52,7 @@ class ProgressTests(unittest.TestCase):
         # and in route order.
         p4, p5 = stops["810004"]["prediction"], stops["810005"]["prediction"]
         self.assertEqual((p4["basis"], p5["basis"]), ("progress", "progress"))
-        self.assertGreater(p4["pred_min"], 590)
+        self.assertEqual(p4["pred_min"], 590)  # the next inspection is at the anchor's same site
         self.assertGreater(p5["pred_min"], p4["pred_min"])
         self.assertLessEqual(p4["earliest_min"], p4["pred_min"])
         self.assertGreaterEqual(p4["latest_min"], p4["pred_min"])

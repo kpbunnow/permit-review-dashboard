@@ -33,7 +33,7 @@ never a way of learning drive times from recorded times.
 `train` reads every approved day that still matches its fingerprint, trains
 the street-based model (arrival_train.py) on all but the most recent
 --holdout days and scores it beside the published pack on those days, first
-as the morning board projects (route-sheet visits only), then as a replay of
+on routed visits in recorded order (added visits omitted), then as a replay of
 every recorded visit. It publishes nothing. --export writes a checked pack
 of the scored model; with --refit (6.77), of the model refitted afterwards on
 every usable day, held-out ones included.
@@ -382,7 +382,7 @@ def cmd_train(args, reader):
             street["stops"], street["routes"], street["added"]))
     if pack is None:
         _out("  (no published pack to compare: %s)" % why if why else "  (no published pack to compare)")
-    _out("As the morning board projects (route-sheet visits only; added inspections unknown):")
+    _out("Routed visits replayed in recorded order (added visits omitted):")
     _score_table(result["board_street"], result["board_pack"])
     _out("Replay of every recorded visit, added ones included (errors on route-sheet visits):")
     _score_table(street, pack)
