@@ -178,7 +178,12 @@ function diagnosticsLines(report, reports){
       : a.route_read === "ok" ? "last read ok" + (whole(a.route_stops) ? ", " + a.route_stops + " stops" : "") + ago
       : "last read failed (" + plain(a.route_read, 20) + ")" + ago;
     var times = a.times === "on" ? "times on" : a.times === "off" ? "times off (route order only)" : "times unknown";
-    lines.push("- inspections (information): routes " + source + "; " + read + "; " + times + "; model " + model);
+    // How the projected legs measured distance: the geocode coverage in use.
+    var legs = a.route_legs && typeof a.route_legs === "object" && whole(a.route_legs.geocode) &&
+      whole(a.route_legs.street) && whole(a.route_legs.none)
+      ? "; distance " + a.route_legs.geocode + " geocoded, " + a.route_legs.street + " by house number, " +
+        a.route_legs.none + " unknown" : "";
+    lines.push("- inspections (information): routes " + source + "; " + read + legs + "; " + times + "; model " + model);
   }
   var workers = workerStatsLine(report.sql_workers);
   if (workers) lines.push(workers);

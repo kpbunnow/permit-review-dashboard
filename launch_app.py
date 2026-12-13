@@ -197,8 +197,8 @@ def read_settings(root, version_dir):
         # 6.70: where the Inspections section's routes come from ("live",
         # the shipped default, or "off").
         "arrival_routes": str(section.get("arrival_routes", "")).strip().strip('"'),
-        # 6.70: "on" lets an approved model show projected times; anything
-        # else is route order only.
+        # 6.70: "on" (the shipped default) lets a published model show
+        # projected times; anything else is route order only.
         "arrival_times": str(section.get("arrival_times", "")).strip().strip('"'),
     }
 

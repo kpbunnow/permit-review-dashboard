@@ -386,8 +386,9 @@ _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT
 #   The times: arrival_times = on (or PERMIT_DASH_ARRIVAL_TIMES=on) lets a
 #   usable model project arrival times (6.70, plan IA1 step 4). Anything
 #   else, blank included, is route order only, so a model published to the
-#   shared folder never turns times on by itself: the maintainer approves a
-#   model by switching this on. The release ships it off.
+#   shared folder never turns times on by itself where this is off. The
+#   release's launcher_settings.ini ships it on (the maintainer's choice,
+#   2026-12-13); blank here (the server alone, tests) stays off.
 ARRIVAL_FIXTURE_ENV = "PERMIT_DASH_ARRIVAL_FIXTURE"
 ARRIVAL_ROUTES_ENV = "PERMIT_DASH_ARRIVAL_ROUTES"
 ARRIVAL_ROUTE_CHOICES = ("off", "live")
@@ -2723,11 +2724,16 @@ def _arrival_diagnostics():
     # been no read since the app started.
     def count(value):
         return value if isinstance(value, int) and not isinstance(value, bool) else None
+    legs = read.get("legs")
     model = status.get("model") or {}
     return {"route_source": token(status.get("route_source")),
             "route_read": token(read.get("outcome")),
             "route_stops": count(read.get("stops")),
             "route_read_minutes_ago": count(read.get("minutes_ago")),
+            # How today's projected legs measured distance (geocode, house
+            # number, neither): the model pack's geocode coverage in use.
+            "route_legs": (dict((m, count(legs.get(m))) for m in arrival_service.LEG_METHODS)
+                           if isinstance(legs, dict) else None),
             "times": token(status.get("times")),
             "model_available": status.get("available") is True,
             "model_origin": token(status.get("origin")),

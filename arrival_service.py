@@ -484,7 +484,7 @@ class ArrivalRuntime(object):
         self._clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         self._lock = threading.Lock()
         self._models = {}            # pack sha256 -> arrival_engine.Model
-        self._answers = {}           # date -> (cache key, bytes)
+        self._answers = {}           # date -> (cache key, bytes, leg_methods)
 
     def today(self):
         return operational_date(self._clock())
@@ -496,7 +496,8 @@ class ArrivalRuntime(object):
         if read is None:
             return None
         minutes = max(0, int((self._clock() - read["at"]).total_seconds() // 60))
-        return {"outcome": read["outcome"], "stops": read["stops"], "minutes_ago": minutes}
+        return {"outcome": read["outcome"], "stops": read["stops"], "minutes_ago": minutes,
+                "legs": read.get("legs")}
 
     def status(self):
         """(http_status, body) for /arrival_status.json."""
@@ -541,7 +542,8 @@ class ArrivalRuntime(object):
             except RouteError as exc:
                 self.last_read = {"at": self._clock(), "outcome": exc.category, "stops": None}
                 return 200, encode(failed_envelope(date, exc.category))
-            self.last_read = {"at": self._clock(), "outcome": "ok", "stops": len(clean)}
+            read = {"at": self._clock(), "outcome": "ok", "stops": len(clean), "legs": None}
+            self.last_read = read
             # A pack state without identity (unavailable) still gives routes,
             # without times; None (no model configured, or times switched
             # off) is route-only.
@@ -549,14 +551,40 @@ class ArrivalRuntime(object):
             key = cache_key(date, meta, snapshot_hash(clean), state)
             cached = self._answers.get(date)
             if cached is not None and cached[0] == key:
+                read["legs"] = cached[2]
                 return 200, cached[1]
             try:
                 model = self._model_for(state) if state is not None else None
             except Exception:                                # pylint: disable=broad-except
                 model, state = None, {"identity": None, "category": "incompatible"}
-            body = encode(build_envelope(date, clean, meta, state, model))
-            self._answers = {date: (key, body)}
+            env = build_envelope(date, clean, meta, state, model)
+            read["legs"] = leg_methods(env)
+            body = encode(env)
+            self._answers = {date: (key, body, read["legs"])}
             return 200, body
+
+
+LEG_METHODS = ("geocode", "street", "none")
+
+
+def leg_methods(env):
+    """How the projected travel legs in one answer measured distance (6.70,
+    for the connection checks): {"geocode": n, "street": n, "none": n}, or
+    None when nothing was projected. "geocode" = both addresses were in the
+    model pack's geocode table (straight-line miles); "street" = the
+    house-number difference, the reference model's fallback; "none" =
+    neither, so the leg is treated as far. A route's first stop has no leg."""
+    counts = dict((m, 0) for m in LEG_METHODS)
+    seen = False
+    for stop in env.get("stops") or []:
+        pred = stop.get("prediction")
+        if not isinstance(pred, dict):
+            continue
+        seen = True
+        method = pred.get("distance_method")
+        if method in counts:
+            counts[method] += 1
+    return counts if seen else None
 
 
 def _error(category, message):

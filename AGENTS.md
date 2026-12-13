@@ -29,8 +29,8 @@ Two runtime pieces, both deliberately dependency-free:
   desktop app reads `LiveRouteSource` over the server-read `route_day`
   database view, `ROUTE_DAY_SQL`; blank (the server alone, tests) or `off`
   keeps the placeholder `UnverifiedRouteSource` and no section;
-  `arrival_times`, shipped `off`, keeps the answer route order only until a
-  model is approved). The engine is pure, tested against the model lab's reference
+  `arrival_times`, shipped `on`, lets a published model project times;
+  `off` or blank keeps the answer route order only). The engine is pure, tested against the model lab's reference
   vectors in `tests/fixtures/arrival/`. Never edit those vectors to match the
   engine; regenerate them in the model lab. `PERMIT_DASH_ARRIVAL_FIXTURE`
   (developers only) serves a synthetic route file.

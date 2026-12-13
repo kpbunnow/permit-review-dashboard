@@ -211,7 +211,7 @@ The engine reproduces the model lab's loader on the spreadsheet text it receives
 - **Stable ordering:** InspectorId, then numeric RouteOrder, then inspection number (the tie rule above, R-RD-7).
 - **Limits (initial):** 2,000 rows, 2 MiB and 400-character values, with a 60 s timeout (four weeks held at most a few hundred stops a day). An over-budget answer fails whole and is never truncated (R-RD-8).
 - **Cache:** date-scoped identity with the existing typed binding and scope-aware cache.
-- **Times:** `arrival_times` ships `off` (route order only) until the maintainer approves a model by setting it `on`.
+- **Times:** `arrival_times` ships `on` (maintainer's request); times appear once a model pack is published. `off` keeps route order only.
 - **Switch:** `arrival_routes = live` in `launcher_settings.ini` (or `PERMIT_DASH_ARRIVAL_ROUTES=live`) The release ships `live` (the maintainer's choice, 2026-12-13); a computer can set `off` in its own `settings.ini`.
 
 ### Still to verify on a city PC

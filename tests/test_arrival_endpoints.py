@@ -68,6 +68,25 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual((status["available"], status["times"]), (True, "off"))
         self.assertEqual(json.loads(self.runtime().status()[1])["times"], "on")
 
+    def test_a_projected_day_counts_how_each_leg_measured_distance(self):
+        rt = self.runtime()
+        rows, meta = rt.route_source.fetch("2026-12-14")
+        with mock.patch.object(rt.route_source, "fetch", return_value=(rows, meta)):
+            env = json.loads(rt.predictions()[1])
+            legs = rt.last_read_summary()["legs"]
+            self.assertEqual(rt.predictions()[1], rt.predictions()[1])          # cached answer
+            self.assertEqual(rt.last_read_summary()["legs"], legs)              # counts kept with it
+        expected = dict((m, 0) for m in svc.LEG_METHODS)
+        for stop in env["stops"]:
+            if stop["prediction"] and stop["prediction"]["distance_method"]:
+                expected[stop["prediction"]["distance_method"]] += 1
+        self.assertEqual(legs, expected)
+        self.assertGreater(sum(legs.values()), 0)
+        self.assertIsNone(self.runtime(times=False).last_read_summary())
+        off = self.runtime(times=False)
+        off.predictions()
+        self.assertIsNone(off.last_read_summary()["legs"])                       # nothing projected
+
     def test_placeholder_source_shows_nothing(self):
         rt = self.runtime(routes=False)
         code, body = rt.status()
@@ -177,14 +196,14 @@ class SettingTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {sd.ARRIVAL_TIMES_ENV: "on"}):
             self.assertTrue(sd.set_arrival_sources(times="off").times)
         with tempfile.TemporaryDirectory() as root:
-            self.assertEqual(la.read_settings(root, ROOT)["arrival_times"], "off")   # ships off
-            with open(os.path.join(root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:
-                fh.write("[launcher]\narrival_times = on\n")
             settings = la.read_settings(root, ROOT)
-            self.assertEqual(settings["arrival_times"], "on")
+            self.assertEqual(settings["arrival_times"], "on")       # ships on (6.70)
             with mock.patch.dict(os.environ, {sd.ARRIVAL_TIMES_ENV: "", sd.ARRIVAL_MODEL_ENV: ""}):
                 la.apply_data_sources(dict(settings, update_source=""), root)
             self.assertTrue(sd.ARRIVALS.times)
+            with open(os.path.join(root, la.SETTINGS_NAME), "w", encoding="utf-8") as fh:
+                fh.write("[launcher]\narrival_times = off\n")
+            self.assertEqual(la.read_settings(root, ROOT)["arrival_times"], "off")
 
     def test_settings_reach_the_server(self):
         with tempfile.TemporaryDirectory() as root:
@@ -265,7 +284,7 @@ class DiagnosticsTests(unittest.TestCase):
         sd.ARRIVALS = svc.ArrivalRuntime(None, svc.UnverifiedRouteSource(), clock=lambda: NOON)
         self.assertEqual(sd._arrival_diagnostics(), {
             "route_source": "not_verified", "route_read": None, "route_stops": None,
-            "route_read_minutes_ago": None, "times": "on", "model_available": False, "model_origin": None,
+            "route_read_minutes_ago": None, "route_legs": None, "times": "on", "model_available": False, "model_origin": None,
             "model_category": "not_configured", "model_version": None, "model_short_hash": None,
             "calibrated_through": None, "model_stale": None})
 
@@ -289,12 +308,14 @@ class DiagnosticsTests(unittest.TestCase):
                                         "times": "on; drop"}).encode()
 
             def last_read_summary(self):
-                return {"outcome": "C:\\Users\\someone", "stops": True, "minutes_ago": "5"}
+                return {"outcome": "C:\\Users\\someone", "stops": True, "minutes_ago": "5",
+                        "legs": {"geocode": "9", "street": 1.5, "none": None}}
         sd.ARRIVALS = Odd()
         got = sd._arrival_diagnostics()
         self.assertEqual((got["route_source"], got["model_version"], got["model_stale"]), (None, None, None))
         self.assertEqual((got["route_read"], got["route_stops"], got["route_read_minutes_ago"], got["times"]),
                          (None, None, None, None))
+        self.assertEqual(got["route_legs"], {"geocode": None, "street": None, "none": None})
 
         class Broken(object):
             def status(self):
