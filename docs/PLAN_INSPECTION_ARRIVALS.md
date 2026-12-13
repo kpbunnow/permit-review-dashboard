@@ -116,6 +116,37 @@ leg counts once a pack is published:
 - The house-number fallback can call two stops on different streets "near".
   A same-street-only rule would need retraining with the same rule.
 
+**6.71: Accela coordinates.** The route query now returns each stop's
+`B3ADDRES` X/Y (95% of four weeks' stops), and a leg between two stops that
+both have them is measured on that grid. The gaps above now apply only to the
+remaining 5%. The transit tables were learned from Census-geocoded distances;
+both describe the same places, so bands should agree, but the calibration
+below retrains on Accela's coordinates so learning and projection use one
+source.
+
+**Next: calibration inside the dashboard (maintainer's decision,
+2026-12-13).** The model lab's learning side moves into this repository as
+maintainer tools; staff computers keep reading one published pack, so every
+computer shows the same times. In order:
+
+1. A fixed actuals query: the "Inspection Data - Actual Results" report's
+   rules (intake, "Coordinates and actual times") on the AccelaReporting
+   daily copy, joined to the route order and X/Y the route query uses.
+2. Port model building and per-inspector calibration (`build_model`,
+   `ia-feedback`) with tests that reproduce the model lab's output on
+   synthetic history, then retrain on Accela coordinates.
+3. One command (later a scheduled job) that reads history, calibrates,
+   validates walk-forward accuracy and publishes the pack to `arrival_model`.
+4. Daily accuracy (projected versus actual) in Metrics.
+   Known model behaviour to fix while porting (found 2026-12-13 with the
+   2026-10-07 calibration; the engine reproduces the reference exactly):
+   the daily-load term (`load_coef × (stops − load_ref)`) extrapolates on
+   routes far shorter than the inspector's typical day (`load_ref` 12–20).
+   On a 5-stop route it pushed the first stops over an hour later and the
+   never-earlier rule then flattened every stop to one time. Bound the
+   term to the range it was learned on, and test short routes.
+5. Freeze the reference vectors as regression tests and retire the model lab.
+
 **Instructions:**
 
 1. Implement fixed, date-bound `ROUTE_DAY_SQL` in `report_scripts.py` using the

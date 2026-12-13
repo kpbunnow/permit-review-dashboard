@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.71
+
+**Projected travel between stops uses Accela's own address coordinates.** No geocoding list is needed for the Inspections times:
+
+- the live route query also reads each stop's address coordinates (`B3ADDRES.B1_X_COORD` / `B1_Y_COORD`, a city grid in feet). Over four weeks, 2,243 of 2,362 routed stops (95%) had them;
+- when both stops of a travel leg have coordinates, the distance (near / mid / far) is measured from them, with the same mile limits as before. Otherwise the old path applies: the model pack's geocodes, then the house-number difference;
+- the connection checks' distance counts gain "by Accela coordinates";
+- the coordinates stay on the server; the page never receives them.
+
 ## 6.70
 
 **The Inspections section appears, with today's routes read live from Accela and projected times once a model is published** (roadmap IA1; everything on by default at the maintainer's request: expect some rough edges):

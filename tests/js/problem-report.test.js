@@ -53,6 +53,9 @@ test('the Inspections line says how the latest live route read went (6.70)', () 
   assert.equal(line({route_source: 'live', route_read: 'ok', route_stops: 83, route_read_minutes_ago: 1, route_legs: {geocode: 70, street: 8, none: 1},
     times: 'on', model_available: false, model_category: 'x'}),
     '- inspections (information): routes live from Accela; last read ok, 83 stops, 1 min ago; distance 70 geocoded, 8 by house number, 1 unknown; times on; model not available (x)');
+  assert.equal(line({route_source: 'live', route_read: 'ok', route_stops: 83, route_read_minutes_ago: 1, route_legs: {coords: 75, geocode: 0, street: 3, none: 1},
+    times: 'on', model_available: false, model_category: 'x'}),
+    '- inspections (information): routes live from Accela; last read ok, 83 stops, 1 min ago; distance 75 by Accela coordinates, 0 geocoded, 3 by house number, 1 unknown; times on; model not available (x)');
   // Only whole, non-negative counts are printed.
   assert.equal(line({route_source: 'live', route_read: 'ok', route_stops: '9; drop', route_read_minutes_ago: -1, times: 'on', model_available: false, model_category: 'x'}),
     '- inspections (information): routes live from Accela; last read ok; times on; model not available (x)');

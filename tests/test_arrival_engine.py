@@ -233,6 +233,44 @@ class EngineRuleTests(unittest.TestCase):
                             moved["stops"]["1"]["prediction"]["pred_min"])
 
 
+class AccelaCoordinateTests(unittest.TestCase):
+    """6.71: a leg between two stops with Accela's own coordinates (feet on
+    its grid) is measured with them; anything else keeps the reference path."""
+
+    def test_only_plausible_grid_values_count(self):
+        p = arrival_engine.parse_coords
+        self.assertEqual(p("820000.50", "480000"), (820000.5, 480000.0))
+        for x, y in ((None, "480000"), ("820000", ""), ("0", "0"), ("43.07", "-89.40"),
+                     ("nan", "480000"), ("inf", "480000"), ("x", "y"), ("2129000", "480000")):
+            self.assertIsNone(p(x, y), (x, y))
+
+    def test_bands_use_the_reference_mile_thresholds(self):
+        m = MODELS["main"]
+        near, mid = m.c["GEO_NEAR_MILES"], m.c["GEO_MID_MILES"]
+        base = (820000.0, 480000.0)
+
+        def band(miles):
+            return m.distance_band("1 MAIN ST", "9999 OTHER ST", base, (base[0] + miles * 5280.0, base[1]))
+        self.assertEqual(band(near * 0.9), ("near", "coords"))
+        self.assertEqual(band((near + mid) / 2), ("mid", "coords"))
+        self.assertEqual(band(mid * 1.5), ("far", "coords"))
+        # One stop without coordinates: the reference fallback, unchanged.
+        self.assertEqual(m.distance_band("100 MAIN ST", "110 MAIN ST", base, None),
+                         m.distance_band("100 MAIN ST", "110 MAIN ST"))
+
+    def test_a_route_with_coordinates_reports_them_and_others_do_not(self):
+        rows = [{"key": "a", "inspector_id": "BIZEE", "route_order": "1", "address": "100 SAMPLE CT",
+                 "inspection_type": "Final", "inspection_category": None, "x": "820000", "y": "480000"},
+                {"key": "b", "inspector_id": "BIZEE", "route_order": "2", "address": "9000 FAR AWAY RD",
+                 "inspection_type": "Final", "inspection_category": None, "x": "820100", "y": "480000"},
+                {"key": "c", "inspector_id": "BIZEE", "route_order": "3", "address": "9010 FAR AWAY RD",
+                 "inspection_type": "Final", "inspection_category": None}]
+        stops = arrival_engine.project_day(MODELS["main"], rows)["stops"]
+        self.assertEqual((stops["b"]["prediction"]["distance_method"], stops["b"]["prediction"]["distance_band"]),
+                         ("coords", "near"))                              # 100 ft apart, numbers 8,900 apart
+        self.assertNotEqual(stops["c"]["prediction"]["distance_method"], "coords")   # c has none
+
+
 class RoutePreparationTests(unittest.TestCase):
     """Plan 7.2/9.3: every row is kept; incomplete routes get no times."""
 

@@ -35,7 +35,8 @@ def stop(n, inspector="BIZAA", order="10", address="100 SAMPLE ST", **over):
             "InspectionId": str(3900000 + n), "RecordID": "SYN-2026-%05d" % n, "ScheduledDate": DAY,
             "InspectorId": inspector, "InspectorFirst": "Pat", "InspectorLast": "Example",
             "RouteOrder": order, "Address": address, "InspectionType": "Final",
-            "InspectionCategory": "Residential", "Status": "Scheduled", "ResultType": ""}
+            "InspectionCategory": "Residential", "Status": "Scheduled", "ResultType": "",
+            "X": "%.2f" % (810000 + 500 * n), "Y": "480000.00"}
     base.update(over)
     return base
 
@@ -187,6 +188,17 @@ class LiveReadTests(unittest.TestCase):
         self.assertEqual([s["address"] for s in env["stops"]], ["40 ELM ST", "12 MAIN ST", "9 OAK AVE"])
         self.assertEqual(env["stops"][2]["inspector_name"], "Example")       # blank first name
         self.assertEqual(env["model"]["state"], "not_enabled")
+
+    def test_accela_coordinates_reach_the_engine_but_not_the_page(self):
+        # 6.71: X/Y feed the leg distances; the page answer never carries them.
+        self.rows = [stop(1, order="10"), stop(2, order="20", X="", Y="")]
+        with mock.patch.object(sd.subprocess, "run", self.run_sql):
+            rows, _ = sd._live_route_rows(DAY)
+        engine = arrival_service._engine_rows(arrival_service.check_rows(rows, DAY))
+        self.assertEqual([(r["x"], r["y"]) for r in engine], [("810500.00", "480000.00"), (None, None)])
+        sd._scoped_caches.drop_view("route_day")
+        env = self.predictions()
+        self.assertNotIn("810500", json.dumps(env))
 
     def test_an_empty_day_is_complete_not_failed(self):
         env = self.predictions()

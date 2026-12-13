@@ -36,7 +36,7 @@ SCHEMA = 1
 IDENTITY_COLUMNS = ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "InspectionId")
 REQUIRED_COLUMNS = IDENTITY_COLUMNS + ("RecordID", "ScheduledDate")
 NULLABLE_COLUMNS = ("InspectorId", "InspectorFirst", "InspectorLast", "RouteOrder", "Address",
-                    "InspectionType", "InspectionCategory", "Status", "ResultType")
+                    "InspectionType", "InspectionCategory", "Status", "ResultType", "X", "Y")
 ROUTE_COLUMNS = REQUIRED_COLUMNS + NULLABLE_COLUMNS
 
 # Section 18 initial budgets; Q-9 replaces them with measured bounds.
@@ -282,7 +282,10 @@ def _model_block(pack_state):
 def _engine_rows(rows):
     return [{"key": stop_key(row), "inspector_id": row["InspectorId"], "route_order": row["RouteOrder"],
              "address": row["Address"], "inspection_type": row["InspectionType"],
-             "inspection_category": row["InspectionCategory"]} for row in rows]
+             "inspection_category": row["InspectionCategory"],
+             # 6.71: Accela's address coordinates; the engine measures a leg
+             # with them when both stops have usable ones.
+             "x": row.get("X"), "y": row.get("Y")} for row in rows]
 
 
 def _apply_projection(routes, stops, day, model):
@@ -564,13 +567,14 @@ class ArrivalRuntime(object):
             return 200, body
 
 
-LEG_METHODS = ("geocode", "street", "none")
+LEG_METHODS = ("coords", "geocode", "street", "none")
 
 
 def leg_methods(env):
     """How the projected travel legs in one answer measured distance (6.70,
-    for the connection checks): {"geocode": n, "street": n, "none": n}, or
-    None when nothing was projected. "geocode" = both addresses were in the
+    for the connection checks): a count for every LEG_METHODS entry, or
+    None when nothing was projected. "coords" = both stops had Accela's own
+    address coordinates (6.71); "geocode" = both addresses were in the
     model pack's geocode table (straight-line miles); "street" = the
     house-number difference, the reference model's fallback; "none" =
     neither, so the leg is treated as far. A route's first stop has no leg."""

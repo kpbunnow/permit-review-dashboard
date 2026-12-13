@@ -99,6 +99,31 @@ def haversine_miles(lat1, lon1, lat2, lon2, radius):
     return radius * 2 * math.asin(math.sqrt(a))
 
 
+# Accela's own address coordinates (6.71). B3ADDRES.B1_X_COORD/B1_Y_COORD
+# are a local flat grid in US survey feet covering the city (Dane County's
+# coordinate system; four weeks of routed stops spanned X 771k-859k and Y
+# 456k-516k, about 17 by 11 miles: docs/SQL_INTAKE_IA_ROUTE_DAY.md). Inside
+# one city, distance on that grid is plain geometry, so no geocoder and no
+# address list is needed. A value outside this generous box is not from that
+# system (a zero, a typo, another projection) and is treated as missing.
+COORD_FEET_PER_MILE = 5280.0
+COORD_BOX = {"x_min": 700000.0, "x_max": 950000.0, "y_min": 400000.0, "y_max": 600000.0}
+
+
+def parse_coords(x, y):
+    """(x, y) feet on Accela's grid, or None when either is missing,
+    unreadable or outside COORD_BOX."""
+    try:
+        fx, fy = float(x), float(y)
+    except (TypeError, ValueError):
+        return None
+    if not (math.isfinite(fx) and math.isfinite(fy)):
+        return None
+    if not (COORD_BOX["x_min"] <= fx <= COORD_BOX["x_max"] and COORD_BOX["y_min"] <= fy <= COORD_BOX["y_max"]):
+        return None
+    return fx, fy
+
+
 def stop_band(n):
     """Workload band for a route of n stops (the reference's sband)."""
     try:
@@ -235,10 +260,19 @@ class Model(object):
 
     # -- Distance and lookups (reference utils.dband and Predictor) --
 
-    def distance_band(self, addr1, addr2):
-        """(band, method): geocoded miles when both addresses have
-        coordinates, else the house-number difference, else "far"."""
+    def distance_band(self, addr1, addr2, xy1=None, xy2=None):
+        """(band, method): Accela's own coordinates when both stops have
+        them ("coords", 6.71), else geocoded miles when both addresses are in
+        the pack's table, else the house-number difference, else "far". The
+        same mile thresholds apply to both kinds of coordinates; the
+        reference vectors carry no coordinates, so they never reach the
+        first branch."""
         c = self.c
+        if xy1 is not None and xy2 is not None:
+            d = math.hypot(xy1[0] - xy2[0], xy1[1] - xy2[1]) / COORD_FEET_PER_MILE
+            if d <= c["GEO_NEAR_MILES"]:
+                return "near", "coords"
+            return ("mid" if d <= c["GEO_MID_MILES"] else "far"), "coords"
         if self.geocodes:
             c1 = self.geocodes.get(address_key(addr1))
             c2 = self.geocodes.get(address_key(addr2))
@@ -292,9 +326,9 @@ class Model(object):
             return self.gFm, max(self.gFs, self.c["MIN_FIRST_STD"]), "global"
         return hit[0], max(hit[1], self.c["MIN_FIRST_STD"]), hit[2]
 
-    def transit_estimate(self, inspector, prev_type, addr_from, addr_to):
+    def transit_estimate(self, inspector, prev_type, addr_from, addr_to, xy_from=None, xy_to=None):
         """(mean, std, level, band, method) for one leg of the route."""
-        db, method = self.distance_band(addr_from, addr_to)
+        db, method = self.distance_band(addr_from, addr_to, xy_from, xy_to)
         hit = self._walk((("TL1", (("Inspector_ID", inspector), ("PT", prev_type), ("DB", db))),
                           ("TL2", (("Inspector_ID", inspector), ("DB", db))),
                           ("TL3", (("PT", prev_type), ("DB", db))),
@@ -326,7 +360,8 @@ class Model(object):
         """Projections for one inspector's stops, already in route order.
 
         ``stops`` are dicts with "inspector", "site" (the upper-cased
-        calculation address) and "type" (normalized). Returns one dict per
+        calculation address), "type" (normalized) and optionally "xy"
+        (parse_coords, 6.71). Returns one dict per
         stop with the numbers, the formatted times and which lookup level
         and distance method each estimate used."""
         if not stops:
@@ -348,7 +383,8 @@ class Model(object):
         for rank, stop in enumerate(stops[1:], start=2):
             prev_stop = stops[rank - 2]
             tm, tsd, level, db, method = self.transit_estimate(
-                stop["inspector"], prev_stop["type"], prev_stop["site"], stop["site"])
+                stop["inspector"], prev_stop["type"], prev_stop["site"], stop["site"],
+                prev_stop.get("xy"), stop.get("xy"))
             mean = results[-1]["pred_min"] + tm * scale + cal["transit_offset"]
             tsd_eff = tsd * widen
             cum_var += ((tsd_eff * scale) ** 2) * cal["var_dampen"]
@@ -449,7 +485,7 @@ def _stop_inputs(model, row, inspector):
     if typ is not None:
         category = model.category_for(row.get("inspection_category"), inspector, typ)
     return {"order": order, "fractional": fractional, "site": site, "type": typ,
-            "category": category, "reasons": reasons}
+            "category": category, "reasons": reasons, "xy": parse_coords(row.get("x"), row.get("y"))}
 
 
 def project_day(model, rows):
@@ -458,7 +494,8 @@ def project_day(model, rows):
     ``rows`` are the complete day in source order (the order breaks route
     ties, R-RD-7), each a dict with "key" (the composite inspection key),
     "inspector_id", "route_order", "address", "inspection_type" and
-    "inspection_category" (raw source values; None when blank).
+    "inspection_category" (raw source values; None when blank), and
+    optionally "x" and "y" (Accela's address coordinates, 6.71).
 
     Every row comes back once (R-EN-5: the whole inspector-day is
     calculated before any display filter). A route with any row it cannot
@@ -532,7 +569,7 @@ def _project_route(model, inspector, members):
             if not inputs["reasons"]:
                 stop["reasons"].append(REASON_ROUTE_INCOMPLETE)
         return route
-    calc = [{"inspector": inspector, "site": inputs["site"], "type": inputs["type"]}
+    calc = [{"inspector": inspector, "site": inputs["site"], "type": inputs["type"], "xy": inputs["xy"]}
             for inputs, _ in ordered]
     for (_, stop), result in zip(ordered, model.predict_route(calc)):
         stop["prediction"] = result

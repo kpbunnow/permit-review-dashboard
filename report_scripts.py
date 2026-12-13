@@ -1238,6 +1238,10 @@ ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC;
 #   - The inspector is INSPECTOR_USERID (two inspectors share a last name);
 #     the names come from G6ACTION (one row per inspection, G6_ACT_NUM unique
 #     per agency) for display only.
+#   - X and Y (6.71) are the same address row's B1_X_COORD/B1_Y_COORD:
+#     Accela's grid in feet (arrival_engine.COORD_BOX). Over the same four
+#     weeks 2,243 of 2,362 stops had both; 0 means none (NULLIF). The engine
+#     measures a leg with them, so the projection needs no geocode list.
 #   - At most 27 stops on one route and 171 routes in four weeks. TOP (2001)
 #     bounds the answer; over 2,000 the server refuses it whole.
 # The date is a bound parameter (? / @p_date), never text.
@@ -1249,7 +1253,9 @@ ROUTE_ADDRESS_SQL = """    SELECT TOP 1 UPPER(LTRIM(
            + CASE WHEN ISNULL(y.B1_STR_NAME,'')           <> '' THEN ' ' + y.B1_STR_NAME           ELSE '' END
            + CASE WHEN ISNULL(y.B1_STR_SUFFIX,'')         <> '' THEN ' ' + y.B1_STR_SUFFIX         ELSE '' END
            + CASE WHEN ISNULL(y.B1_STR_SUFFIX_DIR,'')     <> '' THEN ' ' + y.B1_STR_SUFFIX_DIR     ELSE '' END
-           )) AS Address
+           )) AS Address,
+           CONVERT(varchar(20), CAST(NULLIF(y.B1_X_COORD, 0) AS decimal(12,2))) AS X,
+           CONVERT(varchar(20), CAST(NULLIF(y.B1_Y_COORD, 0) AS decimal(12,2))) AS Y
     FROM dbo.B3ADDRES AS y
     WHERE y.SERV_PROV_CODE = 'MADISON' AND y.B1_PER_ID1 = i.T_ID1
       AND y.B1_PER_ID2 = i.T_ID2 AND y.B1_PER_ID3 = i.T_ID3 AND y.REC_STATUS = 'A'
@@ -1276,7 +1282,8 @@ SELECT TOP (2001) 'MADISON' AS Agency,
        NULLIF(a.Address,'') AS Address,
        i.INSPECTION_TYPE AS InspectionType,
        r.RECORD_TYPE_CATEGORY AS InspectionCategory,
-       i.STATUS AS Status, i.RESULT_TYPE AS ResultType
+       i.STATUS AS Status, i.RESULT_TYPE AS ResultType,
+       a.X AS X, a.Y AS Y
 /* ROUTE_DAY_CANDIDATES */
   AND i.DATE_SCHEDULED >= @d AND i.DATE_SCHEDULED < DATEADD(day, 1, @d)
 ORDER BY i.INSPECTOR_USERID, i.INSPECTION_ID;
