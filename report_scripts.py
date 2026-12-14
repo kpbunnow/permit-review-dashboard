@@ -1332,6 +1332,23 @@ INSPECTION_ACTUALS_FROM_SQL = (
     "AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning') "
     "AND ISNULL(B.G6_STATUS,'') NOT IN ('Rescheduled','Scheduled')")
 
+# 6.84 (maintainer): the inspector's result notes, shown beside each
+# finished stop on Today's routes. The same comment rows as an issued
+# permit's Full details (INSPECTIONS_SQL: BACTIVITY_COMMENT, type
+# "Inspection Result Comment"), one per inspection (TOP 1, so a second
+# comment row never repeats the inspection), trimmed to 300 characters so a
+# long note cannot push a value past the view's length budget. Shown on the
+# page only: approvals fingerprint fixed fields (arrival_actuals) and the
+# accuracy history keeps minutes, so no note is written to disk.
+RESULT_NOTE_SQL = (
+    "    SELECT TOP 1 NULLIF(LTRIM(RTRIM(COALESCE(NULLIF(CAST(rc.TEXT AS nvarchar(max)),''), "
+    "CAST(rc.CLOBTEXT AS nvarchar(max))))),'') AS Note\n"
+    "    FROM dbo.BACTIVITY_COMMENT AS rc\n"
+    "    WHERE rc.SERV_PROV_CODE = B.SERV_PROV_CODE AND rc.B1_PER_ID1 = B.B1_PER_ID1\n"
+    "      AND rc.B1_PER_ID2 = B.B1_PER_ID2 AND rc.B1_PER_ID3 = B.B1_PER_ID3\n"
+    "      AND rc.G6_ACT_NUM = B.G6_ACT_NUM AND rc.COMMENT_TYPE = 'Inspection Result Comment'\n"
+    "      AND ISNULL(rc.REC_STATUS,'A') = 'A'")
+
 INSPECTION_ACTUALS_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 DECLARE @d date = ?;
@@ -1353,7 +1370,8 @@ SELECT TOP (3001) 'MADISON' AS Agency,
        CONVERT(varchar(10), v.DATE_SCHEDULED, 23) AS ScheduledDate,
        NULLIF(LTRIM(RTRIM(v.ROUTE_ORDER)),'') AS RouteOrder,
        NULLIF(ad.Address,'') AS Address,
-       ad.X AS X, ad.Y AS Y
+       ad.X AS X, ad.Y AS Y,
+       CASE WHEN LEN(nt.Note) > 300 THEN LEFT(nt.Note, 297) + N'...' ELSE nt.Note END AS ResultComment
 /* ACTUALS_CANDIDATES */
   AND B.G6_COMPL_DD >= @d AND B.G6_COMPL_DD < DATEADD(day, 1, @d)
 ORDER BY B.GA_USERID, B.G6_ACT_NUM;
@@ -1361,7 +1379,8 @@ ORDER BY B.GA_USERID, B.G6_ACT_NUM;
             INSPECTION_ACTUALS_FROM_SQL.replace(" WHERE ",
             "\nLEFT JOIN dbo.V_INSPECTION AS v\n  ON v.T_ID1 = A.B1_PER_ID1 AND v.T_ID2 = A.B1_PER_ID2"
             " AND v.T_ID3 = A.B1_PER_ID3 AND v.INSPECTION_ID = B.G6_ACT_NUM"
-            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL.replace("i.T_ID", "A.B1_PER_ID") + "\n) AS ad\nWHERE ", 1)),
+            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL.replace("i.T_ID", "A.B1_PER_ID") + "\n) AS ad"
+            "\nOUTER APPLY (\n" + RESULT_NOTE_SQL + "\n) AS nt\nWHERE ", 1)),
     params=("@p_date",))
 
 # Online intake (6.50, trial; maintainer scope December 11, 2026). One row per

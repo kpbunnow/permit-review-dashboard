@@ -43,45 +43,57 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const text = await p.locator("#arrivalsBoard").innerText();
     // 6.83 (maintainer): no model or travel details for staff; Permit,
-    // Site address, Inspection type, Category, Projected arrival.
+    // Site address, Inspection type, Category, Projected arrival; 6.84:
+    // then Actual arrival, Status and Notes.
     assert.doesNotMatch(text, /Street-network travel|estimated drive|Model |not a supported arrival engine/);
     assert.deepEqual(await p.locator("#arrivalsBoard .arr-stops-head").first().locator("span").allInnerTexts(),
-      ["Permit", "Site address", "Inspection type", "Category", "Projected arrival"]);
+      ["Permit", "Site address", "Inspection type", "Category", "Projected arrival", "Actual arrival", "Status", "Notes"]);
     const cats = await p.locator("#arrivalsBoard .arr-stop .arr-cat").allInnerTexts();
     assert.ok(cats.length === 11 && cats.every(c => ["Building", "Plumbing", "Electric", "HVAC"].includes(c)), cats.join());
     // Report a problem is in the header in this section too.
     assert.equal(await p.locator("header #problemBtn").isVisible(), true);
   });
-  await scenario("Inspections: entered results show as done and later stops follow them; accuracy panel reads", async p => {
+  await scenario("Inspections: entered results show their time, status and notes; later stops follow them", async p => {
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_progress.json"), "utf8"));
     await serveArrivals(p, {answer});
     let accuracyReads = 0;
-    const summary = {n: 2, mae: 18.2, median: 18.2, within15: 0.5, within30: 1, inside: 0.5, bias: -9};
-    await p.route("**/arrival_accuracy.json", r => {
-      accuracyReads++;
-      return r.fulfill({contentType: "application/json", body: JSON.stringify({format: "DashboardArrivalAccuracy",
-        schema: 1, state: "kept", today: "2026-12-14", days: [{date: "2026-12-14", state: "so_far", stops: 5, scored: 2,
-        first: summary, last: summary}], totals: {first: summary, last: summary}})});
-    });
+    await p.route("**/arrival_accuracy.json", r => { accuracyReads++; return r.fulfill({status: 404, body: "x"}); });
     await p.goto(origin); await count(p, 4);
     await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const text = await p.locator("#arrivalsBoard").innerText();
-    assert.match(text, /Done 8:42 AM/);
     assert.match(text, /No result yet/);
     assert.match(text, /later stops follow the one entered at 9:50 AM/);
     assert.match(text, /projected from that result/);
     assert.equal(await p.locator('#arrivalsBoard [data-stop$="|810004"] .arr-time').innerText(), "9:50 AM");
+    // 6.84 (maintainer): Actual arrival, Status and Notes after the projection.
+    assert.deepEqual(await p.locator("#arrivalsBoard .arr-stops-head").nth(1).locator("span").allInnerTexts(),
+      ["Permit", "Site address", "Inspection type", "Category", "Projected arrival", "Actual arrival", "Status", "Notes"]);
+    const done = p.locator('#arrivalsBoard [data-stop$="|810001"]');
+    assert.equal(await done.locator(".arr-actual").innerText(), "8:42 AM");
+    assert.equal(await done.locator(".arr-status").innerText(), "Approved");
+    assert.equal(await done.locator(".arr-note").innerText(), "Footings poured to plan. Rebar spacing checked.");
+    assert.match(await done.locator(".arr-time").innerText(), /^\d{1,2}:\d\d [AP]M$/, "the projection stays beside it");
+    // Every column lines up with its name (one grid per inspector).
+    const xs = await p.evaluate(() => {
+      const g = document.querySelectorAll("#arrivalsBoard .arr-stops-wrap")[1];
+      const head = Array.from(g.querySelectorAll(".arr-stops-head span"), s => Math.round(s.getBoundingClientRect().left));
+      const row = Array.from(g.querySelectorAll(".arr-stop")[0].children, s => Math.round(s.getBoundingClientRect().left));
+      return {head, row};
+    });
+    assert.deepEqual(xs.row, xs.head);
+    await p.locator("#arrSearch").fill("rebar");
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 1);
+    assert.equal(await p.locator("#arrivalsBoard .arr-note mark").innerText(), "Rebar");
+    await p.locator("#arrSearch").fill("");
     assert.equal(await p.locator("#arrivalsBoard .arr-done").count(), 2);
     await p.locator("#arrHideDone").check();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 9);
-    assert.equal(accuracyReads, 0, "the accuracy panel reads only when opened");
-    await p.locator("#arrAccuracy summary").click();
-    await p.waitForFunction(() => !!document.querySelector("#arrAccuracyBody table.arr-acc"));
-    assert.match(await p.locator("#arrAccuracyBody").innerText(), /18 min/);
-    assert.match(await p.locator("#arrAccuracyBody").innerText(), /First loaded/);
-    assert.equal(accuracyReads, 1);
+    // 6.84: the accuracy panel is gone and nothing asks for it.
+    assert.equal(await p.locator("#arrAccuracy").count(), 0);
+    assert.doesNotMatch(await p.locator("#arrivalsPanel").innerText(), /How close were the projected times/);
+    assert.equal(accuracyReads, 0);
   });
   await scenario("Inspections: an earlier day's results compare projected and entered times", async p => {
     const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));

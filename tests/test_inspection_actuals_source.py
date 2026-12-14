@@ -45,9 +45,23 @@ class QueryTests(unittest.TestCase):
         spec = sd.DATABASE_VIEWS["inspection_actuals"]
         self.assertEqual(tuple(sql_dev.projection(rs.INSPECTION_ACTUALS_SQL)), spec["required"] + spec["columns"])
 
-    def test_no_contact_or_comment_fields_are_read(self):
-        for name in ("REQUESTOR", "CONTACT", "PHONE", "COMMENT", "EMAIL"):
+    def test_no_contact_fields_are_read(self):
+        for name in ("REQUESTOR", "CONTACT", "PHONE", "EMAIL"):
             self.assertNotIn(name, SQL.upper(), name)
+
+    def test_the_only_comment_is_the_result_note_once_per_inspection(self):
+        # 6.84 (maintainer): the inspector's result notes on Today's routes.
+        self.assertEqual(SQL.upper().count("BACTIVITY_COMMENT"), 1)
+        self.assertIn("COMMENT_TYPE = 'Inspection Result Comment'", SQL)
+        self.assertIn("SELECT TOP 1 NULLIF(LTRIM(RTRIM(COALESCE(", SQL)
+        self.assertIn("rc.G6_ACT_NUM = B.G6_ACT_NUM", SQL)
+        # Trimmed below the view's value budget, so a long note never fails the answer.
+        self.assertIn("CASE WHEN LEN(nt.Note) > 300 THEN LEFT(nt.Note, 297) + N'...' ELSE nt.Note END AS ResultComment", SQL)
+        self.assertLess(300, sd.DATABASE_VIEWS["inspection_actuals"]["payload"]["max_value_chars"])
+
+    def test_the_note_is_never_part_of_an_approval(self):
+        import arrival_actuals
+        self.assertNotIn("ResultComment", arrival_actuals.FINGERPRINT_FIELDS)
 
     def test_the_inspector_is_the_results_own(self):
         # 6.83 (maintainer): code and name from the same G6ACTION row.

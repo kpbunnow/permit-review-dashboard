@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.84
+
+**Today's routes: what the inspector entered** (maintainer's request):
+
+- **Three new columns** after Projected arrival: **Actual arrival** (the result time the inspector entered in Accela), **Status** (the entered result, else the route's status, Scheduled until then) and **Notes** (the inspector's result comments). They fill in through the day as results are entered; the projected time stays beside them, dimmed, for comparison. Copy list adds Actual Arrival, Status and Notes (its own explanations are now "Projection Note"), and the search reads the notes.
+- **Notes come from the completed-inspections query**, which now also returns each inspection's result comment (the same "Inspection Result Comment" rows an issued permit's Full details shows; one per inspection, trimmed to 300 characters). **The query changed: rerun the SQL verification kit on a city computer before deploying.** Notes are shown on the page only: they are not part of approvals and not kept in the accuracy history.
+- Entered results are now read whenever today's routes are, not only when a projection model is published, so the new columns work without projected times.
+- **Tighter columns.** Each column is only as wide as its contents, with Notes taking the rest of the row; the column names stay aligned with every row.
+- **How close were the projected times?** is removed from the bottom of Today's routes: the actual arrival beside each projection replaces it. (This computer still keeps its shown times; Earlier day's results compares any past day.)
+
 ## 6.83
 
 **Inspections and the header** (maintainer's requests):

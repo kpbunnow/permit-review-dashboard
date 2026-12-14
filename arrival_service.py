@@ -28,6 +28,7 @@ import json
 import threading
 
 import arrival_accuracy
+import arrival_actuals
 import arrival_engine
 import arrival_model
 import arrival_progress
@@ -343,6 +344,34 @@ def _apply_progress(routes, stops, clean, actual_rows, model):
         return {"state": "unavailable", "results": None, "updated": None}
 
 
+NOTE_MAX_CHARS = 300
+
+
+def entered_results(actual_rows):
+    """6.84 (maintainer): {route stop key: what the inspector entered}: the
+    result time as entered ("10:35 AM"; normalized when it can be read), the
+    result status and the result note. Every completed row counts, including
+    the ones training leaves out (a time with no AM/PM is shown as typed),
+    because this is what staff see, not what the model learns from."""
+    out = {}
+    for row in actual_rows or []:
+        ident = [_clean(row.get(name)) for name in IDENTITY_COLUMNS]
+        if not all(ident):
+            continue
+        key = "|".join(ident)
+        if key in out:
+            continue
+        clock, half = _clean(row.get("CompletedClock")), _clean(row.get("CompletedAmPm"))
+        minutes = arrival_actuals.parse_minutes(clock, half)
+        text = " ".join(x for x in (clock, half) if x) or None
+        note = _clean(row.get("ResultComment"))
+        if note and len(note) > NOTE_MAX_CHARS:
+            note = note[:NOTE_MAX_CHARS - 3].rstrip() + "..."
+        out[key] = {"time": arrival_engine.format_minutes(minutes) if minutes is not None else text,
+                    "status": _clean(row.get("Status")), "note": note}
+    return out
+
+
 def build_envelope(date, rows, source, pack_state=None, model=None, calculated_at=None,
                    actual_rows=None, actuals_failed=False):
     """The derived answer for ``date``.
@@ -377,6 +406,11 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
             progress = _apply_progress(routes, stops, clean, actual_rows, model)
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 6.84: what was entered for each finished stop (time, status, note),
+    # whether or not times are projected.
+    entered = entered_results(actual_rows)
+    for key, stop in stops.items():
+        stop["entered"] = entered.get(key)
     # 6.83: the four categories staff sort inspections by (Building,
     # Plumbing, Electric, HVAC), from the record category, the type and the
     # inspector's home category; the raw record category stays beside it.
@@ -643,7 +677,9 @@ class ArrivalRuntime(object):
             state = self.pack_source.current() if self.pack_source is not None and self.times else None
             actual_rows, actuals_failed = None, False
             fetch_actuals = getattr(self.route_source, "fetch_actuals", None)
-            if fetch_actuals is not None and state is not None and state.get("identity") is not None:
+            # 6.84: read whenever the source offers them (not only with a
+            # model): Today's routes shows each entered time, status and note.
+            if fetch_actuals is not None:
                 try:
                     actual_rows = fetch_actuals(date)
                 except RouteError:

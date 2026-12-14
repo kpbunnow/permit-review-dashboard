@@ -1579,14 +1579,29 @@
 .arr-incomplete, .arr-unassigned { border-color: var(--warn-bd); }
 .arr-stops { list-style: none; margin: 0; padding: 0; }
 /* 6.83: Permit, Site address, Inspection type, Category, Projected arrival;
-   the column names (.arr-stops-head) share the rows' grid. */
-.arr-stop, .arr-stops-head { display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(170px, 1.4fr) minmax(140px, 1.2fr) 90px minmax(200px, 1.3fr);
-  gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--body); }
+   6.84 (maintainer): then Actual arrival, Status and Notes, and each column
+   only as wide as its contents (the gaps were mostly empty), with Notes
+   taking the rest. The column names (.arr-stops-head) and every row share
+   one grid per inspector through subgrid, so the columns stay aligned. */
+.arr-stops-wrap { display: grid; column-gap: 18px;
+  grid-template-columns: max-content fit-content(240px) fit-content(200px) max-content fit-content(250px)
+                         max-content fit-content(150px) minmax(160px, 1fr); }
+.arr-stops-wrap[hidden] { display: none; }
+.arr-stops-head, .arr-stops, .arr-stop { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.arr-stop, .arr-stops-head { align-items: center; padding: 7px 14px; border-top: 1px solid var(--line);
+  font-size: 13.5px; color: var(--body); }
 .arr-stops-head { padding-top: 4px; padding-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.arr-done { opacity: .6; }
+/* A browser without subgrid: one fixed grid per row (still aligned). */
+@supports not (grid-template-columns: subgrid) {
+  .arr-stops-wrap { display: block; }
+  .arr-stops { display: block; }
+  .arr-stop, .arr-stops-head { grid-template-columns: 150px 200px 160px 80px 220px 80px 110px minmax(140px, 1fr); column-gap: 14px; }
+}
+/* A finished stop: its projection is dimmed; what was entered is not. */
+.arr-done .arr-when { opacity: .6; }
+.arr-note { font-size: 12.5px; color: var(--body); white-space: pre-line; overflow-wrap: anywhere; }
+.arr-status-set { color: var(--ink); font-weight: 600; }
 .arr-when { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
-.arr-type .arr-status { display: block; }
 .arr-cat { color: var(--body); }
 .arr-time { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .arr-window { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -1594,15 +1609,14 @@
 .arr-none { color: var(--warn-ink); font-size: 12px; }
 .arr-addr { color: var(--ink); }
 .arr-type { color: var(--body); }
-.arr-status { color: var(--muted); font-size: 12px; }
+.arr-status { color: var(--muted); font-size: 12.5px; }
 .arr-flag { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-empty { color: var(--muted); }
-/* 6.78: an entered result, a stop passed without one, and the accuracy panel. */
+/* 6.78: an entered result and a stop passed without one; the accuracy-table
+   styles (.arr-acc) are the earlier day's summary table's (6.84: the
+   accuracy panel itself is gone). */
 .arr-actual { font-weight: 600; color: var(--body); font-variant-numeric: tabular-nums; }
 .arr-passed { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
-.arr-accuracy { margin: 6px 0 0; }
-.arr-accuracy summary { cursor: pointer; font-size: 13.5px; color: var(--accent-text); }
-.arr-accuracy summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -1612,7 +1626,6 @@
 .arr-acc-total th, .arr-acc-total td { font-weight: 700; }
 .arr-acc-note { color: var(--muted); font-weight: 400; font-size: 11.5px; }
 .arr-acc-none { text-align: center; color: var(--muted); }
-@media print { .arr-accuracy { display: none; } }
 /* 6.79: the switch between today's board and an earlier day's results, and
    that day's comparison tables (one row per entered inspection). */
 /* 6.83: the switch looks like the view buttons of Building Code Review (.seg). */
@@ -1645,12 +1658,15 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
 .arr-rv-sum tfoot th, .arr-rv-sum tfoot td { border-top: 2px solid var(--ink); }
 @media print { .arr-modes { display: none; } }
 @media (max-width: 860px) {
+  .arr-stops-wrap, .arr-stops { display: block; }
   .arr-stop { grid-template-columns: 1fr; gap: 2px 10px; }
   .arr-stops-head { display: none; }
+  /* Without the column names, the entered time says what it is. */
+  .arr-actual:not(:empty)::before { content: "Entered "; font-weight: 400; color: var(--muted); }
 }
 @media print {
   .arr-group { box-shadow:none; break-inside:avoid-page; }
-  .arr-done { opacity:1; }
+  .arr-done .arr-when { opacity:1; }
 }
 /* The Inspections section's panel (6.66): a "routes" layout section shows
    only this panel; every other section shows everything but it. */
