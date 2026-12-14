@@ -61,7 +61,7 @@ module.exports = async function (scenario, origin) {
     await p.goto(origin); await count(p, 4);
     await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
-    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 12);
     const text = await p.locator("#arrivalsBoard").innerText();
     assert.match(text, /No result yet/);
     assert.match(text, /later stops follow the one entered at 9:50 AM/);
@@ -75,6 +75,13 @@ module.exports = async function (scenario, origin) {
     assert.equal(await done.locator(".arr-status").innerText(), "Approved");
     assert.equal(await done.locator(".arr-note").innerText(), "Footings poured to plan. Rebar spacing checked.");
     assert.match(await done.locator(".arr-time").innerText(), /^\d{1,2}:\d\d [AP]M$/, "the projection stays beside it");
+    // 6.85: a resulted stop whose route order Accela cleared stays, first in
+    // its inspector's list, with its entered time and no projection.
+    const cleared = p.locator('#arrivalsBoard [data-stop$="|810012"]');
+    assert.equal(await cleared.locator(".arr-when").innerText(), "Resulted; route order cleared in Accela");
+    assert.equal(await cleared.locator(".arr-actual").innerText(), "8:20 AM");
+    assert.equal(await p.locator("#arrivalsBoard .arr-stops-wrap").nth(1).locator(".arr-stop").first().getAttribute("data-stop"),
+      await cleared.getAttribute("data-stop"));
     // Every column lines up with its name (one grid per inspector).
     const xs = await p.evaluate(() => {
       const g = document.querySelectorAll("#arrivalsBoard .arr-stops-wrap")[1];
@@ -87,7 +94,7 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 1);
     assert.equal(await p.locator("#arrivalsBoard .arr-note mark").innerText(), "Rebar");
     await p.locator("#arrSearch").fill("");
-    assert.equal(await p.locator("#arrivalsBoard .arr-done").count(), 2);
+    assert.equal(await p.locator("#arrivalsBoard .arr-done").count(), 3);
     await p.locator("#arrHideDone").check();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 9);
     // 6.84: the accuracy panel is gone and nothing asks for it.

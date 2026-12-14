@@ -77,9 +77,12 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
             continue
         anchor_visit = seen[-1]
         through = max([s["position"] for s in done if s["position"]] or [0])
-        ahead = [s for s in members if not s["actual"] and (s["position"] or 0) > through]
+        ahead = [s for s in members if not s["actual"] and s["position"] and s["position"] > through]
         for stop in members:
-            if not stop["actual"] and (stop["position"] or 0) <= through:
+            # 6.85: a stop without a position is a resulted one whose route
+            # order Accela cleared (arrival_service.order_cleared): finished,
+            # never "passed".
+            if not stop["actual"] and stop["position"] and stop["position"] <= through:
                 stop["progress"] = "passed"
         route["progress"] = {"through": arrival_engine.format_minutes(anchor_visit["minutes"]),
                              "through_min": anchor_visit["minutes"], "completed": len(done),

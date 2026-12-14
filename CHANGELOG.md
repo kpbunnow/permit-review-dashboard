@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.85
+
+**Today's routes read straight from Accela's inspection table** (maintainer's request):
+
+- **Resulted inspections stay on the board.** Accela clears an inspection's route order when its result is saved (on December 14 every resulted inspection had lost its order, at the moment the result was entered), so they used to drop off Today's routes and the Actual arrival, Status and Notes columns stayed mostly empty. They now stay at the top of their inspector's list, in the order their results were entered, marked **Resulted; route order cleared in Accela**, with no stop number or projected time. The other stops keep their numbers and their projected times. Nothing is stored outside Accela.
+- **Routes come from `G6ACTION` itself**, not the `V_INSPECTION` view, with the same rules. The view's route order is `G6ACTION.G6_REC_TYP`; the view joins request and result comments without keeping one of each, so an inspection with two such comments could appear twice and stop the whole day's routes from loading. The completed-inspections query reads the route order and scheduled day from the same row instead of the view. **Both queries changed: rerun the SQL verification kit on a city computer before deploying.**
+- The intake notes are corrected: `G6ACTION` does have a route-order column (`G6_REC_TYP`).
+
 ## 6.84
 
 **Today's routes: what the inspector entered** (maintainer's request):
