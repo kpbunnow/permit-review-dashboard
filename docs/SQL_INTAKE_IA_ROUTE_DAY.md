@@ -166,7 +166,7 @@ comparison is still pending.
 | Agency / AccelaID1–3 | MADISON and `V_INSPECTION.T_ID1..3` | Q-7 parent comparison |
 | InspectionId / RecordID | Inspection number / public record number | Do not assume globally unique inspection numbers |
 | ScheduledDate / RouteOrder | Scheduled date and `V_INSPECTION.ROUTE_ORDER`; numeric relative order | Same-day changes; different-site ties |
-| InspectorId | `V_INSPECTION.INSPECTOR_USERID` | Q-3/Q-7 intended assignee |
+| InspectorId | `G6ACTION.GA_USERID` (the inspection record's own inspector, as its name `GA_FNAME`/`GA_LNAME`), else `V_INSPECTION.INSPECTOR_USERID` (6.83) | Q-3/Q-7 intended assignee |
 | InspectorFirst/Last | Joined G6ACTION name fields | Verify names against the assigned user |
 | Address | `ROUTE_ADDRESS_SQL`, primary address first, sheet format | 48 unmatched text cases |
 | InspectionType / InspectionCategory | Inspection type / **record** category | Edge spelling/normalization checks |

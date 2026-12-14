@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.83
+
+**Inspections and the header** (maintainer's requests):
+
+- **Report a problem is in the header**, beside Refresh data and the display settings, in every section. It was inside Support details at the foot of the page.
+- **Earlier day's results compares a result entered in the same minute as one at another site.** It used to be left out as "Same minute as an inspection at another site"; it is now compared with its projection like any other and notes "Same minute as another site" under its time. Training on approved days still leaves such stops out, since their entered time is probably not the arrival.
+- **Projected, no result entered** highlights a stop whose status is no longer Scheduled.
+- **Inspectors come from the inspection itself.** Earlier days take each result's inspector code and name from that completed inspection (the completed-inspections query now returns its `GA_FNAME` / `GA_LNAME`, staff names only). Today's routes take the code from the same inspection record as the name (`GA_USERID`, the column the results and the model's training use), with the route view's code only when that record has none. **Both queries changed: rerun the SQL verification kit on a city computer before deploying.**
+- **Today's routes, new columns** under each inspector: Permit, Site address, Inspection type, Category, and Projected arrival last, with column names over each list. Category is one of Building, Plumbing, Electric or HVAC (as in Earlier day's results); the Category filter and Copy list use the same four.
+- **Inspections search works like the permit lists'**: each word must appear somewhere in the inspection (permit, address, inspector, type, category or status, in any order), the words are marked where they appear, and the one search box applies to both Today's routes and Earlier day's results. It used to match only one exact phrase in the permit, address, inspector or type, on today's routes only.
+- **The Inspections section looks like Building Code Review**: one white bar across the top with the Today's routes / Earlier day's results switch and that view's choices (same buttons, lists and search box), then the freshness line with Refresh inspections, Copy list and Print, then the lists at full width.
+- **Less technical text.** The box above Earlier day's results (the model name, its hash, "calculated again from the route sheet") is gone; what the columns mean is in their tooltips. Today's box no longer lists the model, its calibration day or how travel is measured; it keeps the notices that change how far a time can be trusted.
+
 ## 6.82
 
 **Earlier day's results, reorganized** (the approved layout):

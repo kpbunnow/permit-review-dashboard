@@ -196,17 +196,10 @@ def _name(row):
 def _route_name(names):
     """One display name for an inspector's route (6.82). The names come
     from each stop's Accela record, which can spell one person more than
-    one way ("Patricia Example", "Pat Example", "Example") or leave
-    it blank; before 6.82 any disagreement showed only the inspector code.
-    Prefer a full first-and-last name, then the most common spelling, then
-    the alphabetically first, so the choice never depends on row order."""
-    counts = {}
-    for n in names:
-        if n:
-            counts[n] = counts.get(n, 0) + 1
-    if not counts:
-        return None
-    return min(counts, key=lambda n: (-min(len(n.split()), 2), -counts[n], n))
+    one way ("Patricia Example", "Pat Example", "Example") or leave it
+    blank; before 6.82 any disagreement showed only the inspector code.
+    The rule is arrival_review.route_name, so both views agree."""
+    return arrival_review.route_name(names)
 
 
 def route_board(rows):
@@ -384,6 +377,13 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
             progress = _apply_progress(routes, stops, clean, actual_rows, model)
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 6.83: the four categories staff sort inspections by (Building,
+    # Plumbing, Electric, HVAC), from the record category, the type and the
+    # inspector's home category; the raw record category stays beside it.
+    homes = dict((r["inspector_id"], r["home_category"]) for r in routes)
+    for stop in stops.values():
+        stop["category"] = arrival_review.category_group(stop["inspection_category"], stop["inspection_type"],
+                                                         homes.get(stop["inspector_id"]))
     ordered = [stops[key] for route in routes for key in route["stops"]] + [stops[k] for k in unassigned]
     counts = {
         "stops": len(ordered), "routes": len(routes), "unassigned": len(unassigned),

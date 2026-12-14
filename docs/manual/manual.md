@@ -96,7 +96,9 @@ For land use work, use [Site Plan Review](#site-plan-review).
    See [Metrics](#metrics).
 4. **Save my filters:** keep your view and filters for next time.
    See [Saved filters](#save-my-filters).
-5. **Display settings:** change row spacing and theme.
+5. **Report a problem:** email the maintainer what went wrong, with this
+   computer's support details. See [Report a problem](#report-a-problem).
+6. **Display settings:** change row spacing and theme.
    See [Display settings](#display-settings).
 
 ## Sections and views
@@ -123,11 +125,19 @@ The **Inspections** section shows today's routed Building inspections. Routes
 are entered by inspectors in the morning; before then a route can be empty.
 This board is separate from the [Issued permits](#issued-permits) follow-up lists.
 
-- Use search, inspector/category/status filters, sort and **Hide completed**
-  to choose what you see. These choices do not change the full route calculation.
+- Each inspector's stops show the permit, site address, inspection type,
+  category (Building, Plumbing, Electric or HVAC) and, last, the projected
+  arrival. A status other than Scheduled is noted under the type.
+- Use the bar at the top (inspector, category, status, sort and
+  **Hide completed**) to choose what you see. These choices do not change the
+  full route calculation.
+- The **search** box at the right of the bar works as it does for permits: each
+  word you type must appear somewhere in the inspection (permit, address,
+  inspector, type, category or status), and the words are marked where they
+  appear. The same search also applies to **Earlier day's results**.
 - Select an inspector heading to fold or open the group. **Copy list** and
-  **Print** use the matching inspections, one row per inspection.
-- Use **Refresh** on the board or **Refresh data** in the header after a change.
+  **Print** (below the bar) use the matching inspections, one row per inspection.
+- Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
 - A time appears only when a compatible published model is available and
   times are enabled. Otherwise the board shows route order without times.
@@ -143,7 +153,7 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   **First loaded** may be later than morning. **Latest before result** uses the
   latest retained forecast from before the entered minute. The following working
   day must end before a score becomes final, so late entries are still included.
-- **Earlier day's results** (the switch under the heading) shows a past day's
+- **Earlier day's results** (the switch at the left of the bar) shows a past day's
   morning projection beside each inspection's entered time: summary cards,
   one row per inspector by name with an **All inspectors** total, then each
   inspector's inspections: permit, site address, inspection type, category
@@ -151,7 +161,10 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   (when the result was entered), difference, the inspection status as Accela
   records it, and last whether it was within the window ("No projection" when
   the stop was not projected). A row more than 300 minutes from its projection
-  is red. It opens on the previous working day (weekends and city holidays
+  is red. A result entered in the same minute as one at another site is still
+  compared, and says so under its time. In **Projected, no result entered**, a
+  stop whose status is no longer Scheduled is highlighted. Inspector names come
+  from the inspection result itself. It opens on the previous working day (weekends and city holidays
   skipped); choose another with **Day**. Summary cards cover the full day;
   Inspector and Show narrow the inspection rows, and the **more than 45 min
   outside**, **entered, not compared** and **projected, no result** cards
@@ -662,7 +675,7 @@ after a good load, the earlier data can stay on screen with a warning.
 
 Open **Support details** at the bottom of the page. It shows the app version,
 source states, load times and timing information. It also contains **Load XML
-reports**, **Accela link module**, **Clear saved view** and **Report a problem**.
+reports**, **Accela link module** and **Clear saved view**.
 
 ![Support details](images/support-details.png "Use load states and version details when asking for help.")
 
@@ -673,7 +686,8 @@ For stored filters, see [Save my filters](#save-my-filters).
 
 ![Report a problem](images/report-problem.png "Describe the problem, review the draft, then create an email.")
 
-1. Open **Support details → Report a problem**, or use the recovery screen.
+1. Select **Report a problem** at the top of the page, beside **Refresh
+   data** (it is there in every section), or use the recovery screen.
 2. Say what you tried, what you expected and what happened. Do not include
    permit numbers, names, contacts, passwords or page source.
 3. If useful, select **Run connection checks**. You can send a report without

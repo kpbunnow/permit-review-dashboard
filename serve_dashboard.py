@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.82"
+VERSION = "6.83"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -718,7 +718,8 @@ DATABASE_VIEWS = {
                            "acceptance": "none yet (6.72: city-PC check pending)",
                            "required": ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "InspectionId",
                                         "RecordID", "CompletedDate"),
-                           "columns": ("CompletedClock", "CompletedAmPm", "InspectorId", "InspectionType",
+                           "columns": ("CompletedClock", "CompletedAmPm", "InspectorId", "InspectorFirst",
+                                       "InspectorLast", "InspectionType",
                                        "RecordType", "InspectionCategory", "Status", "ResultType",
                                        "ScheduledDate", "RouteOrder", "Address", "X", "Y"),
                            "grain": "one row per completed inspection",

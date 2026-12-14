@@ -88,6 +88,12 @@ class QueryTests(unittest.TestCase):
         spec = sd.DATABASE_VIEWS["route_day"]
         self.assertEqual(spec["required"] + spec["columns"], arrival_service.ROUTE_COLUMNS)
 
+    def test_the_inspector_is_the_inspections_own(self):
+        # 6.83 (maintainer): the code from the same G6ACTION row as the
+        # names (and the completed results); the view's only as a fallback.
+        sql = rs.ROUTE_DAY_SQL.replace("''", "'")
+        self.assertIn("COALESCE(NULLIF(LTRIM(RTRIM(g.GA_USERID)),''), NULLIF(LTRIM(RTRIM(i.INSPECTOR_USERID)),'')) AS InspectorId", sql)
+
     def test_no_contact_or_requestor_fields_are_read(self):
         for name in ("REQUESTOR", "CONTACT_", "PHONE", "COMMENT", "EMAIL"):
             self.assertNotIn(name, SQL.upper().replace("RECORD_TYPE_CATEGORY", ""), name)

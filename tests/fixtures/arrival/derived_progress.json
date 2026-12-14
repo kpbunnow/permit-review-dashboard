@@ -120,6 +120,7 @@
     "time": "8:42 AM"
    },
    "address": "100 SAMPLE CT",
+   "category": "Building",
    "flags": [],
    "inspection_category": null,
    "inspection_id": "810001",
@@ -159,6 +160,7 @@
   {
    "actual": null,
    "address": "101 SAMPLE CT",
+   "category": "Building",
    "flags": [],
    "inspection_category": null,
    "inspection_id": "810002",
@@ -205,6 +207,7 @@
     "time": "9:50 AM"
    },
    "address": "103 SAMPLE CT",
+   "category": "Building",
    "flags": [],
    "inspection_category": null,
    "inspection_id": "810003",
@@ -248,6 +251,7 @@
   {
    "actual": null,
    "address": "103 SAMPLE CT",
+   "category": "Building",
    "flags": [],
    "inspection_category": null,
    "inspection_id": "810004",
@@ -288,6 +292,7 @@
   {
    "actual": null,
    "address": "120 SAMPLE CT",
+   "category": "Building",
    "flags": [],
    "inspection_category": null,
    "inspection_id": "810005",
@@ -332,6 +337,7 @@
   {
    "actual": null,
    "address": "400 EXAMPLE AVE",
+   "category": "Electric",
    "flags": [],
    "inspection_category": "Electrical",
    "inspection_id": "810006",
@@ -359,6 +365,7 @@
   {
    "actual": null,
    "address": null,
+   "category": "Electric",
    "flags": [],
    "inspection_category": "Electrical",
    "inspection_id": "810007",
@@ -386,6 +393,7 @@
   {
    "actual": null,
    "address": "415 N FIXTURE LN",
+   "category": "Plumbing",
    "flags": [
     "duplicate_order"
    ],
@@ -427,6 +435,7 @@
   {
    "actual": null,
    "address": "2 E PLACEHOLDER ST",
+   "category": "Plumbing",
    "flags": [
     "duplicate_order"
    ],
@@ -472,6 +481,7 @@
   {
    "actual": null,
    "address": "900 SAMPLE CT",
+   "category": "Building",
    "flags": [],
    "inspection_category": null,
    "inspection_id": "810010",
@@ -499,6 +509,7 @@
   {
    "actual": null,
    "address": "1702 TESTVILLE RD",
+   "category": "Building",
    "flags": [],
    "inspection_category": null,
    "inspection_id": "810011",

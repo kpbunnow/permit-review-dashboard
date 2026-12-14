@@ -79,6 +79,7 @@ def actual_rows():
     entered results for stops 1 and 3 (so stop 2 is passed, probably done
     and not yet entered); the rest of the route follows the 9:50 result."""
     keep = ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "RecordID", "InspectionId", "InspectorId",
+            "InspectorFirst", "InspectorLast",
             "ScheduledDate", "RouteOrder", "InspectionType", "InspectionCategory", "Address")
 
     def done(row, clock, am_pm):
@@ -94,26 +95,36 @@ def review_actual_rows():
     two progress results, an inspection whose type was changed on site, one
     on no projected route (a Zoning inspector), one entered without AM/PM,
     and one far outside its window; 6.82: one more than five hours from its
-    projection, and one entered with no inspector."""
+    projection, and one entered with no inspector; 6.83: one entered in the
+    same minute as a result at another site."""
     rows = actual_rows()
     first = rows[0]
     changed = dict(first, InspectionId="819001", InspectionType="Rough", Address="120 SAMPLE CT",
                    AccelaID3="70005", RecordID="SYN-2026-01005", CompletedClock="11:30", CompletedAmPm="AM", X=None, Y=None)
-    zoning = dict(first, InspectionId="819002", InspectorId="ZIZQQ", Address="5 EXAMPLE RD", AccelaID3="79002",
+    zoning = dict(first, InspectionId="819002", InspectorId="ZIZQQ", InspectorFirst="Jo", InspectorLast="Sample",
+                  Address="5 EXAMPLE RD", AccelaID3="79002",
                   RecordID="SYN-2026-09002", RecordType="Zoning", InspectionCategory="", CompletedClock="1:10",
                   CompletedAmPm="PM", X=None, Y=None)
     unreadable = dict(first, InspectionId="819003", AccelaID3="79003", RecordID="SYN-2026-09003",
                       CompletedClock="9:15", CompletedAmPm="")
-    late = dict(first, InspectionId=str(810008), InspectorId="BIZCC", Address="415 N FIXTURE LN",
+    late = dict(first, InspectionId=str(810008), InspectorId="BIZCC", InspectorFirst="Sam", InspectorLast="Test",
+                Address="415 N FIXTURE LN",
                 AccelaID3="70008", RecordID="SYN-2026-03001", InspectionType="Rough", InspectionCategory="Plumbing",
                 CompletedClock="10:40", CompletedAmPm="AM", Status="Disapproved", X=None, Y=None)
     far = dict(late, InspectionId="810009", Address="2 E PLACEHOLDER ST", AccelaID3="70009",
                RecordID="SYN-2026-03002", InspectionType="Final", CompletedClock="3:10", CompletedAmPm="PM",
                Status="Approved")
-    nobody = dict(first, InspectionId="819004", InspectorId=None, Address="1702 TESTVILLE RD", AccelaID3="79004",
+    nobody = dict(first, InspectionId="819004", InspectorId=None, InspectorFirst=None, InspectorLast=None,
+                  Address="1702 TESTVILLE RD", AccelaID3="79004",
                   RecordID="SYN-2026-05001", InspectionType="Final", InspectionCategory="Electrical",
                   CompletedClock="2:05", CompletedAmPm="PM", X=None, Y=None)
-    return rows + [changed, zoning, unreadable, late, far, nobody]
+    # 6.83: entered at 9:50 AM like the stop at 103 SAMPLE CT: both still
+    # compared with their projections, and marked as sharing a minute.
+    street = street_rows()
+    shared = dict(first, **dict((k, street[1].get(k)) for k in ("InspectionId", "AccelaID3", "RecordID", "Address",
+                                                                 "InspectionType", "X", "Y")))
+    shared.update(CompletedClock="9:50", CompletedAmPm="AM", X=None, Y=None)
+    return rows + [changed, zoning, unreadable, late, far, nobody, shared]
 
 
 def build():
