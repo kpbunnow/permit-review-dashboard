@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.86
+
+- **Fix: Today's routes failed to load in 6.85** ("Today's inspection routes could not be read"). The new route query named the permit table `A` and the address lookup `a`; SQL Server treats those as the same name (error 1011). The address lookup is now `ad`, as in the completed-inspections query, and a test now refuses two table names that differ only in case. **Rerun the SQL kit's `route_day` check on a city computer before deploying.**
+
 ## 6.85
 
 **Today's routes read straight from Accela's inspection table** (maintainer's request):
