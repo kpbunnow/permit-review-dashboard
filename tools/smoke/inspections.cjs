@@ -52,6 +52,10 @@ module.exports = async function (scenario, origin) {
     assert.ok(cats.length === 11 && cats.every(c => ["Building", "Plumbing", "Electric", "HVAC"].includes(c)), cats.join());
     // Report a problem is in the header in this section too.
     assert.equal(await p.locator("header #problemBtn").isVisible(), true);
+    // 6.87: the user manual beside it, opened from this server in a new window.
+    assert.equal(await p.locator("header #manualBtn").isVisible(), true);
+    assert.equal(await p.locator("header #manualBtn").getAttribute("href"), "manual.html");
+    assert.equal(await p.locator("header #manualBtn").getAttribute("target"), "_blank");
   });
   await scenario("Inspections: entered results show their time, status and notes; later stops follow them", async p => {
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_progress.json"), "utf8"));

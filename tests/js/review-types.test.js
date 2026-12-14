@@ -48,7 +48,7 @@ test("every track is complete", () => {
 
 test("the views, their order and labels are what staff see", () => {
   assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "needinfo", "intakeother", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired", "lu"]);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign", "Historic", "Online Permits", "No-review issuance (trial)", "Intake (trial)", "Needs Information (trial)", "Records left at Intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Site Plan"]);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-review issuance (trial)", "Intake (trial)", "Needs Information (trial)", "Records left at Intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Site Plan"]);
   assert.equal(D.reviewTypeDef("nonsense").id, "plan");          // unknown: the first view
   assert.equal(D.trackFor("sign"), "zon");
   assert.equal(D.trackFor("lu"), "lu");

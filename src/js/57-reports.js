@@ -116,7 +116,7 @@ var REPORT_SOURCES = {
   // than it gave), so it only enriches permits other reports list.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
     matches: tasksRootMatches, section: "bcr", records: false,
-    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
+    usedBy: "current assignment in the Building Code, Zoning, Sign/Letter and Historic views, and the Zoning Letters (ZONZL) no report lists",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required", complete: true,
       schema: 2, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],

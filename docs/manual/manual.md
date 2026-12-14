@@ -98,7 +98,9 @@ For land use work, use [Site Plan Review](#site-plan-review).
    See [Saved filters](#save-my-filters).
 5. **Report a problem:** email the maintainer what went wrong, with this
    computer's support details. See [Report a problem](#report-a-problem).
-6. **Display settings:** change row spacing and theme.
+6. **Manual:** open this user manual in its own window. It is the manual for
+   the version you are running and needs no network.
+7. **Display settings:** change row spacing and theme.
    See [Display settings](#display-settings).
 
 ## Sections and views
@@ -112,8 +114,8 @@ Inspections has a route board and appears when its source is enabled.
 | View | Start here for |
 |---|---|
 | Building Code | Building Code / Plan Review tasks and permits worked from that list. |
-| Zoning | Zoning Review tasks, except sign permits. |
-| Sign | Sign permits, which use the Zoning Review task. |
+| Zoning | Zoning Review tasks, except sign permits and zoning letters. |
+| Sign/Letter | Sign permits and zoning letters, which use the Zoning Review task. |
 | Historic | Unfinished Landmarks / Historic Preservation reviews. |
 | Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
 | Issued permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
@@ -207,12 +209,19 @@ Permits worked from Building Code's **At Permit Issuance** card are left out of
 Online Permits' **Ready To Issue** queue. If you cannot find one there, check
 Building Code. See [Missing permits](#a-permit-i-expected-is-missing).
 
-### Sign
+### Sign/Letter
 
-![The Sign view](images/sign-view.png "Signs use the Zoning Review task.")
+![The Sign/Letter view](images/sign-view.png "Signs and zoning letters use the Zoning Review task.")
 
-Sign permits appear under Sign, not Zoning. The review stages are similar;
-Sign can also show **At Permit Issuance**.
+Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
+review stages are similar; Sign/Letter can also show **At Permit Issuance**
+for a sign permit. Each row's badge says **Sign** or **Letter**.
+
+A zoning letter (record numbers starting `ZONZL`) is listed while its
+**Zoning Review** task is open, and leaves the list when that task is
+finished. Its row comes from the live task list, so it shows the address,
+description, Zoning Review status, current assignee and comments, but no
+contacts or balance.
 
 ### Historic
 
@@ -466,9 +475,9 @@ fails, follow the message on screen; do not send an empty or incomplete draft.
 
 | Template | Where to find it |
 |---|---|
-| In Line For Review | Building Code, Zoning, Sign and Online Permits intake queues. |
-| Additional Information Needed / Plans Approved | Listed for Building Code, Zoning and Sign, but disabled until approved wording is added. |
-| Issue Permit Reminder | Building Code, Zoning and Sign. |
+| In Line For Review | Building Code, Zoning, Sign/Letter and Online Permits intake queues. |
+| Additional Information Needed / Plans Approved | Listed for Building Code, Zoning and Sign/Letter, but disabled until approved wording is added. |
+| Issue Permit Reminder | Building Code, Zoning and Sign/Letter. |
 | Historic or Landmark Application Instructions | Historic. |
 | Blank email | Site Plan and Online Permits intake queues. |
 
@@ -891,6 +900,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **M**
 
+- [Manual button](#header-buttons)
 - [Metrics](#metrics)
 - [Missing permit](#a-permit-i-expected-is-missing)
 - [My review queue](#the-queue-list)
@@ -933,7 +943,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 - [Search](#search)
 - [Sections and views](#sections-and-views)
 - [Show more / Show all](#the-count-line-and-longer-lists)
-- [Sign view](#sign)
+- [Sign/Letter view](#sign-letter)
 - [Site Plan Review](#site-plan-review)
 - [Staff names](#why-is-a-staff-name-missing-or-spelled-differently)
 - [Start-up problems](#the-dashboard-window-did-not-open)

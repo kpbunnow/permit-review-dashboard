@@ -16,6 +16,8 @@ Permit_Review_Status*.html
 
 # --- Build output ------------------------------------------------------
 dist/
+# The user manual built beside the server for a local test of its Manual button.
+/Permit_Dashboard_User_Manual.html
 
 # --- Python ------------------------------------------------------------
 __pycache__/

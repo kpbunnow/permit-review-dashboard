@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.87
+
+**Zoning Letters and the user manual** (maintainer's requests):
+
+- **Sign is now Sign/Letter.** Zoning Letters (record numbers starting `ZONZL`) are listed there beside sign permits, badged **Letter**. They are not in the active workflow report (its view lists none of them), so the dashboard builds each one from its open **Zoning Review** task in the live task list: address, description, Zoning Review status, last action, current assignee and comments. They have no contacts or balance on the page, and a letter leaves the list when its Zoning Review task is finished. The view's id stays `sign`, so saved filters keep working. No query changed.
+- **Manual** button in the header, beside Report a problem: opens the staff user manual in its own window. The manual is now built into every release (it matches the installed version and needs no network or shared drive).
+
 ## 6.86
 
 - **Fix: Today's routes failed to load in 6.85** ("Today's inspection routes could not be read"). The new route query named the permit table `A` and the address lookup `a`; SQL Server treats those as the same name (error 1011). The address lookup is now `ad`, as in the completed-inspections query, and a test now refuses two table names that differ only in case. **Rerun the SQL kit's `route_day` check on a city computer before deploying.**
