@@ -93,7 +93,8 @@ def review_actual_rows():
     """6.79: a finished synthetic day for the earlier-day results view: the
     two progress results, an inspection whose type was changed on site, one
     on no projected route (a Zoning inspector), one entered without AM/PM,
-    and one far outside its window."""
+    and one far outside its window; 6.82: one more than five hours from its
+    projection, and one entered with no inspector."""
     rows = actual_rows()
     first = rows[0]
     changed = dict(first, InspectionId="819001", InspectionType="Rough", Address="120 SAMPLE CT",
@@ -105,8 +106,14 @@ def review_actual_rows():
                       CompletedClock="9:15", CompletedAmPm="")
     late = dict(first, InspectionId=str(810008), InspectorId="BIZCC", Address="415 N FIXTURE LN",
                 AccelaID3="70008", RecordID="SYN-2026-03001", InspectionType="Rough", InspectionCategory="Plumbing",
-                CompletedClock="10:40", CompletedAmPm="AM", X=None, Y=None)
-    return rows + [changed, zoning, unreadable, late]
+                CompletedClock="10:40", CompletedAmPm="AM", Status="Disapproved", X=None, Y=None)
+    far = dict(late, InspectionId="810009", Address="2 E PLACEHOLDER ST", AccelaID3="70009",
+               RecordID="SYN-2026-03002", InspectionType="Final", CompletedClock="3:10", CompletedAmPm="PM",
+               Status="Approved")
+    nobody = dict(first, InspectionId="819004", InspectorId=None, Address="1702 TESTVILLE RD", AccelaID3="79004",
+                  RecordID="SYN-2026-05001", InspectionType="Final", InspectionCategory="Electrical",
+                  CompletedClock="2:05", CompletedAmPm="PM", X=None, Y=None)
+    return rows + [changed, zoning, unreadable, late, far, nobody]
 
 
 def build():

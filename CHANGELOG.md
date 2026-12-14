@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.82
+
+**Earlier day's results, reorganized** (the approved layout):
+
+- **Names only.** Inspector headings, the summary table, the Inspector list and the "Projected, no result" list show the inspector's name, not the Accela code (the code appears only when no name came with that day's routes). Inspectors are listed by name.
+- **A missing name fixed.** When an inspector's stops spelled the name differently (for example one stop with the surname only), the route had no name at all. The route now takes the full first-and-last name, then the most common spelling, so the name always shows.
+- **New column order** in each inspector's table: Permit, Site address, Inspection type (still noting "Was …" when the type was changed on site), Category (only Building, Plumbing, Electric or HVAC), Projected arrival (with its window), Actual arrival (when the result was entered), Difference, Inspection status (exactly as Accela records it), and last Within / outside ("Within", "Outside by N min", the reason an entered time could not be used, or "No projection").
+- Inspections with no projection now sit in their inspector's own table; the separate "Entered, no projection" list is only for results entered with no inspector.
+- A row more than 300 minutes from its projection (either way) is highlighted in red.
+- The summary table ends with an **All inspectors** total row.
+- The **more than 45 min outside**, **entered, not compared** and **projected, no result** cards are now filters (the same as **Show**; press again to show everything). **Show** gained **Projected, no result**. The summary always covers the full day.
+- **Copy list** follows the new order with the inspector's name first, and includes the projected stops with no result when they are shown.
+
 ## 6.81
 
 Final deployment review of 6.77–6.80:

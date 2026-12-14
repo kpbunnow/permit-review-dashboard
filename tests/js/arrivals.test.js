@@ -413,37 +413,70 @@ const review = (o) => { const r = D.parseArrivalReview(copy(o || REVIEW)); asser
 test('earlier day: summary tiles, inspector table and grouped rows', () => {
   const r = review();
   const html = D.arrivalReviewHtml(r, {});
-  assert.match(html, /<span class="m-n">6<\/span><span class="m-l">completed inspections/);
-  assert.match(html, /<span class="m-n">25%<\/span><span class="m-l">1 within the window/);
-  assert.match(html, /more than 45 min outside/);
+  assert.match(html, /<span class="m-n">8<\/span><span class="m-l">completed inspections/);
+  assert.match(html, /<span class="m-n">20%<\/span><span class="m-l">1 within the window/);
   assert.match(html, /<table class="arr-acc arr-rv-sum">/);
-  assert.match(html, /Pat Example · BIZAA/);
+  // 6.82: names only, sorted by name; the code only when there is no name.
+  assert.doesNotMatch(html.replace(/<[^>]*>/g, ' '), /BIZAA|BIZCC/, 'no codes in the visible text');
+  assert.match(html, /<th scope="row">Pat Example<\/th>/);
+  assert.ok(html.indexOf('<th scope="row">Pat Example') < html.indexOf('<th scope="row">Sam Test'));
+  assert.ok(html.indexOf('<th scope="row">Sam Test') < html.indexOf('<th scope="row">ZIZQQ'));
+  assert.match(html, /<tfoot><tr class="arr-acc-total"><th scope="row">All inspectors<\/th><td>8<\/td><td>5<\/td><td>1<\/td><td>4<\/td><td>20%<\/td><td>\+132 min<\/td><td>132 min<\/td><td>3<\/td><td>2<\/td>/);
+  // Column order: Permit, Site address, Inspection type, Category, Projected,
+  // Actual, Difference, Inspection status, Within / outside (last).
+  assert.match(html, /<th scope="col">Permit<\/th><th scope="col">Site address<\/th><th scope="col">Inspection type<\/th><th scope="col">Category<\/th><th scope="col">Projected arrival<\/th><th scope="col">Actual arrival<\/th><th scope="col">Difference<\/th><th scope="col">Inspection status<\/th><th scope="col">Within \/ outside<\/th>/);
   assert.match(html, /Was Final/, 'a type changed on site says what was projected');
-  assert.match(html, /Outside by 105 min/);
-  assert.match(html, /class="arr-rv-flagged"/);
+  assert.match(html, /<td class="arr-status">Disapproved<\/td><td><span class="arr-flag"[^>]*>Outside by 105 min/, 'Accela status as entered, then the window');
+  assert.match(html, /<tr data-stop="[^"]*810009" [^>]*class="arr-rv-flagged arr-rv-alert">/, 'more than 300 minutes off: the whole row is red');
+  assert.equal((html.match(/arr-rv-alert/g) || []).length, 1);
   assert.match(html, /Entered time cannot be read/);
-  assert.match(html, /Entered, no projection/);
+  // Rows with no projection sit in their inspector's own table.
+  assert.match(html, /data-group="i:ZIZQQ"><h3>ZIZQQ<\/h3>[\s\S]*?<span class="arr-none">No projection<\/span>/);
+  assert.doesNotMatch(html, /Entered, no projection/);
+  assert.match(html, /data-group="nobody"><h3>Entered, no inspector<\/h3>/);
   assert.match(html, /Projected, no result entered/);
+  assert.match(html, /<td>Building<\/td>/);
+  assert.match(html, /<td>Electric<\/td>/, 'Accela spellings fold into four categories');
   assert.match(html, /calculated again from that day&#39;s route sheet with model synthetic-street/);
   assert.equal((html.match(/data-record-id=/g) || []).length, r.rows.length + r.unentered.length);
+  for (const show of ['flag', 'no_projection', 'unentered']) {
+    assert.match(html, new RegExp('<button type="button" class="m-tile arr-rv-filter[^"]*" data-show="' + show + '" aria-pressed="false"'));
+  }
+  assert.match(D.arrivalReviewHtml(r, {show: 'flag'}), /data-show="flag" aria-pressed="true"/);
 });
 
 test('earlier day: filters and the spreadsheet-shaped Copy list', () => {
   const r = review();
   const flagged = D.arrivalReviewHtml(r, {show: 'flag'});
-  assert.equal((flagged.match(/<tr data-stop=/g) || []).length, 2);
+  assert.equal((flagged.match(/<tr data-stop=/g) || []).length, 3);
+  assert.match(flagged, /Summary counts cover the full day/);
+  assert.match(flagged, /<span class="m-n">8<\/span>/, 'the summary keeps the whole day');
   assert.doesNotMatch(flagged, /Projected, no result entered/);
+  const notCompared = D.arrivalReviewHtml(r, {show: 'no_projection'});
+  assert.equal((notCompared.match(/<tr data-stop=/g) || []).length, 3);
+  assert.doesNotMatch(notCompared, /Projected, no result entered/);
+  const unentered = D.arrivalReviewHtml(r, {show: 'unentered'});
+  assert.equal((unentered.match(/<tr data-stop=/g) || []).length, 2);
+  assert.match(unentered, /<th scope="col">Inspector<\/th><th scope="col">Permit<\/th><th scope="col">Site address<\/th><th scope="col">Inspection type<\/th><th scope="col">Category<\/th><th scope="col">Projected arrival<\/th><th scope="col">Inspection status<\/th>/);
   const one = D.arrivalReviewHtml(r, {inspector: 'BIZCC'});
-  assert.doesNotMatch(one, /Pat Example · BIZAA<\/h3>/);
+  assert.doesNotMatch(one, /<h3>Pat Example<\/h3>/);
+  assert.match(one, /<h3>Sam Test<\/h3>/);
   const rows = D.arrivalReviewCopyRows(r, {});
-  assert.equal(rows.length, 6);
-  assert.equal(D.ARRIVAL_REVIEW_COPY_COLUMNS.length, rows[0].length);
-  const late = rows.find((x) => x[2] === 'SYN-2026-03001');
-  assert.equal(late[12], 'Outside');
-  assert.equal(late[14], 'FLAG');
-  assert.ok(late[10] > 0, 'difference is entered minus projected');
-  assert.ok(rows.some((x) => x[12] === 'No Projection'));
-  assert.ok(rows.some((x) => /^Yes \(projected Final\)$/.test(x[15])));
+  assert.equal(rows.length, r.rows.length + r.unentered.length);
+  for (const row of rows) assert.equal(row.length, D.ARRIVAL_REVIEW_COPY_COLUMNS.length);
+  assert.deepEqual([...D.ARRIVAL_REVIEW_COPY_COLUMNS.slice(0, 5)], ['Inspector', 'Permit Number', 'Site Address', 'Inspection Type', 'Category']);
+  assert.deepEqual([...rows.map((x) => x[0]).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3)], ['Pat Example', 'Sam Test', 'ZIZQQ']);
+  const late = rows.find((x) => x[1] === 'SYN-2026-03001');
+  assert.deepEqual([...late.slice(8)], ['10:40 AM', late[9], 'Disapproved', 'Outside', 105]);
+  assert.ok(late[9] > 0, 'difference is actual minus projected');
+  assert.ok(rows.some((x) => x[11] === 'No projection'));
+  assert.ok(rows.some((x) => / \(was Final\)$/.test(x[3])));
+  assert.ok(rows.every((x) => D.ARRIVAL_REVIEW_CATEGORIES.includes(x[4])));
+  const none = rows.filter((x) => x[11] === 'No result entered');
+  assert.equal(none.length, 2);
+  assert.equal(none[0][8], '');
+  assert.equal(D.arrivalReviewCopyRows(r, {show: 'flag'}).length, 3);
+  assert.equal(D.arrivalReviewCopyRows(r, {show: 'unentered'}).length, 2);
   assert.equal(D.arrivalSignedMinutes(-8), '−8 min');
   assert.equal(D.arrivalSignedMinutes(12.4), '+12 min');
 });
@@ -455,6 +488,8 @@ test('earlier day: malformed answers are refused whole; failures explain', () =>
   assert.equal(bad((o) => { o.rows[0].projected.projected = '8:30'; }), false);
   assert.equal(bad((o) => { o.summary.within = 'one'; }), false);
   assert.equal(bad((o) => { o.format = 'Other'; }), false);
+  assert.equal(bad((o) => { o.rows[0].category = 'Zoning'; }), false, 'only the four categories');
+  assert.equal(bad((o) => { delete o.unentered[0].category; }), false);
   const failed = D.parseArrivalReview({format: 'DashboardArrivalReview', schema: 1, date: DAY, state: 'failed', category: 'not_verified'});
   assert.match(D.arrivalReviewHtml(failed.review, {}), /live inspection source/);
   const injected = copy(REVIEW);

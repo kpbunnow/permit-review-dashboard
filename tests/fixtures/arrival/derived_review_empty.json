@@ -79,6 +79,7 @@
  "unentered": [
   {
    "address": "100 SAMPLE CT",
+   "category": "Building",
    "inspection_category": null,
    "inspection_id": "810001",
    "inspection_type": "Footing",
@@ -106,6 +107,7 @@
   },
   {
    "address": "101 SAMPLE CT",
+   "category": "Building",
    "inspection_category": null,
    "inspection_id": "810002",
    "inspection_type": "Rough",
@@ -133,6 +135,7 @@
   },
   {
    "address": "103 SAMPLE CT",
+   "category": "Building",
    "inspection_category": null,
    "inspection_id": "810003",
    "inspection_type": "Final",
@@ -160,6 +163,7 @@
   },
   {
    "address": "103 SAMPLE CT",
+   "category": "Building",
    "inspection_category": null,
    "inspection_id": "810004",
    "inspection_type": "Framing",
@@ -187,6 +191,7 @@
   },
   {
    "address": "120 SAMPLE CT",
+   "category": "Building",
    "inspection_category": null,
    "inspection_id": "810005",
    "inspection_type": "Final",
@@ -214,6 +219,7 @@
   },
   {
    "address": "415 N FIXTURE LN",
+   "category": "Plumbing",
    "inspection_category": "Plumbing",
    "inspection_id": "810008",
    "inspection_type": "Rough",
@@ -241,6 +247,7 @@
   },
   {
    "address": "2 E PLACEHOLDER ST",
+   "category": "Plumbing",
    "inspection_category": "Plumbing",
    "inspection_id": "810009",
    "inspection_type": "Final",

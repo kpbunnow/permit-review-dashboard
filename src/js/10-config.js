@@ -136,6 +136,9 @@ var CONFIG = {
     LOAD_AT_START: true,
     MAX_STOPS: 2000,
     MAX_REVIEW_RESULTS: 3000, // inspection_actuals' independent source budget
+    // 6.82: an earlier day's row more than this many minutes from its
+    // projection (either way) is drawn in red, to be looked at first.
+    REVIEW_ALERT_MINUTES: 300,
     GROUP_ORDER: ["Building", "Electric", "Plumbing", "HVAC"],
     COMPLETED_WHEN_RESULT: true
   },
