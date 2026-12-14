@@ -196,7 +196,7 @@ def _name(row):
 def _route_name(names):
     """One display name for an inspector's route (6.82). The names come
     from each stop's Accela record, which can spell one person more than
-    one way ("Stephen Sundstrom", "Steve Sundstrom", "Sundstrom") or leave
+    one way ("Patricia Example", "Pat Example", "Example") or leave
     it blank; before 6.82 any disagreement showed only the inspector code.
     Prefer a full first-and-last name, then the most common spelling, then
     the alphabetically first, so the choice never depends on row order."""
