@@ -353,7 +353,15 @@ test('entered results: done, passed and re-projected stops are read and shown', 
   assert.match(html, /<span class="arr-actual" title=""><\/span><span class="arr-status">Scheduled<\/span><span class="arr-note"><\/span>/);
   assert.match(html, /<span>Projected arrival<\/span><span>Actual arrival<\/span><span>Status<\/span><span>Notes<\/span>/);
   assert.match(html, /No result yet/);
-  assert.match(html, /2 results entered; later stops follow the one entered at 9:50 AM/);
+  assert.match(html, /3 results entered; later stops follow the one entered at 9:50 AM/);
+  // 6.85: a resulted stop whose route order Accela cleared is listed first,
+  // without a stop number or a time, and the route keeps its projection.
+  const cleared = s['810012'];
+  assert.equal(cleared.position, null);
+  assert.equal(D.arrivalStopDone(cleared), true);
+  assert.match(html, /6 of 6 stops · 5 permits · 8:30 AM–10:15 AM/);
+  assert.ok(html.indexOf('data-stop="' + cleared.key + '"') < html.indexOf('data-stop="' + s['810001'].key + '"'));
+  assert.match(D.arrivalStopHtml(cleared, trust), /<span class="arr-none arr-cleared" title="Accela cleared[^"]*">Resulted; route order cleared in Accela<\/span>.*8:20 AM/);
   assert.match(D.arrivalStopHtml(s['810004'], trust), /Projected from the inspector&#39;s latest entered result|Projected from the inspector's latest entered result/);
   const rows = D.arrivalCopyRows(D.arrivalBoard(e, {}), trust);
   const first = rows.find((r) => r[2] === s['810001'].parent.record_id);
@@ -363,6 +371,8 @@ test('entered results: done, passed and re-projected stops are read and shown', 
   assert.deepEqual([...D.ARRIVAL_COPY_COLUMNS.slice(8)], ['Actual Arrival', 'Status', 'Notes', 'Projection Note']);
   assert.ok(rows.some((r) => /No result entered yet/.test(r[11])));
   assert.ok(rows.some((r) => /Projected from the latest entered result/.test(r[11])));
+  const clearedRow = rows.find((r) => r[2] === cleared.parent.record_id);
+  assert.deepEqual([clearedRow[1], clearedRow[6], clearedRow[8], clearedRow[11]], ['', '', '8:20 AM', D.ARRIVAL_CLEARED_TEXT]);
   // The search reads the notes, and a malformed entered block is refused.
   assert.equal(D.arrivalBoard(e, {search: 'rebar'}).counts.shown, 1);
   const bad = copy(PROGRESS);
@@ -383,8 +393,15 @@ test('progress fields are checked strictly but stay optional', () => {
   assert.equal(bad((o) => { o.stops[0].actual = {minutes: 522, time: '8:42'}; }), false);
   assert.equal(bad((o) => { o.stops[0].actual = {minutes: 2000, time: '8:42 AM'}; }), false);
   assert.equal(bad((o) => { o.stops[0].progress = 'late'; }), false);
-  assert.equal(bad((o) => { o.stops[3].prediction.basis = 'guess'; }), false);
-  assert.equal(bad((o) => { o.stops[3].progress = 'planned'; }), false, 'a re-projected time must say so');
+  const again = (o) => o.stops.find((x) => x.inspection_id === '810004');
+  assert.equal(again(PROGRESS).progress, 'updated');
+  assert.equal(bad((o) => { again(o).prediction.basis = 'guess'; }), false);
+  assert.equal(bad((o) => { again(o).progress = 'planned'; }), false, 'a re-projected time must say so');
+  // 6.85: a cleared stop must come first, without a position or a time.
+  const clearedOf = (o) => o.stops.find((x) => x.inspection_id === '810012');
+  assert.equal(bad((o) => { clearedOf(o).position = 1; }), false);
+  assert.equal(bad((o) => { const r = o.routes.find((x) => x.inspector_id === 'BIZAA'); r.stops.push(r.stops.shift()); }), false);
+  assert.equal(bad((o) => { clearedOf(o).prediction = again(o).prediction; }), false);
   assert.equal(bad((o) => { o.routes[0].progress.through = 'soon'; }), false);
   assert.equal(bad((o) => { o.progress.state = 'maybe'; }), false);
   const unavailable = copy(STREET);

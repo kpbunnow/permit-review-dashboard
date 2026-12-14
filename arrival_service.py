@@ -203,12 +203,27 @@ def _route_name(names):
     return arrival_review.route_name(names)
 
 
-def route_board(rows):
+def order_cleared(row):
+    """6.85 (maintainer): a resulted inspection whose route order Accela
+    cleared when the result was saved (report_scripts.ROUTE_DAY_SQL). It is
+    on the inspector's day but has no place on the planned route, so it gets
+    no stop number and is left out of the projection (a route with an
+    unusable stop would lose every time, arrival_engine.project_day)."""
+    return row["RouteOrder"] is None and row["ResultType"] is not None and \
+        (row["Status"] or "").upper() != "SCHEDULED"
+
+
+def route_board(rows, entered_minutes=None):
     """Group, order and flag every route without a model (route-only mode).
 
     Positions follow the verified route order with the reference's
     truncation and stable source-order tie-break; unreadable orders go last
-    (R-RD-7). Returns (routes, stops) in the envelope's shape."""
+    (R-RD-7). A resulted stop whose order was cleared (order_cleared) comes
+    first, without a position, in the order its result was entered
+    (``entered_minutes``: {stop key: minutes}, from today's entered
+    results), then by inspection number. Returns (routes, stops) in the
+    envelope's shape."""
+    entered_minutes = entered_minutes or {}
     stops, groups, unassigned = {}, {}, []
     for row in rows:
         key = stop_key(row)
@@ -228,12 +243,18 @@ def route_board(rows):
             "actual": None, "progress": None,
         }
         stops[key] = stop
+        cleared = order_cleared(row)
+        if cleared:
+            stop["flags"].append("order_cleared")
         if stop["inspector_id"] is None:
             stop["reasons"].append(arrival_engine.REASON_UNASSIGNED)
             unassigned.append(key)
             continue
         # Reasons visible without a model (U-4); the engine adds the rest
         # (type, and the route-wide suspension) when it runs.
+        if cleared:
+            groups.setdefault(stop["inspector_id"], []).append((None, stop))
+            continue
         if order is None:
             stop["reasons"].append(arrival_engine.REASON_ORDER)
         elif order <= 0:
@@ -245,7 +266,11 @@ def route_board(rows):
     for inspector in sorted(groups):
         members = groups[inspector]
         usable = [m for m in members if m[0] is not None]
-        ordered = sorted(usable, key=lambda m: m[0]) + [m for m in members if m[0] is None]
+        cleared = [m for m in members if "order_cleared" in m[1]["flags"]]
+        cleared.sort(key=lambda m: (entered_minutes.get(m[1]["key"]) is None,
+                                    entered_minutes.get(m[1]["key"]) or 0))
+        ordered = sorted(usable, key=lambda m: m[0]) + \
+            [m for m in members if m[0] is None and "order_cleared" not in m[1]["flags"]]
         dupes = _different_site_ties(usable)
         flags = []
         if dupes:
@@ -257,6 +282,7 @@ def route_board(rows):
             stop["position"] = position
             if order in dupes:
                 stop["flags"].append("duplicate_order")
+        ordered = cleared + ordered
         routes.append({
             "inspector_id": inspector, "inspector_name": name,
             "state": "not_projected", "flags": flags, "unknown_inspector": None, "home_category": None,
@@ -298,18 +324,22 @@ def _model_block(pack_state):
 
 
 def _engine_rows(rows):
+    """The planned route stops the engine projects: every row except the
+    resulted ones whose order was cleared (order_cleared, 6.85)."""
     return [{"key": stop_key(row), "inspector_id": row["InspectorId"], "route_order": row["RouteOrder"],
              "address": row["Address"], "inspection_type": row["InspectionType"],
              "inspection_category": row["InspectionCategory"],
              # 6.71: Accela's address coordinates; the engine measures a leg
              # with them when both stops have usable ones.
-             "x": row.get("X"), "y": row.get("Y")} for row in rows]
+             "x": row.get("X"), "y": row.get("Y")} for row in rows if not order_cleared(row)]
 
 
 def _apply_projection(routes, stops, day, model):
     by_id = dict((r["inspector"], r) for r in day["routes"])
     for route in routes:
-        calc = by_id[route["inspector_id"]]
+        calc = by_id.get(route["inspector_id"])
+        if calc is None:                 # only cleared stops: nothing planned left
+            continue
         route["state"] = calc["state"]
         route["unknown_inspector"] = calc["unknown_inspector"]
         # The model's home category for this inspector groups the board
@@ -323,7 +353,9 @@ def _apply_projection(routes, stops, day, model):
             if flag not in route["flags"]:
                 route["flags"].append(flag)
     for key, stop in stops.items():
-        calc = day["stops"][key]
+        calc = day["stops"].get(key)
+        if calc is None:                 # an order_cleared stop
+            continue
         for reason in calc["reasons"]:
             if reason not in stop["reasons"]:
                 stop["reasons"].append(reason)
@@ -372,6 +404,21 @@ def entered_results(actual_rows):
     return out
 
 
+def _entered(actual_rows):
+    """(entered_results, {stop key: entered minutes when readable})."""
+    out, minutes, seen = entered_results(actual_rows), {}, set()
+    for row in actual_rows or []:
+        ident = [_clean(row.get(name)) for name in IDENTITY_COLUMNS]
+        key = "|".join(x or "" for x in ident)
+        if not all(ident) or key in seen:
+            continue
+        seen.add(key)            # the first row wins, as in entered_results
+        got = arrival_actuals.parse_minutes(_clean(row.get("CompletedClock")), _clean(row.get("CompletedAmPm")))
+        if got is not None:
+            minutes[key] = got
+    return out, minutes
+
+
 def build_envelope(date, rows, source, pack_state=None, model=None, calculated_at=None,
                    actual_rows=None, actuals_failed=False):
     """The derived answer for ``date``.
@@ -384,7 +431,11 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
     inspections so far (None: not read); ``actuals_failed``: they could not
     be read. Raises RouteError for an unusable answer."""
     clean = check_rows(rows, date)
-    routes, stops, unassigned = route_board(clean)
+    # 6.84: what was entered for each finished stop (time, status, note),
+    # whether or not times are projected; 6.85: it also orders the stops
+    # whose route order was cleared.
+    entered, entered_min = _entered(actual_rows)
+    routes, stops, unassigned = route_board(clean, entered_min)
     model_block = _model_block(pack_state)
     progress = {"state": "not_read", "results": None, "updated": None}
     if model_block["state"] == "ready":
@@ -406,9 +457,6 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
             progress = _apply_progress(routes, stops, clean, actual_rows, model)
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    # 6.84: what was entered for each finished stop (time, status, note),
-    # whether or not times are projected.
-    entered = entered_results(actual_rows)
     for key, stop in stops.items():
         stop["entered"] = entered.get(key)
     # 6.83: the four categories staff sort inspections by (Building,

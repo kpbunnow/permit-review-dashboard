@@ -59,17 +59,28 @@ class QueryTests(unittest.TestCase):
         self.assertEqual(SQL.count("?"), 1)
         self.assertTrue(rs.ROUTE_DAY_SQL.rstrip().endswith("EXEC (@q, @p_date) AT ERDBPROD;"))
         self.assertEqual(sd.binding_problems(rs.ROUTE_DAY_SQL, ["@p_date"], "ERDBPROD"), [])
-        self.assertIn("i.DATE_SCHEDULED >= @d AND i.DATE_SCHEDULED < DATEADD(day, 1, @d)", SQL)
+        self.assertIn("B.G6_ACT_DD >= @d AND B.G6_ACT_DD < DATEADD(day, 1, @d)", SQL)
 
     def test_the_route_sheet_population(self):
         # The SSRS route sheet's filters (Q-1): Building records, the day,
-        # a route order set; no status filter (resulted stops keep their
-        # order and stay on the route).
-        self.assertIn("r.RECORD_TYPE_TYPE = 'Building' AND i.ROUTE_ORDER IS NOT NULL", SQL)
-        self.assertIn("FROM dbo.V_INSPECTION AS i JOIN dbo.V_RECORD AS r ON r.RECORD_ID = i.RECORD_ID", SQL)
-        where = SQL[SQL.index("\nWHERE "):]
-        self.assertNotIn("STATUS", where.replace("REC_STATUS", ""))
+        # a route order set. 6.85 (maintainer): read from G6ACTION itself
+        # (V_INSPECTION could repeat an inspection through its comment
+        # joins), with the view's rules, and a resulted inspection whose
+        # order was cleared when the result was saved stays on the day.
+        self.assertIn("FROM dbo.B1PERMIT AS A JOIN dbo.G6ACTION AS B ON B.SERV_PROV_CODE = A.SERV_PROV_CODE", SQL)
+        self.assertNotIn("V_INSPECTION", SQL)
+        self.assertNotIn("V_RECORD", SQL)
+        self.assertNotIn("BACTIVITY_COMMENT", SQL)
+        self.assertIn("A.REC_STATUS = 'A' AND B.REC_STATUS = 'A' AND A.B1_PER_TYPE = 'Building' "
+                      "AND B.G6_STATUS <> 'Rescheduled' AND (NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') IS NOT NULL "
+                      "OR (B.G6_STATUS <> 'Scheduled' AND ISNULL(B.INSP_RESULT_TYPE,'') <> ''))", SQL)
+        self.assertIn("NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') AS RouteOrder", SQL)
+        self.assertIn("CONVERT(varchar(10), B.G6_ACT_DD, 23) AS ScheduledDate", SQL)
+        # As the view gave it: no result type while the status is Scheduled.
+        self.assertIn("CASE WHEN B.G6_STATUS = 'Scheduled' THEN NULL ELSE NULLIF(B.INSP_RESULT_TYPE,'') END AS ResultType", SQL)
         self.assertNotIn("INSP_SEQ_NBR", SQL)                # not the route order (IA0)
+        # One row per inspection: no join that can repeat one.
+        self.assertEqual(SQL.count(" JOIN "), 1)
 
     def test_the_address_is_written_as_the_route_sheet_writes_it(self):
         # Unit between the direction and the street, no "#" (Q-6): the
@@ -90,13 +101,13 @@ class QueryTests(unittest.TestCase):
 
     def test_the_inspector_is_the_inspections_own(self):
         # 6.83 (maintainer): the code from the same G6ACTION row as the
-        # names (and the completed results); the view's only as a fallback.
-        sql = rs.ROUTE_DAY_SQL.replace("''", "'")
-        self.assertIn("COALESCE(NULLIF(LTRIM(RTRIM(g.GA_USERID)),''), NULLIF(LTRIM(RTRIM(i.INSPECTOR_USERID)),'')) AS InspectorId", sql)
+        # names (and the completed results).
+        self.assertIn("NULLIF(LTRIM(RTRIM(B.GA_USERID)),'') AS InspectorId", SQL)
+        self.assertIn("NULLIF(LTRIM(RTRIM(B.GA_FNAME)),'') AS InspectorFirst", SQL)
 
     def test_no_contact_or_requestor_fields_are_read(self):
         for name in ("REQUESTOR", "CONTACT_", "PHONE", "COMMENT", "EMAIL"):
-            self.assertNotIn(name, SQL.upper().replace("RECORD_TYPE_CATEGORY", ""), name)
+            self.assertNotIn(name, SQL.upper(), name)
 
     def test_one_row_over_the_budget_so_an_overflow_is_refused_not_cut(self):
         budget = sd.DATABASE_VIEWS["route_day"]["payload"]

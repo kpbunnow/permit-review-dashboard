@@ -8556,9 +8556,20 @@ function parseArrivalEnvelope(obj, date){
       return no("a route is malformed");
     }
     inspectors[route.inspector_id] = true;
+    // 6.85: resulted stops whose route order Accela cleared come first,
+    // with no position and no time; the planned stops follow, numbered 1..n.
+    var cleared = 0;
     for (var s = 0; s < route.stops.length; s++) {
       if (!place(route.stops[s])) return no("a route names an unknown or repeated stop");
-      if (byKey[route.stops[s]].inspector_id !== route.inspector_id || byKey[route.stops[s]].position !== s + 1) {
+      var member = byKey[route.stops[s]];
+      if (member.flags.indexOf("order_cleared") >= 0) {
+        if (cleared !== s || member.position !== null || member.prediction) {
+          return no("a cleared stop is out of place");
+        }
+        cleared++;
+      }
+      if (member.inspector_id !== route.inspector_id ||
+          (s >= cleared && member.position !== s + 1 - cleared)) {
         return no("a stop belongs to another inspector or route position");
       }
       if (byKey[route.stops[s]].prediction && route.state !== "projected") return no("a route without times has a time");
@@ -8789,6 +8800,14 @@ function arrivalGroupKey(g){ return g.id ? "i:" + g.id : "unassigned"; }
 var ARRIVAL_COPY_COLUMNS = ["Inspector", "Order", "Permit Number", "Site Address", "Inspection Type", "Category",
   "Projected Arrival", "Window", "Actual Arrival", "Status", "Notes", "Projection Note"];
 
+// 6.85 (maintainer): Accela clears a stop's route order when its result is
+// saved, so a resulted stop comes back with no order (the server's
+// arrival_service.order_cleared). It is listed first, without a stop
+// number or a projected time, in the order its result was entered.
+var ARRIVAL_CLEARED_TEXT = "Resulted; route order cleared in Accela";
+var ARRIVAL_CLEARED_TITLE = "Accela cleared this inspection's route order when its result was saved, " +
+  "so it has no place on the planned route and no projected time";
+
 // The stop's status (6.84): the entered result's, else the route's.
 function arrivalStopStatus(stop){
   return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
@@ -8808,6 +8827,7 @@ function arrivalCopyRows(board, trust){
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
       if (p && p.low_confidence) notes.push("Low confidence");
       if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
+      if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
       var e = s.entered || {};
       rows.push([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
         p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", e.time || (s.actual ? s.actual.time : ""),
@@ -8836,6 +8856,8 @@ function arrivalStopHtml(stop, trust){
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
       (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "") +
       (stop.progress === "passed" ? '<span class="arr-passed" title="A later stop on this route has a result; this one has none yet">No result yet</span>' : "");
+  } else if (stop.flags.indexOf("order_cleared") >= 0) {
+    when = '<span class="arr-none arr-cleared" title="' + esc(ARRIVAL_CLEARED_TITLE) + '">' + esc(ARRIVAL_CLEARED_TEXT) + '</span>';
   } else {
     when = '<span class="arr-none">' + esc(stop.reasons.length ? arrivalReasonText(stop) : "No projected time") + '</span>';
   }

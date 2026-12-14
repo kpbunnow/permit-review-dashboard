@@ -1220,27 +1220,45 @@ ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC;
 # rule here was checked on the city PC on December 13, 2026
 # (docs/SQL_INTAKE_IA_ROUTE_DAY.md; counts only):
 #   - It copies the SSRS report "Inspection Route Sheet For Projection" (the
-#     sheet the arrival model learned from): Building records
-#     (V_RECORD.RECORD_TYPE_TYPE), inspections scheduled on the day, and only
-#     those the inspector has given a route order. No status filter: a
-#     resulted stop keeps its order and stays on the route. That report reads
-#     the AccelaReporting daily copy; inspectors set the order the same
-#     morning, so this reads live V_INSPECTION through ERDBPROD instead.
+#     sheet the arrival model learned from): Building records, inspections
+#     scheduled on the day, and those the inspector has given a route order.
+#     That report reads the AccelaReporting daily copy; inspectors set the
+#     order the same morning, so this reads Accela live through ERDBPROD.
 #     Over four weeks the live and copied inspections, types and categories
 #     agreed for all 2,362 routed stops.
-#   - ROUTE_ORDER (varchar) is a whole positive number, a relative rank;
-#     G6ACTION.INSP_SEQ_NBR is NOT the route order (it follows the type).
+#   - 6.85 (maintainer, December 14, 2026): read straight from Accela's
+#     inspection table, G6ACTION (one row per inspection), joined to its
+#     record, B1PERMIT, with V_INSPECTION's own rules (both rows active, not
+#     Rescheduled). The maintainer's copy of the view's definition showed
+#     two things. Its route order is G6ACTION.G6_REC_TYP (the IA0 intake
+#     looked for a column named like "order" and missed it). And it joins
+#     the request and result comments without keeping one of each, so an
+#     inspection with two such comments came back twice, and one duplicated
+#     inspection made arrival_service refuse the whole day.
+#   - 6.85 (maintainer): saving a result clears the route order. On
+#     December 14, 2026 every one of the day's resulted inspections had a
+#     blank G6_REC_TYP, last updated by its inspector at its result time,
+#     while every scheduled one kept its order. So a resulted inspection
+#     with no route order stays on the day too (a result type set and the
+#     status no longer Scheduled); arrival_service places it without a
+#     stop number. Nothing is remembered outside Accela (maintainer: "straight
+#     out of Accela or not at all").
+#   - ROUTE_ORDER (G6_REC_TYP, varchar) is a whole positive number, a
+#     relative rank; G6ACTION.INSP_SEQ_NBR is NOT the route order (it follows
+#     the type).
+#   - The record category is B1PERMIT's B1_PER_CATEGORY, the column the
+#     completed results (INSPECTION_ACTUALS_SQL) and so the model's training
+#     read; the result type is blank while the status is Scheduled, as the
+#     view gave it.
 #   - The address is written as the sheet writes it: number, fraction,
 #     direction, UNIT, street, suffix, suffix direction, no "#" (the model's
 #     address keys come from the sheet; ADDRESS_LINE_SQL's ", #unit" form
 #     matched only 93%). Primary address first, as everywhere else: 2,313 of
 #     2,362 identical.
 #   - The inspector is the one on the inspection itself (6.83, maintainer):
-#     G6ACTION's GA_USERID, the same row its names come from (one row per
-#     inspection, G6_ACT_NUM unique per agency) and the same column the
-#     completed results (INSPECTION_ACTUALS_SQL) and so the model's training
-#     use; V_INSPECTION's INSPECTOR_USERID only when that row has none. The
-#     code, not the name, groups a route (two inspectors share a last name).
+#     G6ACTION's GA_USERID, GA_FNAME and GA_LNAME, the columns the completed
+#     results use. The code, not the name, groups a route (two inspectors
+#     share a last name).
 #   - X and Y (6.71) are the same address row's B1_X_COORD/B1_Y_COORD:
 #     Accela's grid in feet (arrival_engine.COORD_BOX). Over the same four
 #     weeks 2,243 of 2,362 stops had both; 0 means none (NULLIF). The engine
@@ -1260,40 +1278,46 @@ ROUTE_ADDRESS_SQL = """    SELECT TOP 1 UPPER(LTRIM(
            CONVERT(varchar(20), CAST(NULLIF(y.B1_X_COORD, 0) AS decimal(12,2))) AS X,
            CONVERT(varchar(20), CAST(NULLIF(y.B1_Y_COORD, 0) AS decimal(12,2))) AS Y
     FROM dbo.B3ADDRES AS y
-    WHERE y.SERV_PROV_CODE = 'MADISON' AND y.B1_PER_ID1 = i.T_ID1
-      AND y.B1_PER_ID2 = i.T_ID2 AND y.B1_PER_ID3 = i.T_ID3 AND y.REC_STATUS = 'A'
+    WHERE y.SERV_PROV_CODE = 'MADISON' AND y.B1_PER_ID1 = A.B1_PER_ID1
+      AND y.B1_PER_ID2 = A.B1_PER_ID2 AND y.B1_PER_ID3 = A.B1_PER_ID3 AND y.REC_STATUS = 'A'
     ORDER BY ISNULL(NULLIF(y.B1_PRIMARY_ADDR_FLG,''),'N') DESC, y.B1_ADDRESS_NBR"""
 
-# The routed stops: shared by ROUTE_DAY_SQL and its count-only probe.
+# The day's stops: shared by ROUTE_DAY_SQL and its count-only probe. A
+# stop has a route order, or has a result and lost its order when the
+# result was saved (6.85).
 ROUTE_DAY_CANDIDATE_FROM_SQL = (
-    "FROM dbo.V_INSPECTION AS i JOIN dbo.V_RECORD AS r ON r.RECORD_ID = i.RECORD_ID "
-    "WHERE r.RECORD_TYPE_TYPE = 'Building' AND i.ROUTE_ORDER IS NOT NULL")
+    "FROM dbo.B1PERMIT AS A JOIN dbo.G6ACTION AS B "
+    "ON B.SERV_PROV_CODE = A.SERV_PROV_CODE AND B.B1_PER_ID1 = A.B1_PER_ID1 "
+    "AND B.B1_PER_ID2 = A.B1_PER_ID2 AND B.B1_PER_ID3 = A.B1_PER_ID3 "
+    "WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A' AND B.REC_STATUS = 'A' "
+    "AND A.B1_PER_TYPE = 'Building' AND B.G6_STATUS <> 'Rescheduled' "
+    "AND (NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') IS NOT NULL "
+    "OR (B.G6_STATUS <> 'Scheduled' AND ISNULL(B.INSP_RESULT_TYPE,'') <> ''))")
 
 ROUTE_DAY_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 DECLARE @d date = ?;
 
 SELECT TOP (2001) 'MADISON' AS Agency,
-       i.T_ID1 AS AccelaID1, i.T_ID2 AS AccelaID2, i.T_ID3 AS AccelaID3,
-       CONVERT(varchar(20), i.INSPECTION_ID) AS InspectionId,
-       i.RECORD_ID AS RecordID,
-       CONVERT(varchar(10), i.DATE_SCHEDULED, 23) AS ScheduledDate,
-       COALESCE(NULLIF(LTRIM(RTRIM(g.GA_USERID)),''), NULLIF(LTRIM(RTRIM(i.INSPECTOR_USERID)),'')) AS InspectorId,
-       NULLIF(LTRIM(RTRIM(g.GA_FNAME)),'') AS InspectorFirst,
-       NULLIF(LTRIM(RTRIM(g.GA_LNAME)),'') AS InspectorLast,
-       NULLIF(LTRIM(RTRIM(i.ROUTE_ORDER)),'') AS RouteOrder,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
+       CONVERT(varchar(20), B.G6_ACT_NUM) AS InspectionId,
+       A.B1_ALT_ID AS RecordID,
+       CONVERT(varchar(10), B.G6_ACT_DD, 23) AS ScheduledDate,
+       NULLIF(LTRIM(RTRIM(B.GA_USERID)),'') AS InspectorId,
+       NULLIF(LTRIM(RTRIM(B.GA_FNAME)),'') AS InspectorFirst,
+       NULLIF(LTRIM(RTRIM(B.GA_LNAME)),'') AS InspectorLast,
+       NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') AS RouteOrder,
        NULLIF(a.Address,'') AS Address,
-       i.INSPECTION_TYPE AS InspectionType,
-       r.RECORD_TYPE_CATEGORY AS InspectionCategory,
-       i.STATUS AS Status, i.RESULT_TYPE AS ResultType,
+       NULLIF(B.G6_ACT_TYP,'') AS InspectionType,
+       NULLIF(A.B1_PER_CATEGORY,'') AS InspectionCategory,
+       NULLIF(B.G6_STATUS,'') AS Status,
+       CASE WHEN B.G6_STATUS = 'Scheduled' THEN NULL ELSE NULLIF(B.INSP_RESULT_TYPE,'') END AS ResultType,
        a.X AS X, a.Y AS Y
 /* ROUTE_DAY_CANDIDATES */
-  AND i.DATE_SCHEDULED >= @d AND i.DATE_SCHEDULED < DATEADD(day, 1, @d)
-ORDER BY i.INSPECTOR_USERID, i.INSPECTION_ID;
+  AND B.G6_ACT_DD >= @d AND B.G6_ACT_DD < DATEADD(day, 1, @d)
+ORDER BY B.GA_USERID, B.G6_ACT_NUM;
 """.replace("/* ROUTE_DAY_CANDIDATES */",
             ROUTE_DAY_CANDIDATE_FROM_SQL.replace(" WHERE ",
-            "\nLEFT JOIN dbo.G6ACTION AS g\n  ON g.SERV_PROV_CODE = 'MADISON' AND g.B1_PER_ID1 = i.T_ID1"
-            " AND g.B1_PER_ID2 = i.T_ID2\n AND g.B1_PER_ID3 = i.T_ID3 AND g.G6_ACT_NUM = i.INSPECTION_ID"
             "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL + "\n) AS a\nWHERE ", 1)),
     params=("@p_date",))
 
@@ -1315,9 +1339,11 @@ ORDER BY i.INSPECTOR_USERID, i.INSPECTION_ID;
 #   - The inspector's code and name (6.83) are the result's own: G6ACTION's
 #     GA_USERID, GA_FNAME and GA_LNAME, as on today's routes. Staff names
 #     only; no contact field is read.
-#   - The planned route order and scheduled day come from V_INSPECTION
-#     (the route_day source), so a day's planned order and its completed
-#     order can be compared; blank when Accela has none.
+#   - The planned route order and scheduled day are the same G6ACTION
+#     row's G6_REC_TYP and G6_ACT_DD (6.85; V_INSPECTION before, which could
+#     repeat an inspection), so a day's planned order and its completed
+#     order can be compared; blank when Accela has none (and saving a result
+#     clears the order, see ROUTE_DAY_SQL).
 #   - The address and Accela's coordinates are the route_day address
 #     (ROUTE_ADDRESS_SQL), so legs are measured the same way when training
 #     as when projecting.
@@ -1367,8 +1393,8 @@ SELECT TOP (3001) 'MADISON' AS Agency,
        A.B1_PER_TYPE AS RecordType,
        A.B1_PER_CATEGORY AS InspectionCategory,
        B.G6_STATUS AS Status, B.INSP_RESULT_TYPE AS ResultType,
-       CONVERT(varchar(10), v.DATE_SCHEDULED, 23) AS ScheduledDate,
-       NULLIF(LTRIM(RTRIM(v.ROUTE_ORDER)),'') AS RouteOrder,
+       CONVERT(varchar(10), B.G6_ACT_DD, 23) AS ScheduledDate,
+       NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') AS RouteOrder,
        NULLIF(ad.Address,'') AS Address,
        ad.X AS X, ad.Y AS Y,
        CASE WHEN LEN(nt.Note) > 300 THEN LEFT(nt.Note, 297) + N'...' ELSE nt.Note END AS ResultComment
@@ -1377,9 +1403,7 @@ SELECT TOP (3001) 'MADISON' AS Agency,
 ORDER BY B.GA_USERID, B.G6_ACT_NUM;
 """.replace("/* ACTUALS_CANDIDATES */",
             INSPECTION_ACTUALS_FROM_SQL.replace(" WHERE ",
-            "\nLEFT JOIN dbo.V_INSPECTION AS v\n  ON v.T_ID1 = A.B1_PER_ID1 AND v.T_ID2 = A.B1_PER_ID2"
-            " AND v.T_ID3 = A.B1_PER_ID3 AND v.INSPECTION_ID = B.G6_ACT_NUM"
-            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL.replace("i.T_ID", "A.B1_PER_ID") + "\n) AS ad"
+            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL + "\n) AS ad"
             "\nOUTER APPLY (\n" + RESULT_NOTE_SQL + "\n) AS nt\nWHERE ", 1)),
     params=("@p_date",))
 
@@ -1634,10 +1658,11 @@ DB_PROBES = (
      "A.B1_PER_ID2, A.B1_PER_ID3 " + ISSUANCE_CANDIDATE_FROM_SQL +
      " AND nr.REVIEW_BASIS IS NOT NULL) AS permits")),
     # 6.70: today's routed Building inspections, the stops ROUTE_DAY_SQL lists
+    # (6.85: and those resulted today that lost their order)
     # (0 is normal before inspectors set their routes, and on weekends).
     ("db_route_day_live",
-     remote_count(ROUTE_DAY_CANDIDATE_FROM_SQL + " AND i.DATE_SCHEDULED >= CAST(GETDATE() AS date) "
-     "AND i.DATE_SCHEDULED < DATEADD(day, 1, CAST(GETDATE() AS date))")),
+     remote_count(ROUTE_DAY_CANDIDATE_FROM_SQL + " AND B.G6_ACT_DD >= CAST(GETDATE() AS date) "
+     "AND B.G6_ACT_DD < DATEADD(day, 1, CAST(GETDATE() AS date))")),
     # 6.72: yesterday's completed inspections, the actuals the arrival model
     # is trained on (0 after a weekend or holiday).
     ("db_inspection_actuals_live",

@@ -3,11 +3,11 @@
  "counts": {
   "incomplete_routes": 1,
   "not_projected_routes": 1,
-  "permits": 10,
+  "permits": 11,
   "projected_routes": 2,
   "projected_stops": 7,
   "routes": 4,
-  "stops": 11,
+  "stops": 12,
   "unassigned": 1
  },
  "date": "2026-12-14",
@@ -30,7 +30,7 @@
   "state": "ready"
  },
  "progress": {
-  "results": 2,
+  "results": 3,
   "state": "applied",
   "updated": 2
  },
@@ -40,15 +40,16 @@
    "home_category": "Building",
    "inspector_id": "BIZAA",
    "inspector_name": "Pat Example",
-   "permits": 4,
+   "permits": 5,
    "progress": {
-    "completed": 2,
+    "completed": 3,
     "through": "9:50 AM",
     "through_min": 590,
     "updated": 2
    },
    "state": "projected",
    "stops": [
+    "MADISON|26SYN|00000|70012|810012",
     "MADISON|26SYN|00000|70001|810001",
     "MADISON|26SYN|00000|70002|810002",
     "MADISON|26SYN|00000|70003|810003",
@@ -108,12 +109,48 @@
   "fetched_at": "2026-12-14T14:00:00Z",
   "freshness": "live",
   "query_hash": "0123456789abcdef",
-  "rows": 11,
+  "rows": 12,
   "schema": 1,
-  "snapshot_hash": "f002dbc199637542882ac240fb59a6e84946914d84b280f2f1eb9fe5a475fb8c",
+  "snapshot_hash": "d21bd40cc3432430490b538b471e7114ebabcaa47fee1b0ba75fa52a1b7ec878",
   "state": "complete"
  },
  "stops": [
+  {
+   "actual": {
+    "minutes": 500,
+    "time": "8:20 AM"
+   },
+   "address": "140 SAMPLE CT",
+   "category": "Building",
+   "entered": {
+    "note": null,
+    "status": "Approved",
+    "time": "8:20 AM"
+   },
+   "flags": [
+    "order_cleared"
+   ],
+   "inspection_category": null,
+   "inspection_id": "810012",
+   "inspection_type": "Insulation",
+   "inspector_id": "BIZAA",
+   "inspector_name": "Pat Example",
+   "key": "MADISON|26SYN|00000|70012|810012",
+   "parent": {
+    "agency": "MADISON",
+    "id1": "26SYN",
+    "id2": "00000",
+    "id3": "70012",
+    "record_id": "SYN-2026-01012"
+   },
+   "position": null,
+   "prediction": null,
+   "progress": null,
+   "reasons": [],
+   "result": "Approved",
+   "route_order": null,
+   "status": "Approved"
+  },
   {
    "actual": {
     "minutes": 522,

@@ -151,6 +151,10 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   done, not entered. Results are often entered late, so check freshness and
   incomplete-route notices before answering a caller. Tied orders at different
   sites may swap.
+- Accela clears an inspection's route order when its result is saved. Those
+  inspections stay on the board, at the top of their inspector's list in the
+  order their results were entered, marked **Resulted; route order cleared in
+  Accela**, with no stop number or projected time.
 - **Earlier day's results** (the switch at the left of the bar) shows a past day's
   morning projection beside each inspection's entered time: summary cards,
   one row per inspector by name with an **All inspectors** total, then each
