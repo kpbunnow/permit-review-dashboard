@@ -82,6 +82,17 @@ class QueryTests(unittest.TestCase):
         # One row per inspection: no join that can repeat one.
         self.assertEqual(SQL.count(" JOIN "), 1)
 
+    def test_no_two_table_aliases_differ_only_in_case(self):
+        # 6.85 hotfix: SQL Server compares aliases without case, so B1PERMIT
+        # "A" and the address APPLY "a" failed with error 1011 on the city
+        # PC. The completed-inspections query shares the address APPLY.
+        for name, sql in (("route_day", SQL), ("inspection_actuals", rs.INSPECTION_ACTUALS_SQL.replace("''", "'"))):
+            aliases = re.findall(r"(?:FROM|JOIN)\s+dbo\.\w+\s+AS\s+(\w+)", sql)
+            aliases += re.findall(r"\n\) AS (\w+)", sql)
+            folded = [x.lower() for x in aliases]
+            self.assertGreaterEqual(len(aliases), 4, name)
+            self.assertEqual(len(folded), len(set(folded)), (name, aliases))
+
     def test_the_address_is_written_as_the_route_sheet_writes_it(self):
         # Unit between the direction and the street, no "#" (Q-6): the
         # model's address keys were learned from that text.

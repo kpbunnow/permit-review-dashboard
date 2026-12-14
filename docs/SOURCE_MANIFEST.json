@@ -425,7 +425,7 @@
       ],
       "role": "records",
       "schema": 1,
-      "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status; says nothing about inspections without a route order or on other record types"
+      "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status, and (6.85) the day's resulted ones whose order Accela cleared when the result was saved; says nothing about other unrouted inspections or other record types"
     },
     "tasks": {
       "acceptance": "SA04 current assignment (accepted 2026-12-08)",

@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.85"
+VERSION = "6.86"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -709,7 +709,7 @@ DATABASE_VIEWS = {
                               # its grid); the engine measures legs with them.
                               "X", "Y"),
                   "grain": "one row per routed inspection",
-                  "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status; says nothing about inspections without a route order or on other record types",
+                  "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status, and (6.85) the day's resulted ones whose order Accela cleared when the result was saved; says nothing about other unrouted inspections or other record types",
                   "params": ({"name": "date", "type": "date", "required": True},),
                   "reader": "server",
                   "payload": ROUTE_DAY_PAYLOAD_BUDGET},

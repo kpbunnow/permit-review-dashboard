@@ -1307,18 +1307,18 @@ SELECT TOP (2001) 'MADISON' AS Agency,
        NULLIF(LTRIM(RTRIM(B.GA_FNAME)),'') AS InspectorFirst,
        NULLIF(LTRIM(RTRIM(B.GA_LNAME)),'') AS InspectorLast,
        NULLIF(LTRIM(RTRIM(B.G6_REC_TYP)),'') AS RouteOrder,
-       NULLIF(a.Address,'') AS Address,
+       NULLIF(ad.Address,'') AS Address,
        NULLIF(B.G6_ACT_TYP,'') AS InspectionType,
        NULLIF(A.B1_PER_CATEGORY,'') AS InspectionCategory,
        NULLIF(B.G6_STATUS,'') AS Status,
        CASE WHEN B.G6_STATUS = 'Scheduled' THEN NULL ELSE NULLIF(B.INSP_RESULT_TYPE,'') END AS ResultType,
-       a.X AS X, a.Y AS Y
+       ad.X AS X, ad.Y AS Y
 /* ROUTE_DAY_CANDIDATES */
   AND B.G6_ACT_DD >= @d AND B.G6_ACT_DD < DATEADD(day, 1, @d)
 ORDER BY B.GA_USERID, B.G6_ACT_NUM;
 """.replace("/* ROUTE_DAY_CANDIDATES */",
             ROUTE_DAY_CANDIDATE_FROM_SQL.replace(" WHERE ",
-            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL + "\n) AS a\nWHERE ", 1)),
+            "\nOUTER APPLY (\n" + ROUTE_ADDRESS_SQL + "\n) AS ad\nWHERE ", 1)),
     params=("@p_date",))
 
 # Completed inspections on one day (6.72): the actual times the arrival
