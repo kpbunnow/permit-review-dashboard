@@ -494,12 +494,14 @@ class HandlerTests(unittest.TestCase):
         status, _headers, body = self._req(sd.MANUAL_PATH)
         self.assertEqual(status, 404)
         self.assertIn(b"python tools/build_manual.py", body)
+        self.assertEqual(self._req(sd.MANUAL_PATH, "HEAD")[0], 404)
         with open(sd.MANUAL_FILENAME, "wb") as fh:
             fh.write(b"<!doctype html><title>Synthetic manual</title>")
         try:
             status, headers, body = self._req(sd.MANUAL_PATH)
             self.assertEqual(status, 200)
             self.assertIn(b"Synthetic manual", body)
+            self.assertEqual(self._req(sd.MANUAL_PATH, "HEAD")[0], 200)
         finally:
             os.remove(sd.MANUAL_FILENAME)
         self.assertEqual(self._req(sd.MANUAL_PATH, host="evil.example")[0], 403)

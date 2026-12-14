@@ -46,6 +46,12 @@ function init(){
   setupDensity();
   showServerVersion();
   startHeartbeat();
+  // 6.87: the Manual link opens the copy the server serves; a page opened
+  // straight from its file has no server, so the link would lead nowhere.
+  if (!/^https?:$/.test(window.location.protocol || "")) {
+    var manualBtn = document.getElementById("manualBtn");
+    if (manualBtn) manualBtn.style.display = "none";
+  }
 
   applyMachineOverrides();
   wireAccelaModuleSettings();

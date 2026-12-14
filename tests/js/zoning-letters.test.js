@@ -51,6 +51,19 @@ test('other prefixes, finished or inactive tasks and other task names build noth
   }
 });
 
+test('with two open Zoning Review tasks, the latest sets the status and the earliest the age', () => {
+  const D = domain();
+  const permits = new Map();
+  D.mergeTaskRows(permits, [
+    row({StatusDate: '2026-12-11T09:00:00', AssignedDate: '2026-12-11T09:00:00', Status: 'Additional Info Required'}),
+    row({ProcessId: '6', StatusDate: '2026-12-13T09:00:00', AssignedDate: '2026-12-13T09:00:00', Status: 'Assigned for Review'}),
+    row({ProcessId: '4', StatusDate: '2026-12-02T09:00:00', AssignedDate: '2026-12-02T08:00:00', Status: 'Under Review'})]);
+  const p = permits.get('ZONZL-2026-00001');
+  assert.equal(p.zon_status, 'Assigned for Review');
+  assert.equal(p.intake_raw, '2026-12-02T08:00:00');
+  assert.equal(p.wf_tasks.length, 3);
+});
+
 test('a ZONZL record a report already lists is not rebuilt', () => {
   const D = domain();
   const p = Object.assign(D.makePermit('ZONZL-2026-00001'), {has_zon: true, zon_status: 'Under Review', address: 'Report address'});

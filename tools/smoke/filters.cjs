@@ -65,6 +65,15 @@ module.exports = async function (scenario, origin) {
       assert.match(await row.innerText(),/9 EXAMPLE ST/);
       assert.match(await row.innerText(),/Letter Reviewer/);
       assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZON-TEST-0005"] .badge.sign').innerText(),'Sign');
+      // Its Full details, Metrics and My work read it like any record (no contacts, no balance).
+      await (await openDetails(row)).click();
+      assert.match(await p.locator('#drawer').innerText(),/ZONZL-2026-0009[\s\S]*Zoning Review/);
+      await p.locator('#drawerClose').click();
+      await p.locator('#metricsBtn').click();
+      assert.match(await p.locator('#metricsPanel').innerText(),/Letter Reviewer\t1/);
+      await p.locator('#metricsBtn').click();
+      await p.locator('#workCenterBtn').click();
+      await p.locator('#workCenterBtn').click();
       await p.locator('input[name=rt][value=zon]').locator('..').click();
       assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2026-0009"]').count(),0);
     });
