@@ -135,6 +135,13 @@ function arrivalStopProblem(s){
       ARRIVAL_TIME_RE.test(a.time || ""))) {
     return "an entered result time is malformed";
   }
+  // 6.84: optional (an earlier server sends none): what the inspector
+  // entered for a finished stop.
+  var e = s.entered;
+  if (e !== undefined && e !== null && !(e && typeof e === "object" && arrivalText(e.time, 40) &&
+      arrivalText(e.status, 400) && arrivalText(e.note, 400))) {
+    return "an entered result is malformed";
+  }
   if (s.progress !== undefined && s.progress !== null && ARRIVAL_STOP_PROGRESS.indexOf(s.progress) < 0) {
     return "a stop's progress is unknown";
   }
@@ -232,7 +239,7 @@ function parseArrivalEnvelope(obj, date){
 }
 
 function arrivalStopDone(stop){
-  return !!(stop.actual || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
+  return !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
 }
 
 function arrivalAgeMinutes(stamp, nowMs){
@@ -334,7 +341,7 @@ function arrivalMarkSearch(root, selector, term){
     highlightIn(targets[i], regex);
   }
 }
-var ARRIVAL_MARK_TODAY = ".arr-toggle .arr-name, .arr-permit a.pid, .arr-addr, .arr-type, .arr-cat";
+var ARRIVAL_MARK_TODAY = ".arr-toggle .arr-name, .arr-permit a.pid, .arr-addr, .arr-type, .arr-cat, .arr-status, .arr-note";
 
 // Arrange the answer for display. `opts`: search (text), inspectors,
 // categories, statuses (arrays; empty = all), hideDone (completed stops
@@ -353,7 +360,8 @@ function arrivalBoard(env, opts){
     if (!listed(opts.categories, stop.category || "")) return false;
     if (!listed(opts.statuses, stop.status || "")) return false;
     return arrivalSearchMatch([stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name,
-      routeNames[stop.inspector_id], stop.inspection_type, stop.category, stop.result, stop.status], opts.search);
+      routeNames[stop.inspector_id], stop.inspection_type, stop.category, stop.result, stop.status,
+      stop.entered && stop.entered.status, stop.entered && stop.entered.note], opts.search);
   }
   function sortStops(stops){
     var copy = stops.slice();
@@ -435,7 +443,12 @@ function arrivalBadge(env, recordId, trust){
 function arrivalGroupKey(g){ return g.id ? "i:" + g.id : "unassigned"; }
 
 var ARRIVAL_COPY_COLUMNS = ["Inspector", "Order", "Permit Number", "Site Address", "Inspection Type", "Category",
-  "Projected Arrival", "Window", "Status", "Note"];
+  "Projected Arrival", "Window", "Actual Arrival", "Status", "Notes", "Projection Note"];
+
+// The stop's status (6.84): the entered result's, else the route's.
+function arrivalStopStatus(stop){
+  return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
+}
 
 // The stops the board shows, in its order, as Copy list rows (R-UI-10:
 // filtered stops, not one row per permit). Times only where the board may
@@ -444,15 +457,17 @@ function arrivalCopyRows(board, trust){
   var rows = [];
   function add(g, who){
     g.stops.forEach(function(s){
-      var p = trust.showTimes && !s.actual ? s.prediction : null;
+      var p = trust.showTimes ? s.prediction : null;
       var notes = s.reasons.length ? [arrivalReasonText(s)] : [];
-      if (s.actual) notes.push("Result entered " + s.actual.time);
+      if (s.actual || s.entered) { /* the entered time has its own column */ }
       else if (s.progress === "passed") notes.push("No result entered yet");
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
       if (p && p.low_confidence) notes.push("Low confidence");
       if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
+      var e = s.entered || {};
       rows.push([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
-        p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", s.result || s.status || "", notes.join("; ")]);
+        p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", e.time || (s.actual ? s.actual.time : ""),
+        arrivalStopStatus(s), e.note || "", notes.join("; ")]);
     });
   }
   board.groups.forEach(function(g){ add(g, g.label); });
@@ -468,10 +483,10 @@ function arrivalReasonText(stop){
 }
 
 function arrivalStopHtml(stop, trust){
-  var p = stop.prediction, when;
-  if (stop.actual) {
-    when = '<span class="arr-actual" title="When the result was entered in Accela">Done ' + esc(stop.actual.time) + '</span>';
-  } else if (p && trust.showTimes) {
+  var p = stop.prediction, when, e = stop.entered || null;
+  // 6.84 (maintainer): the projected time stays beside the entered one, so
+  // a finished stop can be compared with its projection at a glance.
+  if (p && trust.showTimes) {
     when = '<span class="arr-time"' + (p.basis === "progress" ? ' title="Projected from the inspector\'s latest entered result"' : "") +
       '>' + esc(p.projected) + '</span>' +
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
@@ -485,26 +500,30 @@ function arrivalStopHtml(stop, trust){
   if (stop.flags.indexOf("duplicate_order") >= 0) {
     when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }
+  var actual = e && e.time ? e.time : stop.actual ? stop.actual.time : "";
+  var status = arrivalStopStatus(stop);
   // 6.83 (maintainer): Permit, Site address, Inspection type, Category,
-  // then Projected arrival last. A status other than Scheduled (a result,
-  // a cancellation) is noted under the type; the route position is the
-  // row's order and its title.
-  var status = stop.result || stop.status || "";
-  var note = status && status.toUpperCase() !== "SCHEDULED" ? '<span class="arr-status">' + esc(status) + '</span>' : "";
+  // Projected arrival; 6.84: then Actual arrival (the time the inspector
+  // entered), Status and the inspector's result Notes. The route position
+  // is the row's order and its title.
   return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + '" data-stop="' + esc(stop.key) +
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
     '<span class="arr-permit">' + permit + '</span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
-    '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + note + '</span>' +
+    '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
     '<span class="arr-cat">' + esc(stop.category) + '</span>' +
     '<span class="arr-when">' + when + '</span>' +
+    '<span class="arr-actual" title="' + esc(actual ? "The result time entered in Accela" : "") + '">' + esc(actual) + '</span>' +
+    '<span class="arr-status' + (status && status.toUpperCase() !== "SCHEDULED" ? " arr-status-set" : "") + '">' + esc(status) + '</span>' +
+    '<span class="arr-note">' + esc(e && e.note ? e.note : "") + '</span>' +
     '</li>';
 }
 
 // The column names over each inspector's stops (the same grid as a row).
 var ARRIVAL_STOPS_HEAD = '<div class="arr-stops-head" aria-hidden="true"><span>Permit</span><span>Site address</span>' +
-  '<span>Inspection type</span><span>Category</span><span>Projected arrival</span></div>';
+  '<span>Inspection type</span><span>Category</span><span>Projected arrival</span><span>Actual arrival</span>' +
+  '<span>Status</span><span>Notes</span></div>';
 
 // The board's HTML (pure). Every value is escaped; element ids are made
 // from the group's position only, so a permit with several stops never
@@ -552,71 +571,6 @@ function arrivalBoardHtml(board, trust, collapsed){
   }
   out.push('</div>');
   return out.join("");
-}
-
-// How close the shown times were (6.78, arrival_accuracy.py): the server
-// keeps, on this computer, each inspection's first time shown ("Morning")
-// and its last one before a result was entered ("Latest"), and compares
-// both with the entered time. Only a time shown before the result counts.
-// Pure: `answer` is /arrival_accuracy.json as read (or null).
-function arrivalAccuracyHtml(answer){
-  function pct(v){ return Math.round(v * 100) + "%"; }
-  function lean(v){ return Math.abs(v) < 0.5 ? "on time" : Math.round(Math.abs(v)) + " min " + (v < 0 ? "early" : "late"); }
-  function ok(sm){
-    return sm === null || (sm && typeof sm === "object" && typeof sm.n === "number" && sm.n > 0 &&
-      ["mae", "within15", "within30", "inside", "bias"].every(function(f){ return typeof sm[f] === "number" && isFinite(sm[f]); }));
-  }
-  function cells(sm){
-    if (!sm) return '<td colspan="4" class="arr-acc-none">–</td>';
-    return '<td>' + esc(String(Math.round(sm.mae))) + ' min</td><td>' + esc(pct(sm.within15)) + '</td><td>' +
-      esc(pct(sm.inside)) + '</td><td>' + esc(lean(sm.bias)) + '</td>';
-  }
-  if (!answer || answer.format !== "DashboardArrivalAccuracy" || answer.schema !== 1 || !Array.isArray(answer.days) ||
-      !answer.totals || !ok(answer.totals.first) || !ok(answer.totals.last)) {
-    return '<p class="arr-none">The accuracy answer could not be read.</p>';
-  }
-  if (answer.state === "not_kept") {
-    return '<p>This computer does not keep the projected times, so there is nothing to compare yet.</p>';
-  }
-  if (!answer.days.length) {
-    return '<p>No days kept yet. Each projected time shown on this computer is kept from today and compared with the entered result.</p>';
-  }
-  var labels = {final: "", so_far: "so far", unavailable: "results could not be read"};
-  var rows = [];
-  for (var i = 0; i < answer.days.length; i++) {
-    var d = answer.days[i];
-    if (!d || typeof d.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !(d.state in labels) ||
-        typeof d.scored !== "number" || !ok(d.first) || !ok(d.last)) {
-      return '<p class="arr-none">The accuracy answer could not be read.</p>';
-    }
-    rows.push('<tr><th scope="row">' + esc(d.date) + (labels[d.state] ? ' <span class="arr-acc-note">' + esc(labels[d.state]) + '</span>' : "") +
-      '</th><td>' + esc(String(d.scored)) + '</td>' + cells(d.first) + cells(d.last) + '</tr>');
-  }
-  var t = answer.totals;
-  rows.push('<tr class="arr-acc-total"><th scope="row">All days shown</th><td>' + esc(String(t.first ? t.first.n : 0)) + '</td>' +
-    cells(t.first) + cells(t.last) + '</tr>');
-  return '<p class="arr-acc-help">First loaded is the first forecast kept on this computer; Latest is the last retained forecast ' +
-    'before its result was entered. Only forecasts loaded before the entered minute count. First loaded may be later than morning. The entered time can be later than the arrival. ' +
-    'Lean: whether the projections were usually earlier or later than the entered times.</p>' +
-    '<div class="arr-acc-wrap"><table class="arr-acc"><thead><tr><th rowspan="2" scope="col">Day</th><th rowspan="2" scope="col">Inspections compared</th>' +
-    '<th colspan="4" scope="colgroup">First loaded</th><th colspan="4" scope="colgroup">Latest before result</th></tr><tr>' +
-    ["Average miss", "Within 15 min", "Inside window", "Lean", "Average miss", "Within 15 min", "Inside window", "Lean"].map(function(h){
-      return '<th scope="col">' + esc(h) + '</th>';
-    }).join("") + '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
-}
-
-// Read and show the comparison each time the panel is opened.
-function arrivalsAccuracyLoad(){
-  var body = document.getElementById("arrAccuracyBody");
-  if (!body) return;
-  body.innerHTML = '<p>Reading…</p>';
-  arrivalsFetchJson("arrival_accuracy.json").then(function(answer){
-    body.innerHTML = arrivalAccuracyHtml(answer);
-  }, function(err){
-    var message = err && err.body && err.body.message ? String(err.body.message)
-      : "The local dashboard did not answer. Try again later.";
-    body.innerHTML = '<p class="arr-none">' + esc(message) + '</p>';
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -995,8 +949,6 @@ function arrivalsWire(){
   if (refresh) refresh.addEventListener("click", function(){ arrivalsLoad(); });
   var copyBtn = document.getElementById("arrCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalsCopy(copyBtn); });
-  var accuracy = document.getElementById("arrAccuracy");
-  if (accuracy) accuracy.addEventListener("toggle", function(){ if (accuracy.open) arrivalsAccuracyLoad(); });
   var print = document.getElementById("arrPrint");
   if (print) print.addEventListener("click", function(){ window.print(); });
   // The permit link and its Copy Permit Number menu: the shared handlers,

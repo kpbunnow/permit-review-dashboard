@@ -191,7 +191,7 @@ Over the same four weeks of routed stops (2,362), read live through ERDBPROD:
 
 The actuals report filters: `REC_STATUS = 'A'` on both tables, status not Rescheduled or Scheduled, `B1_PER_GROUP = 'Permitting'`, types Building and Zoning, by completion date.
 
-**Actuals query, verified on a city PC (2026-12-13):** `INSPECTION_ACTUALS_SQL` (6.72, view `inspection_actuals`), `sql_dev check inspection_actuals --live --param date=2026-12-11`: ok, 96 rows, 20 columns, no problems, 5.6 s, `query_sha256` `61d545a1…`. The recorded time marks roughly when the inspector was at the site (give or take a few minutes, maintainer); it is never read as a drive or a start/finish stamp.
+**Actuals query, verified on a city PC (2026-12-13):** `INSPECTION_ACTUALS_SQL` (6.72, view `inspection_actuals`), `sql_dev check inspection_actuals --live --param date=2026-12-11`: ok, 96 rows, 20 columns, no problems, 5.6 s, `query_sha256` `61d545a1…`. The recorded time marks roughly when the inspector was at the site (give or take a few minutes, maintainer); it is never read as a drive or a start/finish stamp. **6.84:** the query adds `ResultComment` (the inspection's result note, `BACTIVITY_COMMENT` type "Inspection Result Comment", TOP 1 per inspection, trimmed to 300 characters) for Today's routes' Notes column; 21 columns, not yet checked again on a city PC.
 
 ## Query and request contract (built in 6.70, IA1)
 

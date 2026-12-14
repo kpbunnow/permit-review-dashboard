@@ -126,14 +126,17 @@ are entered by inspectors in the morning; before then a route can be empty.
 This board is separate from the [Issued permits](#issued-permits) follow-up lists.
 
 - Each inspector's stops show the permit, site address, inspection type,
-  category (Building, Plumbing, Electric or HVAC) and, last, the projected
-  arrival. A status other than Scheduled is noted under the type.
+  category (Building, Plumbing, Electric or HVAC), projected arrival, then
+  what the inspector entered in Accela as results come in during the day:
+  **Actual arrival** (the result time entered), **Status** (Scheduled until a
+  result is entered) and **Notes** (the inspector's result comments, up to 300
+  characters).
 - Use the bar at the top (inspector, category, status, sort and
   **Hide completed**) to choose what you see. These choices do not change the
   full route calculation.
 - The **search** box at the right of the bar works as it does for permits: each
   word you type must appear somewhere in the inspection (permit, address,
-  inspector, type, category or status), and the words are marked where they
+  inspector, type, category, status or notes), and the words are marked where they
   appear. The same search also applies to **Earlier day's results**.
 - Select an inspector heading to fold or open the group. **Copy list** and
   **Print** (below the bar) use the matching inspections, one row per inspection.
@@ -142,17 +145,12 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 - A time appears only when a compatible published model is available and
   times are enabled. Otherwise the board shows route order without times.
 - A time is a **projection, not an appointment**. Once an inspector enters a
-  result in Accela, the stop shows **Done** and the time the result was
-  entered, and the stops after it are projected again from that result. A
+  result in Accela, its time, status and notes appear beside the projected
+  time (now dimmed), and the stops after it are projected again from that result. A
   stop before it with no result of its own says **No result yet**: probably
   done, not entered. Results are often entered late, so check freshness and
   incomplete-route notices before answering a caller. Tied orders at different
   sites may swap.
-- **How close were the projected times?** (below the board) compares the times
-  this computer loaded with the entered times over the last ten days it kept.
-  **First loaded** may be later than morning. **Latest before result** uses the
-  latest retained forecast from before the entered minute. The following working
-  day must end before a score becomes final, so late entries are still included.
 - **Earlier day's results** (the switch at the left of the bar) shows a past day's
   morning projection beside each inspection's entered time: summary cards,
   one row per inspector by name with an **All inspectors** total, then each

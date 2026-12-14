@@ -62,7 +62,8 @@
         "RouteOrder",
         "Address",
         "X",
-        "Y"
+        "Y",
+        "ResultComment"
       ],
       "deprecated": null,
       "freshness": "live",

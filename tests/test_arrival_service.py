@@ -364,6 +364,33 @@ class EnvelopeTests(unittest.TestCase):
         self.assertNotEqual(base, svc.cache_key(DAY, SOURCE, "h1", PACKS["structural"][0]))
         self.assertNotEqual(base, svc.cache_key(DAY, SOURCE, "h1", None))
 
+    def test_entered_results_show_what_the_inspector_entered(self):
+        # 6.84 (maintainer): Actual arrival, Status and Notes on Today's routes.
+        base = {"Agency": "MADISON", "AccelaID1": "26CAP", "AccelaID2": "00000", "AccelaID3": "70001",
+                "InspectionId": "810001", "Status": "Approved", "ResultComment": "  Footings to plan.  "}
+        got = svc.entered_results([dict(base, CompletedClock="8:42", CompletedAmPm="AM")])
+        self.assertEqual(got, {"MADISON|26CAP|00000|70001|810001":
+                               {"time": "8:42 AM", "status": "Approved", "note": "Footings to plan."}})
+        # A time training would not use is still shown as entered.
+        loose = svc.entered_results([dict(base, CompletedClock="9:15", CompletedAmPm="")])
+        self.assertEqual(loose["MADISON|26CAP|00000|70001|810001"]["time"], "9:15")
+        long_note = svc.entered_results([dict(base, CompletedClock="8:42", CompletedAmPm="AM", ResultComment="x" * 500)])
+        self.assertEqual(len(long_note["MADISON|26CAP|00000|70001|810001"]["note"]), svc.NOTE_MAX_CHARS)
+        # No identity, no entry; the first row of an inspection wins.
+        self.assertEqual(svc.entered_results([dict(base, InspectionId=None)]), {})
+        two = svc.entered_results([dict(base, Status="Approved"), dict(base, Status="Disapproved")])
+        self.assertEqual(two["MADISON|26CAP|00000|70001|810001"]["status"], "Approved")
+        self.assertEqual(svc.entered_results(None), {})
+
+    def test_every_stop_says_what_was_entered_even_without_times(self):
+        rows = [row(), row(InspectionId="2", AccelaID3="00002", RouteOrder="2")]
+        done = dict(rows[0], CompletedDate=DAY, CompletedClock="10:05", CompletedAmPm="AM", Status="Approved",
+                    ResultComment="Okay to cover.")
+        env = svc.build_envelope(DAY, rows, SOURCE, actual_rows=[done], calculated_at=STAMP)   # route only
+        by_id = dict((s["inspection_id"], s["entered"]) for s in env["stops"])
+        self.assertEqual(by_id, {"1": {"time": "10:05 AM", "status": "Approved", "note": "Okay to cover."}, "2": None})
+        self.assertTrue(all("entered" in s for s in envelope(rows)["stops"]))
+
     def test_service_is_pure(self):
         import ast
         with open(os.path.join(ROOT, "arrival_service.py"), encoding="utf-8") as f:
@@ -374,7 +401,7 @@ class EnvelopeTests(unittest.TestCase):
                 imports.update(a.name for a in node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
-        self.assertEqual(imports, {"arrival_accuracy", "arrival_engine", "arrival_model", "arrival_progress", "arrival_review",
+        self.assertEqual(imports, {"arrival_accuracy", "arrival_actuals", "arrival_engine", "arrival_model", "arrival_progress", "arrival_review",
                                    "datetime", "hashlib", "json", "threading"})
 
 

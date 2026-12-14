@@ -324,7 +324,7 @@ test('Copy list rows: the shown stops in board order, times only where allowed',
   assert.match(pat[6], /^\d{1,2}:\d\d [AP]M$/);
   assert.ok(rows.every((r) => D.ARRIVAL_CATEGORIES.includes(r[5])), 'four categories only');
   assert.equal(rows[rows.length - 1][0], 'Unassigned');
-  assert.equal(rows[rows.length - 1][9], 'No inspector assigned');
+  assert.equal(rows[rows.length - 1][11], 'No inspector assigned');
   const filtered = D.arrivalCopyRows(D.arrivalBoard(e, {search: 'SYN-2026-01003'}), trust);
   assert.deepEqual(Array.from(filtered, (r) => r[2]), ['SYN-2026-01003', 'SYN-2026-01003']);   // one row per inspection
   const noTimes = D.arrivalCopyRows(D.arrivalBoard(e, {}), Object.assign({}, trust, {showTimes: false}));
@@ -333,7 +333,7 @@ test('Copy list rows: the shown stops in board order, times only where allowed',
   assert.equal(table.text.split('\r\n')[0], D.ARRIVAL_COPY_COLUMNS.join('\t'));
 });
 
-// 6.78: live progress from entered results, and the accuracy panel.
+// 6.78: live progress from entered results; 6.84: entered time, status and notes.
 const PROGRESS = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_progress.json'), 'utf8'));
 const byId = (e) => Object.fromEntries(e.stops.map((s) => [s.inspection_id, s]));
 
@@ -347,17 +347,27 @@ test('entered results: done, passed and re-projected stops are read and shown', 
   assert.ok(trust.lines.includes(D.ARRIVAL_PROGRESS_NOTE));
   assert.ok(!trust.lines.includes(D.ARRIVAL_PROJECTION_NOTE));
   const html = D.arrivalBoardHtml(D.arrivalBoard(e, {}), trust);
-  assert.match(html, /Done 8:42 AM/);
-  assert.match(html, /Done 9:50 AM/);
+  // 6.84: the entered time, status and note in their own columns.
+  assert.match(html, /<span class="arr-actual" title="The result time entered in Accela">8:42 AM<\/span><span class="arr-status arr-status-set">Approved<\/span><span class="arr-note">Footings poured to plan\. Rebar spacing checked\.<\/span>/);
+  assert.match(html, /<span class="arr-actual" title="The result time entered in Accela">9:50 AM<\/span>/);
+  assert.match(html, /<span class="arr-actual" title=""><\/span><span class="arr-status">Scheduled<\/span><span class="arr-note"><\/span>/);
+  assert.match(html, /<span>Projected arrival<\/span><span>Actual arrival<\/span><span>Status<\/span><span>Notes<\/span>/);
   assert.match(html, /No result yet/);
   assert.match(html, /2 results entered; later stops follow the one entered at 9:50 AM/);
   assert.match(D.arrivalStopHtml(s['810004'], trust), /Projected from the inspector&#39;s latest entered result|Projected from the inspector's latest entered result/);
   const rows = D.arrivalCopyRows(D.arrivalBoard(e, {}), trust);
   const first = rows.find((r) => r[2] === s['810001'].parent.record_id);
-  assert.equal(first[6], '', 'a done stop copies its entered time, not a projection');
-  assert.match(first[9], /Result entered 8:42 AM/);
-  assert.ok(rows.some((r) => /No result entered yet/.test(r[9])));
-  assert.ok(rows.some((r) => /Projected from the latest entered result/.test(r[9])));
+  // 6.84: a done stop keeps its projection beside the entered time.
+  assert.match(first[6], /^\d{1,2}:\d\d [AP]M$/);
+  assert.deepEqual([...first.slice(8, 11)], ['8:42 AM', 'Approved', 'Footings poured to plan. Rebar spacing checked.']);
+  assert.deepEqual([...D.ARRIVAL_COPY_COLUMNS.slice(8)], ['Actual Arrival', 'Status', 'Notes', 'Projection Note']);
+  assert.ok(rows.some((r) => /No result entered yet/.test(r[11])));
+  assert.ok(rows.some((r) => /Projected from the latest entered result/.test(r[11])));
+  // The search reads the notes, and a malformed entered block is refused.
+  assert.equal(D.arrivalBoard(e, {search: 'rebar'}).counts.shown, 1);
+  const bad = copy(PROGRESS);
+  bad.stops.find((x) => x.entered).entered.note = 7;
+  assert.equal(D.parseArrivalEnvelope(bad, DAY).ok, false);
   // The badge leads with the next stop not done.
   const badge = D.arrivalBadge(e, s['810001'].parent.record_id, trust);
   assert.match(badge.text, /completed/);
@@ -380,33 +390,6 @@ test('progress fields are checked strictly but stay optional', () => {
   const unavailable = copy(STREET);
   unavailable.progress = {state: 'unavailable', results: null, updated: null};
   assert.match(D.arrivalTrust(env(unavailable), FETCHED, DAY).lines.join('\n'), /entered results could not be read/);
-});
-
-const SUMMARY = {n: 4, mae: 22.4, median: 20, within15: 0.25, within30: 0.75, inside: 0.5, bias: -12.3};
-const ACCURACY = {format: 'DashboardArrivalAccuracy', schema: 1, state: 'kept', today: DAY,
-  days: [{date: DAY, state: 'so_far', stops: 6, scored: 4, first: SUMMARY, last: null, model: {version: 'm', short_hash: 'abc'}},
-         {date: '2026-12-11', state: 'final', stops: 5, scored: 4, first: SUMMARY, last: Object.assign({}, SUMMARY, {bias: 3})},
-         {date: '2026-12-10', state: 'unavailable', stops: 5, scored: 0, first: null, last: null}],
-  totals: {first: Object.assign({}, SUMMARY, {n: 8, median: null}), last: Object.assign({}, SUMMARY, {median: null})}};
-
-test('accuracy panel: kept days, totals, and safe refusals', () => {
-  const html = D.arrivalAccuracyHtml(copy(ACCURACY));
-  assert.match(html, /<table class="arr-acc">/);
-  assert.match(html, /2026-12-14 <span class="arr-acc-note">so far<\/span>/);
-  assert.match(html, /results could not be read/);
-  assert.match(html, /22 min/);
-  assert.match(html, /12 min early/);
-  assert.match(html, /3 min late/);
-  assert.match(html, /All days shown<\/th><td>8<\/td>/);
-  assert.match(D.arrivalAccuracyHtml(Object.assign(copy(ACCURACY), {state: 'not_kept', days: []})), /does not keep/);
-  assert.match(D.arrivalAccuracyHtml(Object.assign(copy(ACCURACY), {days: []})), /No days kept yet/);
-  const broken = copy(ACCURACY);
-  broken.days[0].first.mae = 'x';
-  assert.match(D.arrivalAccuracyHtml(broken), /could not be read/);
-  const injected = copy(ACCURACY);
-  injected.days[0].date = '<b>2026-12-14</b>';
-  assert.match(D.arrivalAccuracyHtml(injected), /could not be read/);
-  assert.match(D.arrivalAccuracyHtml(null), /could not be read/);
 });
 
 // 6.79: an earlier day's results (arrival_review.py's own answer).

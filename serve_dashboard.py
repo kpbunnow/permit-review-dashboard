@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.83"
+VERSION = "6.84"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -721,7 +721,9 @@ DATABASE_VIEWS = {
                            "columns": ("CompletedClock", "CompletedAmPm", "InspectorId", "InspectorFirst",
                                        "InspectorLast", "InspectionType",
                                        "RecordType", "InspectionCategory", "Status", "ResultType",
-                                       "ScheduledDate", "RouteOrder", "Address", "X", "Y"),
+                                       "ScheduledDate", "RouteOrder", "Address", "X", "Y",
+                                       # 6.84: the inspector's result note (300 characters at most).
+                                       "ResultComment"),
                            "grain": "one row per completed inspection",
                            "scope": "inspections on Building and Zoning records completed on the requested day, except Rescheduled and Scheduled ones (the maintainer's Actual Results report); the arrival model's training and scoring data",
                            "params": ({"name": "date", "type": "date", "required": True},),

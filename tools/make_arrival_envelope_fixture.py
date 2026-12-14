@@ -82,12 +82,14 @@ def actual_rows():
             "InspectorFirst", "InspectorLast",
             "ScheduledDate", "RouteOrder", "InspectionType", "InspectionCategory", "Address")
 
-    def done(row, clock, am_pm):
+    def done(row, clock, am_pm, note=None):
         return dict([(k, row.get(k)) for k in keep],
                     CompletedDate=DAY, CompletedClock=clock, CompletedAmPm=am_pm, Status="Approved",
-                    RecordType="Building", X=row.get("X"), Y=row.get("Y"))
+                    RecordType="Building", X=row.get("X"), Y=row.get("Y"), ResultComment=note)
     street = street_rows()
-    return [done(street[0], "8:42", "AM"), done(street[2], "9:50", "AM")]
+    # 6.84: result notes as an inspector might enter them (synthetic).
+    return [done(street[0], "8:42", "AM", "Footings poured to plan. Rebar spacing checked."),
+            done(street[2], "9:50", "AM")]
 
 
 def review_actual_rows():
