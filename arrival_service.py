@@ -193,6 +193,22 @@ def _name(row):
     return " ".join(parts) or None
 
 
+def _route_name(names):
+    """One display name for an inspector's route (6.82). The names come
+    from each stop's Accela record, which can spell one person more than
+    one way ("Stephen Sundstrom", "Steve Sundstrom", "Sundstrom") or leave
+    it blank; before 6.82 any disagreement showed only the inspector code.
+    Prefer a full first-and-last name, then the most common spelling, then
+    the alphabetically first, so the choice never depends on row order."""
+    counts = {}
+    for n in names:
+        if n:
+            counts[n] = counts.get(n, 0) + 1
+    if not counts:
+        return None
+    return min(counts, key=lambda n: (-min(len(n.split()), 2), -counts[n], n))
+
+
 def route_board(rows):
     """Group, order and flag every route without a model (route-only mode).
 
@@ -242,13 +258,13 @@ def route_board(rows):
             flags.append("duplicate_orders")
         if len(members) == 1:
             flags.append("single_stop")
-        names = sorted(set(m[1]["inspector_name"] for m in members if m[1]["inspector_name"]))
+        name = _route_name([m[1]["inspector_name"] for m in members])
         for position, (order, stop) in enumerate(ordered, start=1):
             stop["position"] = position
             if order in dupes:
                 stop["flags"].append("duplicate_order")
         routes.append({
-            "inspector_id": inspector, "inspector_name": names[0] if len(names) == 1 else None,
+            "inspector_id": inspector, "inspector_name": name,
             "state": "not_projected", "flags": flags, "unknown_inspector": None, "home_category": None,
             "stops": [m[1]["key"] for m in ordered],
             "permits": len(set(m[1]["parent"]["record_id"] for m in members)),

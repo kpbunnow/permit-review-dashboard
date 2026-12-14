@@ -41,6 +41,41 @@ FLAG_MINUTES = 45
 MAX_DAYS_BACK = 62
 RESULTS = ("within", "outside", "no_projection", "not_usable")
 
+# 6.82: every row shows one of four inspection categories (maintainer,
+# 2026-12-14). Accela's category is the RECORD's (docs/SQL_INTAKE_IA_ROUTE_DAY.md),
+# spelt many ways; this is the model lab's consolidation (the reference
+# pack's vocabulary.category_consolidation), read case-insensitively.
+CATEGORIES = ("Building", "Plumbing", "Electric", "HVAC")
+CATEGORY_GROUPS = {"BUILDING": "Building", "CONSTRUCTION": "Building", "EARLY START PROGRAM": "Building",
+                   "RAZE": "Building", "ELECTRIC": "Electric", "ELECTRICAL": "Electric",
+                   "NEW ELECTRICAL": "Electric", "HVAC": "HVAC", "NEW HVAC": "HVAC",
+                   "PLUMBING": "Plumbing", "NEW PLUMBING": "Plumbing"}
+
+
+def category_group(raw, inspection_type, home=None):
+    """One of CATEGORIES for a row. Accela's category through the
+    consolidation; a spelling it does not list by the trade it names; a
+    blank one by the inspection type (the reference engine's rule: HVAC or
+    gas, sewer or new plumbing, new electrical), then the inspector's home
+    category from the model, else Building (the consolidation's default)."""
+    text = " ".join(str(raw or "").split()).upper()
+    if text:
+        if text in CATEGORY_GROUPS:
+            return CATEGORY_GROUPS[text]
+        for word, group in (("ELECTRIC", "Electric"), ("PLUMB", "Plumbing"), ("SEWER", "Plumbing"),
+                            ("HVAC", "HVAC"), ("MECHANICAL", "HVAC"), ("HEATING", "HVAC")):
+            if word in text:
+                return group
+        return "Building"
+    typ = " ".join(str(inspection_type or "").split()).lower()
+    if typ in ("hvac", "new hvac") or "gas" in typ:
+        return "HVAC"
+    if typ in ("sewer", "new plumbing"):
+        return "Plumbing"
+    if typ == "new electrical":
+        return "Electric"
+    return home if home in CATEGORIES else "Building"
+
 
 def _key(stop):
     agency, id1, id2, id3, _record = stop["identity"]
@@ -70,6 +105,7 @@ def compare(env, actual_rows, actual_raw=None):
     raw_by_id = dict(zip([id(s) for s in every], actual_rows))
     projected = dict((s["key"], s) for s in env["stops"] if s["prediction"] is not None)
     names = dict((r["inspector_id"], r["inspector_name"]) for r in env["routes"])
+    homes = dict((r["inspector_id"], r.get("home_category")) for r in env["routes"])
     used = set()
     pairs = []
     late = []
@@ -120,6 +156,7 @@ def compare(env, actual_rows, actual_raw=None):
                "inspection_id": s["inspection"], "address": s["address"] or None,
                "inspection_type": s["type"] or None, "projected_type": stop["inspection_type"] if changed else None,
                "inspection_category": (raw.get("InspectionCategory") or "").strip() or None,
+               "category": category_group(raw.get("InspectionCategory"), s["type"], homes.get(s["inspector"] or None)),
                "record_type": (raw.get("RecordType") or "").strip() or None,
                "status": s["status"] or None, "result_type": (raw.get("ResultType") or "").strip() or None,
                "route_order": s["route_order"] or None, "position": stop["position"] if stop is not None else None,
@@ -160,6 +197,8 @@ def compare(env, actual_rows, actual_raw=None):
                           "parent": stop["parent"], "inspection_id": stop["inspection_id"],
                           "address": stop["address"], "inspection_type": stop["inspection_type"],
                           "inspection_category": stop["inspection_category"], "status": stop["status"],
+                          "category": category_group(stop["inspection_category"], stop["inspection_type"],
+                                                     homes.get(stop["inspector_id"])),
                           "position": stop["position"],
                           "projected": {"pred_min": p["pred_min"], "earliest_min": p["earliest_min"],
                                         "latest_min": p["latest_min"], "projected": p["projected"],

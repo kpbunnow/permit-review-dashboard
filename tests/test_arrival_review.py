@@ -45,7 +45,10 @@ class CompareTests(unittest.TestCase):
         self.assertEqual((r["819001"]["inspection_type"], r["819001"]["projected_type"]), ("Rough", "Final"))
         self.assertEqual(r["819002"]["result"], "no_projection")
         self.assertEqual((r["819003"]["result"], r["819003"]["reason"]), ("not_usable", "time_unreadable"))
-        self.assertEqual(sorted(u["inspection_id"] for u in a["unentered"]), ["810002", "810004", "810009"])
+        self.assertEqual(sorted(u["inspection_id"] for u in a["unentered"]), ["810002", "810004"])
+        # 6.82: entered more than five hours after its projection; entered with no inspector.
+        self.assertGreater(r["810009"]["diff"], 300)
+        self.assertEqual((r["819004"]["result"], r["819004"]["inspector_id"]), ("no_projection", None))
 
     def test_window_flag_and_signs(self):
         r = rows(answer())["810008"]
@@ -58,10 +61,10 @@ class CompareTests(unittest.TestCase):
     def test_summary_and_inspectors(self):
         a = answer()
         s = a["summary"]
-        self.assertEqual((s["completed"], s["matched"], s["within"], s["outside"]), (6, 4, 1, 3))
-        self.assertEqual((s["no_projection"], s["not_usable"], s["unentered"], s["flagged"]), (1, 1, 3, 2))
+        self.assertEqual((s["completed"], s["matched"], s["within"], s["outside"]), (8, 5, 1, 4))
+        self.assertEqual((s["no_projection"], s["not_usable"], s["unentered"], s["flagged"]), (2, 1, 2, 3))
         matched = [r for r in a["rows"] if r["result"] in ("within", "outside")]
-        self.assertEqual(s["mean_diff"], round(sum(r["diff"] for r in matched) / 4.0, 1))
+        self.assertEqual(s["mean_diff"], round(sum(r["diff"] for r in matched) / 5.0, 1))
         by = dict((i["inspector_id"], i) for i in a["inspectors"])
         self.assertEqual((by["BIZAA"]["completed"], by["BIZAA"]["matched"], by["BIZAA"]["unentered"]), (4, 3, 2))
         self.assertEqual(by["BIZAA"]["inspector_name"], "Pat Example")
@@ -103,6 +106,30 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(imports, {"arrival_actuals", "arrival_engine", "math"})
 
 
+class CategoryTests(unittest.TestCase):
+    def test_four_categories(self):
+        # 6.82: the comparison shows only Building, Plumbing, Electric, HVAC.
+        g = rv.category_group
+        self.assertEqual(g("Electrical", "Rough"), "Electric")
+        self.assertEqual(g("New HVAC", "Final"), "HVAC")
+        self.assertEqual(g("New Plumbing", "Final"), "Plumbing")
+        self.assertEqual(g("Raze", "Final"), "Building")
+        self.assertEqual(g("Early Start Program", "Final"), "Building")
+        self.assertEqual(g("Mechanical", "Final"), "HVAC")
+        self.assertEqual(g("Zoning", "Final"), "Building")
+        self.assertEqual(g("", "Gas Piping", "Building"), "HVAC")
+        self.assertEqual(g(None, "Sewer", "Building"), "Plumbing")
+        self.assertEqual(g(None, "Final", "Electric"), "Electric")
+        self.assertEqual(g(None, "Final", "Zoning"), "Building")
+        self.assertEqual(g(None, None), "Building")
+
+    def test_every_row_has_one(self):
+        a = answer()
+        self.assertTrue(a["rows"] and a["unentered"])
+        for r in a["rows"] + a["unentered"]:
+            self.assertIn(r["category"], rv.CATEGORIES)
+
+
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
         captured = {}
@@ -133,7 +160,7 @@ class RuntimeTests(unittest.TestCase):
         code, body = self.runtime().review()
         a = json.loads(body)
         self.assertEqual((code, a["date"], a["state"]), (200, "2026-12-14", "complete"))
-        self.assertEqual(a["summary"]["matched"], 4)
+        self.assertEqual(a["summary"]["matched"], 5)
         self.assertEqual(a["model"]["identity"]["model_version"], "synthetic-street")
         self.assertNotIn("geocodes", body.decode("utf-8"))
 

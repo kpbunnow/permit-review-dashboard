@@ -243,6 +243,18 @@ class RouteBoardTests(unittest.TestCase):
         self.assertEqual(routes["BIZBB"]["inspector_name"], "Lee")
         self.assertEqual(routes["BIZBB"]["flags"], ["single_stop"])
 
+    def test_route_name_when_stops_spell_it_differently(self):
+        # 6.82: one stop with the surname only no longer leaves the route
+        # unnamed; a full name wins, then the commoner spelling, then A-Z.
+        self.assertEqual(svc._route_name(["Example", "Pat Example", "Pat Example", None]), "Pat Example")
+        self.assertEqual(svc._route_name(["Pat Example", "Patricia Example", "Patricia Example"]), "Patricia Example")
+        self.assertEqual(svc._route_name(["Pat Example", "Pat Q Example"]), "Pat Example")
+        self.assertEqual(svc._route_name(["Lee", "Lee"]), "Lee")
+        self.assertIsNone(svc._route_name([None, ""]))
+        rows = [row(), row(InspectionId="2", RouteOrder="2", InspectorFirst=None)]
+        env = envelope(rows, mode="route_only")
+        self.assertEqual(env["routes"][0]["inspector_name"], "Pat Example")
+
     def test_route_only_mode_has_no_times(self):
         env = envelope(raw_rows(VECTORS["cases"][0]), mode="route_only")
         self.assertEqual(env["model"], {"state": "not_enabled", "origin": None, "category": None, "identity": None})

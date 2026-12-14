@@ -145,13 +145,20 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   day must end before a score becomes final, so late entries are still included.
 - **Earlier day's results** (the switch under the heading) shows a past day's
   morning projection beside each inspection's entered time: summary cards,
-  one row per inspector, then every inspection with its difference and whether
-  it fell within the window. It opens on the previous working day (weekends and city
-  holidays skipped); choose another
-  with **Day**. **Copy list** gives the same columns as the emailed comparison
-  spreadsheet. Summary cards cover the full day; Inspector and Show narrow the
-  inspection rows. A type-change match must be on the same permit and be clear.
-  Work on another permit or an ambiguous match stays unpaired.
+  one row per inspector by name with an **All inspectors** total, then each
+  inspector's inspections: permit, site address, inspection type, category
+  (Building, Plumbing, Electric or HVAC), projected arrival, actual arrival
+  (when the result was entered), difference, the inspection status as Accela
+  records it, and last whether it was within the window ("No projection" when
+  the stop was not projected). A row more than 300 minutes from its projection
+  is red. It opens on the previous working day (weekends and city holidays
+  skipped); choose another with **Day**. Summary cards cover the full day;
+  Inspector and Show narrow the inspection rows, and the **more than 45 min
+  outside**, **entered, not compared** and **projected, no result** cards
+  are filters too (press again to show everything). **Copy list** copies the
+  rows shown, in the same order. A type-change match must be on the same
+  permit and be clear. Work on another permit or an ambiguous match stays
+  unpaired.
 
 New releases enable routes and times by default. Your support contact can turn
 either off in the computer's settings. Staff acceptance and the 20-stop Accela

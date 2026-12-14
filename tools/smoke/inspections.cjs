@@ -102,8 +102,22 @@ module.exports = async function (scenario, origin) {
     assert.match(text, /completed inspections/i);
     assert.match(text, /Outside by 105 min/);
     assert.match(text, /Projected, no result entered/);
-    await p.locator("#arrReviewShow").selectOption("flag");
+    assert.doesNotMatch(text, /BIZAA|BIZCC/, "inspector names only");
+    assert.equal(await p.locator("#arrReviewBody tr.arr-rv-alert").count(), 1, "a row more than 300 minutes off is red");
+    assert.match(await p.locator("#arrReviewBody .arr-rv-sum tfoot").innerText(), /All inspectors/);
+    assert.deepEqual(await p.locator("#arrReviewInspector option").allInnerTexts(), ["All inspectors", "Pat Example", "Sam Test", "ZIZQQ"]);
+    // 6.82: three tiles are Show filters; a second press shows everything again.
+    await p.locator('#arrReviewBody button[data-show="unentered"]').click();
+    assert.equal(await p.locator("#arrReviewShow").inputValue(), "unentered");
     assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 2);
+    assert.equal(await p.locator('#arrReviewBody button[data-show="unentered"]').getAttribute("aria-pressed"), "true");
+    await p.locator('#arrReviewBody button[data-show="unentered"]').click();
+    assert.equal(await p.locator("#arrReviewShow").inputValue(), "");
+    await p.locator('#arrReviewBody button[data-show="no_projection"]').click();
+    assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 3);
+    await p.locator("#arrReviewShow").selectOption("flag");
+    assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 3);
+    assert.equal(await p.locator('#arrReviewBody button[data-show="flag"]').getAttribute("aria-pressed"), "true");
     await p.locator("#arrReviewDate").fill("2026-12-10");
     await p.waitForFunction(() => /2026-12-10/.test(document.getElementById("arrReviewFresh").textContent));
     assert.deepEqual(asked, [null, "2026-12-10"]);
