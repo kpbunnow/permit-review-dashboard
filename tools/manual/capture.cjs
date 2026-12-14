@@ -92,7 +92,7 @@ SHOTS["overview"] = async p => {
 SHOTS["header"] = async p => {
   await ready(p);
   await mark(p, [["#refreshBtn", 1, "below"], ["#workCenterBtn", 2, "below"], ["#metricsBtn", 3, "below"], ["#saveFiltersBtn", 4, "below"],
-    ["#displayBtn", 5, "below"]]);
+    ["#problemBtn", 5, "below"], ["#displayBtn", 6, "below"]]);
   await shot(p, "header", {clip: {x: 0, y: 0, width: 1440, height: 160}});
 };
 SHOTS["filterbar"] = async p => {
@@ -251,7 +251,6 @@ SHOTS["support-details"] = async p => {
 };
 SHOTS["report-problem"] = async p => {
   await ready(p);
-  await p.locator("#supportDetails > summary").click();
   await p.locator("#problemBtn").click(); await p.waitForTimeout(400);
   await p.locator("#problemWhat").fill("After Refresh the Zoning list was empty for about a minute.");
   await p.waitForTimeout(300);

@@ -1565,7 +1565,7 @@
 
 /* Inspections board (59f-arrivals.js; in development, CONFIG.ARRIVALS). One row
    per inspection; every row keeps the same columns (an empty .arr-flags too). */
-.arr-board { max-width: 1180px; }
+.arr-board { max-width: none; }
 .arr-trust { background: var(--accent-bg); border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 10px 14px; margin: 0 0 12px; color: var(--ink); }
 .arr-trust p { margin: 2px 0; font-size: 13px; }
@@ -1578,24 +1578,29 @@
 .arr-incomplete .arr-group-meta, .arr-unassigned .arr-group-meta { color: var(--warn-ink); }
 .arr-incomplete, .arr-unassigned { border-color: var(--warn-bd); }
 .arr-stops { list-style: none; margin: 0; padding: 0; }
-.arr-stop { display: grid; grid-template-columns: 34px 190px minmax(160px, 1.3fr) 150px minmax(120px, 1fr) 110px 170px;
+/* 6.83: Permit, Site address, Inspection type, Category, Projected arrival;
+   the column names (.arr-stops-head) share the rows' grid. */
+.arr-stop, .arr-stops-head { display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(170px, 1.4fr) minmax(140px, 1.2fr) 90px minmax(200px, 1.3fr);
   gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--body); }
+.arr-stops-head { padding-top: 4px; padding-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .arr-done { opacity: .6; }
-.arr-pos { font-weight: 700; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
 .arr-when { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.arr-type .arr-status { display: block; }
+.arr-cat { color: var(--body); }
 .arr-time { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .arr-window { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .arr-low { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-none { color: var(--warn-ink); font-size: 12px; }
 .arr-addr { color: var(--ink); }
-.arr-type, .arr-status { color: var(--muted); font-size: 12.5px; }
-.arr-flags { justify-self: start; }
+.arr-type { color: var(--body); }
+.arr-status { color: var(--muted); font-size: 12px; }
 .arr-flag { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-empty { color: var(--muted); }
 /* 6.78: an entered result, a stop passed without one, and the accuracy panel. */
 .arr-actual { font-weight: 600; color: var(--body); font-variant-numeric: tabular-nums; }
 .arr-passed { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
-.arr-accuracy { max-width: 1180px; margin: 6px 0 0; }
+.arr-accuracy { margin: 6px 0 0; }
 .arr-accuracy summary { cursor: pointer; font-size: 13.5px; color: var(--accent-text); }
 .arr-accuracy summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
@@ -1610,12 +1615,14 @@
 @media print { .arr-accuracy { display: none; } }
 /* 6.79: the switch between today's board and an earlier day's results, and
    that day's comparison tables (one row per entered inspection). */
-.arr-modes { display: inline-flex; gap: 0; margin: 2px 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
-.arr-mode { border: 0; background: var(--panel); color: var(--body); padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; }
-.arr-mode + .arr-mode { border-left: 1px solid var(--line); }
-.arr-mode[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+/* 6.83: the switch looks like the view buttons of Building Code Review (.seg). */
+.arr-mode { display: block; border: 0; border-right: 1px solid var(--line); background: none; padding: 7px 15px;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.arr-mode:last-child { border-right: none; }
+.arr-mode:hover { color: var(--ink); background: var(--accent-bg); }
+.arr-mode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .arr-mode:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.arr-rv-tiles { max-width: 1180px; margin-top: 4px; }
+.arr-rv-tiles { margin-top: 4px; }
 .arr-rv-tiles .m-tile { flex: 1 1 96px; padding: 8px 10px; }
 .arr-rv-sum { margin: 0 0 14px; }
 .arr-rv { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -1627,6 +1634,8 @@
 .arr-rv-flagged td:first-child { box-shadow: inset 3px 0 0 var(--alert-bd); }
 /* 6.82: a row more than REVIEW_ALERT_MINUTES from its projection, all red. */
 .arr-rv-alert td { background: var(--alert-bg); color: var(--alert-ink); font-weight: 600; }
+/* 6.83: a projected stop with no result that is no longer Scheduled. */
+.arr-rv-unsched td { background: var(--warn-chip-bg); color: var(--warn-chip-ink); font-weight: 600; }
 .arr-rv-alert td .arr-none, .arr-rv-alert td .arr-low, .arr-rv-alert td .arr-window { color: inherit; }
 /* 6.82: three tiles are also Show filters. */
 button.m-tile.arr-rv-filter { font: inherit; text-align: left; cursor: pointer; color: inherit; }
@@ -1636,8 +1645,8 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
 .arr-rv-sum tfoot th, .arr-rv-sum tfoot td { border-top: 2px solid var(--ink); }
 @media print { .arr-modes { display: none; } }
 @media (max-width: 860px) {
-  .arr-stop { grid-template-columns: 30px 1fr; gap: 2px 10px; }
-  .arr-stop > :not(.arr-pos) { grid-column: 2; }
+  .arr-stop { grid-template-columns: 1fr; gap: 2px 10px; }
+  .arr-stops-head { display: none; }
 }
 @media print {
   .arr-group { box-shadow:none; break-inside:avoid-page; }
@@ -1652,28 +1661,45 @@ html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
 html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
 html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #metricsBtn,
 html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
-.arr-panel h2 { margin: 4px 0 2px; font-size: 18px; color: var(--ink); }
+/* 6.83: the Inspections choices sit in a white band across the window, as
+   Building Code Review's filter bar does (same controls: .seg, .fb-field,
+   .search, .fb-btn), with the freshness line and Copy list below it. */
+.arr-bar { margin: -18px -28px 16px; padding: 12px 28px 1px; background: var(--panel);
+  border-bottom: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.arr-bar .fb-search { flex: 1 1 200px; min-width: 180px; }
+.arr-bar .arr-controls { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.arr-bar .arr-controls[hidden] { display: none; }
+.arr-bar .fb-field input[type=date] { font: inherit; font-weight: 500; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 5px 8px; min-height: 34px; }
+.arr-strip { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 10px; }
+.arr-strip .arr-fresh { margin: 0; flex: 1 1 auto; }
+.arr-strip-acts { display: inline-flex; gap: 4px; margin-left: auto; }
 .arr-fresh { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
-.arr-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
-.arr-controls input[type=search] { min-width: 240px; }
 .arr-pick { position: relative; }
-.arr-pick summary { cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--panel); color: var(--ink); font-size: 13px; }
+.arr-pick summary { cursor: pointer; display: inline-flex; align-items: center; min-height: 34px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--panel); color: var(--ink);
+  font-size: 13px; font-weight: 500; }
+.arr-pick summary:hover { border-color: var(--accent); }
 .arr-pick summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .arr-pick[open] > div { position: absolute; z-index: 20; min-width: 240px; max-height: 320px; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);
   padding: 6px 10px; margin-top: 4px; }
 .arr-pick label { display: block; padding: 3px 0; font-size: 13px; color: var(--body); }
-.arr-check { font-size: 13px; color: var(--body); }
+.arr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .arr-notice { margin: 0 0 8px; font-size: 13px; color: var(--accent-text); }
 .arr-notice:empty { display: none; }
 .arr-synthetic .arr-trust { border-style: dashed; border-color: var(--warn-bd); }
-@media (max-width: 860px) {
-  .arr-controls input[type=search] { min-width: 0; width: 100%; }
+@media (max-width: 960px) {
+  .arr-bar { margin: -16px -16px 14px; padding: 10px 16px 1px; }
+}
+@media (max-width: 640px) {
+  .arr-bar { margin: -12px -12px 12px; padding: 10px 12px 1px; }
+  .arr-modes { width: 100%; }
+  .arr-mode { flex: 1 1 0; text-align: center; padding: 7px 6px; font-size: 12px; }
 }
 @media print {
   html[data-layout="routes"] .hdr-actions, html[data-layout="routes"] .section-switch,
-  .arr-controls { display: none !important; }
+  .arr-bar, .arr-strip-acts { display: none !important; }
 }
 .arr-scope { display: none; }
 @media print { .arr-scope { display: block; font-size: 12px; margin: 0 0 8px; } }
@@ -1684,6 +1710,6 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .arr-folded .arr-caret::before { content: "\25B8"; }
 .arr-folded .arr-group-meta { margin-bottom: 10px; }
 @media print {
-  .arr-stops[hidden] { display: block !important; }
+  .arr-stops-wrap[hidden] { display: block !important; }
   .arr-caret { display: none; }
 }

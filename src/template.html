@@ -89,6 +89,16 @@
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M5 3h10v14l-5-3-5 3z"/></svg></span>
         <span class="hdr-btn-label">Save my filters</span>
       </button>
+      <!-- Report a problem (6.57, C5-problem-report.js): Support details, the
+           page's recent errors and (on request) the connection checks as an
+           email draft to the maintainer. 6.83 (maintainer): in the header,
+           beside Refresh data and the display settings, in every section,
+           instead of inside Support details at the foot of the page. -->
+      <button id="problemBtn" class="hdr-btn" type="button"
+        title="Email the maintainer what went wrong, with this computer's support details">
+        <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 3 18 17H2z"/><path d="M10 8v4m0 2.5v.5"/></svg></span>
+        <span class="hdr-btn-label">Report a problem</span>
+      </button>
       <!-- 6.21 (staff request): density and theme behind one button. -->
       <div class="display-wrap">
         <button id="displayBtn" class="theme-toggle" type="button" aria-expanded="false" aria-controls="displayMenu"
@@ -230,44 +240,62 @@
        the filter bar and permit list while html[data-layout=routes]. Its
        switch position exists only when the server offers today's routes. -->
   <section id="arrivalsPanel" class="arr-panel" aria-labelledby="arrivalsTitle">
-    <h2 id="arrivalsTitle">Today's inspections</h2>
-    <!-- 6.79: today's board, or an earlier day's projected-against-entered
-         comparison (59g-arrival-review.js). -->
-    <div class="arr-modes" role="group" aria-label="Inspections view">
-      <button id="arrModeToday" class="arr-mode" type="button" aria-pressed="true">Today's routes</button>
-      <button id="arrModeReview" class="arr-mode" type="button" aria-pressed="false">Earlier day's results</button>
+    <h2 id="arrivalsTitle" class="visually-hidden">Today's inspections</h2>
+    <!-- 6.83: one white band like the Building Code Review filter bar: the
+         view switch (6.79: today's board or an earlier day's results,
+         59g-arrival-review.js), then that view's choices. -->
+    <div class="arr-bar">
+      <div class="fb-row">
+        <div class="seg arr-modes" role="group" aria-label="Inspections view">
+          <button id="arrModeToday" class="arr-mode" type="button" aria-pressed="true">Today's routes</button>
+          <button id="arrModeReview" class="arr-mode" type="button" aria-pressed="false">Earlier day's results</button>
+        </div>
+        <div id="arrTodayControls" class="arr-controls" role="group" aria-label="Inspection display">
+          <details class="arr-pick"><summary id="arrInspectorsLabel">All inspectors</summary><div id="arrInspectors" role="group" aria-label="Inspectors"></div></details>
+          <label class="fb-field">Category <select id="arrCategory"><option value="">All categories</option></select></label>
+          <label class="fb-field">Status <select id="arrStatus"><option value="">All statuses</option></select></label>
+          <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
+          <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
+        </div>
+        <div id="arrReviewControls" class="arr-controls" role="group" aria-label="Earlier day display" hidden>
+          <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
+          <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
+          <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">Entered, not compared</option><option value="unentered">Projected, no result</option></select></label>
+          <button id="arrReviewRefresh" class="fb-btn" type="button">Read again</button>
+        </div>
+        <!-- 6.83 (maintainer): one search for both views, like the permit
+             lists': every word anywhere in a row, marked where it appears. -->
+        <div class="fb-search">
+          <label for="arrSearch" class="visually-hidden">Search inspections</label>
+          <input id="arrSearch" class="search" type="search" placeholder="Search permit, address, inspector, type, category, status…" aria-label="Search inspections by permit, address, inspector, type, category or status">
+        </div>
+      </div>
     </div>
     <div id="arrToday">
-    <p id="arrivalsFresh" class="arr-fresh"></p>
-    <div class="arr-controls" role="group" aria-label="Inspection display">
-      <label class="fb-field">Search <input id="arrSearch" type="search" placeholder="Permit, address, inspector or type" aria-label="Search today's inspections"></label>
-      <details class="arr-pick"><summary id="arrInspectorsLabel">All inspectors</summary><div id="arrInspectors" role="group" aria-label="Inspectors"></div></details>
-      <label class="fb-field">Category <select id="arrCategory"><option value="">All categories</option></select></label>
-      <label class="fb-field">Status <select id="arrStatus"><option value="">All statuses</option></select></label>
-      <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
-      <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
-      <button id="arrRefresh" class="src-act" type="button">Refresh inspections</button>
-      <button id="arrCopy" class="src-act" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
-      <button id="arrPrint" class="src-act" type="button">Print</button>
-    </div>
-    <p id="arrivalsScope" class="arr-scope"></p>
-    <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
-    <p id="arrivalsLive" class="visually-hidden" role="status" aria-live="polite"></p>
-    <div id="arrivalsBoard"></div>
-    <details id="arrAccuracy" class="arr-accuracy">
-      <summary>How close were the projected times?</summary>
-      <div id="arrAccuracyBody"></div>
-    </details>
+      <div class="arr-strip">
+        <p id="arrivalsFresh" class="arr-fresh"></p>
+        <span class="arr-strip-acts">
+          <button id="arrRefresh" class="fb-link" type="button">Refresh inspections</button>
+          <button id="arrCopy" class="fb-link" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
+          <button id="arrPrint" class="fb-link" type="button">Print</button>
+        </span>
+      </div>
+      <p id="arrivalsScope" class="arr-scope"></p>
+      <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
+      <p id="arrivalsLive" class="visually-hidden" role="status" aria-live="polite"></p>
+      <div id="arrivalsBoard"></div>
+      <details id="arrAccuracy" class="arr-accuracy">
+        <summary>How close were the projected times?</summary>
+        <div id="arrAccuracyBody"></div>
+      </details>
     </div>
     <div id="arrReview" hidden>
-      <p id="arrReviewFresh" class="arr-fresh"></p>
-      <div class="arr-controls" role="group" aria-label="Earlier day display">
-        <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
-        <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
-        <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">Entered, not compared</option><option value="unentered">Projected, no result</option></select></label>
-        <button id="arrReviewRefresh" class="src-act" type="button">Read again</button>
-        <button id="arrReviewCopy" class="src-act" type="button" title="Copy the inspections shown as a table for Excel or an email">Copy list</button>
-        <button id="arrReviewPrint" class="src-act" type="button">Print</button>
+      <div class="arr-strip">
+        <p id="arrReviewFresh" class="arr-fresh"></p>
+        <span class="arr-strip-acts">
+          <button id="arrReviewCopy" class="fb-link" type="button" title="Copy the inspections shown as a table for Excel or an email">Copy list</button>
+          <button id="arrReviewPrint" class="fb-link" type="button">Print</button>
+        </span>
       </div>
       <div id="arrReviewBody"></div>
     </div>
@@ -289,9 +317,6 @@
       <ul id="dataHealth" class="health-list"></ul>
     </details>
     <pre id="supportSummary"></pre>
-    <!-- 6.57: the lines above, the page's recent errors and (on request)
-         the connection checks, as an email draft to the maintainer. -->
-    <button id="problemBtn" type="button">Report a problem</button>
     <!-- Load XML reports: the fallback when the server cannot fetch a
          report (moved from the header in 6.21; the source banner offers it
          too whenever a report fails). -->

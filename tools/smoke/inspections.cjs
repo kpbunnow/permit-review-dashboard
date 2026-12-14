@@ -34,7 +34,7 @@ const sections = p => p.locator("#sectionSwitch .section-opt span").allInnerText
 const stops = p => p.locator("#arrivalsBoard .arr-stop");
 
 module.exports = async function (scenario, origin) {
-  await scenario("Inspections: street predictions show three-minute transitions and fallback coverage", async p => {
+  await scenario("Inspections: street predictions list the stops under their columns and four categories", async p => {
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_street.json"), "utf8"));
     await serveArrivals(p, {answer});
     await p.goto(origin); await count(p, 4);
@@ -42,9 +42,15 @@ module.exports = async function (scenario, origin) {
     await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
     const text = await p.locator("#arrivalsBoard").innerText();
-    assert.match(text, /Street-network travel with a 3-minute transition/);
-    assert.match(text, /travel legs use an estimated drive/);
-    assert.doesNotMatch(text, /not a supported arrival engine/);
+    // 6.83 (maintainer): no model or travel details for staff; Permit,
+    // Site address, Inspection type, Category, Projected arrival.
+    assert.doesNotMatch(text, /Street-network travel|estimated drive|Model |not a supported arrival engine/);
+    assert.deepEqual(await p.locator("#arrivalsBoard .arr-stops-head").first().locator("span").allInnerTexts(),
+      ["Permit", "Site address", "Inspection type", "Category", "Projected arrival"]);
+    const cats = await p.locator("#arrivalsBoard .arr-stop .arr-cat").allInnerTexts();
+    assert.ok(cats.length === 11 && cats.every(c => ["Building", "Plumbing", "Electric", "HVAC"].includes(c)), cats.join());
+    // Report a problem is in the header in this section too.
+    assert.equal(await p.locator("header #problemBtn").isVisible(), true);
   });
   await scenario("Inspections: entered results show as done and later stops follow them; accuracy panel reads", async p => {
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_progress.json"), "utf8"));
@@ -105,11 +111,13 @@ module.exports = async function (scenario, origin) {
     assert.doesNotMatch(text, /BIZAA|BIZCC/, "inspector names only");
     assert.equal(await p.locator("#arrReviewBody tr.arr-rv-alert").count(), 1, "a row more than 300 minutes off is red");
     assert.match(await p.locator("#arrReviewBody .arr-rv-sum tfoot").innerText(), /All inspectors/);
-    assert.deepEqual(await p.locator("#arrReviewInspector option").allInnerTexts(), ["All inspectors", "Pat Example", "Sam Test", "ZIZQQ"]);
+    assert.deepEqual(await p.locator("#arrReviewInspector option").allInnerTexts(), ["All inspectors", "Jo Sample", "Pat Example", "Sam Test"]);
+    // 6.83: results entered in the same minute at two sites are compared.
+    assert.equal(await p.locator("#arrReviewBody td", {hasText: "Same minute as another site"}).count(), 2);
     // 6.82: three tiles are Show filters; a second press shows everything again.
     await p.locator('#arrReviewBody button[data-show="unentered"]').click();
     assert.equal(await p.locator("#arrReviewShow").inputValue(), "unentered");
-    assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 2);
+    assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 1);
     assert.equal(await p.locator('#arrReviewBody button[data-show="unentered"]').getAttribute("aria-pressed"), "true");
     await p.locator('#arrReviewBody button[data-show="unentered"]').click();
     assert.equal(await p.locator("#arrReviewShow").inputValue(), "");
@@ -118,6 +126,15 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrReviewShow").selectOption("flag");
     assert.equal(await p.locator("#arrReviewBody tr[data-stop]").count(), 3);
     assert.equal(await p.locator('#arrReviewBody button[data-show="flag"]').getAttribute("aria-pressed"), "true");
+    // 6.83: the one search box applies here too, with its words marked.
+    await p.locator("#arrReviewShow").selectOption("");
+    await p.locator("#arrSearch").fill("sam test");
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody .arr-group").length === 1);
+    assert.equal(await p.locator("#arrReviewBody .arr-group h3").innerText(), "Sam Test");
+    assert.equal(await p.locator("#arrReviewBody .arr-group h3 mark").count(), 2);
+    await p.locator("#arrSearch").fill("no such words");
+    await p.waitForFunction(() => /No inspection matches these choices/.test(document.getElementById("arrReviewBody").textContent));
+    await p.locator("#arrSearch").fill("");
     await p.locator("#arrReviewDate").fill("2026-12-10");
     await p.waitForFunction(() => /2026-12-10/.test(document.getElementById("arrReviewFresh").textContent));
     assert.deepEqual(asked, [null, "2026-12-10"]);
@@ -193,6 +210,12 @@ module.exports = async function (scenario, origin) {
     await p.locator("#arrSearch").fill("SYN-2026-01003");
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 2);
     assert.match(await p.locator("#arrivalsBoard").innerText(), /2 of 11 inspections/);
+    // 6.83: like the permit lists' search, the words are marked and every
+    // word must match somewhere.
+    assert.deepEqual(await p.locator("#arrivalsBoard mark").allInnerTexts(), ["SYN-2026-01003", "SYN-2026-01003"]);
+    await p.locator("#arrSearch").fill("sample framing");
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 1);
+    assert.equal(await p.locator("#arrivalsBoard .arr-stop .arr-type mark").innerText(), "Framing");
     await p.locator("#arrSearch").fill("");
     await p.locator("#arrInspectorsLabel").click();
     const first = p.locator("#arrInspectors input").first();
@@ -233,7 +256,7 @@ module.exports = async function (scenario, origin) {
     await toggle.focus();
     await p.keyboard.press("Enter");
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-    assert.equal(await p.locator("#arrivalsBoard .arr-stop:visible").count(), 6);
+    assert.equal(await p.locator("#arrivalsBoard .arr-stop:visible").count(), 10);   // the first group, Building, has one stop
     assert.match(await p.locator("#arrivalsBoard").innerText(), /11 of 11 inspections/);      // folded stops still count
     // A refresh redraws the board: the group stays folded and keeps focus.
     await p.locator("#arrRefresh").click();
@@ -253,7 +276,7 @@ module.exports = async function (scenario, origin) {
     const lines = (await p.evaluate(() => window.__clip[0])).split("\r\n");
     assert.equal(lines[0].split("\t")[0], "Inspector");
     assert.equal(lines.length, 3);
-    assert.ok(lines.slice(1).every(l => l.split("\t")[5] === "SYN-2026-01003"));
+    assert.ok(lines.slice(1).every(l => l.split("\t")[2] === "SYN-2026-01003"));
     assert.match(await p.locator("#arrCopy").innerText(), /Copied 2 inspections/);
   });
 

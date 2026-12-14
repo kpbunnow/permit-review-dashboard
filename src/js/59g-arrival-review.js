@@ -27,7 +27,7 @@ var ARRIVAL_REVIEW_REASON_TEXT = {
 };
 // 6.82: the four inspection categories the comparison is shown in
 // (arrival_review.category_group folds Accela's spellings into these).
-var ARRIVAL_REVIEW_CATEGORIES = ["Building", "Plumbing", "Electric", "HVAC"];
+var ARRIVAL_REVIEW_CATEGORIES = ARRIVAL_CATEGORIES;
 var ARRIVAL_REVIEW_COPY_COLUMNS = ["Inspector", "Permit Number", "Site Address", "Inspection Type", "Category",
   "Projected Arrival", "Earliest Projected", "Latest Projected", "Actual Arrival",
   "Difference (Actual - Projected, min)", "Inspection Status", "Within / Outside", "Outside Window By (min)"];
@@ -96,6 +96,7 @@ function parseArrivalReview(obj, expectedDate){
     var r = obj.rows[i];
     if (!arrivalReviewStopOk(r) || !place(r) || ARRIVAL_REVIEW_RESULTS.indexOf(r.result) < 0 ||
         typeof r.flag !== "boolean" || typeof r.type_changed !== "boolean" ||
+        !(r.same_minute === undefined || typeof r.same_minute === "boolean") ||
         !(r.actual === null || (r.actual && arrivalMinutes(r.actual.minutes) && ARRIVAL_TIME_RE.test(r.actual.time || ""))) ||
         !(r.reason === null || typeof r.reason === "string") ||
         !arrivalText(r.projected_type === undefined ? null : r.projected_type) ||
@@ -172,9 +173,10 @@ function arrivalReviewByName(review){
 // "no_projection" keeps every entered result that was not compared (no
 // projected stop, or an entered time that could not be used); "unentered"
 // keeps only the projected stops with no result, which are not rows.
-function arrivalReviewShown(row, opts){
+function arrivalReviewShown(row, opts, names){
   opts = opts || {};
   if (opts.inspector && row.inspector_id !== opts.inspector) return false;
+  if (!arrivalReviewSearched(row, opts, names)) return false;
   if (opts.show === "outside") return row.result === "outside";
   if (opts.show === "flag") return !!row.flag;
   if (opts.show === "no_projection") return row.result === "no_projection" || row.result === "not_usable" || !row.result;
@@ -186,8 +188,27 @@ function arrivalReviewShown(row, opts){
 function arrivalReviewUnenteredShown(review, opts){
   opts = opts || {};
   if (opts.show && opts.show !== "unentered") return [];
-  return review.unentered.filter(function(u){ return !opts.inspector || u.inspector_id === opts.inspector; });
+  var names = arrivalReviewNames(review);
+  return review.unentered.filter(function(u){
+    return (!opts.inspector || u.inspector_id === opts.inspector) && arrivalReviewSearched(u, opts, names);
+  });
 }
+
+function arrivalReviewNames(review){
+  var names = Object.create(null);
+  review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
+  return names;
+}
+
+// 6.83: the shared Inspections search (arrivalSearchMatch): every word in
+// one of the row's columns or its inspector's name. Pure.
+function arrivalReviewSearched(row, opts, names){
+  if (!String(opts.search || "").trim()) return true;
+  return arrivalSearchMatch([row.parent.record_id, row.address, row.inspector_id, row.inspector_name,
+    names && names[row.inspector_id], row.inspection_type, row.projected_type, row.category, row.status,
+    row.actual ? row.actual.time : row.actual_text], opts.search);
+}
+var ARRIVAL_MARK_REVIEW = ".arr-group h3, table.arr-rv tbody td";
 
 // A difference big enough to look at first (6.82): more than
 // CONFIG.ARRIVALS.REVIEW_ALERT_MINUTES either way.
@@ -232,15 +253,23 @@ function arrivalReviewRowHtml(row, flagMinutes){
         esc(row.projected_type || "another type") + '</span>' : "") + '</td>' +
     '<td>' + esc(row.category) + '</td>' +
     '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(row.projected) + '</td>' +
-    '<td class="arr-rv-t">' + (row.actual ? esc(row.actual.time) : row.actual_text ? esc(row.actual_text) : '<span class="arr-none">–</span>') + '</td>' +
+    '<td class="arr-rv-t">' + (row.actual ? esc(row.actual.time) : row.actual_text ? esc(row.actual_text) : '<span class="arr-none">–</span>') +
+      (row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
     '<td class="arr-rv-t">' + (arrivalReviewNumber(row.diff) ? esc(arrivalSignedMinutes(row.diff)) : "") + '</td>' +
     '<td class="arr-status">' + esc(row.status || "") + '</td>' +
     '<td>' + arrivalReviewWindowHtml(row, flagMinutes) + '</td></tr>';
 }
 
+// 6.83: the explanations once in a box above the tables are the column
+// names' tooltips (the maintainer: the box was not for staff).
+var ARRIVAL_REVIEW_HEAD_TIPS = {
+  "Projected arrival": "The morning's projected time and its window, calculated again with the model in use now",
+  "Actual arrival": "When the result was entered in Accela, which can be after the arrival",
+  "Difference": "Actual minus projected: positive means later than projected"
+};
 var ARRIVAL_REVIEW_HEAD = '<thead><tr>' + ["Permit", "Site address", "Inspection type", "Category", "Projected arrival",
   "Actual arrival", "Difference", "Inspection status", "Within / outside"].map(function(h){
-    return '<th scope="col">' + esc(h) + '</th>';
+    return '<th scope="col"' + (ARRIVAL_REVIEW_HEAD_TIPS[h] ? ' title="' + esc(ARRIVAL_REVIEW_HEAD_TIPS[h]) + '"' : "") + '>' + esc(h) + '</th>';
   }).join("") + '</tr></thead>';
 
 // The three tiles that are also filters: each sets the Show choice (and a
@@ -257,19 +286,12 @@ function arrivalReviewHtml(review, opts){
       : "That day's routes or results could not be read. Try Read again; if it keeps failing, tell the maintainer.";
     return '<div class="arr-board"><div class="arr-trust"><p>' + esc(why) + '</p></div></div>';
   }
-  var s = review.summary, out = ['<div class="arr-board">'], lines = [];
-  var id = review.model && review.model.identity;
-  if (review.state === "no_projection" || !id) {
-    lines.push("No projection model is in use on this computer, so the entered results are listed without projected times.");
-  } else {
-    lines.push("The morning projection for " + review.date + ", calculated again from that day's route sheet with model " +
-      id.model_version + " (" + id.short_hash + "), the one in use now.");
+  var s = review.summary, out = ['<div class="arr-board">'];
+  // 6.83 (maintainer): no explanatory box; only a day without projected
+  // times says so, since every comparison column is then empty.
+  if (review.state === "no_projection" || !(review.model && review.model.identity)) {
+    out.push('<div class="arr-trust"><p>No projected times are available on this computer, so the entered results are listed without them.</p></div>');
   }
-  lines.push("Actual arrival is when the result was entered in Accela, which can be after the arrival. " +
-    "Difference is actual minus projected: positive means later than projected. Rows more than " +
-    CONFIG.ARRIVALS.REVIEW_ALERT_MINUTES + " minutes from the projection are red.");
-  if (opts.inspector || opts.show) lines.push("Summary counts cover the full day; your choices narrow the inspection rows below.");
-  out.push('<div class="arr-trust">' + lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div>');
   function tile(n, label, cls, show){
     var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
     if (!show) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
@@ -287,8 +309,7 @@ function arrivalReviewHtml(review, opts){
     tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
     tile(s.unentered, "projected, no result", "m-muted", "unentered") + '</div>');
   var byName = arrivalReviewByName(review);
-  var names = Object.create(null);
-  review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
+  var names = arrivalReviewNames(review);
   function sumCells(x){
     return '<td>' + x.completed + '</td><td>' + x.matched + '</td><td>' + x.within + '</td><td>' + x.outside + '</td>' +
       '<td>' + esc(arrivalShare(x.within_share)) + '</td><td>' + esc(arrivalSignedMinutes(x.mean_diff) || "–") + '</td>' +
@@ -306,7 +327,7 @@ function arrivalReviewHtml(review, opts){
   }
   var mine = Object.create(null), nobody = [];
   review.rows.forEach(function(r){
-    if (!arrivalReviewShown(r, opts)) return;
+    if (!arrivalReviewShown(r, opts, names)) return;
     if (r.inspector_id) (mine[r.inspector_id] = mine[r.inspector_id] || []).push(r);
     else nobody.push(r);
   });
@@ -339,7 +360,11 @@ function arrivalReviewHtml(review, opts){
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
       unentered.map(function(u){
-        return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '">' +
+        // 6.83 (maintainer): a stop no longer Scheduled with no result
+        // (cancelled, rescheduled, ...) stands out.
+        var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
+        return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
+          (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
           '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
           '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
           '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
@@ -361,8 +386,7 @@ function arrivalReviewHtml(review, opts){
 // projected stops with no result when they are shown. Pure.
 function arrivalReviewCopyRows(review, opts){
   if (!review || review.failed) return [];
-  var names = Object.create(null), rank = Object.create(null);
-  review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
+  var names = arrivalReviewNames(review), rank = Object.create(null);
   arrivalReviewByName(review).forEach(function(ins, i){ rank[ins.inspector_id] = i; });
   function place(r){ return r.inspector_id && rank[r.inspector_id] !== undefined ? rank[r.inspector_id] : review.inspectors.length; }
   function inOrder(list){
@@ -371,7 +395,7 @@ function arrivalReviewCopyRows(review, opts){
     }).map(function(x){ return x.r; });
   }
   function times(p){ return p ? [p.projected, p.earliest, p.latest] : ["", "", ""]; }
-  var rows = inOrder(review.rows.filter(function(r){ return arrivalReviewShown(r, opts); })).map(function(r){
+  var rows = inOrder(review.rows.filter(function(r){ return arrivalReviewShown(r, opts, names); })).map(function(r){
     var compared = r.result === "within" || r.result === "outside";
     return [arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
       (r.inspection_type || "") + (r.type_changed ? " (was " + (r.projected_type || "another type") + ")" : ""), r.category]
@@ -395,7 +419,7 @@ var ARV = {mode: "today", review: null, problem: "", loading: false, gen: 0, wir
 
 function arrivalReviewOpts(){
   function val(id){ var el = document.getElementById(id); return el ? el.value : ""; }
-  return {inspector: val("arrReviewInspector"), show: val("arrReviewShow")};
+  return {inspector: val("arrReviewInspector"), show: val("arrReviewShow"), search: arrivalsSearchTerm()};
 }
 
 function arrivalsSetMode(mode){
@@ -404,6 +428,9 @@ function arrivalsSetMode(mode){
   var today = document.getElementById("arrToday"), past = document.getElementById("arrReview");
   if (today) today.hidden = review;
   if (past) past.hidden = !review;
+  var todayBar = document.getElementById("arrTodayControls"), pastBar = document.getElementById("arrReviewControls");
+  if (todayBar) todayBar.hidden = review;
+  if (pastBar) pastBar.hidden = !review;
   var a = document.getElementById("arrModeToday"), b = document.getElementById("arrModeReview");
   if (a) a.setAttribute("aria-pressed", review ? "false" : "true");
   if (b) b.setAttribute("aria-pressed", review ? "true" : "false");
@@ -467,7 +494,11 @@ function renderArrivalReview(){
     : r && !r.failed ? "Results for " + r.date + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
   if (ARV.loading && !r) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>Reading that day\'s routes and results…</p></div></div>';
   else if (ARV.problem) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>' + esc("That day's results could not be read (" + ARV.problem + ").") + '</p></div></div>';
-  else body.innerHTML = arrivalReviewHtml(r, arrivalReviewOpts());
+  else {
+    var opts = arrivalReviewOpts();
+    body.innerHTML = arrivalReviewHtml(r, opts);
+    arrivalMarkSearch(body, ARRIVAL_MARK_REVIEW, opts.search);
+  }
   var btn = document.getElementById("arrReviewRefresh");
   if (btn) btn.disabled = !!ARV.loading;
 }

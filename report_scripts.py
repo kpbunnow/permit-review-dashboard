@@ -1235,9 +1235,12 @@ ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC;
 #     address keys come from the sheet; ADDRESS_LINE_SQL's ", #unit" form
 #     matched only 93%). Primary address first, as everywhere else: 2,313 of
 #     2,362 identical.
-#   - The inspector is INSPECTOR_USERID (two inspectors share a last name);
-#     the names come from G6ACTION (one row per inspection, G6_ACT_NUM unique
-#     per agency) for display only.
+#   - The inspector is the one on the inspection itself (6.83, maintainer):
+#     G6ACTION's GA_USERID, the same row its names come from (one row per
+#     inspection, G6_ACT_NUM unique per agency) and the same column the
+#     completed results (INSPECTION_ACTUALS_SQL) and so the model's training
+#     use; V_INSPECTION's INSPECTOR_USERID only when that row has none. The
+#     code, not the name, groups a route (two inspectors share a last name).
 #   - X and Y (6.71) are the same address row's B1_X_COORD/B1_Y_COORD:
 #     Accela's grid in feet (arrival_engine.COORD_BOX). Over the same four
 #     weeks 2,243 of 2,362 stops had both; 0 means none (NULLIF). The engine
@@ -1275,7 +1278,7 @@ SELECT TOP (2001) 'MADISON' AS Agency,
        CONVERT(varchar(20), i.INSPECTION_ID) AS InspectionId,
        i.RECORD_ID AS RecordID,
        CONVERT(varchar(10), i.DATE_SCHEDULED, 23) AS ScheduledDate,
-       NULLIF(LTRIM(RTRIM(i.INSPECTOR_USERID)),'') AS InspectorId,
+       COALESCE(NULLIF(LTRIM(RTRIM(g.GA_USERID)),''), NULLIF(LTRIM(RTRIM(i.INSPECTOR_USERID)),'')) AS InspectorId,
        NULLIF(LTRIM(RTRIM(g.GA_FNAME)),'') AS InspectorFirst,
        NULLIF(LTRIM(RTRIM(g.GA_LNAME)),'') AS InspectorLast,
        NULLIF(LTRIM(RTRIM(i.ROUTE_ORDER)),'') AS RouteOrder,
@@ -1309,6 +1312,9 @@ ORDER BY i.INSPECTOR_USERID, i.INSPECTION_ID;
 #     there, never guessed. Results are often entered after the visit
 #     (sometimes the next morning), so the trainer checks each day's times
 #     before using them.
+#   - The inspector's code and name (6.83) are the result's own: G6ACTION's
+#     GA_USERID, GA_FNAME and GA_LNAME, as on today's routes. Staff names
+#     only; no contact field is read.
 #   - The planned route order and scheduled day come from V_INSPECTION
 #     (the route_day source), so a day's planned order and its completed
 #     order can be compared; blank when Accela has none.
@@ -1338,6 +1344,8 @@ SELECT TOP (3001) 'MADISON' AS Agency,
        NULLIF(LTRIM(RTRIM(B.G6_COMPL_T2)),'') AS CompletedClock,
        NULLIF(LTRIM(RTRIM(B.G6_COMPL_T1)),'') AS CompletedAmPm,
        NULLIF(LTRIM(RTRIM(B.GA_USERID)),'') AS InspectorId,
+       NULLIF(LTRIM(RTRIM(B.GA_FNAME)),'') AS InspectorFirst,
+       NULLIF(LTRIM(RTRIM(B.GA_LNAME)),'') AS InspectorLast,
        B.G6_ACT_TYP AS InspectionType,
        A.B1_PER_TYPE AS RecordType,
        A.B1_PER_CATEGORY AS InspectionCategory,

@@ -46,8 +46,14 @@ class QueryTests(unittest.TestCase):
         self.assertEqual(tuple(sql_dev.projection(rs.INSPECTION_ACTUALS_SQL)), spec["required"] + spec["columns"])
 
     def test_no_contact_or_comment_fields_are_read(self):
-        for name in ("REQUESTOR", "CONTACT", "PHONE", "COMMENT", "EMAIL", "GA_FNAME", "GA_LNAME"):
+        for name in ("REQUESTOR", "CONTACT", "PHONE", "COMMENT", "EMAIL"):
             self.assertNotIn(name, SQL.upper(), name)
+
+    def test_the_inspector_is_the_results_own(self):
+        # 6.83 (maintainer): code and name from the same G6ACTION row.
+        self.assertIn("NULLIF(LTRIM(RTRIM(B.GA_USERID)),'') AS InspectorId", SQL)
+        self.assertIn("NULLIF(LTRIM(RTRIM(B.GA_FNAME)),'') AS InspectorFirst", SQL)
+        self.assertIn("NULLIF(LTRIM(RTRIM(B.GA_LNAME)),'') AS InspectorLast", SQL)
 
     def test_one_row_over_the_budget_so_an_overflow_is_refused_not_cut(self):
         budget = sd.DATABASE_VIEWS["inspection_actuals"]["payload"]

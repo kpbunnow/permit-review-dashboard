@@ -45,7 +45,12 @@ class CompareTests(unittest.TestCase):
         self.assertEqual((r["819001"]["inspection_type"], r["819001"]["projected_type"]), ("Rough", "Final"))
         self.assertEqual(r["819002"]["result"], "no_projection")
         self.assertEqual((r["819003"]["result"], r["819003"]["reason"]), ("not_usable", "time_unreadable"))
-        self.assertEqual(sorted(u["inspection_id"] for u in a["unentered"]), ["810002", "810004"])
+        self.assertEqual(sorted(u["inspection_id"] for u in a["unentered"]), ["810004"])
+        # 6.83: entered in the same minute as 103 SAMPLE CT; both still compared.
+        self.assertTrue(r["810002"]["same_minute"] and r["810003"]["same_minute"])
+        self.assertEqual((r["810002"]["result"], r["810002"]["reason"]), ("outside", None))
+        # 6.83: the inspector's name comes from the result itself.
+        self.assertEqual(r["819002"]["inspector_name"], "Jo Sample")
         # 6.82: entered more than five hours after its projection; entered with no inspector.
         self.assertGreater(r["810009"]["diff"], 300)
         self.assertEqual((r["819004"]["result"], r["819004"]["inspector_id"]), ("no_projection", None))
@@ -61,12 +66,12 @@ class CompareTests(unittest.TestCase):
     def test_summary_and_inspectors(self):
         a = answer()
         s = a["summary"]
-        self.assertEqual((s["completed"], s["matched"], s["within"], s["outside"]), (8, 5, 1, 4))
-        self.assertEqual((s["no_projection"], s["not_usable"], s["unentered"], s["flagged"]), (2, 1, 2, 3))
+        self.assertEqual((s["completed"], s["matched"], s["within"], s["outside"]), (9, 6, 1, 5))
+        self.assertEqual((s["no_projection"], s["not_usable"], s["unentered"], s["flagged"]), (2, 1, 1, 3))
         matched = [r for r in a["rows"] if r["result"] in ("within", "outside")]
-        self.assertEqual(s["mean_diff"], round(sum(r["diff"] for r in matched) / 5.0, 1))
+        self.assertEqual(s["mean_diff"], round(sum(r["diff"] for r in matched) / 6.0, 1))
         by = dict((i["inspector_id"], i) for i in a["inspectors"])
-        self.assertEqual((by["BIZAA"]["completed"], by["BIZAA"]["matched"], by["BIZAA"]["unentered"]), (4, 3, 2))
+        self.assertEqual((by["BIZAA"]["completed"], by["BIZAA"]["matched"], by["BIZAA"]["unentered"]), (5, 4, 1))
         self.assertEqual(by["BIZAA"]["inspector_name"], "Pat Example")
         self.assertEqual(by["ZIZQQ"]["matched"], 0)
 
@@ -104,6 +109,24 @@ class CompareTests(unittest.TestCase):
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
         self.assertEqual(imports, {"arrival_actuals", "arrival_engine", "math"})
+
+
+class SameMinuteTests(unittest.TestCase):
+    def test_compared_but_still_left_out_of_training(self):
+        # 6.83 (maintainer): the review compares a shared-minute result;
+        # training keeps leaving it out.
+        import arrival_actuals
+        kept, skipped = arrival_actuals.training_stops(fx.review_actual_rows())
+        self.assertEqual(skipped.get("same_time_apart"), 2)
+        self.assertEqual(rows(answer())["810003"]["result"], "outside")
+
+    def test_a_cancelled_shared_minute_stays_cancelled(self):
+        actual = fx.review_actual_rows()
+        for x in actual:
+            if x["InspectionId"] == "810002":
+                x["Status"] = "Insp Cancelled"
+        r = dict((x["inspection_id"], x) for x in answer(actual)["rows"])
+        self.assertEqual((r["810002"]["result"], r["810002"]["reason"]), ("not_usable", "cancelled"))
 
 
 class CategoryTests(unittest.TestCase):
@@ -160,7 +183,7 @@ class RuntimeTests(unittest.TestCase):
         code, body = self.runtime().review()
         a = json.loads(body)
         self.assertEqual((code, a["date"], a["state"]), (200, "2026-12-14", "complete"))
-        self.assertEqual(a["summary"]["matched"], 5)
+        self.assertEqual(a["summary"]["matched"], 6)
         self.assertEqual(a["model"]["identity"]["model_version"], "synthetic-street")
         self.assertNotIn("geocodes", body.decode("utf-8"))
 

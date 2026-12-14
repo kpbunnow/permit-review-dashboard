@@ -51,6 +51,8 @@
         "CompletedClock",
         "CompletedAmPm",
         "InspectorId",
+        "InspectorFirst",
+        "InspectorLast",
         "InspectionType",
         "RecordType",
         "InspectionCategory",
