@@ -272,7 +272,18 @@ var CONFIG = {
       zon:  ["Zoning Review"],
       land: ["Landmark Review"],
       hld:  ["Local Historic Review"]
-    }
+    },
+    // 6.87 (maintainer, December 14, 2026): Zoning Letters (record numbers
+    // ZONZL; Permitting / Zoning / Zoning Letter, first opened December 7)
+    // are not in the active workflow report's view, BI_PERMIT_ACTIVE_WORKFLOW
+    // (0 rows), whose definition staff cannot see. Their workflow is Intake,
+    // Zoning Review, Closed: no Plan Review and no Permit Issuance. This live
+    // task list does read their open Zoning Review task, so a record with
+    // one of these prefixes that no report lists is built from that task
+    // (mergeTaskRows). Their ZON prefix (SIGN_PREFIXES) lists them under
+    // Sign/Letter. Add a prefix only for a record type with the same
+    // workflow, after checking that no report lists it.
+    ADD_RECORD_PREFIXES: ["ZONZL"]
   },
 
   HISTORIC: {
@@ -661,6 +672,9 @@ var CONFIG = {
   PLAN_SUPPRESS_PREFIXES: ["ZON", "BLDCRZ", "BLDRRZ"],
   // Record-ID prefixes that count as Sign permits
   SIGN_PREFIXES: ["ZON"],
+  // 6.87: of those, the prefixes of Zoning Letters, badged "Letter" instead
+  // of "Sign" in the Sign/Letter view.
+  LETTER_PREFIXES: ["ZONZL"],
   // Pay portal URL used in "In Line For Review" email template
   PAY_PORTAL_URL: "https://elam.cityofmadison.com/CitizenAccess/Default.aspx",
 

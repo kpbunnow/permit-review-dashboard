@@ -605,7 +605,7 @@ function renderOneRecord(p){
     return '<span class="badge hist-grp" title="' + esc(g) + '">' + esc(g) + '</span>';
   }).join("");
 
-  var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
+  var signBadge = f.sign  ? '<span class="badge sign">' + (isLetterPermit(p.record_id) ? "Letter" : "Sign") + '</span>' : "";
 
   // The record's own stage and balance, in the status column when the view
   // has no task line for this record. Otherwise each task carries a copy

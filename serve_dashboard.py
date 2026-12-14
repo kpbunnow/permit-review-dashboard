@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.86"
+VERSION = "6.87"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -521,6 +521,12 @@ _DIAGNOSTIC_SOURCE_OF = {"ssrs": "ACTIVE_WORKFLOW_SOURCE", "ssrs_historic": "HIS
 
 # The dashboard HTML that lives next to this script.
 DASHBOARD_FILENAME = "Permit_Review_Dashboard.html"
+# 6.87 (maintainer): the staff user manual, built into every release beside
+# the dashboard (tools/make_release.py BUILT_FILES) and opened by the page's
+# "Manual" header button. Served the same way, from this folder, so the
+# manual a person reads always matches the version they run.
+MANUAL_FILENAME = "Permit_Dashboard_User_Manual.html"
+MANUAL_PATH = "/manual.html"
 
 # Seconds to wait for SSRS to respond. The report is large; be generous.
 SSRS_TIMEOUT = 120
@@ -2210,6 +2216,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._serve_database_view(DATABASE_VIEW_PATHS[path], path)
         elif path in ("/", "", "/" + DASHBOARD_FILENAME):
             self._serve_dashboard()
+        elif path == MANUAL_PATH:
+            self._serve_manual()
         elif path == "/health":
             # Tiny health endpoint for monitoring / quick "is it up?" checks.
             self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
@@ -2356,6 +2364,19 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         except OSError as exc:
             log.error("Could not read %s: %s", DASHBOARD_FILENAME, exc)
             self._send_text(500, "Could not read %s: %s" % (DASHBOARD_FILENAME, exc))
+            return
+        self._send_bytes(200, "text/html; charset=utf-8", body)
+
+    def _serve_manual(self):
+        # Re-read per request like the dashboard. A developer's checkout has
+        # no built manual (it is made with each release), so say how to get one.
+        try:
+            with open(MANUAL_FILENAME, "rb") as fh:
+                body = fh.read()
+        except OSError:
+            self._send_text(404, "The user manual is not in this copy of the dashboard. "
+                                 "Install the latest release, or run python tools/build_manual.py "
+                                 "--out %s beside serve_dashboard.py." % MANUAL_FILENAME)
             return
         self._send_bytes(200, "text/html; charset=utf-8", body)
 

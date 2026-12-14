@@ -99,6 +99,15 @@
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 3 18 17H2z"/><path d="M10 8v4m0 2.5v.5"/></svg></span>
         <span class="hdr-btn-label">Report a problem</span>
       </button>
+      <!-- 6.87 (maintainer): the staff user manual, beside Report a problem.
+           A plain link: the server serves the manual built into this release
+           (serve_dashboard.MANUAL_PATH), so it matches the installed version
+           and opens in its own window with no network. -->
+      <a id="manualBtn" class="hdr-btn" href="manual.html" target="_blank" rel="noopener"
+        title="Open the user manual in a new window">
+        <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 5C8 3.6 5.5 3.3 3 3.6v11.6c2.5-.3 5 0 7 1.4 2-1.4 4.5-1.7 7-1.4V3.6c-2.5-.3-5 0-7 1.4z"/><path d="M10 5v11.6"/></svg></span>
+        <span class="hdr-btn-label">Manual</span>
+      </a>
       <!-- 6.21 (staff request): density and theme behind one button. -->
       <div class="display-wrap">
         <button id="displayBtn" class="theme-toggle" type="button" aria-expanded="false" aria-controls="displayMenu"

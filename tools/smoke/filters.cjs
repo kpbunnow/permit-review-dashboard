@@ -53,6 +53,22 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
     });
 
+    await scenario("6.87: a Zoning Letter only the task list names is listed under Sign/Letter", async p=>{
+      const extra='<Details RecordID="ZONZL-2026-0009" ProcessId="8" StepId="2" Task="Zoning Review" Status="Assigned for Review" StatusDate="2026-03-05T00:00:00" Active="Y" Complete="N" AssignedTo="Letter Reviewer" ActionBy="Letter Reviewer" Address="9 EXAMPLE ST" Description="Zoning letter" />';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=sign]').locator('..').innerText().then(t=>/Sign\/Letter/.test(t)),true);
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      const row=p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2026-0009"]');
+      await row.waitFor();
+      assert.equal(await row.locator('.badge.sign').innerText(),'Letter');
+      assert.match(await row.innerText(),/9 EXAMPLE ST/);
+      assert.match(await row.innerText(),/Letter Reviewer/);
+      assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZON-TEST-0005"] .badge.sign').innerText(),'Sign');
+      await p.locator('input[name=rt][value=zon]').locator('..').click();
+      assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2026-0009"]').count(),0);
+    });
+
     await scenario("6.26: a saved Other reviews view opens the first view instead", async p=>{
       await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'other'})));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);

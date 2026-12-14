@@ -44,7 +44,7 @@ shortcut (the desktop app: `Permit_Dashboard.pyw` / `launch_app.py`, which
 updates itself from a shared folder; see `docs/DESKTOP_APP.md`).
 `Start_Dashboard.bat` is the older console launcher and still works.
 The dashboard has two sections, switched in the header: **Building Code
-Review** (views Building Code, Zoning, Sign, Historic) and **Site Plan
+Review** (views Building Code, Zoning, Sign/Letter (id `sign`), Historic) and **Site Plan
 Review** (reads the Land Use report). It reads three SSRS reports: the main active-workflow report, the
 Historic report and the Land Use report (proxied at `/ssrs.xml`,
 `/historic.xml` and `/landuse.xml`).
@@ -144,6 +144,9 @@ no city network and no SSRS access. Therefore:
    `src/` and rebuild. Do not add a bundler, npm tooling, or runtime file
    loading; the build is plain concatenation. Do not commit `src/` changes
    without the rebuilt HTML (a test fails if they disagree).
+   The one other page it serves is the staff user manual (6.87,
+   `/manual.html`): a separate, self-contained document built into each
+   release and opened in its own window. The dashboard never loads it.
 5. **The built HTML must keep exactly one inline `<script>` ending in `})();`.**
    `tests/js/harness.js` depends on that to load functions headlessly. If you
    rename or delete a function listed in `EXPORTS` in the harness, update it.
@@ -233,7 +236,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Completed inspections in an issued permit's Full details: the product's scoped source | `59c-inspections.js` — `INSPECTIONS_SOURCE`, `inspectionsHtml`; `INSPECTIONS_SQL`; `DETAIL_SECTIONS` "inspections" |
 | Online Permits intake queues (trial): BLD records at an open Intake task, split by `intakeItemQueue` into `intake` / `needinfo` / `intakeother`, each a queue (`queueOf: "issue"`, `loadOnOpen`, record track `itk`) of the Online Permits tab (id `issue`, its own chip "Ready To Issue" via `queueSelfLabel`, which reads `main` via `countsNeed`). Age limits `CONFIG.INTAKE.AGE_LIMITS`, template scope `intake`, daily counts `metricsExtra`; `--diagnose --database` counts each queue (`db_intake_queue_*`) | `59e-intake.js` — `parseIntakeXml`, `mergeIntakeRows`, `intakeItemQueue`, `intakeCategory`, `intakeTrendHtml`, `intakeDetailHtml`; `INTAKE_SQL`; `CONFIG.INTAKE`; `tests/test_intake_source.py`, `tests/js/intake.test.js` |
 | Inspections section (live since 6.70: releases ship `arrival_routes = live`): reads the server's derived arrival answer strictly, decides what it may claim, arranges the stop board. A *layout section* (`layout: "routes"`, `registerLayoutSection` in `15-review-types.js`): its own panel `#arrivalsPanel`, no REVIEW_TYPES view; it is added only when the server's route source is not the placeholder (`arrivalsAvailable`): the live `route_day` view, or a developer's `PERMIT_DASH_ARRIVAL_FIXTURE` file (`tools/make_arrival_envelope_fixture.py --routes FILE`). `CONFIG.ARRIVALS.ENABLED` only forces it on | `59f-arrivals.js` — `parseArrivalEnvelope`, `arrivalTrust`, `arrivalBoard`, `arrivalBadge`, `arrivalBoardHtml`, `chicagoDateIso`, `arrivalsProbe`, `arrivalsLoad`, `renderArrivals`, `arrivalCopyRows` (its Copy list, through `listCopyTable`/`copyTable` in `81-list-copy.js`), `arrivalStopHtml` (6.84: a stop's columns, with what was entered: `entered` from `arrival_service.entered_results`; the 6.78 accuracy panel was removed, `/arrival_accuracy.json` still answers; 6.85: a resulted stop whose route order Accela cleared, `arrival_service.order_cleared`, comes first with no position or time); `59g-arrival-review.js` (6.79: the Earlier day's results view, `parseArrivalReview`, `arrivalReviewHtml`, `arrivalReviewCopyRows`, `arrivalsSetMode`); diagnostics `_arrival_diagnostics` in `serve_dashboard.py` (information only); browser area `tools/smoke/inspections.cjs`; fixtures built by `tools/make_arrival_envelope_fixture.py` from `arrival_service.py`; `tests/js/arrivals.test.js` |
-| Live workflow-task list (current assignment) | `58-tasks.js` — `parseTasksXml`, `mergeTaskRows`, `taskAssignment`; `TASKS_SQL` |
+| Live workflow-task list (current assignment; 6.87: builds the records no report lists for `CONFIG.TASKS.ADD_RECORD_PREFIXES`, Zoning Letters `ZONZL`, shown in Sign/Letter, view id `sign`) | `58-tasks.js` — `parseTasksXml`, `mergeTaskRows`, `taskAddsRecord`, `recordFromTask`, `taskAssignment`; `TASKS_SQL` |
 | Site Plan Review and its (Land Use) report | `56-land-use.js` — `parseLandUseXml`, `mergeLandUseRows`, `landUseCategory`; `CONFIG.LAND_USE` |
 | Email (mailto / Outlook web) | `A0-event-wiring.js` — `buildComposeUrl`, `planEmail`, `openMailDraft` (copy-then-open, shared with Report a problem), `sendSelectedEmails`; templates `EMAIL_TEMPLATES` and `CONFIG.EMAIL_*` in `10-config.js` |
 | Rendering | `70-rendering.js` — `renderAll`, `renderOneRecord` (composes `recordFilterState`, `recordAgeState`, `renderPermitIdLink`, `renderContactBubble`, `recordDataAttrs`), `renderTrackBlock` |
@@ -245,6 +248,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | My work & team panel | `62`–`68`: `64-work-storage.js` (saving), `65-work-center.js` (tasks, queues, change tracking), `66-work-tools.js` (navigation, backups), `67-work-quality.js` (data checks), `68-work-render.js` (drawing and wiring) |
 | Metrics panel | `90-metrics.js` — `collectMetrics` (reads the page), `metricsHtml` (pure), `renderMetrics` (DOM wrapper), `renderDrill` |
 | Event wiring, theme, status overlay | `A0-event-wiring.js` (`flashLabel`: a button's temporary "Copied!" message), `B0-theme.js`, `C0-status-overlay.js` |
+| User manual (the header link `#manualBtn`, 6.87): `tools/make_release.py` builds `Permit_Dashboard_User_Manual.html` into every release (`BUILT_FILES`; not committed), the server serves it at `/manual.html` (`MANUAL_PATH`, the one page besides the dashboard; Hard rule 4) | `src/template.html`; `serve_dashboard._serve_manual`; `tests/test_server.py`, `tests/test_release.py` |
 | Report a problem (the header button `#problemBtn`, 6.83): an email draft of Support details, recent error locations and the connection checks | `C5-problem-report.js` — `problemReportText` (pure), `openProblemReport`, `runProblemChecks`; server `/support.json`, `/diagnostics.json`, `set_support_email` (`support_email` in `launcher_settings.ini`) |
 | Boot / data loading | `D0-init.js` — `init`, `loadData`, `wireFileLoading` |
 | Desktop app | `launch_app.py` (update, serve, window, quit), `Permit_Dashboard.pyw` (bootstrap), `install_dashboard.py` + `Install_Dashboard.bat` (installer, shortcuts), `tools/publish_release.py` (publish/rollback), `tools/stage_deployment.py` + `docs/deployment/*.txt` (the package handed to an administrator), `launcher_settings.ini` |

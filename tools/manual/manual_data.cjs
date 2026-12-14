@@ -72,6 +72,11 @@ function mainReport() {
   const tasksXml = '<Report xmlns="DashboardWorkflowTasks" Name="DashboardWorkflowTasks" DashboardSource="database"><Tasks><Details_Collection>' +
     tasks.map((t, k) => "<Details " + attr({RecordID: t[0], ProcessId: 900 + k, StepId: k + 1, Task: t[1], Active: "Y", Complete: "N",
       AssignedTo: t[2], AssignedDate: day(3 + (t[3] % 9)), AssignedDept: "Building Inspection", ActionBy: t[2]}) + " />").join("") +
+    // 6.87: a Zoning Letter, which only the task list names (Sign/Letter view).
+    "<Details " + attr({RecordID: "ZONZL-2026-00001", ProcessId: 990, StepId: 2, Task: "Zoning Review", Status: "Assigned for Review",
+      StatusDate: day(2), Active: "Y", Complete: "N", AssignedTo: "Riley Zoning", AssignedDate: day(2),
+      AssignedDept: "Building Inspection", ActionBy: "Riley Zoning", Address: "540 DEMO DR", Description: "Zoning letter",
+      AccelaID1: "26EXL", AccelaID2: "00000", AccelaID3: "00001"}) + " />" +
     "</Details_Collection></Tasks></Report>";
   return {xml, tasksXml};
 }

@@ -488,6 +488,22 @@ class HandlerTests(unittest.TestCase):
             with open(sd.DASHBOARD_FILENAME, "wb") as fh:
                 fh.write(b"<!DOCTYPE html><title>test dashboard</title>")
 
+    def test_manual_served_from_this_folder_or_explained(self):
+        # 6.87: the release's built manual, behind the page's Manual button.
+        self.assertFalse(os.path.exists(sd.MANUAL_FILENAME))
+        status, _headers, body = self._req(sd.MANUAL_PATH)
+        self.assertEqual(status, 404)
+        self.assertIn(b"python tools/build_manual.py", body)
+        with open(sd.MANUAL_FILENAME, "wb") as fh:
+            fh.write(b"<!doctype html><title>Synthetic manual</title>")
+        try:
+            status, headers, body = self._req(sd.MANUAL_PATH)
+            self.assertEqual(status, 200)
+            self.assertIn(b"Synthetic manual", body)
+        finally:
+            os.remove(sd.MANUAL_FILENAME)
+        self.assertEqual(self._req(sd.MANUAL_PATH, host="evil.example")[0], 403)
+
 
 class ConcurrencyCapTests(unittest.TestCase):
 
