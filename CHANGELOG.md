@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.88
+
+Fixes from a review of recent changes:
+
+- **Zoning Letters with more than one open Zoning Review task** (for example a second review cycle) showed the status of whichever task the list returned first. They now show the most recent one, as permits from the report do, and are aged from the earliest of their tasks.
+- **Manual** is hidden when the dashboard is opened straight from its file (with no server there is no manual to open), instead of leading to a missing page.
+- The server answers a `HEAD` request for the manual the way it answers `GET`.
+
 ## 6.87
 
 **Zoning Letters and the user manual** (maintainer's requests):

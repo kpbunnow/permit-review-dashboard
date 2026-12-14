@@ -7397,8 +7397,12 @@ function mergeTaskRows(permits, rows){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
-    if (!p && taskAddsRecord(rid, row)) p = recordFromTask(permits, rid, row);
+    if (!p && taskAddsRecord(rid, row)) p = recordFromTask(permits, rid);
     if (!p) return;
+    // Every open Zoning Review task of a record built here is offered: the
+    // latest one sets its status (adoptTrack keeps the newest), as the
+    // report does for the records it lists.
+    if (p.from_task_list && taskAddsRecord(rid, row)) adoptTaskRow(p, row);
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
     if (!p.wf_tasks) p.wf_tasks = [];
@@ -7423,24 +7427,29 @@ function taskAddsRecord(rid, row){
 // list it: address, description, the current task, and the Zoning Review
 // status, last actor, status date and comments. It has no contacts and no
 // balance (the task list reads neither), and no Building Code review.
-function recordFromTask(permits, rid, row){
+function recordFromTask(permits, rid){
   var p = makePermit(rid);
   permits.set(rid, p);
-  takeFirst(p, "address", fmtAddress(clean(row.Address)));
-  takeFirst(p, "description", clean(row.Description));
-  p.task = clean(row.Task);
   p.has_zon = true;
-  adoptTrack(p, "zon", clean(row.Status), clean(row.ActionBy), parseDate(clean(row.StatusDate)),
-    clean(row.Comments), clean(row.StatusDate));
-  // Its age: the task list carries no intake date, so the record is aged
-  // from the earlier of its Zoning Review task's assigned and status dates.
-  // A letter goes from Intake straight to Zoning Review, so this is close to
-  // its intake; the row's age title says "Since intake" like any other.
-  var starts = [clean(row.AssignedDate), clean(row.StatusDate)].filter(function(raw){ return parseDate(raw); });
-  starts.sort(function(a, b){ return parseDate(a) - parseDate(b); });
-  if (starts.length) { p.intake_raw = starts[0]; p.intake_date = parseDate(starts[0]); }
   p.from_task_list = true;
   return p;
+}
+
+// One open Zoning Review task's facts onto a record built from the list.
+// Its age: the task list carries no intake date, so the record is aged from
+// the earliest assigned or status date of its tasks. A letter goes from
+// Intake straight to Zoning Review, so this is close to its intake; the
+// row's age title says "Since intake" like any other.
+function adoptTaskRow(p, row){
+  takeFirst(p, "address", fmtAddress(clean(row.Address)));
+  takeFirst(p, "description", clean(row.Description));
+  if (!p.task) p.task = clean(row.Task);
+  adoptTrack(p, "zon", clean(row.Status), clean(row.ActionBy), parseDate(clean(row.StatusDate)),
+    clean(row.Comments), clean(row.StatusDate));
+  [clean(row.AssignedDate), clean(row.StatusDate)].forEach(function(raw){
+    var d = parseDate(raw);
+    if (d && (!p.intake_date || d < p.intake_date)) { p.intake_raw = raw; p.intake_date = d; }
+  });
 }
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
@@ -17200,6 +17209,12 @@ function init(){
   setupDensity();
   showServerVersion();
   startHeartbeat();
+  // 6.87: the Manual link opens the copy the server serves; a page opened
+  // straight from its file has no server, so the link would lead nowhere.
+  if (!/^https?:$/.test(window.location.protocol || "")) {
+    var manualBtn = document.getElementById("manualBtn");
+    if (manualBtn) manualBtn.style.display = "none";
+  }
 
   applyMachineOverrides();
   wireAccelaModuleSettings();

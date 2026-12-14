@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.87"
+VERSION = "6.88"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2351,6 +2351,10 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if path in REPORT_ENDPOINTS or path in DATABASE_VIEW_PATHS or path in ("/", "", "/" + DASHBOARD_FILENAME,
                                                 "/health", "/version", "/ping"):
             self.send_response(200)
+            self.end_headers()
+        elif path == MANUAL_PATH:
+            # As GET answers: 200 only when this copy has its manual.
+            self.send_response(200 if os.path.isfile(MANUAL_FILENAME) else 404)
             self.end_headers()
         else:
             self.send_error(404, "Not found")
