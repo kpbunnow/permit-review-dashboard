@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Ready for the next deployment (give this section its version number then):
+
+- **Earlier day's results: AM/PM slips stand out** (maintainer's request). Every entered time that looks like an AM/PM slip (before 6:00 AM or from 7:00 PM) is listed in its own **AM/PM** group, first, with an Inspector column, and the whole row is highlighted. It is no longer repeated in its inspector's table; the inspector totals are unchanged. Copy list puts these rows first too.
+
 ## 6.88
 
 Fixes from a review of recent changes:

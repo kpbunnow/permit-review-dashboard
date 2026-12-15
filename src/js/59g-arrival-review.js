@@ -147,6 +147,13 @@ function parseArrivalReview(obj, expectedDate){
     rows: obj.rows, unentered: obj.unentered, summary: obj.summary, inspectors: obj.inspectors}};
 }
 
+// Entered times that look like an AM/PM slip (arrival_actuals: before
+// 6:00 AM or from 7:00 PM, so probably PM typed as AM or the reverse).
+// 6.89 (maintainer): they are listed together in their own "AM/PM" group,
+// ahead of the inspectors, every one highlighted, so they get checked and
+// corrected in Accela; they are not repeated in their inspector's table.
+function arrivalReviewAmPm(row){ return row.reason === "am_pm"; }
+
 // "+12 min" (entered later than projected), "-8 min", "0 min".
 function arrivalSignedMinutes(v){
   if (!arrivalReviewNumber(v)) return "";
@@ -239,13 +246,16 @@ function arrivalReviewProjectedHtml(p){
 
 // One entered inspection, in the 6.82 column order: Permit, Site address,
 // Inspection type, Category, Projected arrival, Actual arrival, Difference,
-// Inspection status (Accela's own words), Within / outside.
-function arrivalReviewRowHtml(row, flagMinutes){
+// Inspection status (Accela's own words), Within / outside. `who` (the AM/PM
+// group, which mixes inspectors) adds an Inspector column first.
+function arrivalReviewRowHtml(row, flagMinutes, who){
   var cls = [];
   if (row.flag) cls.push("arr-rv-flagged");
   if (arrivalReviewAlert(row)) cls.push("arr-rv-alert");
+  if (arrivalReviewAmPm(row)) cls.push("arr-rv-ampm");
   return '<tr data-stop="' + esc(row.key) + '" data-record-id="' + esc(row.parent.record_id) + '"' +
     (cls.length ? ' class="' + cls.join(" ") + '"' : "") + '>' +
+    (who === undefined ? "" : '<td>' + esc(who) + '</td>') +
     '<td>' + arrivalReviewPermitHtml(row) + '</td>' +
     '<td>' + esc(row.address || "No address") + '</td>' +
     '<td class="arr-type">' + esc(row.inspection_type || "Type not given") +
@@ -267,10 +277,13 @@ var ARRIVAL_REVIEW_HEAD_TIPS = {
   "Actual arrival": "When the result was entered in Accela, which can be after the arrival",
   "Difference": "Actual minus projected: positive means later than projected"
 };
-var ARRIVAL_REVIEW_HEAD = '<thead><tr>' + ["Permit", "Site address", "Inspection type", "Category", "Projected arrival",
-  "Actual arrival", "Difference", "Inspection status", "Within / outside"].map(function(h){
-    return '<th scope="col"' + (ARRIVAL_REVIEW_HEAD_TIPS[h] ? ' title="' + esc(ARRIVAL_REVIEW_HEAD_TIPS[h]) + '"' : "") + '>' + esc(h) + '</th>';
-  }).join("") + '</tr></thead>';
+function arrivalReviewHead(withInspector){
+  return '<thead><tr>' + (withInspector ? ["Inspector"] : []).concat(["Permit", "Site address", "Inspection type", "Category",
+    "Projected arrival", "Actual arrival", "Difference", "Inspection status", "Within / outside"]).map(function(h){
+      return '<th scope="col"' + (ARRIVAL_REVIEW_HEAD_TIPS[h] ? ' title="' + esc(ARRIVAL_REVIEW_HEAD_TIPS[h]) + '"' : "") + '>' + esc(h) + '</th>';
+    }).join("") + '</tr></thead>';
+}
+var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
 
 // The three tiles that are also filters: each sets the Show choice (and a
 // second press clears it).
@@ -325,18 +338,28 @@ function arrivalReviewHtml(review, opts){
       }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(s) +
       '</tr></tfoot></table></div>');
   }
-  var mine = Object.create(null), nobody = [];
+  var mine = Object.create(null), nobody = [], ampm = [];
   review.rows.forEach(function(r){
     if (!arrivalReviewShown(r, opts, names)) return;
-    if (r.inspector_id) (mine[r.inspector_id] = mine[r.inspector_id] || []).push(r);
+    if (arrivalReviewAmPm(r)) ampm.push(r);
+    else if (r.inspector_id) (mine[r.inspector_id] = mine[r.inspector_id] || []).push(r);
     else nobody.push(r);
   });
-  function group(key, heading, meta, rows, cls){
+  function group(key, heading, meta, rows, cls, withInspector){
     out.push('<section class="arr-group' + (cls ? " " + cls : "") + '" data-group="' + esc(key) + '"><h3>' + esc(heading) + '</h3>' +
-      '<p class="arr-group-meta">' + esc(meta) + '</p><div class="arr-acc-wrap"><table class="arr-rv">' + ARRIVAL_REVIEW_HEAD +
-      '<tbody>' + rows.map(function(r){ return arrivalReviewRowHtml(r, review.flagMinutes); }).join("") + '</tbody></table></div></section>');
+      '<p class="arr-group-meta">' + esc(meta) + '</p><div class="arr-acc-wrap"><table class="arr-rv">' + arrivalReviewHead(withInspector) +
+      '<tbody>' + rows.map(function(r){
+        return arrivalReviewRowHtml(r, review.flagMinutes,
+          withInspector ? arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]) || "No inspector" : undefined);
+      }).join("") + '</tbody></table></div></section>');
   }
   var groups = 0;
+  if (ampm.length) {
+    ampm = arrivalReviewInNameOrder(review, ampm);
+    group("ampm", "AM/PM", arrivalCount(ampm.length, "inspection") +
+      " whose entered time looks like an AM/PM slip (before 6:00 AM or from 7:00 PM); check the time in Accela",
+      ampm, "arr-rv-ampm-group", true);
+  }
   byName.forEach(function(ins){
     var who = ins.inspector_id, rows = mine[who];
     if (!rows) return;
@@ -374,28 +397,35 @@ function arrivalReviewHtml(review, opts){
   }
   if (!review.rows.length && !review.unentered.length) {
     out.push('<p class="arr-empty">No routed or completed inspections were found for ' + esc(review.date) + '.</p>');
-  } else if (!groups && !nobody.length && !unentered.length) {
+  } else if (!groups && !nobody.length && !ampm.length && !unentered.length) {
     out.push('<p class="arr-empty">No inspection matches these choices.</p>');
   }
   out.push('</div>');
   return out.join("");
 }
 
-// The shown inspections as Copy list rows, in the page's order: by
-// inspector name, then the inspections with no inspector, then the
-// projected stops with no result when they are shown. Pure.
-function arrivalReviewCopyRows(review, opts){
-  if (!review || review.failed) return [];
-  var names = arrivalReviewNames(review), rank = Object.create(null);
+// `list` by inspector name, those with no inspector last, keeping the
+// answer's order within each. Pure.
+function arrivalReviewInNameOrder(review, list){
+  var rank = Object.create(null);
   arrivalReviewByName(review).forEach(function(ins, i){ rank[ins.inspector_id] = i; });
   function place(r){ return r.inspector_id && rank[r.inspector_id] !== undefined ? rank[r.inspector_id] : review.inspectors.length; }
-  function inOrder(list){
-    return list.map(function(r, i){ return {r: r, i: i}; }).sort(function(a, b){
-      return place(a.r) - place(b.r) || a.i - b.i;
-    }).map(function(x){ return x.r; });
-  }
+  return list.map(function(r, i){ return {r: r, i: i}; }).sort(function(a, b){
+    return place(a.r) - place(b.r) || a.i - b.i;
+  }).map(function(x){ return x.r; });
+}
+
+// The shown inspections as Copy list rows, in the page's order: the AM/PM
+// group (6.89), then by inspector name, then the inspections with no
+// inspector, then the projected stops with no result when they are shown.
+// Pure.
+function arrivalReviewCopyRows(review, opts){
+  if (!review || review.failed) return [];
+  var names = arrivalReviewNames(review);
+  function inOrder(list){ return arrivalReviewInNameOrder(review, list); }
   function times(p){ return p ? [p.projected, p.earliest, p.latest] : ["", "", ""]; }
-  var rows = inOrder(review.rows.filter(function(r){ return arrivalReviewShown(r, opts, names); })).map(function(r){
+  var shown = review.rows.filter(function(r){ return arrivalReviewShown(r, opts, names); });
+  var rows = inOrder(shown.filter(arrivalReviewAmPm)).concat(inOrder(shown.filter(function(r){ return !arrivalReviewAmPm(r); }))).map(function(r){
     var compared = r.result === "within" || r.result === "outside";
     return [arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
       (r.inspection_type || "") + (r.type_changed ? " (was " + (r.projected_type || "another type") + ")" : ""), r.category]

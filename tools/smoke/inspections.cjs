@@ -165,6 +165,30 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator("#arrivalsBoard").isVisible(), true);
     assert.equal(await p.locator("#arrivalsTitle").innerText(), "Today's inspections");
   });
+  await scenario("Inspections: earlier-day AM/PM slips are their own highlighted group", async p => {
+    // 6.89 (maintainer): every entered time that looks like an AM/PM slip.
+    const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+    const slip = review.rows.find(x => x.reason === "time_unreadable");
+    slip.reason = "am_pm";
+    slip.actual = {minutes: 135, time: "2:15 AM"};
+    await serveArrivals(p);
+    await p.route("**/arrival_review.json*", r => r.fulfill({contentType: "application/json", body: JSON.stringify(review)}));
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => !!document.querySelector('#arrReviewBody [data-group="ampm"]'));
+    const groups = await p.locator("#arrReviewBody .arr-group").evaluateAll(gs => gs.map(g => g.getAttribute("data-group")));
+    assert.equal(groups[0], "ampm", "first, ahead of the inspectors");
+    assert.equal(await p.locator('#arrReviewBody [data-group="ampm"] h3').innerText(), "AM/PM");
+    const row = p.locator('#arrReviewBody [data-group="ampm"] tr.arr-rv-ampm');
+    assert.equal(await row.count(), 1);
+    assert.match(await row.innerText(), /2:15 AM[\s\S]*AM\/PM slip/);
+    // The whole row is highlighted: every cell has the same background.
+    const backgrounds = await row.locator("td").evaluateAll(tds => tds.map(td => getComputedStyle(td).backgroundColor));
+    assert.ok(backgrounds.length === 10 && backgrounds.every(b => b === backgrounds[0] && b !== "rgba(0, 0, 0, 0)"), backgrounds.join());
+    assert.equal(await p.locator('#arrReviewBody tr[data-stop="' + slip.key + '"]').count(), 1, "not repeated in its inspector's table");
+  });
   await scenario("Inspections: wrong-day comparison answers are refused and a retry recovers", async p => {
     const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
     await serveArrivals(p);

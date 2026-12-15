@@ -15,6 +15,7 @@
     --focus:#4338ca;
     --chip-bg:#eef2ff; --chip-ink:#3730a3;
     --warn-chip-bg:#fef3c7; --warn-chip-ink:#78350f;
+    --ampm-bg:#e0e7ff; --ampm-ink:#312e81; --ampm-bd:#6366f1;
     --alert-chip-bg:#ffe4e6; --alert-chip-ink:#9f1239;
     --track-bg:#f8fafc;
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
@@ -34,6 +35,7 @@
     --focus:#a599ff;
     --chip-bg:rgba(165,153,255,.12); --chip-ink:#b4a7ff;
     --warn-chip-bg:#3a2e17; --warn-chip-ink:#fde68a;
+    --ampm-bg:#2e2a5c; --ampm-ink:#e0e7ff; --ampm-bd:#a5b4fc;
     --alert-chip-bg:#42262e; --alert-chip-ink:#fecaca;
     --track-bg:rgba(255,255,255,.03);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
@@ -1651,6 +1653,11 @@
 /* 6.83: a projected stop with no result that is no longer Scheduled. */
 .arr-rv-unsched td { background: var(--warn-chip-bg); color: var(--warn-chip-ink); font-weight: 600; }
 .arr-rv-alert td .arr-none, .arr-rv-alert td .arr-low, .arr-rv-alert td .arr-window { color: inherit; }
+/* 6.89: an entered time that looks like an AM/PM slip: the whole row, in
+   its own AM/PM group (after .arr-rv-alert, so this colour wins). */
+.arr-rv-ampm td { background: var(--ampm-bg); color: var(--ampm-ink); font-weight: 600; }
+.arr-rv-ampm td:first-child { box-shadow: inset 4px 0 0 var(--ampm-bd); }
+.arr-rv-ampm td .arr-none, .arr-rv-ampm td .arr-low, .arr-rv-ampm td .arr-window { color: inherit; }
 /* 6.82: three tiles are also Show filters. */
 button.m-tile.arr-rv-filter { font: inherit; text-align: left; cursor: pointer; color: inherit; }
 button.m-tile.arr-rv-filter:hover { border-color: var(--accent); }

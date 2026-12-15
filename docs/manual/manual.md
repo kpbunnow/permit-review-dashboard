@@ -165,7 +165,11 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   (when the result was entered), difference, the inspection status as Accela
   records it, and last whether it was within the window ("No projection" when
   the stop was not projected). A row more than 300 minutes from its projection
-  is red. A result entered in the same minute as one at another site is still
+  is red. An entered time that looks like an AM/PM slip (before 6:00 AM or
+  from 7:00 PM, for example 2:15 AM for an afternoon visit) is listed first,
+  in its own highlighted **AM/PM** group with the inspector's name, and not
+  again under the inspector; check and correct those times in Accela. A
+  result entered in the same minute as one at another site is still
   compared, and says so under its time. In **Projected, no result entered**, a
   stop whose status is no longer Scheduled is highlighted. Inspector names come
   from the inspection result itself. It opens on the previous working day (weekends and city holidays
@@ -173,7 +177,7 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   Inspector and Show narrow the inspection rows, and the **more than 45 min
   outside**, **entered, not compared** and **projected, no result** cards
   are filters too (press again to show everything). **Copy list** copies the
-  rows shown, in the same order. A type-change match must be on the same
+  rows shown, in the same order (AM/PM rows first). A type-change match must be on the same
   permit and be clear. Work on another permit or an ambiguous match stays
   unpaired.
 
