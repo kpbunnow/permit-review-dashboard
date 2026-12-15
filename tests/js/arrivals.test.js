@@ -496,6 +496,35 @@ test('earlier day: filters and the spreadsheet-shaped Copy list', () => {
   assert.equal(D.arrivalSignedMinutes(12.4), '+12 min');
 });
 
+// 6.89 (maintainer): AM/PM slips are their own highlighted group, first.
+test('earlier day: entered times that look like an AM/PM slip are grouped and highlighted', () => {
+  const o = copy(REVIEW);
+  const slip = o.rows.find((x) => x.reason === 'time_unreadable');
+  slip.reason = 'am_pm';
+  slip.actual = {minutes: 135, time: '2:15 AM'};
+  const r = review(o);
+  const html = D.arrivalReviewHtml(r, {});
+  const group = html.match(/<section class="arr-group arr-rv-ampm-group" data-group="ampm"><h3>AM\/PM<\/h3>[\s\S]*?<\/section>/);
+  assert.ok(group, 'an AM/PM group');
+  assert.ok(html.indexOf('data-group="ampm"') < html.indexOf('data-group="i:'), 'ahead of the inspectors');
+  assert.match(group[0], /1 inspection whose entered time looks like an AM\/PM slip/);
+  assert.match(group[0], /<th scope="col">Inspector<\/th><th scope="col">Permit<\/th>/);
+  assert.match(group[0], new RegExp('<tr data-stop="' + slip.key.replace(/\|/g, '\\|') + '" [^>]*class="arr-rv-ampm"><td>[^<]+</td>'));
+  assert.match(group[0], /2:15 AM/);
+  assert.match(group[0], /Entered time looks like an AM\/PM slip/);
+  assert.equal((html.match(new RegExp('data-stop="' + slip.key.replace(/\|/g, '\\|') + '"', 'g')) || []).length, 1, 'not repeated in its inspector table');
+  assert.equal((html.match(/data-record-id=/g) || []).length, r.rows.length + r.unentered.length);
+  // Filters keep it where they would keep the row; Copy list puts it first.
+  assert.match(D.arrivalReviewHtml(r, {show: 'no_projection'}), /data-group="ampm"/);
+  assert.doesNotMatch(D.arrivalReviewHtml(r, {show: 'flag'}), /data-group="ampm"/);
+  const rows = D.arrivalReviewCopyRows(r, {});
+  assert.equal(rows.length, r.rows.length + r.unentered.length);
+  assert.equal(rows[0][1], slip.parent.record_id);
+  assert.equal(rows[0][11], 'Entered time looks like an AM/PM slip');
+  // A day without one has no AM/PM group.
+  assert.doesNotMatch(D.arrivalReviewHtml(review(), {}), /data-group="ampm"|arr-rv-ampm/);
+});
+
 test('earlier day: malformed answers are refused whole; failures explain', () => {
   const bad = (change) => { const o = copy(REVIEW); change(o); return D.parseArrivalReview(o).ok; };
   assert.equal(bad((o) => { o.rows[0].result = 'late'; }), false);
