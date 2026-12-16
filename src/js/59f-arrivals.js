@@ -902,7 +902,7 @@ function renderArrivals(){
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
   // Saved choices wait for the first day's answer that has their options;
   // one not on today's routes is skipped (the saved choice stays saved).
-  if (ARR.pending && env && !env.failed) {
+  if (ARR.pending && env && !env.failed && env.stops.length) {
     [["arrCategory", ARR.pending.category], ["arrStatus", ARR.pending.status]].forEach(function(pair){
       var el = document.getElementById(pair[0]);
       if (el && pair[1] && el.querySelector('option[value="' + cssEscape(pair[1]) + '"]')) el.value = pair[1];
@@ -964,10 +964,16 @@ function readArrivalPrefs(){
 }
 
 function writeArrivalPrefs(prefs){
+  var notice = document.getElementById("arrPrefsNotice");
   try {
     if (!prefs.open && !prefs.choices) localStorage.removeItem(ARRIVAL_PREFS_KEY);
     else localStorage.setItem(ARRIVAL_PREFS_KEY, JSON.stringify(prefs));
-  } catch (e) { /* a private window: the choice lasts this visit only */ }
+  } catch (e) {
+    if (notice) notice.textContent = "Could not save this change. Check browser storage settings.";
+    return false;
+  }
+  if (notice) notice.textContent = "";
+  return true;
 }
 
 // The choices on screen now, in the saved shape (pure over the controls).
@@ -995,7 +1001,9 @@ function arrivalsSyncPrefsBtn(){
   var saved = readArrivalPrefs().choices, same = !ARR.pending && arrivalChoicesSame(saved, arrivalChoicesNow());
   btn.textContent = same ? "Choices saved" : saved ? "Update saved choices" : "Save my choices";
   btn.setAttribute("aria-pressed", same ? "true" : "false");
-  btn.title = same ? "Click to forget your saved choices." : saved ? "Replace your saved choices with the ones set now."
+  btn.disabled = !ARR.env || ARR.env.failed || !ARR.env.stops.length;
+  btn.title = btn.disabled ? "Choices can be saved once inspections load." :
+    same ? "Click to forget your saved choices." : saved ? "Replace your saved choices with the ones set now."
     : "Remember these inspectors, category, status, sort and Hide completed on this computer.";
 }
 
@@ -1011,7 +1019,7 @@ function arrivalsWirePrefs(){
   if (start) start.addEventListener("change", function(){
     var prefs = readArrivalPrefs();
     prefs.open = start.checked;
-    writeArrivalPrefs(prefs);
+    if (!writeArrivalPrefs(prefs)) start.checked = !start.checked;
   });
 }
 

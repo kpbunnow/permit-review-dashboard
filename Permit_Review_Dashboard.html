@@ -1720,6 +1720,7 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
   .arr-when > span { display:block; }
   .arr-actual:not(:empty)::before { content:none; }
   .arr-acc-wrap { overflow:visible; }
+  .arr-group .arr-acc-wrap[hidden] { display:block !important; }
   .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
   .arr-done .arr-when { opacity:1; }
 }
@@ -2045,7 +2046,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
           <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
           <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
           <!-- 6.92 (staff request): optional personal defaults, this computer only. -->
-          <button id="arrSaveChoices" class="fb-link" type="button" aria-pressed="false">Save my choices</button>
+          <button id="arrSaveChoices" disabled class="fb-link" type="button" aria-pressed="false">Save my choices</button>
           <label class="arr-check" title="Open the dashboard on Inspections each time instead of the permit lists. Saved on this computer only."><input id="arrStartHere" type="checkbox"> Open the dashboard here</label>
         </div>
         <div id="arrReviewControls" class="arr-controls" role="group" aria-label="Earlier day display" hidden>
@@ -2074,6 +2075,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         </span>
       </div>
       <p id="arrivalsScope" class="arr-scope"></p>
+      <p id="arrPrefsNotice" class="arr-notice" role="status"></p>
       <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
       <p id="arrivalsLive" class="visually-hidden" role="status" aria-live="polite"></p>
       <div id="arrivalsBoard"></div>
@@ -3426,7 +3428,7 @@ var REVIEW_TYPES = [
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed (trial)",
+    queueOf: "issue", queueLabel: "No review needed (trial)", alsoLoads: ["intake", "main"],
     selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -6956,6 +6958,7 @@ function combineReports(){
       // on its line in the support details.
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
+      if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
   data.historic = data.reports.historic;
@@ -6973,6 +6976,7 @@ function updateReportMetadata(){
       meta = Object.assign({}, previous, {loading: true, requested: true});
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
+    if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
     _lastGoodData.reports[id] = meta;
   });
   _lastGoodData.historic = _lastGoodData.reports.historic;
@@ -7237,7 +7241,8 @@ function coverageOwnState(meta, now, c){
   if (state === "idle") return "not requested";
   if (state === "refreshing") state = "loading";
   if (meta && meta.unsupported) return "unsupported";
-  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) return "empty";
+  if ((state === "current" || state === "file") && meta && meta.missingPermits) return "partial";
+  if ((state === "current" || state === "file") && meta && meta.rows === 0) return "empty";
   if (state === "current" && (c.complete === false || (meta && meta.partial))) return "partial";
   return state;
 }
@@ -7245,7 +7250,7 @@ function coverageOwnState(meta, now, c){
 // Is this source's own copy complete and current (a copy still showing while
 // a refresh runs counts by its last success)?
 function coverageOwnCurrent(meta, now, c){
-  if (!meta || meta.unsupported || meta.partial || c.complete === false) return false;
+  if (!meta || meta.unsupported || meta.partial || meta.missingPermits || c.complete === false) return false;
   var copy = meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
   return freshnessState(copy, now) === "current" && meta.at instanceof Date && !isNaN(meta.at.getTime());
 }
@@ -7414,6 +7419,10 @@ function viewSourceIds(rt){
   function add(id){ if (id && REPORT_SOURCES[id] && ids.indexOf(id) < 0) ids.push(id); }
   reportCompanions(own).forEach(add);
   (((REPORT_SOURCES[own] || {}).contract || {}).depends || []).forEach(add);
+  // Counts on the same screen can depend on a different list, e.g.
+  // Intake on Ready To Issue and the Building Code exclusion on both.
+  (def.alsoLoads || []).forEach(add);
+  add(def.countsNeed);
   add(def.letterSource);
   return ids;
 }
@@ -7424,7 +7433,10 @@ var INCOMPLETE_TEXT = {
   "unavailable": function(){ return "could not be loaded"; },
   "stale": function(m, now){ return "could not be refreshed; the copy shown is from " + freshTime(m.at, now); },
   "old": function(m, now){ return "was last loaded " + freshAgo(m.at, now); },
-  "partial": function(){ return "lists only part of its records"; },
+  "partial": function(m){
+    return m.missingPermits ? "has no summary for " + m.missingPermits +
+      (m.missingPermits === 1 ? " issued permit" : " issued permits") : "lists only part of its records";
+  },
   "dependency unavailable": function(){ return "is missing a report it needs"; },
   "unsupported": function(){ return "cannot be read by this version of the dashboard"; }
 };
@@ -7500,7 +7512,7 @@ function renderReportStatus(viewReport){
     var notice = def ? viewSourceNotice(def, reports[def.report || "main"], reports) : "";
     // 6.92: a companion the view reads that failed marks the button too.
     var missing = def ? viewCompleteness(def.id, reports, now).filter(function(x){
-      return x.id !== (def.report || "main") && ["unavailable", "stale", "dependency unavailable", "unsupported"].indexOf(x.state) >= 0;
+      return x.id !== (def.report || "main") && ["unavailable", "stale", "dependency unavailable", "unsupported", "partial"].indexOf(x.state) >= 0;
     }) : [];
     var warn = !!notice || missing.length > 0 || (!!f && (f.state === "stale" || f.state === "unavailable"));
     label.classList.toggle("src-warn", warn);
@@ -8342,11 +8354,16 @@ function inspectionsHtml(p, view){
 // only enriches permits the summary listed: it never adds a permit.
 
 function parseIssuedInspectionsXml(text, sourceLabel){
+  var seen = new Set();
   return parseSourceRows(text, sourceLabel || "The issued-permit inspection summary", {
     namespace: CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, what: "issued-permit inspection summary",
     check: function(row){
-      return !row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
-        "a row has no RecordID or inspection counts." : "";
+      if (!row.RecordID || !clean(row.RecordID)) return "a row has no RecordID.";
+      var key = recordNumberKey(row.RecordID);
+      if (seen.has(key)) return "a permit has more than one inspection summary.";
+      seen.add(key);
+      return !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
+        "a row has invalid inspection counts." : "";
     }
   });
 }
@@ -8366,7 +8383,13 @@ function mergeIssuedInspectionRows(permits, rows){
     p.isd_item.insp = issuedInspectionSummary(row);
     p.isd_item.comments = issuedItemComments(p.isd_item);
   });
-  return { rows: rows.length, skipped: skipped };
+  // The two snapshots may differ even when their row counts agree.
+  var result = {rows: rows.length, skipped: skipped}, missing = 0;
+  permits.forEach(function(p){
+    if (p.has_isd && p.isd_item && !p.isd_item.insp.known) missing++;
+  });
+  if (missing) result.missingPermits = missing;
+  return result;
 }
 // ============================================================================
 // ONLINE INTAKE — BLD records left at an open Intake task (database-only
@@ -9526,7 +9549,7 @@ function renderArrivals(){
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
   // Saved choices wait for the first day's answer that has their options;
   // one not on today's routes is skipped (the saved choice stays saved).
-  if (ARR.pending && env && !env.failed) {
+  if (ARR.pending && env && !env.failed && env.stops.length) {
     [["arrCategory", ARR.pending.category], ["arrStatus", ARR.pending.status]].forEach(function(pair){
       var el = document.getElementById(pair[0]);
       if (el && pair[1] && el.querySelector('option[value="' + cssEscape(pair[1]) + '"]')) el.value = pair[1];
@@ -9588,10 +9611,16 @@ function readArrivalPrefs(){
 }
 
 function writeArrivalPrefs(prefs){
+  var notice = document.getElementById("arrPrefsNotice");
   try {
     if (!prefs.open && !prefs.choices) localStorage.removeItem(ARRIVAL_PREFS_KEY);
     else localStorage.setItem(ARRIVAL_PREFS_KEY, JSON.stringify(prefs));
-  } catch (e) { /* a private window: the choice lasts this visit only */ }
+  } catch (e) {
+    if (notice) notice.textContent = "Could not save this change. Check browser storage settings.";
+    return false;
+  }
+  if (notice) notice.textContent = "";
+  return true;
 }
 
 // The choices on screen now, in the saved shape (pure over the controls).
@@ -9619,7 +9648,9 @@ function arrivalsSyncPrefsBtn(){
   var saved = readArrivalPrefs().choices, same = !ARR.pending && arrivalChoicesSame(saved, arrivalChoicesNow());
   btn.textContent = same ? "Choices saved" : saved ? "Update saved choices" : "Save my choices";
   btn.setAttribute("aria-pressed", same ? "true" : "false");
-  btn.title = same ? "Click to forget your saved choices." : saved ? "Replace your saved choices with the ones set now."
+  btn.disabled = !ARR.env || ARR.env.failed || !ARR.env.stops.length;
+  btn.title = btn.disabled ? "Choices can be saved once inspections load." :
+    same ? "Click to forget your saved choices." : saved ? "Replace your saved choices with the ones set now."
     : "Remember these inspectors, category, status, sort and Hide completed on this computer.";
 }
 
@@ -9635,7 +9666,7 @@ function arrivalsWirePrefs(){
   if (start) start.addEventListener("change", function(){
     var prefs = readArrivalPrefs();
     prefs.open = start.checked;
-    writeArrivalPrefs(prefs);
+    if (!writeArrivalPrefs(prefs)) start.checked = !start.checked;
   });
 }
 
@@ -14771,12 +14802,12 @@ function syncQueueChips(rt){
 }
 
 // The number on one queue chip, or "\u2026" while a report it needs has not
-// arrived. The parent's own count reads its report and, when it declares
-// one, the report its excludes come from (6.55: Ready To Issue reads "main").
+// arrived or lacks summaries. Each queue needs its own report and any
+// additional source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
-  if (needIds.some(function(id){ return !(reports[id] && reports[id].ok); })) return "\u2026";
+  var needIds = [k.report || "main"].concat(k.countsNeed ? [k.countsNeed] : []);
+  if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   return String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);

@@ -161,6 +161,50 @@ class LiveAudit(unittest.TestCase):
         self.assertIn("1 permit(s) are not in issued", entry["problems"])
         self.assertFalse(result["ok"])
 
+    def test_optional_contact_fields_do_not_hide_duplicates_or_extra_permits(self):
+        run = fake_runner(rows_for={"issued_contacts": ["R1", "OTHER", "OTHER"]})
+
+        def sparse(report, **kwargs):
+            data = run(report, **kwargs)
+            if report == "issued_contacts" and data:
+                # Only the first row has a phone. NULL attributes are omitted.
+                first, rest = data.split(b'RecordID="OTHER"', 1)
+                data = first + b'RecordID="OTHER"' + rest.replace(b' Phone="1"', b'')
+            return data
+
+        result = self.run_audit(sparse)
+        entry = next(e for e in result["queries"] if e["report"] == "issued_contacts")
+        self.assertEqual(entry["run"]["rows_missing_key"], 0)
+        self.assertEqual(entry["run"]["duplicate_rows"], 1)
+        self.assertEqual(next(e["extra"] for e in result["coverage"] if e["view"] == "issued_contacts"), 1)
+
+    def test_bad_selection_never_runs_an_unintended_query(self):
+        for only, params in [(["issued", "typo"], []), ([], ["typo:date=SECRET"]),
+                             ([], ["route_day:date=SECRET"]), ([], ["route_day:date"]),
+                             ([], ["route_day:date=2026-11-30"] * 2), (["issued"], ["route_day:date=2026-11-30"])]:
+            runner = fake_runner()
+            with self.subTest(only=only, params=params), self.assertRaises(dev.DevError) as error:
+                self.run_audit(runner, only=only, params=params)
+            self.assertNotIn("SECRET", str(error.exception))
+            self.assertEqual(runner.calls, [])
+        result = self.run_audit(fake_runner(), only=["inspections"], params=[])
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["sql_executed"])
+
+    def test_a_refused_answer_does_not_interrupt_the_rest_or_enter_coverage(self):
+        run = fake_runner()
+
+        def broken(report, **kwargs):
+            return b"<broken>SECRET" if report == "issued" and kwargs.get("profile") else run(report, **kwargs)
+
+        result = self.run_audit(broken)
+        entries = {e["report"]: e for e in result["queries"]}
+        self.assertFalse(result["ok"])
+        self.assertFalse(entries["issued"]["run"]["ok"])
+        self.assertTrue(entries["issued_inspections"]["run"]["ok"])
+        self.assertFalse(any(c["covers"] == "issued" for c in result["coverage"]))
+        self.assertNotIn("SECRET", json.dumps(result))
+
     def test_a_record_parameter_must_be_given_and_dates_default_to_today(self):
         result = self.run_audit(fake_runner(), params=[])
         entry = next(e for e in result["queries"] if e["report"] == "inspections")
@@ -213,6 +257,29 @@ class LiveAudit(unittest.TestCase):
 
 
 class AuditCommand(unittest.TestCase):
+    def test_only_a_successful_profiled_run_can_replace_a_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stdout"), mock.patch.object(dev, "run_audit") as run:
+            path = Path(tmp) / "baseline.json"
+            args = ["audit", "--live", "--write-baseline", str(path)]
+            with mock.patch.object(sd, "_run_sql_report", fake_runner()):
+                run.return_value = dev.audit(sd, discovery, live=True)
+            self.assertEqual(dev.main(args), 0)
+            saved = path.read_bytes()
+            with mock.patch.object(sd, "_run_sql_report", fake_runner()):
+                run.return_value = dev.audit(sd, discovery, live=True, only=["issued"])
+            self.assertNotEqual(dev.main(args + ["--only", "issued"]), 0)
+            self.assertEqual(path.read_bytes(), saved)
+            self.assertIn("issued", dev.read_baseline(path)["queries"])
+            for answer in [{"ok": False}, {"ok": False, "queries": []}, {"ok": True, "queries": []},
+                           {"ok": True, "queries": [{"report": "issued", "query_sha256": "q",
+                               "run": {"ok": True, "rows": 1, "query_ms": None, "read_ms": None, "total_ms": 1}, "columns": []}]}]:
+                run.return_value = answer
+                self.assertNotEqual(dev.main(args), 0)
+                self.assertEqual(path.read_bytes(), saved)
+            path.write_text(json.dumps({"format": dev.BASELINE_FORMAT, "queries": {"issued": {"columns":[{}]}}}))
+            with self.assertRaises(dev.DevError):
+                dev.read_baseline(path)
+
     def test_a_baseline_needs_live_and_the_file_must_be_a_baseline(self):
         with mock.patch("sys.stdout"):
             self.assertEqual(dev.main(["audit", "--write-baseline", "b.json"]), 2)

@@ -112,7 +112,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await groups.locator("[data-stop]").count(), 24);
       assert.equal(await last.locator("mark").first().textContent(), "Terminal");
       assert.equal(await last.evaluate(el => el.style.getPropertyValue("--arr-rows")), "1");
-      if (today) await groups.first().locator(".arr-toggle").click();
+      await groups.first().locator(".arr-toggle").click();
       await p.locator(today ? "#arrCopy" : "#arrReviewCopy").click();
       const lines = (await p.evaluate(() => window.__clip.at(-1))).split("\r\n");
       assert.equal(lines.length, 25);
@@ -126,7 +126,7 @@ module.exports = async function (scenario, origin) {
         assert.equal(await table.locator(".arr-stop").evaluate(el => getComputedStyle(el).breakInside), "avoid");
       }
       await p.emulateMedia({media:"screen"});
-      if (today) assert.equal(await groups.first().locator(".arr-toggle").getAttribute("aria-expanded"), "false");
+      assert.equal(await groups.first().locator(".arr-toggle").getAttribute("aria-expanded"), "false");
       await search.fill("");
     }
   });
@@ -565,6 +565,32 @@ module.exports = async function (scenario, origin) {
   });
 
   // 6.92 (staff request): optional personal defaults for Inspections.
+  await scenario("Inspections: saved filters survive an empty first read and failed storage writes are visible", async p => {
+    let empty = true;
+    await serveArrivals(p, {change(env){
+      if (!empty) return;
+      env.routes = []; env.stops = []; env.unassigned = []; env.source.rows = 0;
+      for (const key of Object.keys(env.counts)) env.counts[key] = 0;
+    }});
+    await p.addInitScript(() => localStorage.setItem("permit-dash-inspections-defaults",
+      JSON.stringify({open:true, choices:{inspectors:["BIZAA"]}})));
+    await p.goto(origin);
+    await p.locator("#arrivalsBoard .arr-empty").waitFor();
+    const save = p.locator("#arrSaveChoices");
+    assert.ok(await save.isDisabled());
+    empty = false;
+    await p.locator("#arrRefresh").click();
+    await stops(p).first().waitFor();
+    assert.ok(await p.locator('#arrInspectors input[value="BIZAA"]').isChecked());
+    assert.equal(await save.innerText(), "Choices saved");
+    await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("denied"); }; });
+    await p.locator("#arrStartHere").click();
+    assert.ok(await p.locator("#arrStartHere").isChecked());
+    assert.match(await p.locator("#arrPrefsNotice").innerText(), /could not save/i);
+    await save.click();
+    assert.equal(await save.innerText(), "Choices saved");
+  });
+
   await scenario("Inspections: saved choices and Open the dashboard here return after a reload; clearing forgets them", async p => {
     await serveArrivals(p);
     await p.goto(origin); await count(p, 4);

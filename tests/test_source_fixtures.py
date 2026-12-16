@@ -54,7 +54,10 @@ class FixturesMeetTheirContracts(unittest.TestCase):
         for name, (source, is_view) in SOURCE_FIXTURES.items():
             report = sd.DATABASE_VIEWS[source]["report"] if is_view else source
             src = sd._SQL_REPORTS[report]
-            rows, repeated, missing, _firsts = sql_dev.key_census(read(name), src["key"], src["prefix"])
+            optional = sd.DATABASE_VIEWS[source].get("columns", ()) if is_view else ()
+            rows, repeated, missing, _firsts = sql_dev.key_census(read(name), src["key"], src["prefix"], optional)
+            if source == "issued_contacts":
+                self.assertEqual(missing, 0)
             self.assertGreater(rows, 0, name)
             self.assertEqual(repeated, 0, name)
 

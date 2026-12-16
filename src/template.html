@@ -269,7 +269,7 @@
           <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
           <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
           <!-- 6.92 (staff request): optional personal defaults, this computer only. -->
-          <button id="arrSaveChoices" class="fb-link" type="button" aria-pressed="false">Save my choices</button>
+          <button id="arrSaveChoices" disabled class="fb-link" type="button" aria-pressed="false">Save my choices</button>
           <label class="arr-check" title="Open the dashboard on Inspections each time instead of the permit lists. Saved on this computer only."><input id="arrStartHere" type="checkbox"> Open the dashboard here</label>
         </div>
         <div id="arrReviewControls" class="arr-controls" role="group" aria-label="Earlier day display" hidden>
@@ -298,6 +298,7 @@
         </span>
       </div>
       <p id="arrivalsScope" class="arr-scope"></p>
+      <p id="arrPrefsNotice" class="arr-notice" role="status"></p>
       <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
       <p id="arrivalsLive" class="visually-hidden" role="status" aria-live="polite"></p>
       <div id="arrivalsBoard"></div>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.93
+
+- **Online Permits** warns about missing data behind queue counts and loads Intake when reopening a saved No review needed queue. Counts waiting for data show **…**. An empty list also warns when its data gets old.
+- **Issued permits** flags how many listed permits lack an inspection summary, even when the query succeeded. A repeated summary is refused. Missing results stay unknown.
+- **Inspections** prints all matching earlier-day results even when groups are folded. Saved filters wait for inspections to load. A notice explains when the browser cannot save a change.
+
+The developer kit now checks audit options before running queries. It includes contacts with blank optional fields in duplicate and coverage checks, isolates unreadable answers and protects saved baselines after failed or narrower runs.
+
 ## 6.92
 
 Staff experience (maintainer's request):

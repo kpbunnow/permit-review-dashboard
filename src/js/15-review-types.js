@@ -379,7 +379,7 @@ var REVIEW_TYPES = [
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed (trial)",
+    queueOf: "issue", queueLabel: "No review needed (trial)", alsoLoads: ["intake", "main"],
     selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){

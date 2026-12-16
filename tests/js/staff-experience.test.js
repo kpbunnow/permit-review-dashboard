@@ -18,6 +18,17 @@ test('a view reads its own report, the companions it brings and, for Sign/Letter
   assert.deepEqual(Array.from(D.viewSourceIds('plan')), ['main']);
 });
 
+test('Online Permits warns about the sources its other queue counts need, even on saved no-review startup', () => {
+  const reports = {main:good(), issuance:good(), intake:{ok:false, requested:true}};
+  for (const view of ['issue', 'noreview', 'intake', 'needinfo', 'intakeother']) {
+    const sources = Array.from(D.viewSourceIds(view));
+    assert.deepEqual(sources.sort(), ['intake', 'issuance', 'main'], view);
+    assert.ok(sources.every(id => D.reportsInSection('bcr',view).includes(id)), view);
+    assert.deepEqual(Array.from(D.viewCompleteness(view,reports,NOW), x => x.id), ['intake'], view);
+  }
+  assert.equal(D.viewCompleteness('plan',reports,NOW).length, 0);
+});
+
 test('everything current: no flag; a refresh over a good copy is not incomplete', () => {
   const reports = {issued: good(), issuedContacts: good(), issuedInspections: good({loading: true})};
   assert.equal(D.viewCompleteness('issued', reports, NOW).length, 0);
@@ -42,6 +53,8 @@ test('a failed refresh shows when the copy is from; an old copy and a bounded an
   assert.match(stale[0].text, /could not be refreshed; the copy shown is from/);
   const old = D.viewCompleteness('plan', {main: good({at: new Date(NOW.getTime() - 6 * 3600000)})}, NOW);
   assert.equal(old[0].state, 'old');
+  const empty = good({at: new Date(NOW.getTime() - 6 * 3600000), rows: 0});
+  assert.equal(D.viewCompleteness('plan', {main:empty}, NOW)[0].state, 'old');
   assert.match(old[0].text, /was last loaded 6 hours ago/);
   const part = D.viewCompleteness('plan', {main: good({partial: true})}, NOW);
   assert.equal(part[0].text, 'lists only part of its records');
