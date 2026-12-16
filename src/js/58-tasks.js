@@ -31,13 +31,12 @@ function tasksRootMatches(root){ return reportRootMatches(root, CONFIG.TASKS.NAM
 // One row as a task object. `id` is the workflow instance (process + step),
 // so two tasks with the same name, or a repeated cycle, stay apart (B2).
 function workflowTaskFromRow(row){
-  var flag = function(v){ v = clean(v).toUpperCase(); return v === "Y" ? true : v === "N" ? false : null; };
   return {
     id: clean(row.ProcessId) + "/" + clean(row.StepId),
     task: clean(row.Task), parent: clean(row.ParentTask),
     status: clean(row.Status), statusRaw: clean(row.StatusDate), date: parseDate(clean(row.StatusDate)),
     due: parseDate(clean(row.DueDate)),
-    active: flag(row.Active), complete: flag(row.Complete),
+    active: workflowFlag(row.Active), complete: workflowFlag(row.Complete),
     // Full validated times for ORDERING (roadmap R10, 5.77): the day-only
     // dates above and below are for display and ages. Two assignments on one
     // day used to tie at midnight and the earlier assignee could win.
@@ -83,7 +82,7 @@ function mergeTaskRows(permits, rows){
 function taskAddsRecord(rid, row){
   var id = clean(rid).toUpperCase();
   if (!(CONFIG.TASKS.ADD_RECORD_PREFIXES || []).some(function(x){ return id.indexOf(x) === 0; })) return false;
-  if (clean(row.Active).toUpperCase() !== "Y" || clean(row.Complete).toUpperCase() === "Y") return false;
+  if (!taskRowOpen(row)) return false;
   return CONFIG.TASKS.TRACK_TASKS.zon.some(function(n){ return taskNameKey(n) === taskNameKey(row.Task); });
 }
 
@@ -128,7 +127,7 @@ function liveTasksFor(p, taskId){
   var names = (CONFIG.TASKS.TRACK_TASKS[taskId] || []).map(taskNameKey);
   if (!p || !p.wf_tasks || !names.length) return [];
   var found = p.wf_tasks.filter(function(t){
-    return t.active === true && names.indexOf(taskNameKey(t.task)) >= 0;
+    return taskActive(t) && names.indexOf(taskNameKey(t.task)) >= 0;
   });
   return found.sort(compareLiveTasks);
 }

@@ -1,0 +1,92 @@
+"use strict";
+// 6.89: automated performance regression checks. The work over a source's
+// rows must grow in step with the rows: parsing the main report, merging the
+// issued-permit summary and its inspection companion, and sorting permits
+// into the six queues. A rule that compares every permit with every other
+// (16 times the work for 4 times the data) fails here, in CI, instead of on a
+// staff computer. Machine speed cancels out: the same process times both
+// sizes. Synthetic data only. tools/scale_audit.cjs remains the full browser
+// check at real sizes (manual).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {load} = require('./harness');
+
+const LIMIT = 8;      // 4x the rows may take at most 8x the time (quadratic: ~16x)
+const NOW = new Date(2026, 11, 9, 15, 0);
+
+function bestOf(fn, repeat) {
+  let best = Infinity;
+  for (let i = 0; i < (repeat || 3); i++) {
+    const started = process.hrtime.bigint();
+    fn();
+    best = Math.min(best, Number(process.hrtime.bigint() - started) / 1e6);
+  }
+  return best;
+}
+
+function assertLinear(name, build, run, small) {
+  const a = build(small), b = build(small * 4);
+  run(a);                                   // warm the code paths
+  const ta = bestOf(() => run(a)), tb = bestOf(() => run(b));
+  assert.ok(tb / Math.max(ta, 0.01) < LIMIT,
+    name + ': ' + small + ' rows took ' + ta.toFixed(1) + ' ms, ' + small * 4 + ' rows ' + tb.toFixed(1) + ' ms');
+}
+
+const PLAN = ['', 'Assigned for Review', 'Additional Info Required', 'Approved', 'Under Review'];
+function mainXml(n) {
+  let rows = '';
+  for (let i = 0; i < n; i++) {
+    rows += '<Details RECORD_ID="BLD-2099-' + String(i).padStart(6, '0') + '" ADDR_LINE="' + (100 + i) +
+      ' Example St" DESCRIPTION="Synthetic alteration" Intake_STATUS_DATE="2026-10-01" PlanReview_STATUS="' +
+      PLAN[i % PLAN.length] + '" PlanReview_ACTION_BY_NAME_FML="Test Reviewer ' + (i % 10) +
+      '" PlanReview_STATUS_DATE="2026-11-0' + (1 + i % 9) + '" ZoningReview_STATUS="' + PLAN[(i + 2) % PLAN.length] + '" />';
+  }
+  return '<Report xmlns="Permit_Active_Workflow"><Details_Collection>' + rows + '</Details_Collection></Report>';
+}
+
+function issuedXml(n) {
+  let issued = '', insp = '';
+  for (let i = 0; i < n; i++) {
+    const id = 'BLD-2099-' + String(i).padStart(6, '0');
+    const month = 1 + i % 12, day = 1 + i % 27;
+    issued += '<Details RecordID="' + id + '" IssuedDate="2025-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0') +
+      'T08:00:00" Status="Issued" RecordGroup="Permitting" RecordType="Building" Address="' + i + ' EXAMPLE ST" />';
+    insp += '<Details RecordID="' + id + '" InspectionsDone="' + (i % 4) + '" InspectionsPending="' + (i % 3 === 0 ? 1 : 0) +
+      '" LastInspectionDate="2026-0' + (1 + i % 9) + '-10T10:00:00" LastInspectionResult="' + (i % 5 ? 'Approved' : 'Failed') + '" />';
+  }
+  return {
+    issued: '<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits"><Issued><Details_Collection>' + issued +
+      '</Details_Collection></Issued></Report>',
+    inspections: '<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections"><Inspections><Details_Collection>' + insp +
+      '</Details_Collection></Inspections></Report>'
+  };
+}
+
+test('main report ingest and categories grow linearly', () => {
+  const D = load();
+  assertLinear('main report', mainXml, xml => {
+    const r = D.parseReportXml(xml, 'The report');
+    for (const p of r.permits.values()) D.permitCategories(p);
+  }, 1500);
+});
+
+test('issued summary, its inspection companion and the six queues grow linearly', () => {
+  const D = load({document: {readyState: 'loading', addEventListener() {}, querySelector() { return {value: 'plan'}; }}});
+  D.STATE.today = NOW;
+  const queues = ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired'];
+  assertLinear('issued queues', issuedXml, xml => {
+    const permits = new Map();
+    D.mergeIssuedRows(permits, D.parseIssuedXml(xml.issued));
+    D.mergeIssuedInspectionRows(permits, D.parseIssuedInspectionsXml(xml.inspections));
+    const list = Array.from(permits.values());
+    let listed = 0;
+    for (const q of queues) listed += Array.from(D.selectRecords(q, list, NOW)).length;
+    assert.ok(listed > 0);
+  }, 1500);
+});
+
+test('the check itself catches work that grows with the square of the rows', () => {
+  const quadratic = rows => { let n = 0; for (const a of rows) for (const b of rows) if (a === b) n++; return n; };
+  const build = n => Array.from({length: n}, (_, i) => i);
+  assert.throws(() => assertLinear('quadratic', build, quadratic, 800), /800 rows took/);
+});

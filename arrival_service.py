@@ -209,8 +209,7 @@ def order_cleared(row):
     on the inspector's day but has no place on the planned route, so it gets
     no stop number and is left out of the projection (a route with an
     unusable stop would lose every time, arrival_engine.project_day)."""
-    return row["RouteOrder"] is None and row["ResultType"] is not None and \
-        (row["Status"] or "").upper() != "SCHEDULED"
+    return row["RouteOrder"] is None and arrival_actuals.inspection_resulted(row["Status"], row["ResultType"])
 
 
 def route_board(rows, entered_minutes=None):
@@ -385,7 +384,13 @@ def entered_results(actual_rows):
     result status and the result note. Every completed row counts, including
     the ones training leaves out (a time with no AM/PM is shown as typed),
     because this is what staff see, not what the model learns from."""
-    out = {}
+    return _entered(actual_rows)[0]
+
+
+def _entered(actual_rows):
+    """(entered_results, {stop key: entered minutes when readable}), from
+    one pass over the rows (6.89: each time was read twice before)."""
+    out, minutes = {}, {}
     for row in actual_rows or []:
         ident = [_clean(row.get(name)) for name in IDENTITY_COLUMNS]
         if not all(ident):
@@ -394,26 +399,14 @@ def entered_results(actual_rows):
         if key in out:
             continue
         clock, half = _clean(row.get("CompletedClock")), _clean(row.get("CompletedAmPm"))
-        minutes = arrival_actuals.parse_minutes(clock, half)
+        got = arrival_actuals.parse_minutes(clock, half)
         text = " ".join(x for x in (clock, half) if x) or None
         note = _clean(row.get("ResultComment"))
         if note and len(note) > NOTE_MAX_CHARS:
             note = note[:NOTE_MAX_CHARS - 3].rstrip() + "..."
-        out[key] = {"time": arrival_engine.format_minutes(minutes) if minutes is not None else text,
+        # The first row of an inspection wins, for its time as for the rest.
+        out[key] = {"time": arrival_engine.format_minutes(got) if got is not None else text,
                     "status": _clean(row.get("Status")), "note": note}
-    return out
-
-
-def _entered(actual_rows):
-    """(entered_results, {stop key: entered minutes when readable})."""
-    out, minutes, seen = entered_results(actual_rows), {}, set()
-    for row in actual_rows or []:
-        ident = [_clean(row.get(name)) for name in IDENTITY_COLUMNS]
-        key = "|".join(x or "" for x in ident)
-        if not all(ident) or key in seen:
-            continue
-        seen.add(key)            # the first row wins, as in entered_results
-        got = arrival_actuals.parse_minutes(_clean(row.get("CompletedClock")), _clean(row.get("CompletedAmPm")))
         if got is not None:
             minutes[key] = got
     return out, minutes

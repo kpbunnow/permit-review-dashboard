@@ -249,10 +249,6 @@ function parseArrivalEnvelope(obj, date){
     stops: obj.stops, byKey: byKey, progress: progress ? progress.state : "not_read"}};
 }
 
-function arrivalStopDone(stop){
-  return !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
-}
-
 function arrivalAgeMinutes(stamp, nowMs){
   var at = Date.parse(stamp || "");
   return isNaN(at) || at > nowMs ? null : (nowMs - at) / 60000;

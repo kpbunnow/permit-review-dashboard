@@ -31,7 +31,7 @@ function parseIssuanceXml(text, sourceLabel){
     // source metadata, never guess the type from its public-number prefix.
     inScope: function(row){
       return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0 &&
-        taskNameKey(row.Task) === "permitissuance" && clean(row.Active).toUpperCase() === "Y" && clean(row.Complete).toUpperCase() === "N";
+        taskNameKey(row.Task) === "permitissuance" && taskOutstanding(taskFlagFields(row.Active, row.Complete));
     }
   });
 }
@@ -73,13 +73,13 @@ function issuanceTaskFromRow(row){
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
     holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen)
   };
-  var rawDate = clean(row.StatusDate);
+  var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
   return {
     id: "iss:" + clean(row.ProcessId) + "/" + clean(row.StepId), key: "Permit Issuance",
     task: clean(row.Task), parent: "", label: clean(row.Task) || "Permit Issuance",
     status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
-    active: clean(row.Active).toUpperCase() === "Y", activityKnown: /^(Y|N)$/i.test(clean(row.Active)),
-    complete: clean(row.Complete).toUpperCase() === "Y", completionKnown: /^(Y|N)$/i.test(clean(row.Complete)),
+    active: flags.active, activityKnown: flags.activityKnown,
+    complete: flags.complete, completionKnown: flags.completionKnown,
     reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
     assignedDate: parseDate(clean(row.AssignedDate)),
     actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",

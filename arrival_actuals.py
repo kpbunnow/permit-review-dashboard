@@ -45,6 +45,39 @@ FINGERPRINT_FIELDS = ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "RecordID
                       "ScheduledDate", "RouteOrder", "InspectionType", "RecordType",
                       "InspectionCategory", "Status", "Address", "X", "Y")
 
+# -- What an inspection's state means (6.89) --------------------------------
+# ONE definition each, read by every module that sorts inspections into
+# completed, outstanding or cancelled (arrival_review, arrival_service and
+# the checks below), and held by tests/test_work_states.py to the fixed
+# queries' own predicates (report_scripts INSPECTION_*_SQL). Accela's words:
+# a status of Scheduled is still to be done, Rescheduled was moved (neither
+# is a result), and a result type (APPROVED or DENIED) is what records one.
+INSPECTION_SCHEDULED = "Scheduled"
+INSPECTION_RESCHEDULED = "Rescheduled"
+
+
+def inspection_completed(status, result_type):
+    """A result was recorded and the inspection was not moved: what Full
+    details lists and the issued-permit summary counts (INSPECTIONS_SQL)."""
+    return bool(_clean(result_type)) and _clean(status) != INSPECTION_RESCHEDULED
+
+
+def inspection_outstanding(status, result_type):
+    """Still to be done: Scheduled, with no result."""
+    return not _clean(result_type) and _clean(status) == INSPECTION_SCHEDULED
+
+
+def inspection_resulted(status, result_type):
+    """A route stop whose result is in (ROUTE_DAY_SQL keeps its result type
+    only once its status has left Scheduled); case is not significant."""
+    return bool(_clean(result_type)) and _clean(status).upper() != INSPECTION_SCHEDULED.upper()
+
+
+def inspection_cancelled(status):
+    """Its status says cancelled ("Cancelled", "Insp Cancelled", ...)."""
+    return "CANCEL" in _clean(status).upper()
+
+
 # What a recorded time may look like: the clock ("10:35", "1035") and AM/PM
 # as Accela keeps them (G6_COMPL_T2 and G6_COMPL_T1). The report used T1
 # alone when T2 was blank, so T1 may hold the whole time.
@@ -192,7 +225,7 @@ def review(rows):
             flag(s, "early_or_late")
         if s["scheduled"] and s["date"] and s["scheduled"] != s["date"]:
             flag(s, "date_not_scheduled")
-        if "CANCEL" in s["status"].upper():
+        if inspection_cancelled(s["status"]):
             flag(s, "cancelled")
         by_inspector.setdefault(s["inspector"], []).append(s)
     for inspector, own in by_inspector.items():
@@ -274,7 +307,7 @@ def stop_reasons(rows):
             reasons[id(s)] = "date_not_scheduled"
         elif id(s) in clash:
             reasons[id(s)] = "same_time_apart"
-        elif "CANCEL" in s["status"].upper():
+        elif inspection_cancelled(s["status"]):
             reasons[id(s)] = "cancelled"
     return all_stops, reasons
 
@@ -299,11 +332,13 @@ def training_stops(rows):
     return kept, skipped
 
 
-def visits_by_inspector(rows):
+def visits_by_inspector(rows, kept=None):
     """One deterministic visit per same-minute/site group, for both the
     trainer and drive review. SQL row order cannot choose the learned type.
-    """
-    kept, _skipped = training_stops(rows)
+    ``kept`` (6.89): training_stops(rows)[0] when the caller already has it,
+    so the day's rows are checked once, not once per use."""
+    if kept is None:
+        kept, _skipped = training_stops(rows)
     groups = {}
     for stop in kept:
         if not stop["inspector"]:

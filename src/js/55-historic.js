@@ -103,18 +103,18 @@ function mergeHistoricRow(p, row){
 //   only because it had data. With no finished task to show (or completion
 //   not reported), every task is shown, as before, so no permit disappears.
 function histTasksFromFlags(p, land, hld){
-  var anyActive = land.active === "Y" || hld.active === "Y";
-  var anyDone = land.complete === "Y" || hld.complete === "Y";
+  var anyActive = workflowFlag(land.active) === true || workflowFlag(hld.active) === true;
+  var anyDone = workflowFlag(land.complete) === true || workflowFlag(hld.complete) === true;
   var out = { land: false, hld: false };
   [["land", land, CONFIG.HISTORIC.TASK_LANDMARK], ["hld", hld, CONFIG.HISTORIC.TASK_HISTORIC]].forEach(function(t){
     var task = t[1];
     if (!task.active) return;                      // not on the permit
-    if (task.active === "Y") { out[t[0]] = true; return; }
-    if (!anyActive && !(anyDone && task.complete === "N")) { out[t[0]] = true; return; }
+    if (workflowFlag(task.active) === true) { out[t[0]] = true; return; }
+    if (!anyActive && !(anyDone && workflowFlag(task.complete) === false)) { out[t[0]] = true; return; }
     if (!p.hist_context) p.hist_context = [];
     if (p.hist_context.some(function(c){ return c.label === t[2]; })) return;
     p.hist_context.push({ label: t[2], status: task.status, reviewer: task.rev,
-                          date: parseDate(task.raw), complete: task.complete === "Y" });
+                          date: parseDate(task.raw), complete: workflowFlag(task.complete) === true });
   });
   return out;
 }
