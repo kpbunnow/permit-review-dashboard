@@ -430,7 +430,9 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
     entered, entered_min = _entered(actual_rows)
     routes, stops, unassigned = route_board(clean, entered_min)
     model_block = _model_block(pack_state)
-    progress = {"state": "not_read", "results": None, "updated": None}
+    for key, stop in stops.items():
+        stop["entered"] = entered.get(key)
+    progress = {"state": "unavailable" if actuals_failed else "not_read", "results": None, "updated": None}
     if model_block["state"] == "ready":
         if model is None:
             raise ValueError("a ready pack state needs its Model")
@@ -444,14 +446,10 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
                 route["state"] = "not_projected"
                 route["home_category"] = None
             model_block["state"] = "engine_failed"
-        if model_block["state"] == "ready" and actuals_failed:
-            progress["state"] = "unavailable"
-        elif model_block["state"] == "ready" and actual_rows is not None:
+        if model_block["state"] == "ready" and not actuals_failed and actual_rows is not None:
             progress = _apply_progress(routes, stops, clean, actual_rows, model)
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    for key, stop in stops.items():
-        stop["entered"] = entered.get(key)
     # 6.83: the four categories staff sort inspections by (Building,
     # Plumbing, Electric, HVAC), from the record category, the type and the
     # inspector's home category; the raw record category stays beside it.

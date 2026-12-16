@@ -330,7 +330,7 @@ var REVIEW_TYPES = [
     // Sign permits are zoning reviews, so the view reads the zoning track.
     // 6.87 (maintainer): Zoning Letters (ZONZL) are listed here too, so the
     // view is "Sign/Letter"; its id stays "sign" (saved filters store it).
-    requires: ["haszon", "sign"], excludes: [],
+    requires: ["haszon", "sign"], excludes: [], letterSource: "tasks",
     approvedLabel: "Approved – Building Review Due" },
   { id: "hist", label: "Historic", track: "hist",
     selector: "historic",

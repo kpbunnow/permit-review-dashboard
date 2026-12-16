@@ -504,7 +504,7 @@ test('earlier day: entered times that look like an AM/PM slip are grouped and hi
   slip.actual = {minutes: 135, time: '2:15 AM'};
   const r = review(o);
   const html = D.arrivalReviewHtml(r, {});
-  const group = html.match(/<section class="arr-group arr-rv-ampm-group" data-group="ampm"><h3>AM\/PM<\/h3>[\s\S]*?<\/section>/);
+  const group = html.match(/<section class="arr-group arr-rv-ampm-group" style="--arr-rows:1" data-group="ampm"><h3>AM\/PM<\/h3>[\s\S]*?<\/section>/);
   assert.ok(group, 'an AM/PM group');
   assert.ok(html.indexOf('data-group="ampm"') < html.indexOf('data-group="i:'), 'ahead of the inspectors');
   assert.match(group[0], /1 inspection whose entered time looks like an AM\/PM slip/);
@@ -610,4 +610,33 @@ test('search: the earlier day keeps rows and unentered stops with every word (6.
   const unentered = rv.unentered[0];
   const found = D.arrivalReviewCopyRows(rv, {show: 'unentered', search: unentered.status});
   assert.equal(found.length, 1);
+});
+
+test('status choices, search and copy use the status shown for an entered result', () => {
+  const e = env(PROGRESS);
+  const selected = D.arrivalBoard(e, {statuses: ['Approved']});
+  assert.equal(selected.counts.shown, 3);
+  assert.ok(D.arrivalCopyRows(selected, D.arrivalTrust(e, FETCHED, DAY)).every(row => row[9] === 'Approved'));
+  assert.equal(D.arrivalBoard(e, {statuses: ['Scheduled'], search: 'rebar'}).counts.shown, 0);
+  assert.equal(D.arrivalBoard(e, {search: 'scheduled 103'}).counts.shown, 1);
+});
+
+test('results failure is visible with projections disabled', () => {
+  const e = env(ROUTE_ONLY);
+  e.progress = 'unavailable';
+  assert.match(D.arrivalTrust(e, FETCHED, DAY).lines.join(' '), /entered results could not be read/);
+});
+
+test('earlier day distinguishes a lost route order from an empty schedule', () => {
+  const r = D.parseArrivalReview(copy(REVIEW), DAY).review;
+  r.source.order_cleared = 3;
+  assert.match(D.arrivalReviewHtml(r), /Accela cleared the route order for 3 inspections/);
+  const empty = JSON.parse(fs.readFileSync(path.join(DIR, 'derived_review_empty.json'), 'utf8'));
+  empty.unentered = []; empty.inspectors = [];
+  empty.summary.projected = 0; empty.summary.unentered = 0;
+  assert.match(D.arrivalReviewHtml(review(empty)), /Route stops were found/);
+  empty.source.routes = 0;
+  assert.match(D.arrivalReviewHtml(review(empty)), /No routed or completed inspections/);
+  empty.source.order_cleared = -1;
+  assert.equal(D.parseArrivalReview(empty).ok, false);
 });

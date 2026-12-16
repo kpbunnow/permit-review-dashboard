@@ -41,6 +41,11 @@ def _key(stop):
     return "|".join(str(v) for v in (agency, id1, id2, id3, stop["inspection"]))
 
 
+def finished(stop):
+    """A result ends the visit even when its time cannot anchor the route."""
+    return bool(stop.get("actual") or stop.get("entered") or stop.get("result"))
+
+
 def results_today(actual_rows):
     """({route stop key: recorded minutes}, {inspector: [visit, ...]}) from
     today's completed rows, using the trainer's checks (unreadable times,
@@ -72,19 +77,19 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
         members = [stops[k] for k in route["stops"]]
         for stop in members:
             if stop["prediction"] is not None:
-                stop["progress"] = "done" if stop["actual"] else "planned"
-        done = [s for s in members if s["actual"]]
+                stop["progress"] = "done" if finished(stop) else "planned"
+        done = [s for s in members if finished(s)]
         seen = visits.get(route["inspector_id"]) or []
         if route["state"] != "projected" or not seen:
             continue
         anchor_visit = seen[-1]
-        through = max([s["position"] for s in done if s["position"]] or [0])
-        ahead = [s for s in members if not s["actual"] and s["position"] and s["position"] > through]
+        through = max([s["position"] for s in done if s["actual"] and s["position"]] or [0])
+        ahead = [s for s in members if not finished(s) and s["position"] and s["position"] > through]
         for stop in members:
             # 6.85: a stop without a position is a resulted one whose route
             # order Accela cleared (arrival_service.order_cleared): finished,
             # never "passed".
-            if not stop["actual"] and stop["position"] and stop["position"] <= through:
+            if not finished(stop) and stop["position"] and stop["position"] <= through:
                 stop["progress"] = "passed"
         route["progress"] = {"through": arrival_engine.format_minutes(anchor_visit["minutes"]),
                              "through_min": anchor_visit["minutes"], "completed": len(done),

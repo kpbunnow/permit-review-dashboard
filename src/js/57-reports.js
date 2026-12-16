@@ -113,9 +113,10 @@ var REPORT_SOURCES = {
   // It tells the fixed-review views who has each task. Until 6.25 it was also
   // the Other reviews view's own report and added the permits that view
   // listed; that view was removed in 6.26 (its 244,000-task load cost more
-  // than it gave), so it only enriches permits other reports list.
+  // than it gave). Since 6.87 it can add a zoning letter on its own.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
     matches: tasksRootMatches, section: "bcr", records: false,
+    addsRecord: function(row){ return taskAddsRecord(row.RecordID, row); },
     usedBy: "current assignment in the Building Code, Zoning, Sign/Letter and Historic views, and the Zoning Letters (ZONZL) no report lists",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required", complete: true,
@@ -391,14 +392,18 @@ function updateReportMetadata(){
 function paintAvailableReports(){
   // Roadmap R2 (5.78): any source that contributes records is shown on its
   // own; each failed view keeps its own banner with Retry and file recovery
-  // (renderReportStatus). A source marked `records: false` (the task list
-  // since 6.26) only enriches others, so it alone never paints the page.
+  // (renderReportStatus). A supplementary list can also stand alone
+  // when it adds a record, such as an open zoning letter.
   // On the FIRST paint, loaded sources that produced no permit at all are
   // not data to show, unless the open view's own report is among them
   // (an empty queue there is a real answer): the failure, with file
   // recovery, is shown instead.
   var ids = Object.keys(REPORT_SOURCES);
-  var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });
+  var have = ids.some(function(id){
+    var source = REPORT_SOURCES[id];
+    if (source.snapshot === null) return false;
+    return source.records !== false || (source.addsRecord && source.snapshot.some(source.addsRecord));
+  });
   var data = null;
   if (have && !_lastGoodData) {
     var saved = readSavedFilters();
@@ -792,7 +797,13 @@ function freshnessDetail(c){
 // when their text changes: rewriting the banner under a focused Retry button
 // would drop keyboard focus.
 var _freshHtml = {badges: null, banner: null};
-function viewSourceNotice(view, meta){
+function viewSourceNotice(view, meta, reports){
+  if (view && view.letterSource && reports) {
+    var state = freshnessState(reports[view.letterSource], new Date());
+    if (state === "loading") return "The Assignments report is loading. Zoning letters may be missing.";
+    if (state === "unavailable" || state === "idle") return "The Assignments report is unavailable. Zoning letters may be missing.";
+    if (state === "stale" || state === "old") return "The Assignments report is out of date. Check zoning letters in Accela.";
+  }
   if (!view || !view.reportSchema || !meta || !meta.ok || (meta.schema || 0) >= view.reportSchema) return "";
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
@@ -829,7 +840,7 @@ function renderReportStatus(viewReport){
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
     var input = label.querySelector("input"), def = input ? reviewTypeDef(input.value) : null;
     var f = def ? reportFreshness(def.report || "main", reports[def.report || "main"], now) : null;
-    var notice = def ? viewSourceNotice(def, reports[def.report || "main"]) : "";
+    var notice = def ? viewSourceNotice(def, reports[def.report || "main"], reports) : "";
     var warn = !!notice || (!!f && (f.state === "stale" || f.state === "unavailable"));
     label.classList.toggle("src-warn", warn);
     label.title = notice || (warn ? f.detail : "");
@@ -850,7 +861,7 @@ function renderReportStatus(viewReport){
 
   var id = viewReport || "main";
   var f = reportFreshness(id, reports[id], now);
-  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id]);
+  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id], reports);
   if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +

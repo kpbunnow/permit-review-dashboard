@@ -1,6 +1,6 @@
 # Inspection arrivals: remaining development plan
 
-*Revised 2026-12-13 through the v6.81 final deployment review. This is the
+*Revised 2026-12-16 through v6.90. This is the
 remaining-work plan. [ROADMAP.md](ROADMAP.md), item IA, owns current status.
 The [December 13 review](reviews/ARRIVAL_REVIEW_2026-12-13.md) records corrections;
 [the intake](SQL_INTAKE_IA_ROUTE_DAY.md) owns dated source evidence and Q-1–Q-13.
@@ -25,18 +25,20 @@ Keep personal tracking, the approved 30-day Site Plan window, no new formal
 Site Plan deadlines and explicit Permitting link preferences. My work & team
 staff acceptance remains deferred. No live city services are used in CI.
 
-Apply the maintainer's December 13 decisions, which supersede earlier defaults:
+Apply the maintainer's December 13–14 decisions.
 
 - Release settings enable live routes and times by default. `arrival_routes = off`
-  disables the source; `arrival_times = off` keeps route order without times.
+  disables the source; `arrival_times = off` hides projections and keeps entered results.
   Shipping enabled is not staff acceptance. Do not revert this decision because
   the original design proposed a route-only first release.
 - Read the full current-day Building route population live. Orders are set that
   morning; the daily reporting copy cannot represent that morning's plan.
   Sort numeric route order, then lowest inspection number. Same-site ties need
   no note; different-site ties keep their times with a visible warning.
-- Completed route members stay in the full calculation. Display filters never
-  change it. One inspection remains one row, with a separate composite parent.
+- Retain completed inspections on the board. If Accela cleared the order,
+  omit that stop from the planned route and comparison. Reliable entered
+  times can still guide live progress. Never reconstruct or save route order
+  outside Accela. Display filters leave the calculation unchanged.
 - Recorded times approximate arrival, not start/finish or driving. Use the
   approved street-class speeds for drive calculation; never fit those speeds
   from recorded gaps. No fleet GPS is available.
@@ -201,9 +203,13 @@ activation without bypassing source/accuracy proof.
 - Add full event-path tests for midnight/DST, sleep/resume, previous-day late
   answers, model promotion/fallback and restored source settings. Unit dates
   and synthetic refresh checks do not establish real-workstation behavior.
-- Verify keyboard/screen readers, complete filtered print/copy, office monitor
-  scaling and measured maximum route size. Keep legal dates and route-based
-  projection meaning distinct from work-list reminders.
+- Repeat the [6.90 browser scenario](../tools/smoke/inspections.cjs) on a
+  pilot workstation with a long day and normal office scaling. Tab to a permit
+  several inspectors down, refresh and confirm the same link stays in view.
+  Check screen reader navigation and compare the first and last filtered
+  permits in Copy list and Print, including a folded inspector. Record the
+  route count and slowest redraw. Keep projection meaning distinct from
+  work-list reminders.
 
 ### 4.3 Shared model, concurrency and recovery
 
@@ -242,9 +248,9 @@ staff acceptance is implied by automated pack/engine tests.
 3. Four-week engine replay needs the same inputs, model/map/settings/code.
    Historical production equality additionally needs the old actual output and
    its original extraction snapshot. An old date alone is not time travel.
-4. Build the local DEV1-friendly snapshot/comparison manifest and define private
-   evidence retention. Report actual-order replay separately from original
-   morning-route forecast accuracy and from in-sample window fitting.
+4. Record dates, model versions and aggregate coverage in the approved test
+   log. Keep actual-order replay, forecast accuracy and in-sample window
+   fitting separate. Mark missing original inputs as unavailable.
 
 **Completion criteria:** zero unexplained same-input engine differences,
 reconciled source differences and explicit absent-history limits. Promotion
@@ -317,17 +323,11 @@ measured on the real workstation; preserve failed-release evidence.
 2. Done 2026-12-13: older digests reapproved, trainer run on 27 weekdays,
    street-001 activated (37.3 vs 46.0 min average error; 17 min early). 6.77
    fits the day rules that bias suggested: retrain with `--refit`, compare on
-   the board table and record the result. Confirm street parameters and compare
-   replay with actual planned-route snapshots. 6.78 adds live progress (later
-   stops projected from each inspector's latest entered result) and the
-   per-computer record of shown times scored against entered times; review its
-   First loaded/Latest before result figures weekly alongside the `train` tables. 6.79 adds the
-   earlier-day view (`arrival_review.py`, `/arrival_review.json`): a past day's
-   route sheet projected again with the current model, matched to its entered
-   results, in place of the emailed comparison spreadsheet. Version 6.81 fixes
-   same-visit anchors, temporal/working-day history eligibility, independent
-   read channels and conservative identity matching. Run the targeted city
-   checks before treating these new views as accepted.
+   the board table and record the result. Confirm street parameters. Compare forecasts only where original
+   evidence exists. The staff accuracy panel was removed in 6.84. Local
+   forecast history does not store route orders. Test live progress and the
+   earlier-day comparison with both retained and cleared orders using the
+   [pilot checklist](DEPLOYMENT_CHECKS_2026-12-14.md).
 3. Once results support promotion, rehearse the implemented street-model
    export/activation/rollback on city clients and record the accepted limits. Finish
    composite-parent discovery/details and source lifecycle tests in parallel.

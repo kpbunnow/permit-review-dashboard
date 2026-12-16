@@ -57,6 +57,7 @@
  "source": {
   "actuals": 0,
   "freshness": "live",
+  "order_cleared": 0,
   "routes": 11,
   "snapshot_hash": "f002dbc199637542882ac240fb59a6e84946914d84b280f2f1eb9fe5a475fb8c"
  },

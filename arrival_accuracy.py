@@ -59,7 +59,7 @@ def record(history, env, at_min):
     current_model = {"version": ident.get("model_version"), "short_hash": ident.get("short_hash")}
     for stop in env.get("stops") or []:
         p = stop.get("prediction")
-        if not p or not stop.get("inspector_id") or stop.get("actual"):
+        if not p or not stop.get("inspector_id") or arrival_progress.finished(stop):
             continue
         if current_model["short_hash"] and history["model"] != current_model:
             history["model"] = ({"version": "Mixed models", "short_hash": None} if stops else current_model)

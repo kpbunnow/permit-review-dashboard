@@ -144,22 +144,24 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   **Print** (below the bar) use the matching inspections, one row per inspection.
 - Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
-- A time appears only when a compatible published model is available and
-  times are enabled. Otherwise the board shows route order without times.
-- A time is a **projection, not an appointment**. Once an inspector enters a
-  result in Accela, its time, status and notes appear beside the projected
-  time (now dimmed), and the stops after it are projected again from that result. A
+- **Projected arrival** is an estimate. It appears when times are enabled and
+  a model is available. **Actual arrival** shows the time entered in Accela.
+  You can still see results when projections are off. If results fail to load,
+  select **Refresh inspections** and check Accela before relying on the list.
+- A result marks the stop complete. A reliable result time also updates
+  estimates for later stops. A
   stop before it with no result of its own says **No result yet**: probably
   done, not entered. Results are often entered late, so check freshness and
   incomplete-route notices before answering a caller. Tied orders at different
   sites may swap.
-- Accela clears an inspection's route order when its result is saved. Those
+- Accela may clear an inspection's route order when its result is saved. Those
   inspections stay on the board, at the top of their inspector's list in the
   order their results were entered, marked **Resulted; route order cleared in
   Accela**, with no stop number or projected time.
-- **Earlier day's results** (the switch at the left of the bar) shows a past day's
-  morning projection beside each inspection's entered time: summary cards,
-  one row per inspector by name with an **All inspectors** total, then each
+- **Earlier day's results** uses the current model and the route order still
+  in Accela. It cannot recreate a cleared order or tell you exactly what staff
+  saw that morning. You see summary cards, one row per inspector by name
+  with an **All inspectors** total, then each
   inspector's inspections: permit, site address, inspection type, category
   (Building, Plumbing, Electric or HVAC), projected arrival, actual arrival
   (when the result was entered), difference, the inspection status as Accela
@@ -182,13 +184,9 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   unpaired.
 
 New releases enable routes and times by default. Your support contact can turn
-either off in the computer's settings. Staff acceptance and the 20-stop Accela
-comparison are still pending; verify the current record in Accela. When a street
-model is active, the board says **Street-network travel with a 3-minute transition
-between visits**. It also reports travel legs that use an estimate because no
-street route was available. Consecutive inspections at one address share one
-arrival, with each inspection still shown. Your support contact handles model
-updates and rollback; staff need no model commands.
+either off. Check Accela before giving a time to a caller. The street model
+allows three minutes between visits. Consecutive inspections at one address
+share an arrival time and each inspection has its own row.
 
 ### Building Code and Zoning
 
@@ -225,7 +223,9 @@ A zoning letter (record numbers starting `ZONZL`) is listed while its
 **Zoning Review** task is open, and leaves the list when that task is
 finished. Its row comes from the live task list, so it shows the address,
 description, Zoning Review status, current assignee and comments, but no
-contacts or balance.
+contacts or balance. **Earliest task date** means the first assignment or
+status date on the open review. If the Assignments report is missing or out of
+date, check Accela before you assume there are no letters.
 
 ### Historic
 

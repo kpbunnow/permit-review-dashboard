@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## 6.90
 
-Ready for the next deployment (give this section its version number then):
+- Today's routes and Earlier day's results defer layout of offscreen inspector groups. The board reserves space based on the filtered rows and keeps your place on refresh. Search, Copy list and Print still include matching inspections beyond the screen. Printed routes also keep rows together across page breaks.
+
+## 6.89
+
+- Today's routes uses the displayed status for filters, search and Copy list. Failed results reads are visible even with projected times off. A completed inspection no longer gets a new forecast when its result time is missing or unreliable.
+- Earlier days flag cleared route orders. An inspection without a projection cannot take another stop's time on the same permit. Search and inspector choices stay in sync across views and dates.
+- Sign/Letter can show letters when only Assignments loads and warns when that list is missing or stale. Full details identifies zoning letters and labels the task date used when there is no intake date.
 
 - **Earlier day's results: AM/PM slips stand out** (maintainer's request). Every entered time that looks like an AM/PM slip (before 6:00 AM or from 7:00 PM) is listed in its own **AM/PM** group, first, with an Inspector column, and the whole row is highlighted. It is no longer repeated in its inspector's table; the inspector totals are unchanged. Copy list puts these rows first too.
 - **Developer kit: every query checked at once** (`tools/sql_dev.py audit`; developers only, nothing staff see changes). Offline, and in CI, every registered query is checked for structure, its contract columns, a declared row key, table aliases that clash without regard to case (the error 1011 that broke Today's routes in 6.85) and column qualifiers that name no table. On a city PC, `audit --live` asks SQL Server to compile each query without running it, then runs it once and reports the sign-in, query, row-reading, transfer and check times separately, the rows, each column's SQL type, rows that repeat the row key and companion permits missing or extra. `--write-baseline` / `--baseline` record and compare columns, types, rows and times: a column removed or a type changed with no change to the query is reported as a problem, a much slower query or far fewer rows as a warning. Every query's result columns and key are now listed in `docs/SOURCE_MANIFEST.json`, and tests hold the page's row keys and columns to them. The database script adds the timings and types only when the kit asks (`REPORT_SQL_PROFILE`); staff answers are unchanged.

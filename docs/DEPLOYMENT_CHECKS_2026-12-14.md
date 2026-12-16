@@ -1,17 +1,17 @@
 # Staff deployment checks — December 14, 2026
 
-Target: **6.81**, after the final review of 6.77–6.80. This is a short release
-check, not a replacement for [recorded acceptance](RELEASE_ACCEPTANCE.md).
+Updated December 16 for **6.89**. Keep the original 6.81 evidence in
+[recorded acceptance](RELEASE_ACCEPTANCE.md).
 Passing automated tests does not establish city access, source meaning or
 real prediction accuracy. Record Pass, Fail or Blocked for each applicable
 item. Keep real cases and staff details in your approved internal location.
 
 ## Before staff start
 
-1. **Pin the release and model.** Use the tested 6.81 staff ZIP. Check its
+1. **Pin the release and model.** Use the 6.89 staff ZIP under test. Check its
    version in Support details after restarting. Write down the active model
    version and short hash; keep them stable during the check. Do not combine
-   tomorrow's rollout with an unreviewed model activation or new feature.
+   the rollout with an unreviewed model activation or new feature.
 2. **Keep rollback ready.** Retain the prior complete application release,
    its update pointer and the current model pointer/pack/checksum. Preserve
    each user's settings, saved filters and personal tracking. Model rollback
@@ -19,7 +19,7 @@ item. Keep real cases and staff details in your approved internal location.
    [model runbook](INSPECTION_STREET_MODEL.md#roll-back). Application updates
    continue to use whole version folders; never edit installed files in place.
 3. **Check a pilot computer first.** Run the normal desktop shortcut without
-   administrator rights. Confirm 6.81, the intended theme/density, and the
+   administrator rights. Confirm 6.89, the intended theme/density, and the
    expected saved view. Refresh. The manual and error/recovery controls should
    be available. Automated tests cover missing/slow services; do not change
    city permissions or interrupt Accela work to simulate a failure.
@@ -30,6 +30,7 @@ item. Keep real cases and staff details in your approved internal location.
 |---|---|---|
 | Intended staff account | Repeat a normal refresh under a second intended account. Open each used source/view once, including lazy-loaded Site Plan and Issued permits. | Sources return expected rows; unavailable sources are named rather than presented as zero work. A check on the maintainer's account alone is partial evidence. |
 | Active work and Historic | Compare a few active tasks, an approved-only Historic record and a mixed Historic record with Accela. | Counts, task/owner and unfinished membership agree. Approved-only Historic work is absent; unfinished companion work stays visible. |
+| Sign/Letter | Compare one sign and one open zoning letter with Accela. Open Full details for each. | A letter from Assignments has the Letter badge and the earliest task date. A missing source is flagged. |
 | Issuance | Compare a known ready record and fee/hold/prerequisite examples if available. Check both regular and no-review queues. | Only the accepted Building/Zoning population and active unfinished Permit Issuance are admitted. Temporary/non-building records stay out; financial reasons agree with Accela. A missing suitable case is Blocked. N1/SA17 remains a separate acceptance gate. |
 | Issued and intake | Check the used issued queues and Online Permits counts, dates, contact details and staff names against known cases. | Source completeness and queue boundaries agree; triage ages are not treated as legal expiration decisions. Preserve S1/I1/OP1's separate remaining checks. |
 | Site Plan | Select LM Agency Verification and staff with an open child task. Check the 30-day scope and a ready-to-advance example if available. | The open subtask matches the staff filter. Readiness requires an active parent and explicit completion of every reported child. No suitable ready case means Blocked, not Pass. |
@@ -42,10 +43,10 @@ item. Keep real cases and staff details in your approved internal location.
 |---|---|---|
 | Route/source parity (Q-7) | Compare about 20 stops across at least three inspectors with Accela: membership, order, permit identity, type, category, assigned inspector and address. Include completed and tied-order stops. | The full route agrees before display filters. Same-site inspections remain separate rows with one arrival; different-site order ties remain qualified. Missing cases stay Blocked. |
 | Model and travel | Confirm the same intended model/hash on pilot clients. Check representative short, downtown, highway and lake-crossing routes. | Street-network travel is primary, with one three-minute transition between visits. Investigate unexpected fallback counts in connection checks. Entered-result gaps include site work and cannot independently establish drive accuracy. |
-| Live progress | Compare a result entered today and the stops after it. Include a second inspection at the same site if available. | The entered stop says Done with its entered time. Remaining same-site work shares that visit instead of adding another drive. Later sites update from the result; passed stops without a result remain visible and are not advertised as a future arrival. |
-| Earlier day's results | Compare a past day whose route order is still preserved. Check exact matches, a true type change on the same permit, a different permit at the same address and any ambiguous case. | Exact inspection matches win. Fallback needs the same inspector, parent and site, different types and a unique pairing. Added/ambiguous work stays unpaired. Inspectors with no entered results remain selectable. The view names the current model and says it recalculated the past route; it is not a saved morning forecast. |
-| First loaded / Latest | Open the board before a result, refresh after entry, then open How close were the projected times? | Local comparisons use retained forecasts strictly before the entered minute. Already-resulted stops do not become forecasts. First loaded is not necessarily morning. Following-working-day and holiday grace keeps late entries provisional. A new installation may have no history yet. |
-| Refresh and load | Refresh several times, switch between today's routes and earlier results, and open accuracy while the board is in use. Record source/parse/render timings and worker counters. | No stuck controls or lost filters; slow historical reads do not hold today's board lock. Busy/unavailable notices have a retry path. Check the additional completed-result query load on the city system; CI does not measure that cost. |
+| Live progress | Check a new result against Accela. Select its visible status, search and use Copy list. Check later stops and another inspection at that site. | The same result appears in all three places. A reliable time updates later visits. Completed work never gets a new estimate. |
+| Cleared order | Run the [route intake checks](SQL_INTAKE_IA_ROUTE_DAY.md) with the direct query. Compare an inspection before and after normal result entry. Record the client platform. | A cleared order leaves the result visible without a position or projected time. The earlier day flags the gap. Confirm the next stop still has the right order. |
+| Earlier day's results | Include a retained route, a cleared order, a same-permit type change, a different permit at the same site and an ambiguous pair. Check the AM/PM group if available. | An exact match wins even without a projection. Only an unmatched result with a unique different type on the same inspector, permit and site can use the fallback. AM/PM slips appear once. The calculation uses the current model. |
+| Refresh and load | Refresh several times, switch days and return to Today with search active. Record query, parse and render times and worker counts. | Filters stay in sync. Slow history reads leave Today usable. If entered results fail, a warning appears even with times off. Verify the extra query load with the source owner. |
 
 Entered time is when a result was entered, not a GPS arrival or an inspection's
 start/finish. Projections are estimates, not appointments. The first city
