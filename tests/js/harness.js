@@ -19,6 +19,7 @@ const HTML_PATH = path.join(__dirname, "..", "..", "Permit_Review_Dashboard.html
 const TAIL = "})();";
 
 const EXPORTS = [
+  "viewSourceIds", "viewCompleteness", "arrivalFolded", "normalizeArrivalPrefs",
   "workflowFlag", "taskFlagFields", "taskCompleted", "taskActive", "taskOutstanding", "taskSetAside", "taskRowOpen",
   "inspectionOutcome", "inspectionSummaryState", "inspectionTone", "issuedInspectionCategory", "taskAddsRecord",
   "listCopyCell", "listCopyTable", "LIST_COPY_COLUMNS",

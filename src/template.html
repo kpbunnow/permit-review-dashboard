@@ -195,6 +195,9 @@
     <!-- 6.21 (staff request): the data notes live in Support details; only
          a note that may hide work from staff is said here. -->
     <p id="dataWarn" class="data-warn hidden" role="status"></p>
+    <!-- 6.92 (staff request): says when the open view may be missing
+         information, and which source (renderViewIncomplete). -->
+    <p id="viewIncomplete" class="view-incomplete hidden" role="status" aria-live="polite"></p>
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- 6.58: every matching permit as a table for Excel or an email
@@ -265,6 +268,9 @@
           <label class="fb-field">Status <select id="arrStatus"><option value="">All statuses</option></select></label>
           <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
           <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
+          <!-- 6.92 (staff request): optional personal defaults, this computer only. -->
+          <button id="arrSaveChoices" class="fb-link" type="button" aria-pressed="false">Save my choices</button>
+          <label class="arr-check" title="Open the dashboard on Inspections each time instead of the permit lists. Saved on this computer only."><input id="arrStartHere" type="checkbox"> Open the dashboard here</label>
         </div>
         <div id="arrReviewControls" class="arr-controls" role="group" aria-label="Earlier day display" hidden>
           <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
@@ -286,6 +292,8 @@
         <span class="arr-strip-acts">
           <button id="arrRefresh" class="fb-link" type="button">Refresh inspections</button>
           <button id="arrCopy" class="fb-link" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
+          <button id="arrFoldAll" class="fb-link" type="button" title="Fold every inspector's list to its heading">Collapse all</button>
+          <button id="arrOpenAll" class="fb-link" type="button" title="Open every inspector's list">Expand all</button>
           <button id="arrPrint" class="fb-link" type="button">Print</button>
         </span>
       </div>
@@ -299,6 +307,8 @@
         <p id="arrReviewFresh" class="arr-fresh"></p>
         <span class="arr-strip-acts">
           <button id="arrReviewCopy" class="fb-link" type="button" title="Copy the inspections shown as a table for Excel or an email">Copy list</button>
+          <button id="arrReviewFoldAll" class="fb-link" type="button" title="Fold every group to its heading">Collapse all</button>
+          <button id="arrReviewOpenAll" class="fb-link" type="button" title="Open every group">Expand all</button>
           <button id="arrReviewPrint" class="fb-link" type="button">Print</button>
         </span>
       </div>

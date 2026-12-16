@@ -549,6 +549,20 @@ var ARRIVAL_STOPS_HEAD = '<div class="arr-stops-head" aria-hidden="true"><span>P
 
 // Reserve space for the rows that passed the filters, including special
 // groups on the earlier day. Keep the grid/table intact for column sizing.
+// Is a group folded? `collapsed` holds each group the person folded or
+// opened by hand; "*" is what every other group does (6.92: Collapse all
+// folds the groups that appear later too). Pure.
+function arrivalFolded(collapsed, key){
+  collapsed = collapsed || {};
+  return Object.prototype.hasOwnProperty.call(collapsed, key) ? !!collapsed[key] : !!collapsed["*"];
+}
+
+// A group's fold button and the id of the list it hides (both views).
+function arrivalToggleHtml(heading, listId, folded){
+  return '<h3><button type="button" class="arr-toggle" aria-expanded="' + (folded ? "false" : "true") + '" aria-controls="' + listId + '">' +
+    '<span class="arr-caret" aria-hidden="true"></span><span class="arr-name">' + esc(heading) + '</span></button></h3>';
+}
+
 function arrivalGroupStart(key, cls, rows){
   return '<section class="arr-group' + (cls ? " " + esc(cls) : "") + '" style="--arr-rows:' +
     rows.length + '" data-group="' + esc(key) + '">';
@@ -571,7 +585,7 @@ function arrivalBoardHtml(board, trust, collapsed){
   out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + arrivalCount(board.counts.inspections, "inspection") + " · " +
     arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit")) + '</p>');
   function section(g, heading){
-    var key = arrivalGroupKey(g), folded = !!collapsed[key], listId = "arr-stops-" + (groupIndex++);
+    var key = arrivalGroupKey(g), folded = arrivalFolded(collapsed, key), listId = "arr-stops-" + (groupIndex++);
     var times = g.first && trust.showTimes ? " · " + g.first + "–" + g.last : "";
     var state = g.state === "incomplete" ? " · No projected times: a stop is missing information"
       : g.state === "not_projected" && trust.showTimes ? " · Not projected" : "";
@@ -580,8 +594,7 @@ function arrivalBoardHtml(board, trust, collapsed){
         (g.progress.updated ? "later stops follow the one entered at " + g.progress.through : "latest entered at " + g.progress.through);
     }
     out.push(arrivalGroupStart(key, "arr-" + g.state + (folded ? " arr-folded" : ""), g.stops) +
-      '<h3><button type="button" class="arr-toggle" aria-expanded="' + (folded ? "false" : "true") + '" aria-controls="' + listId + '">' +
-      '<span class="arr-caret" aria-hidden="true"></span><span class="arr-name">' + esc(heading) + '</span></button></h3>' +
+      arrivalToggleHtml(heading, listId, folded) +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
         (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + times + state +
         (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops at different addresses share an order number" : "") +
@@ -620,7 +633,7 @@ function arrivalBoardHtml(board, trust, collapsed){
 // (R-UI-18).
 var ARR = {status: null, env: null, problem: "", date: "", gen: 0, inflight: null, loading: false,
   failures: 0, timer: null, dayTimer: null, notice: "", registered: false, wired: false,
-  collapsed: {}, announced: ""};
+  collapsed: {}, announced: "", pending: null, userMoved: false};
 
 function arrivalsAvailable(status){
   return !!(CONFIG.ARRIVALS.ENABLED || (status && (status.route_source === "synthetic" || status.route_source === "live")));
@@ -692,6 +705,12 @@ function arrivalSynthetic(env){
 // request has started: arrivals never delay the permit lists, R-UI-14).
 function arrivalsProbe(){
   if (!/^https?:$/.test(location.protocol) || typeof fetch !== "function") return;
+  // A person who picks a section or view before the probe answers is not
+  // moved to Inspections by a saved "open here" choice.
+  document.addEventListener("change", function(ev){
+    var name = ev.target && ev.target.name;
+    if (name === "section" || name === "rt") ARR.userMoved = true;
+  }, true);
   arrivalsFetchJson("arrival_status.json").then(function(status){
     ARR.status = status;
     arrivalsMaybeRegister();
@@ -706,6 +725,9 @@ function arrivalsMaybeRegister(){
   registerLayoutSection({id: "insp", label: "Inspections", layout: "routes",
     onOpen: arrivalsOpened, onClose: arrivalsClosed});
   arrivalsWire();
+  var prefs = readArrivalPrefs();
+  arrivalsApplyPrefs(prefs);
+  if (prefs.open && !ARR.userMoved) openLayoutSection("insp");
   if (CONFIG.ARRIVALS.LOAD_AT_START) setTimeout(function(){ if (!ARR.env && !ARR.inflight) arrivalsLoad(); }, 1500);
   ARR.dayTimer = setInterval(arrivalsDayCheck, 60000);
   document.addEventListener("visibilitychange", function(){
@@ -833,7 +855,7 @@ function arrivalsSyncInspectors(env){
   var routes = env && !env.failed ? env.routes : [];
   var key = routes.map(function(r){ return r.inspector_id + "=" + (r.inspector_name || ""); }).join("\u0001");
   if (box.getAttribute("data-values") === key) return;
-  var keep = readArrivalControls().inspectors;
+  var keep = ARR.pending && routes.length ? ARR.pending.inspectors : readArrivalControls().inspectors;
   box.innerHTML = routes.map(function(r){
     var label = r.inspector_name || r.inspector_id + " (no name on record)";
     return '<label><input type="checkbox" value="' + esc(r.inspector_id) + '"' +
@@ -878,6 +900,16 @@ function renderArrivals(){
     return categories.indexOf(c) >= 0;
   }), "All categories");
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
+  // Saved choices wait for the first day's answer that has their options;
+  // one not on today's routes is skipped (the saved choice stays saved).
+  if (ARR.pending && env && !env.failed) {
+    [["arrCategory", ARR.pending.category], ["arrStatus", ARR.pending.status]].forEach(function(pair){
+      var el = document.getElementById(pair[0]);
+      if (el && pair[1] && el.querySelector('option[value="' + cssEscape(pair[1]) + '"]')) el.value = pair[1];
+    });
+    ARR.pending = null;
+    arrivalsInspectorCount();
+  }
   var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;
   var html = data ? "" : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
   renderInspectionGroups(board, data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html,
@@ -896,6 +928,91 @@ function renderArrivals(){
   if (note && note.textContent !== ARR.notice) note.textContent = ARR.notice;
   var btn = document.getElementById("arrRefresh");
   if (btn) btn.disabled = !!ARR.loading;
+  arrivalsSyncPrefsBtn();
+}
+
+// ---------------------------------------------------------------------------
+// 6.92 (staff request): optional personal defaults, saved on this computer
+// only and never shared. "Save my choices" keeps the inspectors, category,
+// status, sort and Hide completed; "Open the dashboard here" opens on
+// Inspections instead of the permit lists. The search is not saved (as the
+// permit lists' Save my filters does not save it).
+// ---------------------------------------------------------------------------
+var ARRIVAL_PREFS_KEY = "permit-dash-inspections-defaults";
+var ARRIVAL_SORTS = ["route", "time", "street"];
+
+// Storage is input, never trusted (pure).
+function normalizeArrivalPrefs(v){
+  var out = {open: false, choices: null};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  out.open = v.open === true;
+  var c = v.choices;
+  if (c && typeof c === "object" && !Array.isArray(c)) {
+    var ids = Array.isArray(c.inspectors) ? c.inspectors.filter(function(x, i, all){
+      return typeof x === "string" && x && all.indexOf(x) === i;
+    }).sort() : [];
+    out.choices = {inspectors: ids, category: typeof c.category === "string" ? c.category : "",
+      status: typeof c.status === "string" ? c.status : "",
+      sort: ARRIVAL_SORTS.indexOf(c.sort) >= 0 ? c.sort : "route", hideDone: c.hideDone === true};
+  }
+  return out;
+}
+
+function readArrivalPrefs(){
+  try { return normalizeArrivalPrefs(JSON.parse(localStorage.getItem(ARRIVAL_PREFS_KEY) || "null")); }
+  catch (e) { return normalizeArrivalPrefs(null); }
+}
+
+function writeArrivalPrefs(prefs){
+  try {
+    if (!prefs.open && !prefs.choices) localStorage.removeItem(ARRIVAL_PREFS_KEY);
+    else localStorage.setItem(ARRIVAL_PREFS_KEY, JSON.stringify(prefs));
+  } catch (e) { /* a private window: the choice lasts this visit only */ }
+}
+
+// The choices on screen now, in the saved shape (pure over the controls).
+function arrivalChoicesNow(){
+  var c = readArrivalControls();
+  return normalizeArrivalPrefs({choices: {inspectors: c.inspectors, category: c.categories[0] || "",
+    status: c.statuses[0] || "", sort: c.sort, hideDone: c.hideDone}}).choices;
+}
+
+function arrivalChoicesSame(a, b){ return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
+
+function arrivalsApplyPrefs(prefs){
+  var start = document.getElementById("arrStartHere");
+  if (start) start.checked = prefs.open;
+  if (!prefs.choices) return;
+  var sort = document.getElementById("arrSort"), done = document.getElementById("arrHideDone");
+  if (sort) sort.value = prefs.choices.sort;
+  if (done) done.checked = prefs.choices.hideDone;
+  ARR.pending = prefs.choices;
+}
+
+function arrivalsSyncPrefsBtn(){
+  var btn = document.getElementById("arrSaveChoices");
+  if (!btn) return;
+  var saved = readArrivalPrefs().choices, same = !ARR.pending && arrivalChoicesSame(saved, arrivalChoicesNow());
+  btn.textContent = same ? "Choices saved" : saved ? "Update saved choices" : "Save my choices";
+  btn.setAttribute("aria-pressed", same ? "true" : "false");
+  btn.title = same ? "Click to forget your saved choices." : saved ? "Replace your saved choices with the ones set now."
+    : "Remember these inspectors, category, status, sort and Hide completed on this computer.";
+}
+
+function arrivalsWirePrefs(){
+  var btn = document.getElementById("arrSaveChoices");
+  if (btn) btn.addEventListener("click", function(){
+    var prefs = readArrivalPrefs(), now = arrivalChoicesNow();
+    prefs.choices = arrivalChoicesSame(prefs.choices, now) ? null : now;
+    writeArrivalPrefs(prefs);
+    arrivalsSyncPrefsBtn();
+  });
+  var start = document.getElementById("arrStartHere");
+  if (start) start.addEventListener("change", function(){
+    var prefs = readArrivalPrefs();
+    prefs.open = start.checked;
+    writeArrivalPrefs(prefs);
+  });
 }
 
 function arrivalsOpen(){
@@ -909,13 +1026,22 @@ function arrivalsOpen(){
 function renderInspectionGroups(board, html, selector, search){
   var focus = arrivalsFocusKey(board), y = window.scrollY;
   var scrolled = y > 0 && arrivalsOpen() && board.getBoundingClientRect().top < 0;
-  var sizes = new Map(), anchor, top;
+  var sizes = new Map(), anchor, top, stop, stopTop;
   if (scrolled) {
     board.querySelectorAll(".arr-group").forEach(function(group){
       var key = group.getAttribute("data-group"), rect = group.getBoundingClientRect();
       if (!anchor && rect.bottom > 0 && rect.top < window.innerHeight) {
         anchor = key;
         top = rect.top;
+        // 6.92: inside a long group, keep the first stop on screen where it
+        // was; only this one group's rows are measured.
+        if (rect.top < 0 && !group.classList.contains("arr-folded")) {
+          var rows = group.querySelectorAll("[data-stop]");
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i].getBoundingClientRect();
+            if (r.bottom > 0) { stop = rows[i].getAttribute("data-stop"); stopTop = r.top; break; }
+          }
+        }
       }
       // Intrinsic size excludes the two matching borders. A folded heading
       // must never supply the estimate for an expanded list.
@@ -937,7 +1063,49 @@ function renderInspectionGroups(board, html, selector, search){
     });
   }
   arrivalsRestoreFocus(board, focus);
-  if (scrolled) window.scrollTo(0, next ? window.scrollY + next.getBoundingClientRect().top - top : y);
+  if (!scrolled) return;
+  var row = null;
+  if (next && stop !== undefined) next.querySelectorAll("[data-stop]").forEach(function(el){
+    if (!row && el.getAttribute("data-stop") === stop) row = el;
+  });
+  if (row) window.scrollTo(0, window.scrollY + row.getBoundingClientRect().top - stopTop);
+  else window.scrollTo(0, next ? window.scrollY + next.getBoundingClientRect().top - top : y);
+}
+
+// Fold or open one group in place (no redraw), remembering the choice.
+function arrivalsToggleGroup(toggle, collapsed){
+  var group = toggle.closest("[data-group]"), key = group.getAttribute("data-group");
+  var open = arrivalFolded(collapsed, key);
+  collapsed[key] = !open;
+  arrivalsShowGroup(group, open);
+}
+
+function arrivalsShowGroup(group, open){
+  var toggle = group.querySelector(".arr-toggle");
+  if (!toggle) return;
+  toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  group.classList.toggle("arr-folded", !open);
+  var list = document.getElementById(toggle.getAttribute("aria-controls"));
+  if (list) list.hidden = !open;
+}
+
+// 6.92 (staff request): Collapse all / Expand all over every inspector
+// group of one view. The choice also covers groups a later read or filter
+// adds; folding one by hand afterwards still works.
+function arrivalsFoldAll(container, holder, fold){
+  holder.collapsed = fold ? {"*": true} : {};
+  if (container) container.querySelectorAll(".arr-group[data-group]").forEach(function(group){
+    arrivalsShowGroup(group, !fold);
+  });
+}
+
+function arrivalsWireFoldAll(foldId, openId, containerId, state){
+  [[foldId, true], [openId, false]].forEach(function(pair){
+    var btn = document.getElementById(pair[0]);
+    if (btn) btn.addEventListener("click", function(){
+      arrivalsFoldAll(document.getElementById(containerId), state(), pair[1]);
+    });
+  });
 }
 
 // What has focus inside the board, as something that survives a redraw.
@@ -1017,6 +1185,8 @@ function arrivalsWire(){
   if (refresh) refresh.addEventListener("click", function(){ arrivalsLoad(); });
   var copyBtn = document.getElementById("arrCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalsCopy(copyBtn); });
+  arrivalsWireFoldAll("arrFoldAll", "arrOpenAll", "arrivalsBoard", function(){ return ARR; });
+  arrivalsWirePrefs();
   var print = document.getElementById("arrPrint");
   if (print) print.addEventListener("click", function(){ window.print(); });
   // The permit link and its Copy Permit Number menu: the shared handlers,
@@ -1024,16 +1194,7 @@ function arrivalsWire(){
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
     var toggle = ev.target.closest(".arr-toggle");
-    if (toggle) {
-      var group = toggle.closest("[data-group]"), key = group.getAttribute("data-group");
-      if (ARR.collapsed[key]) delete ARR.collapsed[key]; else ARR.collapsed[key] = true;
-      var open = !ARR.collapsed[key];
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      group.classList.toggle("arr-folded", !open);
-      var list = document.getElementById(toggle.getAttribute("aria-controls"));
-      if (list) list.hidden = !open;
-      return;
-    }
+    if (toggle) { arrivalsToggleGroup(toggle, ARR.collapsed); return; }
     var link = ev.target.closest("a.pid");
     if (link) { openPermitLink(link, ev); return; }
     var copy = ev.target.closest(".pid-copy");

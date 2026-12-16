@@ -352,9 +352,18 @@ function arrivalReviewHtml(review, opts){
     else if (r.inspector_id) (mine[r.inspector_id] = mine[r.inspector_id] || []).push(r);
     else nobody.push(r);
   });
+  // 6.92: each group folds like Today's routes (its heading is a button).
+  var listIndex = 0;
+  function start(key, cls, rows, heading){
+    var folded = arrivalFolded(opts.collapsed, key), listId = "arv-rows-" + (listIndex++);
+    return {id: listId, folded: folded,
+      html: arrivalGroupStart(key, (cls || "") + (folded ? " arr-folded" : ""), rows) + arrivalToggleHtml(heading, listId, folded)};
+  }
+  function wrap(head){ return '<div class="arr-acc-wrap" id="' + head.id + '"' + (head.folded ? " hidden" : "") + '>'; }
   function group(key, heading, meta, rows, cls, withInspector){
-    out.push(arrivalGroupStart(key, cls, rows) + '<h3>' + esc(heading) + '</h3>' +
-      '<p class="arr-group-meta">' + esc(meta) + '</p><div class="arr-acc-wrap"><table class="arr-rv">' + arrivalReviewHead(withInspector) +
+    var head = start(key, cls, rows, heading);
+    out.push(head.html +
+      '<p class="arr-group-meta">' + esc(meta) + '</p>' + wrap(head) + '<table class="arr-rv">' + arrivalReviewHead(withInspector) +
       '<tbody>' + rows.map(function(r){
         return arrivalReviewRowHtml(r, review.flagMinutes,
           withInspector ? arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]) || "No inspector" : undefined);
@@ -384,9 +393,10 @@ function arrivalReviewHtml(review, opts){
   // shown with every inspection or alone.
   var unentered = arrivalReviewUnenteredShown(review, opts);
   if (unentered.length) {
-    out.push(arrivalGroupStart("unentered", "arr-unassigned", unentered) + '<h3>Projected, no result entered</h3>' +
+    var uhead = start("unentered", "arr-unassigned", unentered, "Projected, no result entered");
+    out.push(uhead.html +
       '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet with a projected time and no entered result that day") + '</p>' +
-      '<div class="arr-acc-wrap"><table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
+      wrap(uhead) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
       '</tr></thead><tbody>' +
       unentered.map(function(u){
@@ -454,11 +464,11 @@ function arrivalReviewCopyRows(review, opts){
 // On the page: the switch between the two views, the day, and the reader.
 // ---------------------------------------------------------------------------
 
-var ARV = {mode: "today", review: null, problem: "", loading: false, gen: 0, wired: false};
+var ARV = {mode: "today", review: null, problem: "", loading: false, gen: 0, wired: false, collapsed: {}};
 
 function arrivalReviewOpts(){
   function val(id){ var el = document.getElementById(id); return el ? el.value : ""; }
-  return {inspector: val("arrReviewInspector"), show: val("arrReviewShow"), search: arrivalsSearchTerm()};
+  return {inspector: val("arrReviewInspector"), show: val("arrReviewShow"), search: arrivalsSearchTerm(), collapsed: ARV.collapsed};
 }
 
 function arrivalsSetMode(mode){
@@ -563,6 +573,7 @@ function arrivalReviewWire(){
   on("arrReviewShow", "change", renderArrivalReview);
   on("arrReviewRefresh", "click", function(){ arrivalReviewLoad(); });
   on("arrReviewPrint", "click", function(){ window.print(); });
+  arrivalsWireFoldAll("arrReviewFoldAll", "arrReviewOpenAll", "arrReviewBody", function(){ return ARV; });
   var copyBtn = document.getElementById("arrReviewCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalReviewCopy(copyBtn); });
   on("arrReviewBody", "click", function(ev){
@@ -576,6 +587,8 @@ function arrivalReviewWire(){
       if (again) again.focus();
       return;
     }
+    var toggle = ev.target.closest(".arr-toggle");
+    if (toggle) { arrivalsToggleGroup(toggle, ARV.collapsed); return; }
     var link = ev.target.closest("a.pid");
     if (link) { openPermitLink(link, ev); return; }
     var copy = ev.target.closest(".pid-copy");

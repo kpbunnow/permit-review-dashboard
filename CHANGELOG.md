@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.92
+
+Staff experience (maintainer's request):
+
+- **Incomplete information is flagged.** A yellow note beside the count says when the open view may be missing something, and what: its own data, or anything it reads alongside (for example the inspection summary or contacts in Issued permits, or the Assignments list in Sign/Letter). It covers data that is still loading, failed, could not be refreshed, is more than four hours old or is limited, and the note's tooltip says what that data is used for. A view tab is now also marked when such data failed, not only when the view's own data did. The note goes away once everything has loaded.
+- **Inspections keeps your place on refresh**, now to the inspection at the top of the screen, even inside one long inspector list where a result above it was entered (6.90 kept only the group in place).
+- **Collapse all / Expand all** in Today's routes and Earlier day's results fold or open every inspector group at once; groups a later read adds follow the choice. Earlier day's results' groups now fold by their heading, as Today's routes' do.
+- **Optional personal defaults for Inspections**, on this computer only: **Save my choices** remembers the inspectors, category, status, sort and Hide completed; **Open the dashboard here** opens on Inspections instead of the permit lists. (The permit lists' **Save my filters** already keeps each view's filters and the view to open on.)
+
 ## 6.91
 
 Maintenance release: nothing staff see changes. The dashboard's rules for completed, active and outstanding work now come from one place, and inspection results are read once per refresh instead of twice; screens and counts are the same as 6.90.
