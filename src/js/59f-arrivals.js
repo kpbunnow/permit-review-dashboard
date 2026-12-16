@@ -551,6 +551,13 @@ var ARRIVAL_STOPS_HEAD = '<div class="arr-stops-head" aria-hidden="true"><span>P
   '<span>Inspection type</span><span>Category</span><span>Projected arrival</span><span>Actual arrival</span>' +
   '<span>Status</span><span>Notes</span></div>';
 
+// Reserve space for the rows that passed the filters, including special
+// groups on the earlier day. Keep the grid/table intact for column sizing.
+function arrivalGroupStart(key, cls, rows){
+  return '<section class="arr-group' + (cls ? " " + esc(cls) : "") + '" style="--arr-rows:' +
+    rows.length + '" data-group="' + esc(key) + '">';
+}
+
 // The board's HTML (pure). Every value is escaped; element ids are made
 // from the group's position only, so a permit with several stops never
 // repeats one. `collapsed` (optional): group keys whose stop list is folded
@@ -576,7 +583,7 @@ function arrivalBoardHtml(board, trust, collapsed){
       state += " · " + arrivalCount(g.progress.completed, "result") + " entered; " +
         (g.progress.updated ? "later stops follow the one entered at " + g.progress.through : "latest entered at " + g.progress.through);
     }
-    out.push('<section class="arr-group arr-' + esc(g.state) + (folded ? " arr-folded" : "") + '" data-group="' + esc(key) + '">' +
+    out.push(arrivalGroupStart(key, "arr-" + g.state + (folded ? " arr-folded" : ""), g.stops) +
       '<h3><button type="button" class="arr-toggle" aria-expanded="' + (folded ? "false" : "true") + '" aria-controls="' + listId + '">' +
       '<span class="arr-caret" aria-hidden="true"></span><span class="arr-name">' + esc(heading) + '</span></button></h3>' +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
@@ -877,12 +884,8 @@ function renderArrivals(){
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
   var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;
   var html = data ? "" : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
-  // A refresh keeps the scroll position and the focused control (R-UI-11).
-  var keepScroll = window.scrollY, focus = arrivalsFocusKey(board);
-  board.innerHTML = data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html;
-  if (data) arrivalMarkSearch(board, ARRIVAL_MARK_TODAY, arrivalsSearchTerm());
-  if (arrivalsOpen()) window.scrollTo(0, keepScroll);
-  arrivalsRestoreFocus(board, focus);
+  renderInspectionGroups(board, data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html,
+    ARRIVAL_MARK_TODAY, data ? arrivalsSearchTerm() : "");
   var panel = document.getElementById("arrivalsPanel");
   if (panel) panel.classList.toggle("arr-synthetic", arrivalSynthetic(env));
   var scope = document.getElementById("arrivalsScope");
@@ -901,6 +904,44 @@ function renderArrivals(){
 
 function arrivalsOpen(){
   return document.documentElement.getAttribute("data-layout") === "routes";
+}
+
+// R-UI-11: a refresh replaces the sections, so the browser forgets their
+// measured heights. Keep the first visible group at the same offset, even
+// if estimates above it change. Read only the outer boxes: measuring a
+// stop inside each skipped group would force layout of every table.
+function renderInspectionGroups(board, html, selector, search){
+  var focus = arrivalsFocusKey(board), y = window.scrollY;
+  var scrolled = y > 0 && arrivalsOpen() && board.getBoundingClientRect().top < 0;
+  var sizes = new Map(), anchor, top;
+  if (scrolled) {
+    board.querySelectorAll(".arr-group").forEach(function(group){
+      var key = group.getAttribute("data-group"), rect = group.getBoundingClientRect();
+      if (!anchor && rect.bottom > 0 && rect.top < window.innerHeight) {
+        anchor = key;
+        top = rect.top;
+      }
+      // Intrinsic size excludes the two matching borders. A folded heading
+      // must never supply the estimate for an expanded list.
+      if (!group.classList.contains("arr-folded")) {
+        sizes.set(key, {rows: group.style.getPropertyValue("--arr-rows"), size: rect.height - 2 * group.clientTop});
+      }
+    });
+  }
+  board.innerHTML = html;
+  arrivalMarkSearch(board, selector, search);
+  var next;
+  if (scrolled) {
+    board.querySelectorAll(".arr-group").forEach(function(group){
+      var key = group.getAttribute("data-group"), previous = sizes.get(key);
+      if (anchor === key) next = group;
+      if (previous && previous.rows === group.style.getPropertyValue("--arr-rows")) {
+        group.style.setProperty("--arr-measured", previous.size + "px");
+      }
+    });
+  }
+  arrivalsRestoreFocus(board, focus);
+  if (scrolled) window.scrollTo(0, next ? window.scrollY + next.getBoundingClientRect().top - top : y);
 }
 
 // What has focus inside the board, as something that survives a redraw.

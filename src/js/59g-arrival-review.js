@@ -353,7 +353,7 @@ function arrivalReviewHtml(review, opts){
     else nobody.push(r);
   });
   function group(key, heading, meta, rows, cls, withInspector){
-    out.push('<section class="arr-group' + (cls ? " " + cls : "") + '" data-group="' + esc(key) + '"><h3>' + esc(heading) + '</h3>' +
+    out.push(arrivalGroupStart(key, cls, rows) + '<h3>' + esc(heading) + '</h3>' +
       '<p class="arr-group-meta">' + esc(meta) + '</p><div class="arr-acc-wrap"><table class="arr-rv">' + arrivalReviewHead(withInspector) +
       '<tbody>' + rows.map(function(r){
         return arrivalReviewRowHtml(r, review.flagMinutes,
@@ -384,7 +384,7 @@ function arrivalReviewHtml(review, opts){
   // shown with every inspection or alone.
   var unentered = arrivalReviewUnenteredShown(review, opts);
   if (unentered.length) {
-    out.push('<section class="arr-group arr-unassigned" data-group="unentered"><h3>Projected, no result entered</h3>' +
+    out.push(arrivalGroupStart("unentered", "arr-unassigned", unentered) + '<h3>Projected, no result entered</h3>' +
       '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet with a projected time and no entered result that day") + '</p>' +
       '<div class="arr-acc-wrap"><table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
@@ -537,8 +537,7 @@ function renderArrivalReview(){
   else if (ARV.problem) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>' + esc("That day's results could not be read (" + ARV.problem + ").") + '</p></div></div>';
   else {
     var opts = arrivalReviewOpts();
-    body.innerHTML = arrivalReviewHtml(r, opts);
-    arrivalMarkSearch(body, ARRIVAL_MARK_REVIEW, opts.search);
+    renderInspectionGroups(body, arrivalReviewHtml(r, opts), ARRIVAL_MARK_REVIEW, opts.search);
   }
   var btn = document.getElementById("arrReviewRefresh");
   if (btn) btn.disabled = !!ARV.loading;

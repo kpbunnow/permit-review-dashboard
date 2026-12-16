@@ -504,7 +504,7 @@ test('earlier day: entered times that look like an AM/PM slip are grouped and hi
   slip.actual = {minutes: 135, time: '2:15 AM'};
   const r = review(o);
   const html = D.arrivalReviewHtml(r, {});
-  const group = html.match(/<section class="arr-group arr-rv-ampm-group" data-group="ampm"><h3>AM\/PM<\/h3>[\s\S]*?<\/section>/);
+  const group = html.match(/<section class="arr-group arr-rv-ampm-group" style="--arr-rows:1" data-group="ampm"><h3>AM\/PM<\/h3>[\s\S]*?<\/section>/);
   assert.ok(group, 'an AM/PM group');
   assert.ok(html.indexOf('data-group="ampm"') < html.indexOf('data-group="i:'), 'ahead of the inspectors');
   assert.match(group[0], /1 inspection whose entered time looks like an AM\/PM slip/);
