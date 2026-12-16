@@ -1,6 +1,6 @@
 # Inspection arrivals: remaining development plan
 
-*Revised 2026-12-16 through v6.89. This is the
+*Revised 2026-12-16 through v6.90. This is the
 remaining-work plan. [ROADMAP.md](ROADMAP.md), item IA, owns current status.
 The [December 13 review](reviews/ARRIVAL_REVIEW_2026-12-13.md) records corrections;
 [the intake](SQL_INTAKE_IA_ROUTE_DAY.md) owns dated source evidence and Q-1–Q-13.
@@ -203,9 +203,13 @@ activation without bypassing source/accuracy proof.
 - Add full event-path tests for midnight/DST, sleep/resume, previous-day late
   answers, model promotion/fallback and restored source settings. Unit dates
   and synthetic refresh checks do not establish real-workstation behavior.
-- Verify keyboard/screen readers, complete filtered print/copy, office monitor
-  scaling and measured maximum route size. Keep legal dates and route-based
-  projection meaning distinct from work-list reminders.
+- Repeat the [6.90 browser scenario](../tools/smoke/inspections.cjs) on a
+  pilot workstation with a long day and normal office scaling. Tab to a permit
+  several inspectors down, refresh and confirm the same link stays in view.
+  Check screen reader navigation and compare the first and last filtered
+  permits in Copy list and Print, including a folded inspector. Record the
+  route count and slowest redraw. Keep projection meaning distinct from
+  work-list reminders.
 
 ### 4.3 Shared model, concurrency and recovery
 

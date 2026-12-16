@@ -33,7 +33,103 @@ async function serveArrivals(p, opts) {
 const sections = p => p.locator("#sectionSwitch .section-opt span").allInnerTexts();
 const stops = p => p.locator("#arrivalsBoard .arr-stop");
 
+// Mixed lengths catch a fixed-height placeholder and oversized gaps on
+// filtered days. Use the real envelope parsers and the normal page events.
+function longDay(){
+  const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+  const answer = {...PROJECTED, routes: [], stops: [], unassigned: []};
+  const result = review.rows[0];
+  review.rows = []; review.unentered = []; review.inspectors = [];
+  const summary = n => ({completed:n, matched:n, within:n, within_share:1, outside:0, flagged:0,
+    mean_abs:12, mean_diff:12, no_projection:0, not_usable:0, unentered:0});
+  for (let g = 0; g < 24; g++) {
+    const n = 5 + g % 11, code = String(100 + g);
+    const who = {inspector_id:"TEST" + code, inspector_name:"Example " + code};
+    const route = {...PROJECTED.routes[0], ...who, permits:n, stops:[]};
+    answer.routes.push(route);
+    review.inspectors.push({...who, ...summary(n)});
+    for (let j = 1; j <= n; j++) {
+      const id = String(90000 + answer.stops.length);
+      const parent = {...result.parent, id3:id, record_id:"SYN-2026-" + id};
+      const fields = {...who, parent, position:j, route_order:String(j), inspection_id:id,
+        key:[parent.agency, parent.id1, parent.id2, id, id].join("|"),
+        address:j === n ? "Terminal Street" : "Sample Street"};
+      route.stops.push(fields.key);
+      answer.stops.push({...PROJECTED.stops[0], ...fields, status:"Scheduled", result:null});
+      review.rows.push({...result, ...fields});
+    }
+  }
+  const size = answer.stops.length;
+  answer.source = {...PROJECTED.source, rows:size};
+  answer.counts = {stops:size, permits:size, routes:24, projected_routes:24, projected_stops:size,
+    unassigned:0, incomplete_routes:0, not_projected_routes:0};
+  review.summary = {...summary(size), projected:size};
+  review.source.routes = review.source.actuals = size;
+  return {answer, review, size};
+}
+
 module.exports = async function (scenario, origin) {
+  await scenario("Inspections: deferred groups keep scroll, focus, search, copy and print on both boards", async p => {
+    const {answer, review, size} = longDay();
+    await captureMail(p, "record");
+    await p.setViewportSize({width:1920, height:960});
+    await serveArrivals(p, {answer});
+    await p.route("**/arrival_review.json*", r => r.fulfill({json:review}));
+    await p.goto(origin); await count(p, 4);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    const search = p.locator("#arrSearch");
+    for (const today of [true, false]) {
+      if (!today) await p.locator("#arrModeReview").click();
+      const root = today ? "#arrivalsBoard" : "#arrReviewBody";
+      const groups = p.locator(root + " .arr-group");
+      await p.waitForFunction(root => document.querySelectorAll(root+" .arr-group").length === 24, root);
+      assert.equal(await groups.locator("[data-stop]").count(), size);
+      const last = groups.last();
+      await p.waitForFunction(root => {
+        const group = document.querySelector(root + ' [data-group="i:TEST123"]');
+        return group && !group.querySelector(".pid").checkVisibility({contentVisibilityAuto:true});
+      }, root);
+      assert.equal(await last.evaluate(el => getComputedStyle(el).contentVisibility), "auto");
+      const link = groups.nth(17).locator(".pid").first();
+      await link.focus();
+      await p.waitForFunction(() => {
+        const r = document.activeElement.getBoundingClientRect();
+        return r.top > 0 && r.bottom < innerHeight;
+      });
+      await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const y = await link.evaluate(el => el.getBoundingClientRect().top);
+      const refresh = today ? "#arrRefresh" : "#arrReviewRefresh";
+      await p.locator(refresh).dispatchEvent("click");
+      await p.waitForFunction(id => !document.querySelector(id).disabled, refresh);
+      await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await link.evaluate(el => document.activeElement === el));
+      const shift = await link.evaluate(el => el.getBoundingClientRect().top) - y;
+      assert.ok(Math.abs(shift) < 4, root + " focused link moved " + shift + " px on refresh");
+      await p.keyboard.press("Tab");
+      assert.ok(await groups.nth(17).evaluate(el => el.contains(document.activeElement)));
+      await search.fill("terminal");
+      assert.equal(await groups.locator("[data-stop]").count(), 24);
+      assert.equal(await last.locator("mark").first().textContent(), "Terminal");
+      assert.equal(await last.evaluate(el => el.style.getPropertyValue("--arr-rows")), "1");
+      if (today) await groups.first().locator(".arr-toggle").click();
+      await p.locator(today ? "#arrCopy" : "#arrReviewCopy").click();
+      const lines = (await p.evaluate(() => window.__clip.at(-1))).split("\r\n");
+      assert.equal(lines.length, 25);
+      assert.ok(lines.at(-1).includes(answer.stops.at(-1).parent.record_id));
+      await p.emulateMedia({media:"print"});
+      assert.ok(await groups.evaluateAll(gs => gs.every(g => getComputedStyle(g).contentVisibility === "visible")));
+      assert.equal(await groups.locator("[data-stop]:visible").count(), 24);
+      if (today) {
+        const table = groups.first().locator(".arr-stops-wrap");
+        assert.equal(await table.evaluate(el => getComputedStyle(el).display), "table");
+        assert.equal(await table.locator(".arr-stop").evaluate(el => getComputedStyle(el).breakInside), "avoid");
+      }
+      await p.emulateMedia({media:"screen"});
+      if (today) assert.equal(await groups.first().locator(".arr-toggle").getAttribute("aria-expanded"), "false");
+      await search.fill("");
+    }
+  });
+
   await scenario("Inspections: street predictions list the stops under their columns and four categories", async p => {
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_street.json"), "utf8"));
     await serveArrivals(p, {answer});

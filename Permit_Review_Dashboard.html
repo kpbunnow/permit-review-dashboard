@@ -1584,6 +1584,23 @@
 .arr-counts { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .arr-group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow-sm); margin: 0 0 14px; overflow: hidden; }
+/* 6.90: let the browser skip offscreen inspectors, never individual
+   rows of a shared grid or table. Estimate the heading plus visible rows
+   until the first layout, then reuse the actual size. Folded headings
+   have their own natural height. Print always lays out every group. */
+@media screen {
+  @supports (contain-intrinsic-block-size: auto 1px) {
+    .arr-group:not(.arr-folded) {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--arr-measured, calc(86px + var(--arr-rows) * var(--arr-row-height, 48px)));
+    }
+    #arrReviewBody .arr-group { --arr-row-height: 53px; }
+    #arrReviewBody .arr-unassigned { --arr-row-height: 36px; }
+  }
+}
+@media screen and (max-width: 860px) {
+  #arrivalsBoard .arr-group { --arr-row-height: 180px; }
+}
 .arr-group h3 { margin: 0; padding: 10px 14px 0; font-size: 15px; color: var(--ink); }
 .arr-group-meta { margin: 2px 0 8px; padding: 0 14px; color: var(--muted); font-size: 12.5px; }
 .arr-incomplete .arr-group-meta, .arr-unassigned .arr-group-meta { color: var(--warn-ink); }
@@ -1681,7 +1698,25 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
   .arr-actual:not(:empty)::before { content: "Entered "; font-weight: 400; color: var(--muted); }
 }
 @media print {
-  .arr-group { box-shadow:none; break-inside:avoid-page; }
+  /* Subgrid can clip the last row of a long route at a page break.
+     Print open and folded routes as tables with repeatable headers. */
+  .arr-group { overflow:visible; box-shadow:none; }
+  .arr-group h3, .arr-group-meta { break-after:avoid; }
+  .arr-panel .pid-menu { display:none; }
+  .arr-panel .pid { font-size:11px; white-space:nowrap; }
+  .arr-stops-wrap, .arr-stops-wrap[hidden] { display:table !important; width:100%; border-collapse:collapse; }
+  .arr-stops-head { display:table-header-group; }
+  .arr-stops { display:table-row-group; }
+  .arr-stop { display:table-row; }
+  .arr-stop, .arr-rv tr, .arr-acc tr { break-inside:avoid; }
+  .arr-stops-head > span, .arr-stop > span, .arr-rv th, .arr-rv td, .arr-acc th, .arr-acc td {
+    font-size:11px; padding:4px; overflow-wrap:anywhere; white-space:normal;
+  }
+  .arr-stops-head > span, .arr-stop > span { display:table-cell; vertical-align:top; }
+  .arr-when > span { display:block; }
+  .arr-actual:not(:empty)::before { content:none; }
+  .arr-acc-wrap { overflow:visible; }
+  .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
   .arr-done .arr-when { opacity:1; }
 }
 /* The Inspections section's panel (6.66): a "routes" layout section shows
@@ -1742,7 +1777,6 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .arr-folded .arr-caret::before { content: "\25B8"; }
 .arr-folded .arr-group-meta { margin-bottom: 10px; }
 @media print {
-  .arr-stops-wrap[hidden] { display: block !important; }
   .arr-caret { display: none; }
 }
 </style>
@@ -8987,6 +9021,13 @@ var ARRIVAL_STOPS_HEAD = '<div class="arr-stops-head" aria-hidden="true"><span>P
   '<span>Inspection type</span><span>Category</span><span>Projected arrival</span><span>Actual arrival</span>' +
   '<span>Status</span><span>Notes</span></div>';
 
+// Reserve space for the rows that passed the filters, including special
+// groups on the earlier day. Keep the grid/table intact for column sizing.
+function arrivalGroupStart(key, cls, rows){
+  return '<section class="arr-group' + (cls ? " " + esc(cls) : "") + '" style="--arr-rows:' +
+    rows.length + '" data-group="' + esc(key) + '">';
+}
+
 // The board's HTML (pure). Every value is escaped; element ids are made
 // from the group's position only, so a permit with several stops never
 // repeats one. `collapsed` (optional): group keys whose stop list is folded
@@ -9012,7 +9053,7 @@ function arrivalBoardHtml(board, trust, collapsed){
       state += " · " + arrivalCount(g.progress.completed, "result") + " entered; " +
         (g.progress.updated ? "later stops follow the one entered at " + g.progress.through : "latest entered at " + g.progress.through);
     }
-    out.push('<section class="arr-group arr-' + esc(g.state) + (folded ? " arr-folded" : "") + '" data-group="' + esc(key) + '">' +
+    out.push(arrivalGroupStart(key, "arr-" + g.state + (folded ? " arr-folded" : ""), g.stops) +
       '<h3><button type="button" class="arr-toggle" aria-expanded="' + (folded ? "false" : "true") + '" aria-controls="' + listId + '">' +
       '<span class="arr-caret" aria-hidden="true"></span><span class="arr-name">' + esc(heading) + '</span></button></h3>' +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
@@ -9313,12 +9354,8 @@ function renderArrivals(){
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
   var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;
   var html = data ? "" : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
-  // A refresh keeps the scroll position and the focused control (R-UI-11).
-  var keepScroll = window.scrollY, focus = arrivalsFocusKey(board);
-  board.innerHTML = data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html;
-  if (data) arrivalMarkSearch(board, ARRIVAL_MARK_TODAY, arrivalsSearchTerm());
-  if (arrivalsOpen()) window.scrollTo(0, keepScroll);
-  arrivalsRestoreFocus(board, focus);
+  renderInspectionGroups(board, data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html,
+    ARRIVAL_MARK_TODAY, data ? arrivalsSearchTerm() : "");
   var panel = document.getElementById("arrivalsPanel");
   if (panel) panel.classList.toggle("arr-synthetic", arrivalSynthetic(env));
   var scope = document.getElementById("arrivalsScope");
@@ -9337,6 +9374,44 @@ function renderArrivals(){
 
 function arrivalsOpen(){
   return document.documentElement.getAttribute("data-layout") === "routes";
+}
+
+// R-UI-11: a refresh replaces the sections, so the browser forgets their
+// measured heights. Keep the first visible group at the same offset, even
+// if estimates above it change. Read only the outer boxes: measuring a
+// stop inside each skipped group would force layout of every table.
+function renderInspectionGroups(board, html, selector, search){
+  var focus = arrivalsFocusKey(board), y = window.scrollY;
+  var scrolled = y > 0 && arrivalsOpen() && board.getBoundingClientRect().top < 0;
+  var sizes = new Map(), anchor, top;
+  if (scrolled) {
+    board.querySelectorAll(".arr-group").forEach(function(group){
+      var key = group.getAttribute("data-group"), rect = group.getBoundingClientRect();
+      if (!anchor && rect.bottom > 0 && rect.top < window.innerHeight) {
+        anchor = key;
+        top = rect.top;
+      }
+      // Intrinsic size excludes the two matching borders. A folded heading
+      // must never supply the estimate for an expanded list.
+      if (!group.classList.contains("arr-folded")) {
+        sizes.set(key, {rows: group.style.getPropertyValue("--arr-rows"), size: rect.height - 2 * group.clientTop});
+      }
+    });
+  }
+  board.innerHTML = html;
+  arrivalMarkSearch(board, selector, search);
+  var next;
+  if (scrolled) {
+    board.querySelectorAll(".arr-group").forEach(function(group){
+      var key = group.getAttribute("data-group"), previous = sizes.get(key);
+      if (anchor === key) next = group;
+      if (previous && previous.rows === group.style.getPropertyValue("--arr-rows")) {
+        group.style.setProperty("--arr-measured", previous.size + "px");
+      }
+    });
+  }
+  arrivalsRestoreFocus(board, focus);
+  if (scrolled) window.scrollTo(0, next ? window.scrollY + next.getBoundingClientRect().top - top : y);
 }
 
 // What has focus inside the board, as something that survives a redraw.
@@ -9794,7 +9869,7 @@ function arrivalReviewHtml(review, opts){
     else nobody.push(r);
   });
   function group(key, heading, meta, rows, cls, withInspector){
-    out.push('<section class="arr-group' + (cls ? " " + cls : "") + '" data-group="' + esc(key) + '"><h3>' + esc(heading) + '</h3>' +
+    out.push(arrivalGroupStart(key, cls, rows) + '<h3>' + esc(heading) + '</h3>' +
       '<p class="arr-group-meta">' + esc(meta) + '</p><div class="arr-acc-wrap"><table class="arr-rv">' + arrivalReviewHead(withInspector) +
       '<tbody>' + rows.map(function(r){
         return arrivalReviewRowHtml(r, review.flagMinutes,
@@ -9825,7 +9900,7 @@ function arrivalReviewHtml(review, opts){
   // shown with every inspection or alone.
   var unentered = arrivalReviewUnenteredShown(review, opts);
   if (unentered.length) {
-    out.push('<section class="arr-group arr-unassigned" data-group="unentered"><h3>Projected, no result entered</h3>' +
+    out.push(arrivalGroupStart("unentered", "arr-unassigned", unentered) + '<h3>Projected, no result entered</h3>' +
       '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet with a projected time and no entered result that day") + '</p>' +
       '<div class="arr-acc-wrap"><table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
         "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
@@ -9978,8 +10053,7 @@ function renderArrivalReview(){
   else if (ARV.problem) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>' + esc("That day's results could not be read (" + ARV.problem + ").") + '</p></div></div>';
   else {
     var opts = arrivalReviewOpts();
-    body.innerHTML = arrivalReviewHtml(r, opts);
-    arrivalMarkSearch(body, ARRIVAL_MARK_REVIEW, opts.search);
+    renderInspectionGroups(body, arrivalReviewHtml(r, opts), ARRIVAL_MARK_REVIEW, opts.search);
   }
   var btn = document.getElementById("arrReviewRefresh");
   if (btn) btn.disabled = !!ARV.loading;

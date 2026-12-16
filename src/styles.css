@@ -1576,6 +1576,23 @@
 .arr-counts { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .arr-group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow-sm); margin: 0 0 14px; overflow: hidden; }
+/* 6.90: let the browser skip offscreen inspectors, never individual
+   rows of a shared grid or table. Estimate the heading plus visible rows
+   until the first layout, then reuse the actual size. Folded headings
+   have their own natural height. Print always lays out every group. */
+@media screen {
+  @supports (contain-intrinsic-block-size: auto 1px) {
+    .arr-group:not(.arr-folded) {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--arr-measured, calc(86px + var(--arr-rows) * var(--arr-row-height, 48px)));
+    }
+    #arrReviewBody .arr-group { --arr-row-height: 53px; }
+    #arrReviewBody .arr-unassigned { --arr-row-height: 36px; }
+  }
+}
+@media screen and (max-width: 860px) {
+  #arrivalsBoard .arr-group { --arr-row-height: 180px; }
+}
 .arr-group h3 { margin: 0; padding: 10px 14px 0; font-size: 15px; color: var(--ink); }
 .arr-group-meta { margin: 2px 0 8px; padding: 0 14px; color: var(--muted); font-size: 12.5px; }
 .arr-incomplete .arr-group-meta, .arr-unassigned .arr-group-meta { color: var(--warn-ink); }
@@ -1673,7 +1690,25 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
   .arr-actual:not(:empty)::before { content: "Entered "; font-weight: 400; color: var(--muted); }
 }
 @media print {
-  .arr-group { box-shadow:none; break-inside:avoid-page; }
+  /* Subgrid can clip the last row of a long route at a page break.
+     Print open and folded routes as tables with repeatable headers. */
+  .arr-group { overflow:visible; box-shadow:none; }
+  .arr-group h3, .arr-group-meta { break-after:avoid; }
+  .arr-panel .pid-menu { display:none; }
+  .arr-panel .pid { font-size:11px; white-space:nowrap; }
+  .arr-stops-wrap, .arr-stops-wrap[hidden] { display:table !important; width:100%; border-collapse:collapse; }
+  .arr-stops-head { display:table-header-group; }
+  .arr-stops { display:table-row-group; }
+  .arr-stop { display:table-row; }
+  .arr-stop, .arr-rv tr, .arr-acc tr { break-inside:avoid; }
+  .arr-stops-head > span, .arr-stop > span, .arr-rv th, .arr-rv td, .arr-acc th, .arr-acc td {
+    font-size:11px; padding:4px; overflow-wrap:anywhere; white-space:normal;
+  }
+  .arr-stops-head > span, .arr-stop > span { display:table-cell; vertical-align:top; }
+  .arr-when > span { display:block; }
+  .arr-actual:not(:empty)::before { content:none; }
+  .arr-acc-wrap { overflow:visible; }
+  .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
   .arr-done .arr-when { opacity:1; }
 }
 /* The Inspections section's panel (6.66): a "routes" layout section shows
@@ -1734,6 +1769,5 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .arr-folded .arr-caret::before { content: "\25B8"; }
 .arr-folded .arr-group-meta { margin-bottom: 10px; }
 @media print {
-  .arr-stops-wrap[hidden] { display: block !important; }
   .arr-caret { display: none; }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.90
+
+- Today's routes and Earlier day's results defer layout of offscreen inspector groups. The board reserves space based on the filtered rows and keeps your place on refresh. Search, Copy list and Print still include matching inspections beyond the screen. Printed routes also keep rows together across page breaks.
+
 ## 6.89
 
 - Today's routes uses the displayed status for filters, search and Copy list. Failed results reads are visible even with projected times off. A completed inspection no longer gets a new forecast when its result time is missing or unreliable.
