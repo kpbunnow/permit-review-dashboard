@@ -33,6 +33,7 @@ credentials in files are needed.
 Start with docs/NEXT_SESSION.md, item 1:
 
     python tools/sql_dev.py check issued
+    python tools/sql_dev.py audit
 
 It must report sql_executed: false. Then follow docs/SQL_DEVELOPMENT_LOOP.md:
 prepare a pinned revision, preflight, explicitly run one source with --live,

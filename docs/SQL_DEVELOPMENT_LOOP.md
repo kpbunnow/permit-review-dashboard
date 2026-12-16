@@ -21,8 +21,8 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
 
    While a fix is being reviewed, use the branch or full commit ID supplied
    with that fix instead of `main`. The kit resolves it to one immutable commit
-   and downloads only `serve_dashboard.py`, `report_scripts.py`, the discovery
-   tool and the built dashboard HTML from this repository. It verifies download
+   and downloads the fixed candidate files in `tools/sql_dev.py` (the server,
+   its local modules, the discovery tool and the built dashboard). It verifies download
    blob hashes and syntax, then switches its candidate pointer atomically.
    Preparation contacts GitHub, never SQL. A failed download keeps the previous
    candidate. Preparation never replaces the kit's own `tools/sql_dev.py`; its
@@ -155,7 +155,7 @@ rows, names or values). `--baseline` compares a later run with it:
 Parameterized views run with today's date; `inspections` needs a permit:
 `--param inspections:record=<a permit number>` (values are never in the
 report). `--only issued` (repeatable) audits a single report or view.
-Use the **6.93 developer kit** for these checks. Preparing a newer dashboard
+Use the **latest developer kit** for these checks. Preparing a newer dashboard
 alone leaves the kit's audit tool unchanged. Check each query's `run` and
 `warnings`. A missing permit parameter skips the record-specific query.
 An unknown selection, repeated parameter or invalid value stops the audit
@@ -165,6 +165,53 @@ Check for `baseline_written: true` after requesting a baseline. A failed run,
 missing profile or narrower selection that would drop existing queries
 leaves the old file alone. Use a separate filename for a smaller selection.
 Keep the baseline beside the kit on the city PC. Never commit it.
+
+## Measure and prioritize slow reads
+
+Use a separate, current kit on an authorized city PC. Run the two audit
+commands above against one pinned revision during an agreed test window.
+The first saves the baseline. The second measures a repeat. Use distinct
+output names, such as `first.json` and `repeat.json`. For comparable samples,
+keep the same user, inputs and day. Supply the same local inspection record
+when permitted. Do not include the parameter value in shared notes.
+
+1. Check `ok`, `baseline_written` on the first run, `performance.profiled`
+   and `performance.excluded`. Check failed and timed-out reads first.
+   A skipped or failed query has no comparable successful duration.
+2. Compare `performance.slowest_sql` (top three by ExecuteReader time)
+   with `performance.slowest_total` (end to end through validation).
+   `largest_phase` shows where to start. Positive `change_ms` means slower
+   than the same query's baseline. Older baselines lack some phases.
+   A large read time can include server work, network transfer and XML
+   writing. Transfer is residual client time including PowerShell startup.
+   Do not treat these as SQL CPU time or add compile time to the staff read.
+3. For each repeat offender give the DBA its query name, hash, version,
+   rows, bytes and timings. Ask the DBA to compare existing plans, logical
+   reads, waits, estimate errors, spills and linked-server work under the
+   same inputs. Keep plans, parameters and real rows on the city network.
+   Recheck keys, coverage and counts after any tuning before accepting it.
+4. In the preview open **Support details**. Compare server time, browser
+   waiting and parsing, render and filter p95. Browser waiting includes
+   server time. Record the first and repeat values separately alongside
+   the audit. Do not add overlapping durations.
+
+| Query and hash | First / repeat SQL ms | Total ms | Rows / bytes | Dominant phase | DBA finding and retest |
+|---|---|---|---|---|---|
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
+
+### Incremental read decision
+
+The issued list is a rolling population. A closure, deletion, changed task,
+contact or inspection can affect a permit without changing its issue date.
+The current sources expose no verified change sequence covering all of these.
+Keep full reads. Before using SQL deltas require a consistent snapshot and
+cursor, removed keys, joined-table changes, window exits, a reset after
+cursor expiry and reconciliation against full reads. Test reopens, late
+edits and closures as well as additions. A fetch timestamp cannot serve
+as that cursor. No new database permissions or schema changes are needed
+for the audit.
 
 ## Preview view changes without installation
 
