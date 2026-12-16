@@ -422,3 +422,20 @@ test('6.39: the inspection summary is a companion: the list never waits for it, 
   assert.throws(() => D.parseIssuedInspectionsXml(summaryXml([{RecordID: 'X', InspectionsDone: 'many', InspectionsPending: '0'}])), /unexpected layout/);
   assert.throws(() => D.parseIssuedInspectionsXml('<Report xmlns="Other" Name="Other"/>'), /inspection summary/);
 });
+
+test('equal-sized issued snapshots with different permits are incomplete and repeated summaries are refused', () => {
+  const D = domain();
+  const row = RecordID => ({RecordID, InspectionsDone:'0', InspectionsPending:'0'});
+  const reports = D.REPORT_SOURCES;
+  reports.issued.snapshot = D.parseIssuedXml(XML);
+  const ids = reports.issued.snapshot.map(r => r.RecordID);
+  const missing = ids.pop();
+  reports.issuedInspections.snapshot = D.parseIssuedInspectionsXml(summaryXml(ids.concat('OTHER').map(row)));
+  const result = D.combineReports();
+  assert.equal(result.reports.issuedInspections.missingPermits, 1);
+  assert.equal(result.permits.get(missing).isd_item.insp.known, false);
+  assert.equal(result.permits.has('OTHER'), false);
+  assert.throws(() => D.parseIssuedInspectionsXml(summaryXml([row('BLD-X'),row('bld-x ')])), /more than one/);
+  reports.issuedInspections.snapshot = D.parseIssuedInspectionsXml(summaryXml(ids.concat(missing).map(row)));
+  assert.equal(D.combineReports().reports.issuedInspections.missingPermits, undefined);
+});

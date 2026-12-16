@@ -163,12 +163,11 @@ function mergeLandUseRow(p, row){
   // they only ever SEPARATE tasks; blank keys keep the name rule.
   var instance = [luVal(row, "TID4"), luVal(row, "TID5")].join("/");
   if (instance === "/") instance = "";
+  var flags = taskFlagFields(luVal(row, "IsActive"), luVal(row, "IsComplete"));
   var t = { id: "", key: "", instance: instance, instanceVerified: !!luVal(row, "TID4") && !!luVal(row, "TID5"), parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
-    complete: luVal(row, "IsComplete").toUpperCase() === "Y",
-    completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
-    active: luVal(row, "IsActive").toUpperCase() === "Y",
-    activityKnown: /^(Y|N)$/.test(luVal(row, "IsActive").toUpperCase()),
+    complete: flags.complete, completionKnown: flags.completionKnown,
+    active: flags.active, activityKnown: flags.activityKnown,
     // An earlier actor is history, never proof of a current assignment.
     reviewer: reviewerName(luVal(row, "AssignedTo")),
     dept: luVal(row, "AssignedDept"),
@@ -230,7 +229,7 @@ function landUseTaskKeys(tasks){
 // Open-task filters require explicit workflow flags, rather than guessing
 // from a status label (an Approved task can still be active awaiting advance).
 function landUseTaskOpen(task){
-  return task.active === true && task.completionKnown === true && task.complete === false;
+  return taskOutstanding(task);
 }
 
 function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
@@ -242,19 +241,18 @@ function landUseReadiness(p){
   var tasks = p.lu_tasks || [];
   var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
   var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
-  var completed = children.filter(function(t){ return t.completionKnown === true && t.complete === true; }).length;
+  var completed = children.filter(taskCompleted).length;
   return {ready: !identityConflict(p) && landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
-    parentId: parent ? parent.id : "", total: children.length, completed: completed};
+    parentId: parent ? parent.id : "", total: children.length, completed: completed,
+    // Subtasks set aside unfinished: the rule lives here, the words below.
+    setAside: children.filter(taskSetAside).map(function(t){ return t.task; })};
 }
 
 function landUseReadyHtml(p, detail){
   var result = landUseReadiness(p);
   if (!result.ready) {
     if (!detail || !result.parentId || !result.total) return "";
-    var inactive = (p.lu_tasks || []).filter(function(t){
-      return collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) &&
-        t.activityKnown && !t.active && !t.complete;
-    }).map(function(t){ return t.task; });
+    var inactive = result.setAside;
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
       result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
       (identityConflict(p) ? ' Sources disagree on the record identity; verify it in Accela.' : '') +

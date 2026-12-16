@@ -25,11 +25,11 @@ var INSPECTIONS_SOURCE = {
   params: [{ name: "record", type: "record", required: true, max_len: 30 }]
 };
 
-// The pill tone of a result: Accela's result type, never the result's words
-// (a "Partial Approval" is APPROVED, a "No Access" is DENIED).
+// The pill tone of a result (display only; what the result means is
+// inspectionOutcome in 31-work-states.js).
 function inspectionTone(row){
-  var type = clean(row.ResultType).toUpperCase();
-  return type === "APPROVED" ? "st-ok" : type === "DENIED" ? "st-warn" : "";
+  var outcome = inspectionOutcome(row.ResultType);
+  return outcome === "passed" ? "st-ok" : outcome === "failed" ? "st-warn" : "";
 }
 
 // Newest first by the full inspection timestamp, then by Accela's inspection number, so

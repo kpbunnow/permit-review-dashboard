@@ -15,6 +15,7 @@
     --focus:#4338ca;
     --chip-bg:#eef2ff; --chip-ink:#3730a3;
     --warn-chip-bg:#fef3c7; --warn-chip-ink:#78350f;
+    --ampm-bg:#e0e7ff; --ampm-ink:#312e81; --ampm-bd:#6366f1;
     --alert-chip-bg:#ffe4e6; --alert-chip-ink:#9f1239;
     --track-bg:#f8fafc;
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
@@ -34,6 +35,7 @@
     --focus:#a599ff;
     --chip-bg:rgba(165,153,255,.12); --chip-ink:#b4a7ff;
     --warn-chip-bg:#3a2e17; --warn-chip-ink:#fde68a;
+    --ampm-bg:#2e2a5c; --ampm-ink:#e0e7ff; --ampm-bd:#a5b4fc;
     --alert-chip-bg:#42262e; --alert-chip-ink:#fecaca;
     --track-bg:rgba(255,255,255,.03);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
@@ -112,6 +114,7 @@
     font-weight:500;
   }
   .hdr-btn > span:first-child { font-size:18px; line-height:1; }
+  a.hdr-btn { text-decoration:none; }
   .hdr-btn:hover, .theme-toggle:hover { background:rgba(255,255,255,.22); }
   .hdr-btn:focus-visible, .theme-toggle:focus-visible {
     outline:3px solid rgba(255,255,255,.8); outline-offset:2px;
@@ -253,6 +256,8 @@
   .status-strip .countbar { margin:0; }
   .status-strip .searchrow { display:flex; align-items:center; gap:10px; }
   .copy-list { font-size:13px; white-space:nowrap; }
+  .view-incomplete { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
+  .view-incomplete .vi-ic { margin-right:4px; }
   .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
@@ -1565,7 +1570,7 @@
 
 /* Inspections board (59f-arrivals.js; in development, CONFIG.ARRIVALS). One row
    per inspection; every row keeps the same columns (an empty .arr-flags too). */
-.arr-board { max-width: 1180px; }
+.arr-board { max-width: none; }
 .arr-trust { background: var(--accent-bg); border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 10px 14px; margin: 0 0 12px; color: var(--ink); }
 .arr-trust p { margin: 2px 0; font-size: 13px; }
@@ -1573,31 +1578,69 @@
 .arr-counts { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .arr-group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow-sm); margin: 0 0 14px; overflow: hidden; }
+/* 6.90: let the browser skip offscreen inspectors, never individual
+   rows of a shared grid or table. Estimate the heading plus visible rows
+   until the first layout, then reuse the actual size. Folded headings
+   have their own natural height. Print always lays out every group. */
+@media screen {
+  @supports (contain-intrinsic-block-size: auto 1px) {
+    /* Render the leading groups immediately. In particular a short search
+       must have readable matches before the next visibility update. */
+    .arr-group:nth-child(n + 4 of .arr-group):not(.arr-folded) {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--arr-measured, calc(86px + var(--arr-rows) * var(--arr-row-height, 48px)));
+    }
+    #arrReviewBody .arr-group { --arr-row-height: 53px; }
+    #arrReviewBody .arr-unassigned { --arr-row-height: 36px; }
+  }
+}
+@media screen and (max-width: 860px) {
+  #arrivalsBoard .arr-group { --arr-row-height: 180px; }
+}
 .arr-group h3 { margin: 0; padding: 10px 14px 0; font-size: 15px; color: var(--ink); }
 .arr-group-meta { margin: 2px 0 8px; padding: 0 14px; color: var(--muted); font-size: 12.5px; }
 .arr-incomplete .arr-group-meta, .arr-unassigned .arr-group-meta { color: var(--warn-ink); }
 .arr-incomplete, .arr-unassigned { border-color: var(--warn-bd); }
 .arr-stops { list-style: none; margin: 0; padding: 0; }
-.arr-stop { display: grid; grid-template-columns: 34px 190px minmax(160px, 1.3fr) 150px minmax(120px, 1fr) 110px 170px;
-  gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--body); }
-.arr-done { opacity: .6; }
-.arr-pos { font-weight: 700; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+/* 6.83: Permit, Site address, Inspection type, Category, Projected arrival;
+   6.84 (maintainer): then Actual arrival, Status and Notes, and each column
+   only as wide as its contents (the gaps were mostly empty), with Notes
+   taking the rest. The column names (.arr-stops-head) and every row share
+   one grid per inspector through subgrid, so the columns stay aligned. */
+.arr-stops-wrap { display: grid; column-gap: 18px;
+  grid-template-columns: max-content fit-content(240px) fit-content(200px) max-content fit-content(250px)
+                         max-content fit-content(150px) minmax(160px, 1fr); }
+.arr-stops-wrap[hidden] { display: none; }
+.arr-stops-head, .arr-stops, .arr-stop { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.arr-stop, .arr-stops-head { align-items: center; padding: 7px 14px; border-top: 1px solid var(--line);
+  font-size: 13.5px; color: var(--body); }
+.arr-stops-head { padding-top: 4px; padding-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+/* A browser without subgrid: one fixed grid per row (still aligned). */
+@supports not (grid-template-columns: subgrid) {
+  .arr-stops-wrap { display: block; }
+  .arr-stops { display: block; }
+  .arr-stop, .arr-stops-head { grid-template-columns: 150px 200px 160px 80px 220px 80px 110px minmax(140px, 1fr); column-gap: 14px; }
+}
+/* A finished stop: its projection is dimmed; what was entered is not. */
+.arr-done .arr-when { opacity: .6; }
+.arr-note { font-size: 12.5px; color: var(--body); white-space: pre-line; overflow-wrap: anywhere; }
+.arr-status-set { color: var(--ink); font-weight: 600; }
 .arr-when { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.arr-cat { color: var(--body); }
 .arr-time { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .arr-window { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .arr-low { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-none { color: var(--warn-ink); font-size: 12px; }
 .arr-addr { color: var(--ink); }
-.arr-type, .arr-status { color: var(--muted); font-size: 12.5px; }
-.arr-flags { justify-self: start; }
+.arr-type { color: var(--body); }
+.arr-status { color: var(--muted); font-size: 12.5px; }
 .arr-flag { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-empty { color: var(--muted); }
-/* 6.78: an entered result, a stop passed without one, and the accuracy panel. */
+/* 6.78: an entered result and a stop passed without one; the accuracy-table
+   styles (.arr-acc) are the earlier day's summary table's (6.84: the
+   accuracy panel itself is gone). */
 .arr-actual { font-weight: 600; color: var(--body); font-variant-numeric: tabular-nums; }
 .arr-passed { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
-.arr-accuracy { max-width: 1180px; margin: 6px 0 0; }
-.arr-accuracy summary { cursor: pointer; font-size: 13.5px; color: var(--accent-text); }
-.arr-accuracy summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -1607,15 +1650,16 @@
 .arr-acc-total th, .arr-acc-total td { font-weight: 700; }
 .arr-acc-note { color: var(--muted); font-weight: 400; font-size: 11.5px; }
 .arr-acc-none { text-align: center; color: var(--muted); }
-@media print { .arr-accuracy { display: none; } }
 /* 6.79: the switch between today's board and an earlier day's results, and
    that day's comparison tables (one row per entered inspection). */
-.arr-modes { display: inline-flex; gap: 0; margin: 2px 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
-.arr-mode { border: 0; background: var(--panel); color: var(--body); padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; }
-.arr-mode + .arr-mode { border-left: 1px solid var(--line); }
-.arr-mode[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+/* 6.83: the switch looks like the view buttons of Building Code Review (.seg). */
+.arr-mode { display: block; border: 0; border-right: 1px solid var(--line); background: none; padding: 7px 15px;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.arr-mode:last-child { border-right: none; }
+.arr-mode:hover { color: var(--ink); background: var(--accent-bg); }
+.arr-mode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .arr-mode:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.arr-rv-tiles { max-width: 1180px; margin-top: 4px; }
+.arr-rv-tiles { margin-top: 4px; }
 .arr-rv-tiles .m-tile { flex: 1 1 96px; padding: 8px 10px; }
 .arr-rv-sum { margin: 0 0 14px; }
 .arr-rv { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -1625,14 +1669,52 @@
 .arr-rv-t .arr-window { display: block; }
 .arr-rv-in { color: var(--success); font-weight: 600; font-size: 12px; }
 .arr-rv-flagged td:first-child { box-shadow: inset 3px 0 0 var(--alert-bd); }
+/* 6.82: a row more than REVIEW_ALERT_MINUTES from its projection, all red. */
+.arr-rv-alert td { background: var(--alert-bg); color: var(--alert-ink); font-weight: 600; }
+/* 6.83: a projected stop with no result that is no longer Scheduled. */
+.arr-rv-unsched td { background: var(--warn-chip-bg); color: var(--warn-chip-ink); font-weight: 600; }
+.arr-rv-alert td .arr-none, .arr-rv-alert td .arr-low, .arr-rv-alert td .arr-window { color: inherit; }
+/* 6.89: an entered time that looks like an AM/PM slip: the whole row, in
+   its own AM/PM group (after .arr-rv-alert, so this colour wins). */
+.arr-rv-ampm td { background: var(--ampm-bg); color: var(--ampm-ink); font-weight: 600; }
+.arr-rv-ampm td:first-child { box-shadow: inset 4px 0 0 var(--ampm-bd); }
+.arr-rv-ampm td .arr-none, .arr-rv-ampm td .arr-low, .arr-rv-ampm td .arr-window { color: inherit; }
+/* 6.82: three tiles are also Show filters. */
+button.m-tile.arr-rv-filter { font: inherit; text-align: left; cursor: pointer; color: inherit; }
+button.m-tile.arr-rv-filter:hover { border-color: var(--accent); }
+button.m-tile.arr-rv-filter:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.arr-rv-sum tfoot th, .arr-rv-sum tfoot td { border-top: 2px solid var(--ink); }
 @media print { .arr-modes { display: none; } }
 @media (max-width: 860px) {
-  .arr-stop { grid-template-columns: 30px 1fr; gap: 2px 10px; }
-  .arr-stop > :not(.arr-pos) { grid-column: 2; }
+  .arr-stops-wrap, .arr-stops { display: block; }
+  .arr-stop { grid-template-columns: 1fr; gap: 2px 10px; }
+  .arr-stops-head { display: none; }
+  /* Without the column names, the entered time says what it is. */
+  .arr-actual:not(:empty)::before { content: "Entered "; font-weight: 400; color: var(--muted); }
 }
 @media print {
-  .arr-group { box-shadow:none; break-inside:avoid-page; }
-  .arr-done { opacity:1; }
+  /* Subgrid can clip the last row of a long route at a page break.
+     Print open and folded routes as tables with repeatable headers. */
+  .arr-group { overflow:visible; box-shadow:none; }
+  .arr-group h3, .arr-group-meta { break-after:avoid; }
+  .arr-panel .pid-menu { display:none; }
+  .arr-panel .pid { font-size:11px; white-space:nowrap; }
+  .arr-stops-wrap, .arr-stops-wrap[hidden] { display:table !important; width:100%; border-collapse:collapse; }
+  .arr-stops-head { display:table-header-group; }
+  .arr-stops { display:table-row-group; }
+  .arr-stop { display:table-row; }
+  .arr-stop, .arr-rv tr, .arr-acc tr { break-inside:avoid; }
+  .arr-stops-head > span, .arr-stop > span, .arr-rv th, .arr-rv td, .arr-acc th, .arr-acc td {
+    font-size:11px; padding:4px; overflow-wrap:anywhere; white-space:normal;
+  }
+  .arr-stops-head > span, .arr-stop > span { display:table-cell; vertical-align:top; }
+  .arr-when > span { display:block; }
+  .arr-actual:not(:empty)::before { content:none; }
+  .arr-acc-wrap { overflow:visible; }
+  .arr-group .arr-acc-wrap[hidden] { display:block !important; }
+  .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
+  .arr-done .arr-when { opacity:1; }
 }
 /* The Inspections section's panel (6.66): a "routes" layout section shows
    only this panel; every other section shows everything but it. */
@@ -1643,28 +1725,45 @@ html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
 html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
 html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #metricsBtn,
 html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
-.arr-panel h2 { margin: 4px 0 2px; font-size: 18px; color: var(--ink); }
+/* 6.83: the Inspections choices sit in a white band across the window, as
+   Building Code Review's filter bar does (same controls: .seg, .fb-field,
+   .search, .fb-btn), with the freshness line and Copy list below it. */
+.arr-bar { margin: -18px -28px 16px; padding: 12px 28px 1px; background: var(--panel);
+  border-bottom: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.arr-bar .fb-search { flex: 1 1 200px; min-width: 180px; }
+.arr-bar .arr-controls { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.arr-bar .arr-controls[hidden] { display: none; }
+.arr-bar .fb-field input[type=date] { font: inherit; font-weight: 500; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 5px 8px; min-height: 34px; }
+.arr-strip { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 10px; }
+.arr-strip .arr-fresh { margin: 0; flex: 1 1 auto; }
+.arr-strip-acts { display: inline-flex; gap: 4px; margin-left: auto; }
 .arr-fresh { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
-.arr-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
-.arr-controls input[type=search] { min-width: 240px; }
 .arr-pick { position: relative; }
-.arr-pick summary { cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--panel); color: var(--ink); font-size: 13px; }
+.arr-pick summary { cursor: pointer; display: inline-flex; align-items: center; min-height: 34px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--panel); color: var(--ink);
+  font-size: 13px; font-weight: 500; }
+.arr-pick summary:hover { border-color: var(--accent); }
 .arr-pick summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .arr-pick[open] > div { position: absolute; z-index: 20; min-width: 240px; max-height: 320px; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);
   padding: 6px 10px; margin-top: 4px; }
 .arr-pick label { display: block; padding: 3px 0; font-size: 13px; color: var(--body); }
-.arr-check { font-size: 13px; color: var(--body); }
+.arr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .arr-notice { margin: 0 0 8px; font-size: 13px; color: var(--accent-text); }
 .arr-notice:empty { display: none; }
 .arr-synthetic .arr-trust { border-style: dashed; border-color: var(--warn-bd); }
-@media (max-width: 860px) {
-  .arr-controls input[type=search] { min-width: 0; width: 100%; }
+@media (max-width: 960px) {
+  .arr-bar { margin: -16px -16px 14px; padding: 10px 16px 1px; }
+}
+@media (max-width: 640px) {
+  .arr-bar { margin: -12px -12px 12px; padding: 10px 12px 1px; }
+  .arr-modes { width: 100%; }
+  .arr-mode { flex: 1 1 0; text-align: center; padding: 7px 6px; font-size: 12px; }
 }
 @media print {
   html[data-layout="routes"] .hdr-actions, html[data-layout="routes"] .section-switch,
-  .arr-controls { display: none !important; }
+  .arr-bar, .arr-strip-acts { display: none !important; }
 }
 .arr-scope { display: none; }
 @media print { .arr-scope { display: block; font-size: 12px; margin: 0 0 8px; } }
@@ -1675,6 +1774,5 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .arr-folded .arr-caret::before { content: "\25B8"; }
 .arr-folded .arr-group-meta { margin-bottom: 10px; }
 @media print {
-  .arr-stops[hidden] { display: block !important; }
   .arr-caret { display: none; }
 }

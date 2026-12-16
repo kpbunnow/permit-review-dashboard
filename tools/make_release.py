@@ -59,6 +59,14 @@ VERSION_FILES = [
     "launcher_settings.ini",
 ]
 
+# Built while the release is made, not stored in the repository (6.87): the
+# staff user manual, one self-contained page built from docs/manual/ by
+# tools/build_manual.py. It ships beside the dashboard so its header button
+# "Manual" opens the copy that matches the installed version, with no network
+# and no shared drive. An update copies it like any program file.
+MANUAL_FILE = "Permit_Dashboard_User_Manual.html"
+BUILT_FILES = [MANUAL_FILE]
+
 STAGING_FILES = [
     "Install_Dashboard.bat",
     "Uninstall_Dashboard.bat",
@@ -94,6 +102,18 @@ def check_dashboard_is_built():
                      "Run: python tools/build_dashboard.py")
 
 
+def build_manual_page():
+    """The user manual as bytes, built from docs/manual/ like
+    tools/build_manual.py does; a problem in its source stops the release."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import build_manual
+    with open(build_manual.SOURCE, encoding="utf-8") as fh:
+        title, intro, chapters, problems, _ = build_manual.parse(fh.read())
+    if problems:
+        sys.exit("The user manual's source has problems; run: python tools/build_manual.py --check")
+    return build_manual.build(title, intro, chapters, read_version()).encode("utf-8")
+
+
 def _read(name):
     path = os.path.join(ROOT, name)
     if not os.path.isfile(path):
@@ -109,10 +129,11 @@ def collect_release():
     check_dashboard_is_built()
     version = read_version()
     program = {name: _read(name) for name in VERSION_FILES}
+    program[MANUAL_FILE] = build_manual_page()
     staging = {name: _read(name) for name in STAGING_FILES}
     manifest = ("# Files that make up this release; read by the installer and by\r\n"
                 "# the auto-update. One plain file name per line.\r\n"
-                + "".join(name + "\r\n" for name in VERSION_FILES))
+                + "".join(name + "\r\n" for name in VERSION_FILES + BUILT_FILES))
     return version, program, staging, manifest
 
 

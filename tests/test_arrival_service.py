@@ -243,6 +243,63 @@ class RouteBoardTests(unittest.TestCase):
         self.assertEqual(routes["BIZBB"]["inspector_name"], "Lee")
         self.assertEqual(routes["BIZBB"]["flags"], ["single_stop"])
 
+    def test_route_name_when_stops_spell_it_differently(self):
+        # 6.82: one stop with the surname only no longer leaves the route
+        # unnamed; a full name wins, then the commoner spelling, then A-Z.
+        self.assertEqual(svc._route_name(["Example", "Pat Example", "Pat Example", None]), "Pat Example")
+        self.assertEqual(svc._route_name(["Pat Example", "Patricia Example", "Patricia Example"]), "Patricia Example")
+        self.assertEqual(svc._route_name(["Pat Example", "Pat Q Example"]), "Pat Example")
+        self.assertEqual(svc._route_name(["Lee", "Lee"]), "Lee")
+        self.assertIsNone(svc._route_name([None, ""]))
+        rows = [row(), row(InspectionId="2", RouteOrder="2", InspectorFirst=None)]
+        env = envelope(rows, mode="route_only")
+        self.assertEqual(env["routes"][0]["inspector_name"], "Pat Example")
+
+    def test_a_resulted_stop_whose_order_was_cleared_stays_on_the_route(self):
+        # 6.85 (maintainer): saving a result clears the route order in
+        # Accela. The stop stays on the inspector's day, first, without a
+        # stop number, in the order its result was entered; the planned
+        # stops keep their numbers and their projected times.
+        planned = [row(InspectionId=str(i), RouteOrder=str(i * 10), Address="%d SAMPLE ST" % (100 + i))
+                   for i in range(1, 4)]
+        cleared = [row(InspectionId="7", RouteOrder=None, Address="7 DONE ST", Status="Approved", ResultType="APPROVED"),
+                   row(InspectionId="8", RouteOrder=None, Address="8 DONE ST", Status="Partial Approval",
+                       ResultType="PARTIAL")]
+
+        def done(ident, clock):
+            return dict(row(InspectionId=ident), CompletedClock=clock, CompletedAmPm="AM", Status="Approved")
+        actuals = [done("8", "8:05"), done("7", "9:40")]
+        env = svc.build_envelope(DAY, planned + cleared, SOURCE, PACKS["main"][0], PACKS["main"][1],
+                                 calculated_at=STAMP, actual_rows=actuals)
+        stops = dict((s["key"], s) for s in env["stops"])
+        route = env["routes"][0]
+        listed = [stops[k] for k in route["stops"]]
+        self.assertEqual([s["inspection_id"] for s in listed], ["8", "7", "1", "2", "3"])
+        self.assertEqual([s["position"] for s in listed], [None, None, 1, 2, 3])
+        self.assertEqual([s["flags"] for s in listed[:2]], [["order_cleared"], ["order_cleared"]])
+        self.assertEqual([s["reasons"] for s in listed[:2]], [[], []])
+        self.assertEqual([s["entered"]["time"] for s in listed[:2]], ["8:05 AM", "9:40 AM"])
+        self.assertEqual(route["state"], "projected")
+        self.assertTrue(all(s["prediction"] is None for s in listed[:2]))
+        # The planned stops are projected exactly as without the cleared ones.
+        alone = svc.build_envelope(DAY, planned, SOURCE, PACKS["main"][0], PACKS["main"][1], calculated_at=STAMP)
+        self.assertEqual([s["prediction"] for s in listed[2:]], [s["prediction"] for s in alone["stops"]])
+        # Without entered times they keep the inspection-number order.
+        env = envelope(planned + list(reversed(cleared)), mode="route_only")
+        self.assertEqual([s["inspection_id"] for s in env["stops"]][:2], ["7", "8"])
+
+    def test_only_resulted_stops_count_as_cleared(self):
+        # A scheduled stop without an order is still a missing order; a
+        # route made only of cleared stops is listed and not projected.
+        self.assertFalse(svc.order_cleared(row(RouteOrder=None, Status="Scheduled", ResultType=None)))
+        self.assertFalse(svc.order_cleared(row(RouteOrder="10", Status="Approved", ResultType="APPROVED")))
+        self.assertTrue(svc.order_cleared(row(RouteOrder=None, Status="Approved", ResultType="APPROVED")))
+        env = envelope([row(InspectionId="5", RouteOrder=None, Status="Approved", ResultType="APPROVED")])
+        self.assertEqual(env["routes"][0]["state"], "not_projected")
+        self.assertEqual(env["stops"][0]["flags"], ["order_cleared"])
+        env = envelope([row(RouteOrder=None)])
+        self.assertIn(arrival_engine.REASON_ORDER, env["stops"][0]["reasons"])
+
     def test_route_only_mode_has_no_times(self):
         env = envelope(raw_rows(VECTORS["cases"][0]), mode="route_only")
         self.assertEqual(env["model"], {"state": "not_enabled", "origin": None, "category": None, "identity": None})
@@ -352,6 +409,33 @@ class EnvelopeTests(unittest.TestCase):
         self.assertNotEqual(base, svc.cache_key(DAY, SOURCE, "h1", PACKS["structural"][0]))
         self.assertNotEqual(base, svc.cache_key(DAY, SOURCE, "h1", None))
 
+    def test_entered_results_show_what_the_inspector_entered(self):
+        # 6.84 (maintainer): Actual arrival, Status and Notes on Today's routes.
+        base = {"Agency": "MADISON", "AccelaID1": "26CAP", "AccelaID2": "00000", "AccelaID3": "70001",
+                "InspectionId": "810001", "Status": "Approved", "ResultComment": "  Footings to plan.  "}
+        got = svc.entered_results([dict(base, CompletedClock="8:42", CompletedAmPm="AM")])
+        self.assertEqual(got, {"MADISON|26CAP|00000|70001|810001":
+                               {"time": "8:42 AM", "status": "Approved", "note": "Footings to plan."}})
+        # A time training would not use is still shown as entered.
+        loose = svc.entered_results([dict(base, CompletedClock="9:15", CompletedAmPm="")])
+        self.assertEqual(loose["MADISON|26CAP|00000|70001|810001"]["time"], "9:15")
+        long_note = svc.entered_results([dict(base, CompletedClock="8:42", CompletedAmPm="AM", ResultComment="x" * 500)])
+        self.assertEqual(len(long_note["MADISON|26CAP|00000|70001|810001"]["note"]), svc.NOTE_MAX_CHARS)
+        # No identity, no entry; the first row of an inspection wins.
+        self.assertEqual(svc.entered_results([dict(base, InspectionId=None)]), {})
+        two = svc.entered_results([dict(base, Status="Approved"), dict(base, Status="Disapproved")])
+        self.assertEqual(two["MADISON|26CAP|00000|70001|810001"]["status"], "Approved")
+        self.assertEqual(svc.entered_results(None), {})
+
+    def test_every_stop_says_what_was_entered_even_without_times(self):
+        rows = [row(), row(InspectionId="2", AccelaID3="00002", RouteOrder="2")]
+        done = dict(rows[0], CompletedDate=DAY, CompletedClock="10:05", CompletedAmPm="AM", Status="Approved",
+                    ResultComment="Okay to cover.")
+        env = svc.build_envelope(DAY, rows, SOURCE, actual_rows=[done], calculated_at=STAMP)   # route only
+        by_id = dict((s["inspection_id"], s["entered"]) for s in env["stops"])
+        self.assertEqual(by_id, {"1": {"time": "10:05 AM", "status": "Approved", "note": "Okay to cover."}, "2": None})
+        self.assertTrue(all("entered" in s for s in envelope(rows)["stops"]))
+
     def test_service_is_pure(self):
         import ast
         with open(os.path.join(ROOT, "arrival_service.py"), encoding="utf-8") as f:
@@ -362,7 +446,7 @@ class EnvelopeTests(unittest.TestCase):
                 imports.update(a.name for a in node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
-        self.assertEqual(imports, {"arrival_accuracy", "arrival_engine", "arrival_model", "arrival_progress", "arrival_review",
+        self.assertEqual(imports, {"arrival_accuracy", "arrival_actuals", "arrival_engine", "arrival_model", "arrival_progress", "arrival_review",
                                    "datetime", "hashlib", "json", "threading"})
 
 

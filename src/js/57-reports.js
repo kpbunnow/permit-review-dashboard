@@ -93,7 +93,7 @@ var REPORT_SOURCES = {
   issuedContacts: { label: "Issued permit contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedContactsXml, merge: mergeIssuedContactRows, matches: issuedContactsRootMatches,
     records: false, companionOf: "issued", usedBy: "the Contact button in the Issued permits view",
-    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
+    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 300000, paging: false}},
@@ -113,10 +113,11 @@ var REPORT_SOURCES = {
   // It tells the fixed-review views who has each task. Until 6.25 it was also
   // the Other reviews view's own report and added the permits that view
   // listed; that view was removed in 6.26 (its 244,000-task load cost more
-  // than it gave), so it only enriches permits other reports list.
+  // than it gave). Since 6.87 it can add a zoning letter on its own.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
     matches: tasksRootMatches, section: "bcr", records: false,
-    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
+    addsRecord: function(row){ return taskAddsRecord(row.RecordID, row); },
+    usedBy: "current assignment in the Building Code, Zoning, Sign/Letter and Historic views, and the Zoning Letters (ZONZL) no report lists",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required", complete: true,
       schema: 2, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
@@ -361,6 +362,7 @@ function combineReports(){
       // on its line in the support details.
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
+      if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
   data.historic = data.reports.historic;
@@ -378,6 +380,7 @@ function updateReportMetadata(){
       meta = Object.assign({}, previous, {loading: true, requested: true});
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
+    if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
     _lastGoodData.reports[id] = meta;
   });
   _lastGoodData.historic = _lastGoodData.reports.historic;
@@ -391,14 +394,18 @@ function updateReportMetadata(){
 function paintAvailableReports(){
   // Roadmap R2 (5.78): any source that contributes records is shown on its
   // own; each failed view keeps its own banner with Retry and file recovery
-  // (renderReportStatus). A source marked `records: false` (the task list
-  // since 6.26) only enriches others, so it alone never paints the page.
+  // (renderReportStatus). A supplementary list can also stand alone
+  // when it adds a record, such as an open zoning letter.
   // On the FIRST paint, loaded sources that produced no permit at all are
   // not data to show, unless the open view's own report is among them
   // (an empty queue there is a real answer): the failure, with file
   // recovery, is shown instead.
   var ids = Object.keys(REPORT_SOURCES);
-  var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });
+  var have = ids.some(function(id){
+    var source = REPORT_SOURCES[id];
+    if (source.snapshot === null) return false;
+    return source.records !== false || (source.addsRecord && source.snapshot.some(source.addsRecord));
+  });
   var data = null;
   if (have && !_lastGoodData) {
     var saved = readSavedFilters();
@@ -638,7 +645,8 @@ function coverageOwnState(meta, now, c){
   if (state === "idle") return "not requested";
   if (state === "refreshing") state = "loading";
   if (meta && meta.unsupported) return "unsupported";
-  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) return "empty";
+  if ((state === "current" || state === "file") && meta && meta.missingPermits) return "partial";
+  if ((state === "current" || state === "file") && meta && meta.rows === 0) return "empty";
   if (state === "current" && (c.complete === false || (meta && meta.partial))) return "partial";
   return state;
 }
@@ -646,7 +654,7 @@ function coverageOwnState(meta, now, c){
 // Is this source's own copy complete and current (a copy still showing while
 // a refresh runs counts by its last success)?
 function coverageOwnCurrent(meta, now, c){
-  if (!meta || meta.unsupported || meta.partial || c.complete === false) return false;
+  if (!meta || meta.unsupported || meta.partial || meta.missingPermits || c.complete === false) return false;
   var copy = meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
   return freshnessState(copy, now) === "current" && meta.at instanceof Date && !isNaN(meta.at.getTime());
 }
@@ -792,11 +800,87 @@ function freshnessDetail(c){
 // when their text changes: rewriting the banner under a focused Retry button
 // would drop keyboard focus.
 var _freshHtml = {badges: null, banner: null};
-function viewSourceNotice(view, meta){
+function viewSourceNotice(view, meta, reports){
+  if (view && view.letterSource && reports) {
+    var state = freshnessState(reports[view.letterSource], new Date());
+    if (state === "loading") return "The Assignments report is loading. Zoning letters may be missing.";
+    if (state === "unavailable" || state === "idle") return "The Assignments report is unavailable. Zoning letters may be missing.";
+    if (state === "stale" || state === "old") return "The Assignments report is out of date. Check zoning letters in Accela.";
+  }
   if (!view || !view.reportSchema || !meta || !meta.ok || (meta.schema || 0) >= view.reportSchema) return "";
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
+// 6.92 (staff request): one clear flag when the open view may be missing
+// information. A view reads its own report, the companions that report
+// brings (6.33: the issued permits' contacts and inspection summary), the
+// reports it requires and, for Sign/Letter, the Assignments list. Any of
+// them still loading with nothing to show, failed, out of date, bounded or
+// unreadable is listed. A refresh running over a good copy is not: the
+// copy still answers. Pure; text only (callers escape it).
+function viewSourceIds(rt){
+  var def = reviewTypeDef(rt), own = def.report || "main", ids = [own];
+  function add(id){ if (id && REPORT_SOURCES[id] && ids.indexOf(id) < 0) ids.push(id); }
+  reportCompanions(own).forEach(add);
+  (((REPORT_SOURCES[own] || {}).contract || {}).depends || []).forEach(add);
+  // Counts on the same screen can depend on a different list, e.g.
+  // Intake on Ready To Issue and the Building Code exclusion on both.
+  (def.alsoLoads || []).forEach(add);
+  add(def.countsNeed);
+  add(def.letterSource);
+  return ids;
+}
+
+var INCOMPLETE_TEXT = {
+  "loading": function(){ return "is still loading"; },
+  "not requested": function(){ return "is still loading"; },
+  "unavailable": function(){ return "could not be loaded"; },
+  "stale": function(m, now){ return "could not be refreshed; the copy shown is from " + freshTime(m.at, now); },
+  "old": function(m, now){ return "was last loaded " + freshAgo(m.at, now); },
+  "partial": function(m){
+    return m.missingPermits ? "has no summary for " + m.missingPermits +
+      (m.missingPermits === 1 ? " issued permit" : " issued permits") : "lists only part of its records";
+  },
+  "dependency unavailable": function(){ return "is missing a report it needs"; },
+  "unsupported": function(){ return "cannot be read by this version of the dashboard"; }
+};
+
+function viewCompleteness(rt, reports, now){
+  var def = reviewTypeDef(rt), own = def.report || "main", out = [];
+  reports = reports || {};
+  viewSourceIds(rt).forEach(function(id){
+    var meta = reports[id];
+    // Another section's or another view's report not asked for yet is idle,
+    // not missing, unless this view cannot be complete without it.
+    if (id !== own && id !== def.letterSource && meta && meta.requested === false && !meta.loading && !meta.at) return;
+    if (meta && meta.loading && meta.ok && meta.at) meta = Object.assign({}, meta, {loading: false});
+    var c = sourceCoverage(id, meta, now, reports), state = c.state;
+    if (!INCOMPLETE_TEXT[state]) return;
+    var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
+    var text = INCOMPLETE_TEXT[state](meta || {}, now);
+    out.push({id: id, label: label, state: state, text: text,
+      detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
+  });
+  var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
+  if (schema) out.push({id: own, label: (REPORT_SOURCES[own] || {}).label || own, state: "unconfirmed",
+    text: "cannot confirm full coverage", detail: schema});
+  return out;
+}
+
+// The flag beside the count: says which source is incomplete and why, and
+// only touches the DOM when its words change.
+function renderViewIncomplete(reports, now){
+  var el = document.getElementById("viewIncomplete");
+  if (!el) return;
+  var list = viewCompleteness(reviewType(), reports, now);
+  var text = list.length ? list.map(function(x){ return x.label + " " + x.text; }).join("; ") : "";
+  if (el.getAttribute("data-text") === text) return;
+  el.setAttribute("data-text", text);
+  el.classList.toggle("hidden", !list.length);
+  el.title = list.map(function(x){ return x.detail; }).join(" ");
+  el.innerHTML = list.length ? '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) + "." : "";
+}
+
 // A source that needs no attention: not asked for yet, or current (or being
 // refreshed) and read live. Old, downloaded, failed, unavailable or loading
 // sources, and any answer not read live (the copy or report fallback), show.
@@ -829,10 +913,14 @@ function renderReportStatus(viewReport){
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
     var input = label.querySelector("input"), def = input ? reviewTypeDef(input.value) : null;
     var f = def ? reportFreshness(def.report || "main", reports[def.report || "main"], now) : null;
-    var notice = def ? viewSourceNotice(def, reports[def.report || "main"]) : "";
-    var warn = !!notice || (!!f && (f.state === "stale" || f.state === "unavailable"));
+    var notice = def ? viewSourceNotice(def, reports[def.report || "main"], reports) : "";
+    // 6.92: a companion the view reads that failed marks the button too.
+    var missing = def ? viewCompleteness(def.id, reports, now).filter(function(x){
+      return x.id !== (def.report || "main") && ["unavailable", "stale", "dependency unavailable", "unsupported", "partial"].indexOf(x.state) >= 0;
+    }) : [];
+    var warn = !!notice || missing.length > 0 || (!!f && (f.state === "stale" || f.state === "unavailable"));
     label.classList.toggle("src-warn", warn);
-    label.title = notice || (warn ? f.detail : "");
+    label.title = notice || (warn ? [f && (f.state === "stale" || f.state === "unavailable") ? f.detail : ""].concat(missing.map(function(x){ return x.detail; })).join(" ").trim() : "");
   });
   // The section switch says the same for a section you are not in.
   document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
@@ -848,9 +936,10 @@ function renderReportStatus(viewReport){
     label.title = bad.map(function(fr){ return fr.detail; }).join(" ");
   });
 
+  renderViewIncomplete(reports, now);
   var id = viewReport || "main";
   var f = reportFreshness(id, reports[id], now);
-  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id]);
+  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id], reports);
   if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +

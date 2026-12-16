@@ -37,7 +37,7 @@ SOURCE = {"schema": 1, "query_hash": "0123456789abcdef", "fetched_at": "2026-12-
 STAMP = "2026-12-14T14:00:05Z"
 OUTPUTS = {"derived_projected.json": "projected", "derived_route_only.json": "route_only",
            "derived_street.json": "street", "derived_progress.json": "progress",
-           "derived_review.json": "review"}
+           "derived_review.json": "review", "derived_review_empty.json": "review_empty"}
 
 
 def _row(n, inspector, order, address, typ, record, first="Pat", last="Example", category="",
@@ -79,34 +79,72 @@ def actual_rows():
     entered results for stops 1 and 3 (so stop 2 is passed, probably done
     and not yet entered); the rest of the route follows the 9:50 result."""
     keep = ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "RecordID", "InspectionId", "InspectorId",
+            "InspectorFirst", "InspectorLast",
             "ScheduledDate", "RouteOrder", "InspectionType", "InspectionCategory", "Address")
 
-    def done(row, clock, am_pm):
+    def done(row, clock, am_pm, note=None):
         return dict([(k, row.get(k)) for k in keep],
                     CompletedDate=DAY, CompletedClock=clock, CompletedAmPm=am_pm, Status="Approved",
-                    RecordType="Building", X=row.get("X"), Y=row.get("Y"))
+                    RecordType="Building", X=row.get("X"), Y=row.get("Y"), ResultComment=note)
     street = street_rows()
-    return [done(street[0], "8:42", "AM"), done(street[2], "9:50", "AM")]
+    # 6.84: result notes as an inspector might enter them (synthetic).
+    return [done(street[0], "8:42", "AM", "Footings poured to plan. Rebar spacing checked."),
+            done(street[2], "9:50", "AM")]
+
+
+def cleared_row():
+    """6.85: a resulted BIZAA inspection whose route order Accela cleared
+    when the result was saved (arrival_service.order_cleared)."""
+    return _row(12, "BIZAA", None, "140 SAMPLE CT", "Insulation", "SYN-2026-01012", status="Approved",
+                result="Approved")
+
+
+def progress_actual_rows():
+    """The progress day's results: actual_rows plus the cleared stop's,
+    entered at 8:20 AM."""
+    row = cleared_row()
+    keep = dict((k, row[k]) for k in ("Agency", "AccelaID1", "AccelaID2", "AccelaID3", "RecordID", "InspectionId",
+                                      "InspectorId", "InspectorFirst", "InspectorLast", "ScheduledDate",
+                                      "RouteOrder", "InspectionType", "InspectionCategory", "Address"))
+    return actual_rows() + [dict(keep, CompletedDate=DAY, CompletedClock="8:20", CompletedAmPm="AM",
+                                 Status="Approved", RecordType="Building", X=None, Y=None, ResultComment=None)]
 
 
 def review_actual_rows():
     """6.79: a finished synthetic day for the earlier-day results view: the
     two progress results, an inspection whose type was changed on site, one
     on no projected route (a Zoning inspector), one entered without AM/PM,
-    and one far outside its window."""
+    and one far outside its window; 6.82: one more than five hours from its
+    projection, and one entered with no inspector; 6.83: one entered in the
+    same minute as a result at another site."""
     rows = actual_rows()
     first = rows[0]
     changed = dict(first, InspectionId="819001", InspectionType="Rough", Address="120 SAMPLE CT",
                    AccelaID3="70005", RecordID="SYN-2026-01005", CompletedClock="11:30", CompletedAmPm="AM", X=None, Y=None)
-    zoning = dict(first, InspectionId="819002", InspectorId="ZIZQQ", Address="5 EXAMPLE RD", AccelaID3="79002",
+    zoning = dict(first, InspectionId="819002", InspectorId="ZIZQQ", InspectorFirst="Jo", InspectorLast="Sample",
+                  Address="5 EXAMPLE RD", AccelaID3="79002",
                   RecordID="SYN-2026-09002", RecordType="Zoning", InspectionCategory="", CompletedClock="1:10",
                   CompletedAmPm="PM", X=None, Y=None)
     unreadable = dict(first, InspectionId="819003", AccelaID3="79003", RecordID="SYN-2026-09003",
                       CompletedClock="9:15", CompletedAmPm="")
-    late = dict(first, InspectionId=str(810008), InspectorId="BIZCC", Address="415 N FIXTURE LN",
+    late = dict(first, InspectionId=str(810008), InspectorId="BIZCC", InspectorFirst="Sam", InspectorLast="Test",
+                Address="415 N FIXTURE LN",
                 AccelaID3="70008", RecordID="SYN-2026-03001", InspectionType="Rough", InspectionCategory="Plumbing",
-                CompletedClock="10:40", CompletedAmPm="AM", X=None, Y=None)
-    return rows + [changed, zoning, unreadable, late]
+                CompletedClock="10:40", CompletedAmPm="AM", Status="Disapproved", X=None, Y=None)
+    far = dict(late, InspectionId="810009", Address="2 E PLACEHOLDER ST", AccelaID3="70009",
+               RecordID="SYN-2026-03002", InspectionType="Final", CompletedClock="3:10", CompletedAmPm="PM",
+               Status="Approved")
+    nobody = dict(first, InspectionId="819004", InspectorId=None, InspectorFirst=None, InspectorLast=None,
+                  Address="1702 TESTVILLE RD", AccelaID3="79004",
+                  RecordID="SYN-2026-05001", InspectionType="Final", InspectionCategory="Electrical",
+                  CompletedClock="2:05", CompletedAmPm="PM", X=None, Y=None)
+    # 6.83: entered at 9:50 AM like the stop at 103 SAMPLE CT: both still
+    # compared with their projections, and marked as sharing a minute.
+    street = street_rows()
+    shared = dict(first, **dict((k, street[1].get(k)) for k in ("InspectionId", "AccelaID3", "RecordID", "Address",
+                                                                 "InspectionType", "X", "Y")))
+    shared.update(CompletedClock="9:50", CompletedAmPm="AM", X=None, Y=None)
+    return rows + [changed, zoning, unreadable, late, far, nobody, shared]
 
 
 def build():
@@ -124,7 +162,8 @@ def build():
         DAY, rows, SOURCE, state, arrival_engine.Model(pack), calculated_at=STAMP)
     out["derived_route_only.json"] = arrival_service.build_envelope(DAY, rows, SOURCE, calculated_at=STAMP)
     out["derived_street.json"] = street_envelope()
-    out["derived_progress.json"] = street_envelope(actual_rows())
+    out["derived_review_empty.json"] = arrival_review.answer(DAY, street_envelope(), [], "2026-12-15", STAMP)
+    out["derived_progress.json"] = street_envelope(progress_actual_rows(), [cleared_row()])
     out["derived_review.json"] = arrival_review.answer(DAY, street_envelope(), review_actual_rows(), "2026-12-15", STAMP)
     return dict((k, json.dumps(v, indent=1, sort_keys=True, allow_nan=False) + "\n") for k, v in out.items())
 
@@ -136,7 +175,7 @@ def street_rows():
     return rows
 
 
-def street_envelope(actuals=None):
+def street_envelope(actuals=None, extra=()):
     """Synthetic site-time tables plus a synthetic road, through the real
     pack checker, engine factory and service. No downloaded map or city rows.
     """
@@ -167,8 +206,8 @@ def street_envelope(actuals=None):
     data = arrival_street_model.canonical(pack)
     arrival_model.parse_pack_bytes(data)
     state = {"pack": pack, "data": data, "identity": arrival_model.identity(pack, data), "origin": "share", "category": None}
-    return arrival_service.build_envelope(DAY, street_rows(), SOURCE, state, arrival_model.make_model(pack), STAMP,
-                                          actual_rows=actuals)
+    return arrival_service.build_envelope(DAY, street_rows() + list(extra), SOURCE, state,
+                                          arrival_model.make_model(pack), STAMP, actual_rows=actuals)
 
 
 def main(argv=None):

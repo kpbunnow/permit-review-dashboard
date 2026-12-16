@@ -28,7 +28,7 @@ contacted city services or completed staff acceptance.
 | ID | Question / evidence required | Status | Safe reference |
 |---|---|---|---|
 | Q-1 | The exact query or definition behind today's route spreadsheet, including its population and how it orders ties | **Answered 2026-12-13** (below) | Maintainer read the SSRS dataset query; the report file stays local |
-| Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | **Answered 2026-12-13**: `V_INSPECTION.ROUTE_ORDER` (varchar, whole positive numbers, relative rank; unset = not on a route; resulted stops keep it; ties below) | |
+| Q-2 | The route-order column: its type, what unset, zero and negative mean, how reordering works, and whether completed stops keep their order | **Revised 2026-12-14**. Positive numeric ranks set the order. A blank `G6ACTION.G6_REC_TYP` can also mean the order was cleared on result entry. See the 6.85 evidence below. | |
 | Q-3 | The assigned inspector ID/name versus result author | ID mapping checked on one inspector-day (2026-12-13); display names/20-stop comparison pending | Source findings below; Q-7 |
 | Q-4 | Scheduled/resulted/cancelled population and later changes | Route-sheet population and sample status counts established 2026-12-13; late-change/snapshot limits remain Q-8 | Source findings below |
 | Q-5 | Raw type/category and normalization | Text identical for 2,362 paired stops; vocabulary/edge spelling checks remain | Four-week comparison below |
@@ -67,8 +67,12 @@ is not committed. What it does:
 Live equivalents found on ERDBPROD (catalog metadata, 2026-12-13):
 `dbo.V_INSPECTION.ROUTE_ORDER` (varchar) and `INSPECTOR_USERID`.
 `G6ACTION.INSP_SEQ_NBR` is **not** the route order: on one inspector-day it
-repeated across stops and grouped by inspection type. `G6ACTION` has no
-route-order column; its scheduled/estimated time columns were all empty that
+repeated across stops and grouped by inspection type. **Correction
+(2026-12-14):** this intake said `G6ACTION` has no route-order column; it has
+one. The maintainer's copy of the `V_INSPECTION` definition shows
+`ROUTE_ORDER = NULLIF(G6ACTION.G6_REC_TYP,'')`: the order is stored in a
+column whose name does not say so, and the search here looked only for
+order-like names. Its scheduled/estimated time columns were all empty that
 day. On that inspector-day, the Accela Inspections screen's 15 stops were
 exactly the inspector's `G6_STATUS = 'Scheduled'` rows; a Rescheduled and a
 Cancelled row were not shown. `GA_USERID` is the inspector selected on that
@@ -82,8 +86,8 @@ whether `ROUTE_ORDER` is set gave **identical** results live
 (`V_INSPECTION` + `V_RECORD` on ERDBPROD) and in the `AccelaReporting` copy
 (`BI_PERMIT_INSPECTION` + `BI_PERMIT_RECORD`): 83 rows with an order (32
 Scheduled, 41 Approved, the rest Failed/No Access/Not Approved/partial) across
-4 inspectors, and 62 without an order (excluded by the sheet). Resulted stops
-keep their order. A Cancelled row had no order. No Rescheduled rows appear in
+4 inspectors, and 62 without an order (excluded by the sheet). Some results in that sample retained an order.
+The December 14 check below found that this does not hold for every day. A Cancelled row had no order. No Rescheduled rows appear in
 `V_INSPECTION` (a Rescheduled `G6ACTION` row that day was absent). Same-day
 behaviour (reorders after the nightly copy) is still Q-8.
 
@@ -163,14 +167,14 @@ comparison is still pending.
 
 | Field | Current mapped source / meaning | Remaining check |
 |---|---|---|
-| Agency / AccelaID1–3 | MADISON and `V_INSPECTION.T_ID1..3` | Q-7 parent comparison |
+| Agency / AccelaID1–3 | MADISON and `B1PERMIT.B1_PER_ID1..3` (6.85; `V_INSPECTION.T_ID1..3` before, the same columns) | Q-7 parent comparison |
 | InspectionId / RecordID | Inspection number / public record number | Do not assume globally unique inspection numbers |
-| ScheduledDate / RouteOrder | Scheduled date and `V_INSPECTION.ROUTE_ORDER`; numeric relative order | Same-day changes; different-site ties |
-| InspectorId | `V_INSPECTION.INSPECTOR_USERID` | Q-3/Q-7 intended assignee |
+| ScheduledDate / RouteOrder | `G6ACTION.G6_ACT_DD` and `G6ACTION.G6_REC_TYP` (6.85; what `V_INSPECTION`'s `DATE_SCHEDULED` / `ROUTE_ORDER` read); numeric relative order. Cleared when a result is saved (below) | Same-day changes; different-site ties |
+| InspectorId | `G6ACTION.GA_USERID` (the inspection record's own inspector, as its name `GA_FNAME`/`GA_LNAME`; 6.83, and only that from 6.85, which is what `V_INSPECTION.INSPECTOR_USERID` read) | Q-3/Q-7 intended assignee |
 | InspectorFirst/Last | Joined G6ACTION name fields | Verify names against the assigned user |
 | Address | `ROUTE_ADDRESS_SQL`, primary address first, sheet format | 48 unmatched text cases |
 | InspectionType / InspectionCategory | Inspection type / **record** category | Edge spelling/normalization checks |
-| Status / ResultType | Raw status/result from the inspection view | Keep full routed population; no added status filter |
+| Status / ResultType | `G6ACTION.G6_STATUS` / `INSP_RESULT_TYPE` (the result type blank while Scheduled, as the view gave it) | Keep full routed population; no added status filter |
 | X / Y | Nullable primary-address grid coordinates in feet | 95% observed coverage is not universal |
 
 Raw route fields have named budgets and required identity/date checks. X/Y are
@@ -191,11 +195,13 @@ Over the same four weeks of routed stops (2,362), read live through ERDBPROD:
 
 The actuals report filters: `REC_STATUS = 'A'` on both tables, status not Rescheduled or Scheduled, `B1_PER_GROUP = 'Permitting'`, types Building and Zoning, by completion date.
 
-**Actuals query, verified on a city PC (2026-12-13):** `INSPECTION_ACTUALS_SQL` (6.72, view `inspection_actuals`), `sql_dev check inspection_actuals --live --param date=2026-12-11`: ok, 96 rows, 20 columns, no problems, 5.6 s, `query_sha256` `61d545a1…`. The recorded time marks roughly when the inspector was at the site (give or take a few minutes, maintainer); it is never read as a drive or a start/finish stamp.
+**Actuals query, verified on a city PC (2026-12-13):** `INSPECTION_ACTUALS_SQL` (6.72, view `inspection_actuals`), `sql_dev check inspection_actuals --live --param date=2026-12-11`: ok, 96 rows, 20 columns, no problems, 5.6 s, `query_sha256` `61d545a1…`. The recorded time marks roughly when the inspector was at the site (give or take a few minutes, maintainer); it is never read as a drive or a start/finish stamp. **6.84:** the query adds `ResultComment` (the inspection's result note, `BACTIVITY_COMMENT` type "Inspection Result Comment", TOP 1 per inspection, trimmed to 300 characters) for Today's routes' Notes column; 21 columns, not yet checked again on a city PC.
 
 ## Query and request contract (built in 6.70, IA1)
 
-- **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`@p_date`). It reads `V_INSPECTION` joined to `V_RECORD`, `RECORD_TYPE_TYPE = 'Building'`, `ROUTE_ORDER IS NOT NULL`, the scheduled date on that day: the route sheet's population (Q-1). The address is `ROUTE_ADDRESS_SQL`: the sheet's format, primary address first (Q-6 measurements above).
+- **Fixed query:** `ROUTE_DAY_SQL` in `report_scripts.py` through `remote_batch`/ERDBPROD. SELECT-only, with one typed bound date (`@p_date`). From 6.70 to 6.84 it read `V_INSPECTION` joined to `V_RECORD`, `RECORD_TYPE_TYPE = 'Building'`, `ROUTE_ORDER IS NOT NULL`, the scheduled date on that day: the route sheet's population (Q-1). The address is `ROUTE_ADDRESS_SQL`: the sheet's format, primary address first (Q-6 measurements above).
+- **6.85: read from `G6ACTION` directly** (joined to `B1PERMIT`), with the view's own rules: both rows `REC_STATUS = 'A'`, `G6_STATUS <> 'Rescheduled'`, `B1_PER_TYPE = 'Building'`, `G6_ACT_DD` on the day, route order `G6_REC_TYP`, record category `B1_PER_CATEGORY` (as the completed-inspections query and the model's training read it). Two reasons, both from the view's definition: `V_INSPECTION` LEFT JOINs `BACTIVITY_COMMENT` twice (request and result comments) without keeping one row each, so an inspection with two such comments came back twice, and `arrival_service.check_rows` refuses a day in which one inspection appears twice; and it is slower than the table it wraps. The completed-inspections query (`INSPECTION_ACTUALS_SQL`) reads the route order and scheduled day from the same `G6ACTION` row too, instead of joining the view.
+- **6.85: a result clears the route order.** On 2026-12-14 (maintainer's SSMS check, counts and patterns only) every resulted Building inspection scheduled that day had a blank `G6_REC_TYP`, last updated (`REC_FUL_NAM` / `REC_DATE`) by its own inspector at its result time, while every Scheduled one still had its order, all saved together that morning. So the query also returns a day's inspections whose status is no longer Scheduled, that have a result type, and that have no route order (`arrival_service.order_cleared`). They stay on the board, first in their inspector's list, without a stop number or a projected time, in the order their results were entered; the planned stops keep their numbers and are projected as before. No copy of the route order is kept outside Accela (maintainer: "straight out of Accela or not at all"). The cause is being raised with Accela (seen on Android; not yet tested from the web or iOS).
 - **Registration:**
   - `DATABASE_VIEWS["route_day"]` with `"reader": "server"` (only the server's arrival service reads it; the page has no URL for it) and `_SQL_REPORTS` entry `DashboardRouteDay` / `RouteDay`, with `omit_null=False`.
   - Probe: `db_route_day_live`, counts only, today's population.
@@ -211,7 +217,8 @@ The actuals report filters: `REC_STATUS = 'A'` on both tables, status not Resche
 ### Still to verify on a city PC
 
 1. Done 2026-12-13: `python tools/sql_dev.py check route_day --live --param date=2026-12-11` answered `ok` on a city PC. It returned 83 rows (the same as the SSMS count of routed stops for that day), all 16 columns and no contract problems, in about 19 s. The query SHA-256 starts `5504357d19063d35`, matching 6.70. That is inside the 60 s timeout. The first read of a day is slow, and later reads come from the cache. If mornings run close to the timeout, measure again before raising it. Re-checked 2026-12-13 after the 6.71 coordinate change (6.72 kit): `ok`, 83 rows, all 18 columns (X and Y added), no problems, 6.9 s, query SHA-256 `3fff01c080d7d9bc`.
-2. Q-7: on a workday morning after routes are set, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
+2. 6.85: run the kit's `route_day` check again (the query changed) and compare a day's count with SSMS: the stops with a route order plus the resulted ones without.
+3. Q-7: on a workday morning after routes are set, compare about 20 stops on the Inspections board with Accela's Inspections screen (inspector, order, address, type).
 
 ## Discovery steps (DEV1, manual, on the authorized city workstation)
 

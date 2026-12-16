@@ -7,6 +7,7 @@ Synthetic only: the page fixtures' day and its synthetic completed rows
 import datetime
 import importlib.util
 import json
+import math
 import os
 import sys
 import unittest
@@ -44,25 +45,48 @@ class CompareTests(unittest.TestCase):
         self.assertEqual((r["819001"]["inspection_type"], r["819001"]["projected_type"]), ("Rough", "Final"))
         self.assertEqual(r["819002"]["result"], "no_projection")
         self.assertEqual((r["819003"]["result"], r["819003"]["reason"]), ("not_usable", "time_unreadable"))
-        self.assertEqual(sorted(u["inspection_id"] for u in a["unentered"]), ["810002", "810004", "810009"])
+        self.assertEqual(sorted(u["inspection_id"] for u in a["unentered"]), ["810004"])
+        # 6.83: entered in the same minute as 103 SAMPLE CT; both still compared.
+        self.assertTrue(r["810002"]["same_minute"] and r["810003"]["same_minute"])
+        self.assertEqual((r["810002"]["result"], r["810002"]["reason"]), ("outside", None))
+        # 6.83: the inspector's name comes from the result itself.
+        self.assertEqual(r["819002"]["inspector_name"], "Jo Sample")
+        # 6.82: entered more than five hours after its projection; entered with no inspector.
+        self.assertGreater(r["810009"]["diff"], 300)
+        self.assertEqual((r["819004"]["result"], r["819004"]["inspector_id"]), ("no_projection", None))
+
+    def test_exact_stop_without_order_does_not_take_another_projection(self):
+        # The result has its own route row, but Accela removed its order.
+        # Another inspection on the same permit still has a projection.
+        cleared = dict(fx.street_rows()[2], RouteOrder=None, Status="Approved", ResultType="Approved")
+        route = fx.street_rows()
+        route[2] = cleared
+        from unittest.mock import patch
+        with patch.object(fx, "street_rows", return_value=route):
+            env = fx.street_envelope()
+        result = rv.answer(fx.DAY, env, fx.actual_rows(), "2026-12-15", fx.STAMP)
+        self.assertEqual(rows(result)["810003"]["result"], "no_projection")
+        self.assertFalse(rows(result)["810003"]["type_changed"])
+        self.assertIn("810004", {s["inspection_id"] for s in result["unentered"]})
+        self.assertEqual(result["source"]["order_cleared"], 1)
 
     def test_window_flag_and_signs(self):
         r = rows(answer())["810008"]
         p = r["projected"]
         self.assertEqual(r["diff"], round(640 - p["pred_min"]))           # positive: later than projected
-        self.assertEqual(r["outside_by"], round(640 - p["latest_min"]))
+        self.assertEqual(r["outside_by"], math.ceil(640 - p["latest_min"]))
         self.assertTrue(r["flag"])
         self.assertGreater(r["outside_by"], rv.FLAG_MINUTES)
 
     def test_summary_and_inspectors(self):
         a = answer()
         s = a["summary"]
-        self.assertEqual((s["completed"], s["matched"], s["within"], s["outside"]), (6, 4, 1, 3))
-        self.assertEqual((s["no_projection"], s["not_usable"], s["unentered"], s["flagged"]), (1, 1, 3, 2))
+        self.assertEqual((s["completed"], s["matched"], s["within"], s["outside"]), (9, 6, 1, 5))
+        self.assertEqual((s["no_projection"], s["not_usable"], s["unentered"], s["flagged"]), (2, 1, 1, 3))
         matched = [r for r in a["rows"] if r["result"] in ("within", "outside")]
-        self.assertEqual(s["mean_diff"], round(sum(r["diff"] for r in matched) / 4.0, 1))
+        self.assertEqual(s["mean_diff"], round(sum(r["diff"] for r in matched) / 6.0, 1))
         by = dict((i["inspector_id"], i) for i in a["inspectors"])
-        self.assertEqual((by["BIZAA"]["completed"], by["BIZAA"]["matched"], by["BIZAA"]["unentered"]), (4, 3, 2))
+        self.assertEqual((by["BIZAA"]["completed"], by["BIZAA"]["matched"], by["BIZAA"]["unentered"]), (5, 4, 1))
         self.assertEqual(by["BIZAA"]["inspector_name"], "Pat Example")
         self.assertEqual(by["ZIZQQ"]["matched"], 0)
 
@@ -99,7 +123,49 @@ class CompareTests(unittest.TestCase):
                 imports.update(a.name for a in node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 self.assertNotIn(node.func.id, ("open", "print"))
-        self.assertEqual(imports, {"arrival_actuals", "arrival_engine"})
+        self.assertEqual(imports, {"arrival_actuals", "arrival_engine", "math"})
+
+
+class SameMinuteTests(unittest.TestCase):
+    def test_compared_but_still_left_out_of_training(self):
+        # 6.83 (maintainer): the review compares a shared-minute result;
+        # training keeps leaving it out.
+        import arrival_actuals
+        kept, skipped = arrival_actuals.training_stops(fx.review_actual_rows())
+        self.assertEqual(skipped.get("same_time_apart"), 2)
+        self.assertEqual(rows(answer())["810003"]["result"], "outside")
+
+    def test_a_cancelled_shared_minute_stays_cancelled(self):
+        actual = fx.review_actual_rows()
+        for x in actual:
+            if x["InspectionId"] == "810002":
+                x["Status"] = "Insp Cancelled"
+        r = dict((x["inspection_id"], x) for x in answer(actual)["rows"])
+        self.assertEqual((r["810002"]["result"], r["810002"]["reason"]), ("not_usable", "cancelled"))
+
+
+class CategoryTests(unittest.TestCase):
+    def test_four_categories(self):
+        # 6.82: the comparison shows only Building, Plumbing, Electric, HVAC.
+        g = rv.category_group
+        self.assertEqual(g("Electrical", "Rough"), "Electric")
+        self.assertEqual(g("New HVAC", "Final"), "HVAC")
+        self.assertEqual(g("New Plumbing", "Final"), "Plumbing")
+        self.assertEqual(g("Raze", "Final"), "Building")
+        self.assertEqual(g("Early Start Program", "Final"), "Building")
+        self.assertEqual(g("Mechanical", "Final"), "HVAC")
+        self.assertEqual(g("Zoning", "Final"), "Building")
+        self.assertEqual(g("", "Gas Piping", "Building"), "HVAC")
+        self.assertEqual(g(None, "Sewer", "Building"), "Plumbing")
+        self.assertEqual(g(None, "Final", "Electric"), "Electric")
+        self.assertEqual(g(None, "Final", "Zoning"), "Building")
+        self.assertEqual(g(None, None), "Building")
+
+    def test_every_row_has_one(self):
+        a = answer()
+        self.assertTrue(a["rows"] and a["unentered"])
+        for r in a["rows"] + a["unentered"]:
+            self.assertIn(r["category"], rv.CATEGORIES)
 
 
 class RuntimeTests(unittest.TestCase):
@@ -132,7 +198,7 @@ class RuntimeTests(unittest.TestCase):
         code, body = self.runtime().review()
         a = json.loads(body)
         self.assertEqual((code, a["date"], a["state"]), (200, "2026-12-14", "complete"))
-        self.assertEqual(a["summary"]["matched"], 4)
+        self.assertEqual(a["summary"]["matched"], 6)
         self.assertEqual(a["model"]["identity"]["model_version"], "synthetic-street")
         self.assertNotIn("geocodes", body.decode("utf-8"))
 

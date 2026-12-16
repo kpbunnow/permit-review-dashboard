@@ -53,6 +53,54 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.src-badge[data-report=tasks]').getAttribute('data-state'),'current');
     });
 
+    await scenario("6.87: a Zoning Letter only the task list names is listed under Sign/Letter", async p=>{
+      const extra='<Details RecordID="ZONZL-2026-0009" ProcessId="8" StepId="2" Task="Zoning Review" Status="Assigned for Review" StatusDate="2026-03-05T00:00:00" Active="Y" Complete="N" AssignedTo="Letter Reviewer" ActionBy="Letter Reviewer" Address="9 EXAMPLE ST" Description="Zoning letter" />';
+      await p.route('**/db/tasks.xml',r=>r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(await p.locator('input[name=rt][value=sign]').locator('..').innerText().then(t=>/Sign\/Letter/.test(t)),true);
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      const row=p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2026-0009"]');
+      await row.waitFor();
+      assert.equal(await row.locator('.badge.sign').innerText(),'Letter');
+      assert.match(await row.innerText(),/9 EXAMPLE ST/);
+      assert.match(await row.innerText(),/Letter Reviewer/);
+      assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZON-TEST-0005"] .badge.sign').innerText(),'Sign');
+      // Its Full details, Metrics and My work read it like any record (no contacts, no balance).
+      await (await openDetails(row)).click();
+      const details=await p.locator('#drawer').innerText();
+      assert.match(details,/ZONZL-2026-0009[\s\S]*Zoning Review/);
+      assert.match(details,/Earliest task date/i);
+      assert.doesNotMatch(details,/Sign permit/i);
+      await p.locator('#drawerClose').click();
+      await p.locator('#metricsBtn').click();
+      assert.match(await p.locator('#metricsPanel').innerText(),/Letter Reviewer\t1/);
+      await p.locator('#metricsBtn').click();
+      await p.locator('#workCenterBtn').click();
+      await p.locator('#workCenterBtn').click();
+      await p.locator('input[name=rt][value=zon]').locator('..').click();
+      assert.equal(await p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2026-0009"]').count(),0);
+    });
+
+    await scenario("Sign/Letter keeps signs and warns about missing zoning letters", async p=>{
+      await p.route('**/db/tasks.xml',r=>r.fulfill({status:502,body:'database unavailable'}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      assert.match(await p.locator('#sourceBanner').innerText(),/Zoning letters may be missing/);
+      assert.equal(await p.locator('.rec:not(.hidden) .badge.sign').first().innerText(),'Sign');
+    });
+
+    await scenario("Sign/Letter can load a letter from Assignments alone", async p=>{
+      const extra='<Details RecordID="ZONZL-2099-0001" Task="Zoning Review" AssignedDate="2026-03-05T00:00:00" Active="Y" Complete="N" />';
+      await p.route('**/*.xml',r=>r.request().url().endsWith('/db/tasks.xml')
+        ? r.fulfill({contentType:'application/xml',body:tasksXml.replace('</Details_Collection>',extra+'</Details_Collection>')})
+        : r.fulfill({status:502,body:'database unavailable'}));
+      await p.goto(origin);
+      await p.locator('input[name=rt][value=sign]').locator('..').click();
+      const row=p.locator('.rec:not(.hidden)[data-record-id="ZONZL-2099-0001"]');
+      await row.waitFor();
+      assert.match(await row.locator('.rec-date').getAttribute('title'),/Since earliest task date/);
+    });
+
     await scenario("6.26: a saved Other reviews view opens the first view instead", async p=>{
       await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'other'})));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);

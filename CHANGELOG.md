@@ -1,5 +1,118 @@
 # Changelog
 
+## 6.93
+
+- **Online Permits** warns about missing data behind queue counts and loads Intake when reopening a saved No review needed queue. Counts waiting for data show **…**. An empty list also warns when its data gets old.
+- **Issued permits** flags how many listed permits lack an inspection summary, even when the query succeeded. A repeated summary is refused. Missing results stay unknown.
+- **Earlier day** checks changed inspection types within the same inspector, parent record and site. This speeds up comparisons while keeping the same matching rules.
+- **Inspections** prints all matching earlier-day results even when groups are folded. Saved filters wait for inspections to load. A notice explains when the browser cannot save a change.
+
+The developer kit now checks audit options before running queries. It includes contacts with blank optional fields in duplicate and coverage checks, isolates unreadable answers and protects saved baselines after failed or narrower runs.
+
+## 6.92
+
+Staff experience (maintainer's request):
+
+- **Incomplete information is flagged.** A yellow note beside the count says when the open view may be missing something, and what: its own data, or anything it reads alongside (for example the inspection summary or contacts in Issued permits, or the Assignments list in Sign/Letter). It covers data that is still loading, failed, could not be refreshed, is more than four hours old or is limited, and the note's tooltip says what that data is used for. A view tab is now also marked when such data failed, not only when the view's own data did. The note goes away once everything has loaded.
+- **Inspections keeps your place on refresh**, now to the inspection at the top of the screen, even inside one long inspector list where a result above it was entered (6.90 kept only the group in place).
+- **Collapse all / Expand all** in Today's routes and Earlier day's results fold or open every inspector group at once; groups a later read adds follow the choice. Earlier day's results' groups now fold by their heading, as Today's routes' do.
+- **Optional personal defaults for Inspections**, on this computer only: **Save my choices** remembers the inspectors, category, status, sort and Hide completed; **Open the dashboard here** opens on Inspections instead of the permit lists. (The permit lists' **Save my filters** already keeps each view's filters and the view to open on.)
+
+## 6.91
+
+Maintenance release: nothing staff see changes. The dashboard's rules for completed, active and outstanding work now come from one place, and inspection results are read once per refresh instead of twice; screens and counts are the same as 6.90.
+
+- **Developer kit: every query checked at once** (`tools/sql_dev.py audit`; developers only, nothing staff see changes). Offline, and in CI, every registered query is checked for structure, its contract columns, a declared row key, table aliases that clash without regard to case (the error 1011 that broke Today's routes in 6.85) and column qualifiers that name no table. On a city PC, `audit --live` asks SQL Server to compile each query without running it, then runs it once and reports the sign-in, query, row-reading, transfer and check times separately, the rows, each column's SQL type, rows that repeat the row key and companion permits missing or extra. `--write-baseline` / `--baseline` record and compare columns, types, rows and times: a column removed or a type changed with no change to the query is reported as a problem, a much slower query or far fewer rows as a warning. Every query's result columns and key are now listed in `docs/SOURCE_MANIFEST.json`, and tests hold the page's row keys and columns to them. The database script adds the timings and types only when the kit asks (`REPORT_SQL_PROFILE`); staff answers are unchanged.
+- **Shared definitions of completed, active and outstanding work.** An inspection's states (completed, outstanding, resulted, cancelled) are defined once in `arrival_actuals.py`, and a workflow task's states (completed, active, outstanding, set aside) and inspection outcomes once in the new page partial `src/js/31-work-states.js`. Site Plan, Issuance, Assignments, Historic, the issued queues and Today's routes read them instead of keeping their own copies; tests hold the fixed SQL to the same definitions, and fail if a file keeps its own copy. Each entered inspection is now read once per answer instead of twice (`entered_results`, today's later stops). The answers are unchanged (the render goldens did not move).
+- **Performance regression tests**: report parsing, categories, the issued queues and the inspection reads are checked to grow in step with the rows (four times the rows must stay well under eight times the time; a quadratic control proves the check would notice).
+- **Source contract tests before more views**: every synthetic database fixture must pass the server's own answer checks, use only columns its query returns and repeat no row key (`tests/test_source_fixtures.py`). It found the issued-contacts row key was not unique (every person contact sorts as 3); the key now names every identifying column. The issued and intake fixtures gained the columns their contracts list.
+
+## 6.90
+
+- Today's routes and Earlier day's results defer layout of offscreen inspector groups. The board reserves space based on the filtered rows and keeps your place on refresh. Search, Copy list and Print still include matching inspections beyond the screen. Printed routes also keep rows together across page breaks.
+
+## 6.89
+
+- Today's routes uses the displayed status for filters, search and Copy list. Failed results reads are visible even with projected times off. A completed inspection no longer gets a new forecast when its result time is missing or unreliable.
+- Earlier days flag cleared route orders. An inspection without a projection cannot take another stop's time on the same permit. Search and inspector choices stay in sync across views and dates.
+- Sign/Letter can show letters when only Assignments loads and warns when that list is missing or stale. Full details identifies zoning letters and labels the task date used when there is no intake date.
+
+- **Earlier day's results: AM/PM slips stand out** (maintainer's request). Every entered time that looks like an AM/PM slip (before 6:00 AM or from 7:00 PM) is listed in its own **AM/PM** group, first, with an Inspector column, and the whole row is highlighted. It is no longer repeated in its inspector's table; the inspector totals are unchanged. Copy list puts these rows first too.
+
+## 6.88
+
+Fixes from a review of recent changes:
+
+- **Zoning Letters with more than one open Zoning Review task** (for example a second review cycle) showed the status of whichever task the list returned first. They now show the most recent one, as permits from the report do, and are aged from the earliest of their tasks.
+- **Manual** is hidden when the dashboard is opened straight from its file (with no server there is no manual to open), instead of leading to a missing page.
+- The server answers a `HEAD` request for the manual the way it answers `GET`.
+
+## 6.87
+
+**Zoning Letters and the user manual** (maintainer's requests):
+
+- **Sign is now Sign/Letter.** Zoning Letters (record numbers starting `ZONZL`) are listed there beside sign permits, badged **Letter**. They are not in the active workflow report (its view lists none of them), so the dashboard builds each one from its open **Zoning Review** task in the live task list: address, description, Zoning Review status, last action, current assignee and comments. They have no contacts or balance on the page, and a letter leaves the list when its Zoning Review task is finished. The view's id stays `sign`, so saved filters keep working. No query changed.
+- **Manual** button in the header, beside Report a problem: opens the staff user manual in its own window. The manual is now built into every release (it matches the installed version and needs no network or shared drive).
+
+## 6.86
+
+- **Fix: Today's routes failed to load in 6.85** ("Today's inspection routes could not be read"). The new route query named the permit table `A` and the address lookup `a`; SQL Server treats those as the same name (error 1011). The address lookup is now `ad`, as in the completed-inspections query, and a test now refuses two table names that differ only in case. **Rerun the SQL kit's `route_day` check on a city computer before deploying.**
+
+## 6.85
+
+**Today's routes read straight from Accela's inspection table** (maintainer's request):
+
+- **Resulted inspections stay on the board.** Accela clears an inspection's route order when its result is saved (on December 14 every resulted inspection had lost its order, at the moment the result was entered), so they used to drop off Today's routes and the Actual arrival, Status and Notes columns stayed mostly empty. They now stay at the top of their inspector's list, in the order their results were entered, marked **Resulted; route order cleared in Accela**, with no stop number or projected time. The other stops keep their numbers and their projected times. Nothing is stored outside Accela.
+- **Routes come from `G6ACTION` itself**, not the `V_INSPECTION` view, with the same rules. The view's route order is `G6ACTION.G6_REC_TYP`; the view joins request and result comments without keeping one of each, so an inspection with two such comments could appear twice and stop the whole day's routes from loading. The completed-inspections query reads the route order and scheduled day from the same row instead of the view. **Both queries changed: rerun the SQL verification kit on a city computer before deploying.**
+- The intake notes are corrected: `G6ACTION` does have a route-order column (`G6_REC_TYP`).
+
+## 6.84
+
+**Today's routes: what the inspector entered** (maintainer's request):
+
+- **Three new columns** after Projected arrival: **Actual arrival** (the result time the inspector entered in Accela), **Status** (the entered result, else the route's status, Scheduled until then) and **Notes** (the inspector's result comments). They fill in through the day as results are entered; the projected time stays beside them, dimmed, for comparison. Copy list adds Actual Arrival, Status and Notes (its own explanations are now "Projection Note"), and the search reads the notes.
+- **Notes come from the completed-inspections query**, which now also returns each inspection's result comment (the same "Inspection Result Comment" rows an issued permit's Full details shows; one per inspection, trimmed to 300 characters). **The query changed: rerun the SQL verification kit on a city computer before deploying.** Notes are shown on the page only: they are not part of approvals and not kept in the accuracy history.
+- Entered results are now read whenever today's routes are, not only when a projection model is published, so the new columns work without projected times.
+- **Tighter columns.** Each column is only as wide as its contents, with Notes taking the rest of the row; the column names stay aligned with every row.
+- **How close were the projected times?** is removed from the bottom of Today's routes: the actual arrival beside each projection replaces it. (This computer still keeps its shown times; Earlier day's results compares any past day.)
+
+## 6.83
+
+**Inspections and the header** (maintainer's requests):
+
+- **Report a problem is in the header**, beside Refresh data and the display settings, in every section. It was inside Support details at the foot of the page.
+- **Earlier day's results compares a result entered in the same minute as one at another site.** It used to be left out as "Same minute as an inspection at another site"; it is now compared with its projection like any other and notes "Same minute as another site" under its time. Training on approved days still leaves such stops out, since their entered time is probably not the arrival.
+- **Projected, no result entered** highlights a stop whose status is no longer Scheduled.
+- **Inspectors come from the inspection itself.** Earlier days take each result's inspector code and name from that completed inspection (the completed-inspections query now returns its `GA_FNAME` / `GA_LNAME`, staff names only). Today's routes take the code from the same inspection record as the name (`GA_USERID`, the column the results and the model's training use), with the route view's code only when that record has none. **Both queries changed: rerun the SQL verification kit on a city computer before deploying.**
+- **Today's routes, new columns** under each inspector: Permit, Site address, Inspection type, Category, and Projected arrival last, with column names over each list. Category is one of Building, Plumbing, Electric or HVAC (as in Earlier day's results); the Category filter and Copy list use the same four.
+- **Inspections search works like the permit lists'**: each word must appear somewhere in the inspection (permit, address, inspector, type, category or status, in any order), the words are marked where they appear, and the one search box applies to both Today's routes and Earlier day's results. It used to match only one exact phrase in the permit, address, inspector or type, on today's routes only.
+- **The Inspections section looks like Building Code Review**: one white bar across the top with the Today's routes / Earlier day's results switch and that view's choices (same buttons, lists and search box), then the freshness line with Refresh inspections, Copy list and Print, then the lists at full width.
+- **Less technical text.** The box above Earlier day's results (the model name, its hash, "calculated again from the route sheet") is gone; what the columns mean is in their tooltips. Today's box no longer lists the model, its calibration day or how travel is measured; it keeps the notices that change how far a time can be trusted.
+
+## 6.82
+
+**Earlier day's results, reorganized** (the approved layout):
+
+- **Names only.** Inspector headings, the summary table, the Inspector list and the "Projected, no result" list show the inspector's name, not the Accela code (the code appears only when no name came with that day's routes). Inspectors are listed by name.
+- **A missing name fixed.** When an inspector's stops spelled the name differently (for example one stop with the surname only), the route had no name at all. The route now takes the full first-and-last name, then the most common spelling, so the name always shows.
+- **New column order** in each inspector's table: Permit, Site address, Inspection type (still noting "Was …" when the type was changed on site), Category (only Building, Plumbing, Electric or HVAC), Projected arrival (with its window), Actual arrival (when the result was entered), Difference, Inspection status (exactly as Accela records it), and last Within / outside ("Within", "Outside by N min", the reason an entered time could not be used, or "No projection").
+- Inspections with no projection now sit in their inspector's own table; the separate "Entered, no projection" list is only for results entered with no inspector.
+- A row more than 300 minutes from its projection (either way) is highlighted in red.
+- The summary table ends with an **All inspectors** total row.
+- The **more than 45 min outside**, **entered, not compared** and **projected, no result** cards are now filters (the same as **Show**; press again to show everything). **Show** gained **Projected, no result**. The summary always covers the full day.
+- **Copy list** follows the new order with the inspector's name first, and includes the projected stops with no result when they are shown.
+
+## 6.81
+
+Final deployment review of 6.77–6.80:
+
+- Live progress reuses the entered visit for another inspection at that same address, without inventing a new drive/site duration. Low-confidence windows use the full route's visit count. The three-minute transition policy and model schemas 1/2 remain compatible.
+- Accuracy excludes already-resulted and same-minute-or-later responses; bounded distinct forecast revisions retain the latest eligible forecast through delayed result reads. Damaged local history is ignored safely. Scores wait until at least two calendar days and after the following city working day; older cached scores are recomputed once under the corrected policy. First loaded is no longer labelled Morning.
+- Accuracy and historical comparison reads have separate bounded channels, so slow past-day queries cannot hold today's board lock. Duplicate requests return actionable busy messages. Accuracy stops starting further queries after its read budget.
+- Earlier-day type-change fallback requires the same inspector, Accela parent and site, different types and an unambiguous match on both sides. Unusable results cannot steal a candidate. Zero-result inspectors stay in summaries/filters. Outside-window distances round upward and flags use the actual boundary.
+- The page rejects wrong-day comparisons, duplicate/incomplete identities, unsupported models and inconsistent summaries. Completed-result and route budgets stay separate. Retry/refresh messages identify what is still being read.
+- [Deployment checks](docs/DEPLOYMENT_CHECKS_2026-12-14.md) separate automated evidence from pending city acceptance. No live SQL/SSRS/Accela, staff deployment, model activation or source/query change was performed during the review.
+
 ## 6.80
 
 - **Earlier day's results skips city holidays.** The view now opens on the previous working day, skipping weekends and City of Madison holidays (the Monday after Christmas 2026 opens on Wednesday the 23rd; the Monday after Thanksgiving on the Wednesday before). The server uses the same holiday rules as the page's business-day counts, including Ho-Chunk Day, Christmas Eve and New Year's Eve, a Sunday holiday observed on Monday and a Saturday holiday closing no weekday. A test holds the two copies of the rules to the same answer for 2020-2045.

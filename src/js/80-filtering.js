@@ -484,12 +484,12 @@ function syncQueueChips(rt){
 }
 
 // The number on one queue chip, or "\u2026" while a report it needs has not
-// arrived. The parent's own count reads its report and, when it declares
-// one, the report its excludes come from (6.55: Ready To Issue reads "main").
+// arrived or lacks summaries. Each queue needs its own report and any
+// additional source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
-  if (needIds.some(function(id){ return !(reports[id] && reports[id].ok); })) return "\u2026";
+  var needIds = [k.report || "main"].concat(k.countsNeed ? [k.countsNeed] : []);
+  if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   return String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
@@ -602,6 +602,10 @@ function rowClock(r, rt){
     return { days: parseInt(tDays, 10), date: tStxt, label: "Since status " + tStxt,
              from: "the review's status date, " + tStxt };
   }
+  if (r.hasAttribute("data-task-start")) {
+    return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since earliest task date " + intakeTxt,
+             from: "the earliest assignment or status date, " + intakeTxt };
+  }
   return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since " + start + " " + intakeTxt,
            from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)" };
 }
@@ -656,7 +660,7 @@ function updateHeaderDates(rt, rows){
     // The date only (6.15); which date it is ("Since status", "Since
     // intake") is in its hover text. Only a real date is shown: echoing an
     // unparseable value looks like a rendering fault to staff.
-    var shownDate = /\d/.test(dateLabel) ? dateLabel.replace(/^Since \S+\s/, "") : "";
+    var shownDate = /\d/.test(clock.date) ? clock.date : "";
     dateSpan.textContent = shownDate;
     if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
   });

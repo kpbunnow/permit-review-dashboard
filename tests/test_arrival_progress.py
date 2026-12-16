@@ -52,7 +52,7 @@ class ProgressTests(unittest.TestCase):
         # and in route order.
         p4, p5 = stops["810004"]["prediction"], stops["810005"]["prediction"]
         self.assertEqual((p4["basis"], p5["basis"]), ("progress", "progress"))
-        self.assertGreater(p4["pred_min"], 590)
+        self.assertEqual(p4["pred_min"], 590)  # the next inspection is at the anchor's same site
         self.assertGreater(p5["pred_min"], p4["pred_min"])
         self.assertLessEqual(p4["earliest_min"], p4["pred_min"])
         self.assertGreaterEqual(p4["latest_min"], p4["pred_min"])
@@ -113,6 +113,27 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(env["progress"]["state"], "unavailable")
         self.assertEqual([s["prediction"] for s in env["stops"]], [s["prediction"] for s in morning["stops"]])
         self.assertTrue(all(s["actual"] is None and s["progress"] is None for s in env["stops"]))
+
+    def test_entered_without_reliable_clock_is_never_a_future_visit(self):
+        actuals = fx.actual_rows()
+        actuals[1]["CompletedAmPm"] = ""
+        env = fx.street_envelope(actuals)
+        stop = by_id(env)["810003"]
+        self.assertEqual(stop["progress"], "done")
+        self.assertIsNone(stop["actual"])
+        self.assertEqual(stop["prediction"], by_id(fx.street_envelope())["810003"]["prediction"])
+        self.assertNotIn(stop["key"], acc.record(None, env, 530)["stops"])
+        self.assertEqual(env["routes"][0]["progress"]["through_min"], 522)
+
+    def test_result_on_route_alone_is_not_a_forecast(self):
+        env = fx.street_envelope([])
+        stop = by_id(env)["810001"]
+        self.assertNotIn(stop["key"], acc.record(None, env, 500)["stops"])
+
+    def test_missing_results_are_reported_with_times_off(self):
+        env = svc.build_envelope(DAY, fx.street_rows(), fx.SOURCE, actuals_failed=True)
+        self.assertEqual(env["progress"]["state"], "unavailable")
+        self.assertEqual(len(env["stops"]), len(fx.street_rows()))
 
     def test_route_only_reads_nothing(self):
         env = svc.build_envelope(DAY, fx.street_rows(), fx.SOURCE, actual_rows=fx.actual_rows())
@@ -188,15 +209,19 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(body["progress"]["state"], "unavailable")
         self.assertTrue(any(s["prediction"] for s in body["stops"]))
 
-    def test_times_off_reads_no_results(self):
+    def test_times_off_shows_results_without_reprojecting(self):
         rt = self.runtime(fixture_source(fx.actual_rows()))
         rt.times = False
-        self.assertEqual(json.loads(rt.predictions(DAY)[1])["progress"]["state"], "not_read")
+        body = json.loads(rt.predictions(DAY)[1])
+        self.assertEqual(body["progress"]["state"], "not_read")
+        self.assertTrue(by_id(body)["810001"]["entered"])
 
     def test_history_is_kept_and_scored(self):
         with tempfile.TemporaryDirectory() as folder:
             store = acc.SnapshotStore(os.path.join(folder, "arrival_history"))
-            source = fixture_source([])
+            # The route read at 8 a.m. must also predate the first result.
+            rows = [dict(r, ResultType="", Status="Scheduled") for r in fx.street_rows()]
+            source = svc.FixtureRouteSource(json.dumps({"rows": rows, "actuals": []}).encode("utf-8"))
             rt = self.runtime(source, store)
             self.clock.at = datetime.datetime(2026, 12, 14, 14, 0, tzinfo=datetime.timezone.utc)     # 8:00 AM
             rt.predictions(DAY)

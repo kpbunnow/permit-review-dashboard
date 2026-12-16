@@ -96,7 +96,11 @@ For land use work, use [Site Plan Review](#site-plan-review).
    See [Metrics](#metrics).
 4. **Save my filters:** keep your view and filters for next time.
    See [Saved filters](#save-my-filters).
-5. **Display settings:** change row spacing and theme.
+5. **Report a problem:** email the maintainer what went wrong, with this
+   computer's support details. See [Report a problem](#report-a-problem).
+6. **Manual:** open this user manual in its own window. It is the manual for
+   the version you are running and needs no network.
+7. **Display settings:** change row spacing and theme.
    See [Display settings](#display-settings).
 
 ## Sections and views
@@ -110,8 +114,8 @@ Inspections has a route board and appears when its source is enabled.
 | View | Start here for |
 |---|---|
 | Building Code | Building Code / Plan Review tasks and permits worked from that list. |
-| Zoning | Zoning Review tasks, except sign permits. |
-| Sign | Sign permits, which use the Zoning Review task. |
+| Zoning | Zoning Review tasks, except sign permits and zoning letters. |
+| Sign/Letter | Sign permits and zoning letters, which use the Zoning Review task. |
 | Historic | Unfinished Landmarks / Historic Preservation reviews. |
 | Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
 | Issued permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
@@ -123,39 +127,76 @@ The **Inspections** section shows today's routed Building inspections. Routes
 are entered by inspectors in the morning; before then a route can be empty.
 This board is separate from the [Issued permits](#issued-permits) follow-up lists.
 
-- Use search, inspector/category/status filters, sort and **Hide completed**
-  to choose what you see. These choices do not change the full route calculation.
-- Select an inspector heading to fold or open the group. **Copy list** and
-  **Print** use the matching inspections, one row per inspection.
-- Use **Refresh** on the board or **Refresh data** in the header after a change.
+- Each inspector's stops show the permit, site address, inspection type,
+  category (Building, Plumbing, Electric or HVAC), projected arrival, then
+  what the inspector entered in Accela as results come in during the day:
+  **Actual arrival** (the result time entered), **Status** (Scheduled until a
+  result is entered) and **Notes** (the inspector's result comments, up to 300
+  characters).
+- Use the bar at the top (inspector, category, status, sort and
+  **Hide completed**) to choose what you see. These choices do not change the
+  full route calculation.
+- The **search** box at the right of the bar works as it does for permits: each
+  word you type must appear somewhere in the inspection (permit, address,
+  inspector, type, category, status or notes), and the words are marked where they
+  appear. The same search also applies to **Earlier day's results**.
+- Select an inspector heading to fold or open the group. **Collapse all** and
+  **Expand all** (below the bar) fold or open every group at once, in both
+  Today's routes and Earlier day's results; groups that appear after a refresh
+  follow the same choice. **Copy list** and **Print** use the matching
+  inspections, one row per inspection, folded or not.
+- A refresh keeps your place: the inspection at the top of your screen stays
+  where it was, even inside a long inspector list.
+- **Save my choices** remembers the inspectors, category, status, sort and
+  **Hide completed** on this computer. Choices apply when inspections load.
+  Until then, the save button is off. When it reads **Choices saved**, select it
+  to forget them. Tick **Open the dashboard here** to open on Inspections
+  instead of the permit lists. Both are optional and affect only you.
+- Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
-- A time appears only when a compatible published model is available and
-  times are enabled. Otherwise the board shows route order without times.
-- A time is a **projection, not an appointment**. Once an inspector enters a
-  result in Accela, the stop shows **Done** and the time the result was
-  entered, and the stops after it are projected again from that result. A
+- **Projected arrival** is an estimate. It appears when times are enabled and
+  a model is available. **Actual arrival** shows the time entered in Accela.
+  You can still see results when projections are off. If results fail to load,
+  select **Refresh inspections** and check Accela before relying on the list.
+- A result marks the stop complete. A reliable result time also updates
+  estimates for later stops. A
   stop before it with no result of its own says **No result yet**: probably
   done, not entered. Results are often entered late, so check freshness and
   incomplete-route notices before answering a caller. Tied orders at different
   sites may swap.
-- **How close were the projected times?** (below the board) compares the times
-  this computer showed with the entered times over the last ten days it kept.
-- **Earlier day's results** (the switch under the heading) shows a past day's
-  morning projection beside each inspection's entered time: summary cards,
-  one row per inspector, then every inspection with its difference and whether
-  it fell within the window. It opens on the previous working day (weekends and city
-  holidays skipped); choose another
-  with **Day**. **Copy list** gives the same columns as the emailed comparison
-  spreadsheet.
+- Accela may clear an inspection's route order when its result is saved. Those
+  inspections stay on the board, at the top of their inspector's list in the
+  order their results were entered, marked **Resulted; route order cleared in
+  Accela**, with no stop number or projected time.
+- **Earlier day's results** uses the current model and the route order still
+  in Accela. It cannot recreate a cleared order or tell you exactly what staff
+  saw that morning. You see summary cards, one row per inspector by name
+  with an **All inspectors** total, then each
+  inspector's inspections: permit, site address, inspection type, category
+  (Building, Plumbing, Electric or HVAC), projected arrival, actual arrival
+  (when the result was entered), difference, the inspection status as Accela
+  records it, and last whether it was within the window ("No projection" when
+  the stop was not projected). A row more than 300 minutes from its projection
+  is red. An entered time that looks like an AM/PM slip (before 6:00 AM or
+  from 7:00 PM, for example 2:15 AM for an afternoon visit) is listed first,
+  in its own highlighted **AM/PM** group with the inspector's name, and not
+  again under the inspector; check and correct those times in Accela. A
+  result entered in the same minute as one at another site is still
+  compared, and says so under its time. In **Projected, no result entered**, a
+  stop whose status is no longer Scheduled is highlighted. Inspector names come
+  from the inspection result itself. It opens on the previous working day (weekends and city holidays
+  skipped); choose another with **Day**. Summary cards cover the full day;
+  Inspector and Show narrow the inspection rows, and the **more than 45 min
+  outside**, **entered, not compared** and **projected, no result** cards
+  are filters too (press again to show everything). **Copy list** copies the
+  rows shown, in the same order (AM/PM rows first). A type-change match must be on the same
+  permit and be clear. Work on another permit or an ambiguous match stays
+  unpaired.
 
 New releases enable routes and times by default. Your support contact can turn
-either off in the computer's settings. Staff acceptance and the 20-stop Accela
-comparison are still pending; verify the current record in Accela. When a street
-model is active, the board says **Street-network travel with a 3-minute transition
-between visits**. It also reports travel legs that use an estimate because no
-street route was available. Consecutive inspections at one address share one
-arrival, with each inspection still shown. Your support contact handles model
-updates and rollback; staff need no model commands.
+either off. Check Accela before giving a time to a caller. The street model
+allows three minutes between visits. Consecutive inspections at one address
+share an arrival time and each inspection has its own row.
 
 ### Building Code and Zoning
 
@@ -180,12 +221,21 @@ Permits worked from Building Code's **At Permit Issuance** card are left out of
 Online Permits' **Ready To Issue** queue. If you cannot find one there, check
 Building Code. See [Missing permits](#a-permit-i-expected-is-missing).
 
-### Sign
+### Sign/Letter
 
-![The Sign view](images/sign-view.png "Signs use the Zoning Review task.")
+![The Sign/Letter view](images/sign-view.png "Signs and zoning letters use the Zoning Review task.")
 
-Sign permits appear under Sign, not Zoning. The review stages are similar;
-Sign can also show **At Permit Issuance**.
+Sign permits and zoning letters appear under Sign/Letter, not Zoning. The
+review stages are similar; Sign/Letter can also show **At Permit Issuance**
+for a sign permit. Each row's badge says **Sign** or **Letter**.
+
+A zoning letter (record numbers starting `ZONZL`) is listed while its
+**Zoning Review** task is open, and leaves the list when that task is
+finished. Its row comes from the live task list, so it shows the address,
+description, Zoning Review status, current assignee and comments, but no
+contacts or balance. **Earliest task date** means the first assignment or
+status date on the open review. If the Assignments report is missing or out of
+date, check Accela before you assume there are no letters.
 
 ### Historic
 
@@ -416,6 +466,15 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 that first batch. If the list is empty, check filters and load warnings before
 concluding there is no work.
 
+**Incomplete information:** a yellow note beside the count names any data this
+view reads that is still loading, failed, out of date or limited, and what it
+is used for. For example, in Issued permits: *Issued permit inspections could
+not be loaded*. The view tab is marked too. The list you see is then missing
+something: select **Refresh data**, and check Accela before relying on a
+count. If inspection summaries are missing, the note tells you how many.
+A queue that needs those results shows **…** until it has a full count.
+A missing summary does not mean a permit has had zero inspections.
+
 ## The contact panel and email templates
 
 ![The contact panel](images/contact-panel.png "Choose recipients and a template in the contact panel.")
@@ -439,9 +498,9 @@ fails, follow the message on screen; do not send an empty or incomplete draft.
 
 | Template | Where to find it |
 |---|---|
-| In Line For Review | Building Code, Zoning, Sign and Online Permits intake queues. |
-| Additional Information Needed / Plans Approved | Listed for Building Code, Zoning and Sign, but disabled until approved wording is added. |
-| Issue Permit Reminder | Building Code, Zoning and Sign. |
+| In Line For Review | Building Code, Zoning, Sign/Letter and Online Permits intake queues. |
+| Additional Information Needed / Plans Approved | Listed for Building Code, Zoning and Sign/Letter, but disabled until approved wording is added. |
+| Issue Permit Reminder | Building Code, Zoning and Sign/Letter. |
 | Historic or Landmark Application Instructions | Historic. |
 | Blank email | Site Plan and Online Permits intake queues. |
 
@@ -489,6 +548,8 @@ Next time, the dashboard opens with those choices in this profile.
 - To stop using a saved view, open **Support details** and select
   **Clear saved view**. Your personal notes are not removed.
 - Your desktop dashboard and ordinary Edge may use different profiles.
+- Inspections has its own **Save my choices** and **Open the dashboard here**;
+  see [Inspection routes](#inspection-routes).
 
 ## My work and team
 
@@ -650,7 +711,7 @@ after a good load, the earlier data can stay on screen with a warning.
 
 Open **Support details** at the bottom of the page. It shows the app version,
 source states, load times and timing information. It also contains **Load XML
-reports**, **Accela link module**, **Clear saved view** and **Report a problem**.
+reports**, **Accela link module** and **Clear saved view**.
 
 ![Support details](images/support-details.png "Use load states and version details when asking for help.")
 
@@ -661,7 +722,8 @@ For stored filters, see [Save my filters](#save-my-filters).
 
 ![Report a problem](images/report-problem.png "Describe the problem, review the draft, then create an email.")
 
-1. Open **Support details → Report a problem**, or use the recovery screen.
+1. Select **Report a problem** at the top of the page, beside **Refresh
+   data** (it is there in every section), or use the recovery screen.
 2. Say what you tried, what you expected and what happened. Do not include
    permit numbers, names, contacts, passwords or page source.
 3. If useful, select **Run connection checks**. You can send a report without
@@ -863,6 +925,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **M**
 
+- [Manual button](#header-buttons)
 - [Metrics](#metrics)
 - [Missing permit](#a-permit-i-expected-is-missing)
 - [My review queue](#the-queue-list)
@@ -905,7 +968,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 - [Search](#search)
 - [Sections and views](#sections-and-views)
 - [Show more / Show all](#the-count-line-and-longer-lists)
-- [Sign view](#sign)
+- [Sign/Letter view](#sign-letter)
 - [Site Plan Review](#site-plan-review)
 - [Staff names](#why-is-a-staff-name-missing-or-spelled-differently)
 - [Start-up problems](#the-dashboard-window-did-not-open)

@@ -584,6 +584,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     // each under its own reviewer (REVIEW_TRACKS tasksAttr).
     (a.histTasks && a.histTasks.length > 1 ? ' data-hist-tasks="' + esc(JSON.stringify(a.histTasks)) + '"' : '') +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
+    (p.from_task_list ? ' data-task-start="1"' : '') +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
     ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a) + recordViewAttrs(p);
@@ -605,7 +606,7 @@ function renderOneRecord(p){
     return '<span class="badge hist-grp" title="' + esc(g) + '">' + esc(g) + '</span>';
   }).join("");
 
-  var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
+  var signBadge = f.sign  ? '<span class="badge sign">' + (isLetterPermit(p.record_id) ? "Letter" : "Sign") + '</span>' : "";
 
   // The record's own stage and balance, in the status column when the view
   // has no task line for this record. Otherwise each task carries a copy

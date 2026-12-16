@@ -23,6 +23,7 @@
     --focus:#4338ca;
     --chip-bg:#eef2ff; --chip-ink:#3730a3;
     --warn-chip-bg:#fef3c7; --warn-chip-ink:#78350f;
+    --ampm-bg:#e0e7ff; --ampm-ink:#312e81; --ampm-bd:#6366f1;
     --alert-chip-bg:#ffe4e6; --alert-chip-ink:#9f1239;
     --track-bg:#f8fafc;
     --comment-bg:#f1f5f9; --comment-border:#c7d2fe;
@@ -42,6 +43,7 @@
     --focus:#a599ff;
     --chip-bg:rgba(165,153,255,.12); --chip-ink:#b4a7ff;
     --warn-chip-bg:#3a2e17; --warn-chip-ink:#fde68a;
+    --ampm-bg:#2e2a5c; --ampm-ink:#e0e7ff; --ampm-bd:#a5b4fc;
     --alert-chip-bg:#42262e; --alert-chip-ink:#fecaca;
     --track-bg:rgba(255,255,255,.03);
     --comment-bg:rgba(255,255,255,.04); --comment-border:rgba(165,153,255,.25);
@@ -120,6 +122,7 @@
     font-weight:500;
   }
   .hdr-btn > span:first-child { font-size:18px; line-height:1; }
+  a.hdr-btn { text-decoration:none; }
   .hdr-btn:hover, .theme-toggle:hover { background:rgba(255,255,255,.22); }
   .hdr-btn:focus-visible, .theme-toggle:focus-visible {
     outline:3px solid rgba(255,255,255,.8); outline-offset:2px;
@@ -261,6 +264,8 @@
   .status-strip .countbar { margin:0; }
   .status-strip .searchrow { display:flex; align-items:center; gap:10px; }
   .copy-list { font-size:13px; white-space:nowrap; }
+  .view-incomplete { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
+  .view-incomplete .vi-ic { margin-right:4px; }
   .data-warn { margin:0; padding:3px 10px; font-size:13px; border-radius:var(--radius-sm); background:var(--warn-bg); color:var(--warn-ink); border:1px solid var(--warn-bd); }
   #supportDetails .health { margin:8px 0; }
   /* Data-quality notes: one summary line; the full notes open beneath it. */
@@ -1573,7 +1578,7 @@
 
 /* Inspections board (59f-arrivals.js; in development, CONFIG.ARRIVALS). One row
    per inspection; every row keeps the same columns (an empty .arr-flags too). */
-.arr-board { max-width: 1180px; }
+.arr-board { max-width: none; }
 .arr-trust { background: var(--accent-bg); border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 10px 14px; margin: 0 0 12px; color: var(--ink); }
 .arr-trust p { margin: 2px 0; font-size: 13px; }
@@ -1581,31 +1586,69 @@
 .arr-counts { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
 .arr-group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow-sm); margin: 0 0 14px; overflow: hidden; }
+/* 6.90: let the browser skip offscreen inspectors, never individual
+   rows of a shared grid or table. Estimate the heading plus visible rows
+   until the first layout, then reuse the actual size. Folded headings
+   have their own natural height. Print always lays out every group. */
+@media screen {
+  @supports (contain-intrinsic-block-size: auto 1px) {
+    /* Render the leading groups immediately. In particular a short search
+       must have readable matches before the next visibility update. */
+    .arr-group:nth-child(n + 4 of .arr-group):not(.arr-folded) {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--arr-measured, calc(86px + var(--arr-rows) * var(--arr-row-height, 48px)));
+    }
+    #arrReviewBody .arr-group { --arr-row-height: 53px; }
+    #arrReviewBody .arr-unassigned { --arr-row-height: 36px; }
+  }
+}
+@media screen and (max-width: 860px) {
+  #arrivalsBoard .arr-group { --arr-row-height: 180px; }
+}
 .arr-group h3 { margin: 0; padding: 10px 14px 0; font-size: 15px; color: var(--ink); }
 .arr-group-meta { margin: 2px 0 8px; padding: 0 14px; color: var(--muted); font-size: 12.5px; }
 .arr-incomplete .arr-group-meta, .arr-unassigned .arr-group-meta { color: var(--warn-ink); }
 .arr-incomplete, .arr-unassigned { border-color: var(--warn-bd); }
 .arr-stops { list-style: none; margin: 0; padding: 0; }
-.arr-stop { display: grid; grid-template-columns: 34px 190px minmax(160px, 1.3fr) 150px minmax(120px, 1fr) 110px 170px;
-  gap: 10px; align-items: center; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--body); }
-.arr-done { opacity: .6; }
-.arr-pos { font-weight: 700; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+/* 6.83: Permit, Site address, Inspection type, Category, Projected arrival;
+   6.84 (maintainer): then Actual arrival, Status and Notes, and each column
+   only as wide as its contents (the gaps were mostly empty), with Notes
+   taking the rest. The column names (.arr-stops-head) and every row share
+   one grid per inspector through subgrid, so the columns stay aligned. */
+.arr-stops-wrap { display: grid; column-gap: 18px;
+  grid-template-columns: max-content fit-content(240px) fit-content(200px) max-content fit-content(250px)
+                         max-content fit-content(150px) minmax(160px, 1fr); }
+.arr-stops-wrap[hidden] { display: none; }
+.arr-stops-head, .arr-stops, .arr-stop { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.arr-stop, .arr-stops-head { align-items: center; padding: 7px 14px; border-top: 1px solid var(--line);
+  font-size: 13.5px; color: var(--body); }
+.arr-stops-head { padding-top: 4px; padding-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+/* A browser without subgrid: one fixed grid per row (still aligned). */
+@supports not (grid-template-columns: subgrid) {
+  .arr-stops-wrap { display: block; }
+  .arr-stops { display: block; }
+  .arr-stop, .arr-stops-head { grid-template-columns: 150px 200px 160px 80px 220px 80px 110px minmax(140px, 1fr); column-gap: 14px; }
+}
+/* A finished stop: its projection is dimmed; what was entered is not. */
+.arr-done .arr-when { opacity: .6; }
+.arr-note { font-size: 12.5px; color: var(--body); white-space: pre-line; overflow-wrap: anywhere; }
+.arr-status-set { color: var(--ink); font-weight: 600; }
 .arr-when { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.arr-cat { color: var(--body); }
 .arr-time { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .arr-window { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .arr-low { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-none { color: var(--warn-ink); font-size: 12px; }
 .arr-addr { color: var(--ink); }
-.arr-type, .arr-status { color: var(--muted); font-size: 12.5px; }
-.arr-flags { justify-self: start; }
+.arr-type { color: var(--body); }
+.arr-status { color: var(--muted); font-size: 12.5px; }
 .arr-flag { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
 .arr-empty { color: var(--muted); }
-/* 6.78: an entered result, a stop passed without one, and the accuracy panel. */
+/* 6.78: an entered result and a stop passed without one; the accuracy-table
+   styles (.arr-acc) are the earlier day's summary table's (6.84: the
+   accuracy panel itself is gone). */
 .arr-actual { font-weight: 600; color: var(--body); font-variant-numeric: tabular-nums; }
 .arr-passed { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
-.arr-accuracy { max-width: 1180px; margin: 6px 0 0; }
-.arr-accuracy summary { cursor: pointer; font-size: 13.5px; color: var(--accent-text); }
-.arr-accuracy summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -1615,15 +1658,16 @@
 .arr-acc-total th, .arr-acc-total td { font-weight: 700; }
 .arr-acc-note { color: var(--muted); font-weight: 400; font-size: 11.5px; }
 .arr-acc-none { text-align: center; color: var(--muted); }
-@media print { .arr-accuracy { display: none; } }
 /* 6.79: the switch between today's board and an earlier day's results, and
    that day's comparison tables (one row per entered inspection). */
-.arr-modes { display: inline-flex; gap: 0; margin: 2px 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
-.arr-mode { border: 0; background: var(--panel); color: var(--body); padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; }
-.arr-mode + .arr-mode { border-left: 1px solid var(--line); }
-.arr-mode[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+/* 6.83: the switch looks like the view buttons of Building Code Review (.seg). */
+.arr-mode { display: block; border: 0; border-right: 1px solid var(--line); background: none; padding: 7px 15px;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.arr-mode:last-child { border-right: none; }
+.arr-mode:hover { color: var(--ink); background: var(--accent-bg); }
+.arr-mode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .arr-mode:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.arr-rv-tiles { max-width: 1180px; margin-top: 4px; }
+.arr-rv-tiles { margin-top: 4px; }
 .arr-rv-tiles .m-tile { flex: 1 1 96px; padding: 8px 10px; }
 .arr-rv-sum { margin: 0 0 14px; }
 .arr-rv { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -1633,14 +1677,52 @@
 .arr-rv-t .arr-window { display: block; }
 .arr-rv-in { color: var(--success); font-weight: 600; font-size: 12px; }
 .arr-rv-flagged td:first-child { box-shadow: inset 3px 0 0 var(--alert-bd); }
+/* 6.82: a row more than REVIEW_ALERT_MINUTES from its projection, all red. */
+.arr-rv-alert td { background: var(--alert-bg); color: var(--alert-ink); font-weight: 600; }
+/* 6.83: a projected stop with no result that is no longer Scheduled. */
+.arr-rv-unsched td { background: var(--warn-chip-bg); color: var(--warn-chip-ink); font-weight: 600; }
+.arr-rv-alert td .arr-none, .arr-rv-alert td .arr-low, .arr-rv-alert td .arr-window { color: inherit; }
+/* 6.89: an entered time that looks like an AM/PM slip: the whole row, in
+   its own AM/PM group (after .arr-rv-alert, so this colour wins). */
+.arr-rv-ampm td { background: var(--ampm-bg); color: var(--ampm-ink); font-weight: 600; }
+.arr-rv-ampm td:first-child { box-shadow: inset 4px 0 0 var(--ampm-bd); }
+.arr-rv-ampm td .arr-none, .arr-rv-ampm td .arr-low, .arr-rv-ampm td .arr-window { color: inherit; }
+/* 6.82: three tiles are also Show filters. */
+button.m-tile.arr-rv-filter { font: inherit; text-align: left; cursor: pointer; color: inherit; }
+button.m-tile.arr-rv-filter:hover { border-color: var(--accent); }
+button.m-tile.arr-rv-filter:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.arr-rv-sum tfoot th, .arr-rv-sum tfoot td { border-top: 2px solid var(--ink); }
 @media print { .arr-modes { display: none; } }
 @media (max-width: 860px) {
-  .arr-stop { grid-template-columns: 30px 1fr; gap: 2px 10px; }
-  .arr-stop > :not(.arr-pos) { grid-column: 2; }
+  .arr-stops-wrap, .arr-stops { display: block; }
+  .arr-stop { grid-template-columns: 1fr; gap: 2px 10px; }
+  .arr-stops-head { display: none; }
+  /* Without the column names, the entered time says what it is. */
+  .arr-actual:not(:empty)::before { content: "Entered "; font-weight: 400; color: var(--muted); }
 }
 @media print {
-  .arr-group { box-shadow:none; break-inside:avoid-page; }
-  .arr-done { opacity:1; }
+  /* Subgrid can clip the last row of a long route at a page break.
+     Print open and folded routes as tables with repeatable headers. */
+  .arr-group { overflow:visible; box-shadow:none; }
+  .arr-group h3, .arr-group-meta { break-after:avoid; }
+  .arr-panel .pid-menu { display:none; }
+  .arr-panel .pid { font-size:11px; white-space:nowrap; }
+  .arr-stops-wrap, .arr-stops-wrap[hidden] { display:table !important; width:100%; border-collapse:collapse; }
+  .arr-stops-head { display:table-header-group; }
+  .arr-stops { display:table-row-group; }
+  .arr-stop { display:table-row; }
+  .arr-stop, .arr-rv tr, .arr-acc tr { break-inside:avoid; }
+  .arr-stops-head > span, .arr-stop > span, .arr-rv th, .arr-rv td, .arr-acc th, .arr-acc td {
+    font-size:11px; padding:4px; overflow-wrap:anywhere; white-space:normal;
+  }
+  .arr-stops-head > span, .arr-stop > span { display:table-cell; vertical-align:top; }
+  .arr-when > span { display:block; }
+  .arr-actual:not(:empty)::before { content:none; }
+  .arr-acc-wrap { overflow:visible; }
+  .arr-group .arr-acc-wrap[hidden] { display:block !important; }
+  .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
+  .arr-done .arr-when { opacity:1; }
 }
 /* The Inspections section's panel (6.66): a "routes" layout section shows
    only this panel; every other section shows everything but it. */
@@ -1651,28 +1733,45 @@ html[data-layout="routes"] .list-wrap, html[data-layout="routes"] #metricsPanel,
 html[data-layout="routes"] #emptyState, html[data-layout="routes"] #workCenter,
 html[data-layout="routes"] #landAdvanceAlert, html[data-layout="routes"] #metricsBtn,
 html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCenterBtn { display: none !important; }
-.arr-panel h2 { margin: 4px 0 2px; font-size: 18px; color: var(--ink); }
+/* 6.83: the Inspections choices sit in a white band across the window, as
+   Building Code Review's filter bar does (same controls: .seg, .fb-field,
+   .search, .fb-btn), with the freshness line and Copy list below it. */
+.arr-bar { margin: -18px -28px 16px; padding: 12px 28px 1px; background: var(--panel);
+  border-bottom: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.arr-bar .fb-search { flex: 1 1 200px; min-width: 180px; }
+.arr-bar .arr-controls { display: flex; flex: 0 1 auto; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.arr-bar .arr-controls[hidden] { display: none; }
+.arr-bar .fb-field input[type=date] { font: inherit; font-weight: 500; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 5px 8px; min-height: 34px; }
+.arr-strip { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 0 0 10px; }
+.arr-strip .arr-fresh { margin: 0; flex: 1 1 auto; }
+.arr-strip-acts { display: inline-flex; gap: 4px; margin-left: auto; }
 .arr-fresh { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
-.arr-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
-.arr-controls input[type=search] { min-width: 240px; }
 .arr-pick { position: relative; }
-.arr-pick summary { cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--panel); color: var(--ink); font-size: 13px; }
+.arr-pick summary { cursor: pointer; display: inline-flex; align-items: center; min-height: 34px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--panel); color: var(--ink);
+  font-size: 13px; font-weight: 500; }
+.arr-pick summary:hover { border-color: var(--accent); }
 .arr-pick summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .arr-pick[open] > div { position: absolute; z-index: 20; min-width: 240px; max-height: 320px; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm);
   padding: 6px 10px; margin-top: 4px; }
 .arr-pick label { display: block; padding: 3px 0; font-size: 13px; color: var(--body); }
-.arr-check { font-size: 13px; color: var(--body); }
+.arr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .arr-notice { margin: 0 0 8px; font-size: 13px; color: var(--accent-text); }
 .arr-notice:empty { display: none; }
 .arr-synthetic .arr-trust { border-style: dashed; border-color: var(--warn-bd); }
-@media (max-width: 860px) {
-  .arr-controls input[type=search] { min-width: 0; width: 100%; }
+@media (max-width: 960px) {
+  .arr-bar { margin: -16px -16px 14px; padding: 10px 16px 1px; }
+}
+@media (max-width: 640px) {
+  .arr-bar { margin: -12px -12px 12px; padding: 10px 12px 1px; }
+  .arr-modes { width: 100%; }
+  .arr-mode { flex: 1 1 0; text-align: center; padding: 7px 6px; font-size: 12px; }
 }
 @media print {
   html[data-layout="routes"] .hdr-actions, html[data-layout="routes"] .section-switch,
-  .arr-controls { display: none !important; }
+  .arr-bar, .arr-strip-acts { display: none !important; }
 }
 .arr-scope { display: none; }
 @media print { .arr-scope { display: block; font-size: 12px; margin: 0 0 8px; } }
@@ -1683,7 +1782,6 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .arr-folded .arr-caret::before { content: "\25B8"; }
 .arr-folded .arr-group-meta { margin-bottom: 10px; }
 @media print {
-  .arr-stops[hidden] { display: block !important; }
   .arr-caret { display: none; }
 }
 </style>
@@ -1768,6 +1866,25 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M5 3h10v14l-5-3-5 3z"/></svg></span>
         <span class="hdr-btn-label">Save my filters</span>
       </button>
+      <!-- Report a problem (6.57, C5-problem-report.js): Support details, the
+           page's recent errors and (on request) the connection checks as an
+           email draft to the maintainer. 6.83 (maintainer): in the header,
+           beside Refresh data and the display settings, in every section,
+           instead of inside Support details at the foot of the page. -->
+      <button id="problemBtn" class="hdr-btn" type="button"
+        title="Email the maintainer what went wrong, with this computer's support details">
+        <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 3 18 17H2z"/><path d="M10 8v4m0 2.5v.5"/></svg></span>
+        <span class="hdr-btn-label">Report a problem</span>
+      </button>
+      <!-- 6.87 (maintainer): the staff user manual, beside Report a problem.
+           A plain link: the server serves the manual built into this release
+           (serve_dashboard.MANUAL_PATH), so it matches the installed version
+           and opens in its own window with no network. -->
+      <a id="manualBtn" class="hdr-btn" href="manual.html" target="_blank" rel="noopener"
+        title="Open the user manual in a new window">
+        <span aria-hidden="true"><svg class="hdr-icon" viewBox="0 0 20 20" focusable="false"><path d="M10 5C8 3.6 5.5 3.3 3 3.6v11.6c2.5-.3 5 0 7 1.4 2-1.4 4.5-1.7 7-1.4V3.6c-2.5-.3-5 0-7 1.4z"/><path d="M10 5v11.6"/></svg></span>
+        <span class="hdr-btn-label">Manual</span>
+      </a>
       <!-- 6.21 (staff request): density and theme behind one button. -->
       <div class="display-wrap">
         <button id="displayBtn" class="theme-toggle" type="button" aria-expanded="false" aria-controls="displayMenu"
@@ -1855,6 +1972,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     <!-- 6.21 (staff request): the data notes live in Support details; only
          a note that may hide work from staff is said here. -->
     <p id="dataWarn" class="data-warn hidden" role="status"></p>
+    <!-- 6.92 (staff request): says when the open view may be missing
+         information, and which source (renderViewIncomplete). -->
+    <p id="viewIncomplete" class="view-incomplete hidden" role="status" aria-live="polite"></p>
     <div class="searchrow">
       <div class="countbar" id="countbar" role="status" aria-live="polite" aria-atomic="true"></div>
       <!-- 6.58: every matching permit as a table for Excel or an email
@@ -1909,44 +2029,66 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
        the filter bar and permit list while html[data-layout=routes]. Its
        switch position exists only when the server offers today's routes. -->
   <section id="arrivalsPanel" class="arr-panel" aria-labelledby="arrivalsTitle">
-    <h2 id="arrivalsTitle">Today's inspections</h2>
-    <!-- 6.79: today's board, or an earlier day's projected-against-entered
-         comparison (59g-arrival-review.js). -->
-    <div class="arr-modes" role="group" aria-label="Inspections view">
-      <button id="arrModeToday" class="arr-mode" type="button" aria-pressed="true">Today's routes</button>
-      <button id="arrModeReview" class="arr-mode" type="button" aria-pressed="false">Earlier day's results</button>
+    <h2 id="arrivalsTitle" class="visually-hidden">Today's inspections</h2>
+    <!-- 6.83: one white band like the Building Code Review filter bar: the
+         view switch (6.79: today's board or an earlier day's results,
+         59g-arrival-review.js), then that view's choices. -->
+    <div class="arr-bar">
+      <div class="fb-row">
+        <div class="seg arr-modes" role="group" aria-label="Inspections view">
+          <button id="arrModeToday" class="arr-mode" type="button" aria-pressed="true">Today's routes</button>
+          <button id="arrModeReview" class="arr-mode" type="button" aria-pressed="false">Earlier day's results</button>
+        </div>
+        <div id="arrTodayControls" class="arr-controls" role="group" aria-label="Inspection display">
+          <details class="arr-pick"><summary id="arrInspectorsLabel">All inspectors</summary><div id="arrInspectors" role="group" aria-label="Inspectors"></div></details>
+          <label class="fb-field">Category <select id="arrCategory"><option value="">All categories</option></select></label>
+          <label class="fb-field">Status <select id="arrStatus"><option value="">All statuses</option></select></label>
+          <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
+          <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
+          <!-- 6.92 (staff request): optional personal defaults, this computer only. -->
+          <button id="arrSaveChoices" disabled class="fb-link" type="button" aria-pressed="false">Save my choices</button>
+          <label class="arr-check" title="Open the dashboard on Inspections each time instead of the permit lists. Saved on this computer only."><input id="arrStartHere" type="checkbox"> Open the dashboard here</label>
+        </div>
+        <div id="arrReviewControls" class="arr-controls" role="group" aria-label="Earlier day display" hidden>
+          <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
+          <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
+          <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">Entered, not compared</option><option value="unentered">Projected, no result</option></select></label>
+          <button id="arrReviewRefresh" class="fb-btn" type="button">Read again</button>
+        </div>
+        <!-- 6.83 (maintainer): one search for both views, like the permit
+             lists': every word anywhere in a row, marked where it appears. -->
+        <div class="fb-search">
+          <label for="arrSearch" class="visually-hidden">Search inspections</label>
+          <input id="arrSearch" class="search" type="search" placeholder="Search permit, address, inspector, type, category, status…" aria-label="Search inspections by permit, address, inspector, type, category or status">
+        </div>
+      </div>
     </div>
     <div id="arrToday">
-    <p id="arrivalsFresh" class="arr-fresh"></p>
-    <div class="arr-controls" role="group" aria-label="Inspection display">
-      <label class="fb-field">Search <input id="arrSearch" type="search" placeholder="Permit, address, inspector or type" aria-label="Search today's inspections"></label>
-      <details class="arr-pick"><summary id="arrInspectorsLabel">All inspectors</summary><div id="arrInspectors" role="group" aria-label="Inspectors"></div></details>
-      <label class="fb-field">Category <select id="arrCategory"><option value="">All categories</option></select></label>
-      <label class="fb-field">Status <select id="arrStatus"><option value="">All statuses</option></select></label>
-      <label class="fb-field">Sort <select id="arrSort"><option value="route">Route order</option><option value="time">Projected time</option><option value="street">Street name</option></select></label>
-      <label class="arr-check"><input id="arrHideDone" type="checkbox"> Hide completed</label>
-      <button id="arrRefresh" class="src-act" type="button">Refresh inspections</button>
-      <button id="arrCopy" class="src-act" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
-      <button id="arrPrint" class="src-act" type="button">Print</button>
-    </div>
-    <p id="arrivalsScope" class="arr-scope"></p>
-    <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
-    <p id="arrivalsLive" class="visually-hidden" role="status" aria-live="polite"></p>
-    <div id="arrivalsBoard"></div>
-    <details id="arrAccuracy" class="arr-accuracy">
-      <summary>How close were the projected times?</summary>
-      <div id="arrAccuracyBody"></div>
-    </details>
+      <div class="arr-strip">
+        <p id="arrivalsFresh" class="arr-fresh"></p>
+        <span class="arr-strip-acts">
+          <button id="arrRefresh" class="fb-link" type="button">Refresh inspections</button>
+          <button id="arrCopy" class="fb-link" type="button" title="Copy every inspection shown as a table for Excel or an email">Copy list</button>
+          <button id="arrFoldAll" class="fb-link" type="button" title="Fold every inspector's list to its heading">Collapse all</button>
+          <button id="arrOpenAll" class="fb-link" type="button" title="Open every inspector's list">Expand all</button>
+          <button id="arrPrint" class="fb-link" type="button">Print</button>
+        </span>
+      </div>
+      <p id="arrivalsScope" class="arr-scope"></p>
+      <p id="arrPrefsNotice" class="arr-notice" role="status"></p>
+      <p id="arrivalsNotice" class="arr-notice" role="status" aria-live="polite"></p>
+      <p id="arrivalsLive" class="visually-hidden" role="status" aria-live="polite"></p>
+      <div id="arrivalsBoard"></div>
     </div>
     <div id="arrReview" hidden>
-      <p id="arrReviewFresh" class="arr-fresh"></p>
-      <div class="arr-controls" role="group" aria-label="Earlier day display">
-        <label class="fb-field">Day <input id="arrReviewDate" type="date"></label>
-        <label class="fb-field">Inspector <select id="arrReviewInspector"><option value="">All inspectors</option></select></label>
-        <label class="fb-field">Show <select id="arrReviewShow"><option value="">Every inspection</option><option value="outside">Outside the window</option><option value="flag">More than 45 min outside</option><option value="no_projection">No projection</option></select></label>
-        <button id="arrReviewRefresh" class="src-act" type="button">Read again</button>
-        <button id="arrReviewCopy" class="src-act" type="button" title="Copy every completed inspection shown as a table for Excel or an email">Copy list</button>
-        <button id="arrReviewPrint" class="src-act" type="button">Print</button>
+      <div class="arr-strip">
+        <p id="arrReviewFresh" class="arr-fresh"></p>
+        <span class="arr-strip-acts">
+          <button id="arrReviewCopy" class="fb-link" type="button" title="Copy the inspections shown as a table for Excel or an email">Copy list</button>
+          <button id="arrReviewFoldAll" class="fb-link" type="button" title="Fold every group to its heading">Collapse all</button>
+          <button id="arrReviewOpenAll" class="fb-link" type="button" title="Open every group">Expand all</button>
+          <button id="arrReviewPrint" class="fb-link" type="button">Print</button>
+        </span>
       </div>
       <div id="arrReviewBody"></div>
     </div>
@@ -1968,9 +2110,6 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
       <ul id="dataHealth" class="health-list"></ul>
     </details>
     <pre id="supportSummary"></pre>
-    <!-- 6.57: the lines above, the page's recent errors and (on request)
-         the connection checks, as an email draft to the maintainer. -->
-    <button id="problemBtn" type="button">Report a problem</button>
     <!-- Load XML reports: the fallback when the server cannot fetch a
          report (moved from the header in 6.21; the source banner offers it
          too whenever a report fails). -->
@@ -2156,6 +2295,10 @@ var CONFIG = {
     MODEL_STALE_DAYS: 21,
     LOAD_AT_START: true,
     MAX_STOPS: 2000,
+    MAX_REVIEW_RESULTS: 3000, // inspection_actuals' independent source budget
+    // 6.82: an earlier day's row more than this many minutes from its
+    // projection (either way) is drawn in red, to be looked at first.
+    REVIEW_ALERT_MINUTES: 300,
     GROUP_ORDER: ["Building", "Electric", "Plumbing", "HVAC"],
     COMPLETED_WHEN_RESULT: true
   },
@@ -2289,7 +2432,18 @@ var CONFIG = {
       zon:  ["Zoning Review"],
       land: ["Landmark Review"],
       hld:  ["Local Historic Review"]
-    }
+    },
+    // 6.87 (maintainer, December 14, 2026): Zoning Letters (record numbers
+    // ZONZL; Permitting / Zoning / Zoning Letter, first opened December 7)
+    // are not in the active workflow report's view, BI_PERMIT_ACTIVE_WORKFLOW
+    // (0 rows), whose definition staff cannot see. Their workflow is Intake,
+    // Zoning Review, Closed: no Plan Review and no Permit Issuance. This live
+    // task list does read their open Zoning Review task, so a record with
+    // one of these prefixes that no report lists is built from that task
+    // (mergeTaskRows). Their ZON prefix (SIGN_PREFIXES) lists them under
+    // Sign/Letter. Add a prefix only for a record type with the same
+    // workflow, after checking that no report lists it.
+    ADD_RECORD_PREFIXES: ["ZONZL"]
   },
 
   HISTORIC: {
@@ -2678,6 +2832,9 @@ var CONFIG = {
   PLAN_SUPPRESS_PREFIXES: ["ZON", "BLDCRZ", "BLDRRZ"],
   // Record-ID prefixes that count as Sign permits
   SIGN_PREFIXES: ["ZON"],
+  // 6.87: of those, the prefixes of Zoning Letters, badged "Letter" instead
+  // of "Sign" in the Sign/Letter view.
+  LETTER_PREFIXES: ["ZONZL"],
   // Pay portal URL used in "In Line For Review" email template
   PAY_PORTAL_URL: "https://elam.cityofmadison.com/CitizenAccess/Default.aspx",
 
@@ -3218,9 +3375,11 @@ var REVIEW_TYPES = [
     // 6.45 (staff request): no At Permit Issuance card here.
     hideCategories: [CAT_READY],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign", track: "zon", report: "main", section: "bcr",
+  { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign/Letter", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
-    requires: ["haszon", "sign"], excludes: [],
+    // 6.87 (maintainer): Zoning Letters (ZONZL) are listed here too, so the
+    // view is "Sign/Letter"; its id stays "sign" (saved filters store it).
+    requires: ["haszon", "sign"], excludes: [], letterSource: "tasks",
     approvedLabel: "Approved – Building Review Due" },
   { id: "hist", label: "Historic", track: "hist",
     selector: "historic",
@@ -3269,7 +3428,7 @@ var REVIEW_TYPES = [
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed (trial)",
+    queueOf: "issue", queueLabel: "No review needed (trial)", alsoLoads: ["intake", "main"],
     selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -3861,6 +4020,11 @@ function isSignPermit(recordId){
   return false;
 }
 
+function isLetterPermit(recordId){
+  var up = clean(recordId).toUpperCase();
+  return (CONFIG.LETTER_PREFIXES || []).some(function(x){ return up.indexOf(x) === 0; });
+}
+
 function suppressesPlanTrack(recordId){
   var up = clean(recordId).toUpperCase();
   for (var i = 0; i < CONFIG.PLAN_SUPPRESS_PREFIXES.length; i++) {
@@ -4195,6 +4359,82 @@ function permitCategories(p){
     });
   });
   return cats;
+}
+// ============================================================================
+// WORK STATES (6.89): what completed, active and outstanding work means
+// ============================================================================
+// One definition each, read by every reader and rule that sorts workflow
+// tasks or inspections, instead of each keeping its own copy (they had
+// drifted into five spellings of the same Y/N test). Display code asks these
+// questions and decides only how the answer looks. The server's arrival
+// modules share the inspection meanings (arrival_actuals inspection_*), and
+// tests hold both, and the fixed queries, to them.
+//
+// Workflow tasks. Accela's flags are "Y" or "N"; anything else is unknown,
+// and an unknown flag is never evidence (an "Approved" status is not a
+// completed task: it can still be active, awaiting advance).
+
+// true for "Y", false for "N", null otherwise.
+function workflowFlag(value){
+  var v = clean(value).toUpperCase();
+  return v === "Y" ? true : v === "N" ? false : null;
+}
+
+// The four task fields every task reader builds from its Active / Complete
+// columns: active/complete are explicit Y, *Known whether the source said.
+function taskFlagFields(activeValue, completeValue){
+  var a = workflowFlag(activeValue), c = workflowFlag(completeValue);
+  return { active: a === true, activityKnown: a !== null, complete: c === true, completionKnown: c !== null };
+}
+
+// Completed: the source says the task is complete.
+function taskCompleted(t){
+  return !!t && t.completionKnown === true && t.complete === true;
+}
+
+// Active: the source says the task is active (whatever its completion).
+function taskActive(t){
+  return !!t && t.active === true;
+}
+
+// Outstanding (current work): explicitly active AND explicitly not complete.
+// Missing flags never count (Site Plan's rule, roadmap R3).
+function taskOutstanding(t){
+  return taskActive(t) && t.completionKnown === true && t.complete === false;
+}
+
+// Set aside: explicitly inactive and not complete (context, not workload).
+function taskSetAside(t){
+  return !!t && t.activityKnown === true && !t.active && !t.complete;
+}
+
+// A task row still to be done in the live task list's sense: active and not
+// explicitly complete (a row with no completion flag still counts there).
+function taskRowOpen(row){
+  return workflowFlag(row.Active) === true && workflowFlag(row.Complete) !== true;
+}
+
+// Inspections. Accela's result type, never the result's words: a "Partial
+// Approval" is APPROVED, "No Access" is DENIED. "passed", "failed" or "".
+function inspectionOutcome(resultType){
+  var type = clean(resultType).toUpperCase();
+  return type === "APPROVED" ? "passed" : type === "DENIED" ? "failed" : "";
+}
+
+// Where a permit's inspections stand, from its summary (59a-issued.js
+// issuedInspectionSummary): "unknown" until the summary reports the permit,
+// then "scheduled" (one is outstanding), "completed" (some done, none
+// scheduled) or "none".
+function inspectionSummaryState(insp){
+  if (!insp || !insp.known) return "unknown";
+  if (insp.pending) return "scheduled";
+  return insp.done ? "completed" : "none";
+}
+
+// A route stop is finished once a result time is known or was entered (or,
+// when CONFIG says so, once Accela reports a result).
+function arrivalStopDone(stop){
+  return !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
 }
 // ============================================================================
 // RECORDS, SUBJECTS AND EVIDENCE (foundation F1, F2, F4, F5, F6)
@@ -5761,18 +6001,18 @@ function mergeHistoricRow(p, row){
 //   only because it had data. With no finished task to show (or completion
 //   not reported), every task is shown, as before, so no permit disappears.
 function histTasksFromFlags(p, land, hld){
-  var anyActive = land.active === "Y" || hld.active === "Y";
-  var anyDone = land.complete === "Y" || hld.complete === "Y";
+  var anyActive = workflowFlag(land.active) === true || workflowFlag(hld.active) === true;
+  var anyDone = workflowFlag(land.complete) === true || workflowFlag(hld.complete) === true;
   var out = { land: false, hld: false };
   [["land", land, CONFIG.HISTORIC.TASK_LANDMARK], ["hld", hld, CONFIG.HISTORIC.TASK_HISTORIC]].forEach(function(t){
     var task = t[1];
     if (!task.active) return;                      // not on the permit
-    if (task.active === "Y") { out[t[0]] = true; return; }
-    if (!anyActive && !(anyDone && task.complete === "N")) { out[t[0]] = true; return; }
+    if (workflowFlag(task.active) === true) { out[t[0]] = true; return; }
+    if (!anyActive && !(anyDone && workflowFlag(task.complete) === false)) { out[t[0]] = true; return; }
     if (!p.hist_context) p.hist_context = [];
     if (p.hist_context.some(function(c){ return c.label === t[2]; })) return;
     p.hist_context.push({ label: t[2], status: task.status, reviewer: task.rev,
-                          date: parseDate(task.raw), complete: task.complete === "Y" });
+                          date: parseDate(task.raw), complete: workflowFlag(task.complete) === true });
   });
   return out;
 }
@@ -6192,12 +6432,11 @@ function mergeLandUseRow(p, row){
   // they only ever SEPARATE tasks; blank keys keep the name rule.
   var instance = [luVal(row, "TID4"), luVal(row, "TID5")].join("/");
   if (instance === "/") instance = "";
+  var flags = taskFlagFields(luVal(row, "IsActive"), luVal(row, "IsComplete"));
   var t = { id: "", key: "", instance: instance, instanceVerified: !!luVal(row, "TID4") && !!luVal(row, "TID5"), parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
-    complete: luVal(row, "IsComplete").toUpperCase() === "Y",
-    completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
-    active: luVal(row, "IsActive").toUpperCase() === "Y",
-    activityKnown: /^(Y|N)$/.test(luVal(row, "IsActive").toUpperCase()),
+    complete: flags.complete, completionKnown: flags.completionKnown,
+    active: flags.active, activityKnown: flags.activityKnown,
     // An earlier actor is history, never proof of a current assignment.
     reviewer: reviewerName(luVal(row, "AssignedTo")),
     dept: luVal(row, "AssignedDept"),
@@ -6259,7 +6498,7 @@ function landUseTaskKeys(tasks){
 // Open-task filters require explicit workflow flags, rather than guessing
 // from a status label (an Approved task can still be active awaiting advance).
 function landUseTaskOpen(task){
-  return task.active === true && task.completionKnown === true && task.complete === false;
+  return taskOutstanding(task);
 }
 
 function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
@@ -6271,19 +6510,18 @@ function landUseReadiness(p){
   var tasks = p.lu_tasks || [];
   var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
   var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
-  var completed = children.filter(function(t){ return t.completionKnown === true && t.complete === true; }).length;
+  var completed = children.filter(taskCompleted).length;
   return {ready: !identityConflict(p) && landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
-    parentId: parent ? parent.id : "", total: children.length, completed: completed};
+    parentId: parent ? parent.id : "", total: children.length, completed: completed,
+    // Subtasks set aside unfinished: the rule lives here, the words below.
+    setAside: children.filter(taskSetAside).map(function(t){ return t.task; })};
 }
 
 function landUseReadyHtml(p, detail){
   var result = landUseReadiness(p);
   if (!result.ready) {
     if (!detail || !result.parentId || !result.total) return "";
-    var inactive = (p.lu_tasks || []).filter(function(t){
-      return collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) &&
-        t.activityKnown && !t.active && !t.complete;
-    }).map(function(t){ return t.task; });
+    var inactive = result.setAside;
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
       result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
       (identityConflict(p) ? ' Sources disagree on the record identity; verify it in Accela.' : '') +
@@ -6451,7 +6689,7 @@ var REPORT_SOURCES = {
   issuedContacts: { label: "Issued permit contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedContactsXml, merge: mergeIssuedContactRows, matches: issuedContactsRootMatches,
     records: false, companionOf: "issued", usedBy: "the Contact button in the Issued permits view",
-    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
+    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 300000, paging: false}},
@@ -6471,10 +6709,11 @@ var REPORT_SOURCES = {
   // It tells the fixed-review views who has each task. Until 6.25 it was also
   // the Other reviews view's own report and added the permits that view
   // listed; that view was removed in 6.26 (its 244,000-task load cost more
-  // than it gave), so it only enriches permits other reports list.
+  // than it gave). Since 6.87 it can add a zoning letter on its own.
   tasks: { label: "Assignments", url: CONFIG.TASKS_PROXY_URL, timeoutMs: CONFIG.TASKS_REPORT_TIMEOUT_MS, parse: parseTasksXml, merge: mergeTaskRows,
     matches: tasksRootMatches, section: "bcr", records: false,
-    usedBy: "current assignment in the Building Code, Zoning, Sign and Historic views",
+    addsRecord: function(row){ return taskAddsRecord(row.RecordID, row); },
+    usedBy: "current assignment in the Building Code, Zoning, Sign/Letter and Historic views, and the Zoning Letters (ZONZL) no report lists",
     contract: {grain: "one row per active workflow task", keys: ["RecordID", "ProcessId", "StepId"], home: "bcr",
       scope: "active Plan, Zoning, Landmark and Local Historic Review tasks not explicitly complete (6.26); missing completion remains unverified; cannot show that a review was never required", complete: true,
       schema: 2, nullable: ["AssignedTo", "AssignedDate", "AssignedDept", "ActionBy", "Active", "Complete"],
@@ -6719,6 +6958,7 @@ function combineReports(){
       // on its line in the support details.
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
+      if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
   data.historic = data.reports.historic;
@@ -6736,6 +6976,7 @@ function updateReportMetadata(){
       meta = Object.assign({}, previous, {loading: true, requested: true});
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
+    if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
     _lastGoodData.reports[id] = meta;
   });
   _lastGoodData.historic = _lastGoodData.reports.historic;
@@ -6749,14 +6990,18 @@ function updateReportMetadata(){
 function paintAvailableReports(){
   // Roadmap R2 (5.78): any source that contributes records is shown on its
   // own; each failed view keeps its own banner with Retry and file recovery
-  // (renderReportStatus). A source marked `records: false` (the task list
-  // since 6.26) only enriches others, so it alone never paints the page.
+  // (renderReportStatus). A supplementary list can also stand alone
+  // when it adds a record, such as an open zoning letter.
   // On the FIRST paint, loaded sources that produced no permit at all are
   // not data to show, unless the open view's own report is among them
   // (an empty queue there is a real answer): the failure, with file
   // recovery, is shown instead.
   var ids = Object.keys(REPORT_SOURCES);
-  var have = ids.some(function(id){ return REPORT_SOURCES[id].records !== false && REPORT_SOURCES[id].snapshot !== null; });
+  var have = ids.some(function(id){
+    var source = REPORT_SOURCES[id];
+    if (source.snapshot === null) return false;
+    return source.records !== false || (source.addsRecord && source.snapshot.some(source.addsRecord));
+  });
   var data = null;
   if (have && !_lastGoodData) {
     var saved = readSavedFilters();
@@ -6996,7 +7241,8 @@ function coverageOwnState(meta, now, c){
   if (state === "idle") return "not requested";
   if (state === "refreshing") state = "loading";
   if (meta && meta.unsupported) return "unsupported";
-  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) return "empty";
+  if ((state === "current" || state === "file") && meta && meta.missingPermits) return "partial";
+  if ((state === "current" || state === "file") && meta && meta.rows === 0) return "empty";
   if (state === "current" && (c.complete === false || (meta && meta.partial))) return "partial";
   return state;
 }
@@ -7004,7 +7250,7 @@ function coverageOwnState(meta, now, c){
 // Is this source's own copy complete and current (a copy still showing while
 // a refresh runs counts by its last success)?
 function coverageOwnCurrent(meta, now, c){
-  if (!meta || meta.unsupported || meta.partial || c.complete === false) return false;
+  if (!meta || meta.unsupported || meta.partial || meta.missingPermits || c.complete === false) return false;
   var copy = meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
   return freshnessState(copy, now) === "current" && meta.at instanceof Date && !isNaN(meta.at.getTime());
 }
@@ -7150,11 +7396,87 @@ function freshnessDetail(c){
 // when their text changes: rewriting the banner under a focused Retry button
 // would drop keyboard focus.
 var _freshHtml = {badges: null, banner: null};
-function viewSourceNotice(view, meta){
+function viewSourceNotice(view, meta, reports){
+  if (view && view.letterSource && reports) {
+    var state = freshnessState(reports[view.letterSource], new Date());
+    if (state === "loading") return "The Assignments report is loading. Zoning letters may be missing.";
+    if (state === "unavailable" || state === "idle") return "The Assignments report is unavailable. Zoning letters may be missing.";
+    if (state === "stale" || state === "old") return "The Assignments report is out of date. Check zoning letters in Accela.";
+  }
   if (!view || !view.reportSchema || !meta || !meta.ok || (meta.schema || 0) >= view.reportSchema) return "";
   return "This older or unversioned copy cannot confirm full coverage for " + view.label +
     ". Close and reopen the current dashboard or load a new export. Loaded records remain available.";
 }
+// 6.92 (staff request): one clear flag when the open view may be missing
+// information. A view reads its own report, the companions that report
+// brings (6.33: the issued permits' contacts and inspection summary), the
+// reports it requires and, for Sign/Letter, the Assignments list. Any of
+// them still loading with nothing to show, failed, out of date, bounded or
+// unreadable is listed. A refresh running over a good copy is not: the
+// copy still answers. Pure; text only (callers escape it).
+function viewSourceIds(rt){
+  var def = reviewTypeDef(rt), own = def.report || "main", ids = [own];
+  function add(id){ if (id && REPORT_SOURCES[id] && ids.indexOf(id) < 0) ids.push(id); }
+  reportCompanions(own).forEach(add);
+  (((REPORT_SOURCES[own] || {}).contract || {}).depends || []).forEach(add);
+  // Counts on the same screen can depend on a different list, e.g.
+  // Intake on Ready To Issue and the Building Code exclusion on both.
+  (def.alsoLoads || []).forEach(add);
+  add(def.countsNeed);
+  add(def.letterSource);
+  return ids;
+}
+
+var INCOMPLETE_TEXT = {
+  "loading": function(){ return "is still loading"; },
+  "not requested": function(){ return "is still loading"; },
+  "unavailable": function(){ return "could not be loaded"; },
+  "stale": function(m, now){ return "could not be refreshed; the copy shown is from " + freshTime(m.at, now); },
+  "old": function(m, now){ return "was last loaded " + freshAgo(m.at, now); },
+  "partial": function(m){
+    return m.missingPermits ? "has no summary for " + m.missingPermits +
+      (m.missingPermits === 1 ? " issued permit" : " issued permits") : "lists only part of its records";
+  },
+  "dependency unavailable": function(){ return "is missing a report it needs"; },
+  "unsupported": function(){ return "cannot be read by this version of the dashboard"; }
+};
+
+function viewCompleteness(rt, reports, now){
+  var def = reviewTypeDef(rt), own = def.report || "main", out = [];
+  reports = reports || {};
+  viewSourceIds(rt).forEach(function(id){
+    var meta = reports[id];
+    // Another section's or another view's report not asked for yet is idle,
+    // not missing, unless this view cannot be complete without it.
+    if (id !== own && id !== def.letterSource && meta && meta.requested === false && !meta.loading && !meta.at) return;
+    if (meta && meta.loading && meta.ok && meta.at) meta = Object.assign({}, meta, {loading: false});
+    var c = sourceCoverage(id, meta, now, reports), state = c.state;
+    if (!INCOMPLETE_TEXT[state]) return;
+    var label = (REPORT_SOURCES[id] || {}).label || id, usedBy = (REPORT_SOURCES[id] || {}).usedBy;
+    var text = INCOMPLETE_TEXT[state](meta || {}, now);
+    out.push({id: id, label: label, state: state, text: text,
+      detail: label + " " + text + (usedBy ? "; it is used for " + usedBy : "") + "."});
+  });
+  var schema = viewSourceNotice(def.letterSource ? Object.assign({}, def, {letterSource: null}) : def, reports[own], reports);
+  if (schema) out.push({id: own, label: (REPORT_SOURCES[own] || {}).label || own, state: "unconfirmed",
+    text: "cannot confirm full coverage", detail: schema});
+  return out;
+}
+
+// The flag beside the count: says which source is incomplete and why, and
+// only touches the DOM when its words change.
+function renderViewIncomplete(reports, now){
+  var el = document.getElementById("viewIncomplete");
+  if (!el) return;
+  var list = viewCompleteness(reviewType(), reports, now);
+  var text = list.length ? list.map(function(x){ return x.label + " " + x.text; }).join("; ") : "";
+  if (el.getAttribute("data-text") === text) return;
+  el.setAttribute("data-text", text);
+  el.classList.toggle("hidden", !list.length);
+  el.title = list.map(function(x){ return x.detail; }).join(" ");
+  el.innerHTML = list.length ? '<span class="vi-ic" aria-hidden="true">\u26A0</span><strong>Incomplete information:</strong> ' + esc(text) + "." : "";
+}
+
 // A source that needs no attention: not asked for yet, or current (or being
 // refreshed) and read live. Old, downloaded, failed, unavailable or loading
 // sources, and any answer not read live (the copy or report fallback), show.
@@ -7187,10 +7509,14 @@ function renderReportStatus(viewReport){
   document.querySelectorAll("#reviewTypes .seg-opt").forEach(function(label){
     var input = label.querySelector("input"), def = input ? reviewTypeDef(input.value) : null;
     var f = def ? reportFreshness(def.report || "main", reports[def.report || "main"], now) : null;
-    var notice = def ? viewSourceNotice(def, reports[def.report || "main"]) : "";
-    var warn = !!notice || (!!f && (f.state === "stale" || f.state === "unavailable"));
+    var notice = def ? viewSourceNotice(def, reports[def.report || "main"], reports) : "";
+    // 6.92: a companion the view reads that failed marks the button too.
+    var missing = def ? viewCompleteness(def.id, reports, now).filter(function(x){
+      return x.id !== (def.report || "main") && ["unavailable", "stale", "dependency unavailable", "unsupported", "partial"].indexOf(x.state) >= 0;
+    }) : [];
+    var warn = !!notice || missing.length > 0 || (!!f && (f.state === "stale" || f.state === "unavailable"));
     label.classList.toggle("src-warn", warn);
-    label.title = notice || (warn ? f.detail : "");
+    label.title = notice || (warn ? [f && (f.state === "stale" || f.state === "unavailable") ? f.detail : ""].concat(missing.map(function(x){ return x.detail; })).join(" ").trim() : "");
   });
   // The section switch says the same for a section you are not in.
   document.querySelectorAll("#sectionSwitch .section-opt").forEach(function(label){
@@ -7206,9 +7532,10 @@ function renderReportStatus(viewReport){
     label.title = bad.map(function(fr){ return fr.detail; }).join(" ");
   });
 
+  renderViewIncomplete(reports, now);
   var id = viewReport || "main";
   var f = reportFreshness(id, reports[id], now);
-  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id]);
+  var notice = viewSourceNotice(reviewTypeDef(reviewType()), reports[id], reports);
   if (notice) f = Object.assign({}, f, {banner: f.banner ? f.banner + " " + notice : notice});
   var html = f.banner ? '<span class="src-ic" aria-hidden="true">' + f.icon + '</span>' +
     '<span class="src-msg">' + esc(f.banner) + '</span>' +
@@ -7260,13 +7587,12 @@ function tasksRootMatches(root){ return reportRootMatches(root, CONFIG.TASKS.NAM
 // One row as a task object. `id` is the workflow instance (process + step),
 // so two tasks with the same name, or a repeated cycle, stay apart (B2).
 function workflowTaskFromRow(row){
-  var flag = function(v){ v = clean(v).toUpperCase(); return v === "Y" ? true : v === "N" ? false : null; };
   return {
     id: clean(row.ProcessId) + "/" + clean(row.StepId),
     task: clean(row.Task), parent: clean(row.ParentTask),
     status: clean(row.Status), statusRaw: clean(row.StatusDate), date: parseDate(clean(row.StatusDate)),
     due: parseDate(clean(row.DueDate)),
-    active: flag(row.Active), complete: flag(row.Complete),
+    active: workflowFlag(row.Active), complete: workflowFlag(row.Complete),
     // Full validated times for ORDERING (roadmap R10, 5.77): the day-only
     // dates above and below are for display and ages. Two assignments on one
     // day used to tie at midnight and the earlier assignee could win.
@@ -7281,15 +7607,21 @@ function workflowTaskFromRow(row){
 // Attach the rows to the permits the other reports made. The list holds only
 // the four review tasks the views read a current assignee for (6.26); a
 // permit no report lists is not added (until 6.25 the Other reviews view
-// listed such permits). Join duplicates of one instance collapse; returns the
-// counts the source badge reports.
+// listed such permits), except a Zoning Letter (6.87, taskAddsRecord).
+// Join duplicates of one instance collapse; returns the counts the source
+// badge reports.
 function mergeTaskRows(permits, rows){
   var skipped = 0;
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
+    if (!p && taskAddsRecord(rid, row)) p = recordFromTask(permits, rid);
     if (!p) return;
+    // Every open Zoning Review task of a record built here is offered: the
+    // latest one sets its status (adoptTrack keeps the newest), as the
+    // report does for the records it lists.
+    if (p.from_task_list && taskAddsRecord(rid, row)) adoptTaskRow(p, row);
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
     if (!p.wf_tasks) p.wf_tasks = [];
@@ -7299,6 +7631,43 @@ function mergeTaskRows(permits, rows){
     p.wf_tasks.push(t);
   });
   return { rows: rows.length, skipped: skipped };
+}
+
+// 6.87: a record type no report lists but this live list does (Zoning
+// Letters, CONFIG.TASKS.ADD_RECORD_PREFIXES): its active Zoning Review task.
+function taskAddsRecord(rid, row){
+  var id = clean(rid).toUpperCase();
+  if (!(CONFIG.TASKS.ADD_RECORD_PREFIXES || []).some(function(x){ return id.indexOf(x) === 0; })) return false;
+  if (!taskRowOpen(row)) return false;
+  return CONFIG.TASKS.TRACK_TASKS.zon.some(function(n){ return taskNameKey(n) === taskNameKey(row.Task); });
+}
+
+// The record, built from its task row as the active workflow report would
+// list it: address, description, the current task, and the Zoning Review
+// status, last actor, status date and comments. It has no contacts and no
+// balance (the task list reads neither), and no Building Code review.
+function recordFromTask(permits, rid){
+  var p = makePermit(rid);
+  permits.set(rid, p);
+  p.has_zon = true;
+  p.from_task_list = true;
+  return p;
+}
+
+// One open Zoning Review task's facts onto a record built from the list.
+// Its age: the task list carries no intake date, so the record is aged from
+// the earliest assigned or status date of its tasks. Keep this distinction
+// in the row's age title and Full details.
+function adoptTaskRow(p, row){
+  takeFirst(p, "address", fmtAddress(clean(row.Address)));
+  takeFirst(p, "description", clean(row.Description));
+  if (!p.task) p.task = clean(row.Task);
+  adoptTrack(p, "zon", clean(row.Status), clean(row.ActionBy), parseDate(clean(row.StatusDate)),
+    clean(row.Comments), clean(row.StatusDate));
+  [clean(row.AssignedDate), clean(row.StatusDate)].forEach(function(raw){
+    var d = parseDate(raw);
+    if (d && (!p.intake_date || d < p.intake_date)) { p.intake_raw = raw; p.intake_date = d; }
+  });
 }
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
@@ -7313,7 +7682,7 @@ function liveTasksFor(p, taskId){
   var names = (CONFIG.TASKS.TRACK_TASKS[taskId] || []).map(taskNameKey);
   if (!p || !p.wf_tasks || !names.length) return [];
   var found = p.wf_tasks.filter(function(t){
-    return t.active === true && names.indexOf(taskNameKey(t.task)) >= 0;
+    return taskActive(t) && names.indexOf(taskNameKey(t.task)) >= 0;
   });
   return found.sort(compareLiveTasks);
 }
@@ -7405,7 +7774,7 @@ function parseIssuanceXml(text, sourceLabel){
     // source metadata, never guess the type from its public-number prefix.
     inScope: function(row){
       return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0 &&
-        taskNameKey(row.Task) === "permitissuance" && clean(row.Active).toUpperCase() === "Y" && clean(row.Complete).toUpperCase() === "N";
+        taskNameKey(row.Task) === "permitissuance" && taskOutstanding(taskFlagFields(row.Active, row.Complete));
     }
   });
 }
@@ -7447,13 +7816,13 @@ function issuanceTaskFromRow(row){
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
     holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen)
   };
-  var rawDate = clean(row.StatusDate);
+  var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
   return {
     id: "iss:" + clean(row.ProcessId) + "/" + clean(row.StepId), key: "Permit Issuance",
     task: clean(row.Task), parent: "", label: clean(row.Task) || "Permit Issuance",
     status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
-    active: clean(row.Active).toUpperCase() === "Y", activityKnown: /^(Y|N)$/i.test(clean(row.Active)),
-    complete: clean(row.Complete).toUpperCase() === "Y", completionKnown: /^(Y|N)$/i.test(clean(row.Complete)),
+    active: flags.active, activityKnown: flags.activityKnown,
+    complete: flags.complete, completionKnown: flags.completionKnown,
     reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
     assignedDate: parseDate(clean(row.AssignedDate)),
     actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",
@@ -7756,11 +8125,10 @@ function issuedAboutToExpire(p, now){
 // the permit's inspections stand; that one by how long ago it failed (all of
 // its permits have nothing scheduled). Before the inspection summary arrives
 // every permit is "Inspections not loaded", never guessed.
+var ISSUED_INSPECTION_CARDS = {unknown: CAT_OTHER, scheduled: CAT_REV_DONE, completed: CAT_ON_APPL, none: CAT_NEEDS_REV};
 function issuedInspectionCategory(t, p){
-  var item = issuedQueueItem(p), insp = item && item.insp;
-  if (!insp || !insp.known) return [CAT_OTHER, null];
-  if (insp.pending) return [CAT_REV_DONE, null];
-  return [insp.done ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+  var item = issuedQueueItem(p);
+  return [ISSUED_INSPECTION_CARDS[inspectionSummaryState(item && item.insp)], null];
 }
 function issuedFailedCategory(t, p, now){
   var item = issuedQueueItem(p), insp = item && item.insp;
@@ -7931,11 +8299,11 @@ var INSPECTIONS_SOURCE = {
   params: [{ name: "record", type: "record", required: true, max_len: 30 }]
 };
 
-// The pill tone of a result: Accela's result type, never the result's words
-// (a "Partial Approval" is APPROVED, a "No Access" is DENIED).
+// The pill tone of a result (display only; what the result means is
+// inspectionOutcome in 31-work-states.js).
 function inspectionTone(row){
-  var type = clean(row.ResultType).toUpperCase();
-  return type === "APPROVED" ? "st-ok" : type === "DENIED" ? "st-warn" : "";
+  var outcome = inspectionOutcome(row.ResultType);
+  return outcome === "passed" ? "st-ok" : outcome === "failed" ? "st-warn" : "";
 }
 
 // Newest first by the full inspection timestamp, then by Accela's inspection number, so
@@ -7986,11 +8354,16 @@ function inspectionsHtml(p, view){
 // only enriches permits the summary listed: it never adds a permit.
 
 function parseIssuedInspectionsXml(text, sourceLabel){
+  var seen = new Set();
   return parseSourceRows(text, sourceLabel || "The issued-permit inspection summary", {
     namespace: CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, what: "issued-permit inspection summary",
     check: function(row){
-      return !row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
-        "a row has no RecordID or inspection counts." : "";
+      if (!row.RecordID || !clean(row.RecordID)) return "a row has no RecordID.";
+      var key = recordNumberKey(row.RecordID);
+      if (seen.has(key)) return "a permit has more than one inspection summary.";
+      seen.add(key);
+      return !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
+        "a row has invalid inspection counts." : "";
     }
   });
 }
@@ -8010,7 +8383,13 @@ function mergeIssuedInspectionRows(permits, rows){
     p.isd_item.insp = issuedInspectionSummary(row);
     p.isd_item.comments = issuedItemComments(p.isd_item);
   });
-  return { rows: rows.length, skipped: skipped };
+  // The two snapshots may differ even when their row counts agree.
+  var result = {rows: rows.length, skipped: skipped}, missing = 0;
+  permits.forEach(function(p){
+    if (p.has_isd && p.isd_item && !p.isd_item.insp.known) missing++;
+  });
+  if (missing) result.missingPermits = missing;
+  return result;
 }
 // ============================================================================
 // ONLINE INTAKE — BLD records left at an open Intake task (database-only
@@ -8340,6 +8719,20 @@ function arrivalLabels(list){
   });
 }
 
+function arrivalContractsMatch(contract){
+  var C = CONFIG.ARRIVALS;
+  return contract && ((contract.engine_contract === C.ENGINE_CONTRACT &&
+    contract.normalization_contract === C.NORMALIZATION_CONTRACT) ||
+    (contract.engine_contract === C.STREET_ENGINE_CONTRACT &&
+     contract.normalization_contract === C.STREET_NORMALIZATION_CONTRACT));
+}
+
+function arrivalModelIdentityOk(id, engine){
+  return !!(arrivalContractsMatch(id) && id.engine_contract === engine.engine_contract &&
+    id.normalization_contract === engine.normalization_contract && typeof id.sha256 === "string" &&
+    /^[0-9a-f]{64}$/.test(id.sha256) && id.short_hash === id.sha256.slice(0, 12));
+}
+
 // Check one stop object; returns an error string or "".
 function arrivalStopProblem(s){
   if (!s || typeof s !== "object") return "a stop is not an object";
@@ -8360,6 +8753,7 @@ function arrivalStopProblem(s){
   for (var j = 0; j < texts.length; j++) {
     if (!arrivalText(s[texts[j]], texts[j] === "inspector_name" ? 801 : 400)) return "a stop field is not text";
   }
+  if (ARRIVAL_CATEGORIES.indexOf(s.category) < 0) return "a stop has no category";
   if (s.position !== null && !(typeof s.position === "number" && s.position >= 1 &&
       s.position <= CONFIG.ARRIVALS.MAX_STOPS && Math.floor(s.position) === s.position)) {
     return "a stop position is not a whole number";
@@ -8387,6 +8781,13 @@ function arrivalStopProblem(s){
   if (a !== undefined && a !== null && !(a && typeof a === "object" && arrivalMinutes(a.minutes) &&
       ARRIVAL_TIME_RE.test(a.time || ""))) {
     return "an entered result time is malformed";
+  }
+  // 6.84: optional (an earlier server sends none): what the inspector
+  // entered for a finished stop.
+  var e = s.entered;
+  if (e !== undefined && e !== null && !(e && typeof e === "object" && arrivalText(e.time, 40) &&
+      arrivalText(e.status, 400) && arrivalText(e.note, 400))) {
+    return "an entered result is malformed";
   }
   if (s.progress !== undefined && s.progress !== null && ARRIVAL_STOP_PROGRESS.indexOf(s.progress) < 0) {
     return "a stop's progress is unknown";
@@ -8428,20 +8829,10 @@ function parseArrivalEnvelope(obj, date){
   if (obj.stops.length > C.MAX_STOPS || obj.routes.length > C.MAX_STOPS || obj.unassigned.length > C.MAX_STOPS) {
     return no("the answer has more stops than allowed");
   }
-  function compatible(contract){
-    return contract && ((contract.engine_contract === C.ENGINE_CONTRACT &&
-      contract.normalization_contract === C.NORMALIZATION_CONTRACT) ||
-      (contract.engine_contract === C.STREET_ENGINE_CONTRACT &&
-       contract.normalization_contract === C.STREET_NORMALIZATION_CONTRACT));
-  }
-  if (!compatible(obj.engine)) return no("not a supported arrival engine contract");
+  if (!arrivalContractsMatch(obj.engine)) return no("not a supported arrival engine contract");
   var model = obj.model;
   if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0) return no("the model state is missing");
-  if (model.state === "ready" && !(compatible(model.identity) &&
-      model.identity.engine_contract === obj.engine.engine_contract &&
-      model.identity.normalization_contract === obj.engine.normalization_contract &&
-      typeof model.identity.sha256 === "string" && /^[0-9a-f]{64}$/.test(model.identity.sha256) &&
-      model.identity.short_hash === model.identity.sha256.slice(0, 12))) {
+  if (model.state === "ready" && !arrivalModelIdentityOk(model.identity, obj.engine)) {
     return no("a ready model has no identity");
   }
   var byKey = Object.create(null);
@@ -8468,9 +8859,20 @@ function parseArrivalEnvelope(obj, date){
       return no("a route is malformed");
     }
     inspectors[route.inspector_id] = true;
+    // 6.85: resulted stops whose route order Accela cleared come first,
+    // with no position and no time; the planned stops follow, numbered 1..n.
+    var cleared = 0;
     for (var s = 0; s < route.stops.length; s++) {
       if (!place(route.stops[s])) return no("a route names an unknown or repeated stop");
-      if (byKey[route.stops[s]].inspector_id !== route.inspector_id || byKey[route.stops[s]].position !== s + 1) {
+      var member = byKey[route.stops[s]];
+      if (member.flags.indexOf("order_cleared") >= 0) {
+        if (cleared !== s || member.position !== null || member.prediction) {
+          return no("a cleared stop is out of place");
+        }
+        cleared++;
+      }
+      if (member.inspector_id !== route.inspector_id ||
+          (s >= cleared && member.position !== s + 1 - cleared)) {
         return no("a stop belongs to another inspector or route position");
       }
       if (byKey[route.stops[s]].prediction && route.state !== "projected") return no("a route without times has a time");
@@ -8492,10 +8894,6 @@ function parseArrivalEnvelope(obj, date){
   return {ok: true, env: {date: date, failed: false, source: src, model: model, engine: obj.engine,
     calculated_at: obj.calculated_at, counts: obj.counts, routes: obj.routes, unassigned: obj.unassigned,
     stops: obj.stops, byKey: byKey, progress: progress ? progress.state : "not_read"}};
-}
-
-function arrivalStopDone(stop){
-  return !!(stop.actual || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
 }
 
 function arrivalAgeMinutes(stamp, nowMs){
@@ -8529,23 +8927,21 @@ function arrivalTrust(env, nowMs, today){
     state = "model_unavailable";
     lines.push("Projected times unavailable — tell the maintainer.");
   }
+  if (env.progress === "unavailable") {
+    lines.push(env.stops.some(function(s){ return s.entered; })
+      ? "Projected times could not be updated from entered results. Refresh inspections to try again."
+      : "Today's entered results could not be read. Times and notes may be missing. Refresh inspections to try again.");
+  }
   if (showTimes) {
     var id = env.model.identity;
     if (env.progress === "applied") {
       lines.push(ARRIVAL_PROGRESS_NOTE);
     } else {
       lines.push(ARRIVAL_PROJECTION_NOTE);
-      if (env.progress === "unavailable") lines.push("Today's entered results could not be read, so no time follows them yet.");
     }
-    if (id.engine_contract === C.STREET_ENGINE_CONTRACT) {
-      lines.push("Street-network travel with a 3-minute transition between visits.");
-      var fallbackLegs = env.stops.filter(function(s){
-        return s.prediction && s.prediction.distance_method === "drive_fallback";
-      }).length;
-      if (fallbackLegs) lines.push(fallbackLegs + " travel legs use an estimated drive because a street route was unavailable.");
-    }
-    lines.push("Model " + id.model_version + " (" + id.short_hash + "), calibrated through " + (id.calibrated_through || "unknown") +
-      (env.model.origin === "last_good" ? "; the saved copy on this computer (the shared model could not be used)" : "") + ".");
+    // 6.83 (maintainer): the model's name, hash, calibration day and travel
+    // method are not for staff; Report a problem and the diagnostics keep
+    // them. Only what changes how far a time can be trusted is said here.
     // Status and predictions are separate requests and may straddle a model
     // promotion. Judge the model that actually produced these times.
     var calibrated = id.calibrated_through && Date.parse(id.calibrated_through + "T00:00:00Z");
@@ -8570,12 +8966,40 @@ function arrivalStreet(address){
   return String(address || "").toUpperCase().replace(/^\s*\d+[A-Z]?\s+/, "").replace(/\s+/g, " ").trim();
 }
 
+// 6.83: the four categories staff sort inspections by (the server's
+// arrival_review.category_group folds Accela's spellings into these).
+var ARRIVAL_CATEGORIES = ["Building", "Plumbing", "Electric", "HVAC"];
+
 function arrivalGroupCategory(stops){
   var seen = {};
-  stops.forEach(function(s){ if (s.inspection_category) seen[s.inspection_category] = true; });
+  stops.forEach(function(s){ if (s.category) seen[s.category] = true; });
   var cats = Object.keys(seen);
   return cats.length === 1 ? cats[0] : cats.length ? "Mixed" : "Unknown";
 }
+
+// 6.83 (maintainer): the Inspections search works like the permit lists'
+// (textHasTerm): each word must appear somewhere in the stop, in any of
+// its columns or its inspector's name, whatever the letter case. Pure.
+function arrivalSearchMatch(values, term){
+  term = String(term || "").trim().toLowerCase();
+  if (!term) return true;
+  return textHasTerm(values.map(function(v){ return v === null || v === undefined ? "" : String(v); })
+    .join("\u0001").toLowerCase(), term);
+}
+
+// Mark the search words in what was just drawn, as the permit lists do
+// (highlightIn, 90-metrics.js): longest word first.
+function arrivalMarkSearch(root, selector, term){
+  var words = searchWords(String(term || "").trim().toLowerCase()).sort(function(a, b){ return b.length - a.length; });
+  if (!root || !words.length) return;
+  var regex = new RegExp(words.map(escapeRe).join("|"), "gi");
+  var targets = root.querySelectorAll(selector);
+  for (var i = 0; i < targets.length; i++) {
+    regex.lastIndex = 0;
+    highlightIn(targets[i], regex);
+  }
+}
+var ARRIVAL_MARK_TODAY = ".arr-toggle .arr-name, .arr-permit a.pid, .arr-addr, .arr-type, .arr-cat, .arr-status, .arr-note";
 
 // Arrange the answer for display. `opts`: search (text), inspectors,
 // categories, statuses (arrays; empty = all), hideDone (completed stops
@@ -8585,16 +9009,17 @@ function arrivalGroupCategory(stops){
 function arrivalBoard(env, opts){
   opts = opts || {};
   var C = CONFIG.ARRIVALS;
-  var needle = String(opts.search || "").trim().toUpperCase();
+  var routeNames = Object.create(null);
+  env.routes.forEach(function(r){ routeNames[r.inspector_id] = r.inspector_name; });
   function listed(list, value){ return !list || !list.length || list.indexOf(value) >= 0; }
   function shown(stop){
     if (opts.hideDone && arrivalStopDone(stop)) return false;
     if (!listed(opts.inspectors, stop.inspector_id || "")) return false;
-    if (!listed(opts.categories, stop.inspection_category || "")) return false;
-    if (!listed(opts.statuses, stop.status || "")) return false;
-    if (!needle) return true;
-    return [stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name, stop.inspection_type]
-      .some(function(v){ return v && String(v).toUpperCase().indexOf(needle) >= 0; });
+    if (!listed(opts.categories, stop.category || "")) return false;
+    if (!listed(opts.statuses, arrivalStopStatus(stop))) return false;
+    return arrivalSearchMatch([stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name,
+      routeNames[stop.inspector_id], stop.inspection_type, stop.category, arrivalStopStatus(stop),
+      stop.entered && stop.entered.note], opts.search);
   }
   function sortStops(stops){
     var copy = stops.slice();
@@ -8661,6 +9086,9 @@ function arrivalBadge(env, recordId, trust){
   var more = mine.length > 1 ? " (" + mine.length + " today)" : "";
   if (!pending.length) return {text: "Today's inspections completed" + more, stop: mine[0].key, timed: false};
   var next = pending[0];
+  if (next.progress === "passed") {
+    return {text: "Inspection today: no result entered yet" + more, stop: next.key, timed: false};
+  }
   if (trust && trust.badgeTimes && next.prediction) {
     return {text: "Inspection today ~" + next.prediction.projected + more, stop: next.key, timed: true,
       lowConfidence: next.prediction.low_confidence};
@@ -8672,8 +9100,21 @@ function arrivalBadge(env, recordId, trust){
 // "unassigned" for the unassigned list (whose id is "").
 function arrivalGroupKey(g){ return g.id ? "i:" + g.id : "unassigned"; }
 
-var ARRIVAL_COPY_COLUMNS = ["Inspector", "Order", "Projected (route-based)", "Window", "Address", "Record",
-  "Type", "Category", "Status", "Note"];
+var ARRIVAL_COPY_COLUMNS = ["Inspector", "Order", "Permit Number", "Site Address", "Inspection Type", "Category",
+  "Projected Arrival", "Window", "Actual Arrival", "Status", "Notes", "Projection Note"];
+
+// 6.85 (maintainer): Accela clears a stop's route order when its result is
+// saved, so a resulted stop comes back with no order (the server's
+// arrival_service.order_cleared). It is listed first, without a stop
+// number or a projected time, in the order its result was entered.
+var ARRIVAL_CLEARED_TEXT = "Resulted; route order cleared in Accela";
+var ARRIVAL_CLEARED_TITLE = "Accela cleared this inspection's route order when its result was saved, " +
+  "so it has no place on the planned route and no projected time";
+
+// The stop's status (6.84): the entered result's, else the route's.
+function arrivalStopStatus(stop){
+  return (stop.entered && stop.entered.status) || stop.result || stop.status || "";
+}
 
 // The stops the board shows, in its order, as Copy list rows (R-UI-10:
 // filtered stops, not one row per permit). Times only where the board may
@@ -8682,16 +9123,18 @@ function arrivalCopyRows(board, trust){
   var rows = [];
   function add(g, who){
     g.stops.forEach(function(s){
-      var p = trust.showTimes && !s.actual ? s.prediction : null;
+      var p = trust.showTimes ? s.prediction : null;
       var notes = s.reasons.length ? [arrivalReasonText(s)] : [];
-      if (s.actual) notes.push("Result entered " + s.actual.time);
+      if (s.actual || s.entered) { /* the entered time has its own column */ }
       else if (s.progress === "passed") notes.push("No result entered yet");
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
       if (p && p.low_confidence) notes.push("Low confidence");
       if (s.flags.indexOf("duplicate_order") >= 0) notes.push("Same route order as a stop elsewhere; times may swap");
-      rows.push([who, s.position || "", p ? p.projected : "", p ? p.earliest + "-" + p.latest : "",
-        s.address || "", s.parent.record_id, s.inspection_type || "", s.inspection_category || "",
-        s.result || s.status || "", notes.join("; ")]);
+      if (s.flags.indexOf("order_cleared") >= 0) notes.push(ARRIVAL_CLEARED_TEXT);
+      var e = s.entered || {};
+      rows.push([who, s.position || "", s.parent.record_id, s.address || "", s.inspection_type || "", s.category,
+        p ? p.projected : "", p ? p.earliest + "-" + p.latest : "", e.time || (s.actual ? s.actual.time : ""),
+        arrivalStopStatus(s), e.note || "", notes.join("; ")]);
     });
   }
   board.groups.forEach(function(g){ add(g, g.label); });
@@ -8707,31 +9150,69 @@ function arrivalReasonText(stop){
 }
 
 function arrivalStopHtml(stop, trust){
-  var p = stop.prediction, when;
-  if (stop.actual) {
-    when = '<span class="arr-actual" title="When the result was entered in Accela">Done ' + esc(stop.actual.time) + '</span>';
-  } else if (p && trust.showTimes) {
+  var p = stop.prediction, when, e = stop.entered || null;
+  // 6.84 (maintainer): the projected time stays beside the entered one, so
+  // a finished stop can be compared with its projection at a glance.
+  if (p && trust.showTimes) {
     when = '<span class="arr-time"' + (p.basis === "progress" ? ' title="Projected from the inspector\'s latest entered result"' : "") +
       '>' + esc(p.projected) + '</span>' +
       '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' +
       (p.low_confidence ? '<span class="arr-low" title="Few comparable past routes: a wider, less certain window">Low confidence</span>' : "") +
       (stop.progress === "passed" ? '<span class="arr-passed" title="A later stop on this route has a result; this one has none yet">No result yet</span>' : "");
+  } else if (stop.flags.indexOf("order_cleared") >= 0) {
+    when = '<span class="arr-none arr-cleared" title="' + esc(ARRIVAL_CLEARED_TITLE) + '">' + esc(ARRIVAL_CLEARED_TEXT) + '</span>';
   } else {
     when = '<span class="arr-none">' + esc(stop.reasons.length ? arrivalReasonText(stop) : "No projected time") + '</span>';
   }
   var permit = renderPermitIdLink({record_id: stop.parent.record_id, accela_id1: stop.parent.id1,
     accela_id2: stop.parent.id2, accela_id3: stop.parent.id3});
-  // Always present (maybe empty) so every row keeps the same columns.
-  var flags = '<span class="arr-flags">' + (stop.flags.indexOf("duplicate_order") >= 0
-    ? '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>' : "") + '</span>';
+  if (stop.flags.indexOf("duplicate_order") >= 0) {
+    when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
+  }
+  var actual = e && e.time ? e.time : stop.actual ? stop.actual.time : "";
+  var status = arrivalStopStatus(stop);
+  // 6.83 (maintainer): Permit, Site address, Inspection type, Category,
+  // Projected arrival; 6.84: then Actual arrival (the time the inspector
+  // entered), Status and the inspector's result Notes. The route position
+  // is the row's order and its title.
   return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + '" data-stop="' + esc(stop.key) +
-    '" data-record-id="' + esc(stop.parent.record_id) + '">' +
-    '<span class="arr-pos">' + (stop.position ? esc(String(stop.position)) : "–") + '</span>' +
+    '" data-record-id="' + esc(stop.parent.record_id) + '"' +
+    (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
+    '<span class="arr-permit">' + permit + '</span>' +
+    '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
+    '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
+    '<span class="arr-cat">' + esc(stop.category) + '</span>' +
     '<span class="arr-when">' + when + '</span>' +
-    '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' + permit +
-    '<span class="arr-type">' + esc([stop.inspection_type, stop.inspection_category].filter(Boolean).join(" · ") || "Type not given") + '</span>' +
-    '<span class="arr-status">' + esc(stop.result || stop.status || "No status") + '</span>' + flags +
+    '<span class="arr-actual" title="' + esc(actual ? "The result time entered in Accela" : "") + '">' + esc(actual) + '</span>' +
+    '<span class="arr-status' + (status && status.toUpperCase() !== "SCHEDULED" ? " arr-status-set" : "") + '">' + esc(status) + '</span>' +
+    '<span class="arr-note">' + esc(e && e.note ? e.note : "") + '</span>' +
     '</li>';
+}
+
+// The column names over each inspector's stops (the same grid as a row).
+var ARRIVAL_STOPS_HEAD = '<div class="arr-stops-head" aria-hidden="true"><span>Permit</span><span>Site address</span>' +
+  '<span>Inspection type</span><span>Category</span><span>Projected arrival</span><span>Actual arrival</span>' +
+  '<span>Status</span><span>Notes</span></div>';
+
+// Reserve space for the rows that passed the filters, including special
+// groups on the earlier day. Keep the grid/table intact for column sizing.
+// Is a group folded? `collapsed` holds each group the person folded or
+// opened by hand; "*" is what every other group does (6.92: Collapse all
+// folds the groups that appear later too). Pure.
+function arrivalFolded(collapsed, key){
+  collapsed = collapsed || {};
+  return Object.prototype.hasOwnProperty.call(collapsed, key) ? !!collapsed[key] : !!collapsed["*"];
+}
+
+// A group's fold button and the id of the list it hides (both views).
+function arrivalToggleHtml(heading, listId, folded){
+  return '<h3><button type="button" class="arr-toggle" aria-expanded="' + (folded ? "false" : "true") + '" aria-controls="' + listId + '">' +
+    '<span class="arr-caret" aria-hidden="true"></span><span class="arr-name">' + esc(heading) + '</span></button></h3>';
+}
+
+function arrivalGroupStart(key, cls, rows){
+  return '<section class="arr-group' + (cls ? " " + esc(cls) : "") + '" style="--arr-rows:' +
+    rows.length + '" data-group="' + esc(key) + '">';
 }
 
 // The board's HTML (pure). Every value is escaped; element ids are made
@@ -8751,7 +9232,7 @@ function arrivalBoardHtml(board, trust, collapsed){
   out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + arrivalCount(board.counts.inspections, "inspection") + " · " +
     arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit")) + '</p>');
   function section(g, heading){
-    var key = arrivalGroupKey(g), folded = !!collapsed[key], listId = "arr-stops-" + (groupIndex++);
+    var key = arrivalGroupKey(g), folded = arrivalFolded(collapsed, key), listId = "arr-stops-" + (groupIndex++);
     var times = g.first && trust.showTimes ? " · " + g.first + "–" + g.last : "";
     var state = g.state === "incomplete" ? " · No projected times: a stop is missing information"
       : g.state === "not_projected" && trust.showTimes ? " · Not projected" : "";
@@ -8759,15 +9240,14 @@ function arrivalBoardHtml(board, trust, collapsed){
       state += " · " + arrivalCount(g.progress.completed, "result") + " entered; " +
         (g.progress.updated ? "later stops follow the one entered at " + g.progress.through : "latest entered at " + g.progress.through);
     }
-    out.push('<section class="arr-group arr-' + esc(g.state) + (folded ? " arr-folded" : "") + '" data-group="' + esc(key) + '">' +
-      '<h3><button type="button" class="arr-toggle" aria-expanded="' + (folded ? "false" : "true") + '" aria-controls="' + listId + '">' +
-      '<span class="arr-caret" aria-hidden="true"></span>' + esc(heading) + '</button></h3>' +
+    out.push(arrivalGroupStart(key, "arr-" + g.state + (folded ? " arr-folded" : ""), g.stops) +
+      arrivalToggleHtml(heading, listId, folded) +
       '<p class="arr-group-meta">' + esc(g.stops.length + " of " + arrivalCount(g.total, "stop") +
         (g.permits !== undefined ? " · " + arrivalCount(g.permits, "permit") : "") + times + state +
         (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops at different addresses share an order number" : "") +
         (g.unknownInspector && g.state === "projected" ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
-      '<ol class="arr-stops" id="' + listId + '"' + (folded ? " hidden" : "") + '>' +
-      g.stops.map(function(s){ return arrivalStopHtml(s, trust); }).join("") + '</ol></section>');
+      '<div class="arr-stops-wrap" id="' + listId + '"' + (folded ? " hidden" : "") + '>' + ARRIVAL_STOPS_HEAD +
+      '<ol class="arr-stops">' + g.stops.map(function(s){ return arrivalStopHtml(s, trust); }).join("") + '</ol></div></section>');
   }
   board.groups.forEach(function(g){
     section(g, g.label + (g.nameMissing ? " (no name on record)" : "") + " · " + g.category);
@@ -8780,69 +9260,6 @@ function arrivalBoardHtml(board, trust, collapsed){
   }
   out.push('</div>');
   return out.join("");
-}
-
-// How close the shown times were (6.78, arrival_accuracy.py): the server
-// keeps, on this computer, each inspection's first time shown ("Morning")
-// and its last one before a result was entered ("Latest"), and compares
-// both with the entered time. Only a time shown before the result counts.
-// Pure: `answer` is /arrival_accuracy.json as read (or null).
-function arrivalAccuracyHtml(answer){
-  function pct(v){ return Math.round(v * 100) + "%"; }
-  function lean(v){ return Math.abs(v) < 0.5 ? "on time" : Math.round(Math.abs(v)) + " min " + (v < 0 ? "early" : "late"); }
-  function ok(sm){
-    return sm === null || (sm && typeof sm === "object" && typeof sm.n === "number" && sm.n > 0 &&
-      ["mae", "within15", "within30", "inside", "bias"].every(function(f){ return typeof sm[f] === "number" && isFinite(sm[f]); }));
-  }
-  function cells(sm){
-    if (!sm) return '<td colspan="4" class="arr-acc-none">–</td>';
-    return '<td>' + esc(String(Math.round(sm.mae))) + ' min</td><td>' + esc(pct(sm.within15)) + '</td><td>' +
-      esc(pct(sm.inside)) + '</td><td>' + esc(lean(sm.bias)) + '</td>';
-  }
-  if (!answer || answer.format !== "DashboardArrivalAccuracy" || answer.schema !== 1 || !Array.isArray(answer.days) ||
-      !answer.totals || !ok(answer.totals.first) || !ok(answer.totals.last)) {
-    return '<p class="arr-none">The accuracy answer could not be read.</p>';
-  }
-  if (answer.state === "not_kept") {
-    return '<p>This computer does not keep the projected times, so there is nothing to compare yet.</p>';
-  }
-  if (!answer.days.length) {
-    return '<p>No days kept yet. Each projected time shown on this computer is kept from today and compared with the entered result.</p>';
-  }
-  var labels = {final: "", so_far: "so far", unavailable: "results could not be read"};
-  var rows = [];
-  for (var i = 0; i < answer.days.length; i++) {
-    var d = answer.days[i];
-    if (!d || typeof d.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !(d.state in labels) ||
-        typeof d.scored !== "number" || !ok(d.first) || !ok(d.last)) {
-      return '<p class="arr-none">The accuracy answer could not be read.</p>';
-    }
-    rows.push('<tr><th scope="row">' + esc(d.date) + (labels[d.state] ? ' <span class="arr-acc-note">' + esc(labels[d.state]) + '</span>' : "") +
-      '</th><td>' + esc(String(d.scored)) + '</td>' + cells(d.first) + cells(d.last) + '</tr>');
-  }
-  var t = answer.totals;
-  rows.push('<tr class="arr-acc-total"><th scope="row">All days shown</th><td>' + esc(String(t.first ? t.first.n : 0)) + '</td>' +
-    cells(t.first) + cells(t.last) + '</tr>');
-  return '<p class="arr-acc-help">Morning is the first time shown for each inspection; Latest is the last time shown ' +
-    'before its result was entered. Only times shown before the result count. The entered time can be later than the arrival. ' +
-    'Lean: whether the projections were usually earlier or later than the entered times.</p>' +
-    '<div class="arr-acc-wrap"><table class="arr-acc"><thead><tr><th rowspan="2" scope="col">Day</th><th rowspan="2" scope="col">Inspections compared</th>' +
-    '<th colspan="4" scope="colgroup">Morning</th><th colspan="4" scope="colgroup">Latest</th></tr><tr>' +
-    ["Average miss", "Within 15 min", "Inside window", "Lean", "Average miss", "Within 15 min", "Inside window", "Lean"].map(function(h){
-      return '<th scope="col">' + esc(h) + '</th>';
-    }).join("") + '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
-}
-
-// Read and show the comparison each time the panel is opened.
-function arrivalsAccuracyLoad(){
-  var body = document.getElementById("arrAccuracyBody");
-  if (!body) return;
-  body.innerHTML = '<p>Reading…</p>';
-  arrivalsFetchJson("arrival_accuracy.json").then(function(answer){
-    body.innerHTML = arrivalAccuracyHtml(answer);
-  }, function(){
-    body.innerHTML = '<p class="arr-none">The local dashboard did not answer. Try again later.</p>';
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -8863,7 +9280,7 @@ function arrivalsAccuracyLoad(){
 // (R-UI-18).
 var ARR = {status: null, env: null, problem: "", date: "", gen: 0, inflight: null, loading: false,
   failures: 0, timer: null, dayTimer: null, notice: "", registered: false, wired: false,
-  collapsed: {}, announced: ""};
+  collapsed: {}, announced: "", pending: null, userMoved: false};
 
 function arrivalsAvailable(status){
   return !!(CONFIG.ARRIVALS.ENABLED || (status && (status.route_source === "synthetic" || status.route_source === "live")));
@@ -8935,6 +9352,12 @@ function arrivalSynthetic(env){
 // request has started: arrivals never delay the permit lists, R-UI-14).
 function arrivalsProbe(){
   if (!/^https?:$/.test(location.protocol) || typeof fetch !== "function") return;
+  // A person who picks a section or view before the probe answers is not
+  // moved to Inspections by a saved "open here" choice.
+  document.addEventListener("change", function(ev){
+    var name = ev.target && ev.target.name;
+    if (name === "section" || name === "rt") ARR.userMoved = true;
+  }, true);
   arrivalsFetchJson("arrival_status.json").then(function(status){
     ARR.status = status;
     arrivalsMaybeRegister();
@@ -8949,6 +9372,9 @@ function arrivalsMaybeRegister(){
   registerLayoutSection({id: "insp", label: "Inspections", layout: "routes",
     onOpen: arrivalsOpened, onClose: arrivalsClosed});
   arrivalsWire();
+  var prefs = readArrivalPrefs();
+  arrivalsApplyPrefs(prefs);
+  if (prefs.open && !ARR.userMoved) openLayoutSection("insp");
   if (CONFIG.ARRIVALS.LOAD_AT_START) setTimeout(function(){ if (!ARR.env && !ARR.inflight) arrivalsLoad(); }, 1500);
   ARR.dayTimer = setInterval(arrivalsDayCheck, 60000);
   document.addEventListener("visibilitychange", function(){
@@ -8988,6 +9414,7 @@ function arrivalsDayCheck(){
   ARR.gen++;
   ARR.env = null; ARR.problem = ""; ARR.notice = ""; ARR.inflight = null; ARR.loading = false;
   ARR.date = today;
+  arrivalReviewDateLimits();
   renderArrivals();
   arrivalsLoad();
   return true;
@@ -9038,13 +9465,19 @@ function arrivalsLoad(){
   return ARR.inflight;
 }
 
+// The one search box over both Inspections views (6.83).
+function arrivalsSearchTerm(){
+  var el = document.getElementById("arrSearch");
+  return el ? el.value : "";
+}
+
 // The board's display choices (all display-only, R-UI-9).
 function readArrivalControls(){
   function val(id){ var el = document.getElementById(id); return el ? el.value : ""; }
   var inspectors = [];
   document.querySelectorAll("#arrInspectors input:checked").forEach(function(box){ inspectors.push(box.value); });
   var cat = val("arrCategory"), status = val("arrStatus"), done = document.getElementById("arrHideDone");
-  return {search: val("arrSearch"), inspectors: inspectors, categories: cat ? [cat] : [], statuses: status ? [status] : [],
+  return {search: arrivalsSearchTerm(), inspectors: inspectors, categories: cat ? [cat] : [], statuses: status ? [status] : [],
     hideDone: !!(done && done.checked), sort: val("arrSort") || "route"};
 }
 
@@ -9069,7 +9502,7 @@ function arrivalsSyncInspectors(env){
   var routes = env && !env.failed ? env.routes : [];
   var key = routes.map(function(r){ return r.inspector_id + "=" + (r.inspector_name || ""); }).join("\u0001");
   if (box.getAttribute("data-values") === key) return;
-  var keep = readArrivalControls().inspectors;
+  var keep = ARR.pending && routes.length ? ARR.pending.inspectors : readArrivalControls().inspectors;
   box.innerHTML = routes.map(function(r){
     var label = r.inspector_name || r.inspector_id + " (no name on record)";
     return '<label><input type="checkbox" value="' + esc(r.inspector_id) + '"' +
@@ -9085,8 +9518,11 @@ function arrivalsInspectorCount(){
 }
 
 function arrivalsDistinct(env, field){
-  var seen = {};
-  if (env && !env.failed) env.stops.forEach(function(s){ if (s[field]) seen[s[field]] = true; });
+  var seen = Object.create(null);
+  if (env && !env.failed) env.stops.forEach(function(s){
+    var value = field === "status" ? arrivalStopStatus(s) : s[field];
+    if (value) seen[value] = true;
+  });
   return Object.keys(seen).sort();
 }
 
@@ -9106,15 +9542,25 @@ function renderArrivals(){
   }
   if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
   arrivalsSyncInspectors(env);
-  arrivalsSyncSelect("arrCategory", arrivalsDistinct(env, "inspection_category"), "All categories");
+  var categories = arrivalsDistinct(env, "category");
+  arrivalsSyncSelect("arrCategory", ARRIVAL_CATEGORIES.filter(function(c){
+    return categories.indexOf(c) >= 0;
+  }), "All categories");
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
+  // Saved choices wait for the first day's answer that has their options;
+  // one not on today's routes is skipped (the saved choice stays saved).
+  if (ARR.pending && env && !env.failed && env.stops.length) {
+    [["arrCategory", ARR.pending.category], ["arrStatus", ARR.pending.status]].forEach(function(pair){
+      var el = document.getElementById(pair[0]);
+      if (el && pair[1] && el.querySelector('option[value="' + cssEscape(pair[1]) + '"]')) el.value = pair[1];
+    });
+    ARR.pending = null;
+    arrivalsInspectorCount();
+  }
   var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;
   var html = data ? "" : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
-  // A refresh keeps the scroll position and the focused control (R-UI-11).
-  var keepScroll = window.scrollY, focus = arrivalsFocusKey(board);
-  board.innerHTML = data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html;
-  if (arrivalsOpen()) window.scrollTo(0, keepScroll);
-  arrivalsRestoreFocus(board, focus);
+  renderInspectionGroups(board, data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html,
+    ARRIVAL_MARK_TODAY, data ? arrivalsSearchTerm() : "");
   var panel = document.getElementById("arrivalsPanel");
   if (panel) panel.classList.toggle("arr-synthetic", arrivalSynthetic(env));
   var scope = document.getElementById("arrivalsScope");
@@ -9129,10 +9575,192 @@ function renderArrivals(){
   if (note && note.textContent !== ARR.notice) note.textContent = ARR.notice;
   var btn = document.getElementById("arrRefresh");
   if (btn) btn.disabled = !!ARR.loading;
+  arrivalsSyncPrefsBtn();
+}
+
+// ---------------------------------------------------------------------------
+// 6.92 (staff request): optional personal defaults, saved on this computer
+// only and never shared. "Save my choices" keeps the inspectors, category,
+// status, sort and Hide completed; "Open the dashboard here" opens on
+// Inspections instead of the permit lists. The search is not saved (as the
+// permit lists' Save my filters does not save it).
+// ---------------------------------------------------------------------------
+var ARRIVAL_PREFS_KEY = "permit-dash-inspections-defaults";
+var ARRIVAL_SORTS = ["route", "time", "street"];
+
+// Storage is input, never trusted (pure).
+function normalizeArrivalPrefs(v){
+  var out = {open: false, choices: null};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  out.open = v.open === true;
+  var c = v.choices;
+  if (c && typeof c === "object" && !Array.isArray(c)) {
+    var ids = Array.isArray(c.inspectors) ? c.inspectors.filter(function(x, i, all){
+      return typeof x === "string" && x && all.indexOf(x) === i;
+    }).sort() : [];
+    out.choices = {inspectors: ids, category: typeof c.category === "string" ? c.category : "",
+      status: typeof c.status === "string" ? c.status : "",
+      sort: ARRIVAL_SORTS.indexOf(c.sort) >= 0 ? c.sort : "route", hideDone: c.hideDone === true};
+  }
+  return out;
+}
+
+function readArrivalPrefs(){
+  try { return normalizeArrivalPrefs(JSON.parse(localStorage.getItem(ARRIVAL_PREFS_KEY) || "null")); }
+  catch (e) { return normalizeArrivalPrefs(null); }
+}
+
+function writeArrivalPrefs(prefs){
+  var notice = document.getElementById("arrPrefsNotice");
+  try {
+    if (!prefs.open && !prefs.choices) localStorage.removeItem(ARRIVAL_PREFS_KEY);
+    else localStorage.setItem(ARRIVAL_PREFS_KEY, JSON.stringify(prefs));
+  } catch (e) {
+    if (notice) notice.textContent = "Could not save this change. Check browser storage settings.";
+    return false;
+  }
+  if (notice) notice.textContent = "";
+  return true;
+}
+
+// The choices on screen now, in the saved shape (pure over the controls).
+function arrivalChoicesNow(){
+  var c = readArrivalControls();
+  return normalizeArrivalPrefs({choices: {inspectors: c.inspectors, category: c.categories[0] || "",
+    status: c.statuses[0] || "", sort: c.sort, hideDone: c.hideDone}}).choices;
+}
+
+function arrivalChoicesSame(a, b){ return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
+
+function arrivalsApplyPrefs(prefs){
+  var start = document.getElementById("arrStartHere");
+  if (start) start.checked = prefs.open;
+  if (!prefs.choices) return;
+  var sort = document.getElementById("arrSort"), done = document.getElementById("arrHideDone");
+  if (sort) sort.value = prefs.choices.sort;
+  if (done) done.checked = prefs.choices.hideDone;
+  ARR.pending = prefs.choices;
+}
+
+function arrivalsSyncPrefsBtn(){
+  var btn = document.getElementById("arrSaveChoices");
+  if (!btn) return;
+  var saved = readArrivalPrefs().choices, same = !ARR.pending && arrivalChoicesSame(saved, arrivalChoicesNow());
+  btn.textContent = same ? "Choices saved" : saved ? "Update saved choices" : "Save my choices";
+  btn.setAttribute("aria-pressed", same ? "true" : "false");
+  btn.disabled = !ARR.env || ARR.env.failed || !ARR.env.stops.length;
+  btn.title = btn.disabled ? "Choices can be saved once inspections load." :
+    same ? "Click to forget your saved choices." : saved ? "Replace your saved choices with the ones set now."
+    : "Remember these inspectors, category, status, sort and Hide completed on this computer.";
+}
+
+function arrivalsWirePrefs(){
+  var btn = document.getElementById("arrSaveChoices");
+  if (btn) btn.addEventListener("click", function(){
+    var prefs = readArrivalPrefs(), now = arrivalChoicesNow();
+    prefs.choices = arrivalChoicesSame(prefs.choices, now) ? null : now;
+    writeArrivalPrefs(prefs);
+    arrivalsSyncPrefsBtn();
+  });
+  var start = document.getElementById("arrStartHere");
+  if (start) start.addEventListener("change", function(){
+    var prefs = readArrivalPrefs();
+    prefs.open = start.checked;
+    if (!writeArrivalPrefs(prefs)) start.checked = !start.checked;
+  });
 }
 
 function arrivalsOpen(){
   return document.documentElement.getAttribute("data-layout") === "routes";
+}
+
+// R-UI-11: a refresh replaces the sections, so the browser forgets their
+// measured heights. Keep the first visible group at the same offset, even
+// if estimates above it change. Read only the outer boxes: measuring a
+// stop inside each skipped group would force layout of every table.
+function renderInspectionGroups(board, html, selector, search){
+  var focus = arrivalsFocusKey(board), y = window.scrollY;
+  var scrolled = y > 0 && arrivalsOpen() && board.getBoundingClientRect().top < 0;
+  var sizes = new Map(), anchor, top, stop, stopTop;
+  if (scrolled) {
+    board.querySelectorAll(".arr-group").forEach(function(group){
+      var key = group.getAttribute("data-group"), rect = group.getBoundingClientRect();
+      if (!anchor && rect.bottom > 0 && rect.top < window.innerHeight) {
+        anchor = key;
+        top = rect.top;
+        // 6.92: inside a long group, keep the first stop on screen where it
+        // was; only this one group's rows are measured.
+        if (rect.top < 0 && !group.classList.contains("arr-folded")) {
+          var rows = group.querySelectorAll("[data-stop]");
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i].getBoundingClientRect();
+            if (r.bottom > 0) { stop = rows[i].getAttribute("data-stop"); stopTop = r.top; break; }
+          }
+        }
+      }
+      // Intrinsic size excludes the two matching borders. A folded heading
+      // must never supply the estimate for an expanded list.
+      if (!group.classList.contains("arr-folded")) {
+        sizes.set(key, {rows: group.style.getPropertyValue("--arr-rows"), size: rect.height - 2 * group.clientTop});
+      }
+    });
+  }
+  board.innerHTML = html;
+  arrivalMarkSearch(board, selector, search);
+  var next;
+  if (scrolled) {
+    board.querySelectorAll(".arr-group").forEach(function(group){
+      var key = group.getAttribute("data-group"), previous = sizes.get(key);
+      if (anchor === key) next = group;
+      if (previous && previous.rows === group.style.getPropertyValue("--arr-rows")) {
+        group.style.setProperty("--arr-measured", previous.size + "px");
+      }
+    });
+  }
+  arrivalsRestoreFocus(board, focus);
+  if (!scrolled) return;
+  var row = null;
+  if (next && stop !== undefined) next.querySelectorAll("[data-stop]").forEach(function(el){
+    if (!row && el.getAttribute("data-stop") === stop) row = el;
+  });
+  if (row) window.scrollTo(0, window.scrollY + row.getBoundingClientRect().top - stopTop);
+  else window.scrollTo(0, next ? window.scrollY + next.getBoundingClientRect().top - top : y);
+}
+
+// Fold or open one group in place (no redraw), remembering the choice.
+function arrivalsToggleGroup(toggle, collapsed){
+  var group = toggle.closest("[data-group]"), key = group.getAttribute("data-group");
+  var open = arrivalFolded(collapsed, key);
+  collapsed[key] = !open;
+  arrivalsShowGroup(group, open);
+}
+
+function arrivalsShowGroup(group, open){
+  var toggle = group.querySelector(".arr-toggle");
+  if (!toggle) return;
+  toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  group.classList.toggle("arr-folded", !open);
+  var list = document.getElementById(toggle.getAttribute("aria-controls"));
+  if (list) list.hidden = !open;
+}
+
+// 6.92 (staff request): Collapse all / Expand all over every inspector
+// group of one view. The choice also covers groups a later read or filter
+// adds; folding one by hand afterwards still works.
+function arrivalsFoldAll(container, holder, fold){
+  holder.collapsed = fold ? {"*": true} : {};
+  if (container) container.querySelectorAll(".arr-group[data-group]").forEach(function(group){
+    arrivalsShowGroup(group, !fold);
+  });
+}
+
+function arrivalsWireFoldAll(foldId, openId, containerId, state){
+  [[foldId, true], [openId, false]].forEach(function(pair){
+    var btn = document.getElementById(pair[0]);
+    if (btn) btn.addEventListener("click", function(){
+      arrivalsFoldAll(document.getElementById(containerId), state(), pair[1]);
+    });
+  });
 }
 
 // What has focus inside the board, as something that survives a redraw.
@@ -9202,15 +9830,18 @@ function arrivalsWire(){
     if (el) el.addEventListener("change", rerender);
   });
   var search = document.getElementById("arrSearch");
-  if (search) search.addEventListener("input", rerender);
+  // 6.83: the search is shared by both views; it redraws the one shown.
+  if (search) search.addEventListener("input", function(){
+    if (ARV.mode === "review") renderArrivalReview(); else rerender();
+  });
   var inspectors = document.getElementById("arrInspectors");
   if (inspectors) inspectors.addEventListener("change", rerender);
   var refresh = document.getElementById("arrRefresh");
   if (refresh) refresh.addEventListener("click", function(){ arrivalsLoad(); });
   var copyBtn = document.getElementById("arrCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalsCopy(copyBtn); });
-  var accuracy = document.getElementById("arrAccuracy");
-  if (accuracy) accuracy.addEventListener("toggle", function(){ if (accuracy.open) arrivalsAccuracyLoad(); });
+  arrivalsWireFoldAll("arrFoldAll", "arrOpenAll", "arrivalsBoard", function(){ return ARR; });
+  arrivalsWirePrefs();
   var print = document.getElementById("arrPrint");
   if (print) print.addEventListener("click", function(){ window.print(); });
   // The permit link and its Copy Permit Number menu: the shared handlers,
@@ -9218,16 +9849,7 @@ function arrivalsWire(){
   var board = document.getElementById("arrivalsBoard");
   if (board) board.addEventListener("click", function(ev){
     var toggle = ev.target.closest(".arr-toggle");
-    if (toggle) {
-      var group = toggle.closest("[data-group]"), key = group.getAttribute("data-group");
-      if (ARR.collapsed[key]) delete ARR.collapsed[key]; else ARR.collapsed[key] = true;
-      var open = !ARR.collapsed[key];
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      group.classList.toggle("arr-folded", !open);
-      var list = document.getElementById(toggle.getAttribute("aria-controls"));
-      if (list) list.hidden = !open;
-      return;
-    }
+    if (toggle) { arrivalsToggleGroup(toggle, ARR.collapsed); return; }
     var link = ev.target.closest("a.pid");
     if (link) { openPermitLink(link, ev); return; }
     var copy = ev.target.closest(".pid-copy");
@@ -9242,11 +9864,12 @@ function arrivalsWire(){
 // emailed morning spreadsheet ("Inspection Projection Comparison"). The
 // server (arrival_review.py) projects the chosen day's route sheet again
 // with the model in use today and matches each entered result to its stop:
-// the exact inspection first, then the same inspector at the same site
-// when the type was changed on site. This partial reads that answer
-// strictly and lays it out in the board's own style: summary tiles, one
-// row per inspector, then each inspector's inspections, then the entered
-// results with no projection and the projected stops with no result.
+// the exact inspection first, then a unique different-type candidate for the same inspector, parent and
+// site. This partial reads that answer
+// strictly and lays it out in the board's own style: summary tiles (three
+// of them filters), one row per inspector with a total for everyone, then
+// each inspector's inspections (6.82: compared or not, by name), the entered
+// results with no inspector, and the projected stops with no result.
 //
 // The entered time is when the result was entered in Accela, which can be
 // after the arrival; the page says so. Never call a difference "late" for
@@ -9260,52 +9883,82 @@ var ARRIVAL_REVIEW_REASON_TEXT = {
   cancelled: "Cancelled",
   same_time_apart: "Same minute as an inspection at another site"
 };
-var ARRIVAL_REVIEW_COPY_COLUMNS = ["Inspector ID", "Inspector", "Permit Number", "Site Address", "Inspection Type",
-  "Inspection Category", "Projected Arrival", "Earliest Projected", "Latest Projected", "Entered Time",
-  "Difference (Entered - Projected, min)", "Abs Difference (min)", "Window", "Outside Window By (min)",
-  "Flag (>45 min outside)", "Type Changed On-Site?", "Inspection Result"];
+// 6.82: the four inspection categories the comparison is shown in
+// (arrival_review.category_group folds Accela's spellings into these).
+var ARRIVAL_REVIEW_CATEGORIES = ARRIVAL_CATEGORIES;
+var ARRIVAL_REVIEW_COPY_COLUMNS = ["Inspector", "Permit Number", "Site Address", "Inspection Type", "Category",
+  "Projected Arrival", "Earliest Projected", "Latest Projected", "Actual Arrival",
+  "Difference (Actual - Projected, min)", "Inspection Status", "Within / Outside", "Outside Window By (min)"];
 
 function arrivalReviewNumber(v){ return typeof v === "number" && isFinite(v); }
+function arrivalReviewCount(v){ return arrivalReviewNumber(v) && v >= 0 && Math.floor(v) === v &&
+  v <= CONFIG.ARRIVALS.MAX_STOPS + CONFIG.ARRIVALS.MAX_REVIEW_RESULTS; }
 
 function arrivalReviewProjectedOk(p){
   return p === null || !!(p && typeof p === "object" &&
     ["pred_min", "earliest_min", "latest_min"].every(function(f){ return arrivalReviewNumber(p[f]); }) &&
     p.earliest_min <= p.pred_min && p.pred_min <= p.latest_min &&
-    ["projected", "earliest", "latest"].every(function(f){ return ARRIVAL_TIME_RE.test(p[f] || ""); }));
+    ["projected", "earliest", "latest"].every(function(f){ return ARRIVAL_TIME_RE.test(p[f] || ""); }) &&
+    typeof p.low_confidence === "boolean");
 }
 
 function arrivalReviewStopOk(r){
   if (!r || typeof r !== "object" || typeof r.key !== "string" || !r.key) return false;
   var parent = r.parent;
   if (!parent || typeof parent !== "object" || !["agency", "id1", "id2", "id3", "record_id"].every(function(f){
-    return typeof parent[f] === "string" && parent[f].length <= 400;
+    return typeof parent[f] === "string" && !!parent[f] && parent[f].length <= 400 &&
+      (f === "record_id" || parent[f].indexOf("|") < 0);
   })) return false;
   var texts = ["inspector_id", "inspector_name", "address", "inspection_type", "inspection_category", "status"];
   for (var i = 0; i < texts.length; i++) {
     if (r[texts[i]] !== undefined && !arrivalText(r[texts[i]], 801)) return false;
   }
-  return arrivalText(r.inspection_id) && arrivalReviewProjectedOk(r.projected);
+  return typeof r.inspection_id === "string" && !!r.inspection_id && r.inspection_id.length <= 400 &&
+    r.inspection_id.indexOf("|") < 0 && r.key === [parent.agency, parent.id1, parent.id2, parent.id3, r.inspection_id].join("|") &&
+    arrivalText(r.actual_text === undefined ? null : r.actual_text, 801) && arrivalReviewProjectedOk(r.projected) &&
+    ARRIVAL_REVIEW_CATEGORIES.indexOf(r.category) >= 0;
 }
 
 // Read /arrival_review.json. Returns {ok: true, review} or {ok: false,
 // problem}; a malformed answer is refused whole.
-function parseArrivalReview(obj){
+function parseArrivalReview(obj, expectedDate){
   function no(problem){ return {ok: false, problem: problem}; }
   if (!obj || typeof obj !== "object" || obj.format !== "DashboardArrivalReview" || obj.schema !== 1) {
     return no("not a supported results answer");
   }
   if (typeof obj.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(obj.date)) return no("the answer has no day");
+  var dayMs = Date.parse(obj.date + "T12:00:00Z");
+  if (!isFinite(dayMs) || new Date(dayMs).toISOString().slice(0, 10) !== obj.date ||
+      (expectedDate && obj.date !== expectedDate)) return no("the answer is for another or invalid day");
   if (obj.state === "failed") return {ok: true, review: {date: obj.date, failed: true, category: String(obj.category || "unknown")}};
   if (obj.state !== "complete" && obj.state !== "no_projection") return no("the answer state is unknown");
   if (!Array.isArray(obj.rows) || !Array.isArray(obj.unentered) || !Array.isArray(obj.inspectors) ||
       !obj.summary || typeof obj.summary !== "object") return no("the answer has no rows");
-  if (obj.rows.length > CONFIG.ARRIVALS.MAX_STOPS || obj.unentered.length > CONFIG.ARRIVALS.MAX_STOPS) {
+  if (obj.rows.length > CONFIG.ARRIVALS.MAX_REVIEW_RESULTS || obj.unentered.length > CONFIG.ARRIVALS.MAX_STOPS ||
+      obj.inspectors.length > CONFIG.ARRIVALS.MAX_REVIEW_RESULTS + CONFIG.ARRIVALS.MAX_STOPS) {
     return no("the answer has more inspections than allowed");
+  }
+  if (obj.source && obj.source.order_cleared !== undefined &&
+      (!arrivalReviewCount(obj.source.order_cleared) || obj.source.order_cleared > CONFIG.ARRIVALS.MAX_STOPS)) {
+    return no("the cleared order count is invalid");
+  }
+  var model = obj.model;
+  if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0 || !arrivalContractsMatch(obj.engine) ||
+      (model.state === "ready" && !arrivalModelIdentityOk(model.identity, obj.engine)) || obj.flag_minutes !== 45) {
+    return no("the comparison model or rule is unsupported");
+  }
+  var keys = Object.create(null), owners = Object.create(null);
+  function place(r){
+    if (keys[r.key]) return false;
+    keys[r.key] = true;
+    if (r.inspector_id) owners[r.inspector_id] = true;
+    return true;
   }
   for (var i = 0; i < obj.rows.length; i++) {
     var r = obj.rows[i];
-    if (!arrivalReviewStopOk(r) || ARRIVAL_REVIEW_RESULTS.indexOf(r.result) < 0 ||
+    if (!arrivalReviewStopOk(r) || !place(r) || ARRIVAL_REVIEW_RESULTS.indexOf(r.result) < 0 ||
         typeof r.flag !== "boolean" || typeof r.type_changed !== "boolean" ||
+        !(r.same_minute === undefined || typeof r.same_minute === "boolean") ||
         !(r.actual === null || (r.actual && arrivalMinutes(r.actual.minutes) && ARRIVAL_TIME_RE.test(r.actual.time || ""))) ||
         !(r.reason === null || typeof r.reason === "string") ||
         !arrivalText(r.projected_type === undefined ? null : r.projected_type) ||
@@ -9316,24 +9969,52 @@ function parseArrivalReview(obj){
     if (compared !== !!(r.projected && r.actual && arrivalReviewNumber(r.diff) && arrivalReviewNumber(r.outside_by))) {
       return no("a result row's comparison is incomplete");
     }
+    if ((compared && model.state !== "ready") || (r.projected && model.state !== "ready") ||
+        (!compared && (r.diff !== null || r.outside_by !== null || r.flag)) ||
+        (r.result === "within" && r.outside_by !== 0) || (r.result === "outside" && r.outside_by <= 0) ||
+        r.flag !== (r.result === "outside" && r.outside_by > obj.flag_minutes)) return no("a comparison is inconsistent");
   }
   for (var u = 0; u < obj.unentered.length; u++) {
-    if (!arrivalReviewStopOk(obj.unentered[u]) || !obj.unentered[u].projected) return no("a projected stop is malformed");
+    if (!arrivalReviewStopOk(obj.unentered[u]) || !place(obj.unentered[u]) || !obj.unentered[u].projected ||
+        model.state !== "ready") return no("a projected stop is malformed");
   }
   var counts = ["completed", "matched", "within", "outside", "flagged", "no_projection", "not_usable", "unentered"];
-  if (!counts.every(function(f){ return arrivalReviewNumber(obj.summary[f]); })) return no("the summary is malformed");
+  if (!counts.every(function(f){ return arrivalReviewCount(obj.summary[f]); })) return no("the summary is malformed");
+  function consistent(summary, rows, unentered){
+    function n(result){ return rows.filter(function(r){ return r.result === result; }).length; }
+    var within = n("within"), outside = n("outside"), matched = within + outside;
+    return summary.completed === rows.length && summary.matched === matched && summary.within === within &&
+      summary.outside === outside && summary.no_projection === n("no_projection") && summary.not_usable === n("not_usable") &&
+      summary.flagged === rows.filter(function(r){ return r.flag; }).length && summary.unentered === unentered.length &&
+      (matched ? arrivalReviewNumber(summary.within_share) && Math.abs(summary.within_share - within / matched) <= 0.000501 &&
+        arrivalReviewNumber(summary.mean_diff) && arrivalReviewNumber(summary.mean_abs) && summary.mean_abs >= 0
+        : summary.within_share === null && summary.mean_diff === null && summary.mean_abs === null);
+  }
+  if (!consistent(obj.summary, obj.rows, obj.unentered)) return no("the summary does not match its inspections");
+  var inspectors = Object.create(null);
   for (var k = 0; k < obj.inspectors.length; k++) {
     var ins = obj.inspectors[k];
-    if (!ins || typeof ins.inspector_id !== "string" || !arrivalText(ins.inspector_name === undefined ? null : ins.inspector_name, 801) ||
-        !["completed", "matched", "within", "outside", "flagged", "unentered"].every(function(f){ return arrivalReviewNumber(ins[f]); })) {
+    if (!ins || typeof ins.inspector_id !== "string" || !ins.inspector_id || inspectors[ins.inspector_id] ||
+        !arrivalText(ins.inspector_name === undefined ? null : ins.inspector_name, 801) ||
+        !consistent(ins, obj.rows.filter(function(r){ return r.inspector_id === ins.inspector_id; }),
+          obj.unentered.filter(function(r){ return r.inspector_id === ins.inspector_id; }))) {
       return no("an inspector summary is malformed");
     }
+    inspectors[ins.inspector_id] = true;
   }
-  var model = obj.model && typeof obj.model === "object" ? obj.model : {state: "not_enabled", identity: null};
+  if (Object.keys(inspectors).length !== Object.keys(owners).length ||
+      Object.keys(owners).some(function(who){ return !inspectors[who]; })) return no("an inspector summary is missing");
   return {ok: true, review: {date: obj.date, failed: false, state: obj.state, model: model,
     calculated_at: obj.calculated_at, source: obj.source || {}, flagMinutes: obj.flag_minutes || 45,
     rows: obj.rows, unentered: obj.unentered, summary: obj.summary, inspectors: obj.inspectors}};
 }
+
+// Entered times that look like an AM/PM slip (arrival_actuals: before
+// 6:00 AM or from 7:00 PM, so probably PM typed as AM or the reverse).
+// 6.89 (maintainer): they are listed together in their own "AM/PM" group,
+// ahead of the inspectors, every one highlighted, so they get checked and
+// corrected in Accela; they are not repeated in their inspector's table.
+function arrivalReviewAmPm(row){ return row.reason === "am_pm"; }
 
 // "+12 min" (entered later than projected), "-8 min", "0 min".
 function arrivalSignedMinutes(v){
@@ -9344,14 +10025,64 @@ function arrivalSignedMinutes(v){
 
 function arrivalShare(v){ return arrivalReviewNumber(v) ? Math.round(v * 100) + "%" : "–"; }
 
-// What `opts` ({inspector, show}) keeps. Pure.
-function arrivalReviewShown(row, opts){
+// The name staff know an inspector by (6.82: names only; the Accela code
+// only when no name came with the day's routes).
+function arrivalReviewWho(id, name){ return name || id || ""; }
+
+// Inspector ids in the order of their names. Pure.
+function arrivalReviewByName(review){
+  return review.inspectors.slice().sort(function(a, b){
+    var x = arrivalReviewWho(a.inspector_id, a.inspector_name).toUpperCase();
+    var y = arrivalReviewWho(b.inspector_id, b.inspector_name).toUpperCase();
+    return x < y ? -1 : x > y ? 1 : a.inspector_id < b.inspector_id ? -1 : 1;
+  });
+}
+
+// What `opts` ({inspector, show}) keeps of the entered results. Pure.
+// "no_projection" keeps every entered result that was not compared (no
+// projected stop, or an entered time that could not be used); "unentered"
+// keeps only the projected stops with no result, which are not rows.
+function arrivalReviewShown(row, opts, names){
   opts = opts || {};
   if (opts.inspector && row.inspector_id !== opts.inspector) return false;
+  if (!arrivalReviewSearched(row, opts, names)) return false;
   if (opts.show === "outside") return row.result === "outside";
   if (opts.show === "flag") return !!row.flag;
   if (opts.show === "no_projection") return row.result === "no_projection" || row.result === "not_usable" || !row.result;
+  if (opts.show === "unentered") return false;
   return true;
+}
+
+// The projected stops with no result that `opts` keeps. Pure.
+function arrivalReviewUnenteredShown(review, opts){
+  opts = opts || {};
+  if (opts.show && opts.show !== "unentered") return [];
+  var names = arrivalReviewNames(review);
+  return review.unentered.filter(function(u){
+    return (!opts.inspector || u.inspector_id === opts.inspector) && arrivalReviewSearched(u, opts, names);
+  });
+}
+
+function arrivalReviewNames(review){
+  var names = Object.create(null);
+  review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
+  return names;
+}
+
+// 6.83: the shared Inspections search (arrivalSearchMatch): every word in
+// one of the row's columns or its inspector's name. Pure.
+function arrivalReviewSearched(row, opts, names){
+  if (!String(opts.search || "").trim()) return true;
+  return arrivalSearchMatch([row.parent.record_id, row.address, row.inspector_id, row.inspector_name,
+    names && names[row.inspector_id], row.inspection_type, row.projected_type, row.category, row.status,
+    row.actual ? row.actual.time : row.actual_text], opts.search);
+}
+var ARRIVAL_MARK_REVIEW = ".arr-group h3, table.arr-rv tbody td";
+
+// A difference big enough to look at first (6.82): more than
+// CONFIG.ARRIVALS.REVIEW_ALERT_MINUTES either way.
+function arrivalReviewAlert(row){
+  return arrivalReviewNumber(row.diff) && Math.abs(row.diff) > CONFIG.ARRIVALS.REVIEW_ALERT_MINUTES;
 }
 
 function arrivalReviewWindowHtml(row, flagMinutes){
@@ -9365,28 +10096,60 @@ function arrivalReviewWindowHtml(row, flagMinutes){
   return '<span class="arr-none">No projection</span>';
 }
 
-function arrivalReviewRowHtml(row, flagMinutes){
-  var p = row.projected;
-  var permit = renderPermitIdLink({record_id: row.parent.record_id, accela_id1: row.parent.id1,
+function arrivalReviewPermitHtml(row){
+  return renderPermitIdLink({record_id: row.parent.record_id, accela_id1: row.parent.id1,
     accela_id2: row.parent.id2, accela_id3: row.parent.id3});
-  var type = [row.inspection_type, row.inspection_category].filter(Boolean).join(" · ") || "Type not given";
-  return '<tr data-stop="' + esc(row.key) + '" data-record-id="' + esc(row.parent.record_id) + '"' +
-    (row.flag ? ' class="arr-rv-flagged"' : "") + '>' +
-    '<td class="arr-rv-t">' + (row.actual ? esc(row.actual.time) : '<span class="arr-none">–</span>') + '</td>' +
-    '<td class="arr-rv-t">' + (p ? esc(p.projected) + '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>' : "–") + '</td>' +
-    '<td class="arr-rv-t">' + (row.diff === null || row.diff === undefined ? "" : esc(arrivalSignedMinutes(row.diff))) + '</td>' +
-    '<td>' + arrivalReviewWindowHtml(row, flagMinutes) + '</td>' +
-    '<td>' + esc(row.address || "No address") + '</td>' +
-    '<td>' + permit + '</td>' +
-    '<td class="arr-type">' + esc(type) +
-      (row.type_changed ? ' <span class="arr-low" title="Paired with the projected stop at the same site: the type was changed on site">Was ' +
-        esc(row.projected_type || "another type") + '</span>' : "") + '</td>' +
-    '<td class="arr-status">' + esc(row.result_type || row.status || "") + '</td></tr>';
 }
 
-var ARRIVAL_REVIEW_HEAD = '<thead><tr><th scope="col">Entered</th><th scope="col">Projected · window</th>' +
-  '<th scope="col">Difference</th><th scope="col">Window</th><th scope="col">Address</th><th scope="col">Permit</th>' +
-  '<th scope="col">Type</th><th scope="col">Result</th></tr></thead>';
+function arrivalReviewProjectedHtml(p){
+  return p ? esc(p.projected) + '<span class="arr-window">' + esc(p.earliest) + "–" + esc(p.latest) + '</span>'
+    : '<span class="arr-none">No projection</span>';
+}
+
+// One entered inspection, in the 6.82 column order: Permit, Site address,
+// Inspection type, Category, Projected arrival, Actual arrival, Difference,
+// Inspection status (Accela's own words), Within / outside. `who` (the AM/PM
+// group, which mixes inspectors) adds an Inspector column first.
+function arrivalReviewRowHtml(row, flagMinutes, who){
+  var cls = [];
+  if (row.flag) cls.push("arr-rv-flagged");
+  if (arrivalReviewAlert(row)) cls.push("arr-rv-alert");
+  if (arrivalReviewAmPm(row)) cls.push("arr-rv-ampm");
+  return '<tr data-stop="' + esc(row.key) + '" data-record-id="' + esc(row.parent.record_id) + '"' +
+    (cls.length ? ' class="' + cls.join(" ") + '"' : "") + '>' +
+    (who === undefined ? "" : '<td>' + esc(who) + '</td>') +
+    '<td>' + arrivalReviewPermitHtml(row) + '</td>' +
+    '<td>' + esc(row.address || "No address") + '</td>' +
+    '<td class="arr-type">' + esc(row.inspection_type || "Type not given") +
+      (row.type_changed ? ' <span class="arr-low" title="Paired with the projected stop at the same site: the type was changed on site">Was ' +
+        esc(row.projected_type || "another type") + '</span>' : "") + '</td>' +
+    '<td>' + esc(row.category) + '</td>' +
+    '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(row.projected) + '</td>' +
+    '<td class="arr-rv-t">' + (row.actual ? esc(row.actual.time) : row.actual_text ? esc(row.actual_text) : '<span class="arr-none">–</span>') +
+      (row.same_minute ? '<span class="arr-window" title="Another site has a result entered in the same minute; this one is still compared with its projection">Same minute as another site</span>' : "") + '</td>' +
+    '<td class="arr-rv-t">' + (arrivalReviewNumber(row.diff) ? esc(arrivalSignedMinutes(row.diff)) : "") + '</td>' +
+    '<td class="arr-status">' + esc(row.status || "") + '</td>' +
+    '<td>' + arrivalReviewWindowHtml(row, flagMinutes) + '</td></tr>';
+}
+
+// 6.83: the explanations once in a box above the tables are the column
+// names' tooltips (the maintainer: the box was not for staff).
+var ARRIVAL_REVIEW_HEAD_TIPS = {
+  "Projected arrival": "The morning's projected time and its window, calculated again with the model in use now",
+  "Actual arrival": "When the result was entered in Accela, which can be after the arrival",
+  "Difference": "Actual minus projected: positive means later than projected"
+};
+function arrivalReviewHead(withInspector){
+  return '<thead><tr>' + (withInspector ? ["Inspector"] : []).concat(["Permit", "Site address", "Inspection type", "Category",
+    "Projected arrival", "Actual arrival", "Difference", "Inspection status", "Within / outside"]).map(function(h){
+      return '<th scope="col"' + (ARRIVAL_REVIEW_HEAD_TIPS[h] ? ' title="' + esc(ARRIVAL_REVIEW_HEAD_TIPS[h]) + '"' : "") + '>' + esc(h) + '</th>';
+    }).join("") + '</tr></thead>';
+}
+var ARRIVAL_REVIEW_HEAD = arrivalReviewHead(false);
+
+// The three tiles that are also filters: each sets the Show choice (and a
+// second press clears it).
+var ARRIVAL_REVIEW_TILE_FILTERS = ["flag", "no_projection", "unentered"];
 
 // The whole view's HTML (pure). `opts`: {inspector, show}.
 function arrivalReviewHtml(review, opts){
@@ -9398,19 +10161,21 @@ function arrivalReviewHtml(review, opts){
       : "That day's routes or results could not be read. Try Read again; if it keeps failing, tell the maintainer.";
     return '<div class="arr-board"><div class="arr-trust"><p>' + esc(why) + '</p></div></div>';
   }
-  var s = review.summary, out = ['<div class="arr-board">'], lines = [];
-  var id = review.model && review.model.identity;
-  if (review.state === "no_projection" || !id) {
-    lines.push("No projection model is in use on this computer, so the entered results are listed without projected times.");
-  } else {
-    lines.push("The morning projection for " + review.date + ", calculated again from that day's route sheet with model " +
-      id.model_version + " (" + id.short_hash + "), the one in use now.");
+  var s = review.summary, out = ['<div class="arr-board">'];
+  // Only flag gaps that affect the comparison.
+  if (review.state === "no_projection" || !(review.model && review.model.identity)) {
+    out.push('<div class="arr-trust"><p>No projected times are available on this computer, so the entered results are listed without them.</p></div>');
+  } else if (review.source.order_cleared) {
+    out.push('<div class="arr-trust"><p>Accela cleared the route order for ' +
+      esc(arrivalCount(review.source.order_cleared, "inspection")) +
+      '. These stops have no projected time. Comparisons cover only the remaining route.</p></div>');
   }
-  lines.push("Entered is when the result was entered in Accela, which can be after the arrival. " +
-    "Difference is entered minus projected: positive means later than projected.");
-  out.push('<div class="arr-trust">' + lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div>');
-  function tile(n, label, cls){
-    return '<div class="m-tile' + (cls ? " " + cls : "") + '"><span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span></div>';
+  function tile(n, label, cls, show){
+    var inner = '<span class="m-n">' + esc(String(n)) + '</span><span class="m-l">' + esc(label) + '</span>';
+    if (!show) return '<div class="m-tile' + (cls ? " " + cls : "") + '">' + inner + '</div>';
+    var on = opts.show === show;
+    return '<button type="button" class="m-tile arr-rv-filter' + (cls ? " " + cls : "") + '" data-show="' + esc(show) +
+      '" aria-pressed="' + (on ? "true" : "false") + '" title="' + esc(on ? "Show every inspection" : "Show only these") + '">' + inner + '</button>';
   }
   out.push('<div class="m-tiles arr-rv-tiles">' +
     tile(s.completed, "completed inspections") + tile(s.matched, "matched to a projection") +
@@ -9418,101 +10183,150 @@ function arrivalReviewHtml(review, opts){
     tile(s.outside, "outside the window", s.outside ? "m-unassigned" : "m-muted") +
     tile(s.mean_diff === null || s.mean_diff === undefined ? "–" : arrivalSignedMinutes(s.mean_diff), "average difference", "m-muted") +
     tile(s.mean_abs === null || s.mean_abs === undefined ? "–" : Math.round(s.mean_abs) + " min", "average miss", "m-muted") +
-    tile(s.flagged, "more than " + review.flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted") +
-    tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted") +
-    tile(s.unentered, "projected, no result", "m-muted") + '</div>');
-  if (review.inspectors.length) {
+    tile(s.flagged, "more than " + review.flagMinutes + " min outside", s.flagged ? "m-alert" : "m-muted", "flag") +
+    tile(s.no_projection + s.not_usable, "entered, not compared", "m-muted", "no_projection") +
+    tile(s.unentered, "projected, no result", "m-muted", "unentered") + '</div>');
+  var byName = arrivalReviewByName(review);
+  var names = arrivalReviewNames(review);
+  function sumCells(x){
+    return '<td>' + x.completed + '</td><td>' + x.matched + '</td><td>' + x.within + '</td><td>' + x.outside + '</td>' +
+      '<td>' + esc(arrivalShare(x.within_share)) + '</td><td>' + esc(arrivalSignedMinutes(x.mean_diff) || "–") + '</td>' +
+      '<td>' + esc(arrivalReviewNumber(x.mean_abs) ? Math.round(x.mean_abs) + " min" : "–") + '</td>' +
+      '<td>' + x.flagged + '</td><td>' + x.unentered + '</td>';
+  }
+  if (byName.length) {
     out.push('<div class="arr-acc-wrap"><table class="arr-acc arr-rv-sum"><thead><tr><th scope="col">Inspector</th>' +
       ["Completed", "Matched", "Within", "Outside", "% within", "Average difference", "Average miss",
        "More than " + review.flagMinutes + " min", "Projected, no result"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
-      '</tr></thead><tbody>' + review.inspectors.map(function(ins){
-        return '<tr><th scope="row">' + esc(ins.inspector_name || ins.inspector_id) +
-          (ins.inspector_name ? ' <span class="arr-acc-note">' + esc(ins.inspector_id) + '</span>' : "") + '</th>' +
-          '<td>' + ins.completed + '</td><td>' + ins.matched + '</td><td>' + ins.within + '</td><td>' + ins.outside + '</td>' +
-          '<td>' + esc(arrivalShare(ins.within_share)) + '</td><td>' + esc(arrivalSignedMinutes(ins.mean_diff) || "–") + '</td>' +
-          '<td>' + esc(arrivalReviewNumber(ins.mean_abs) ? Math.round(ins.mean_abs) + " min" : "–") + '</td>' +
-          '<td>' + ins.flagged + '</td><td>' + ins.unentered + '</td></tr>';
-      }).join("") + '</tbody></table></div>');
+      '</tr></thead><tbody>' + byName.map(function(ins){
+        return '<tr><th scope="row">' + esc(arrivalReviewWho(ins.inspector_id, ins.inspector_name)) + '</th>' + sumCells(ins) + '</tr>';
+      }).join("") + '</tbody><tfoot><tr class="arr-acc-total"><th scope="row">All inspectors</th>' + sumCells(s) +
+      '</tr></tfoot></table></div>');
   }
-  var compared = {}, order = [], extra = [];
+  var mine = Object.create(null), nobody = [], ampm = [];
   review.rows.forEach(function(r){
-    if (!arrivalReviewShown(r, opts)) return;
-    if ((r.result === "within" || r.result === "outside" || r.result === "not_usable") && r.inspector_id) {
-      if (!compared[r.inspector_id]) { compared[r.inspector_id] = []; order.push(r.inspector_id); }
-      compared[r.inspector_id].push(r);
-    } else {
-      extra.push(r);
-    }
+    if (!arrivalReviewShown(r, opts, names)) return;
+    if (arrivalReviewAmPm(r)) ampm.push(r);
+    else if (r.inspector_id) (mine[r.inspector_id] = mine[r.inspector_id] || []).push(r);
+    else nobody.push(r);
   });
-  var names = {};
-  review.inspectors.forEach(function(ins){ names[ins.inspector_id] = ins.inspector_name; });
-  function group(key, heading, meta, rows, cls){
-    out.push('<section class="arr-group' + (cls ? " " + cls : "") + '" data-group="' + esc(key) + '"><h3>' + esc(heading) + '</h3>' +
-      '<p class="arr-group-meta">' + esc(meta) + '</p><div class="arr-acc-wrap"><table class="arr-rv">' + ARRIVAL_REVIEW_HEAD +
-      '<tbody>' + rows.map(function(r){ return arrivalReviewRowHtml(r, review.flagMinutes); }).join("") + '</tbody></table></div></section>');
+  // 6.92: each group folds like Today's routes (its heading is a button).
+  var listIndex = 0;
+  function start(key, cls, rows, heading){
+    var folded = arrivalFolded(opts.collapsed, key), listId = "arv-rows-" + (listIndex++);
+    return {id: listId, folded: folded,
+      html: arrivalGroupStart(key, (cls || "") + (folded ? " arr-folded" : ""), rows) + arrivalToggleHtml(heading, listId, folded)};
   }
-  order.forEach(function(who){
-    var rows = compared[who], within = rows.filter(function(r){ return r.result === "within"; }).length;
+  function wrap(head){ return '<div class="arr-acc-wrap" id="' + head.id + '"' + (head.folded ? " hidden" : "") + '>'; }
+  function group(key, heading, meta, rows, cls, withInspector){
+    var head = start(key, cls, rows, heading);
+    out.push(head.html +
+      '<p class="arr-group-meta">' + esc(meta) + '</p>' + wrap(head) + '<table class="arr-rv">' + arrivalReviewHead(withInspector) +
+      '<tbody>' + rows.map(function(r){
+        return arrivalReviewRowHtml(r, review.flagMinutes,
+          withInspector ? arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]) || "No inspector" : undefined);
+      }).join("") + '</tbody></table></div></section>');
+  }
+  var groups = 0;
+  if (ampm.length) {
+    ampm = arrivalReviewInNameOrder(review, ampm);
+    group("ampm", "AM/PM", arrivalCount(ampm.length, "inspection") +
+      " whose entered time looks like an AM/PM slip (before 6:00 AM or from 7:00 PM); check the time in Accela",
+      ampm, "arr-rv-ampm-group", true);
+  }
+  byName.forEach(function(ins){
+    var who = ins.inspector_id, rows = mine[who];
+    if (!rows) return;
+    groups++;
+    var within = rows.filter(function(r){ return r.result === "within"; }).length;
     var matched = rows.filter(function(r){ return r.result === "within" || r.result === "outside"; }).length;
-    group("i:" + who, (names[who] || who) + (names[who] ? " · " + who : ""),
+    group("i:" + who, arrivalReviewWho(who, names[who]),
       arrivalCount(rows.length, "inspection") + " · " + within + " of " + matched + " within the window", rows);
   });
-  if (extra.length) {
-    group("noproj", "Entered, no projection", arrivalCount(extra.length, "inspection") +
-      " with an entered result and no projected stop (not on a projected route, or a route without times)", extra, "arr-unassigned");
+  if (nobody.length) {
+    group("nobody", "Entered, no inspector", arrivalCount(nobody.length, "inspection") +
+      " with an entered result and no inspector given", nobody, "arr-unassigned");
   }
-  // Projected stops with no result have no window to be outside of: they
-  // show with every inspection and with "No projection", by inspector.
-  var unenteredShown = !opts.show || opts.show === "no_projection";
-  var unentered = !unenteredShown ? [] : review.unentered.filter(function(u){ return arrivalReviewShown(u, {inspector: opts.inspector}); });
+  // Projected stops with no result have no time to compare: their own list,
+  // shown with every inspection or alone.
+  var unentered = arrivalReviewUnenteredShown(review, opts);
   if (unentered.length) {
-    out.push('<section class="arr-group arr-unassigned" data-group="unentered"><h3>Projected, no result entered</h3>' +
+    var uhead = start("unentered", "arr-unassigned", unentered, "Projected, no result entered");
+    out.push(uhead.html +
       '<p class="arr-group-meta">' + esc(arrivalCount(unentered.length, "stop") + " on the route sheet with a projected time and no entered result that day") + '</p>' +
-      '<div class="arr-acc-wrap"><table class="arr-rv"><thead><tr><th scope="col">Inspector</th><th scope="col">Projected · window</th>' +
-      '<th scope="col">Address</th><th scope="col">Permit</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead><tbody>' +
+      wrap(uhead) + '<table class="arr-rv"><thead><tr>' + ["Inspector", "Permit", "Site address", "Inspection type",
+        "Category", "Projected arrival", "Inspection status"].map(function(h){ return '<th scope="col">' + esc(h) + '</th>'; }).join("") +
+      '</tr></thead><tbody>' +
       unentered.map(function(u){
-        return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"><td>' + esc(u.inspector_name || u.inspector_id || "") + '</td>' +
-          '<td class="arr-rv-t">' + esc(u.projected.projected) + '<span class="arr-window">' + esc(u.projected.earliest) + "–" + esc(u.projected.latest) + '</span></td>' +
-          '<td>' + esc(u.address || "No address") + '</td><td>' + renderPermitIdLink({record_id: u.parent.record_id, accela_id1: u.parent.id1,
-            accela_id2: u.parent.id2, accela_id3: u.parent.id3}) + '</td>' +
-          '<td class="arr-type">' + esc([u.inspection_type, u.inspection_category].filter(Boolean).join(" · ")) + '</td>' +
+        // 6.83 (maintainer): a stop no longer Scheduled with no result
+        // (cancelled, rescheduled, ...) stands out.
+        var unsched = String(u.status || "").trim().toUpperCase() !== "SCHEDULED";
+        return '<tr data-stop="' + esc(u.key) + '" data-record-id="' + esc(u.parent.record_id) + '"' +
+          (unsched ? ' class="arr-rv-unsched"' : "") + '>' +
+          '<td>' + esc(arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id])) + '</td>' +
+          '<td>' + arrivalReviewPermitHtml(u) + '</td><td>' + esc(u.address || "No address") + '</td>' +
+          '<td class="arr-type">' + esc(u.inspection_type || "Type not given") + '</td><td>' + esc(u.category) + '</td>' +
+          '<td class="arr-rv-t">' + arrivalReviewProjectedHtml(u.projected) + '</td>' +
           '<td class="arr-status">' + esc(u.status || "") + '</td></tr>';
       }).join("") + '</tbody></table></div></section>');
   }
   if (!review.rows.length && !review.unentered.length) {
-    out.push('<p class="arr-empty">No routed or completed inspections were found for ' + esc(review.date) + '.</p>');
-  } else if (!order.length && !extra.length && !unentered.length) {
+    var empty = review.source.routes ? "Route stops were found, but there are no projected times or entered results to show for "
+      : "No routed or completed inspections were found for ";
+    out.push('<p class="arr-empty">' + empty + esc(review.date) + '.</p>');
+  } else if (!groups && !nobody.length && !ampm.length && !unentered.length) {
     out.push('<p class="arr-empty">No inspection matches these choices.</p>');
   }
   out.push('</div>');
   return out.join("");
 }
 
-// The shown inspections as Copy list rows, in the spreadsheet's columns.
+// `list` by inspector name, those with no inspector last, keeping the
+// answer's order within each. Pure.
+function arrivalReviewInNameOrder(review, list){
+  var rank = Object.create(null);
+  arrivalReviewByName(review).forEach(function(ins, i){ rank[ins.inspector_id] = i; });
+  function place(r){ return r.inspector_id && rank[r.inspector_id] !== undefined ? rank[r.inspector_id] : review.inspectors.length; }
+  return list.map(function(r, i){ return {r: r, i: i}; }).sort(function(a, b){
+    return place(a.r) - place(b.r) || a.i - b.i;
+  }).map(function(x){ return x.r; });
+}
+
+// The shown inspections as Copy list rows, in the page's order: the AM/PM
+// group (6.89), then by inspector name, then the inspections with no
+// inspector, then the projected stops with no result when they are shown.
 // Pure.
 function arrivalReviewCopyRows(review, opts){
   if (!review || review.failed) return [];
-  return review.rows.filter(function(r){ return arrivalReviewShown(r, opts); }).map(function(r){
-    var p = r.projected, compared = r.result === "within" || r.result === "outside";
-    return [r.inspector_id || "", r.inspector_name || "", r.parent.record_id, r.address || "", r.inspection_type || "",
-      r.inspection_category || "", p ? p.projected : "", p ? p.earliest : "", p ? p.latest : "",
-      r.actual ? r.actual.time : (r.actual_text || ""), compared ? r.diff : "", compared ? Math.abs(r.diff) : "",
-      r.result === "within" ? "Within" : r.result === "outside" ? "Outside" :
-        r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : "No Projection",
-      compared ? r.outside_by : "", r.flag ? "FLAG" : "", r.type_changed ? "Yes (projected " + (r.projected_type || "") + ")" : "",
-      r.result_type || r.status || ""];
+  var names = arrivalReviewNames(review);
+  function inOrder(list){ return arrivalReviewInNameOrder(review, list); }
+  function times(p){ return p ? [p.projected, p.earliest, p.latest] : ["", "", ""]; }
+  var shown = review.rows.filter(function(r){ return arrivalReviewShown(r, opts, names); });
+  var rows = inOrder(shown.filter(arrivalReviewAmPm)).concat(inOrder(shown.filter(function(r){ return !arrivalReviewAmPm(r); }))).map(function(r){
+    var compared = r.result === "within" || r.result === "outside";
+    return [arrivalReviewWho(r.inspector_id, r.inspector_name || names[r.inspector_id]), r.parent.record_id, r.address || "",
+      (r.inspection_type || "") + (r.type_changed ? " (was " + (r.projected_type || "another type") + ")" : ""), r.category]
+      .concat(times(r.projected), [r.actual ? r.actual.time : (r.actual_text || ""), compared ? Math.round(r.diff) : "",
+        r.status || "",
+        r.result === "within" ? "Within" : r.result === "outside" ? "Outside" :
+          r.result === "not_usable" ? (ARRIVAL_REVIEW_REASON_TEXT[r.reason] || "Not usable") : "No projection",
+        compared ? r.outside_by : ""]);
   });
+  return rows.concat(inOrder(arrivalReviewUnenteredShown(review, opts)).map(function(u){
+    return [arrivalReviewWho(u.inspector_id, u.inspector_name || names[u.inspector_id]), u.parent.record_id, u.address || "",
+      u.inspection_type || "", u.category].concat(times(u.projected), ["", "", u.status || "", "No result entered", ""]);
+  }));
 }
 
 // ---------------------------------------------------------------------------
 // On the page: the switch between the two views, the day, and the reader.
 // ---------------------------------------------------------------------------
 
-var ARV = {mode: "today", review: null, problem: "", loading: false, gen: 0, wired: false};
+var ARV = {mode: "today", review: null, problem: "", loading: false, gen: 0, wired: false, collapsed: {}};
 
 function arrivalReviewOpts(){
   function val(id){ var el = document.getElementById(id); return el ? el.value : ""; }
-  return {inspector: val("arrReviewInspector"), show: val("arrReviewShow")};
+  return {inspector: val("arrReviewInspector"), show: val("arrReviewShow"), search: arrivalsSearchTerm(), collapsed: ARV.collapsed};
 }
 
 function arrivalsSetMode(mode){
@@ -9521,6 +10335,9 @@ function arrivalsSetMode(mode){
   var today = document.getElementById("arrToday"), past = document.getElementById("arrReview");
   if (today) today.hidden = review;
   if (past) past.hidden = !review;
+  var todayBar = document.getElementById("arrTodayControls"), pastBar = document.getElementById("arrReviewControls");
+  if (todayBar) todayBar.hidden = review;
+  if (pastBar) pastBar.hidden = !review;
   var a = document.getElementById("arrModeToday"), b = document.getElementById("arrModeReview");
   if (a) a.setAttribute("aria-pressed", review ? "false" : "true");
   if (b) b.setAttribute("aria-pressed", review ? "true" : "false");
@@ -9528,6 +10345,7 @@ function arrivalsSetMode(mode){
   if (title) title.textContent = review ? "Earlier day's inspection results" : "Today's inspections";
   if (review && !ARV.review && !ARV.loading) arrivalReviewLoad();
   if (review) renderArrivalReview();
+  else renderArrivals(); // Apply the shared search even when it changed on the earlier day.
 }
 
 function arrivalReviewLoad(){
@@ -9538,7 +10356,7 @@ function arrivalReviewLoad(){
   renderArrivalReview();
   return arrivalsFetchJson("arrival_review.json" + (date ? "?date=" + encodeURIComponent(date) : "")).then(function(body){
     if (gen !== ARV.gen) return;
-    var read = parseArrivalReview(body);
+    var read = parseArrivalReview(body, date);
     ARV.review = read.ok ? read.review : null;
     ARV.problem = read.ok ? "" : read.problem;
   }, function(err){
@@ -9567,22 +10385,28 @@ function renderArrivalReview(){
   if (r && !r.failed) {
     var input = document.getElementById("arrReviewDate");
     if (input && !input.value) input.value = r.date;
-    var who = r.inspectors.map(function(i){ return i.inspector_id; });
+    var sorted = arrivalReviewByName(r);
+    var who = sorted.map(function(i){ return i.inspector_id; });
+    var choices = JSON.stringify(sorted.map(function(i){ return [i.inspector_id, i.inspector_name]; }));
     var sel = document.getElementById("arrReviewInspector");
-    if (sel && sel.getAttribute("data-values") !== who.join("\u0001")) {
+    if (sel && sel.getAttribute("data-values") !== choices) {
       var keep = sel.value;
-      sel.innerHTML = '<option value="">All inspectors</option>' + r.inspectors.map(function(i){
-        return '<option value="' + esc(i.inspector_id) + '">' + esc((i.inspector_name || i.inspector_id) + (i.inspector_name ? " (" + i.inspector_id + ")" : "")) + '</option>';
+      sel.innerHTML = '<option value="">All inspectors</option>' + sorted.map(function(i){
+        return '<option value="' + esc(i.inspector_id) + '">' + esc(arrivalReviewWho(i.inspector_id, i.inspector_name)) + '</option>';
       }).join("");
-      sel.setAttribute("data-values", who.join("\u0001"));
+      sel.setAttribute("data-values", choices);
       sel.value = who.indexOf(keep) >= 0 ? keep : "";
     }
   }
   var fresh = document.getElementById("arrReviewFresh");
-  if (fresh) fresh.textContent = r && !r.failed ? "Results for " + r.date + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
+  if (fresh) fresh.textContent = ARV.loading ? "Reading results; any values below are from the previous read…"
+    : r && !r.failed ? "Results for " + r.date + " · calculated " + arrivalClock(r.calculated_at) + " CT" : "";
   if (ARV.loading && !r) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>Reading that day\'s routes and results…</p></div></div>';
   else if (ARV.problem) body.innerHTML = '<div class="arr-board"><div class="arr-trust"><p>' + esc("That day's results could not be read (" + ARV.problem + ").") + '</p></div></div>';
-  else body.innerHTML = arrivalReviewHtml(r, arrivalReviewOpts());
+  else {
+    var opts = arrivalReviewOpts();
+    renderInspectionGroups(body, arrivalReviewHtml(r, opts), ARRIVAL_MARK_REVIEW, opts.search);
+  }
   var btn = document.getElementById("arrReviewRefresh");
   if (btn) btn.disabled = !!ARV.loading;
 }
@@ -9607,9 +10431,22 @@ function arrivalReviewWire(){
   on("arrReviewShow", "change", renderArrivalReview);
   on("arrReviewRefresh", "click", function(){ arrivalReviewLoad(); });
   on("arrReviewPrint", "click", function(){ window.print(); });
+  arrivalsWireFoldAll("arrReviewFoldAll", "arrReviewOpenAll", "arrReviewBody", function(){ return ARV; });
   var copyBtn = document.getElementById("arrReviewCopy");
   if (copyBtn) copyBtn.addEventListener("click", function(){ arrivalReviewCopy(copyBtn); });
   on("arrReviewBody", "click", function(ev){
+    var tile = ev.target.closest("button.arr-rv-filter");
+    var show = document.getElementById("arrReviewShow");
+    if (tile && show) {
+      var want = tile.getAttribute("data-show");
+      show.value = show.value === want ? "" : want;
+      renderArrivalReview();
+      var again = document.querySelector('#arrReviewBody button.arr-rv-filter[data-show="' + want + '"]');
+      if (again) again.focus();
+      return;
+    }
+    var toggle = ev.target.closest(".arr-toggle");
+    if (toggle) { arrivalsToggleGroup(toggle, ARV.collapsed); return; }
     var link = ev.target.closest("a.pid");
     if (link) { openPermitLink(link, ev); return; }
     var copy = ev.target.closest(".pid-copy");
@@ -12575,6 +13412,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     // each under its own reviewer (REVIEW_TRACKS tasksAttr).
     (a.histTasks && a.histTasks.length > 1 ? ' data-hist-tasks="' + esc(JSON.stringify(a.histTasks)) + '"' : '') +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
+    (p.from_task_list ? ' data-task-start="1"' : '') +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
     ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a) + recordViewAttrs(p);
@@ -12596,7 +13434,7 @@ function renderOneRecord(p){
     return '<span class="badge hist-grp" title="' + esc(g) + '">' + esc(g) + '</span>';
   }).join("");
 
-  var signBadge = f.sign  ? '<span class="badge sign">Sign</span>'           : "";
+  var signBadge = f.sign  ? '<span class="badge sign">' + (isLetterPermit(p.record_id) ? "Letter" : "Sign") + '</span>' : "";
 
   // The record's own stage and balance, in the status column when the view
   // has no task line for this record. Otherwise each task carries a copy
@@ -13298,14 +14136,14 @@ function drawerHtml(p, rt){
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
-  var start = view.startLabel || "intake";
+  var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var issuance = issuanceVerdict(p);
   var facts = [
     [start.charAt(0).toUpperCase() + start.slice(1), p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
     ['Record type', p.lu_type || ""],
     ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],
-    ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
+    isLetterPermit(p.record_id) ? ['Zoning letter', "Yes"] : ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
     ['Permit Issuance', issuance ? issuance.text : ""],
     ['District or landmark', groups.join(", ")],
     ['Other Historic review', histContextText(p)],
@@ -13964,12 +14802,12 @@ function syncQueueChips(rt){
 }
 
 // The number on one queue chip, or "\u2026" while a report it needs has not
-// arrived. The parent's own count reads its report and, when it declares
-// one, the report its excludes come from (6.55: Ready To Issue reads "main").
+// arrived or lacks summaries. Each queue needs its own report and any
+// additional source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
-  if (needIds.some(function(id){ return !(reports[id] && reports[id].ok); })) return "\u2026";
+  var needIds = [k.report || "main"].concat(k.countsNeed ? [k.countsNeed] : []);
+  if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   return String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
@@ -14082,6 +14920,10 @@ function rowClock(r, rt){
     return { days: parseInt(tDays, 10), date: tStxt, label: "Since status " + tStxt,
              from: "the review's status date, " + tStxt };
   }
+  if (r.hasAttribute("data-task-start")) {
+    return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since earliest task date " + intakeTxt,
+             from: "the earliest assignment or status date, " + intakeTxt };
+  }
   return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since " + start + " " + intakeTxt,
            from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)" };
 }
@@ -14136,7 +14978,7 @@ function updateHeaderDates(rt, rows){
     // The date only (6.15); which date it is ("Since status", "Since
     // intake") is in its hover text. Only a real date is shown: echoing an
     // unparseable value looks like a rendering fault to staff.
-    var shownDate = /\d/.test(dateLabel) ? dateLabel.replace(/^Since \S+\s/, "") : "";
+    var shownDate = /\d/.test(clock.date) ? clock.date : "";
     dateSpan.textContent = shownDate;
     if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
   });
@@ -16868,6 +17710,12 @@ function init(){
   setupDensity();
   showServerVersion();
   startHeartbeat();
+  // 6.87: the Manual link opens the copy the server serves; a page opened
+  // straight from its file has no server, so the link would lead nowhere.
+  if (!/^https?:$/.test(window.location.protocol || "")) {
+    var manualBtn = document.getElementById("manualBtn");
+    if (manualBtn) manualBtn.style.display = "none";
+  }
 
   applyMachineOverrides();
   wireAccelaModuleSettings();

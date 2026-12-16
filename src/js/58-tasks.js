@@ -31,13 +31,12 @@ function tasksRootMatches(root){ return reportRootMatches(root, CONFIG.TASKS.NAM
 // One row as a task object. `id` is the workflow instance (process + step),
 // so two tasks with the same name, or a repeated cycle, stay apart (B2).
 function workflowTaskFromRow(row){
-  var flag = function(v){ v = clean(v).toUpperCase(); return v === "Y" ? true : v === "N" ? false : null; };
   return {
     id: clean(row.ProcessId) + "/" + clean(row.StepId),
     task: clean(row.Task), parent: clean(row.ParentTask),
     status: clean(row.Status), statusRaw: clean(row.StatusDate), date: parseDate(clean(row.StatusDate)),
     due: parseDate(clean(row.DueDate)),
-    active: flag(row.Active), complete: flag(row.Complete),
+    active: workflowFlag(row.Active), complete: workflowFlag(row.Complete),
     // Full validated times for ORDERING (roadmap R10, 5.77): the day-only
     // dates above and below are for display and ages. Two assignments on one
     // day used to tie at midnight and the earlier assignee could win.
@@ -52,15 +51,21 @@ function workflowTaskFromRow(row){
 // Attach the rows to the permits the other reports made. The list holds only
 // the four review tasks the views read a current assignee for (6.26); a
 // permit no report lists is not added (until 6.25 the Other reviews view
-// listed such permits). Join duplicates of one instance collapse; returns the
-// counts the source badge reports.
+// listed such permits), except a Zoning Letter (6.87, taskAddsRecord).
+// Join duplicates of one instance collapse; returns the counts the source
+// badge reports.
 function mergeTaskRows(permits, rows){
   var skipped = 0;
   rows.forEach(function(row){
     var rid = clean(row.RecordID);
     if (!rid) { skipped++; return; }
     var p = permits.get(rid);
+    if (!p && taskAddsRecord(rid, row)) p = recordFromTask(permits, rid);
     if (!p) return;
+    // Every open Zoning Review task of a record built here is offered: the
+    // latest one sets its status (adoptTrack keeps the newest), as the
+    // report does for the records it lists.
+    if (p.from_task_list && taskAddsRecord(rid, row)) adoptTaskRow(p, row);
     // Permits here are this combine's own copies (mergeMainSnapshot), so a
     // new list never reaches a cached snapshot.
     if (!p.wf_tasks) p.wf_tasks = [];
@@ -70,6 +75,43 @@ function mergeTaskRows(permits, rows){
     p.wf_tasks.push(t);
   });
   return { rows: rows.length, skipped: skipped };
+}
+
+// 6.87: a record type no report lists but this live list does (Zoning
+// Letters, CONFIG.TASKS.ADD_RECORD_PREFIXES): its active Zoning Review task.
+function taskAddsRecord(rid, row){
+  var id = clean(rid).toUpperCase();
+  if (!(CONFIG.TASKS.ADD_RECORD_PREFIXES || []).some(function(x){ return id.indexOf(x) === 0; })) return false;
+  if (!taskRowOpen(row)) return false;
+  return CONFIG.TASKS.TRACK_TASKS.zon.some(function(n){ return taskNameKey(n) === taskNameKey(row.Task); });
+}
+
+// The record, built from its task row as the active workflow report would
+// list it: address, description, the current task, and the Zoning Review
+// status, last actor, status date and comments. It has no contacts and no
+// balance (the task list reads neither), and no Building Code review.
+function recordFromTask(permits, rid){
+  var p = makePermit(rid);
+  permits.set(rid, p);
+  p.has_zon = true;
+  p.from_task_list = true;
+  return p;
+}
+
+// One open Zoning Review task's facts onto a record built from the list.
+// Its age: the task list carries no intake date, so the record is aged from
+// the earliest assigned or status date of its tasks. Keep this distinction
+// in the row's age title and Full details.
+function adoptTaskRow(p, row){
+  takeFirst(p, "address", fmtAddress(clean(row.Address)));
+  takeFirst(p, "description", clean(row.Description));
+  if (!p.task) p.task = clean(row.Task);
+  adoptTrack(p, "zon", clean(row.Status), clean(row.ActionBy), parseDate(clean(row.StatusDate)),
+    clean(row.Comments), clean(row.StatusDate));
+  [clean(row.AssignedDate), clean(row.StatusDate)].forEach(function(raw){
+    var d = parseDate(raw);
+    if (d && (!p.intake_date || d < p.intake_date)) { p.intake_raw = raw; p.intake_date = d; }
+  });
 }
 
 function taskNameKey(name){ return clean(name).toLowerCase().replace(/\s+/g, ""); }
@@ -84,7 +126,7 @@ function liveTasksFor(p, taskId){
   var names = (CONFIG.TASKS.TRACK_TASKS[taskId] || []).map(taskNameKey);
   if (!p || !p.wf_tasks || !names.length) return [];
   var found = p.wf_tasks.filter(function(t){
-    return t.active === true && names.indexOf(taskNameKey(t.task)) >= 0;
+    return taskActive(t) && names.indexOf(taskNameKey(t.task)) >= 0;
   });
   return found.sort(compareLiveTasks);
 }

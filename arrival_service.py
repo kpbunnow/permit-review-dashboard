@@ -28,6 +28,7 @@ import json
 import threading
 
 import arrival_accuracy
+import arrival_actuals
 import arrival_engine
 import arrival_model
 import arrival_progress
@@ -193,12 +194,35 @@ def _name(row):
     return " ".join(parts) or None
 
 
-def route_board(rows):
+def _route_name(names):
+    """One display name for an inspector's route (6.82). The names come
+    from each stop's Accela record, which can spell one person more than
+    one way ("Patricia Example", "Pat Example", "Example") or leave it
+    blank; before 6.82 any disagreement showed only the inspector code.
+    The rule is arrival_review.route_name, so both views agree."""
+    return arrival_review.route_name(names)
+
+
+def order_cleared(row):
+    """6.85 (maintainer): a resulted inspection whose route order Accela
+    cleared when the result was saved (report_scripts.ROUTE_DAY_SQL). It is
+    on the inspector's day but has no place on the planned route, so it gets
+    no stop number and is left out of the projection (a route with an
+    unusable stop would lose every time, arrival_engine.project_day)."""
+    return row["RouteOrder"] is None and arrival_actuals.inspection_resulted(row["Status"], row["ResultType"])
+
+
+def route_board(rows, entered_minutes=None):
     """Group, order and flag every route without a model (route-only mode).
 
     Positions follow the verified route order with the reference's
     truncation and stable source-order tie-break; unreadable orders go last
-    (R-RD-7). Returns (routes, stops) in the envelope's shape."""
+    (R-RD-7). A resulted stop whose order was cleared (order_cleared) comes
+    first, without a position, in the order its result was entered
+    (``entered_minutes``: {stop key: minutes}, from today's entered
+    results), then by inspection number. Returns (routes, stops) in the
+    envelope's shape."""
+    entered_minutes = entered_minutes or {}
     stops, groups, unassigned = {}, {}, []
     for row in rows:
         key = stop_key(row)
@@ -218,12 +242,18 @@ def route_board(rows):
             "actual": None, "progress": None,
         }
         stops[key] = stop
+        cleared = order_cleared(row)
+        if cleared:
+            stop["flags"].append("order_cleared")
         if stop["inspector_id"] is None:
             stop["reasons"].append(arrival_engine.REASON_UNASSIGNED)
             unassigned.append(key)
             continue
         # Reasons visible without a model (U-4); the engine adds the rest
         # (type, and the route-wide suspension) when it runs.
+        if cleared:
+            groups.setdefault(stop["inspector_id"], []).append((None, stop))
+            continue
         if order is None:
             stop["reasons"].append(arrival_engine.REASON_ORDER)
         elif order <= 0:
@@ -235,20 +265,25 @@ def route_board(rows):
     for inspector in sorted(groups):
         members = groups[inspector]
         usable = [m for m in members if m[0] is not None]
-        ordered = sorted(usable, key=lambda m: m[0]) + [m for m in members if m[0] is None]
+        cleared = [m for m in members if "order_cleared" in m[1]["flags"]]
+        cleared.sort(key=lambda m: (entered_minutes.get(m[1]["key"]) is None,
+                                    entered_minutes.get(m[1]["key"]) or 0))
+        ordered = sorted(usable, key=lambda m: m[0]) + \
+            [m for m in members if m[0] is None and "order_cleared" not in m[1]["flags"]]
         dupes = _different_site_ties(usable)
         flags = []
         if dupes:
             flags.append("duplicate_orders")
         if len(members) == 1:
             flags.append("single_stop")
-        names = sorted(set(m[1]["inspector_name"] for m in members if m[1]["inspector_name"]))
+        name = _route_name([m[1]["inspector_name"] for m in members])
         for position, (order, stop) in enumerate(ordered, start=1):
             stop["position"] = position
             if order in dupes:
                 stop["flags"].append("duplicate_order")
+        ordered = cleared + ordered
         routes.append({
-            "inspector_id": inspector, "inspector_name": names[0] if len(names) == 1 else None,
+            "inspector_id": inspector, "inspector_name": name,
             "state": "not_projected", "flags": flags, "unknown_inspector": None, "home_category": None,
             "stops": [m[1]["key"] for m in ordered],
             "permits": len(set(m[1]["parent"]["record_id"] for m in members)),
@@ -288,18 +323,22 @@ def _model_block(pack_state):
 
 
 def _engine_rows(rows):
+    """The planned route stops the engine projects: every row except the
+    resulted ones whose order was cleared (order_cleared, 6.85)."""
     return [{"key": stop_key(row), "inspector_id": row["InspectorId"], "route_order": row["RouteOrder"],
              "address": row["Address"], "inspection_type": row["InspectionType"],
              "inspection_category": row["InspectionCategory"],
              # 6.71: Accela's address coordinates; the engine measures a leg
              # with them when both stops have usable ones.
-             "x": row.get("X"), "y": row.get("Y")} for row in rows]
+             "x": row.get("X"), "y": row.get("Y")} for row in rows if not order_cleared(row)]
 
 
 def _apply_projection(routes, stops, day, model):
     by_id = dict((r["inspector"], r) for r in day["routes"])
     for route in routes:
-        calc = by_id[route["inspector_id"]]
+        calc = by_id.get(route["inspector_id"])
+        if calc is None:                 # only cleared stops: nothing planned left
+            continue
         route["state"] = calc["state"]
         route["unknown_inspector"] = calc["unknown_inspector"]
         # The model's home category for this inspector groups the board
@@ -313,7 +352,9 @@ def _apply_projection(routes, stops, day, model):
             if flag not in route["flags"]:
                 route["flags"].append(flag)
     for key, stop in stops.items():
-        calc = day["stops"][key]
+        calc = day["stops"].get(key)
+        if calc is None:                 # an order_cleared stop
+            continue
         for reason in calc["reasons"]:
             if reason not in stop["reasons"]:
                 stop["reasons"].append(reason)
@@ -334,6 +375,43 @@ def _apply_progress(routes, stops, clean, actual_rows, model):
         return {"state": "unavailable", "results": None, "updated": None}
 
 
+NOTE_MAX_CHARS = 300
+
+
+def entered_results(actual_rows):
+    """6.84 (maintainer): {route stop key: what the inspector entered}: the
+    result time as entered ("10:35 AM"; normalized when it can be read), the
+    result status and the result note. Every completed row counts, including
+    the ones training leaves out (a time with no AM/PM is shown as typed),
+    because this is what staff see, not what the model learns from."""
+    return _entered(actual_rows)[0]
+
+
+def _entered(actual_rows):
+    """(entered_results, {stop key: entered minutes when readable}), from
+    one pass over the rows (6.89: each time was read twice before)."""
+    out, minutes = {}, {}
+    for row in actual_rows or []:
+        ident = [_clean(row.get(name)) for name in IDENTITY_COLUMNS]
+        if not all(ident):
+            continue
+        key = "|".join(ident)
+        if key in out:
+            continue
+        clock, half = _clean(row.get("CompletedClock")), _clean(row.get("CompletedAmPm"))
+        got = arrival_actuals.parse_minutes(clock, half)
+        text = " ".join(x for x in (clock, half) if x) or None
+        note = _clean(row.get("ResultComment"))
+        if note and len(note) > NOTE_MAX_CHARS:
+            note = note[:NOTE_MAX_CHARS - 3].rstrip() + "..."
+        # The first row of an inspection wins, for its time as for the rest.
+        out[key] = {"time": arrival_engine.format_minutes(got) if got is not None else text,
+                    "status": _clean(row.get("Status")), "note": note}
+        if got is not None:
+            minutes[key] = got
+    return out, minutes
+
+
 def build_envelope(date, rows, source, pack_state=None, model=None, calculated_at=None,
                    actual_rows=None, actuals_failed=False):
     """The derived answer for ``date``.
@@ -346,9 +424,15 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
     inspections so far (None: not read); ``actuals_failed``: they could not
     be read. Raises RouteError for an unusable answer."""
     clean = check_rows(rows, date)
-    routes, stops, unassigned = route_board(clean)
+    # 6.84: what was entered for each finished stop (time, status, note),
+    # whether or not times are projected; 6.85: it also orders the stops
+    # whose route order was cleared.
+    entered, entered_min = _entered(actual_rows)
+    routes, stops, unassigned = route_board(clean, entered_min)
     model_block = _model_block(pack_state)
-    progress = {"state": "not_read", "results": None, "updated": None}
+    for key, stop in stops.items():
+        stop["entered"] = entered.get(key)
+    progress = {"state": "unavailable" if actuals_failed else "not_read", "results": None, "updated": None}
     if model_block["state"] == "ready":
         if model is None:
             raise ValueError("a ready pack state needs its Model")
@@ -362,12 +446,17 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
                 route["state"] = "not_projected"
                 route["home_category"] = None
             model_block["state"] = "engine_failed"
-        if model_block["state"] == "ready" and actuals_failed:
-            progress["state"] = "unavailable"
-        elif model_block["state"] == "ready" and actual_rows is not None:
+        if model_block["state"] == "ready" and not actuals_failed and actual_rows is not None:
             progress = _apply_progress(routes, stops, clean, actual_rows, model)
     if calculated_at is None:
         calculated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 6.83: the four categories staff sort inspections by (Building,
+    # Plumbing, Electric, HVAC), from the record category, the type and the
+    # inspector's home category; the raw record category stays beside it.
+    homes = dict((r["inspector_id"], r["home_category"]) for r in routes)
+    for stop in stops.values():
+        stop["category"] = arrival_review.category_group(stop["inspection_category"], stop["inspection_type"],
+                                                         homes.get(stop["inspector_id"]))
     ordered = [stops[key] for route in routes for key in route["stops"]] + [stops[k] for k in unassigned]
     counts = {
         "stops": len(ordered), "routes": len(routes), "unassigned": len(unassigned),
@@ -554,6 +643,9 @@ class ArrivalRuntime(object):
         self.last_read = None
         self._clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         self._lock = threading.Lock()
+        self._model_lock = threading.Lock()
+        self._review_lock = threading.Lock()
+        self._accuracy_lock = threading.Lock()
         self._models = {}            # pack sha256 -> arrival_engine.Model
         self._answers = {}           # date -> (cache key, bytes, leg_methods)
 
@@ -591,10 +683,11 @@ class ArrivalRuntime(object):
         if ident is None:
             return None
         sha = ident["sha256"]
-        if sha not in self._models:
-            self._models.clear()             # keep one: packs are megabytes
-            self._models[sha] = arrival_model.make_model(state["pack"])
-        return self._models[sha]
+        with self._model_lock:
+            if sha not in self._models:
+                self._models.clear()             # keep one: packs are megabytes
+                self._models[sha] = arrival_model.make_model(state["pack"])
+            return self._models[sha]
 
     def predictions(self, date=None):
         """(http_status, body) for /arrival_predictions.json?date=."""
@@ -623,7 +716,9 @@ class ArrivalRuntime(object):
             state = self.pack_source.current() if self.pack_source is not None and self.times else None
             actual_rows, actuals_failed = None, False
             fetch_actuals = getattr(self.route_source, "fetch_actuals", None)
-            if fetch_actuals is not None and state is not None and state.get("identity") is not None:
+            # 6.84: read whenever the source offers them (not only with a
+            # model): Today's routes shows each entered time, status and note.
+            if fetch_actuals is not None:
                 try:
                     actual_rows = fetch_actuals(date)
                 except RouteError:
@@ -634,6 +729,8 @@ class ArrivalRuntime(object):
             cached = self._answers.get(date)
             if cached is not None and cached[0] == key:
                 read["legs"] = cached[2]
+                if self.history is not None:
+                    self._record_history(json.loads(cached[1]))
                 return 200, cached[1]
             try:
                 model = self._model_for(state) if state is not None else None
@@ -644,8 +741,7 @@ class ArrivalRuntime(object):
             read["legs"] = leg_methods(env)
             body = encode(env)
             self._answers = {date: (key, body, read["legs"])}
-            if self.history is not None and date == today:
-                self.history.record(env, self._chicago_minutes())
+            self._record_history(env)
             return 200, body
 
     def review(self, date=None):
@@ -667,7 +763,9 @@ class ArrivalRuntime(object):
         fetch_actuals = getattr(self.route_source, "fetch_actuals", None)
         if fetch_actuals is None:
             return 200, encode(arrival_review.failed(date, today, "not_verified", stamp))
-        with self._lock:
+        if not self._review_lock.acquire(blocking=False):
+            return 503, _error("busy", "Another earlier-day read is running. Try again shortly.")
+        try:
             try:
                 rows, meta = self.route_source.fetch(date)
                 clean = check_rows(rows, date)
@@ -675,7 +773,7 @@ class ArrivalRuntime(object):
             except RouteError as exc:
                 return 200, encode(arrival_review.failed(date, today, exc.category, stamp))
             state = self.pack_source.current() if self.pack_source is not None and self.times else None
-            key = cache_key(date, dict(meta, fetched_at=None), snapshot_hash(clean), state, actuals_hash(actual_rows))
+            key = (today, cache_key(date, dict(meta, fetched_at=None), snapshot_hash(clean), state, actuals_hash(actual_rows)))
             cached = self._reviews.get(date)
             if cached is not None and cached[0] == key:
                 return 200, cached[1]
@@ -689,9 +787,20 @@ class ArrivalRuntime(object):
                 self._reviews.clear()
             self._reviews[date] = (key, body)
             return 200, body
+        finally:
+            self._review_lock.release()
 
-    def _chicago_minutes(self):
-        utc = self._clock()
+    def _record_history(self, env):
+        # A bounded SQL read can still cross midnight. Never timestamp an
+        # old day's answer with the new day's minute zero as an early forecast.
+        if self.history is None:
+            return
+        at = self._clock()
+        if env.get("date") == operational_date(at):
+            self.history.record(env, self._chicago_minutes(at))
+
+    def _chicago_minutes(self, utc=None):
+        utc = utc or self._clock()
         local = utc + datetime.timedelta(hours=central_offset_hours(utc))
         return local.hour * 60 + local.minute
 
@@ -706,8 +815,12 @@ class ArrivalRuntime(object):
             body = {"format": arrival_accuracy.ANSWER_FORMAT, "schema": 1, "today": today,
                     "state": "not_kept", "days": [], "totals": arrival_accuracy.totals([])}
             return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
-        with self._lock:
+        if not self._accuracy_lock.acquire(blocking=False):
+            return 503, _error("busy", "The accuracy read is already running. Try again shortly.")
+        try:
             body = self.history.report(today, fetch_actuals)
+        finally:
+            self._accuracy_lock.release()
         body["state"] = "kept"
         return 200, json.dumps(body, sort_keys=True, allow_nan=False).encode("ascii")
 

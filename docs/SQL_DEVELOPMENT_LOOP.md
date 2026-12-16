@@ -91,6 +91,81 @@ Automated checks use synthetic fixtures and mocked GitHub/SQL only.
    the exact code, so we can fix and push a small change; repeat steps 1–3.
    Keep real rows, screenshots with identifiers and private metadata local.
 
+## Audit every query at once (6.89)
+
+`audit` runs the checks above over **every** registered query in one report,
+so a change to a shared fragment cannot quietly break a query nobody was
+looking at. Offline it needs no database; CI runs the same checks
+(`tests/test_sql_audit.py`), so a broken query fails the build:
+
+```powershell
+python tools/sql_dev.py audit --output audit.json
+```
+
+Besides the structural and contract checks, each query declares its row key
+(`key` in `_SQL_REPORTS`), and the audit finds two tables in one FROM clause
+exposing the same name (aliases compare without case: `A` and `a` clash, SQL
+Server error 1011, the 6.85 Today's routes failure) and a column qualifier
+that names no table or alias. `docs/SOURCE_MANIFEST.json` lists every query's
+result columns and key, so a query whose output changes shows up in review.
+
+On an authorized city PC, `--live` asks SQL Server itself:
+
+```powershell
+python tools/sql_dev.py audit --live --write-baseline baseline.json --output audit.json
+python tools/sql_dev.py audit --live --baseline baseline.json --output audit.json
+```
+
+For each query, in order:
+
+1. **Compile without running** (`compile`): the query is sent with
+   `SET NOEXEC ON` inside its remote text, so SQL Server checks syntax, names
+   and aliases and reads no rows. A failure gives the SQL error number and
+   batch line only. `NOEXEC OFF` ends it, because the linked server's session
+   is reused. A query that does not compile is not run.
+2. **Run once, profiled** (`run`): separate numbers for `connect_ms` (sign-in),
+   `query_ms` (SQL Server until the first rows are ready, including any staging
+   tables), `read_ms` (reading every row and writing the answer), `transfer_ms`
+   (PowerShell start, encoding and the hand-over), `check_ms` (the server's own
+   answer checks) and `total_ms`; `rows` and `bytes`; and `columns`, each
+   column's name and SQL type as SQL Server reports it.
+3. **Row keys** (`duplicate_rows`): rows repeating an earlier row's key are a
+   problem (the grain is wrong or a join multiplies rows). Rows lacking
+   a required key field are counted as a warning. Blank optional contact
+   details still take part in the comparison. A contact without a phone
+   still counts toward permit coverage.
+4. **Coverage** (`coverage`): a companion view (`covers` in its contract)
+   against the view it fills in, from the same run: permits it lists that the
+   issued summary does not (`extra`), and, where every permit must have a row
+   (the inspection summary), permits with none (`missing`). The queries run
+   one after another, so a permit issued between them can differ by one.
+
+`--write-baseline` keeps each query's columns and types, rows and times (no
+rows, names or values). `--baseline` compares a later run with it:
+
+- a column removed, added or of a different type **with no change to the
+  query** is a problem: Accela's tables changed underneath the dashboard;
+  when the query itself changed since the baseline, the same differences are
+  warnings to review, and the baseline should be written again after review;
+- a query taking more than twice its baseline time and over 5 seconds more is
+  a warning (`SLOWER_FACTOR`, `SLOWER_MIN_MS`);
+- an unparameterized query returning under half its baseline rows is a
+  warning.
+
+Parameterized views run with today's date; `inspections` needs a permit:
+`--param inspections:record=<a permit number>` (values are never in the
+report). `--only issued` (repeatable) audits a single report or view.
+Use the **6.93 developer kit** for these checks. Preparing a newer dashboard
+alone leaves the kit's audit tool unchanged. Check each query's `run` and
+`warnings`. A missing permit parameter skips the record-specific query.
+An unknown selection, repeated parameter or invalid value stops the audit
+before any SQL runs. A live audit with no attempted queries fails.
+
+Check for `baseline_written: true` after requesting a baseline. A failed run,
+missing profile or narrower selection that would drop existing queries
+leaves the old file alone. Use a separate filename for a smaller selection.
+Keep the baseline beside the kit on the city PC. Never commit it.
+
 ## Preview view changes without installation
 
 After preflight and source validation:

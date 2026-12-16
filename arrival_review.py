@@ -15,9 +15,9 @@ result time.
     be after the arrival.
   * Matching: first the exact inspection (agency, record ids, inspection
     number). An entered result still unmatched is then paired with a still
-    unmatched projected stop of the same inspector at the same site (the
-    type was changed on site, as the spreadsheet allowed); those pairs are
-    marked "type_changed".
+    unmatched projected stop of the same inspector, Accela parent and site,
+    with a different type and a unique candidate on both sides. Added work
+    at another permit and ambiguous pairings stay unmatched.
   * Window: "within" when the entered time is inside earliest..latest;
     "outside_by" is the minutes past the nearer edge; "flag" when that is
     more than FLAG_MINUTES. Difference = entered - projected (positive:
@@ -30,6 +30,8 @@ Pure: the caller supplies the rows and the model. Standard library only.
 """
 
 
+import math
+
 import arrival_actuals
 import arrival_engine
 
@@ -38,6 +40,41 @@ SCHEMA = 1
 FLAG_MINUTES = 45
 MAX_DAYS_BACK = 62
 RESULTS = ("within", "outside", "no_projection", "not_usable")
+
+# 6.82: every row shows one of four inspection categories (maintainer,
+# 2026-12-14). Accela's category is the RECORD's (docs/SQL_INTAKE_IA_ROUTE_DAY.md),
+# spelt many ways; this is the model lab's consolidation (the reference
+# pack's vocabulary.category_consolidation), read case-insensitively.
+CATEGORIES = ("Building", "Plumbing", "Electric", "HVAC")
+CATEGORY_GROUPS = {"BUILDING": "Building", "CONSTRUCTION": "Building", "EARLY START PROGRAM": "Building",
+                   "RAZE": "Building", "ELECTRIC": "Electric", "ELECTRICAL": "Electric",
+                   "NEW ELECTRICAL": "Electric", "HVAC": "HVAC", "NEW HVAC": "HVAC",
+                   "PLUMBING": "Plumbing", "NEW PLUMBING": "Plumbing"}
+
+
+def category_group(raw, inspection_type, home=None):
+    """One of CATEGORIES for a row. Accela's category through the
+    consolidation; a spelling it does not list by the trade it names; a
+    blank one by the inspection type (the reference engine's rule: HVAC or
+    gas, sewer or new plumbing, new electrical), then the inspector's home
+    category from the model, else Building (the consolidation's default)."""
+    text = " ".join(str(raw or "").split()).upper()
+    if text:
+        if text in CATEGORY_GROUPS:
+            return CATEGORY_GROUPS[text]
+        for word, group in (("ELECTRIC", "Electric"), ("PLUMB", "Plumbing"), ("SEWER", "Plumbing"),
+                            ("HVAC", "HVAC"), ("MECHANICAL", "HVAC"), ("HEATING", "HVAC")):
+            if word in text:
+                return group
+        return "Building"
+    typ = " ".join(str(inspection_type or "").split()).lower()
+    if typ in ("hvac", "new hvac") or "gas" in typ:
+        return "HVAC"
+    if typ in ("sewer", "new plumbing"):
+        return "Plumbing"
+    if typ == "new electrical":
+        return "Electric"
+    return home if home in CATEGORIES else "Building"
 
 
 def _key(stop):
@@ -59,6 +96,34 @@ def _summary(rows):
     return out
 
 
+def route_name(names):
+    """One display name from several spellings (6.82 rule, shared with
+    arrival_service.route_board): prefer a full first-and-last name, then
+    the most common spelling, then the alphabetically first."""
+    counts = {}
+    for n in names:
+        if n:
+            counts[n] = counts.get(n, 0) + 1
+    if not counts:
+        return None
+    return min(counts, key=lambda n: (-min(len(n.split()), 2), -counts[n], n))
+
+
+def _remaining_projections(projected, used):
+    """Group unused stops by the fields a changed inspection must share."""
+    groups = {}
+    for key, stop in projected.items():
+        if key in used:
+            continue
+        parent = stop["parent"]
+        record = (parent["agency"], parent["id1"], parent["id2"], parent["id3"])
+        site = arrival_engine.address_key(stop["address"] or "")
+        kind = " ".join((stop["inspection_type"] or "").split()).upper()
+        if site and kind:
+            groups.setdefault((stop["inspector_id"], record, site), []).append((key, kind))
+    return groups
+
+
 def compare(env, actual_rows, actual_raw=None):
     """The comparison for ``env`` (arrival_service.build_envelope for the
     day, without progress) and that day's completed rows. Returns the
@@ -66,8 +131,30 @@ def compare(env, actual_rows, actual_raw=None):
     actual_raw = actual_raw or {}
     every, reasons = arrival_actuals.stop_reasons(actual_rows)
     raw_by_id = dict(zip([id(s) for s in every], actual_rows))
-    projected = dict((s["key"], s) for s in env["stops"] if s["prediction"] is not None)
+    # 6.83 (maintainer): a result entered in the same minute as one at
+    # another site is still compared with its projection here; the entered
+    # time is what staff see. Training keeps leaving such stops out
+    # (arrival_actuals.training_stops), and the row says it shared a minute.
+    same_minute = set(k for k, v in reasons.items() if v == "same_time_apart")
+    for k in same_minute:
+        del reasons[k]
+        if arrival_actuals.inspection_cancelled(raw_by_id[k].get("Status")):
+            reasons[k] = "cancelled"
+    route_keys = {s["key"] for s in env["stops"]}
+    projected = {s["key"]: s for s in env["stops"] if s["prediction"] is not None}
+    # 6.83 (maintainer): the inspector is the one on the inspection itself:
+    # its code and name come from the entered result; the day's route sheet
+    # names only inspectors with no entered result.
+    from_results = {}
+    for s in every:
+        raw = raw_by_id[id(s)]
+        full = " ".join(" ".join([raw.get("InspectorFirst") or "", raw.get("InspectorLast") or ""]).split())
+        if s["inspector"]:
+            from_results.setdefault(s["inspector"], []).append(full or None)
     names = dict((r["inspector_id"], r["inspector_name"]) for r in env["routes"])
+    for who, given in from_results.items():
+        names[who] = route_name(given) or names.get(who)
+    homes = dict((r["inspector_id"], r.get("home_category")) for r in env["routes"])
     used = set()
     pairs = []
     late = []
@@ -76,17 +163,32 @@ def compare(env, actual_rows, actual_raw=None):
         if key in projected and key not in used:
             used.add(key)
             pairs.append((s, projected[key], False))
+        elif key in route_keys:
+            # A known stop without a time (e.g. cleared order) cannot be
+            # a replacement for another inspection on the same permit.
+            pairs.append((s, None, False))
         else:
             late.append(s)
+    remaining = _remaining_projections(projected, used) if late else {}
+    candidate_sets, references = {}, {}
     for s in late:
+        if id(s) in reasons:
+            continue
+        new_type = " ".join(s["type"].split()).upper()
+        if not new_type:
+            continue
         site = arrival_engine.address_key(s["address"] or "")
-        found = None
-        for key, stop in projected.items():
-            if key in used or stop["inspector_id"] != (s["inspector"] or None):
-                continue
-            if site and arrival_engine.address_key(stop["address"] or "") == site:
-                found = key
-                break
+        group = (s["inspector"] or None, s["identity"][:4], site)
+        candidates = [key for key, old_type in remaining.get(group, ()) if old_type != new_type]
+        for key in candidates:
+            references[key] = references.get(key, 0) + 1
+        candidate_sets[id(s)] = candidates
+    for s in late:
+        candidates = candidate_sets.get(id(s), [])
+        # A changed inspection type cannot move to another permit. When
+        # either side has multiple candidates, source row order cannot
+        # choose which result belongs to which planned inspection.
+        found = candidates[0] if len(candidates) == 1 and references[candidates[0]] == 1 else None
         if found is not None:
             used.add(found)
             pairs.append((s, projected[found], True))
@@ -103,6 +205,7 @@ def compare(env, actual_rows, actual_raw=None):
                "inspection_id": s["inspection"], "address": s["address"] or None,
                "inspection_type": s["type"] or None, "projected_type": stop["inspection_type"] if changed else None,
                "inspection_category": (raw.get("InspectionCategory") or "").strip() or None,
+               "category": category_group(raw.get("InspectionCategory"), s["type"], homes.get(s["inspector"] or None)),
                "record_type": (raw.get("RecordType") or "").strip() or None,
                "status": s["status"] or None, "result_type": (raw.get("ResultType") or "").strip() or None,
                "route_order": s["route_order"] or None, "position": stop["position"] if stop is not None else None,
@@ -110,7 +213,7 @@ def compare(env, actual_rows, actual_raw=None):
                                                            "time": arrival_engine.format_minutes(s["minutes"])},
                "actual_text": s["time_text"] or None,
                "projected": None, "diff": None, "outside_by": None, "flag": False,
-               "type_changed": changed, "reason": reasons.get(id(s))}
+               "type_changed": changed, "reason": reasons.get(id(s)), "same_minute": id(s) in same_minute}
         if p is not None:
             row["projected"] = {"pred_min": p["pred_min"], "earliest_min": p["earliest_min"],
                                 "latest_min": p["latest_min"], "projected": p["projected"],
@@ -124,9 +227,10 @@ def compare(env, actual_rows, actual_raw=None):
             t = s["minutes"]
             row["diff"] = int(round(t - p["pred_min"]))
             below, above = p["earliest_min"] - t, t - p["latest_min"]
-            row["outside_by"] = int(round(max(below, above, 0)))
+            outside = max(below, above, 0)
+            row["outside_by"] = int(math.ceil(outside))
             row["result"] = "within" if below <= 0 and above <= 0 else "outside"
-            row["flag"] = row["outside_by"] > FLAG_MINUTES
+            row["flag"] = outside > FLAG_MINUTES
         rows.append(row)
 
     def order(r):
@@ -138,10 +242,13 @@ def compare(env, actual_rows, actual_raw=None):
         if key in used:
             continue
         p = stop["prediction"]
-        unentered.append({"key": key, "inspector_id": stop["inspector_id"], "inspector_name": stop["inspector_name"],
+        unentered.append({"key": key, "inspector_id": stop["inspector_id"],
+                          "inspector_name": names.get(stop["inspector_id"]) or stop["inspector_name"],
                           "parent": stop["parent"], "inspection_id": stop["inspection_id"],
                           "address": stop["address"], "inspection_type": stop["inspection_type"],
                           "inspection_category": stop["inspection_category"], "status": stop["status"],
+                          "category": category_group(stop["inspection_category"], stop["inspection_type"],
+                                                     homes.get(stop["inspector_id"])),
                           "position": stop["position"],
                           "projected": {"pred_min": p["pred_min"], "earliest_min": p["earliest_min"],
                                         "latest_min": p["latest_min"], "projected": p["projected"],
@@ -149,10 +256,17 @@ def compare(env, actual_rows, actual_raw=None):
                                         "low_confidence": p["low_confidence"]}})
     unentered.sort(key=lambda u: (u["inspector_id"] or "~", u["projected"]["pred_min"]))
     inspectors = []
-    for who in sorted(set(r["inspector_id"] for r in rows if r["inspector_id"])):
-        mine = [r for r in rows if r["inspector_id"] == who]
-        inspectors.append(dict(_summary(mine), inspector_id=who, inspector_name=names.get(who),
-                               unentered=sum(1 for u in unentered if u["inspector_id"] == who)))
+    by_inspector, outstanding = {}, {}
+    for r in rows:
+        if r["inspector_id"]:
+            by_inspector.setdefault(r["inspector_id"], []).append(r)
+    for u in unentered:
+        who = u["inspector_id"]
+        if who:
+            outstanding[who] = outstanding.get(who, 0) + 1
+    for who in sorted(by_inspector.keys() | outstanding.keys()):
+        inspectors.append(dict(_summary(by_inspector.get(who, [])), inspector_id=who,
+                               inspector_name=names.get(who), unentered=outstanding.get(who, 0)))
     summary = dict(_summary(rows), unentered=len(unentered), projected=len(projected))
     return {"rows": rows, "unentered": unentered, "summary": summary, "inspectors": inspectors}
 
@@ -168,6 +282,7 @@ def answer(date, env, actual_rows, today, calculated_at):
     body = {"format": FORMAT, "schema": SCHEMA, "date": date, "today": today, "state": "complete",
             "calculated_at": calculated_at, "model": env["model"], "engine": env["engine"],
             "source": {"routes": env["source"]["rows"], "snapshot_hash": env["source"]["snapshot_hash"],
+                       "order_cleared": sum("order_cleared" in s["flags"] for s in env["stops"]),
                        "freshness": env["source"]["freshness"], "actuals": len(actual_rows)},
             "flag_minutes": FLAG_MINUTES}
     if env["model"]["state"] != "ready":

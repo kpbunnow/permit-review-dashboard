@@ -41,6 +41,11 @@ def _key(stop):
     return "|".join(str(v) for v in (agency, id1, id2, id3, stop["inspection"]))
 
 
+def finished(stop):
+    """A result ends the visit even when its time cannot anchor the route."""
+    return bool(stop.get("actual") or stop.get("entered") or stop.get("result"))
+
+
 def results_today(actual_rows):
     """({route stop key: recorded minutes}, {inspector: [visit, ...]}) from
     today's completed rows, using the trainer's checks (unreadable times,
@@ -50,7 +55,9 @@ def results_today(actual_rows):
     for stop in kept:
         if stop["inspection"] and all(stop["identity"][:4]):
             times.setdefault(_key(stop), stop["minutes"])
-    return times, arrival_actuals.visits_by_inspector(actual_rows)
+    # 6.89: the visits come from the same checked stops (they were checked
+    # twice before: every row parsed and every same-minute pair compared again).
+    return times, arrival_actuals.visits_by_inspector(actual_rows, kept)
 
 
 def apply(routes, stops, rows_by_key, actual_rows, model):
@@ -70,16 +77,19 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
         members = [stops[k] for k in route["stops"]]
         for stop in members:
             if stop["prediction"] is not None:
-                stop["progress"] = "done" if stop["actual"] else "planned"
-        done = [s for s in members if s["actual"]]
+                stop["progress"] = "done" if finished(stop) else "planned"
+        done = [s for s in members if finished(s)]
         seen = visits.get(route["inspector_id"]) or []
         if route["state"] != "projected" or not seen:
             continue
         anchor_visit = seen[-1]
-        through = max([s["position"] for s in done if s["position"]] or [0])
-        ahead = [s for s in members if not s["actual"] and (s["position"] or 0) > through]
+        through = max([s["position"] for s in done if s["actual"] and s["position"]] or [0])
+        ahead = [s for s in members if not finished(s) and s["position"] and s["position"] > through]
         for stop in members:
-            if not stop["actual"] and (stop["position"] or 0) <= through:
+            # 6.85: a stop without a position is a resulted one whose route
+            # order Accela cleared (arrival_service.order_cleared): finished,
+            # never "passed".
+            if not finished(stop) and stop["position"] and stop["position"] <= through:
                 stop["progress"] = "passed"
         route["progress"] = {"through": arrival_engine.format_minutes(anchor_visit["minutes"]),
                              "through_min": anchor_visit["minutes"], "completed": len(done),
@@ -88,15 +98,19 @@ def apply(routes, stops, rows_by_key, actual_rows, model):
             continue
         anchor = {"minutes": anchor_visit["minutes"],
                   "type": model.normalize_type(anchor_visit["type"]) or "",
+                  "site": arrival_engine.address_key(anchor_visit["address"] or ""),
                   "xy": arrival_engine.parse_coords(anchor_visit["x"], anchor_visit["y"])}
-        calc = []
-        for stop in ahead:
+        all_calc = []
+        for stop in members:
             row = rows_by_key[stop["key"]]
-            calc.append({"inspector": route["inspector_id"], "key": stop["key"],
+            all_calc.append({"inspector": route["inspector_id"], "key": stop["key"],
                          "site": arrival_engine.address_key(row["Address"] or ""),
                          "type": model.normalize_type(row["InspectionType"]),
                          "xy": arrival_engine.parse_coords(row.get("X"), row.get("Y"))})
-        for stop, result in zip(ahead, model.predict_route_from(anchor, calc, len(members))):
+        keys = {stop["key"] for stop in ahead}
+        calc = [s for s in all_calc if s["key"] in keys]
+        total = model.visit_count(all_calc) if hasattr(model, "visit_count") else len(members)
+        for stop, result in zip(ahead, model.predict_route_from(anchor, calc, total)):
             result["basis"] = "progress"
             stop["prediction"] = result
             stop["progress"] = "updated"

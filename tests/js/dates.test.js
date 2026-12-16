@@ -146,7 +146,7 @@ test("freshness: badge and banner text (times in Central, like the header)", () 
   const copy = D.reportFreshness("landuse", { ok: true, at, source: "server", freshness: "daily copy" }, now);
   assert.match(copy.short, /daily copy$/);
   assert.match(copy.detail, /time of that copy is not reported/);
-  assert.match(ok.detail, /Used by the Building Code, Zoning and Sign views\.$/);
+  assert.match(ok.detail, /Used by the Building Code, Zoning and Sign\/Letter views\.$/);
   const down = D.reportFreshness("historic", { ok: false, message: "HTTP 404\n\nnot found" }, now);
   assert.equal(down.error, true);
   assert.match(down.banner, /^The Historic report could not be loaded \(HTTP 404\)\. Retry, or load a downloaded copy/);

@@ -92,7 +92,7 @@ SHOTS["overview"] = async p => {
 SHOTS["header"] = async p => {
   await ready(p);
   await mark(p, [["#refreshBtn", 1, "below"], ["#workCenterBtn", 2, "below"], ["#metricsBtn", 3, "below"], ["#saveFiltersBtn", 4, "below"],
-    ["#displayBtn", 5, "below"]]);
+    ["#problemBtn", 5, "below"], ["#manualBtn", 6, "below"], ["#displayBtn", 7, "below"]]);
   await shot(p, "header", {clip: {x: 0, y: 0, width: 1440, height: 160}});
 };
 SHOTS["filterbar"] = async p => {
@@ -188,7 +188,7 @@ SHOTS["view-site-plan"] = async p => {
 };
 SHOTS["sign-view"] = async p => {
   await ready(p); await view(p, "sign");
-  await shot(p, "sign-view", {clip: {x: 0, y: 134, width: 1440, height: 420}});
+  await shot(p, "sign-view", {clip: {x: 0, y: 134, width: 1440, height: 490}});
 };
 SHOTS["my-work"] = async p => {
   await ready(p);
@@ -251,7 +251,6 @@ SHOTS["support-details"] = async p => {
 };
 SHOTS["report-problem"] = async p => {
   await ready(p);
-  await p.locator("#supportDetails > summary").click();
   await p.locator("#problemBtn").click(); await p.waitForTimeout(400);
   await p.locator("#problemWhat").fill("After Refresh the Zoning list was empty for about a minute.");
   await p.waitForTimeout(300);

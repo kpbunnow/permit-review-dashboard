@@ -280,7 +280,8 @@ class StreetIntegrationTests(unittest.TestCase):
         self.assertEqual(pack["provenance"]["calibrated_through"], WEEKDAYS[-1])
         self.assertEqual(pack["validation"]["days"], WEEKDAYS[-3:])
         text = out.getvalue()
-        self.assertIn("As the morning board projects", text)
+        self.assertIn("Routed visits replayed in recorded order", text)
+        self.assertNotIn("As the morning board projects", text)
         self.assertIn("Refitted on all %d usable day(s)" % len(WEEKDAYS), text)
         self.assertIn("--refit only changes what --export writes", text)
 

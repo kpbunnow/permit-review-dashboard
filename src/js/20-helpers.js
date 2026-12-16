@@ -327,6 +327,11 @@ function isSignPermit(recordId){
   return false;
 }
 
+function isLetterPermit(recordId){
+  var up = clean(recordId).toUpperCase();
+  return (CONFIG.LETTER_PREFIXES || []).some(function(x){ return up.indexOf(x) === 0; });
+}
+
 function suppressesPlanTrack(recordId){
   var up = clean(recordId).toUpperCase();
   for (var i = 0; i < CONFIG.PLAN_SUPPRESS_PREFIXES.length; i++) {

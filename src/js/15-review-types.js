@@ -326,9 +326,11 @@ var REVIEW_TYPES = [
     // 6.45 (staff request): no At Permit Issuance card here.
     hideCategories: [CAT_READY],
     approvedLabel: "Approved – Building Review Due" },
-  { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign", track: "zon", report: "main", section: "bcr",
+  { id: "sign", categoryNames: AT_ISSUANCE_NAMES, label: "Sign/Letter", track: "zon", report: "main", section: "bcr",
     // Sign permits are zoning reviews, so the view reads the zoning track.
-    requires: ["haszon", "sign"], excludes: [],
+    // 6.87 (maintainer): Zoning Letters (ZONZL) are listed here too, so the
+    // view is "Sign/Letter"; its id stays "sign" (saved filters store it).
+    requires: ["haszon", "sign"], excludes: [], letterSource: "tasks",
     approvedLabel: "Approved – Building Review Due" },
   { id: "hist", label: "Historic", track: "hist",
     selector: "historic",
@@ -377,7 +379,7 @@ var REVIEW_TYPES = [
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed (trial)",
+    queueOf: "issue", queueLabel: "No review needed (trial)", alsoLoads: ["intake", "main"],
     selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
