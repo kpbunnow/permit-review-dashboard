@@ -84,6 +84,7 @@ module.exports = async function (scenario, origin) {
       const groups = p.locator(root + " .arr-group");
       await p.waitForFunction(root => document.querySelectorAll(root+" .arr-group").length === 24, root);
       assert.equal(await groups.locator("[data-stop]").count(), size);
+      assert.equal(await groups.first().evaluate(el => getComputedStyle(el).contentVisibility), "visible");
       const last = groups.last();
       await p.waitForFunction(root => {
         const group = document.querySelector(root + ' [data-group="i:TEST123"]');

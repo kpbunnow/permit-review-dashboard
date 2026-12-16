@@ -1582,7 +1582,9 @@
    have their own natural height. Print always lays out every group. */
 @media screen {
   @supports (contain-intrinsic-block-size: auto 1px) {
-    .arr-group:not(.arr-folded) {
+    /* Render the leading groups immediately. In particular a short search
+       must have readable matches before the next visibility update. */
+    .arr-group:nth-child(n + 4 of .arr-group):not(.arr-folded) {
       content-visibility: auto;
       contain-intrinsic-block-size: auto var(--arr-measured, calc(86px + var(--arr-rows) * var(--arr-row-height, 48px)));
     }
