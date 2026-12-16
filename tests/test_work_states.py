@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import arrival_actuals as actuals  # noqa: E402
 import arrival_progress  # noqa: E402
+import arrival_review  # noqa: E402
 import arrival_service as svc  # noqa: E402
 import report_scripts as rs  # noqa: E402
 import sql_dev  # noqa: E402
@@ -165,6 +166,32 @@ class ScalesLinearly(unittest.TestCase):
         a = best_of(lambda: fn(rows_small))
         b = best_of(lambda: fn(rows_large))
         self.assertLess(b / max(a, 1e-6), limit, "%d rows took %.3fs, %d rows %.3fs" % (small, a, small * factor, b))
+
+    def test_changed_types_do_not_scan_unrelated_permits(self):
+        # Count lookups instead of timing the clock. Even one inspector at
+        # one address may have results on many different parent records.
+        class Projection(dict):
+            reads = 0
+
+            def __getitem__(self, key):
+                Projection.reads += 1
+                return super().__getitem__(key)
+
+        env = fx.street_envelope()
+        sample = next(s for s in env["stops"] if s["prediction"])
+        env["stops"] = []
+        rows = synthetic_actuals(200)
+        for i, r in enumerate(rows):
+            r.update(InspectionType="Updated", InspectorId="TEST", Address="10 Example St",
+                     CompletedClock="%d:%02d" % (7 + i // 60, i % 60))
+            parent = dict(agency=r["Agency"], id1=r["AccelaID1"], id2=r["AccelaID2"],
+                          id3=r["AccelaID3"], record_id=r["RecordID"])
+            env["stops"].append(Projection(sample, parent=parent, key="OLD-" + r["InspectionId"],
+                                           address=r["Address"], inspector_id=r["InspectorId"], inspection_type="Prior"))
+        result = arrival_review.compare(env, rows)
+        self.assertEqual(result["summary"]["matched"], len(rows))
+        self.assertTrue(all(r["type_changed"] for r in result["rows"]))
+        self.assertLess(Projection.reads, len(rows) * 30)
 
     def test_progress_checks(self):
         self.assert_linear(arrival_progress.results_today)
