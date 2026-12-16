@@ -672,6 +672,7 @@ DATABASE_VIEWS = {
                         "columns": ("ContactType", "Name", "Business", "Phone", "Email"),
                         "grain": "one row per contact on an issued permit",
                         "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits",
+                        "covers": {"view": "issued", "every": False},
                         "payload": ISSUED_CONTACTS_PAYLOAD_BUDGET},
     "issued_inspections": {"report": "issued_inspections", "freshness": "live", "need_rows": False, "schema": 1,
                            "role": "enrichment", "load": "on demand", "probe": "db_issued_inspections_live",
@@ -681,6 +682,7 @@ DATABASE_VIEWS = {
                                        "LastInspectionResult"),
                            "grain": "one row per issued permit",
                            "scope": "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits",
+                           "covers": {"view": "issued", "every": True},
                            "payload": ISSUED_INSPECTIONS_PAYLOAD_BUDGET},
     "intake": {"report": "intake", "freshness": "live", "need_rows": False, "schema": 1,
                "role": "records", "load": "on demand", "probe": "db_intake_live",
@@ -1102,13 +1104,16 @@ def _land_use_connection_string():
 # the report's own export (see PS_SQL_SCRIPT), and what to tell staff.
 # "linked" names the linked server a query runs AT (its remote text then binds
 # request parameters with ? markers; binding_problems, roadmap Q2).
+# "key" (6.89) names the result columns that identify one row of the query's
+# grain: the developer kit counts rows that repeat it (tools/sql_dev.py audit)
+# and tests hold it to the page's REPORT_SOURCES keys.
 _SQL_REPORTS = {
     "land_use": {
         "sql": "LAND_USE_SQL", "timeout": "LAND_USE_SQL_TIMEOUT",
         "ns": "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
         "name": "Land Use Active Workflow Tasks", "tablix": "TaskTablix",
         "prefix": "Det_", "omit_null": False,
-        "label": "Site Plan", "query_name": "LAND_USE_SQL",
+        "label": "Site Plan", "query_name": "LAND_USE_SQL", "key": ("RecordId", "TID4", "TID5"),
         "why": ("Site Plan Review reads the database directly, which needs your own read access "
                 "(its report, \"Land Use Active Workflow Tasks\", is not published on the report "
                 "server yet). Ask for read access to that database; you can also load an exported "
@@ -1120,7 +1125,7 @@ _SQL_REPORTS = {
         "ns": "Land_x0020_Use_x0020_Active_x0020_Workflow_x0020_Tasks",
         "name": "Land Use Active Workflow Tasks", "tablix": "TaskTablix",
         "prefix": "Det_", "omit_null": False,
-        "label": "Site Plan (live)", "query_name": "LAND_USE_LIVE_SQL",
+        "label": "Site Plan (live)", "query_name": "LAND_USE_LIVE_SQL", "key": ("RecordId", "TID4", "TID5"),
         "where": "live Accela data for Site Plan Review",
         "why": ("Site Plan Review reads live Accela data through the reporting database's link "
                 "to it, which your own account must be allowed to use. Until it is, the "
@@ -1132,7 +1137,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "ActiveLandmarkHistoricReviewPermits", "name": "ActiveLandmarkHistoricReviewPermits",
         "tablix": "Tablix1", "prefix": "", "omit_null": True,
-        "label": "Historic", "query_name": "HISTORIC_SQL",
+        "label": "Historic", "query_name": "HISTORIC_SQL", "key": ("RecordID",),
         "where": "live Accela data for the Historic view",
         "why": ("This computer is set to read the Historic data straight from the database "
                 "(historic_source in settings.ini). It reads live Accela data through the "
@@ -1145,7 +1150,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardWorkflowTasks", "name": "DashboardWorkflowTasks", "tablix": "Tasks",
         "prefix": "", "omit_null": True,
-        "label": "workflow task", "query_name": "TASKS_SQL",
+        "label": "workflow task", "query_name": "TASKS_SQL", "key": ("RecordID", "ProcessId", "StepId"),
         "where": "live Accela data for the workflow task list",
         "why": ("The workflow task list (who each review is assigned to now, and the other "
                 "reviews on each permit) is read only from live Accela data, through the "
@@ -1158,7 +1163,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardReviewHistory", "name": "DashboardReviewHistory", "tablix": "History",
         "prefix": "", "omit_null": True,
-        "label": "review history", "query_name": "HISTORY_SQL",
+        "label": "review history", "query_name": "HISTORY_SQL", "key": ("RecordID", "ProcessId", "StepId", "Seq"),
         "where": "live Accela data for the review history",
         "why": ("The review history behind the Metrics panel's turnaround figures is read only "
                 "from live Accela data, through the reporting database's link to it, which your "
@@ -1170,7 +1175,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardPermitIssuance", "name": "DashboardPermitIssuance", "tablix": "Issuance",
         "prefix": "", "omit_null": True,
-        "label": "permit issuance", "query_name": "ISSUANCE_SQL",
+        "label": "permit issuance", "query_name": "ISSUANCE_SQL", "key": ("RecordID", "ProcessId", "StepId"),
         "where": "live Accela data for the issuance queue",
         "why": ("The issuance queue (permits at Permit Issuance, with their balance, fees not "
                 "yet invoiced and holds) is read only from live Accela data, through the "
@@ -1183,7 +1188,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardIssuedPermits", "name": "DashboardIssuedPermits", "tablix": "Issued",
         "prefix": "", "omit_null": True,
-        "label": "issued permits", "query_name": "ISSUED_SQL",
+        "label": "issued permits", "query_name": "ISSUED_SQL", "key": ("RecordID",),
         "where": "live Accela data for the issued-permit summary",
         "why": ("The issued-permit summary is read only from live Accela data, through the "
                 "reporting database's link to it, which your own account must be allowed to "
@@ -1195,7 +1200,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardIssuedContacts", "name": "DashboardIssuedContacts", "tablix": "Contacts",
         "prefix": "", "omit_null": True,
-        "label": "issued-permit contacts", "query_name": "ISSUED_CONTACTS_SQL",
+        "label": "issued-permit contacts", "query_name": "ISSUED_CONTACTS_SQL", "key": ("RecordID", "Kind", "SortOrder"),
         "where": "live Accela data for the issued-permit contacts",
         "why": ("The contacts on issued permits are read only from live Accela data, through the "
                 "reporting database's link to it, which your own account must be allowed to "
@@ -1207,7 +1212,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardIssuedInspections", "name": "DashboardIssuedInspections", "tablix": "Inspections",
         "prefix": "", "omit_null": True,
-        "label": "issued-permit inspection summary", "query_name": "ISSUED_INSPECTIONS_SQL",
+        "label": "issued-permit inspection summary", "query_name": "ISSUED_INSPECTIONS_SQL", "key": ("RecordID",),
         "where": "live Accela data for the issued permits' inspection summary",
         "why": ("The inspection summary of issued permits is read only from live Accela data, "
                 "through the reporting database's link to it, which your own account must be "
@@ -1219,7 +1224,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardOnlineIntake", "name": "DashboardOnlineIntake", "tablix": "Intake",
         "prefix": "", "omit_null": True,
-        "label": "online intake", "query_name": "INTAKE_SQL",
+        "label": "online intake", "query_name": "INTAKE_SQL", "key": ("RecordID",),
         "where": "live Accela data for the online intake queue",
         "why": ("The online intake queue (records left at an open Intake task) is read only "
                 "from live Accela data, through the reporting database's link to it, which "
@@ -1231,7 +1236,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardInspections", "name": "DashboardInspections", "tablix": "Inspections",
         "prefix": "", "omit_null": True,
-        "label": "inspections", "query_name": "INSPECTIONS_SQL",
+        "label": "inspections", "query_name": "INSPECTIONS_SQL", "key": ("RecordID", "InspectionId"),
         "where": "live Accela data for inspections",
         "why": ("A permit's inspections are read only from live Accela data, through the "
                 "reporting database's link to it, which your own account must be allowed to "
@@ -1243,7 +1248,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardRouteDay", "name": "DashboardRouteDay", "tablix": "RouteDay",
         "prefix": "", "omit_null": False,
-        "label": "inspection routes", "query_name": "ROUTE_DAY_SQL",
+        "label": "inspection routes", "query_name": "ROUTE_DAY_SQL", "key": ("Agency", "InspectionId"),
         "where": "live Accela data for today's inspection routes",
         "why": ("Today's inspection routes are read only from live Accela data, through the "
                 "reporting database's link to it, which your own account must be allowed to "
@@ -1255,7 +1260,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardInspectionActuals", "name": "DashboardInspectionActuals", "tablix": "Actuals",
         "prefix": "", "omit_null": False,
-        "label": "completed inspections", "query_name": "INSPECTION_ACTUALS_SQL",
+        "label": "completed inspections", "query_name": "INSPECTION_ACTUALS_SQL", "key": ("Agency", "InspectionId"),
         "where": "live Accela data for completed inspections",
         "why": ("Completed inspections are read only from live Accela data, through the "
                 "reporting database's link to it, which your own account must be allowed to "
@@ -1266,7 +1271,7 @@ _SQL_REPORTS = {
         "sql": "ACTIVE_WORKFLOW_SQL", "timeout": "ACTIVE_WORKFLOW_SQL_TIMEOUT",
         "ns": "Permit_Active_Workflow", "name": "Permit_Active_Workflow", "tablix": "Tablix1",
         "prefix": "", "omit_null": True,
-        "label": "active workflow", "query_name": "ACTIVE_WORKFLOW_SQL",
+        "label": "active workflow", "query_name": "ACTIVE_WORKFLOW_SQL", "key": ("RECORD_ID",),
         "why": ("This computer is set to read the active workflow data straight from the database "
                 "(active_workflow_source in settings.ini), which needs your own read access. Ask "
                 "for read access to that database, or set active_workflow_source = report to use "
@@ -1366,7 +1371,7 @@ def _payload_budget(report):
                  if view["report"] == report), {})
 
 
-def _sql_report_env(spec, sql, timeout, budget, request, selftest):
+def _sql_report_env(spec, sql, timeout, budget, request, selftest, profile=False):
     """The REPORT_* settings PS_SQL_SCRIPT (and a worker) reads for one query,
     on a copy of this process's environment."""
     env = os.environ.copy()
@@ -1388,6 +1393,10 @@ def _sql_report_env(spec, sql, timeout, budget, request, selftest):
     env.pop("REPORT_SQL_SELFTEST", None)
     if selftest:
         env["REPORT_SQL_SELFTEST"] = "1"
+    # 6.89: column types and separate timings, for the developer kit only.
+    env.pop("REPORT_SQL_PROFILE", None)
+    if profile:
+        env["REPORT_SQL_PROFILE"] = "1"
     return env
 
 
@@ -1439,19 +1448,21 @@ def _sql_report_error(text, request, spec, label, where, redact):
     return failure
 
 
-def _run_sql_report(report, selftest=False, request=None, budget=None, worker_pool=None):
+def _run_sql_report(report, selftest=False, request=None, budget=None, worker_pool=None, profile=False):
     """Run one report's query (_SQL_REPORTS) with the user's Windows sign-in
     and return the rows as that report's XML (bytes), or raise SSRSError with
     what to do. `request` (a ViewRequest) supplies typed, bound parameters;
     its values are removed from any error text. `budget` overrides the
     report's payload budget (a parameterized view's own). Warmup supplies its
     captured worker_pool so concurrent shutdown cannot turn it into a
-    one-shot query after clearing the global pool."""
+    one-shot query after clearing the global pool. `profile` (the developer
+    kit's audit, 6.89) adds column types and timings to the answer
+    (PS_SQL_SCRIPT, REPORT_SQL_PROFILE)."""
     spec = _SQL_REPORTS[report]
     sql = globals()[spec["sql"]]            # looked up now, so tests can replace it
     timeout = globals()[spec["timeout"]]
     budget = budget if budget is not None else _payload_budget(report)
-    env = _sql_report_env(spec, sql, timeout, budget, request, selftest)
+    env = _sql_report_env(spec, sql, timeout, budget, request, selftest, profile)
     redact = request.redact if request is not None else (lambda text: text)
     label = spec["label"]
     where = spec.get("where") or "the %s data in the %s database" % (label, LAND_USE_SQL_DATABASE)

@@ -102,6 +102,11 @@ SOURCE_CONTRACT = {
     # 6.70: a view the server itself reads (the Inspections routes feed the
     # derived /arrival_predictions.json); the page never asks for it.
     "reader": (False, lambda v: v == "server", "\"server\" (read by the server, not the page)"),
+    # 6.89: a companion's coverage of the records view it fills in: which
+    # view, and whether EVERY record there must have a row here. The
+    # developer kit's audit --live counts records it misses or adds.
+    "covers": (False, lambda v: isinstance(v, dict) and set(v) == {"view", "every"} and isinstance(v["view"], str)
+               and isinstance(v["every"], bool), "{\"view\": a view id, \"every\": True or False}"),
 }
 
 

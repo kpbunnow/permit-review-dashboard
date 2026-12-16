@@ -70,6 +70,13 @@ python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_c
 `python tools/build_dashboard.py --check` reports whether the built HTML is
 current without writing it (CI runs it; a Python test does the same).
 
+Every registered SQL query is checked offline by `tests/test_sql_audit.py`
+(the same checks as `python tools/sql_dev.py audit`, 6.89: structure, contract
+columns, the `_SQL_REPORTS` row `key`, aliases clashing without case, unknown
+qualifiers). A new query needs a `key`; `docs/SOURCE_MANIFEST.json` records
+its result columns. Live compile/profile/baseline runs are city-PC only
+(`docs/SQL_DEVELOPMENT_LOOP.md`).
+
 Icon (only if the artwork changes): the source is `assets/app-icon.png`
 (512 px, transparent background). `python tools/make_icon.py --import NEW.png`
 takes new artwork (it removes a white background), then rewrites

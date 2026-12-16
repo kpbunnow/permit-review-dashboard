@@ -72,7 +72,12 @@ the production endpoint into a configurable SQL runner.
      `ORDER BY` branches in the query. A request never names a column.
 3. **Execution** (`_SQL_REPORTS`): add an entry with the query and timeout
    constant names, `ns` / `name` / `tablix`, and `linked` if the query runs
-   through a linked server. Also give the label and advice shown to staff.
+   through a linked server. Also give the label and advice shown to staff,
+   and (6.89) its `key`: the result columns that identify one row of its
+   grain, the same as the page descriptor's `contract.keys`. A companion's
+   contract adds `covers` (the view it fills in, and whether every record
+   there must have a row). `tests/test_sql_audit.py` and
+   `python tools/sql_dev.py audit` check it; regenerate the manifest.
 4. **Contract** (one `DATABASE_VIEWS` entry; tests use
    `register_database_view`). Every field is checked by `SOURCE_CONTRACT`:
    - `role`: `records` (adds records to a list), `enrichment`, `history` or

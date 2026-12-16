@@ -113,6 +113,13 @@ $reader = $null
 $w = $null
 $ms = $null
 $limited = $false
+# 6.89: REPORT_SQL_PROFILE=1 (the developer kit only; the server never sets
+# it for staff) adds what tools/sql_dev.py audit reports: each column's SQL
+# type and the sign-in, query and row-reading times, as separate numbers.
+$profiling = ($env:REPORT_SQL_PROFILE -eq "1")
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+$openMs = 0
+$execMs = 0
 # Roadmap Q2 (6.00): request values arrive as typed parameters, never as SQL
 # text. serve_dashboard.py has already checked and normalized each one; this
 # binds it with an explicit type and length and refuses anything else.
@@ -228,11 +235,13 @@ try {
     } else {
         $conn = New-Object System.Data.SqlClient.SqlConnection $env:REPORT_SQL_CONNECTION
         $conn.Open()
+        $openMs = $clock.ElapsedMilliseconds
         $cmd = $conn.CreateCommand()
         $cmd.CommandText = $sql
         $cmd.CommandTimeout = [int]$env:REPORT_SQL_TIMEOUT_SEC
         if ($env:REPORT_SQL_PARAMS_B64) { Add-DashboardParams $cmd $env:REPORT_SQL_PARAMS_B64 }
         $reader = $cmd.ExecuteReader()
+        $execMs = $clock.ElapsedMilliseconds - $openMs
     }
     $ns = $env:REPORT_XML_NS
     $prefix = [string]$env:REPORT_XML_PREFIX
@@ -244,6 +253,12 @@ try {
     $w.WriteStartElement("Report", $ns)
     $w.WriteAttributeString("Name", $env:REPORT_XML_NAME)
     $w.WriteAttributeString("DashboardSource", "database")
+    if ($profiling) {
+        $types = @(for ($i = 0; $i -lt $reader.FieldCount; $i++) { $reader.GetName($i) + ":" + $reader.GetDataTypeName($i) })
+        $w.WriteAttributeString("DashboardProfileColumns", ($types -join "|"))
+        $w.WriteAttributeString("DashboardProfileOpenMs", [string]$openMs)
+        $w.WriteAttributeString("DashboardProfileExecMs", [string]$execMs)
+    }
     $w.WriteStartElement($env:REPORT_XML_TABLIX, $ns)
     $w.WriteStartElement("Details_Collection", $ns)
     $bad = New-Object System.Text.RegularExpressions.Regex "[\x00-\x08\x0B\x0C\x0E-\x1F]"
@@ -252,6 +267,7 @@ try {
     $maxBytes = [long]$env:REPORT_MAX_BYTES
     $maxChars = [int]$env:REPORT_MAX_VALUE_CHARS
     $rows = 0
+    $readStart = $clock.ElapsedMilliseconds
     # 6.44: the rows are written by DashboardXmlRows (C#, compiled below) when
     # this computer allows it. The interpreted loop cost about 0.1 ms per
     # value: 36,821 issued permits of 15 columns took most of 82 seconds just
@@ -311,9 +327,12 @@ try {
         }
     }
     $reader.Close()
+    $readMs = $clock.ElapsedMilliseconds - $readStart
     $w.WriteEndElement()
     $w.WriteEndElement()
     $w.WriteEndElement()
+    # After the root, where no reader of the answer looks: a comment.
+    if ($profiling) { $w.WriteComment("DashboardProfile read_ms=" + [string]$readMs + " rows=" + [string]$rows) }
     $w.Flush()
     if ($maxBytes -gt 0 -and $ms.Length -gt $maxBytes) { throw "DASHBOARD_PAYLOAD_LIMIT" }
     # Separate writes avoid another full UTF-16 base64 concatenation copy.

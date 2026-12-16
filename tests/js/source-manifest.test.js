@@ -62,3 +62,35 @@ test('Q1: report endpoints agree on their answer format', () => {
 test('Q1: no test-only view reaches the manifest', () => {
   for (const id of Object.keys(manifest.database_views)) assert.doesNotMatch(id, /^sqlsyn/);
 });
+
+// 6.89: the page and the server agree on more than paths and formats. The
+// page's row key IS the query's declared key; every column the page names as
+// optional is one the query returns (read from its text into the manifest);
+// and a companion enriches the view its contract says it covers.
+test('6.89: page keys, optional columns and companions match the queries', () => {
+  const D = load();
+  const views = manifest.database_views;
+  let checked = 0;
+  for (const [id, d] of Object.entries(D.REPORT_SOURCES)) {
+    const viewId = Object.keys(views).find(v => views[v].path === d.url);
+    if (!viewId) continue;
+    const v = views[viewId];
+    checked++;
+    assert.deepEqual(Array.from(d.contract.keys), v.key, id + ' row key');
+    for (const name of d.contract.nullable) {
+      assert.ok(v.result_columns.indexOf(name) >= 0, id + ': ' + name + ' is not returned by ' + v.query);
+    }
+    for (const name of v.required.concat(v.columns)) {
+      assert.ok(v.result_columns.indexOf(name) >= 0, id + ': contract column ' + name + ' is not returned');
+    }
+    if (v.covers) assert.ok(d.contract.enriches.indexOf(v.covers.view) >= 0, id + ' enriches what it covers');
+  }
+  assert.ok(checked >= 6);
+});
+
+test('6.89: every query in the manifest declares a key inside its result', () => {
+  for (const [id, q] of Object.entries(manifest.sql_reports)) {
+    assert.ok(q.key.length > 0, id);
+    for (const k of q.key) assert.ok(q.result_columns.indexOf(k) >= 0, id + ' key ' + k);
+  }
+});
