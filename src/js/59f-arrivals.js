@@ -284,13 +284,17 @@ function arrivalTrust(env, nowMs, today){
     state = "model_unavailable";
     lines.push("Projected times unavailable — tell the maintainer.");
   }
+  if (env.progress === "unavailable") {
+    lines.push(env.stops.some(function(s){ return s.entered; })
+      ? "Projected times could not be updated from entered results. Refresh inspections to try again."
+      : "Today's entered results could not be read. Times and notes may be missing. Refresh inspections to try again.");
+  }
   if (showTimes) {
     var id = env.model.identity;
     if (env.progress === "applied") {
       lines.push(ARRIVAL_PROGRESS_NOTE);
     } else {
       lines.push(ARRIVAL_PROJECTION_NOTE);
-      if (env.progress === "unavailable") lines.push("Today's entered results could not be read, so no time follows them yet.");
     }
     // 6.83 (maintainer): the model's name, hash, calibration day and travel
     // method are not for staff; Report a problem and the diagnostics keep
@@ -369,10 +373,10 @@ function arrivalBoard(env, opts){
     if (opts.hideDone && arrivalStopDone(stop)) return false;
     if (!listed(opts.inspectors, stop.inspector_id || "")) return false;
     if (!listed(opts.categories, stop.category || "")) return false;
-    if (!listed(opts.statuses, stop.status || "")) return false;
+    if (!listed(opts.statuses, arrivalStopStatus(stop))) return false;
     return arrivalSearchMatch([stop.parent.record_id, stop.address, stop.inspector_id, stop.inspector_name,
-      routeNames[stop.inspector_id], stop.inspection_type, stop.category, stop.result, stop.status,
-      stop.entered && stop.entered.status, stop.entered && stop.entered.note], opts.search);
+      routeNames[stop.inspector_id], stop.inspection_type, stop.category, arrivalStopStatus(stop),
+      stop.entered && stop.entered.note], opts.search);
   }
   function sortStops(stops){
     var copy = stops.slice();
@@ -738,6 +742,7 @@ function arrivalsDayCheck(){
   ARR.gen++;
   ARR.env = null; ARR.problem = ""; ARR.notice = ""; ARR.inflight = null; ARR.loading = false;
   ARR.date = today;
+  arrivalReviewDateLimits();
   renderArrivals();
   arrivalsLoad();
   return true;
@@ -841,8 +846,11 @@ function arrivalsInspectorCount(){
 }
 
 function arrivalsDistinct(env, field){
-  var seen = {};
-  if (env && !env.failed) env.stops.forEach(function(s){ if (s[field]) seen[s[field]] = true; });
+  var seen = Object.create(null);
+  if (env && !env.failed) env.stops.forEach(function(s){
+    var value = field === "status" ? arrivalStopStatus(s) : s[field];
+    if (value) seen[value] = true;
+  });
   return Object.keys(seen).sort();
 }
 
@@ -862,8 +870,9 @@ function renderArrivals(){
   }
   if (arrivalSynthetic(env)) trust.lines.unshift("Synthetic test data from a developer file: not real inspections.");
   arrivalsSyncInspectors(env);
+  var categories = arrivalsDistinct(env, "category");
   arrivalsSyncSelect("arrCategory", ARRIVAL_CATEGORIES.filter(function(c){
-    return arrivalsDistinct(env, "category").indexOf(c) >= 0;
+    return categories.indexOf(c) >= 0;
   }), "All categories");
   arrivalsSyncSelect("arrStatus", arrivalsDistinct(env, "status"), "All statuses");
   var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;

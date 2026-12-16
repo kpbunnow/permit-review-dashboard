@@ -133,14 +133,14 @@ function drawerHtml(p, rt){
   var contacts = Object.values(p.contacts || {}), designers = Object.values(p.designers || {});
   var groups = histGroupsFor(p);
   var balance = formatBalance(p.balance_due);
-  var start = view.startLabel || "intake";
+  var start = p.from_task_list ? "earliest task date" : (view.startLabel || "intake");
   var issuance = issuanceVerdict(p);
   var facts = [
     [start.charAt(0).toUpperCase() + start.slice(1), p.intake_date ? fmtDate(p.intake_date) : (p.intake_raw || "")],
     ['Record type', p.lu_type || ""],
     ['Record status', p.lu_record_status || ""],
     ['Balance due', balance || ""],
-    ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
+    isLetterPermit(p.record_id) ? ['Zoning letter', "Yes"] : ['Sign permit', isSignPermit(p.record_id) ? "Yes" : ""],
     ['Permit Issuance', issuance ? issuance.text : ""],
     ['District or landmark', groups.join(", ")],
     ['Other Historic review', histContextText(p)],

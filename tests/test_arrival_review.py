@@ -55,6 +55,21 @@ class CompareTests(unittest.TestCase):
         self.assertGreater(r["810009"]["diff"], 300)
         self.assertEqual((r["819004"]["result"], r["819004"]["inspector_id"]), ("no_projection", None))
 
+    def test_exact_stop_without_order_does_not_take_another_projection(self):
+        # The result has its own route row, but Accela removed its order.
+        # Another inspection on the same permit still has a projection.
+        cleared = dict(fx.street_rows()[2], RouteOrder=None, Status="Approved", ResultType="Approved")
+        route = fx.street_rows()
+        route[2] = cleared
+        from unittest.mock import patch
+        with patch.object(fx, "street_rows", return_value=route):
+            env = fx.street_envelope()
+        result = rv.answer(fx.DAY, env, fx.actual_rows(), "2026-12-15", fx.STAMP)
+        self.assertEqual(rows(result)["810003"]["result"], "no_projection")
+        self.assertFalse(rows(result)["810003"]["type_changed"])
+        self.assertIn("810004", {s["inspection_id"] for s in result["unentered"]})
+        self.assertEqual(result["source"]["order_cleared"], 1)
+
     def test_window_flag_and_signs(self):
         r = rows(answer())["810008"]
         p = r["projected"]

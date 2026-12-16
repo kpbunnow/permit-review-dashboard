@@ -94,6 +94,9 @@ module.exports = async function (scenario, origin) {
       return {head, row};
     });
     assert.deepEqual(xs.row, xs.head);
+    await p.locator("#arrStatus").selectOption("Approved");
+    assert.equal(await p.locator("#arrivalsBoard .arr-stop").count(), 3);
+    await p.locator("#arrStatus").selectOption("");
     await p.locator("#arrSearch").fill("rebar");
     await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 1);
     assert.equal(await p.locator("#arrivalsBoard .arr-note mark").innerText(), "Rebar");
@@ -114,7 +117,8 @@ module.exports = async function (scenario, origin) {
       const date = new URL(r.request().url()).searchParams.get("date");
       asked.push(date);
       const body = Object.assign({}, review, {date: date || review.date});
-      return r.fulfill({contentType: "application/json", body: JSON.stringify(body)});
+      const json = JSON.stringify(body);
+      return r.fulfill({contentType: "application/json", body: date ? json.replace(/Sam Test/g, "Sam Updated") : json});
     });
     await p.goto(origin); await count(p, 4);
     await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
@@ -157,10 +161,14 @@ module.exports = async function (scenario, origin) {
     assert.equal(await p.locator("#arrReviewBody .arr-group h3 mark").count(), 2);
     await p.locator("#arrSearch").fill("no such words");
     await p.waitForFunction(() => /No inspection matches these choices/.test(document.getElementById("arrReviewBody").textContent));
+    await p.locator("#arrModeToday").click();
+    assert.equal(await p.locator("#arrivalsBoard .arr-stop").count(), 0);
     await p.locator("#arrSearch").fill("");
+    await p.locator("#arrModeReview").click();
     await p.locator("#arrReviewDate").fill("2026-12-10");
     await p.waitForFunction(() => /2026-12-10/.test(document.getElementById("arrReviewFresh").textContent));
     assert.deepEqual(asked, [null, "2026-12-10"]);
+    assert.match(await p.locator("#arrReviewInspector").textContent(), /Sam Updated/);
     await p.locator("#arrModeToday").click();
     assert.equal(await p.locator("#arrivalsBoard").isVisible(), true);
     assert.equal(await p.locator("#arrivalsTitle").innerText(), "Today's inspections");

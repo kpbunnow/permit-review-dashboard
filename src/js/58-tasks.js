@@ -101,9 +101,8 @@ function recordFromTask(permits, rid){
 
 // One open Zoning Review task's facts onto a record built from the list.
 // Its age: the task list carries no intake date, so the record is aged from
-// the earliest assigned or status date of its tasks. A letter goes from
-// Intake straight to Zoning Review, so this is close to its intake; the
-// row's age title says "Since intake" like any other.
+// the earliest assigned or status date of its tasks. Keep this distinction
+// in the row's age title and Full details.
 function adoptTaskRow(p, row){
   takeFirst(p, "address", fmtAddress(clean(row.Address)));
   takeFirst(p, "description", clean(row.Description));
