@@ -125,7 +125,8 @@ def compare(env, actual_rows, actual_raw=None):
         del reasons[k]
         if "CANCEL" in (raw_by_id[k].get("Status") or "").upper():
             reasons[k] = "cancelled"
-    projected = dict((s["key"], s) for s in env["stops"] if s["prediction"] is not None)
+    route_keys = {s["key"] for s in env["stops"]}
+    projected = {s["key"]: s for s in env["stops"] if s["prediction"] is not None}
     # 6.83 (maintainer): the inspector is the one on the inspection itself:
     # its code and name come from the entered result; the day's route sheet
     # names only inspectors with no entered result.
@@ -147,6 +148,10 @@ def compare(env, actual_rows, actual_raw=None):
         if key in projected and key not in used:
             used.add(key)
             pairs.append((s, projected[key], False))
+        elif key in route_keys:
+            # A known stop without a time (e.g. cleared order) cannot be
+            # a replacement for another inspection on the same permit.
+            pairs.append((s, None, False))
         else:
             late.append(s)
     candidate_sets, references = {}, {}
@@ -260,6 +265,7 @@ def answer(date, env, actual_rows, today, calculated_at):
     body = {"format": FORMAT, "schema": SCHEMA, "date": date, "today": today, "state": "complete",
             "calculated_at": calculated_at, "model": env["model"], "engine": env["engine"],
             "source": {"routes": env["source"]["rows"], "snapshot_hash": env["source"]["snapshot_hash"],
+                       "order_cleared": sum("order_cleared" in s["flags"] for s in env["stops"]),
                        "freshness": env["source"]["freshness"], "actuals": len(actual_rows)},
             "flag_minutes": FLAG_MINUTES}
     if env["model"]["state"] != "ready":

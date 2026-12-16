@@ -584,6 +584,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     // each under its own reviewer (REVIEW_TRACKS tasksAttr).
     (a.histTasks && a.histTasks.length > 1 ? ' data-hist-tasks="' + esc(JSON.stringify(a.histTasks)) + '"' : '') +
     ' data-age="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
+    (p.from_task_list ? ' data-task-start="1"' : '') +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
     ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a) + recordViewAttrs(p);

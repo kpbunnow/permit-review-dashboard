@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 6.89
 
-Ready for the next deployment (give this section its version number then):
+- Today's routes uses the displayed status for filters, search and Copy list. Failed results reads are visible even with projected times off. A completed inspection no longer gets a new forecast when its result time is missing or unreliable.
+- Earlier days flag cleared route orders. An inspection without a projection cannot take another stop's time on the same permit. Search and inspector choices stay in sync across views and dates.
+- Sign/Letter can show letters when only Assignments loads and warns when that list is missing or stale. Full details identifies zoning letters and labels the task date used when there is no intake date.
 
 - **Earlier day's results: AM/PM slips stand out** (maintainer's request). Every entered time that looks like an AM/PM slip (before 6:00 AM or from 7:00 PM) is listed in its own **AM/PM** group, first, with an Inspector column, and the whole row is highlighted. It is no longer repeated in its inspector's table; the inspector totals are unchanged. Copy list puts these rows first too.
 

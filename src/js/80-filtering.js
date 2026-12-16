@@ -602,6 +602,10 @@ function rowClock(r, rt){
     return { days: parseInt(tDays, 10), date: tStxt, label: "Since status " + tStxt,
              from: "the review's status date, " + tStxt };
   }
+  if (r.hasAttribute("data-task-start")) {
+    return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since earliest task date " + intakeTxt,
+             from: "the earliest assignment or status date, " + intakeTxt };
+  }
   return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since " + start + " " + intakeTxt,
            from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)" };
 }
@@ -656,7 +660,7 @@ function updateHeaderDates(rt, rows){
     // The date only (6.15); which date it is ("Since status", "Since
     // intake") is in its hover text. Only a real date is shown: echoing an
     // unparseable value looks like a rendering fault to staff.
-    var shownDate = /\d/.test(dateLabel) ? dateLabel.replace(/^Since \S+\s/, "") : "";
+    var shownDate = /\d/.test(clock.date) ? clock.date : "";
     dateSpan.textContent = shownDate;
     if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
   });
