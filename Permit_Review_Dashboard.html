@@ -4347,6 +4347,82 @@ function permitCategories(p){
   return cats;
 }
 // ============================================================================
+// WORK STATES (6.89): what completed, active and outstanding work means
+// ============================================================================
+// One definition each, read by every reader and rule that sorts workflow
+// tasks or inspections, instead of each keeping its own copy (they had
+// drifted into five spellings of the same Y/N test). Display code asks these
+// questions and decides only how the answer looks. The server's arrival
+// modules share the inspection meanings (arrival_actuals inspection_*), and
+// tests hold both, and the fixed queries, to them.
+//
+// Workflow tasks. Accela's flags are "Y" or "N"; anything else is unknown,
+// and an unknown flag is never evidence (an "Approved" status is not a
+// completed task: it can still be active, awaiting advance).
+
+// true for "Y", false for "N", null otherwise.
+function workflowFlag(value){
+  var v = clean(value).toUpperCase();
+  return v === "Y" ? true : v === "N" ? false : null;
+}
+
+// The four task fields every task reader builds from its Active / Complete
+// columns: active/complete are explicit Y, *Known whether the source said.
+function taskFlagFields(activeValue, completeValue){
+  var a = workflowFlag(activeValue), c = workflowFlag(completeValue);
+  return { active: a === true, activityKnown: a !== null, complete: c === true, completionKnown: c !== null };
+}
+
+// Completed: the source says the task is complete.
+function taskCompleted(t){
+  return !!t && t.completionKnown === true && t.complete === true;
+}
+
+// Active: the source says the task is active (whatever its completion).
+function taskActive(t){
+  return !!t && t.active === true;
+}
+
+// Outstanding (current work): explicitly active AND explicitly not complete.
+// Missing flags never count (Site Plan's rule, roadmap R3).
+function taskOutstanding(t){
+  return taskActive(t) && t.completionKnown === true && t.complete === false;
+}
+
+// Set aside: explicitly inactive and not complete (context, not workload).
+function taskSetAside(t){
+  return !!t && t.activityKnown === true && !t.active && !t.complete;
+}
+
+// A task row still to be done in the live task list's sense: active and not
+// explicitly complete (a row with no completion flag still counts there).
+function taskRowOpen(row){
+  return workflowFlag(row.Active) === true && workflowFlag(row.Complete) !== true;
+}
+
+// Inspections. Accela's result type, never the result's words: a "Partial
+// Approval" is APPROVED, "No Access" is DENIED. "passed", "failed" or "".
+function inspectionOutcome(resultType){
+  var type = clean(resultType).toUpperCase();
+  return type === "APPROVED" ? "passed" : type === "DENIED" ? "failed" : "";
+}
+
+// Where a permit's inspections stand, from its summary (59a-issued.js
+// issuedInspectionSummary): "unknown" until the summary reports the permit,
+// then "scheduled" (one is outstanding), "completed" (some done, none
+// scheduled) or "none".
+function inspectionSummaryState(insp){
+  if (!insp || !insp.known) return "unknown";
+  if (insp.pending) return "scheduled";
+  return insp.done ? "completed" : "none";
+}
+
+// A route stop is finished once a result time is known or was entered (or,
+// when CONFIG says so, once Accela reports a result).
+function arrivalStopDone(stop){
+  return !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
+}
+// ============================================================================
 // RECORDS, SUBJECTS AND EVIDENCE (foundation F1, F2, F4, F5, F6)
 // ============================================================================
 // The small contracts that let a permit exist, be found and carry facts
@@ -5911,18 +5987,18 @@ function mergeHistoricRow(p, row){
 //   only because it had data. With no finished task to show (or completion
 //   not reported), every task is shown, as before, so no permit disappears.
 function histTasksFromFlags(p, land, hld){
-  var anyActive = land.active === "Y" || hld.active === "Y";
-  var anyDone = land.complete === "Y" || hld.complete === "Y";
+  var anyActive = workflowFlag(land.active) === true || workflowFlag(hld.active) === true;
+  var anyDone = workflowFlag(land.complete) === true || workflowFlag(hld.complete) === true;
   var out = { land: false, hld: false };
   [["land", land, CONFIG.HISTORIC.TASK_LANDMARK], ["hld", hld, CONFIG.HISTORIC.TASK_HISTORIC]].forEach(function(t){
     var task = t[1];
     if (!task.active) return;                      // not on the permit
-    if (task.active === "Y") { out[t[0]] = true; return; }
-    if (!anyActive && !(anyDone && task.complete === "N")) { out[t[0]] = true; return; }
+    if (workflowFlag(task.active) === true) { out[t[0]] = true; return; }
+    if (!anyActive && !(anyDone && workflowFlag(task.complete) === false)) { out[t[0]] = true; return; }
     if (!p.hist_context) p.hist_context = [];
     if (p.hist_context.some(function(c){ return c.label === t[2]; })) return;
     p.hist_context.push({ label: t[2], status: task.status, reviewer: task.rev,
-                          date: parseDate(task.raw), complete: task.complete === "Y" });
+                          date: parseDate(task.raw), complete: workflowFlag(task.complete) === true });
   });
   return out;
 }
@@ -6342,12 +6418,11 @@ function mergeLandUseRow(p, row){
   // they only ever SEPARATE tasks; blank keys keep the name rule.
   var instance = [luVal(row, "TID4"), luVal(row, "TID5")].join("/");
   if (instance === "/") instance = "";
+  var flags = taskFlagFields(luVal(row, "IsActive"), luVal(row, "IsComplete"));
   var t = { id: "", key: "", instance: instance, instanceVerified: !!luVal(row, "TID4") && !!luVal(row, "TID5"), parent: parent, task: task, label: label,
     status: luVal(row, "TaskStatus"),
-    complete: luVal(row, "IsComplete").toUpperCase() === "Y",
-    completionKnown: /^(Y|N)$/.test(luVal(row, "IsComplete").toUpperCase()),
-    active: luVal(row, "IsActive").toUpperCase() === "Y",
-    activityKnown: /^(Y|N)$/.test(luVal(row, "IsActive").toUpperCase()),
+    complete: flags.complete, completionKnown: flags.completionKnown,
+    active: flags.active, activityKnown: flags.activityKnown,
     // An earlier actor is history, never proof of a current assignment.
     reviewer: reviewerName(luVal(row, "AssignedTo")),
     dept: luVal(row, "AssignedDept"),
@@ -6409,7 +6484,7 @@ function landUseTaskKeys(tasks){
 // Open-task filters require explicit workflow flags, rather than guessing
 // from a status label (an Approved task can still be active awaiting advance).
 function landUseTaskOpen(task){
-  return task.active === true && task.completionKnown === true && task.complete === false;
+  return taskOutstanding(task);
 }
 
 function landUseRecordOpen(p){ return collapse(p.lu_record_status) !== "closed"; }
@@ -6421,19 +6496,18 @@ function landUseReadiness(p){
   var tasks = p.lu_tasks || [];
   var parent = tasks.filter(function(t){ return collapse(t.task) === name && landUseTaskOpen(t); })[0];
   var children = tasks.filter(function(t){ return collapse(t.parent) === name && collapse(t.task) !== name; });
-  var completed = children.filter(function(t){ return t.completionKnown === true && t.complete === true; }).length;
+  var completed = children.filter(taskCompleted).length;
   return {ready: !identityConflict(p) && landUseRecordOpen(p) && !!parent && children.length > 0 && completed === children.length,
-    parentId: parent ? parent.id : "", total: children.length, completed: completed};
+    parentId: parent ? parent.id : "", total: children.length, completed: completed,
+    // Subtasks set aside unfinished: the rule lives here, the words below.
+    setAside: children.filter(taskSetAside).map(function(t){ return t.task; })};
 }
 
 function landUseReadyHtml(p, detail){
   var result = landUseReadiness(p);
   if (!result.ready) {
     if (!detail || !result.parentId || !result.total) return "";
-    var inactive = (p.lu_tasks || []).filter(function(t){
-      return collapse(t.parent) === collapse(CONFIG.LAND_USE.AGENCY_PARENT_TASK) &&
-        t.activityKnown && !t.active && !t.complete;
-    }).map(function(t){ return t.task; });
+    var inactive = result.setAside;
     return '<div class="land-ready-detail is-pending"><strong>LM Agency Verification not ready to advance</strong><p>' +
       result.completed + ' of ' + result.total + ' reported subtasks explicitly complete.' +
       (identityConflict(p) ? ' Sources disagree on the record identity; verify it in Accela.' : '') +
@@ -6601,7 +6675,7 @@ var REPORT_SOURCES = {
   issuedContacts: { label: "Issued permit contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedContactsXml, merge: mergeIssuedContactRows, matches: issuedContactsRootMatches,
     records: false, companionOf: "issued", usedBy: "the Contact button in the Issued permits view",
-    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
+    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 300000, paging: false}},
@@ -7421,13 +7495,12 @@ function tasksRootMatches(root){ return reportRootMatches(root, CONFIG.TASKS.NAM
 // One row as a task object. `id` is the workflow instance (process + step),
 // so two tasks with the same name, or a repeated cycle, stay apart (B2).
 function workflowTaskFromRow(row){
-  var flag = function(v){ v = clean(v).toUpperCase(); return v === "Y" ? true : v === "N" ? false : null; };
   return {
     id: clean(row.ProcessId) + "/" + clean(row.StepId),
     task: clean(row.Task), parent: clean(row.ParentTask),
     status: clean(row.Status), statusRaw: clean(row.StatusDate), date: parseDate(clean(row.StatusDate)),
     due: parseDate(clean(row.DueDate)),
-    active: flag(row.Active), complete: flag(row.Complete),
+    active: workflowFlag(row.Active), complete: workflowFlag(row.Complete),
     // Full validated times for ORDERING (roadmap R10, 5.77): the day-only
     // dates above and below are for display and ages. Two assignments on one
     // day used to tie at midnight and the earlier assignee could win.
@@ -7473,7 +7546,7 @@ function mergeTaskRows(permits, rows){
 function taskAddsRecord(rid, row){
   var id = clean(rid).toUpperCase();
   if (!(CONFIG.TASKS.ADD_RECORD_PREFIXES || []).some(function(x){ return id.indexOf(x) === 0; })) return false;
-  if (clean(row.Active).toUpperCase() !== "Y" || clean(row.Complete).toUpperCase() === "Y") return false;
+  if (!taskRowOpen(row)) return false;
   return CONFIG.TASKS.TRACK_TASKS.zon.some(function(n){ return taskNameKey(n) === taskNameKey(row.Task); });
 }
 
@@ -7517,7 +7590,7 @@ function liveTasksFor(p, taskId){
   var names = (CONFIG.TASKS.TRACK_TASKS[taskId] || []).map(taskNameKey);
   if (!p || !p.wf_tasks || !names.length) return [];
   var found = p.wf_tasks.filter(function(t){
-    return t.active === true && names.indexOf(taskNameKey(t.task)) >= 0;
+    return taskActive(t) && names.indexOf(taskNameKey(t.task)) >= 0;
   });
   return found.sort(compareLiveTasks);
 }
@@ -7609,7 +7682,7 @@ function parseIssuanceXml(text, sourceLabel){
     // source metadata, never guess the type from its public-number prefix.
     inScope: function(row){
       return collapse(row.RecordGroup) === "permitting" && ["building", "zoning"].indexOf(collapse(row.RecordType)) >= 0 &&
-        taskNameKey(row.Task) === "permitissuance" && clean(row.Active).toUpperCase() === "Y" && clean(row.Complete).toUpperCase() === "N";
+        taskNameKey(row.Task) === "permitissuance" && taskOutstanding(taskFlagFields(row.Active, row.Complete));
     }
   });
 }
@@ -7651,13 +7724,13 @@ function issuanceTaskFromRow(row){
     feeItems: issuanceNumber(row.FeeItems), feeNew: issuanceNumber(row.FeeNew), feeNewAmount: issuanceNumber(row.FeeNewAmount),
     holds: issuanceNumber(row.Holds), otherOpenCount: issuanceNumber(row.OtherOpenCount), otherOpen: clean(row.OtherOpen)
   };
-  var rawDate = clean(row.StatusDate);
+  var rawDate = clean(row.StatusDate), flags = taskFlagFields(row.Active, row.Complete);
   return {
     id: "iss:" + clean(row.ProcessId) + "/" + clean(row.StepId), key: "Permit Issuance",
     task: clean(row.Task), parent: "", label: clean(row.Task) || "Permit Issuance",
     status: clean(row.Status), date: parseDate(rawDate), rawDate: rawDate,
-    active: clean(row.Active).toUpperCase() === "Y", activityKnown: /^(Y|N)$/i.test(clean(row.Active)),
-    complete: clean(row.Complete).toUpperCase() === "Y", completionKnown: /^(Y|N)$/i.test(clean(row.Complete)),
+    active: flags.active, activityKnown: flags.activityKnown,
+    complete: flags.complete, completionKnown: flags.completionKnown,
     reviewer: reviewerName(clean(row.AssignedTo)), dept: clean(row.AssignedDept),
     assignedDate: parseDate(clean(row.AssignedDate)),
     actionBy: reviewerName(clean(row.ActionBy)), actionDept: "",
@@ -7960,11 +8033,10 @@ function issuedAboutToExpire(p, now){
 // the permit's inspections stand; that one by how long ago it failed (all of
 // its permits have nothing scheduled). Before the inspection summary arrives
 // every permit is "Inspections not loaded", never guessed.
+var ISSUED_INSPECTION_CARDS = {unknown: CAT_OTHER, scheduled: CAT_REV_DONE, completed: CAT_ON_APPL, none: CAT_NEEDS_REV};
 function issuedInspectionCategory(t, p){
-  var item = issuedQueueItem(p), insp = item && item.insp;
-  if (!insp || !insp.known) return [CAT_OTHER, null];
-  if (insp.pending) return [CAT_REV_DONE, null];
-  return [insp.done ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+  var item = issuedQueueItem(p);
+  return [ISSUED_INSPECTION_CARDS[inspectionSummaryState(item && item.insp)], null];
 }
 function issuedFailedCategory(t, p, now){
   var item = issuedQueueItem(p), insp = item && item.insp;
@@ -8135,11 +8207,11 @@ var INSPECTIONS_SOURCE = {
   params: [{ name: "record", type: "record", required: true, max_len: 30 }]
 };
 
-// The pill tone of a result: Accela's result type, never the result's words
-// (a "Partial Approval" is APPROVED, a "No Access" is DENIED).
+// The pill tone of a result (display only; what the result means is
+// inspectionOutcome in 31-work-states.js).
 function inspectionTone(row){
-  var type = clean(row.ResultType).toUpperCase();
-  return type === "APPROVED" ? "st-ok" : type === "DENIED" ? "st-warn" : "";
+  var outcome = inspectionOutcome(row.ResultType);
+  return outcome === "passed" ? "st-ok" : outcome === "failed" ? "st-warn" : "";
 }
 
 // Newest first by the full inspection timestamp, then by Accela's inspection number, so
@@ -8719,10 +8791,6 @@ function parseArrivalEnvelope(obj, date){
   return {ok: true, env: {date: date, failed: false, source: src, model: model, engine: obj.engine,
     calculated_at: obj.calculated_at, counts: obj.counts, routes: obj.routes, unassigned: obj.unassigned,
     stops: obj.stops, byKey: byKey, progress: progress ? progress.state : "not_read"}};
-}
-
-function arrivalStopDone(stop){
-  return !!(stop.actual || stop.entered || (CONFIG.ARRIVALS.COMPLETED_WHEN_RESULT && stop.result));
 }
 
 function arrivalAgeMinutes(stamp, nowMs){

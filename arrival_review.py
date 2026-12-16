@@ -123,7 +123,7 @@ def compare(env, actual_rows, actual_raw=None):
     same_minute = set(k for k, v in reasons.items() if v == "same_time_apart")
     for k in same_minute:
         del reasons[k]
-        if "CANCEL" in (raw_by_id[k].get("Status") or "").upper():
+        if arrival_actuals.inspection_cancelled(raw_by_id[k].get("Status")):
             reasons[k] = "cancelled"
     route_keys = {s["key"] for s in env["stops"]}
     projected = {s["key"]: s for s in env["stops"] if s["prediction"] is not None}

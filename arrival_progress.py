@@ -55,7 +55,9 @@ def results_today(actual_rows):
     for stop in kept:
         if stop["inspection"] and all(stop["identity"][:4]):
             times.setdefault(_key(stop), stop["minutes"])
-    return times, arrival_actuals.visits_by_inspector(actual_rows)
+    # 6.89: the visits come from the same checked stops (they were checked
+    # twice before: every row parsed and every same-minute pair compared again).
+    return times, arrival_actuals.visits_by_inspector(actual_rows, kept)
 
 
 def apply(routes, stops, rows_by_key, actual_rows, model):

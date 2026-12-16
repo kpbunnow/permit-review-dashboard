@@ -153,11 +153,10 @@ function issuedAboutToExpire(p, now){
 // the permit's inspections stand; that one by how long ago it failed (all of
 // its permits have nothing scheduled). Before the inspection summary arrives
 // every permit is "Inspections not loaded", never guessed.
+var ISSUED_INSPECTION_CARDS = {unknown: CAT_OTHER, scheduled: CAT_REV_DONE, completed: CAT_ON_APPL, none: CAT_NEEDS_REV};
 function issuedInspectionCategory(t, p){
-  var item = issuedQueueItem(p), insp = item && item.insp;
-  if (!insp || !insp.known) return [CAT_OTHER, null];
-  if (insp.pending) return [CAT_REV_DONE, null];
-  return [insp.done ? CAT_ON_APPL : CAT_NEEDS_REV, null];
+  var item = issuedQueueItem(p);
+  return [ISSUED_INSPECTION_CARDS[inspectionSummaryState(item && item.insp)], null];
 }
 function issuedFailedCategory(t, p, now){
   var item = issuedQueueItem(p), insp = item && item.insp;

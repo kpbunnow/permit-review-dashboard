@@ -19,6 +19,8 @@ const HTML_PATH = path.join(__dirname, "..", "..", "Permit_Review_Dashboard.html
 const TAIL = "})();";
 
 const EXPORTS = [
+  "workflowFlag", "taskFlagFields", "taskCompleted", "taskActive", "taskOutstanding", "taskSetAside", "taskRowOpen",
+  "inspectionOutcome", "inspectionSummaryState", "inspectionTone", "issuedInspectionCategory", "taskAddsRecord",
   "listCopyCell", "listCopyTable", "LIST_COPY_COLUMNS",
   "browserLine", "diagnosticsLines", "validDiagnostics", "validWorkerStats", "workerStatsLine", "problemCheckSummary", "problemAgeText", "problemReportText", "problemSubject", "notePageError", "PROBLEM",
   "openAccela", "openAccelaWindow", "inAppWindow", "accelaSupportLine", "applyModuleOverride",

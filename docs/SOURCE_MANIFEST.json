@@ -472,7 +472,11 @@
       "key": [
         "RecordID",
         "Kind",
-        "SortOrder"
+        "ContactType",
+        "Name",
+        "Business",
+        "Phone",
+        "Email"
       ],
       "linked": "ERDBPROD",
       "load": "on demand",
@@ -978,7 +982,11 @@
       "key": [
         "RecordID",
         "Kind",
-        "SortOrder"
+        "ContactType",
+        "Name",
+        "Business",
+        "Phone",
+        "Email"
       ],
       "linked": "ERDBPROD",
       "query": "ISSUED_CONTACTS_SQL",
