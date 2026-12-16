@@ -251,6 +251,24 @@ class RealPowerShellTests(unittest.TestCase):
             slow = sd._run_powershell_sql(selftest=True)
         self.assertEqual(fast, slow)
 
+    def test_a_profiled_answer_carries_types_and_timings_and_the_same_rows(self):
+        # 6.89: the developer kit's audit (REPORT_SQL_PROFILE) only adds
+        # root attributes and a closing comment; the rows are unchanged.
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import sql_dev  # pylint: disable=import-outside-toplevel
+        plain = sd._run_powershell_sql(selftest=True)
+        for writer in ("", "script"):
+            with mock.patch.dict(os.environ, {"REPORT_XML_WRITER": writer}):
+                data = sd._run_sql_report("land_use", selftest=True, profile=True)
+            profile = sql_dev.answer_profile(data)
+            self.assertIsNotNone(profile, writer)
+            self.assertEqual(profile["rows"], 2)
+            self.assertEqual([c["name"] for c in profile["columns"]], ["RecordId", "RecordOpenDate", "Comments"])
+            self.assertTrue(all(c["type"] for c in profile["columns"]))
+            root = ET.fromstring(data)
+            self.assertEqual(ET.tostring(root.find("./%sTaskTablix" % NS)), ET.tostring(ET.fromstring(plain).find("./%sTaskTablix" % NS)))
+            self.assertEqual(sd._database_answer_problem(data, False, (), "land_use"), "")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -215,7 +215,135 @@ def sql_problems(sql):
             closed[-1] = True
         elif upper in ("JOIN", "APPLY") and closed[-1]:
             errors.append("JOIN/APPLY follows WHERE or a later clause")
+    errors.extend(alias_problems(_blank(text)))
     return sorted(set(errors))
+
+
+# ---- Table names and aliases (6.89) -----------------------------------------
+# What SQL Server checks when it compiles a query, read from its text: two
+# tables in one FROM clause exposing the same name (aliases compare without
+# case, so "A" and "a" clash: error 1011, the 6.85 Today's routes failure on
+# the city PC), and a column qualifier naming no table or alias at all. A
+# structural reading, not the compiler; audit --live asks SQL Server itself.
+
+_TOKEN = re.compile(r"\[[^\]]*\]|#{1,2}\w+|@{1,2}\w+|[A-Za-z_][\w$]*|\d+(?:\.\d+)?|\.|\(|\)|,|;|\S")
+_RESERVED = frozenset("""SELECT FROM WHERE JOIN INNER LEFT RIGHT FULL OUTER CROSS APPLY ON AS AND OR NOT
+GROUP BY ORDER HAVING UNION ALL INTERSECT EXCEPT WITH INTO TOP DISTINCT CASE WHEN THEN ELSE END IS NULL
+IN EXISTS OPTION PIVOT UNPIVOT DECLARE SET EXEC EXECUTE OVER PARTITION VALUES BETWEEN LIKE TABLESAMPLE
+NOLOCK READUNCOMMITTED HOLDLOCK""".split())
+_CLAUSE_END = frozenset("WHERE GROUP ORDER HAVING UNION INTERSECT EXCEPT SELECT OPTION ON".split())
+
+
+def _name(tok):
+    return tok[1:-1] if tok.startswith("[") else tok
+
+
+def _ident(tok):
+    return bool(tok) and (tok.startswith("[") or tok.startswith("#") or re.match(r"[A-Za-z_]", tok) is not None)
+
+
+def table_scopes(text):
+    """(scopes, exposed, qualifiers): for every FROM clause, the table names and
+    aliases it exposes; every exposed name; every column qualifier used."""
+    toks = _TOKEN.findall(text)
+    scopes, exposed, quals, object_parts = [], set(), [], set()
+    stack = [{"names": [], "from": False, "kind": None}]
+    expect = False
+    i = 0
+    n = len(toks)
+
+    def alias_after(j):
+        if j < n and toks[j].upper() == "AS":
+            j += 1
+            return (_name(toks[j]), j + 1) if j < n and _ident(toks[j]) else (None, j)
+        if j < n and _ident(toks[j]) and toks[j].upper() not in _RESERVED and not toks[j].startswith("#"):
+            return _name(toks[j]), j + 1
+        return None, j
+
+    def register(name):
+        frame = stack[-1]
+        frame["names"].append(name)
+        exposed.add(name.upper())
+
+    while i < n:
+        tok = toks[i]
+        up = tok.upper()
+        frame = stack[-1]
+        if tok == "(":
+            stack.append({"names": [], "from": False, "kind": "table" if expect else None})
+            expect = False
+            i += 1
+            continue
+        if tok == ")":
+            done = stack.pop() if len(stack) > 1 else stack[0]
+            if done["names"]:
+                scopes.append(done["names"])
+            i += 1
+            if done["kind"] == "table":
+                alias, i = alias_after(i)
+                if alias:
+                    register(alias)
+            continue
+        if up == "WITH" and i + 2 < n and _ident(toks[i + 1]) and toks[i + 2].upper() == "AS":
+            exposed.add(_name(toks[i + 1]).upper())
+        if up == "SELECT" or tok == ";":
+            if frame["names"]:
+                scopes.append(frame["names"])
+            frame["names"], frame["from"] = [], False
+            expect = False
+        elif up in ("FROM", "JOIN", "APPLY"):
+            frame["from"] = True
+            expect = True
+        elif tok == "," and frame["from"]:
+            expect = True
+        elif up in _CLAUSE_END:
+            frame["from"] = False
+            expect = False
+        elif expect and _ident(tok):
+            parts, j = [_name(tok)], i + 1
+            while j + 1 < n and toks[j] == "." and _ident(toks[j + 1]):
+                parts.append(_name(toks[j + 1]))
+                j += 2
+            for k in range(i, j):
+                object_parts.add(k)
+            expect = False
+            if j < n and toks[j] == "(":
+                # A table-valued function: its alias follows the arguments.
+                stack.append({"names": [], "from": False, "kind": "table"})
+                i = j + 1
+                continue
+            alias, j = alias_after(j)
+            register(alias or parts[-1])
+            i = j
+            continue
+        i += 1
+    if stack[0]["names"]:
+        scopes.append(stack[0]["names"])
+    for k in range(n - 2):
+        if k in object_parts or toks[k + 1] != "." or not _ident(toks[k]) or not _ident(toks[k + 2]):
+            continue
+        if k > 0 and toks[k - 1] == ".":
+            continue
+        if k + 3 < n and toks[k + 3] == "(":
+            continue
+        quals.append(_name(toks[k]))
+    return scopes, exposed, quals
+
+
+def alias_problems(text):
+    scopes, exposed, quals = table_scopes(text)
+    problems = set()
+    for names in scopes:
+        seen = {}
+        for name in names:
+            key = name.upper()
+            if key in seen:
+                problems.add("table alias %s is used twice in one FROM clause (SQL Server compares aliases without case: error 1011)" % name)
+            seen[key] = name
+    for q in quals:
+        if q.upper() not in exposed and not q.startswith("@"):
+            problems.add("column qualifier %s names no table or alias in the query" % q)
+    return sorted(problems)
 
 
 def _depth0(text, sep):
@@ -418,14 +546,328 @@ def check(view, live=False, params=(), report=None, root=ROOT, compare=None):
     return result
 
 
-def write_report(path, result):
+# ---- audit (6.89): every registered query, offline or live -----------------
+# One report over all of _SQL_REPORTS, so a developer (or CI, offline) sees
+# every query at once instead of one view at a time:
+#   offline  the structural checks above, the result columns against the
+#            view contract and the query's row key (_SQL_REPORTS "key").
+#   --live   on an authorized city PC: SQL Server compiles each query without
+#            running it (SET NOEXEC ON: syntax, names and aliases are checked,
+#            no rows are read), then runs it once with REPORT_SQL_PROFILE, so
+#            the report holds, as separate numbers, the sign-in, query,
+#            row-reading, transfer and answer-check times; the rows; each
+#            column's SQL type; rows that repeat the row key; and, for a
+#            companion (DATABASE_VIEWS "covers"), permits it misses or adds.
+#   --write-baseline FILE keeps those columns, types, rows and times;
+#   --baseline FILE compares a later run with them: a removed column or a
+#            changed type with no change to the query is a problem; a slower
+#            query (SLOWER_FACTOR and SLOWER_MIN_MS) or far fewer rows is a
+#            warning. A baseline holds metadata, counts and times, never rows.
+SLOWER_FACTOR = 2.0
+SLOWER_MIN_MS = 5000
+ROWS_DROP = 0.5
+BASELINE_FORMAT = "permit-sql-baseline-v1"
+_PROFILE_COMMENT = re.compile(rb"<!--DashboardProfile read_ms=(\d{1,12}) rows=(\d{1,12})-->\s*\Z")
+
+
+def compile_variant(sql):
+    """The query as SQL Server compiles it without running it. Linked-server
+    batches get SET NOEXEC inside the remote text, on its first line so batch
+    line numbers stay the authored ones; NOEXEC OFF ends it, because the
+    linked server's session is reused."""
+    match = re.search(r"DECLARE\s+@q\b[^=]*=\s*N'", sql, re.I)
+    if not match:
+        return "SET NOEXEC ON; " + sql + "\nSET NOEXEC OFF;\n"
+    body, ok = remote_body(sql)
+    if not ok:
+        raise DevError("remote batch quote/EXEC structure is invalid")
+    quoted = body.replace("'", "''")
+    tail = sql[match.end() + len(quoted):]
+    if sql[match.end():match.end() + len(quoted)] != quoted:
+        raise DevError("remote batch quote/EXEC structure is invalid")
+    inner = ("SET NOEXEC ON; " + body + "\nSET NOEXEC OFF;").replace("'", "''")
+    return sql[:match.end()] + inner + tail
+
+
+def answer_profile(data):
+    """What REPORT_SQL_PROFILE added to an answer: each column's SQL type
+    and the sign-in, query and row-reading times. None when absent."""
+    import xml.etree.ElementTree as ET  # pylint: disable=import-outside-toplevel
+    tail = _PROFILE_COMMENT.search(data[-200:])
+    match = re.search(rb"<Report\b[^>]*>", data[:65536])
+    if not tail or not match:
+        return None
+    try:
+        root = ET.fromstring(match.group(0).rstrip(b">").rstrip(b"/") + b"/>")
+    except ET.ParseError:
+        return None
+    columns = []
+    for item in (root.get("DashboardProfileColumns") or "").split("|"):
+        if ":" in item:
+            name, kind = item.rsplit(":", 1)
+            columns.append({"name": name, "type": kind})
+    try:
+        return {"columns": columns, "connect_ms": int(root.get("DashboardProfileOpenMs")),
+                "query_ms": int(root.get("DashboardProfileExecMs")),
+                "read_ms": int(tail.group(1)), "rows": int(tail.group(2))}
+    except (TypeError, ValueError):
+        return None
+
+
+def key_census(data, key, prefix=""):
+    """(rows, rows repeating an earlier row's key, rows missing part of it,
+    the set of first key column values). Counts only leave this function."""
+    import io as _io  # pylint: disable=import-outside-toplevel
+    import xml.etree.ElementTree as ET  # pylint: disable=import-outside-toplevel
+    seen, firsts = set(), set()
+    rows = repeated = missing = 0
+    for _event, el in ET.iterparse(_io.BytesIO(data), events=("end",)):
+        if el.tag.rsplit("}", 1)[-1] != "Details":
+            continue
+        rows += 1
+        values = tuple((el.get(prefix + k) or "").strip() for k in key)
+        el.clear()
+        if not all(values):
+            missing += 1
+            continue
+        firsts.add(values[0])
+        if values in seen:
+            repeated += 1
+        seen.add(values)
+    return rows, repeated, missing, firsts
+
+
+def report_views(sd):
+    """{report id: the shipped view that reads it, or None}."""
+    out = {report: None for report in sd._SQL_REPORTS}
+    for view_id, spec in sd.DATABASE_VIEWS.items():
+        if not spec.get("test_only") and out.get(spec["report"]) is None:
+            out[spec["report"]] = view_id
+    return out
+
+
+def offline_audit(sd, report, view=None):
+    """One query's offline checks (no SQL Server)."""
+    source = sd._SQL_REPORTS[report]
+    sql = getattr(sd, source["sql"])
+    spec = sd.DATABASE_VIEWS.get(view) or {}
+    needed = tuple(spec.get("required", ())) + tuple(spec.get("columns", ()))
+    problems = sql_problems(sql) + projection_problems(sql, needed)
+    columns = projection(sql) or []
+    key = tuple(source.get("key") or ())
+    if not key:
+        problems.append("the query declares no row key (_SQL_REPORTS key)")
+    problems.extend("row key column %s is not in the result" % k for k in key if k not in columns)
+    covers = spec.get("covers")
+    if covers and covers.get("view") not in sd.DATABASE_VIEWS:
+        problems.append("covers names an unregistered view")
+    return {"report": report, "view": view, "query": source["query_name"],
+            "query_sha256": hashlib.sha256(sql.encode("utf-8")).hexdigest(),
+            "result_columns": columns, "key": list(key), "problems": problems, "warnings": []}
+
+
+def _audit_request(sd, view, params):
+    """The typed request a parameterized view is audited with, or a reason
+    to skip it. Dates default to today; a record must be given."""
+    spec = sd.DATABASE_VIEWS.get(view) or {}
+    if not spec.get("params"):
+        return None, None
+    given = [p.split("=", 1) for p in params if p.startswith(view + ":") and "=" in p]
+    values = {name[len(view) + 1:]: value for name, value in given}
+    for definition in spec["params"]:
+        if definition["name"] not in values and definition.get("type") == "date":
+            values[definition["name"]] = time.strftime("%Y-%m-%d")
+    try:
+        return sd.parse_view_request(view, urllib.parse.urlencode(sorted(values.items()))), None
+    except sd.ParameterError:
+        return None, "needs --param %s:<name>=<value> for its required parameters" % view
+
+
+def live_audit(sd, tool, entry, params=()):
+    """Compile, then one profiled run; fills `entry` (from offline_audit)."""
+    report, view = entry["report"], entry["view"]
+    source = sd._SQL_REPORTS[report]
+    spec = sd.DATABASE_VIEWS.get(view) or {}
+    request, skip = _audit_request(sd, view, params)
+    if skip:
+        entry["warnings"].append("not run live: " + skip)
+        return None
+    budget = spec.get("payload") if spec.get("params") else None
+    original = getattr(sd, source["sql"])
+    started = time.monotonic()
+    try:
+        setattr(sd, source["sql"], compile_variant(original))
+        sd._run_sql_report(report, request=request, budget=budget)
+        entry["compile"] = {"ok": True, "ms": int((time.monotonic() - started) * 1000)}
+    except sd.SSRSError as exc:
+        entry["compile"] = dict({"ok": False, "problem": tool._category(exc)}, **tool.sql_place(exc))
+        entry["problems"].append("SQL Server did not compile the query")
+        return None
+    finally:
+        setattr(sd, source["sql"], original)
+    started = time.monotonic()
+    try:
+        data = sd._run_sql_report(report, request=request, budget=budget, profile=True)
+    except sd.SSRSError as exc:
+        entry["run"] = dict({"ok": False, "problem": tool._category(exc)}, **tool.sql_place(exc))
+        entry["problems"].append("the query failed when run")
+        return None
+    wall = int((time.monotonic() - started) * 1000)
+    checked = time.monotonic()
+    if spec:
+        problem = sd._database_answer_problem(data, spec["need_rows"], spec["required"], report,
+                                              spec.get("columns", ()), spec.get("payload"))
+    else:
+        problem = sd._database_answer_problem(data, False, (), report)
+    rows, repeated, missing, firsts = key_census(data, entry["key"], source["prefix"])
+    check_ms = int((time.monotonic() - checked) * 1000)
+    profile = answer_profile(data) or {}
+    sql_ms = sum(profile.get(k, 0) for k in ("connect_ms", "query_ms", "read_ms"))
+    entry["run"] = {"ok": not problem, "rows": rows, "bytes": len(data),
+                    "connect_ms": profile.get("connect_ms"), "query_ms": profile.get("query_ms"),
+                    "read_ms": profile.get("read_ms"),
+                    "transfer_ms": max(wall - sql_ms, 0) if profile else None,
+                    "check_ms": check_ms, "total_ms": wall + check_ms,
+                    "duplicate_rows": repeated, "rows_missing_key": missing}
+    entry["columns"] = profile.get("columns", [])
+    if problem:
+        entry["problems"].append("the answer was refused: " + problem)
+    if not profile:
+        entry["warnings"].append("the answer carried no profile (an older candidate script?)")
+    if repeated:
+        entry["problems"].append("%d row(s) repeat the row key %s" % (repeated, "+".join(entry["key"])))
+    if missing:
+        entry["warnings"].append("%d row(s) lack part of the row key" % missing)
+    return firsts
+
+
+def coverage_audit(sd, entries, firsts):
+    """Companions against the view they cover, from the same live run."""
+    out = []
+    by_view = {e["view"]: e for e in entries if e["view"]}
+    for view, spec in sorted(sd.DATABASE_VIEWS.items()):
+        covers = spec.get("covers")
+        if not covers or view not in firsts or covers["view"] not in firsts:
+            continue
+        child, parent = firsts[view], firsts[covers["view"]]
+        item = {"view": view, "covers": covers["view"], "every": covers["every"],
+                "extra": len(child - parent), "missing": len(parent - child) if covers["every"] else None}
+        out.append(item)
+        entry = by_view[view]
+        if item["extra"]:
+            entry["problems"].append("%d permit(s) are not in %s" % (item["extra"], covers["view"]))
+        if item["missing"]:
+            entry["problems"].append("%d %s permit(s) have no row" % (item["missing"], covers["view"]))
+    return out
+
+
+def baseline_of(result):
+    return {"format": BASELINE_FORMAT, "version": result.get("version"), "commit": result.get("commit"),
+            "taken": time.strftime("%Y-%m-%d"),
+            "queries": {e["report"]: {"query_sha256": e["query_sha256"], "columns": e.get("columns", []),
+                                      "rows": e["run"]["rows"], "query_ms": e["run"]["query_ms"],
+                                      "read_ms": e["run"]["read_ms"], "total_ms": e["run"]["total_ms"],
+                                      "parameterized": bool((result.get("parameterized") or {}).get(e["report"]))}
+                        for e in result["queries"] if e.get("run", {}).get("ok")}}
+
+
+def compare_baseline(entry, base):
+    """Fill entry["baseline"] and its problems/warnings from one baseline query."""
+    if not base:
+        entry["warnings"].append("not in the baseline")
+        return
+    same_query = base.get("query_sha256") == entry["query_sha256"]
+    now = {c["name"]: c["type"] for c in entry.get("columns", [])}
+    then = {c["name"]: c["type"] for c in base.get("columns", [])}
+    changes = (["column %s was removed" % c for c in sorted(set(then) - set(now))]
+               + ["column %s was added" % c for c in sorted(set(now) - set(then))]
+               + ["column %s changed type from %s to %s" % (c, then[c], now[c])
+                  for c in sorted(set(now) & set(then)) if now[c] != then[c]])
+    if now and changes:
+        if same_query:
+            entry["problems"].extend(c + " with no change to the query" for c in changes)
+        else:
+            entry["warnings"].extend(c + " (the query changed since the baseline)" for c in changes)
+    run = entry["run"]
+    before, after = base.get("total_ms") or 0, run["total_ms"]
+    if before and after > max(before * SLOWER_FACTOR, before + SLOWER_MIN_MS):
+        entry["warnings"].append("slower than the baseline: %d ms, was %d ms" % (after, before))
+    if not base.get("parameterized") and base.get("rows") and run["rows"] < base["rows"] * ROWS_DROP:
+        entry["warnings"].append("far fewer rows than the baseline: %d, was %d" % (run["rows"], base["rows"]))
+    entry["baseline"] = {"same_query": same_query, "rows": base.get("rows"), "total_ms": before}
+
+
+def audit(sd, tool=None, live=False, params=(), baseline=None, only=()):
+    """The audit report (a dict); see the section comment."""
+    entries, firsts = [], {}
+    for report, view in sorted(report_views(sd).items()):
+        if only and report not in only and (view or "") not in only:
+            continue
+        entry = offline_audit(sd, report, view)
+        entries.append(entry)
+        if live and not entry["problems"]:
+            seen = live_audit(sd, tool, entry, params)
+            if seen is not None and view:
+                firsts[view] = seen
+    result = {"command": "audit", "version": sd.VERSION, "sql_executed": bool(live), "queries": entries}
+    if live:
+        result["coverage"] = coverage_audit(sd, entries, firsts)
+        queries = (baseline or {}).get("queries")
+        if baseline is not None:
+            for entry in entries:
+                if entry.get("run", {}).get("ok"):
+                    compare_baseline(entry, (queries or {}).get(entry["report"]))
+    result["ok"] = not any(e["problems"] for e in entries)
+    result["parameterized"] = {e["report"]: bool((sd.DATABASE_VIEWS.get(e["view"]) or {}).get("params")) for e in entries}
+    return result
+
+
+def audit_worker(folder, settings):
+    sys.path[:0] = [str(folder / "tools"), str(folder)]
+    tool = importlib.import_module("sql_discovery")
+    sd = tool.sd
+    if Path(sd.__file__).resolve().parent != folder.resolve():
+        raise DevError("Candidate imports did not resolve to the selected revision")
+    if sd.BIND_HOST != "127.0.0.1":
+        raise DevError("candidate server is not loopback-only")
+    return audit(sd, tool, settings.get("live"), settings.get("params", []), settings.get("baseline"),
+                 settings.get("only", []))
+
+
+def read_baseline(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("format") != BASELINE_FORMAT or not isinstance(data.get("queries"), dict):
+            raise ValueError()
+        return data
+    except (OSError, ValueError, UnicodeError):
+        raise DevError("The baseline file could not be read; choose a file written by audit --write-baseline") from None
+
+
+def run_audit(live=False, params=(), baseline=None, only=(), root=ROOT):
+    folder, commit = current(root)
+    options = json.dumps({"live": live, "params": list(params), "only": list(only),
+                          "baseline": read_baseline(baseline) if baseline else None})
+    try:
+        done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "_audit", str(folder)],
+                              input=options, text=True, capture_output=True, timeout=3600, check=False)
+        result = json.loads(done.stdout)
+    except subprocess.TimeoutExpired:
+        raise DevError("Developer audit timed out; candidate and installed dashboard were kept") from None
+    except (OSError, ValueError):
+        raise DevError("Candidate audit failed; prepare a compatible reviewed revision") from None
+    result["commit"] = commit
+    return result
+
+
+def write_report(path, result, kind="permit-sql-dev-report-v1"):
     target = Path(path)
     if target.suffix.lower() != ".json":
         raise DevError("Choose a .json report filename")
     if target.exists():
         try:
             previous = json.loads(target.read_text(encoding="utf-8"))
-            if not isinstance(previous, dict) or previous.get("format") != "permit-sql-dev-report-v1":
+            if not isinstance(previous, dict) or previous.get("format") != kind:
                 raise ValueError()
         except (ValueError, UnicodeError):
             raise DevError("Output already contains another file; choose a different report filename") from None
@@ -437,9 +879,13 @@ def write_report(path, result):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] == "_worker":
+    if argv and argv[0] in ("_worker", "_audit"):
         try:
-            result = worker(Path(argv[1]), argv[2], json.loads(sys.stdin.read()))
+            settings = json.loads(sys.stdin.read())
+            if argv[0] == "_audit":
+                result = audit_worker(Path(argv[1]), settings)
+            else:
+                result = worker(Path(argv[1]), argv[2], settings)
         except DevError as exc:
             result = {"ok": False, "problem": str(exc)}
         except Exception:  # Do not put source rows, paths, errors or settings in a report.
@@ -453,6 +899,13 @@ def main(argv=None):
     probe.add_argument("--live", action="store_true"); probe.add_argument("--report")
     probe.add_argument("--param", action="append", default=[])
     probe.add_argument("--output", help="write a UTF-8 JSON report directly (avoids PowerShell redirect encoding)")
+    review = sub.add_parser("audit", help="check every registered query (offline, or --live on a city PC)")
+    review.add_argument("--live", action="store_true")
+    review.add_argument("--param", action="append", default=[], help="VIEW:name=value for a parameterized view")
+    review.add_argument("--only", action="append", default=[], help="a report or view id (repeatable)")
+    review.add_argument("--baseline", help="compare with a file written by --write-baseline")
+    review.add_argument("--write-baseline", help="keep this run's columns, types, rows and times (needs --live)")
+    review.add_argument("--output")
     compare = sub.add_parser("compare-site-plan")
     compare.add_argument("--live", action="store_true", required=True)
     compare.add_argument("--against", choices=("copy", "live"), default="copy")
@@ -465,6 +918,12 @@ def main(argv=None):
             result = prepare(ns.ref)
         elif ns.command == "check":
             result = check(ns.view, ns.live, ns.param, ns.report)
+        elif ns.command == "audit":
+            if (ns.baseline or ns.write_baseline) and not ns.live:
+                raise DevError("A baseline needs --live: it is about how the queries run on SQL Server")
+            result = run_audit(ns.live, ns.param, ns.baseline, ns.only)
+            if ns.write_baseline:
+                write_report(ns.write_baseline, baseline_of(result), BASELINE_FORMAT)
         elif ns.command == "compare-site-plan":
             result = check("land_use_live", live=True, compare=ns.against)
         else:

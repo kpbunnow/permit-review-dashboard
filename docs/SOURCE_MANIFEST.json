@@ -9,9 +9,16 @@
         "tasks": 40000
       },
       "columns": [],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per workflow status change",
+      "key": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Seq"
+      ],
       "linked": "ERDBPROD",
       "load": "on demand",
       "name": "DashboardReviewHistory",
@@ -36,6 +43,18 @@
         "Status",
         "StatusDate",
         "Seq"
+      ],
+      "result_columns": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Task",
+        "Status",
+        "StatusDate",
+        "Seq",
+        "ActionBy",
+        "Truncated",
+        "Bounded"
       ],
       "role": "history",
       "schema": 1,
@@ -65,9 +84,14 @@
         "Y",
         "ResultComment"
       ],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per completed inspection",
+      "key": [
+        "Agency",
+        "InspectionId"
+      ],
       "linked": "ERDBPROD",
       "load": "on demand",
       "name": "DashboardInspectionActuals",
@@ -99,6 +123,31 @@
         "RecordID",
         "CompletedDate"
       ],
+      "result_columns": [
+        "Agency",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "InspectionId",
+        "RecordID",
+        "CompletedDate",
+        "CompletedClock",
+        "CompletedAmPm",
+        "InspectorId",
+        "InspectorFirst",
+        "InspectorLast",
+        "InspectionType",
+        "RecordType",
+        "InspectionCategory",
+        "Status",
+        "ResultType",
+        "ScheduledDate",
+        "RouteOrder",
+        "Address",
+        "X",
+        "Y",
+        "ResultComment"
+      ],
       "role": "records",
       "schema": 1,
       "scope": "inspections on Building and Zoning records completed on the requested day, except Rescheduled and Scheduled ones (the maintainer's Actual Results report); the arrival model's training and scoring data"
@@ -116,9 +165,14 @@
         "Result",
         "ResultComment"
       ],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per completed inspection on one permit",
+      "key": [
+        "RecordID",
+        "InspectionId"
+      ],
       "linked": "ERDBPROD",
       "load": "per record",
       "name": "DashboardInspections",
@@ -146,6 +200,16 @@
         "RecordID",
         "InspectionId",
         "ResultType"
+      ],
+      "result_columns": [
+        "RecordID",
+        "InspectionId",
+        "InspectionType",
+        "InspectionDate",
+        "Inspector",
+        "Result",
+        "ResultType",
+        "ResultComment"
       ],
       "role": "detail",
       "schema": 1,
@@ -183,9 +247,13 @@
         "AppContactPhone",
         "AppContactEmail"
       ],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per BLD record with an open Intake task",
+      "key": [
+        "RecordID"
+      ],
       "linked": "ERDBPROD",
       "load": "on demand",
       "name": "DashboardOnlineIntake",
@@ -207,6 +275,37 @@
         "FiledDate",
         "RecordType"
       ],
+      "result_columns": [
+        "RecordID",
+        "FiledDate",
+        "RecordStatus",
+        "RecordStatusDate",
+        "RecordGroup",
+        "RecordType",
+        "RecordSubType",
+        "RecordCategory",
+        "Address",
+        "Description",
+        "Balance",
+        "IntakeStatus",
+        "IntakeStatusDate",
+        "IntakeComment",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "ApplicantName",
+        "ApplicantBusiness",
+        "ApplicantPhone",
+        "ApplicantEmail",
+        "ProfType",
+        "ProfName",
+        "ProfBusiness",
+        "ProfPhone",
+        "ProfEmail",
+        "AppContactName",
+        "AppContactPhone",
+        "AppContactEmail"
+      ],
       "role": "records",
       "schema": 1,
       "scope": "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake"
@@ -220,9 +319,15 @@
         "Holds",
         "OtherOpenCount"
       ],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per active Permit Issuance task",
+      "key": [
+        "RecordID",
+        "ProcessId",
+        "StepId"
+      ],
       "linked": "ERDBPROD",
       "load": "with section",
       "name": "DashboardPermitIssuance",
@@ -242,6 +347,38 @@
         "RecordType",
         "Active",
         "Complete"
+      ],
+      "result_columns": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Task",
+        "Status",
+        "StatusDate",
+        "RecordGroup",
+        "RecordType",
+        "Active",
+        "Complete",
+        "AssignedTo",
+        "AssignedDate",
+        "AssignedDept",
+        "ActionBy",
+        "Address",
+        "Description",
+        "Balance",
+        "TotalFee",
+        "TotalPaid",
+        "FeeItems",
+        "FeeNew",
+        "FeeNewAmount",
+        "Holds",
+        "OtherOpenCount",
+        "OtherOpen",
+        "NoReview",
+        "NoReviewReason",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3"
       ],
       "role": "records",
       "schema": 3,
@@ -264,9 +401,13 @@
         "AccelaID3",
         "AssignedStaff"
       ],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per issued permit",
+      "key": [
+        "RecordID"
+      ],
       "linked": "ERDBPROD",
       "load": "on demand",
       "name": "DashboardIssuedPermits",
@@ -289,6 +430,23 @@
         "RecordGroup",
         "RecordType"
       ],
+      "result_columns": [
+        "RecordID",
+        "IssuedDate",
+        "Status",
+        "StatusDate",
+        "RecordGroup",
+        "RecordType",
+        "RecordSubType",
+        "RecordCategory",
+        "Address",
+        "Description",
+        "Balance",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "AssignedStaff"
+      ],
       "role": "records",
       "schema": 3,
       "scope": "Permitting/Building and Permitting/Zoning permits issued in the last 1097 days (Permit Issuance task completed as Issued) and not closed, excluding void; says nothing about older, closed or unissued permits"
@@ -304,9 +462,18 @@
         "Phone",
         "Email"
       ],
+      "covers": {
+        "every": false,
+        "view": "issued"
+      },
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per contact on an issued permit",
+      "key": [
+        "RecordID",
+        "Kind",
+        "SortOrder"
+      ],
       "linked": "ERDBPROD",
       "load": "on demand",
       "name": "DashboardIssuedContacts",
@@ -328,6 +495,16 @@
         "Kind",
         "SortOrder"
       ],
+      "result_columns": [
+        "RecordID",
+        "Kind",
+        "ContactType",
+        "Name",
+        "Business",
+        "Phone",
+        "Email",
+        "SortOrder"
+      ],
       "role": "enrichment",
       "schema": 1,
       "scope": "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits"
@@ -342,9 +519,16 @@
         "LastInspectionType",
         "LastInspectionResult"
       ],
+      "covers": {
+        "every": true,
+        "view": "issued"
+      },
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per issued permit",
+      "key": [
+        "RecordID"
+      ],
       "linked": "ERDBPROD",
       "load": "on demand",
       "name": "DashboardIssuedInspections",
@@ -365,6 +549,15 @@
         "RecordID",
         "InspectionsDone",
         "InspectionsPending"
+      ],
+      "result_columns": [
+        "RecordID",
+        "InspectionsDone",
+        "InspectionsPending",
+        "NextInspectionDate",
+        "LastInspectionDate",
+        "LastInspectionType",
+        "LastInspectionResult"
       ],
       "role": "enrichment",
       "schema": 1,
@@ -389,9 +582,14 @@
         "X",
         "Y"
       ],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per routed inspection",
+      "key": [
+        "Agency",
+        "InspectionId"
+      ],
       "linked": "ERDBPROD",
       "load": "on demand",
       "name": "DashboardRouteDay",
@@ -423,6 +621,26 @@
         "RecordID",
         "ScheduledDate"
       ],
+      "result_columns": [
+        "Agency",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "InspectionId",
+        "RecordID",
+        "ScheduledDate",
+        "InspectorId",
+        "InspectorFirst",
+        "InspectorLast",
+        "RouteOrder",
+        "Address",
+        "InspectionType",
+        "InspectionCategory",
+        "Status",
+        "ResultType",
+        "X",
+        "Y"
+      ],
       "role": "records",
       "schema": 1,
       "scope": "inspections on Building records scheduled on the requested day that an inspector has given a route order, whatever their status, and (6.85) the day's resulted ones whose order Accela cleared when the result was saved; says nothing about other unrouted inspections or other record types"
@@ -432,9 +650,15 @@
       "bound": [],
       "bounds": null,
       "columns": [],
+      "covers": null,
       "deprecated": null,
       "freshness": "live",
       "grain": "one row per active workflow task",
+      "key": [
+        "RecordID",
+        "ProcessId",
+        "StepId"
+      ],
       "linked": "ERDBPROD",
       "load": "with section",
       "name": "DashboardWorkflowTasks",
@@ -452,6 +676,29 @@
         "ProcessId",
         "StepId",
         "Task"
+      ],
+      "result_columns": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Task",
+        "ParentTask",
+        "Status",
+        "StatusDate",
+        "DueDate",
+        "Active",
+        "Complete",
+        "AssignedTo",
+        "AssignedDate",
+        "AssignedDept",
+        "ActionBy",
+        "ActionDept",
+        "Comments",
+        "Address",
+        "Description",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3"
       ],
       "role": "enrichment",
       "schema": 2,
@@ -478,6 +725,433 @@
     "/ssrs.xml": {
       "freshness": "live",
       "schema": 1
+    }
+  },
+  "sql_reports": {
+    "active_workflow": {
+      "key": [
+        "RECORD_ID"
+      ],
+      "linked": null,
+      "query": "ACTIVE_WORKFLOW_SQL",
+      "result_columns": [
+        "RECORD_ID",
+        "T_ID1",
+        "T_ID2",
+        "T_ID3",
+        "ADDR_LINE",
+        "DESCRIPTION",
+        "ASI_CONTACT_PERSON",
+        "ASI_TELEPHONE_NUMBER",
+        "ASI_EMAIL",
+        "BALANCE_DUE",
+        "ACTIVE_WORKFLOW",
+        "Intake_STATUS_DATE",
+        "PlanReview_ACTION_BY_NAME_FML",
+        "PlanReview_STATUS",
+        "PlanReview_COMMENTS",
+        "PlanReview_STATUS_DATE",
+        "ZoningReview_ACTION_BY_NAME_FML",
+        "ZoningReview_STATUS",
+        "ZoningReview_COMMENTS",
+        "ZoningReview_STATUS_DATE",
+        "Prof_Business_Name",
+        "Prof_Phone1",
+        "Prof_Email"
+      ]
+    },
+    "historic": {
+      "key": [
+        "RecordID"
+      ],
+      "linked": "ERDBPROD",
+      "query": "HISTORIC_SQL",
+      "result_columns": [
+        "RecordID",
+        "Address",
+        "District",
+        "Designation",
+        "Description",
+        "DesignerName",
+        "DesignerPhone",
+        "DesignerEmail",
+        "Balance",
+        "Tasks",
+        "IntakeDate",
+        "LandmarkReviewer",
+        "LandmarkStatus",
+        "LandmarkComments",
+        "LandmarkStatusDate",
+        "HistoricReviewer",
+        "HistoricStatus",
+        "HistoricComments",
+        "HistoricStatusDate",
+        "LandmarkActive",
+        "LandmarkComplete",
+        "HistoricActive",
+        "HistoricComplete",
+        "ContractorName",
+        "ContractorPhone",
+        "ContractorEmail",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3"
+      ]
+    },
+    "history": {
+      "key": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Seq"
+      ],
+      "linked": "ERDBPROD",
+      "query": "HISTORY_SQL",
+      "result_columns": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Task",
+        "Status",
+        "StatusDate",
+        "Seq",
+        "ActionBy",
+        "Truncated",
+        "Bounded"
+      ]
+    },
+    "inspection_actuals": {
+      "key": [
+        "Agency",
+        "InspectionId"
+      ],
+      "linked": "ERDBPROD",
+      "query": "INSPECTION_ACTUALS_SQL",
+      "result_columns": [
+        "Agency",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "InspectionId",
+        "RecordID",
+        "CompletedDate",
+        "CompletedClock",
+        "CompletedAmPm",
+        "InspectorId",
+        "InspectorFirst",
+        "InspectorLast",
+        "InspectionType",
+        "RecordType",
+        "InspectionCategory",
+        "Status",
+        "ResultType",
+        "ScheduledDate",
+        "RouteOrder",
+        "Address",
+        "X",
+        "Y",
+        "ResultComment"
+      ]
+    },
+    "inspections": {
+      "key": [
+        "RecordID",
+        "InspectionId"
+      ],
+      "linked": "ERDBPROD",
+      "query": "INSPECTIONS_SQL",
+      "result_columns": [
+        "RecordID",
+        "InspectionId",
+        "InspectionType",
+        "InspectionDate",
+        "Inspector",
+        "Result",
+        "ResultType",
+        "ResultComment"
+      ]
+    },
+    "intake": {
+      "key": [
+        "RecordID"
+      ],
+      "linked": "ERDBPROD",
+      "query": "INTAKE_SQL",
+      "result_columns": [
+        "RecordID",
+        "FiledDate",
+        "RecordStatus",
+        "RecordStatusDate",
+        "RecordGroup",
+        "RecordType",
+        "RecordSubType",
+        "RecordCategory",
+        "Address",
+        "Description",
+        "Balance",
+        "IntakeStatus",
+        "IntakeStatusDate",
+        "IntakeComment",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "ApplicantName",
+        "ApplicantBusiness",
+        "ApplicantPhone",
+        "ApplicantEmail",
+        "ProfType",
+        "ProfName",
+        "ProfBusiness",
+        "ProfPhone",
+        "ProfEmail",
+        "AppContactName",
+        "AppContactPhone",
+        "AppContactEmail"
+      ]
+    },
+    "issuance": {
+      "key": [
+        "RecordID",
+        "ProcessId",
+        "StepId"
+      ],
+      "linked": "ERDBPROD",
+      "query": "ISSUANCE_SQL",
+      "result_columns": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Task",
+        "Status",
+        "StatusDate",
+        "RecordGroup",
+        "RecordType",
+        "Active",
+        "Complete",
+        "AssignedTo",
+        "AssignedDate",
+        "AssignedDept",
+        "ActionBy",
+        "Address",
+        "Description",
+        "Balance",
+        "TotalFee",
+        "TotalPaid",
+        "FeeItems",
+        "FeeNew",
+        "FeeNewAmount",
+        "Holds",
+        "OtherOpenCount",
+        "OtherOpen",
+        "NoReview",
+        "NoReviewReason",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3"
+      ]
+    },
+    "issued": {
+      "key": [
+        "RecordID"
+      ],
+      "linked": "ERDBPROD",
+      "query": "ISSUED_SQL",
+      "result_columns": [
+        "RecordID",
+        "IssuedDate",
+        "Status",
+        "StatusDate",
+        "RecordGroup",
+        "RecordType",
+        "RecordSubType",
+        "RecordCategory",
+        "Address",
+        "Description",
+        "Balance",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "AssignedStaff"
+      ]
+    },
+    "issued_contacts": {
+      "key": [
+        "RecordID",
+        "Kind",
+        "SortOrder"
+      ],
+      "linked": "ERDBPROD",
+      "query": "ISSUED_CONTACTS_SQL",
+      "result_columns": [
+        "RecordID",
+        "Kind",
+        "ContactType",
+        "Name",
+        "Business",
+        "Phone",
+        "Email",
+        "SortOrder"
+      ]
+    },
+    "issued_inspections": {
+      "key": [
+        "RecordID"
+      ],
+      "linked": "ERDBPROD",
+      "query": "ISSUED_INSPECTIONS_SQL",
+      "result_columns": [
+        "RecordID",
+        "InspectionsDone",
+        "InspectionsPending",
+        "NextInspectionDate",
+        "LastInspectionDate",
+        "LastInspectionType",
+        "LastInspectionResult"
+      ]
+    },
+    "land_use": {
+      "key": [
+        "RecordId",
+        "TID4",
+        "TID5"
+      ],
+      "linked": null,
+      "query": "LAND_USE_SQL",
+      "result_columns": [
+        "RecordId",
+        "AgencyId",
+        "TID1",
+        "TID2",
+        "TID3",
+        "TID4",
+        "TID5",
+        "RecordType",
+        "DetailedDescription",
+        "RecordStatus",
+        "RecordOpenDate",
+        "SiteAddress",
+        "RespPartyName",
+        "RespPartyOrg",
+        "RespPartyEmail",
+        "ApplicantName",
+        "ApplicantOrg",
+        "ApplicantEmail",
+        "RowSource",
+        "ParentTask",
+        "Task",
+        "TaskStatus",
+        "IsActive",
+        "IsComplete",
+        "ActionBy",
+        "ActionByDept",
+        "AssignedTo",
+        "AssignedDept",
+        "DateAssigned",
+        "DateStatus",
+        "Comments"
+      ]
+    },
+    "land_use_live": {
+      "key": [
+        "RecordId",
+        "TID4",
+        "TID5"
+      ],
+      "linked": "ERDBPROD",
+      "query": "LAND_USE_LIVE_SQL",
+      "result_columns": [
+        "RecordId",
+        "AgencyId",
+        "TID1",
+        "TID2",
+        "TID3",
+        "TID4",
+        "TID5",
+        "RecordType",
+        "DetailedDescription",
+        "RecordStatus",
+        "RecordOpenDate",
+        "SiteAddress",
+        "RespPartyName",
+        "RespPartyOrg",
+        "RespPartyEmail",
+        "ApplicantName",
+        "ApplicantOrg",
+        "ApplicantEmail",
+        "RowSource",
+        "ParentTask",
+        "Task",
+        "TaskStatus",
+        "IsActive",
+        "IsComplete",
+        "ActionBy",
+        "ActionByDept",
+        "AssignedTo",
+        "AssignedDept",
+        "DateAssigned",
+        "DateStatus",
+        "Comments"
+      ]
+    },
+    "route_day": {
+      "key": [
+        "Agency",
+        "InspectionId"
+      ],
+      "linked": "ERDBPROD",
+      "query": "ROUTE_DAY_SQL",
+      "result_columns": [
+        "Agency",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3",
+        "InspectionId",
+        "RecordID",
+        "ScheduledDate",
+        "InspectorId",
+        "InspectorFirst",
+        "InspectorLast",
+        "RouteOrder",
+        "Address",
+        "InspectionType",
+        "InspectionCategory",
+        "Status",
+        "ResultType",
+        "X",
+        "Y"
+      ]
+    },
+    "tasks": {
+      "key": [
+        "RecordID",
+        "ProcessId",
+        "StepId"
+      ],
+      "linked": "ERDBPROD",
+      "query": "TASKS_SQL",
+      "result_columns": [
+        "RecordID",
+        "ProcessId",
+        "StepId",
+        "Task",
+        "ParentTask",
+        "Status",
+        "StatusDate",
+        "DueDate",
+        "Active",
+        "Complete",
+        "AssignedTo",
+        "AssignedDate",
+        "AssignedDept",
+        "ActionBy",
+        "ActionDept",
+        "Comments",
+        "Address",
+        "Description",
+        "AccelaID1",
+        "AccelaID2",
+        "AccelaID3"
+      ]
     }
   }
 }
