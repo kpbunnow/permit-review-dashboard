@@ -140,8 +140,18 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   word you type must appear somewhere in the inspection (permit, address,
   inspector, type, category, status or notes), and the words are marked where they
   appear. The same search also applies to **Earlier day's results**.
-- Select an inspector heading to fold or open the group. **Copy list** and
-  **Print** (below the bar) use the matching inspections, one row per inspection.
+- Select an inspector heading to fold or open the group. **Collapse all** and
+  **Expand all** (below the bar) fold or open every group at once, in both
+  Today's routes and Earlier day's results; groups that appear after a refresh
+  follow the same choice. **Copy list** and **Print** use the matching
+  inspections, one row per inspection, folded or not.
+- A refresh keeps your place: the inspection at the top of your screen stays
+  where it was, even inside a long inspector list.
+- **Save my choices** remembers the inspectors, category, status, sort and
+  **Hide completed** on this computer; they come back each time you open
+  Inspections. It reads **Choices saved** while the screen matches; select it
+  then to forget them. Tick **Open the dashboard here** to open on Inspections
+  instead of the permit lists. Both are optional and affect only you.
 - Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
 - **Projected arrival** is an estimate. It appears when times are enabled and
@@ -456,6 +466,13 @@ show a first batch for speed. Use **Show more** or **Show all** below the list.
 that first batch. If the list is empty, check filters and load warnings before
 concluding there is no work.
 
+**Incomplete information:** a yellow note beside the count names any data this
+view reads that is still loading, failed, out of date or limited, and what it
+is used for. For example, in Issued permits: *Issued permit inspections could
+not be loaded*. The view tab is marked too. The list you see is then missing
+something: select **Refresh data**, and check Accela before relying on a
+count. The note disappears once everything the view reads has loaded.
+
 ## The contact panel and email templates
 
 ![The contact panel](images/contact-panel.png "Choose recipients and a template in the contact panel.")
@@ -529,6 +546,8 @@ Next time, the dashboard opens with those choices in this profile.
 - To stop using a saved view, open **Support details** and select
   **Clear saved view**. Your personal notes are not removed.
 - Your desktop dashboard and ordinary Edge may use different profiles.
+- Inspections has its own **Save my choices** and **Open the dashboard here**;
+  see [Inspection routes](#inspection-routes).
 
 ## My work and team
 

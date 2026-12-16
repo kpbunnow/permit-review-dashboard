@@ -443,9 +443,9 @@ test('earlier day: summary tiles, inspector table and grouped rows', () => {
   assert.equal((html.match(/arr-rv-alert/g) || []).length, 1);
   assert.match(html, /Entered time cannot be read/);
   // Rows with no projection sit in their inspector's own table.
-  assert.match(html, /data-group="i:ZIZQQ"><h3>Jo Sample<\/h3>[\s\S]*?<span class="arr-none">No projection<\/span>/);
+  assert.match(html, /data-group="i:ZIZQQ"><h3><button[^>]*><span class="arr-caret" aria-hidden="true"><\/span><span class="arr-name">Jo Sample<\/span>[\s\S]*?<span class="arr-none">No projection<\/span>/);
   assert.doesNotMatch(html, /Entered, no projection/);
-  assert.match(html, /data-group="nobody"><h3>Entered, no inspector<\/h3>/);
+  assert.match(html, /data-group="nobody"><h3><button[^>]*><span class="arr-caret" aria-hidden="true"><\/span><span class="arr-name">Entered, no inspector<\/span>/);
   assert.match(html, /Projected, no result entered/);
   assert.match(html, /<td>Building<\/td>/);
   assert.match(html, /<td>Electric<\/td>/, 'Accela spellings fold into four categories');
@@ -474,8 +474,8 @@ test('earlier day: filters and the spreadsheet-shaped Copy list', () => {
   assert.equal((unentered.match(/<tr data-stop=/g) || []).length, 1);
   assert.match(unentered, /<th scope="col">Inspector<\/th><th scope="col">Permit<\/th><th scope="col">Site address<\/th><th scope="col">Inspection type<\/th><th scope="col">Category<\/th><th scope="col">Projected arrival<\/th><th scope="col">Inspection status<\/th>/);
   const one = D.arrivalReviewHtml(r, {inspector: 'BIZCC'});
-  assert.doesNotMatch(one, /<h3>Pat Example<\/h3>/);
-  assert.match(one, /<h3>Sam Test<\/h3>/);
+  assert.doesNotMatch(one, /<span class="arr-name">Pat Example<\/span>/);
+  assert.match(one, /<span class="arr-name">Sam Test<\/span>/);
   const rows = D.arrivalReviewCopyRows(r, {});
   assert.equal(rows.length, r.rows.length + r.unentered.length);
   for (const row of rows) assert.equal(row.length, D.ARRIVAL_REVIEW_COPY_COLUMNS.length);
@@ -504,7 +504,7 @@ test('earlier day: entered times that look like an AM/PM slip are grouped and hi
   slip.actual = {minutes: 135, time: '2:15 AM'};
   const r = review(o);
   const html = D.arrivalReviewHtml(r, {});
-  const group = html.match(/<section class="arr-group arr-rv-ampm-group" style="--arr-rows:1" data-group="ampm"><h3>AM\/PM<\/h3>[\s\S]*?<\/section>/);
+  const group = html.match(/<section class="arr-group arr-rv-ampm-group" style="--arr-rows:1" data-group="ampm"><h3><button[^>]*><span class="arr-caret" aria-hidden="true"><\/span><span class="arr-name">AM\/PM<\/span>[\s\S]*?<\/section>/);
   assert.ok(group, 'an AM/PM group');
   assert.ok(html.indexOf('data-group="ampm"') < html.indexOf('data-group="i:'), 'ahead of the inspectors');
   assert.match(group[0], /1 inspection whose entered time looks like an AM\/PM slip/);
@@ -600,8 +600,8 @@ test('search: every word anywhere in the stop, as in the permit lists (6.83)', (
 test('search: the earlier day keeps rows and unentered stops with every word (6.83)', () => {
   const rv = D.parseArrivalReview(copy(REVIEW), DAY).review;
   const html = D.arrivalReviewHtml(rv, {search: 'sam test'});
-  assert.match(html, /<h3>Sam Test<\/h3>/);
-  assert.doesNotMatch(html, /<h3>Pat Example<\/h3>/);
+  assert.match(html, /<span class="arr-name">Sam Test<\/span>/);
+  assert.doesNotMatch(html, /<span class="arr-name">Pat Example<\/span>/);
   const rows = D.arrivalReviewCopyRows(rv, {search: 'sam test'});
   assert.ok(rows.length > 0 && rows.every(r => r[0] === 'Sam Test'));
   assert.equal(D.arrivalReviewCopyRows(rv, {search: 'no such words'}).length, 0);

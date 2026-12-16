@@ -131,6 +131,45 @@ module.exports = async function (scenario, origin) {
     }
   });
 
+  // 6.92 (staff request): inside one long inspector list, a refresh that
+  // drops a stop above the one being read keeps that stop where it was.
+  await scenario("Inspections: a refresh keeps the stop being read in place inside a long group", async p => {
+    const {answer} = longDay();
+    const big = answer.routes[0];
+    for (let j = big.stops.length + 1; j <= 160; j++) {
+      const id = String(80000 + j), proto = answer.stops[0];
+      const parent = {...proto.parent, id3: id, record_id: "SYN-2026-" + id};
+      const key = [parent.agency, parent.id1, parent.id2, id, id].join("|");
+      big.stops.push(key);
+      answer.stops.push({...proto, parent, key, inspection_id: id, position: j, route_order: String(j)});
+    }
+    big.permits = big.stops.length;
+    let reads = 0;
+    await p.setViewportSize({width: 1600, height: 900});
+    const resulted = PROJECTED.stops.find(s => s.result);
+    await serveArrivals(p, {answer, change: env => {
+      if (++reads > 1) {               // the second read: stop 5 of the long list has a result
+        const done = env.stops.find(s => s.key === env.routes[0].stops[4]);
+        Object.assign(done, {status: resulted.status, result: resulted.result, entered: resulted.entered, actual: resulted.actual});
+      }
+    }});
+    await p.goto(origin); await count(p, 4);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.locator("#arrHideDone").check();           // so that stop leaves the list
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard [data-stop]").length > 300);
+    const target = p.locator('#arrivalsBoard [data-stop$="|80120"]');
+    await target.evaluate(el => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 300));
+    await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const before = await target.evaluate(el => el.getBoundingClientRect().top);
+    await p.locator("#arrRefresh").dispatchEvent("click");
+    await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled);
+    await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(reads >= 2);
+    assert.equal(await p.locator('#arrivalsBoard [data-group="' + "i:" + big.inspector_id + '"] [data-stop]').count(), 159, "one stop above it left the list");
+    const shift = await target.evaluate(el => el.getBoundingClientRect().top) - before;
+    assert.ok(Math.abs(shift) < 4, "the stop being read moved " + shift + " px on refresh");
+  });
+
   await scenario("Inspections: street predictions list the stops under their columns and four categories", async p => {
     const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_street.json"), "utf8"));
     await serveArrivals(p, {answer});
@@ -487,5 +526,81 @@ module.exports = async function (scenario, origin) {
     await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled &&
       !/latest read failed/.test(document.getElementById("arrivalsBoard").textContent));
     assert.equal(await stops(p).count(), 11);
+  });
+
+  // 6.92 (staff request): fold or open every inspector group at once.
+  await scenario("Inspections: Collapse all and Expand all cover every group in both views and survive a refresh", async p => {
+    const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
+    await serveArrivals(p);
+    await p.route("**/arrival_review.json*", r => r.fulfill({json: review}));
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    const states = root => p.locator(root + " .arr-toggle").evaluateAll(ts => ts.map(t => t.getAttribute("aria-expanded")));
+    await p.locator("#arrFoldAll").click();
+    assert.ok((await states("#arrivalsBoard")).every(v => v === "false"));
+    assert.equal(await p.locator("#arrivalsBoard .arr-stop:visible").count(), 0);
+    assert.match(await p.locator("#arrivalsBoard").innerText(), /11 of 11 inspections/);
+    await p.locator("#arrRefresh").click();
+    await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled);
+    assert.ok((await states("#arrivalsBoard")).every(v => v === "false"), "a refresh keeps them folded");
+    await p.locator("#arrivalsBoard .arr-toggle").first().click();
+    const one = await states("#arrivalsBoard");
+    assert.equal(one[0], "true");
+    assert.ok(one.slice(1).every(v => v === "false"));
+    await p.locator("#arrOpenAll").click();
+    assert.ok((await states("#arrivalsBoard")).every(v => v === "true"));
+    assert.equal(await p.locator("#arrivalsBoard .arr-stop:visible").count(), 11);
+    // Earlier day's results: its groups fold the same way.
+    await p.locator("#arrModeReview").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrReviewBody .arr-group").length > 2);
+    await p.locator("#arrReviewFoldAll").click();
+    assert.ok((await states("#arrReviewBody")).every(v => v === "false"));
+    assert.equal(await p.locator("#arrReviewBody .arr-rv tbody tr:visible").count(), 0);
+    await p.locator("#arrReviewBody .arr-toggle").first().press("Enter");
+    assert.equal((await states("#arrReviewBody"))[0], "true");
+    await p.locator("#arrReviewOpenAll").click();
+    assert.ok((await states("#arrReviewBody")).every(v => v === "true"));
+  });
+
+  // 6.92 (staff request): optional personal defaults for Inspections.
+  await scenario("Inspections: saved choices and Open the dashboard here return after a reload; clearing forgets them", async p => {
+    await serveArrivals(p);
+    await p.goto(origin); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 11);
+    const first = p.locator("#arrInspectors input").first();
+    const who = await first.getAttribute("value");
+    await p.locator("#arrInspectors").locator("..").locator("summary").click();
+    await first.check();
+    await p.locator("#arrSort").selectOption("street");
+    await p.locator("#arrHideDone").check();
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save my choices");
+    await p.locator("#arrSaveChoices").click();
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices saved");
+    await p.locator("#arrStartHere").check();
+    const shown = await stops(p).count();
+    await p.reload(); await count(p, 4);
+    // Opens on Inspections with the same choices, without a click.
+    await p.waitForFunction(() => document.documentElement.getAttribute("data-layout") === "routes");
+    await p.waitForFunction(n => document.querySelectorAll("#arrivalsBoard .arr-stop").length === n, shown);
+    assert.equal(await p.locator("#arrInspectors input[value=\"" + who + "\"]").isChecked(), true);
+    assert.equal(await p.locator("#arrSort").inputValue(), "street");
+    assert.equal(await p.locator("#arrHideDone").isChecked(), true);
+    assert.equal(await p.locator("#arrStartHere").isChecked(), true);
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Choices saved");
+    // A change offers an update; clicking when they match forgets them.
+    await p.locator("#arrSort").selectOption("route");
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Update saved choices");
+    await p.locator("#arrSort").selectOption("street");
+    await p.locator("#arrSaveChoices").click();
+    assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save my choices");
+    await p.locator("#arrStartHere").uncheck();
+    await p.reload(); await count(p, 4);
+    await p.waitForFunction(() => document.querySelectorAll("#sectionSwitch .section-opt").length === 3);
+    assert.equal(await p.evaluate(() => document.documentElement.getAttribute("data-layout")), null, "opens on the permit lists again");
+    assert.equal(await p.evaluate(() => localStorage.getItem("permit-dash-inspections-defaults")), null);
   });
 };
