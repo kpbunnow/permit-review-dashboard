@@ -6675,7 +6675,7 @@ var REPORT_SOURCES = {
   issuedContacts: { label: "Issued permit contacts", url: CONFIG.ISSUED_CONTACTS_PROXY_URL, timeoutMs: CONFIG.ISSUED_REPORT_TIMEOUT_MS,
     parse: parseIssuedContactsXml, merge: mergeIssuedContactRows, matches: issuedContactsRootMatches,
     records: false, companionOf: "issued", usedBy: "the Contact button in the Issued permits view",
-    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "SortOrder"], home: null,
+    contract: {grain: "one row per contact on an issued permit", keys: ["RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"], home: null,
       scope: "licensed professionals, active record contacts and the application contact on the permits the issued-permit summary lists; says nothing about other permits", complete: true,
       schema: 1, nullable: ["ContactType", "Name", "Business", "Phone", "Email"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 300000, paging: false}},

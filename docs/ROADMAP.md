@@ -113,7 +113,11 @@ Keep maintainability as the first developer focus within the foundation priority
 retain the reviewed module boundaries, extend standalone module/failure tests
 when behavior changes, and use a synthetic registered-view scenario before
 adding another source. Preserve package-import and exact-head CI gates. Avoid
-further file splitting based only on line count or complexity scores. M1 owns
+further file splitting based only on line count or complexity scores. Completed,
+active and outstanding work have one definition each (`31-work-states.js`,
+`arrival_actuals.inspection_*`, Unreleased); new code reads them. Fixture
+contract and growth tests (`tests/test_source_fixtures.py`,
+`tests/js/performance.test.js`) gate a new source. M1 owns
 this work; source/business acceptance remains with its existing items below.
 
 **Continue IA from the implemented live source.** Keep the maintainer's default-on settings and existing source/query evidence. Complete the [remaining intake comparisons](SQL_INTAKE_IA_ROUTE_DAY.md), explicitly review/reapprove older input digests, then run the v6.76 trainer and inspect eligible-day, paired-coverage and routed/all-visit results. Ordinary training does not activate a model. Validate the implemented street-model/map contract and explicit activation/rollback on city clients; agree promotion criteria; continue composite-parent integration and lifecycle tests in parallel. [Next development slices](PLAN_INSPECTION_ARRIVALS.md#10-recommended-next-development-slices).

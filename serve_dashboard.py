@@ -1106,7 +1106,9 @@ def _land_use_connection_string():
 # request parameters with ? markers; binding_problems, roadmap Q2).
 # "key" (6.89) names the result columns that identify one row of the query's
 # grain: the developer kit counts rows that repeat it (tools/sql_dev.py audit)
-# and tests hold it to the page's REPORT_SOURCES keys.
+# and tests hold it to the page's REPORT_SOURCES keys. A query whose rows have
+# no natural identity (issued_contacts: every person contact is SortOrder 3)
+# names every identifying column, so only a truly repeated row counts.
 _SQL_REPORTS = {
     "land_use": {
         "sql": "LAND_USE_SQL", "timeout": "LAND_USE_SQL_TIMEOUT",
@@ -1200,7 +1202,7 @@ _SQL_REPORTS = {
         "linked": "ERDBPROD",
         "ns": "DashboardIssuedContacts", "name": "DashboardIssuedContacts", "tablix": "Contacts",
         "prefix": "", "omit_null": True,
-        "label": "issued-permit contacts", "query_name": "ISSUED_CONTACTS_SQL", "key": ("RecordID", "Kind", "SortOrder"),
+        "label": "issued-permit contacts", "query_name": "ISSUED_CONTACTS_SQL", "key": ("RecordID", "Kind", "ContactType", "Name", "Business", "Phone", "Email"),
         "where": "live Accela data for the issued-permit contacts",
         "why": ("The contacts on issued permits are read only from live Accela data, through the "
                 "reporting database's link to it, which your own account must be allowed to "

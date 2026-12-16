@@ -76,6 +76,11 @@ columns, the `_SQL_REPORTS` row `key`, aliases clashing without case, unknown
 qualifiers). A new query needs a `key`; `docs/SOURCE_MANIFEST.json` records
 its result columns. Live compile/profile/baseline runs are city-PC only
 (`docs/SQL_DEVELOPMENT_LOOP.md`).
+Every synthetic database fixture is held to its contract, query columns and
+row key by `tests/test_source_fixtures.py`; add a new source's fixture there.
+Growth with row count is checked by `tests/js/performance.test.js` and
+`tests/test_work_states.py` (four times the rows must stay under eight times
+the time); a new whole-dataset pass belongs in one of them.
 
 Icon (only if the artwork changes): the source is `assets/app-icon.png`
 (512 px, transparent background). `python tools/make_icon.py --import NEW.png`
@@ -229,6 +234,7 @@ IIFE (they are partials sharing one scope, not modules). CSS is
 | Status → category mapping | `10-config.js` — `STATUS_TO_CATEGORY` / `STATUS_INACTIVE` |
 | Business-day / holiday logic | `20-helpers.js` — `cityHolidays`, `daysBetween`; the server's copy is `arrival_actuals.city_holidays` (6.80; `tests/fixtures/city_holidays.json` holds both to one answer) |
 | Permit model, tracks, categories | `30-permit-model.js` — `mergeRow`, `permitCategories` |
+| What counts as completed, active, outstanding or set-aside work (tasks, inspections; one definition each) | `31-work-states.js` — `taskCompleted`, `taskActive`, `taskOutstanding`, `taskSetAside`, `inspectionOutcome`, `inspectionSummaryState`; the server's inspection states are `arrival_actuals.inspection_completed` / `_outstanding` / `_resulted` / `_cancelled`; `tests/test_work_states.py`, `tests/js/work-states.test.js` (both fail if a file keeps its own copy) |
 | Staff names: one display name per person across every source | `33-staff-names.js` — `combineStaffNames` (run by `renderAll`), `staffName`; `CONFIG.STAFF_DISPLAY_NAMES`; `docs/STAFF_NAMES.md` |
 | Record identity, membership, lifecycle facts, subjects, eligibility rules, record selectors, extra detail sections (foundation F1–F6) | `32-records.js` — `recordIdentity`, `recordListed`, `recordFact`, `attachSubject`, `ELIGIBILITY_RULES`, `RECORD_SELECTORS`, `DETAIL_SECTIONS`; source contracts in `REPORT_SOURCES[..].contract`; see `docs/FOUNDATION_READINESS.md` |
 | Accela links | `40-accela.js` — `accelaLinkFor`, `CONFIG.ACCELA` |
