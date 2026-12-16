@@ -362,6 +362,7 @@ function combineReports(){
       // on its line in the support details.
       if (!provider.section && provider.records !== false) { data.total += merged.rows; data.skipped += merged.skipped; }
       meta.rows = merged.rows; meta.skipped = merged.skipped;
+      if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
   data.historic = data.reports.historic;
@@ -379,6 +380,7 @@ function updateReportMetadata(){
       meta = Object.assign({}, previous, {loading: true, requested: true});
     }
     meta.rows = previous.rows || 0; meta.skipped = previous.skipped || 0;
+    if (previous.missingPermits) meta.missingPermits = previous.missingPermits;
     _lastGoodData.reports[id] = meta;
   });
   _lastGoodData.historic = _lastGoodData.reports.historic;
@@ -643,7 +645,8 @@ function coverageOwnState(meta, now, c){
   if (state === "idle") return "not requested";
   if (state === "refreshing") state = "loading";
   if (meta && meta.unsupported) return "unsupported";
-  if ((state === "current" || state === "old" || state === "file") && meta && meta.rows === 0) return "empty";
+  if ((state === "current" || state === "file") && meta && meta.missingPermits) return "partial";
+  if ((state === "current" || state === "file") && meta && meta.rows === 0) return "empty";
   if (state === "current" && (c.complete === false || (meta && meta.partial))) return "partial";
   return state;
 }
@@ -651,7 +654,7 @@ function coverageOwnState(meta, now, c){
 // Is this source's own copy complete and current (a copy still showing while
 // a refresh runs counts by its last success)?
 function coverageOwnCurrent(meta, now, c){
-  if (!meta || meta.unsupported || meta.partial || c.complete === false) return false;
+  if (!meta || meta.unsupported || meta.partial || meta.missingPermits || c.complete === false) return false;
   var copy = meta.loading && meta.ok && meta.at ? Object.assign({}, meta, {loading: false}) : meta;
   return freshnessState(copy, now) === "current" && meta.at instanceof Date && !isNaN(meta.at.getTime());
 }
@@ -820,6 +823,10 @@ function viewSourceIds(rt){
   function add(id){ if (id && REPORT_SOURCES[id] && ids.indexOf(id) < 0) ids.push(id); }
   reportCompanions(own).forEach(add);
   (((REPORT_SOURCES[own] || {}).contract || {}).depends || []).forEach(add);
+  // Counts on the same screen can depend on a different list, e.g.
+  // Intake on Ready To Issue and the Building Code exclusion on both.
+  (def.alsoLoads || []).forEach(add);
+  add(def.countsNeed);
   add(def.letterSource);
   return ids;
 }
@@ -830,7 +837,10 @@ var INCOMPLETE_TEXT = {
   "unavailable": function(){ return "could not be loaded"; },
   "stale": function(m, now){ return "could not be refreshed; the copy shown is from " + freshTime(m.at, now); },
   "old": function(m, now){ return "was last loaded " + freshAgo(m.at, now); },
-  "partial": function(){ return "lists only part of its records"; },
+  "partial": function(m){
+    return m.missingPermits ? "has no summary for " + m.missingPermits +
+      (m.missingPermits === 1 ? " issued permit" : " issued permits") : "lists only part of its records";
+  },
   "dependency unavailable": function(){ return "is missing a report it needs"; },
   "unsupported": function(){ return "cannot be read by this version of the dashboard"; }
 };
@@ -906,7 +916,7 @@ function renderReportStatus(viewReport){
     var notice = def ? viewSourceNotice(def, reports[def.report || "main"], reports) : "";
     // 6.92: a companion the view reads that failed marks the button too.
     var missing = def ? viewCompleteness(def.id, reports, now).filter(function(x){
-      return x.id !== (def.report || "main") && ["unavailable", "stale", "dependency unavailable", "unsupported"].indexOf(x.state) >= 0;
+      return x.id !== (def.report || "main") && ["unavailable", "stale", "dependency unavailable", "unsupported", "partial"].indexOf(x.state) >= 0;
     }) : [];
     var warn = !!notice || missing.length > 0 || (!!f && (f.state === "stale" || f.state === "unavailable"));
     label.classList.toggle("src-warn", warn);

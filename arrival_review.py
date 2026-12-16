@@ -109,6 +109,21 @@ def route_name(names):
     return min(counts, key=lambda n: (-min(len(n.split()), 2), -counts[n], n))
 
 
+def _remaining_projections(projected, used):
+    """Group unused stops by the fields a changed inspection must share."""
+    groups = {}
+    for key, stop in projected.items():
+        if key in used:
+            continue
+        parent = stop["parent"]
+        record = (parent["agency"], parent["id1"], parent["id2"], parent["id3"])
+        site = arrival_engine.address_key(stop["address"] or "")
+        kind = " ".join((stop["inspection_type"] or "").split()).upper()
+        if site and kind:
+            groups.setdefault((stop["inspector_id"], record, site), []).append((key, kind))
+    return groups
+
+
 def compare(env, actual_rows, actual_raw=None):
     """The comparison for ``env`` (arrival_service.build_envelope for the
     day, without progress) and that day's completed rows. Returns the
@@ -154,23 +169,19 @@ def compare(env, actual_rows, actual_raw=None):
             pairs.append((s, None, False))
         else:
             late.append(s)
+    remaining = _remaining_projections(projected, used) if late else {}
     candidate_sets, references = {}, {}
     for s in late:
         if id(s) in reasons:
             continue
+        new_type = " ".join(s["type"].split()).upper()
+        if not new_type:
+            continue
         site = arrival_engine.address_key(s["address"] or "")
-        candidates = []
-        for key, stop in projected.items():
-            if key in used or stop["inspector_id"] != (s["inspector"] or None):
-                continue
-            parent = stop["parent"]
-            same_parent = (parent["agency"], parent["id1"], parent["id2"], parent["id3"]) == s["identity"][:4]
-            old_type = " ".join((stop["inspection_type"] or "").split()).upper()
-            new_type = " ".join(s["type"].split()).upper()
-            if (same_parent and site and arrival_engine.address_key(stop["address"] or "") == site
-                    and old_type and new_type and old_type != new_type):
-                candidates.append(key)
-                references[key] = references.get(key, 0) + 1
+        group = (s["inspector"] or None, s["identity"][:4], site)
+        candidates = [key for key, old_type in remaining.get(group, ()) if old_type != new_type]
+        for key in candidates:
+            references[key] = references.get(key, 0) + 1
         candidate_sets[id(s)] = candidates
     for s in late:
         candidates = candidate_sets.get(id(s), [])
@@ -245,11 +256,17 @@ def compare(env, actual_rows, actual_raw=None):
                                         "low_confidence": p["low_confidence"]}})
     unentered.sort(key=lambda u: (u["inspector_id"] or "~", u["projected"]["pred_min"]))
     inspectors = []
-    owners = {r["inspector_id"] for r in rows + unentered if r["inspector_id"]}
-    for who in sorted(owners):
-        mine = [r for r in rows if r["inspector_id"] == who]
-        inspectors.append(dict(_summary(mine), inspector_id=who, inspector_name=names.get(who),
-                               unentered=sum(1 for u in unentered if u["inspector_id"] == who)))
+    by_inspector, outstanding = {}, {}
+    for r in rows:
+        if r["inspector_id"]:
+            by_inspector.setdefault(r["inspector_id"], []).append(r)
+    for u in unentered:
+        who = u["inspector_id"]
+        if who:
+            outstanding[who] = outstanding.get(who, 0) + 1
+    for who in sorted(by_inspector.keys() | outstanding.keys()):
+        inspectors.append(dict(_summary(by_inspector.get(who, [])), inspector_id=who,
+                               inspector_name=names.get(who), unentered=outstanding.get(who, 0)))
     summary = dict(_summary(rows), unentered=len(unentered), projected=len(projected))
     return {"rows": rows, "unentered": unentered, "summary": summary, "inspectors": inspectors}
 

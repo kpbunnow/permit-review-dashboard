@@ -1712,6 +1712,7 @@ button.m-tile.arr-rv-filter[aria-pressed="true"] { background: var(--accent-bg);
   .arr-when > span { display:block; }
   .arr-actual:not(:empty)::before { content:none; }
   .arr-acc-wrap { overflow:visible; }
+  .arr-group .arr-acc-wrap[hidden] { display:block !important; }
   .arr-acc th[scope=row], .arr-rv-t { white-space:normal; }
   .arr-done .arr-when { opacity:1; }
 }

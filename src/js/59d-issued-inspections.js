@@ -14,11 +14,16 @@
 // only enriches permits the summary listed: it never adds a permit.
 
 function parseIssuedInspectionsXml(text, sourceLabel){
+  var seen = new Set();
   return parseSourceRows(text, sourceLabel || "The issued-permit inspection summary", {
     namespace: CONFIG.ISSUED.INSPECTION_SUMMARY.NAMESPACE, what: "issued-permit inspection summary",
     check: function(row){
-      return !row.RecordID || !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
-        "a row has no RecordID or inspection counts." : "";
+      if (!row.RecordID || !clean(row.RecordID)) return "a row has no RecordID.";
+      var key = recordNumberKey(row.RecordID);
+      if (seen.has(key)) return "a permit has more than one inspection summary.";
+      seen.add(key);
+      return !/^\d+$/.test(clean(row.InspectionsDone)) || !/^\d+$/.test(clean(row.InspectionsPending)) ?
+        "a row has invalid inspection counts." : "";
     }
   });
 }
@@ -38,5 +43,11 @@ function mergeIssuedInspectionRows(permits, rows){
     p.isd_item.insp = issuedInspectionSummary(row);
     p.isd_item.comments = issuedItemComments(p.isd_item);
   });
-  return { rows: rows.length, skipped: skipped };
+  // The two snapshots may differ even when their row counts agree.
+  var result = {rows: rows.length, skipped: skipped}, missing = 0;
+  permits.forEach(function(p){
+    if (p.has_isd && p.isd_item && !p.isd_item.insp.known) missing++;
+  });
+  if (missing) result.missingPermits = missing;
+  return result;
 }

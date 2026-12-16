@@ -148,9 +148,9 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
 - A refresh keeps your place: the inspection at the top of your screen stays
   where it was, even inside a long inspector list.
 - **Save my choices** remembers the inspectors, category, status, sort and
-  **Hide completed** on this computer; they come back each time you open
-  Inspections. It reads **Choices saved** while the screen matches; select it
-  then to forget them. Tick **Open the dashboard here** to open on Inspections
+  **Hide completed** on this computer. Choices apply when inspections load.
+  Until then, the save button is off. When it reads **Choices saved**, select it
+  to forget them. Tick **Open the dashboard here** to open on Inspections
   instead of the permit lists. Both are optional and affect only you.
 - Use **Refresh inspections** below the bar or **Refresh data** in the header after a change.
   The board also checks about every ten minutes while the page is visible.
@@ -471,7 +471,9 @@ view reads that is still loading, failed, out of date or limited, and what it
 is used for. For example, in Issued permits: *Issued permit inspections could
 not be loaded*. The view tab is marked too. The list you see is then missing
 something: select **Refresh data**, and check Accela before relying on a
-count. The note disappears once everything the view reads has loaded.
+count. If inspection summaries are missing, the note tells you how many.
+A queue that needs those results shows **…** until it has a full count.
+A missing summary does not mean a permit has had zero inspections.
 
 ## The contact panel and email templates
 

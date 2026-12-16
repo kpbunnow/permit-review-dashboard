@@ -614,12 +614,15 @@ def answer_profile(data):
         return None
 
 
-def key_census(data, key, prefix=""):
+def key_census(data, key, prefix="", optional=()):
     """(rows, rows repeating an earlier row's key, rows missing part of it,
     the set of first key column values). Counts only leave this function."""
     import io as _io  # pylint: disable=import-outside-toplevel
     import xml.etree.ElementTree as ET  # pylint: disable=import-outside-toplevel
     seen, firsts = set(), set()
+    # Nullable contact details distinguish rows, but a missing phone or
+    # business does not remove a contact from key or coverage checks.
+    required = [i for i, name in enumerate(key) if name not in optional]
     rows = repeated = missing = 0
     for _event, el in ET.iterparse(_io.BytesIO(data), events=("end",)):
         if el.tag.rsplit("}", 1)[-1] != "Details":
@@ -627,10 +630,11 @@ def key_census(data, key, prefix=""):
         rows += 1
         values = tuple((el.get(prefix + k) or "").strip() for k in key)
         el.clear()
-        if not all(values):
+        if values[0]:
+            firsts.add(values[0])
+        if any(not values[i] for i in required):
             missing += 1
             continue
-        firsts.add(values[0])
         if values in seen:
             repeated += 1
         seen.add(values)
@@ -666,29 +670,46 @@ def offline_audit(sd, report, view=None):
             "result_columns": columns, "key": list(key), "problems": problems, "warnings": []}
 
 
-def _audit_request(sd, view, params):
+def _audit_request(sd, view, values):
     """The typed request a parameterized view is audited with, or a reason
     to skip it. Dates default to today; a record must be given."""
     spec = sd.DATABASE_VIEWS.get(view) or {}
     if not spec.get("params"):
         return None, None
-    given = [p.split("=", 1) for p in params if p.startswith(view + ":") and "=" in p]
-    values = {name[len(view) + 1:]: value for name, value in given}
+    explicit = bool(values)
     for definition in spec["params"]:
         if definition["name"] not in values and definition.get("type") == "date":
             values[definition["name"]] = time.strftime("%Y-%m-%d")
     try:
         return sd.parse_view_request(view, urllib.parse.urlencode(sorted(values.items()))), None
     except sd.ParameterError:
+        if explicit:
+            raise DevError("Invalid --param for %s; check its name and value" % view) from None
         return None, "needs --param %s:<name>=<value> for its required parameters" % view
 
 
-def live_audit(sd, tool, entry, params=()):
+def audit_selection(sd, only, params):
+    """Validate the entire selection before any connection or default-date read."""
+    views = report_views(sd)
+    if set(only) - views.keys() - set(views.values()):
+        raise DevError("Unknown --only selection; use a registered report or view id")
+    selected = {r: v for r, v in views.items() if not only or r in only or v in only}
+    given = {v: {} for v in selected.values() if v}
+    for param in params:
+        target, equal, value = param.partition("=")
+        view, _, name = target.partition(":")
+        if (not equal or not value or view not in given or name in given[view]
+                or not any(p["name"] == name for p in sd.DATABASE_VIEWS[view].get("params", ()))):
+            raise DevError("Use --param VIEW:name=value once per parameter of a selected view")
+        given[view][name] = value
+    return [(r, v, _audit_request(sd, v, given.get(v, {}))) for r, v in sorted(selected.items())]
+
+
+def live_audit(sd, tool, entry, request, skip):
     """Compile, then one profiled run; fills `entry` (from offline_audit)."""
     report, view = entry["report"], entry["view"]
     source = sd._SQL_REPORTS[report]
     spec = sd.DATABASE_VIEWS.get(view) or {}
-    request, skip = _audit_request(sd, view, params)
     if skip:
         entry["warnings"].append("not run live: " + skip)
         return None
@@ -719,19 +740,21 @@ def live_audit(sd, tool, entry, params=()):
                                               spec.get("columns", ()), spec.get("payload"))
     else:
         problem = sd._database_answer_problem(data, False, (), report)
-    rows, repeated, missing, firsts = key_census(data, entry["key"], source["prefix"])
+    if problem:
+        entry["run"] = {"ok": False}
+        entry["problems"].append("the answer was refused: " + problem)
+        return None
+    rows, repeated, missing, firsts = key_census(data, entry["key"], source["prefix"], spec.get("columns", ()))
     check_ms = int((time.monotonic() - checked) * 1000)
     profile = answer_profile(data) or {}
     sql_ms = sum(profile.get(k, 0) for k in ("connect_ms", "query_ms", "read_ms"))
-    entry["run"] = {"ok": not problem, "rows": rows, "bytes": len(data),
+    entry["run"] = {"ok": True, "rows": rows, "bytes": len(data),
                     "connect_ms": profile.get("connect_ms"), "query_ms": profile.get("query_ms"),
                     "read_ms": profile.get("read_ms"),
                     "transfer_ms": max(wall - sql_ms, 0) if profile else None,
                     "check_ms": check_ms, "total_ms": wall + check_ms,
                     "duplicate_rows": repeated, "rows_missing_key": missing}
     entry["columns"] = profile.get("columns", [])
-    if problem:
-        entry["problems"].append("the answer was refused: " + problem)
     if not profile:
         entry["warnings"].append("the answer carried no profile (an older candidate script?)")
     if repeated:
@@ -800,16 +823,15 @@ def compare_baseline(entry, base):
 def audit(sd, tool=None, live=False, params=(), baseline=None, only=()):
     """The audit report (a dict); see the section comment."""
     entries, firsts = [], {}
-    for report, view in sorted(report_views(sd).items()):
-        if only and report not in only and (view or "") not in only:
-            continue
+    for report, view, (request, skip) in audit_selection(sd, only, params):
         entry = offline_audit(sd, report, view)
         entries.append(entry)
         if live and not entry["problems"]:
-            seen = live_audit(sd, tool, entry, params)
+            seen = live_audit(sd, tool, entry, request, skip)
             if seen is not None and view:
                 firsts[view] = seen
-    result = {"command": "audit", "version": sd.VERSION, "sql_executed": bool(live), "queries": entries}
+    attempted = any("compile" in entry for entry in entries)
+    result = {"command": "audit", "version": sd.VERSION, "sql_executed": attempted, "queries": entries}
     if live:
         result["coverage"] = coverage_audit(sd, entries, firsts)
         queries = (baseline or {}).get("queries")
@@ -817,7 +839,9 @@ def audit(sd, tool=None, live=False, params=(), baseline=None, only=()):
             for entry in entries:
                 if entry.get("run", {}).get("ok"):
                     compare_baseline(entry, (queries or {}).get(entry["report"]))
-    result["ok"] = not any(e["problems"] for e in entries)
+    result["ok"] = bool(entries) and not any(e["problems"] for e in entries)
+    if live and not attempted and result["ok"]:
+        result.update(ok=False, problem="No query could run. Check the required parameters in the warnings.")
     result["parameterized"] = {e["report"]: bool((sd.DATABASE_VIEWS.get(e["view"]) or {}).get("params")) for e in entries}
     return result
 
@@ -834,10 +858,22 @@ def audit_worker(folder, settings):
                  settings.get("only", []))
 
 
+def valid_baseline_query(query):
+    if not isinstance(query, dict) or not isinstance(query.get("query_sha256"), str):
+        return False
+    columns = query.get("columns")
+    return (isinstance(columns, list) and bool(columns)
+            and all(isinstance(c, dict) and all(isinstance(c.get(k), str) and c[k] for k in ("name", "type"))
+                    for c in columns)
+            and all(type(query.get(k)) is int and query[k] >= 0 for k in ("rows", "query_ms", "read_ms", "total_ms")))
+
+
 def read_baseline(path):
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("format") != BASELINE_FORMAT or not isinstance(data.get("queries"), dict):
+            raise ValueError()
+        if not data["queries"] or not all(map(valid_baseline_query, data["queries"].values())):
             raise ValueError()
         return data
     except (OSError, ValueError, UnicodeError):
@@ -923,7 +959,17 @@ def main(argv=None):
                 raise DevError("A baseline needs --live: it is about how the queries run on SQL Server")
             result = run_audit(ns.live, ns.param, ns.baseline, ns.only)
             if ns.write_baseline:
-                write_report(ns.write_baseline, baseline_of(result), BASELINE_FORMAT)
+                result["baseline_written"] = False
+                if result["ok"]:
+                    baseline = baseline_of(result)
+                    queries = baseline["queries"]
+                    if not queries or not all(map(valid_baseline_query, queries.values())):
+                        result.update(ok=False, problem="No complete query profiles. The baseline was kept.")
+                    elif Path(ns.write_baseline).exists() and read_baseline(ns.write_baseline)["queries"].keys() - queries.keys():
+                        result.update(ok=False, problem="Some baseline queries were skipped. Use a separate baseline file.")
+                    else:
+                        write_report(ns.write_baseline, baseline, BASELINE_FORMAT)
+                        result["baseline_written"] = True
         elif ns.command == "compare-site-plan":
             result = check("land_use_live", live=True, compare=ns.against)
         else:

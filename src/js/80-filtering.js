@@ -484,12 +484,12 @@ function syncQueueChips(rt){
 }
 
 // The number on one queue chip, or "\u2026" while a report it needs has not
-// arrived. The parent's own count reads its report and, when it declares
-// one, the report its excludes come from (6.55: Ready To Issue reads "main").
+// arrived or lacks summaries. Each queue needs its own report and any
+// additional source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var needIds = (isSelf ? [k.report || "main"] : []).concat(k.countsNeed ? [k.countsNeed] : []);
-  if (needIds.some(function(id){ return !(reports[id] && reports[id].ok); })) return "\u2026";
+  var needIds = [k.report || "main"].concat(k.countsNeed ? [k.countsNeed] : []);
+  if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
   return String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);

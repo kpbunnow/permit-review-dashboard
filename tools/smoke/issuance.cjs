@@ -282,11 +282,11 @@ module.exports = async function (scenario, origin) {
     // 6.92 (staff request): the open view says plainly when a source it
     // reads is missing, and which one; a view without the problem says nothing.
     await scenario("6.92: Incomplete information names the failed companion of the open view only", async p=>{
-      const day=new Date().toISOString().slice(0,10);let fail=true;
+      const day=new Date().toISOString().slice(0,10);let fail=true, missing=true;
       const root=(name,rows)=>'<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database"><Details_Collection>'+rows+'</Details_Collection></Report>';
       await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:root('DashboardIssuedPermits','<Details RecordID="ISD-2099-7400" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>')}));
       await p.route('**/db/issued_contacts.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:root('DashboardIssuedContacts','<Details RecordID="ISD-2099-7400" Kind="contact" ContactType="Applicant" Name="Pat Example" SortOrder="3"/>')}));
-      await p.route('**/db/issued_inspections.xml',r=>r.fulfill(fail?{status:503,body:'Synthetic failure'}:{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:root('DashboardIssuedInspections','<Details RecordID="ISD-2099-7400" InspectionsDone="0" InspectionsPending="0"/>')}));
+      await p.route('**/db/issued_inspections.xml',r=>r.fulfill(fail?{status:503,body:'Synthetic failure'}:{contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:root('DashboardIssuedInspections',missing?'':'<Details RecordID="ISD-2099-7400" InspectionsDone="0" InspectionsPending="0"/>')}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       assert.equal(await p.locator('#viewIncomplete').isVisible(),false,'Building Code has everything it reads');
       await p.locator('input[name=rt][value=issued]').locator('..').click();await count(p,1);
@@ -299,7 +299,14 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('input[name=rt][value=issued]').locator('..').evaluate(l=>l.classList.contains('src-warn')),true);
       fail=false;await p.locator('#refreshBtn').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.match(await p.locator('#viewIncomplete').innerText(), /no summary for 1 issued permit/);
+      const need=p.locator('[data-queue-view=needinsp] .card-n');
+      assert.equal(await need.innerText(),'…');
+      assert.ok(await p.locator('input[name=rt][value=issued]').locator('..').evaluate(l=>l.classList.contains('src-warn')));
+      missing=false;await p.locator('#refreshBtn').click();
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.waitForFunction(()=>document.getElementById('viewIncomplete').classList.contains('hidden'));
+      assert.equal(await need.innerText(),'0');
     });
 
     await scenario("6.46: issued rows only in the Issued views; Refresh and My work leave the issued queries alone; Show more", async p=>{

@@ -130,8 +130,10 @@ For each query, in order:
    answer checks) and `total_ms`; `rows` and `bytes`; and `columns`, each
    column's name and SQL type as SQL Server reports it.
 3. **Row keys** (`duplicate_rows`): rows repeating an earlier row's key are a
-   problem (the grain is wrong or a join multiplies rows); rows lacking part of
-   the key are counted as a warning.
+   problem (the grain is wrong or a join multiplies rows). Rows lacking
+   a required key field are counted as a warning. Blank optional contact
+   details still take part in the comparison. A contact without a phone
+   still counts toward permit coverage.
 4. **Coverage** (`coverage`): a companion view (`covers` in its contract)
    against the view it fills in, from the same run: permits it lists that the
    issued summary does not (`extra`), and, where every permit must have a row
@@ -153,7 +155,16 @@ rows, names or values). `--baseline` compares a later run with it:
 Parameterized views run with today's date; `inspections` needs a permit:
 `--param inspections:record=<a permit number>` (values are never in the
 report). `--only issued` (repeatable) audits a single report or view.
-Keep the baseline beside the kit on the city PC; it is not committed.
+Use the **6.93 developer kit** for these checks. Preparing a newer dashboard
+alone leaves the kit's audit tool unchanged. Check each query's `run` and
+`warnings`. A missing permit parameter skips the record-specific query.
+An unknown selection, repeated parameter or invalid value stops the audit
+before any SQL runs. A live audit with no attempted queries fails.
+
+Check for `baseline_written: true` after requesting a baseline. A failed run,
+missing profile or narrower selection that would drop existing queries
+leaves the old file alone. Use a separate filename for a smaller selection.
+Keep the baseline beside the kit on the city PC. Never commit it.
 
 ## Preview view changes without installation
 
