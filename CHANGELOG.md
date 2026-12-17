@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.98
+
+- **Online Permits shows who the Intake task is assigned to** (maintainer's request). The Intake, Needs Information and Left at Intake rows read "Intake: <name>" with the person Accela assigns the Intake task to, and **Filters → Staff** lists those names. Before, every intake row showed nobody, even when Accela had someone assigned. A record nobody is assigned to still shows a dash. These rows are still not counted as anyone's review work in My work.
+
 ## 6.97
 
 - **Refresh one source** updates one report while you keep reading. Slow reports show how long they have been loading. An unchanged report can reuse its in-memory copy after the server checks it.

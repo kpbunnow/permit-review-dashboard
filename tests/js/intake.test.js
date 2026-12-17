@@ -78,9 +78,12 @@ test('every record is an intake item, never a review, listed by its own selector
   assert.equal(p.address, '100 EXAMPLE ST');
   assert.equal(D.recordListed(p), false);
   assert.deepEqual(Array.from(D.selectRecords('intake', [p]), r => r.record_id), ['BLDRES-2099-00201']);
+  // 6.98 (maintainer): the Intake task's assignee in Accela is its staff
+  // name; a record nobody is assigned shows nobody.
   const t = task(D, p);
-  assert.equal(t.rev, '');
-  assert.equal(D.taskStaff(t), '');
+  assert.equal(t.rev, 'Sam Test');
+  assert.equal(D.taskStaff(t), 'Sam Test');
+  assert.equal(task(D, data.permits.get('BLDRES-2099-00202')).rev, '');
 });
 
 test('two groups: Needs Information by Intake status or record status, New submissions otherwise', () => {
