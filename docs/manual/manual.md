@@ -258,6 +258,9 @@ different entry rules. A record does not need a Plan Review task to appear here.
 Every queue lists building permits (BLD) only, and never a permit that the
 Building Code, Zoning or Sign/Letter view lists: those are worked from that
 view. A Historic permit still appears here when it qualifies.
+In the Intake, Needs Information and Left at Intake queues, a row names the
+person Accela assigns the Intake task to ("Intake: name"), and **Filters** →
+**Staff** can show one person's records.
 
 | Queue chip | What it lists |
 |---|---|

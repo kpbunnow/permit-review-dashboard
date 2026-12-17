@@ -138,8 +138,8 @@ var REVIEW_TRACKS = {
          ageThresholds: [], // record age is not a review deadline
          ageDefault: { warn: null, alert: null } },
   // Online intake (59e-intake.js; 6.50 trial): one item per BLD record left
-  // at an open Intake task. A record track (F6): nobody is assigned on
-  // Intake and it is not a review, so no review queue, My work or review
+  // at an open Intake task. A record track (F6): it shows the Intake
+  // task's assignee (6.98) but is not a review, so no review queue, My work or review
   // metric counts it. Ages are business days (from the date filed until a
   // status is set). 6.53: limits from CONFIG.INTAKE.AGE_LIMITS; Left at
   // Intake (sub INTAKE_LEFT_SUB) is never flagged.

@@ -1423,7 +1423,9 @@ ORDER BY B.GA_USERID, B.G6_ACT_NUM;
 #     Application Incomplete are the statuses set while it is open. Completed
 #     Intake tasks end as No Zoning or Plan Review, Package Submitted and
 #     the like (never listed here).
-#   - Nobody is assigned on Intake, so no assignee is read.
+#   - The Intake task's current assignee is read (6.98, maintainer: a record
+#     assigned in Accela showed nobody; 6.50 had assumed nobody is ever
+#     assigned on Intake): the ASGN_* names and G6_ASGN_DD, as TASKS_SQL.
 #   - One record had two open Intake tasks: the latest one (by status date)
 #     is read, so a record is listed once.
 # Contacts come with each row (at most one of each kind): the record Applicant
@@ -1472,6 +1474,9 @@ SELECT A.B1_ALT_ID AS RecordID,
        CONVERT(varchar(30), PD.BALANCE) AS Balance,
        it.SD_APP_DES AS IntakeStatus, it.G6_STAT_DD AS IntakeStatusDate,
        it.SD_COMMENT AS IntakeComment,
+       NULLIF(LTRIM(RTRIM(ISNULL(it.ASGN_FNAME,'') + ' ' + CASE WHEN NULLIF(it.ASGN_MNAME,'') IS NOT NULL
+             THEN it.ASGN_MNAME + ' ' ELSE '' END + ISNULL(it.ASGN_LNAME,''))),'') AS AssignedTo,
+       it.G6_ASGN_DD AS AssignedDate,
        A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
        ap.Name AS ApplicantName, ap.Business AS ApplicantBusiness,
        ap.Phone AS ApplicantPhone, ap.Email AS ApplicantEmail,
@@ -1483,7 +1488,8 @@ FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_AL
              A.B1_PER_TYPE, A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY
 /* INTAKE_CANDIDATES */) AS A
 CROSS APPLY (   -- the open Intake task, the latest by status date
-    SELECT TOP 1 G.SD_APP_DES, G.G6_STAT_DD, G.SD_COMMENT
+    SELECT TOP 1 G.SD_APP_DES, G.G6_STAT_DD, G.SD_COMMENT,
+           G.ASGN_FNAME, G.ASGN_MNAME, G.ASGN_LNAME, G.G6_ASGN_DD
     FROM dbo.GPROCESS AS G
     WHERE G.SERV_PROV_CODE = A.SERV_PROV_CODE AND G.B1_PER_ID1 = A.B1_PER_ID1
       AND G.B1_PER_ID2 = A.B1_PER_ID2 AND G.B1_PER_ID3 = A.B1_PER_ID3

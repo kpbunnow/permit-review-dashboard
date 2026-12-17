@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.97"
+VERSION = "6.98"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -706,7 +706,7 @@ DATABASE_VIEWS = {
                "required": ("RecordID", "FiledDate", "RecordType"),
                "columns": ("RecordStatus", "RecordStatusDate", "RecordGroup", "RecordSubType",
                            "RecordCategory", "Address", "Description", "Balance", "IntakeStatus",
-                           "IntakeStatusDate", "IntakeComment", "AccelaID1", "AccelaID2", "AccelaID3",
+                           "IntakeStatusDate", "IntakeComment", "AssignedTo", "AssignedDate", "AccelaID1", "AccelaID2", "AccelaID3",
                            "ApplicantName", "ApplicantBusiness", "ApplicantPhone", "ApplicantEmail",
                            "ProfType", "ProfName", "ProfBusiness", "ProfPhone", "ProfEmail",
                            "AppContactName", "AppContactPhone", "AppContactEmail"),

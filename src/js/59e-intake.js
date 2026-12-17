@@ -22,8 +22,10 @@
 //   - 6.51 (staff request): three queues in the Online Permits tab
 //     (intakeQueue): Intake (record status Online Submittal), Needs
 //     Information (the rule above) and Left at Intake (every other status).
-//   - Nobody is assigned on Intake, so the queue names nobody (a record
-//     track, F6: these are not reviews, and no review queue counts them).
+//   - The Staff column names the Intake task's current assignee in Accela
+//     (6.98, maintainer: a record assigned in Accela showed nobody; 6.50 had
+//     assumed nobody is assigned on Intake). Still a record track (F6):
+//     these are not reviews, and no review queue or My work counts them.
 // Ages are business days, like the review views: from the date filed while
 // nothing has been set, else from the date the status was set.
 
@@ -68,7 +70,7 @@ function intakeItemFromRow(row){
     needsInfo: intakeNeedsInfo(taskStatus, recordStatus),
     type: issuedTypeText(row), balance: balance, intakeComment: clean(row.IntakeComment),
     active: true, activityKnown: true, complete: false, completionKnown: true,
-    reviewer: "", dept: ""
+    reviewer: clean(row.AssignedTo), assigned: parseDate(clean(row.AssignedDate)), dept: ""
   };
   item.comments = intakeItemComments(item);
   return item;
