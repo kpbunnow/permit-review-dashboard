@@ -134,6 +134,7 @@ function permitMembershipRow(p, records, now){
       return membership;
     }
     if (name === "data-sign") return isSignPermit(p.record_id) ? "1" : "0";
+    if (name === "data-record-id") return p.record_id;
     var match = name.match(/^data-has(.+)$/);
     return match && tasksFor(p, match[1]).length ? "1" : "0";
   }};

@@ -7,47 +7,47 @@ module.exports = async function (scenario, origin) {
     await scenario("Issuance: ready only on full evidence, reasons on every other row", async p=>{
       const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
-        row('ISS-2026-0001')+row('ISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
-        row('ISS-2026-0003','Balance="40.00"').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
+        row('BLDISS-2026-0001')+row('BLDISS-2026-0002','FeeNew="1" FeeNewAmount="80.00"').replace('FeeNew="0" FeeNewAmount="0" ','')+
+        row('BLDISS-2026-0003','Balance="40.00"').replace('Balance="0.00" ','')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
       assert.match(await p.locator('.src-badge[data-report=issuance]').innerText(),/Updated/);
       const text=async id=>p.locator('.rec[data-record-id="'+id+'"]').innerText();
       // 6.46 (staff request): a ready permit's row carries no readiness sentence.
-      assert.doesNotMatch(await text('ISS-2026-0001'),/every fee invoiced|Confirm in Accela before issuing/);
-      assert.match(await text('ISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
-      assert.match(await text('ISS-2026-0003'),/Balance due \$40\.00/);
+      assert.doesNotMatch(await text('BLDISS-2026-0001'),/every fee invoiced|Confirm in Accela before issuing/);
+      assert.match(await text('BLDISS-2026-0002'),/1 fee assessed but not invoiced \(\$80\.00\)/);
+      assert.match(await text('BLDISS-2026-0003'),/Balance due \$40\.00/);
       // 6.21: held only by a balance, the status says so (not Accela's "Ready").
-      assert.equal(await p.locator('.rec[data-record-id="ISS-2026-0003"] .track.on-line .st-pill').innerText(),'Balance due');
-      assert.equal(await p.locator('.rec[data-record-id="ISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready');
+      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0003"] .track.on-line .st-pill').innerText(),'Balance due');
+      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready');
       assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
       // These records do not occur in the main report: Full details must
       // still use their own issuance evidence, not its missing stage flag.
-      await (await openDetails(p.locator('.rec[data-record-id="ISS-2026-0001"]'))).click();
+      await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+Ready to issue/);
       await p.locator('#drawerClose').click();
-      await (await openDetails(p.locator('.rec[data-record-id="ISS-2026-0002"]'))).click();
+      await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0002"]'))).click();
       assert.match(await p.locator('#drawer .dr-record').innerText(),/Permit Issuance\s+At Permit Issuance; needs verification/);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
-      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'ISS-2026-0001');
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLDISS-2026-0001');
     });
 
     await scenario("No-review issuance: lists only permits whose reviews are all Not Required; they stay in Issuance; saved view reopens", async p=>{
       const row=(id,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" AssignedTo="Counter Staff" Address="'+id.slice(-2)+' EXAMPLE ST" Balance="0.00" FeeItems="2" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+
-        row('NRI-2026-0001','NoReview="Y"')+row('NRI-2026-0002','NoReview="Y" Balance="15.00"').replace('Balance="0.00" ','')+
-        row('ISS-2026-0003')+'</Details_Collection></Issuance></Report>';
+        row('BLDNRI-2026-0001','NoReview="Y"')+row('BLDNRI-2026-0002','NoReview="Y" Balance="15.00"').replace('Balance="0.00" ','')+
+        row('BLDISS-2026-0003')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,3);
       await openNoReview(p);await count(p,2);
       const ids=await p.locator('.rec:not(.hidden)').evaluateAll(els=>els.map(e=>e.getAttribute('data-record-id')).sort());
-      assert.deepEqual(ids,['NRI-2026-0001','NRI-2026-0002']);
-      assert.doesNotMatch(await p.locator('.rec[data-record-id="NRI-2026-0001"]').innerText(),/every fee invoiced/);
-      assert.match(await p.locator('.rec[data-record-id="NRI-2026-0002"]').innerText(),/Balance due \$15\.00/);
-      await (await openDetails(p.locator('.rec[data-record-id="NRI-2026-0001"]'))).click();
+      assert.deepEqual(ids,['BLDNRI-2026-0001','BLDNRI-2026-0002']);
+      assert.doesNotMatch(await p.locator('.rec[data-record-id="BLDNRI-2026-0001"]').innerText(),/every fee invoiced/);
+      assert.match(await p.locator('.rec[data-record-id="BLDNRI-2026-0002"]').innerText(),/Balance due \$15\.00/);
+      await (await openDetails(p.locator('.rec[data-record-id="BLDNRI-2026-0001"]'))).click();
       assert.match(await p.locator('#drawer').innerText(),/No plan review needed/);
       await p.locator('#drawerClose').click();
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
@@ -190,16 +190,16 @@ module.exports = async function (scenario, origin) {
       let schema='3',include=true;
       const row=(id,reason,extra)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" NoReviewReason="'+reason+'" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" '+(extra||'')+' />';
       await p.route('**/db/issuance.xml',r=>{
-        let rows=row('NRI-NONE','no_tasks')+row('NRI-EXPLICIT','not_required').replace('FeeNew="0"','FeeNew="1"')+row('NRI-BALANCE','no_tasks').replace('Balance="0"','Balance="25"')+row('ISS-REVIEWED','').replace('NoReview="Y"','NoReview=""');
-        if(!include)rows=rows.replace('RecordID="NRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y"','RecordID="NRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview=""');
+        let rows=row('BLDNRI-NONE','no_tasks')+row('BLDNRI-EXPLICIT','not_required').replace('FeeNew="0"','FeeNew="1"')+row('BLDNRI-BALANCE','no_tasks').replace('Balance="0"','Balance="25"')+row('BLDISS-REVIEWED','').replace('NoReview="Y"','NoReview=""');
+        if(!include)rows=rows.replace('RecordID="BLDNRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y"','RecordID="BLDNRI-NONE" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview=""');
         return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':schema,'X-Dashboard-Freshness':'live'},body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection>'+rows+'</Details_Collection></Report>'});
       });
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await openNoReview(p);await count(p,3);
-      const none=p.locator('.rec[data-record-id="NRI-NONE"]');await none.locator('.details-btn').click();
+      const none=p.locator('.rec[data-record-id="BLDNRI-NONE"]');await none.locator('.details-btn').click();
       assert.match(await p.locator('#drawerBody').innerText(),/No Plan Review or Zoning Review tasks are reported/);
       assert.doesNotMatch(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/);await p.keyboard.press('Escape');
-      const explicit=p.locator('.rec[data-record-id="NRI-EXPLICIT"]');await explicit.locator('.details-btn').click();
+      const explicit=p.locator('.rec[data-record-id="BLDNRI-EXPLICIT"]');await explicit.locator('.details-btn').click();
       assert.match(await p.locator('#drawerBody').innerText(),/every Plan Review.*Not Required/s);await p.keyboard.press('Escape');
       assert.match(await explicit.innerText(),/assessed but not invoiced/);
       await p.locator('.f-cat[value="Permit Ready To Issue"]').locator('..').click();await count(p,1);
@@ -218,14 +218,15 @@ module.exports = async function (scenario, origin) {
         row('BLD-2099-00104','Building','Y')+'</Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Schema':'3','X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
-      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,2);
-      assert.deepEqual(await p.locator('.rec:not(.hidden)').evaluateAll(es=>es.map(e=>e.getAttribute('data-record-id')).sort()),['BLD-2099-00100','ZON-2099-00101']);
+      // 6.95: Online Permits lists BLD permits only, so the zoning permit is left out too.
+      await p.locator('input[name=rt][value=issue]').locator('..').click();await count(p,1);
+      assert.deepEqual(await p.locator('.rec:not(.hidden)').evaluateAll(es=>es.map(e=>e.getAttribute('data-record-id')).sort()),['BLD-2099-00100']);
       await openNoReview(p);await count(p,1);
       assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLD-2099-00100');
     });
 
     await scenario("no-review detail provenance follows live, failed-refresh and downloaded evidence", async p=>{
-      const id='NRI-TEST-PROVENANCE';let fail=false;
+      const id='BLDNRI-TEST-PROVENANCE';let fail=false;
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Details_Collection><Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="2" Task="Permit Issuance" NoReview="Y" Balance="0" FeeNew="0" Holds="0" OtherOpenCount="0" /></Details_Collection></Report>';
       await p.route('**/db/issuance.xml',r=>fail?r.fulfill({status:503,body:'Synthetic unavailable'}):r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
@@ -372,10 +373,11 @@ module.exports = async function (scenario, origin) {
 
     await scenario("intake review: the filed clock stays independent of a joined review's intake date",async p=>{
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
-      const joined=xml.replace('</Details_Collection>','<Details RECORD_ID="BLDRES-2099-00201" Intake_STATUS_DATE="2026-12-08T00:00:00" PlanReview_STATUS="Assigned for Review" /></Details_Collection>');
+      // 6.95: a Zoning review (a Building Code one would leave every Online Permits queue).
+      const joined=xml.replace('</Details_Collection>','<Details RECORD_ID="BLDRES-2099-00201" Intake_STATUS_DATE="2026-12-08T00:00:00" ZoningReview_STATUS="Assigned for Review" /></Details_Collection>');
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:joined}));
       await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
-      await p.goto(origin);await count(p,5);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('input[name=rt][value=issue]').locator('..').click();
       await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
@@ -470,7 +472,8 @@ module.exports = async function (scenario, origin) {
         main('BLDRES-2026-0951','PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved"')+'</Details_Collection>')});});
       const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" />';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
-        body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('ZONRES-2026-0952')+'</Details_Collection></Issuance></Report>'}));
+        body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('BLDRES-2026-0952')+row('ZONRES-2026-0953')+'</Details_Collection></Issuance></Report>'}));
+      // 6.95: the zoning permit (ZONRES) is never counted either: Online Permits lists BLD permits only.
       const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8');
       await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
       await p.addInitScript(()=>{
@@ -487,17 +490,17 @@ module.exports = async function (scenario, origin) {
       release();
       await p.waitForFunction(()=>/^1\s*Ready To Issue/.test((document.querySelector('#queueChips [data-queue-view=issue]')||{}).innerText||''));
       const seen=await p.evaluate(()=>window.__issueChip);
-      assert.ok(!seen.includes('2'), 'Ready To Issue never counted the Building Code permit: '+seen.join(','));
+      assert.ok(!seen.includes('2') && !seen.includes('3'), 'Ready To Issue never counted the Building Code or zoning permit: '+seen.join(','));
       assert.equal(seen[seen.length-1],'1');
     });
 
     await scenario("6.45: reviewer names and status cards follow the view; Ready To Issue leaves out Building Code permits", async p=>{
       const main=(id, review)=>'<Details RECORD_ID="'+id+'" ADDR_LINE="9 Example St" DESCRIPTION="Porch" Intake_STATUS_DATE="2026-11-02T00:00:00" BALANCE_DUE="0" ACTIVE_WORKFLOW="Permit Issuance" '+review+' />';
       await p.route('**/ssrs.xml',r=>r.fulfill({contentType:'application/xml',body:xml.replace('</Details_Collection>',
-        main('BLDRES-2026-0951','PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved"')+main('ZONRES-2026-0952','ZoningReview_STATUS="Approved"')+'</Details_Collection>')}));
+        main('BLDRES-2026-0951','PlanReview_STATUS="Approved" ZoningReview_STATUS="Approved"')+main('BLDRES-2026-0952','ZoningReview_STATUS="Approved"')+'</Details_Collection>')}));
       const row=(id)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" StatusDate="2026-12-01T00:00:00" Address="9 EXAMPLE ST" Balance="0.00" FeeItems="1" FeeNew="0" FeeNewAmount="0" Holds="0" OtherOpenCount="0" />';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},
-        body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('ZONRES-2026-0952')+'</Details_Collection></Issuance></Report>'}));
+        body:'<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance" DashboardSource="database"><Issuance><Details_Collection>'+row('BLDRES-2026-0951')+row('BLDRES-2026-0952')+'</Details_Collection></Issuance></Report>'}));
       await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       const names=()=>p.locator('#reviewerList .revpill:not(.hidden)').allInnerTexts().then(a=>a.map(t=>t.trim()).sort());
       const plan=await names();
@@ -524,7 +527,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.card[data-cat="Approved \u2013 Awaiting Other Review"]').isVisible(), false);
       // Ready To Issue: the permit Building Code lists is left out.
       await p.locator('input[name=rt][value=issue]').locator('..').click();
-      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="ZONRES-2026-0952"]:not(.hidden)'));
+      await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0952"]:not(.hidden)'));
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2026-0951"]').isVisible(), false);
       await p.locator('input[name=rt][value=plan]').locator('..').click();
       await p.waitForFunction(()=>document.querySelector('.rec[data-record-id="BLDRES-2026-0951"]:not(.hidden)'));
