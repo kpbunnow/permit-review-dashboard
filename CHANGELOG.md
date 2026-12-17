@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.96
+
+**Online Permits** also leaves out permits worked in Zoning or Sign/Letter (maintainer's request). No queue lists a permit that the Zoning or Sign/Letter view lists, as 6.95 already did for Building Code. Historic permits still appear, for example in Ready To Issue, when they qualify.
+
 ## 6.95
 
 **Online Permits** lists only the permits its clerks work (maintainer's request):

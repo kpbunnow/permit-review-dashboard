@@ -256,7 +256,8 @@ Mansion Hill or Adjacent to Landmark. The contact panel offers the
 Online Permits brings intake and issuance work into one tab. Its queues have
 different entry rules. A record does not need a Plan Review task to appear here.
 Every queue lists building permits (BLD) only, and never a permit that the
-Building Code view lists: those are worked from Building Code.
+Building Code, Zoning or Sign/Letter view lists: those are worked from that
+view. A Historic permit still appears here when it qualifies.
 
 | Queue chip | What it lists |
 |---|---|
