@@ -83,3 +83,28 @@ test('a queue chip counts what its list shows, without Building Code permits', (
   // Until the main report has loaded, the chip says it is waiting.
   assert.equal(D.queueChipCount(D.reviewTypeDef(queue), 'issue', {intake: ok, issuance: ok}), '\u2026');
 });
+
+// 6.96 (maintainer): nor a permit the Zoning or Sign/Letter view lists;
+// a Historic permit still shows in Ready To Issue when it qualifies.
+test('Zoning and Sign/Letter permits stay out; Historic permits qualify', () => {
+  const D = domain();
+  ONLINE.forEach(id => {
+    const ex = Array.from(D.reviewTypeDef(id).excludes);
+    assert.ok(ex.includes('haszon'), id);
+    assert.ok(!ex.includes('hashist'), id);
+  });
+  const zoned = issuancePermit(D, 'BLDRES-2099-00005');
+  D.mergeRow(zoned, {RECORD_ID: 'BLDRES-2099-00005', ZoningReview_STATUS: 'Approved', ACTIVE_WORKFLOW: 'Permit Issuance'});
+  assert.equal(D.permitInReviewType(zoned, 'zon'), true);
+  assert.equal(D.permitInReviewType(zoned, 'issue'), false);
+  assert.equal(D.permitInReviewType(zoned, 'noreview'), false);
+
+  const fs = require('fs'), path = require('path');
+  const permits = new Map();
+  D.mergeHistoricRows(permits, D.parseHistoricXml(fs.readFileSync(path.join(__dirname, '../fixtures/historic_report.xml'), 'utf8')));
+  const hist = Array.from(permits.values()).find(p => /^BLD/i.test(p.record_id) && D.permitInReviewType(p, 'hist'));
+  assert.ok(hist, 'the fixture has a BLD Historic permit');
+  Object.assign(hist, {has_iss: true, iss_tasks: issuancePermit(D, hist.record_id).iss_tasks});
+  assert.equal(D.permitInReviewType(hist, 'hist'), true);
+  assert.equal(D.permitInReviewType(hist, 'issue'), true);
+});

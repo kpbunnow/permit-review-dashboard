@@ -350,6 +350,10 @@ var REVIEW_TYPES = [
   // queues' chips wait for the main report, which says what Building Code
   // lists. Staff: "Permits in the building code section should never appear
   // in this group." ZON sign permits at issuance used to appear too.
+  // 6.96 (maintainer): nor a permit the Zoning or Sign/Letter view lists
+  // (excludes "haszon": both list permits with a Zoning review). Historic
+  // permits stay: "Historic permits should show in the ready to issue list
+  // when they qualify."
   // A trial until staff checked it against Accela (roadmap C1); accepted
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
   // 6.51 (staff request): the tab is Online Permits, the clerks' tab for
@@ -362,7 +366,7 @@ var REVIEW_TYPES = [
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     // That flag comes from the main report, so its chip waits for it too
     // (6.55: a cold start on an intake queue briefly counted those permits).
-    requires: ["hasiss"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    requires: ["hasiss"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -388,7 +392,7 @@ var REVIEW_TYPES = [
   // Online Permits tab (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
     queueOf: "issue", queueLabel: "No review needed (trial)", alsoLoads: ["intake", "main"],
-    selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: ["hasplan"],
+    selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: ["hasplan", "haszon"],
     countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
@@ -418,7 +422,7 @@ var REVIEW_TYPES = [
   { id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
     loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -429,7 +433,7 @@ var REVIEW_TYPES = [
   { id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
     loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -440,7 +444,7 @@ var REVIEW_TYPES = [
   { id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
-    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
     loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
