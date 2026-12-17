@@ -23,7 +23,7 @@ const EXPORTS = [
   "workflowFlag", "taskFlagFields", "taskCompleted", "taskActive", "taskOutstanding", "taskSetAside", "taskRowOpen",
   "inspectionOutcome", "inspectionSummaryState", "inspectionTone", "issuedInspectionCategory", "taskAddsRecord",
   "listCopyCell", "listCopyTable", "LIST_COPY_COLUMNS",
-  "browserLine", "diagnosticsLines", "validDiagnostics", "validWorkerStats", "workerStatsLine", "problemCheckSummary", "problemAgeText", "problemReportText", "problemSubject", "notePageError", "PROBLEM",
+  "browserLine", "diagnosticsLines", "validDiagnostics", "validWorkerStats", "workerStatsLine", "problemCheckSummary", "problemAgeText", "problemReportText", "problemSubject", "notePageError", "PROBLEM", "PROBLEM_KINDS", "problemKind", "problemRecordId", "validSupportLog", "problemServerLogLines", "problemSelectionLines", "problemIncompleteLines", "problemSourceErrorLines", "problemErrorCode", "problemSetupLines", "problemTrailLines", "noteProblemAction", "PROBLEM_TRAIL", "problemUsageTop", "problemUsageLines", "problemLocalStamp", "problemClock", "problemControlName", "problemControlValue",
   "openAccela", "openAccelaWindow", "inAppWindow", "accelaSupportLine", "applyModuleOverride",
   "scheduleReportPaint",
   "permitMembershipRow", "renderRecordPlaceholder", "taskCategoryMatches",

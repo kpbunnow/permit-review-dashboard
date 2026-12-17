@@ -547,7 +547,7 @@ module.exports = async function (scenario, origin) {
       await p.locator('#supportDetails > summary').click();
       await p.locator('#problemBtn').click();
       assert.equal(await p.locator('#problemDialog').isVisible(), true);
-      assert.equal(await p.evaluate(() => document.activeElement.id), 'problemWhat');
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'problemKind');
       await p.waitForFunction(() => /maintainer@example\.com/.test(document.getElementById('problemTo').textContent));
       await p.locator('#problemWhat').fill('Refresh shows nothing');
       let preview = await p.locator('#problemPreview').textContent();
@@ -629,5 +629,92 @@ module.exports = async function (scenario, origin) {
       assert.equal(await status(), '');
       assert.match(await preview(), /- ssrs: fail \[primary\]/);
     });
+    // 6.94: the report asks the right questions and carries what the person
+    // had chosen and done, with names and searches only by consent.
+    await scenario("6.94: Report a problem carries the selections, the trail, the open permit and the server's warnings", async p => {
+      let logHeader = null;
+      await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({version:"6.94",
+        support_email:"maintainer@example.com", app:"desktop app", server_minutes:75, python:"3.14",
+        sources:{main:"auto", historic:"auto", land_use:"database"}})}));
+      await p.route("**/support_log.json", r => { logHeader = r.request().headers()["x-permit-dashboard"];
+        r.fulfill({contentType:"application/json", body:JSON.stringify({count:3, lines:[
+          {minutes_ago:2, level:"WARNING", text:"Site Plan from live Accela data failed (504); using the daily copy"}]})}); });
+      await p.goto(origin); await count(p, 4);
+      await p.evaluate(() => localStorage.removeItem('permit-dash-usage'));
+      await p.locator('#q').fill('TEST-2026-0002'); await p.locator('#q').press('Enter');
+      await count(p, 1);
+      const rec = p.locator('.rec[data-record-id="TEST-2026-0002"]');
+      await (await openDetails(rec)).click();
+      assert.equal(await p.locator('#drawer').isVisible(), true);
+      // Full details is modal: it is closed before the header can be used,
+      // and the permit last opened there is still offered.
+      await p.keyboard.press('Escape');
+      await p.locator('#problemBtn').click();
+      assert.equal(await p.locator('#problemDialog').isVisible(), true);
+      // The open permit is offered and can be cleared.
+      assert.equal(await p.locator('#problemRecord').inputValue(), 'TEST-2026-0002');
+      await p.locator('#problemKind').selectOption('data');
+      assert.match(await p.locator('#problemTryingLabel').textContent(), /What were you looking for/);
+      await p.locator('#problemTrying').fill('The plan review status');
+      await p.locator('#problemExpected').fill('Approved, as in Accela');
+      await p.locator('#problemWhat').fill('It shows In Review');
+      await p.locator('#problemOften').selectOption('Every time I do this');
+      await p.locator('#problemImpact').selectOption('I can work around it');
+      await p.waitForFunction(() => /Recent server warnings \(3/.test(document.getElementById('problemPreview').textContent));
+      assert.equal(logHeader, 'diagnose');
+      let text = await p.locator('#problemPreview').textContent();
+      for (const part of ['Kind of report: Information is wrong or missing', 'What were you looking for?\nThe plan review status',
+        'What happened:\nIt shows In Review', 'How often: Every time I do this', 'Effect on work: I can work around it',
+        'Permit or record: TEST-2026-0002', 'Search: \u201cTEST-2026-0002\u201d', 'Shown: 1 of ', 'Full details window: not open',
+        'Incomplete information:', 'local (UTC', 'Running in: the desktop app', 'server running 1 h 15 min', 'Site Plan database',
+        'Display: theme', 'Recent actions (oldest first', 'changed #q', 'clicked permit row: Full details', 'now in Building Code Review',
+        '- 2 min ago WARNING Site Plan from live Accela data failed (504); using the daily copy', 'Use on this computer since']) {
+        assert.ok(text.includes(part), part);
+      }
+      // Leaving names out drops the search text; clearing the permit drops it.
+      await p.locator('#problemIncludeNames').uncheck();
+      await p.locator('#problemRecord').fill('');
+      text = await p.locator('#problemPreview').textContent();
+      assert.match(text, /Search: \(left out\)/);
+      assert.match(text, /Permit or record: \(not given\)/);
+      assert.doesNotMatch(text, /TEST-2026-\d{4}/);
+      // The trail never quotes a control's text.
+      assert.doesNotMatch(text, /Full details for/);
+      await p.keyboard.press('Escape');
+    });
+
+    await scenario("6.94: the connection checks run on their own when a report the open view needs has failed", async p => {
+      let asked = 0;
+      await p.route("**/historic.xml", r => r.fulfill({status:500, contentType:"text/plain", body:"The report server returned HTTP 500."}));
+      await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({support_email:""})}));
+      await p.route("**/diagnostics.json", r => { asked++;
+        r.fulfill({contentType:"application/json", body:JSON.stringify({schema_version:1, result:"fail",
+          checks:[{check:"ssrs_historic", status:"fail", message:"The report server did not answer.", role:"primary"}]})}); });
+      await p.goto(origin); await count(p, 4);
+      // A view that does not read the failed report: no automatic run.
+      await p.locator('#problemBtn').click();
+      await p.waitForTimeout(150);
+      assert.equal(asked, 0);
+      await p.keyboard.press('Escape');
+      await p.locator('input[name=rt][value=hist]').locator('..').click();
+      await p.waitForFunction(() => /Incomplete information/.test(document.getElementById('viewIncomplete').textContent));
+      await p.locator('#problemBtn').click();
+      await p.waitForFunction(() => /Checks finished/.test(document.getElementById('problemStatus').textContent));
+      assert.equal(asked, 1);
+      const text = await p.locator('#problemPreview').textContent();
+      assert.match(text, /- ssrs_historic: fail \[primary\]/);
+      assert.match(text, /Report failures:\n- Historic[^:]*: fetch, HTTP 500/);
+      assert.match(text, /Historic[^\n]* could not be loaded \(fetch, HTTP 500\)/);
+      assert.match(text, /Recent server warnings: (could not be read|not available)/);
+    });
+
+    await scenario("6.94: the error screen opens an error report", async p => {
+      await p.route("**/support.json", r => r.fulfill({contentType:"application/json", body:JSON.stringify({support_email:""})}));
+      await p.goto(origin); await count(p, 4);
+      await p.evaluate(() => { document.getElementById('problemKind').value = ''; document.getElementById('problemBtnError').click(); });
+      assert.equal(await p.locator('#problemKind').inputValue(), 'error');
+      assert.match(await p.locator('#problemWhatLabel').textContent(), /word for word/);
+    });
+
     await require('../manual/smoke.cjs')(scenario, origin);
 };

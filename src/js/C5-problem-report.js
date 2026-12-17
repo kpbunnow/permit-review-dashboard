@@ -18,8 +18,53 @@
 // their mail program like the contact emails. The address comes from
 // support_email in launcher_settings.ini (/support.json); blank leaves the
 // draft without a recipient.
+//
+// 6.94: most reports still needed a reply before anything could be fixed, so
+// the dialog now asks for what is needed (the kind of report, what the person
+// was trying to do, what they expected, what happened, how often, how much it
+// affects their work, and the permit it happened on) and the report adds what
+// the page knows (C6-problem-context.js): the selections on screen, the last
+// actions, the incomplete-information notes, each report's failure stage and
+// code, how this computer runs the dashboard, the server's recent warnings
+// (/support_log.json, scrubbed on the server), and counts of which views and
+// controls are used here. "An idea or request" uses the same dialog, so staff
+// can say what would help with the work they were doing. The checks run on
+// their own when a report the open view needs has failed.
 
-var PROBLEM = { email: "", checks: null, checking: false, errors: [], run: 0, abort: null };
+var PROBLEM = { email: "", checks: null, checking: false, errors: [], run: 0, abort: null,
+  server: null, log: null, lastRecord: "", pageStarted: new Date() };
+
+// Each kind of report asks its own three questions. "often" names the
+// frequency choices.
+var PROBLEM_OFTEN = ["This is the first time", "Sometimes", "Every time I do this"];
+var PROBLEM_USE_OFTEN = ["Every day", "A few times a week", "Now and then"];
+var PROBLEM_IMPACT = ["I cannot do my work", "I can work around it", "It is not urgent"];
+var PROBLEM_KINDS = [
+  {id: "error", label: "Something shows an error or will not load", trying: "What were you trying to do?",
+    expected: "What did you expect to happen?", what: "What happened instead? Copy any message on the screen word for word."},
+  {id: "data", label: "Information is wrong or missing", trying: "What were you looking for?",
+    expected: "What should it show? (For example, what Accela shows.)", what: "What does the dashboard show instead?"},
+  {id: "slow", label: "It is slow", trying: "What were you doing when it was slow?",
+    expected: "About how long did it take?", what: "Anything else you noticed?"},
+  {id: "hard", label: "It is hard to use or confusing", trying: "What were you trying to do?",
+    expected: "What did you expect?", what: "What made it hard?"},
+  {id: "idea", label: "An idea or a request for something new", trying: "What part of your work is this for?",
+    expected: "What would help? (A view, a filter, a column, a button, an email, a total...)",
+    what: "How do you do it today without it?", useOften: true},
+  {id: "other", label: "Something else", trying: "What were you trying to do?",
+    expected: "What did you expect?", what: "What happened?"}
+];
+
+function problemKind(id){
+  for (var i = 0; i < PROBLEM_KINDS.length; i++) if (PROBLEM_KINDS[i].id === id) return PROBLEM_KINDS[i];
+  return null;
+}
+
+// A permit or record number as typed: letters, digits and dashes only.
+function problemRecordId(v){
+  var t = String(v || "").trim().toUpperCase();
+  return /^[A-Z0-9][A-Z0-9-]{2,39}$/.test(t) ? t : "";
+}
 var PROBLEM_MAX_ERRORS = 5;
 var PROBLEM_MAX_TEXT = 2000;          // what the person types, at most
 var PROBLEM_MAX_CHECKS = 40;          // more than --diagnose has ever listed
@@ -129,8 +174,10 @@ function problemAgeText(seconds){
 
 // Remember where an uncaught page error happened (not its message).
 function notePageError(err, at){
-  PROBLEM.errors.push({ at: at || new Date(), where: errorLocation(err) });
+  var where = errorLocation(err);
+  PROBLEM.errors.push({ at: at || new Date(), where: where });
   if (PROBLEM.errors.length > PROBLEM_MAX_ERRORS) PROBLEM.errors.shift();
+  noteProblemAction("page error: " + where, at);
 }
 
 // "Edge 131", "Chrome 131", or "Other browser": the name and major version
@@ -141,7 +188,7 @@ function browserLine(ua){
   if (m) return "Edge " + m[1];
   m = /\bFirefox\/(\d+)/.exec(s);
   if (m) return "Firefox " + m[1];
-  m = /\bChrome\/(\d+)/.exec(s);
+  m = /(?:\b|Headless)Chrome\/(\d+)/.exec(s);
   if (m) return "Chrome " + m[1];
   return "Other browser";
 }
@@ -202,24 +249,77 @@ function problemSubject(version){
   return "Permit Dashboard problem report (v" + (version || "unknown") + ")";
 }
 
-// The whole message. Pure: everything it reports is passed in.
+// The whole message. Pure: everything it reports is passed in. The person's
+// answers come first, then where they were and what they did, then the
+// dashboard's own state, so the top of the email reads as a report.
 function problemReportText(info){
-  var what = String(info.what || "").trim().slice(0, PROBLEM_MAX_TEXT);
-  var lines = ["What happened:", what || "(not described)", "",
-    "Where: " + info.where,
-    "When: " + (info.at ? info.at.toISOString() : "unknown"),
-    "Browser: " + info.browser + ", window " + info.screen, ""];
+  var clip = function(v){ return String(v || "").trim().slice(0, PROBLEM_MAX_TEXT); };
+  var kind = problemKind(info.kind);
+  var what = clip(info.what);
+  var lines = ["Kind of report: " + (kind ? kind.label : "(not chosen)"), ""];
+  var ask = kind || PROBLEM_KINDS[0];
+  if (info.trying !== undefined) lines.push(ask.trying, clip(info.trying) || "(not answered)", "");
+  if (info.expected !== undefined) lines.push(ask.expected, clip(info.expected) || "(not answered)", "");
+  lines.push("What happened:", what || "(not described)", "");
+  var often = PROBLEM_OFTEN.concat(PROBLEM_USE_OFTEN).indexOf(info.often) >= 0 ? info.often : "";
+  var impact = PROBLEM_IMPACT.indexOf(info.impact) >= 0 ? info.impact : "";
+  if (info.often !== undefined) lines.push((kind && kind.useOften ? "How often it would be used: " : "How often: ") + (often || "(not answered)"));
+  if (info.impact !== undefined) lines.push("Effect on work: " + (impact || "(not answered)"));
+  if (info.record !== undefined) lines.push("Permit or record: " + (problemRecordId(info.record) || "(not given)"));
+  if (info.often !== undefined || info.record !== undefined) {
+    lines.push("[If you took a screenshot, paste it here (Ctrl+V).]", "");
+  }
+  lines.push("Where: " + info.where);
+  lines = lines.concat(info.selections || []);
+  if (info.incomplete) lines = lines.concat(info.incomplete);
+  lines.push("When: " + (info.at ? (info.local ? info.local + "; " : "") + info.at.toISOString() : "unknown"));
+  lines.push("Browser: " + info.browser + ", window " + info.screen);
+  lines = lines.concat(info.setup || []);
+  lines.push("");
+  if (info.trail) lines = lines.concat(info.trail, [""]);
   lines = lines.concat(info.summary || []);
+  if (info.sourceErrors && info.sourceErrors.length) lines = lines.concat(info.sourceErrors);
   lines.push("");
   if (!info.errors || !info.errors.length) lines.push("Recent page errors: none");
   else {
     lines.push("Recent page errors:");
     info.errors.forEach(function(e){ lines.push("- " + e.at.toISOString() + " " + e.where); });
   }
+  if (info.serverLog !== undefined) {
+    lines.push("");
+    lines = lines.concat(problemServerLogLines(info.serverLog));
+  }
   lines.push("");
   lines = lines.concat(diagnosticsLines(info.checks, info.reports));
-  lines.push("", "(Automatic diagnostics omit permit records and file paths. Your description is included as entered; review everything before sharing.)");
+  if (info.usage) lines = lines.concat([""], info.usage);
+  lines.push("", "(Automatic details omit record data and file paths. Your answers, the permit number and your search are included as shown; review everything before sharing.)");
   return lines.join("\n");
+}
+
+// The server's recent warnings (6.94). Its answer is checked like the
+// connection checks: plain short text, small whole numbers, known levels.
+function validSupportLog(answer){
+  if (!answer || typeof answer !== "object" || Array.isArray(answer) || !Array.isArray(answer.lines) || answer.lines.length > 50) return null;
+  var whole = function(v){ return typeof v === "number" && isFinite(v) && v >= 0 && v < 1e9 && Math.floor(v) === v; };
+  if (!whole(answer.count)) return null;
+  var lines = [];
+  for (var i = 0; i < answer.lines.length; i++) {
+    var l = answer.lines[i];
+    if (!l || typeof l !== "object" || !whole(l.minutes_ago) || ["WARNING", "ERROR", "CRITICAL"].indexOf(l.level) < 0 ||
+        typeof l.text !== "string" || l.text.length > 300) return null;
+    lines.push({minutes_ago: l.minutes_ago, level: l.level, text: l.text});
+  }
+  return {count: answer.count, lines: lines};
+}
+
+function problemServerLogLines(log){
+  if (!log) return ["Recent server warnings: not available"];
+  if (log.error) return ["Recent server warnings: could not be read (" + log.error + ")"];
+  if (!log.lines.length) return ["Recent server warnings: none since the server started"];
+  var head = "Recent server warnings (" + log.count + " since the server started" + (log.count > log.lines.length ? ", last " + log.lines.length + " shown" : "") + "):";
+  return [head].concat(log.lines.map(function(l){
+    return "- " + (l.minutes_ago === 0 ? "now" : l.minutes_ago + " min ago") + " " + l.level + " " + problemPlain(l.text, 240);
+  }));
 }
 
 function problemWhere(){
@@ -230,18 +330,89 @@ function problemWhere(){
   return (section ? section.label + " > " : "") + (def.label || rt) + " (" + rt + ")";
 }
 
+function problemValue(id){ var el = document.getElementById(id); return el ? el.value : ""; }
+
 function currentProblemText(){
+  var now = new Date(), names = !!document.getElementById("problemIncludeNames").checked;
+  var selections, incomplete;
+  try { selections = problemSelectionLines(problemSelections(), names); } catch (e) { selections = ["Selections: could not be read"]; }
+  var section = sectionDef(_layoutSection || sectionOf(reviewType()));
+  try { incomplete = section && section.layout ? null : problemIncompleteLines(viewCompleteness(reviewType(), STATE.reports, now)); }
+  catch (e2) { incomplete = ["Incomplete information: could not be read"]; }
   return problemReportText({
-    what: document.getElementById("problemWhat").value,
+    kind: problemValue("problemKind"),
+    trying: problemValue("problemTrying"),
+    expected: problemValue("problemExpected"),
+    what: problemValue("problemWhat"),
+    often: problemValue("problemOften"),
+    impact: problemValue("problemImpact"),
+    record: problemValue("problemRecord"),
     where: problemWhere(),
-    at: new Date(),
+    selections: selections,
+    incomplete: incomplete,
+    at: now,
+    local: problemLocalStamp(now),
     browser: browserLine(navigator.userAgent),
     screen: window.innerWidth + "x" + window.innerHeight,
+    setup: problemSetupLines(PROBLEM.server, PROBLEM.pageStarted, now).concat([problemDisplayLine()]),
+    trail: problemTrailLines(PROBLEM_TRAIL.items),
     summary: supportSummaryLines(),
+    sourceErrors: problemSourceErrorLines(REPORT_SOURCES),
     errors: PROBLEM.errors,
+    serverLog: PROBLEM.log,
     checks: PROBLEM.checks,
-    reports: STATE.reports
+    reports: STATE.reports,
+    usage: problemUsageLines(problemUsageRead())
   });
+}
+
+// The questions follow the kind of report.
+function syncProblemKind(){
+  var kind = problemKind(problemValue("problemKind")) || PROBLEM_KINDS[0];
+  document.getElementById("problemTryingLabel").textContent = kind.trying;
+  document.getElementById("problemExpectedLabel").textContent = kind.expected;
+  document.getElementById("problemWhatLabel").textContent = kind.what;
+  document.getElementById("problemOftenLabel").textContent = kind.useOften ? "How often would you use it?" : "How often does it happen?";
+  fillProblemSelect("problemOften", kind.useOften ? PROBLEM_USE_OFTEN : PROBLEM_OFTEN);
+}
+
+function fillProblemSelect(id, values, first){
+  var el = document.getElementById(id), keep = el.value;
+  var key = values.join("\u0001");
+  if (el.getAttribute("data-values") === key) return;
+  el.setAttribute("data-values", key);
+  el.innerHTML = '<option value="">' + esc(first || "Choose\u2026") + '</option>' + values.map(function(v){
+    return '<option value="' + esc(v) + '">' + esc(v) + '</option>';
+  }).join("");
+  el.value = values.indexOf(keep) >= 0 ? keep : "";
+}
+
+// Run the checks without being asked when a report the open view needs has
+// failed, or the page could not load at all: those are the reports that most
+// need them, and the person may not know the button is there.
+function problemNeedsChecks(){
+  if (PROBLEM.checks || PROBLEM.checking) return false;
+  if (_lastLoadError && !_lastGoodData) return true;
+  var section = sectionDef(_layoutSection || sectionOf(reviewType()));
+  if (section && section.layout) return !!(typeof ARR === "object" && ARR.problem);
+  try {
+    return viewCompleteness(reviewType(), STATE.reports, new Date()).some(function(x){
+      return ["unavailable", "stale", "dependency unavailable"].indexOf(x.state) >= 0;
+    });
+  } catch (e) { return false; }
+}
+
+function loadProblemServerLog(){
+  var hdr = {};
+  hdr["X-Permit-Dashboard"] = "diagnose";
+  return fetch("/support_log.json", { cache: "no-store", headers: hdr })
+    .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function(answer){ PROBLEM.log = validSupportLog(answer) || {error: "unexpected answer"}; },
+      function(err){
+        var msg = err && err.message;
+        PROBLEM.log = {error: /^HTTP \d{3}$/.test(msg) ? msg : "the local server did not answer"};
+      })
+    .then(function(){ if (document.getElementById("problemDialog").open) paintProblemPreview(); });
 }
 
 function paintProblemPreview(){
@@ -251,20 +422,31 @@ function paintProblemPreview(){
     : "No support address is set on this computer; add the maintainer's address to the draft.";
 }
 
-function openProblemReport(){
+function openProblemReport(ev){
   var dlg = document.getElementById("problemDialog");
   document.getElementById("problemStatus").textContent = "";
+  // Opened from the error screen: it is an error report.
+  var kindEl = document.getElementById("problemKind");
+  if (!kindEl.value && ev && ev.currentTarget && ev.currentTarget.id === "problemBtnError") kindEl.value = "error";
+  syncProblemKind();
+  // The permit open in Full details, or the last one opened, as a starting
+  // point the person can clear.
+  var rec = document.getElementById("problemRecord");
+  if (!rec.value) rec.value = (_drawer.id !== null ? _drawer.id : PROBLEM.lastRecord) || "";
   paintProblemPreview();
   if (dlg.showModal && !dlg.open) dlg.showModal(); else dlg.setAttribute("open", "");
-  document.getElementById("problemWhat").focus();
+  kindEl.focus();
   fetch("/support.json", { cache: "no-store" })
     .then(function(r){ return r.ok ? r.json() : {}; })
     .then(function(info){
       var picks = splitEmails(info && info.support_email);
       PROBLEM.email = picks.length === 1 ? picks[0] : "";
+      PROBLEM.server = info && typeof info === "object" && !Array.isArray(info) ? info : null;
       paintProblemPreview();
     })
     .catch(function(){ /* opened from a file, or an older server: no address */ });
+  loadProblemServerLog();
+  if (problemNeedsChecks()) runProblemChecks();
 }
 
 function runProblemChecks(){
@@ -277,7 +459,7 @@ function runProblemChecks(){
   var timer = setTimeout(function(){ timedOut = true; if (controller) controller.abort(); }, CONFIG.PROBLEM_CHECKS_TIMEOUT_MS);
   PROBLEM.checking = true;
   btn.disabled = true;
-  status.textContent = "Checking the connections (usually under a minute)…";
+  status.textContent = "Checking the connections (usually under a minute). You can keep writing; the result is added when it finishes.";
   var hdr = {};
   hdr["X-Permit-Dashboard"] = "diagnose";
   var opts = { cache: "no-store", headers: hdr };
@@ -370,7 +552,20 @@ function wireProblemReport(){
   ["problemBtn", "problemBtnError"].forEach(function(id){
     document.getElementById(id).addEventListener("click", openProblemReport);
   });
-  document.getElementById("problemWhat").addEventListener("input", paintProblemPreview);
+  fillProblemSelect("problemKind", PROBLEM_KINDS.map(function(k){ return k.id; }), "Choose one\u2026");
+  Array.prototype.forEach.call(document.getElementById("problemKind").options, function(o){
+    var k = problemKind(o.value);
+    if (k) o.textContent = k.label;
+  });
+  fillProblemSelect("problemImpact", PROBLEM_IMPACT);
+  syncProblemKind();
+  ["problemTrying", "problemExpected", "problemWhat", "problemRecord"].forEach(function(id){
+    document.getElementById(id).addEventListener("input", paintProblemPreview);
+  });
+  document.getElementById("problemKind").addEventListener("change", function(){ syncProblemKind(); paintProblemPreview(); });
+  ["problemOften", "problemImpact", "problemIncludeNames"].forEach(function(id){
+    document.getElementById(id).addEventListener("change", paintProblemPreview);
+  });
   document.getElementById("problemChecksBtn").addEventListener("click", runProblemChecks);
   document.getElementById("problemEmailBtn").addEventListener("click", createProblemEmail);
   document.getElementById("problemCopyBtn").addEventListener("click", copyProblemText);

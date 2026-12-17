@@ -81,7 +81,38 @@ class EndpointTests(unittest.TestCase):
         sd.set_support_email("maintainer@example.com")
         status, body = self.get("/support.json")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"version": sd.VERSION, "support_email": "maintainer@example.com"})
+        info = json.loads(body)
+        self.assertEqual((info["version"], info["support_email"]), (sd.VERSION, "maintainer@example.com"))
+        # 6.94: how this server runs, in fixed words and numbers only.
+        self.assertEqual(set(info), {"version", "support_email", "app", "server_minutes", "python", "sources"})
+        self.assertIn(info["app"], ("desktop app", "console", "service", "unknown"))
+        self.assertIsInstance(info["server_minutes"], int)
+        self.assertEqual(set(info["sources"]), {"main", "historic", "land_use"})
+        for value in info["sources"].values():
+            self.assertIn(value, sd.DATA_SOURCES)
+
+    def test_support_names_how_the_server_was_started(self):
+        self.addCleanup(setattr, sd, "RUNNING_AS", sd.RUNNING_AS)
+        for kind, said in (("desktop app", "desktop app"), ("console", "console"), ("a path C:/x", "unknown")):
+            sd.RUNNING_AS = kind
+            self.assertEqual(json.loads(self.get("/support.json")[1])["app"], said)
+
+    def test_recent_warnings_need_the_dashboard_header_and_are_scrubbed(self):
+        if sd.RECENT_PROBLEMS not in sd.log.handlers:      # another test may have removed it
+            sd.log.addHandler(sd.RECENT_PROBLEMS)
+            self.addCleanup(sd.log.removeHandler, sd.RECENT_PROBLEMS)
+        self.assertEqual(self.get("/support_log.json")[0], 403)
+        self.assertEqual(self.get("/support_log.json", {sd.ACCELA_OPEN_HEADER: "open"})[0], 403)
+        sd.log.warning("Could not read %s: %s", "Permit_Review_Dashboard.html", r"denied: C:\Users\someone\x.html")
+        status, body = self.get("/support_log.json", {sd.ACCELA_OPEN_HEADER: "diagnose"})
+        self.assertEqual(status, 200)
+        answer = json.loads(body)
+        self.assertGreaterEqual(answer["count"], 1)
+        # Other tests' threads may log too, so look for this line.
+        mine = [line for line in answer["lines"] if line["text"].startswith("Could not read")]
+        self.assertEqual(mine[-1], {"level": "WARNING", "minutes_ago": 0,
+                                    "text": "Could not read Permit_Review_Dashboard.html: denied: <path>"})
+        self.assertNotIn("someone", body.decode("ascii"))
 
     def test_checks_need_the_dashboard_header(self):
         with mock.patch.object(sd, "collect_diagnostics") as collect:
@@ -154,7 +185,67 @@ class EndpointTests(unittest.TestCase):
             self.assertNotEqual(status, 200)
             status, _ = self.get("/support.json", {"Host": "evil.example.com"})
             self.assertNotEqual(status, 200)
+            status, _ = self.get("/support_log.json", {"Host": "evil.example.com", sd.ACCELA_OPEN_HEADER: "diagnose"})
+            self.assertNotEqual(status, 200)
         collect.assert_not_called()
+
+
+class SupportLogScrubTests(unittest.TestCase):
+    """6.94: a server warning goes into a problem report only after paths,
+    addresses, email addresses, quoted values and this computer's user and
+    machine names are taken out, and only the last lines are kept."""
+
+    def test_private_parts_are_taken_out(self):
+        cases = {
+            r"Update check failed (OSError: [Errno 2] \\server\share\x); running 6.9":
+                "Update check failed (OSError: [Errno 2] <path> running 6.9",
+            r"Permission denied: C:\Users\someone\x.html": "Permission denied: <path>",
+            "Refused a request addressed to host 'evil.example'": "Refused a request addressed to host <text>",
+            "see https://x.example/a?b=1 and /home/u/file.txt for a@b.example.com":
+                "see <address> and <path> for <email>",
+            "Site Plan from live Accela data failed (504); using the daily copy":
+                "Site Plan from live Accela data failed (504); using the daily copy",
+            "first line\nsecond line C:\\x": "first line",
+            "tab\there \u00e9": "tab here",
+        }
+        for raw, want in cases.items():
+            self.assertEqual(sd.scrub_support_text(raw, []), want, raw)
+        self.assertEqual(sd.scrub_support_text("jdoe on PC-123 failed; jdoes kept", ["PC-123", "jdoe"]),
+                         "<name> on <name> failed; jdoes kept")
+        self.assertEqual(len(sd.scrub_support_text("x" * 500, [])), sd.SUPPORT_LOG_TEXT)
+
+    def test_only_the_last_warnings_are_kept(self):
+        keeper = sd._RecentProblems()
+        keeper.identity = []
+        logger = sd.logging.getLogger("permit_dashboard.scrubtest")
+        logger.propagate = False
+        logger.addHandler(keeper)
+        self.addCleanup(logger.removeHandler, keeper)
+        logger.info("not kept")
+        for i in range(sd.SUPPORT_LOG_LINES + 5):
+            logger.warning("warning %d", i)
+        logger.error("bad %s", object())
+        snap = keeper.snapshot()
+        self.assertEqual(snap["count"], sd.SUPPORT_LOG_LINES + 6)
+        self.assertEqual(len(snap["lines"]), sd.SUPPORT_LOG_LINES)
+        self.assertEqual(snap["lines"][0]["text"], "warning 6")
+        self.assertEqual(snap["lines"][-1]["level"], "ERROR")
+        self.assertTrue(snap["lines"][-1]["text"].startswith("bad <"))
+
+    def test_a_message_that_cannot_be_written_does_not_raise(self):
+        keeper = sd._RecentProblems()
+        record = sd.logging.LogRecord("x", sd.logging.WARNING, "f", 1, "%d", ("not a number",), None)
+        keeper.emit(record)
+        self.assertEqual(keeper.snapshot()["lines"][0]["text"], "a message that could not be written")
+
+    def test_the_desktop_app_says_so(self):
+        self.addCleanup(setattr, sd, "RUNNING_AS", sd.RUNNING_AS)
+        with mock.patch.object(la, "read_settings", return_value={}), \
+                mock.patch.object(la, "apply_data_sources"), \
+                mock.patch.object(la, "run_app", return_value=0), \
+                mock.patch.object(sd, "setup_logging"):
+            self.assertEqual(la._main(ROOT, ROOT, ["--no-update"]), 0)
+        self.assertEqual(sd.RUNNING_AS, "desktop app")
 
 
 if __name__ == "__main__":

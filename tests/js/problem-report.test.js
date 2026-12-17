@@ -78,7 +78,7 @@ test('the report holds every part, in order', () => {
   const order = ['What happened:', 'The list stays empty after Refresh', 'Where: Building Code Review > Building Code (plan)',
     'When: 2026-12-12T15:00:00.000Z', 'Browser: Edge 158, window 1366x900', 'Server version: 6.57',
     'Recent page errors:', '- 2026-12-12T15:00:00.000Z TypeError in renderAll < apply', 'Connection checks: pass (for this page',
-    'Automatic diagnostics omit permit records'];
+    'Automatic details omit record data'];
   let from = 0;
   order.forEach(part => { const i = text.indexOf(part, from); assert.ok(i >= from, part); from = i; });
 });
@@ -188,4 +188,116 @@ test('database query process counts are kept only as whole numbers', () => {
   assert.equal(lines[lines.length - 1], '- database query processes (information): started 2, reused 14, answered 15, failed 1, timed out 0, ended when idle 1, fallbacks 1; now waiting 1, busy 0');
   assert.equal(lines[0], 'Connection checks: pass (for this page: everything checked works)');
   assert.equal(d.workerStatsLine({running: false, fallbacks: 0}), '- database query processes (information): not kept running here; fallbacks 0');
+});
+
+// 6.94: guided questions, context and the server's recent warnings.
+test('each kind asks its own questions and the answers lead the report', () => {
+  const d = D();
+  assert.deepEqual(Array.from(d.PROBLEM_KINDS, k => k.id), ['error', 'data', 'slow', 'hard', 'idea', 'other']);
+  const text = d.problemReportText({kind: 'idea', trying: 'Weekly issuance totals', expected: 'A count per week',
+    what: 'I count by hand', often: 'Every day', impact: 'It is not urgent', record: ' bldres-2099-00001 ',
+    where: 'Building Code Review > Issuance (iss)', selections: ['Search: none'], incomplete: ['Incomplete information: none flagged'],
+    at: new Date('2026-12-17T15:00:00Z'), local: '2026-12-17 9:00:00 AM local (UTC-06:00)', browser: 'Edge 158', screen: '1x1',
+    setup: ['Running in: the desktop app'], trail: ['Recent actions: none recorded'], summary: ['Server version: 6.94'],
+    sourceErrors: [], errors: [], serverLog: {count: 0, lines: []}, checks: null, usage: ['Use on this computer: nothing counted yet']});
+  const order = ['Kind of report: An idea or a request for something new', 'What part of your work is this for?', 'Weekly issuance totals',
+    'What would help?', 'A count per week', 'What happened:', 'I count by hand', 'How often it would be used: Every day',
+    'Effect on work: It is not urgent', 'Permit or record: BLDRES-2099-00001', 'paste it here', 'Where: Building Code Review > Issuance (iss)',
+    'Search: none', 'Incomplete information: none flagged', 'When: 2026-12-17 9:00:00 AM local (UTC-06:00); 2026-12-17T15:00:00.000Z',
+    'Running in: the desktop app', 'Recent actions: none recorded', 'Server version: 6.94', 'Recent page errors: none',
+    'Recent server warnings: none since the server started', 'Connection checks: not run', 'Use on this computer'];
+  let from = 0;
+  order.forEach(part => { const i = text.indexOf(part, from); assert.ok(i >= from, part); from = i; });
+});
+
+test('unknown choices and odd record numbers are not passed through', () => {
+  const d = D();
+  const text = d.problemReportText({kind: 'bogus', trying: '', expected: '', what: '', often: 'whenever <b>', impact: 'x',
+    record: 'BLD 1; DROP', where: 'x', at: new Date(0), browser: 'b', screen: 's', summary: [], errors: [], checks: null});
+  assert.match(text, /^Kind of report: \(not chosen\)/);
+  assert.match(text, /How often: \(not answered\)/);
+  assert.match(text, /Effect on work: \(not answered\)/);
+  assert.match(text, /Permit or record: \(not given\)/);
+  assert.equal(d.problemRecordId('ldrres-2099-1'), 'LDRRES-2099-1');
+  assert.equal(d.problemRecordId('<x>'), '');
+});
+
+test('server warnings are checked, then listed newest last', () => {
+  const d = D();
+  assert.equal(d.validSupportLog(null), null);
+  assert.equal(d.validSupportLog({count: 1, lines: [{minutes_ago: 1, level: 'DEBUG', text: 'x'}]}), null);
+  assert.equal(d.validSupportLog({count: -1, lines: []}), null);
+  assert.equal(d.validSupportLog({count: 1, lines: [{minutes_ago: 1, level: 'ERROR', text: 'x'.repeat(301)}]}), null);
+  const log = d.validSupportLog({count: 30, extra: 1, lines: [{minutes_ago: 0, level: 'WARNING', text: 'Site Plan from live Accela data failed (504); using the daily copy', raw: 'dropped'}]});
+  assert.deepEqual([...d.problemServerLogLines(log)], ['Recent server warnings (30 since the server started, last 1 shown):',
+    '- now WARNING Site Plan from live Accela data failed (504); using the daily copy']);
+  assert.deepEqual([...d.problemServerLogLines(null)], ['Recent server warnings: not available']);
+  assert.deepEqual([...d.problemServerLogLines({error: 'HTTP 404'})], ['Recent server warnings: could not be read (HTTP 404)']);
+});
+
+test('selections name staff and searches only with consent', () => {
+  const d = D();
+  const s = {search: '123 Example St', cats: ['Needs Review'], needSubs: [], preset: 'mine', myReviewer: 'Pat Example',
+    revs: ['Pat Example', 'Sam Test'], groups: [], taskType: '', count: '12 of 340 permits shown', capped: 0, drawerOpen: true};
+  const without = d.problemSelectionLines(s, false).join('\n');
+  assert.doesNotMatch(without, /Example|Sam Test/);
+  assert.match(without, /Search: \(left out\)/);
+  assert.match(without, /Staff: 2 names \(names left out\)/);
+  assert.match(without, /Queue: mine, reviewer \(name left out\)/);
+  assert.match(without, /Shown: 12 of 340 permits shown/);
+  assert.match(without, /Full details window: open/);
+  const withNames = d.problemSelectionLines(s, true).join('\n');
+  assert.match(withNames, /Search: \u201c123 Example St\u201d/);
+  assert.match(withNames, /Staff: Pat Example, Sam Test/);
+  const insp = d.problemSelectionLines({layout: 'routes', mode: 'today', search: '', inspectors: ['Lee Placeholder'], categories: [],
+    statuses: ['Scheduled'], hideDone: true, sort: 'time', folded: 2, drawerOpen: false}, false).join('\n');
+  assert.match(insp, /Inspections view: today's inspections/);
+  assert.match(insp, /Inspectors: 1 inspector \(names left out\); category: none; status: Scheduled; hide completed: yes; sort: time/);
+  assert.match(insp, /Folded groups: 2/);
+});
+
+test('report failures give the stage and code, never the message', () => {
+  const d = D();
+  const err = new Error('HTTP 502\n\n<html>BLDRES-2099-00001 at C:\\Users\\someone</html>');
+  err.stage = 'fetch';
+  const t = new Error('Main request timed out'); t.stage = 'fetch'; t.timedOut = true;
+  const lines = d.problemSourceErrorLines({main: {label: 'Main', error: err}, historic: {label: 'Historic', error: null}, x: {label: 'X', error: t}});
+  assert.deepEqual([...lines], ['Report failures:', '- Main: fetch, HTTP 502', '- X: fetch, timed out']);
+  assert.deepEqual([...d.problemSourceErrorLines({})], []);
+});
+
+test('setup lines say how the dashboard runs, and an older server says so', () => {
+  const d = D();
+  const start = new Date('2026-12-17T14:00:00Z'), now = new Date('2026-12-17T15:05:00Z');
+  assert.deepEqual([...d.problemSetupLines({app: 'desktop app', server_minutes: 125, python: '3.14',
+    sources: {main: 'auto', historic: 'database', land_use: 'auto'}}, start, now)],
+    ['Running in: the desktop app; page open 1 h 5 min; server running 2 h 5 min; Python 3.14',
+     'Data source settings: main auto, Historic database, Site Plan auto']);
+  assert.match(d.problemSetupLines(null, start, now)[0], /^Running in: unknown \(an older server/);
+});
+
+test('the action trail keeps the last 25, and page errors join it', () => {
+  const d = D();
+  for (let i = 0; i < 30; i++) d.noteProblemAction('clicked #b' + i, new Date(2026, 11, 17, 9, 0, i));
+  assert.equal(d.PROBLEM_TRAIL.items.length, 25);
+  assert.equal(d.PROBLEM_TRAIL.items[0].text, 'clicked #b5');
+  const err = new TypeError('x'); err.stack = 'TypeError: x\n    at renderAll (a:1:1)';
+  d.notePageError(err, new Date(2026, 11, 17, 9, 1, 0));
+  const lines = d.problemTrailLines(d.PROBLEM_TRAIL.items);
+  assert.equal(lines[0], 'Recent actions (oldest first, this computer\'s clock):');
+  assert.equal(lines[lines.length - 1], '- 9:01:00 AM page error: TypeError in renderAll');
+  assert.deepEqual([...d.problemTrailLines([])], ['Recent actions: none recorded']);
+});
+
+test('usage counts list the most used first and ignore bad entries', () => {
+  const d = D();
+  assert.deepEqual([...d.problemUsageTop({a: 2, b: 5, c: 'x', e: -1, f: 2}, 2)], ['b 5', 'a 2']);
+  const lines = d.problemUsageLines({since: '2026-12-01', views: {'Zoning (zon)': 4}, actions: {'#copyListBtn': 3}});
+  assert.deepEqual([...lines], ['Use on this computer since 2026-12-01 (counts only):', '- views opened: Zoning (zon) 4', '- controls used most: #copyListBtn 3']);
+  assert.deepEqual([...d.problemUsageLines({since: 'x', views: {}, actions: {}})], ['Use on this computer: nothing counted yet']);
+});
+
+test('the browser line also reads Chromium without its brand', () => {
+  const d = D();
+  assert.equal(d.browserLine('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36'), 'Chrome 140');
 });

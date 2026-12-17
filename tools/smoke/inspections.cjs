@@ -499,6 +499,8 @@ module.exports = async function (scenario, origin) {
     await openSupport(p);
     await p.locator('#problemBtn').click();
     assert.match(await p.locator('#problemPreview').innerText(), /Where: Inspections \(insp\)/);
+    // 6.94: the Inspections choices, not the hidden permit view's filters.
+    assert.match(await p.locator('#problemPreview').innerText(), /Inspections view: today's inspections\nSearch: none\nInspectors: /);
     await p.keyboard.press('Escape');
     await p.locator('#sectionSwitch input[value=bcr]').locator('..').click();
     await p.locator('#problemBtn').click();

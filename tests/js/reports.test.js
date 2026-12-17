@@ -34,7 +34,7 @@ test('support source and aggregate state follow committed metadata, including la
   const reports = {main: {ok: true, at, source: 'server', via: 'database'},
     landuse: {ok: false, requested: false}, tasks: {ok: false, requested: true, source: 'server'}};
   assert.equal(D.supportSourceSummary(reports), 'database');
-  assert.equal(D.supportSourceName(reports.tasks), 'not established');
+  assert.equal(D.supportSourceName(reports.tasks), 'local server (backend not stated)');
   assert.equal(D.supportLoadState(reports, false, null, true), 'partial');
   reports.tasks.ok = true; reports.tasks.at = at; reports.tasks.via = 'database';
   assert.equal(D.supportLoadState(reports, false, null, true), 'ready');

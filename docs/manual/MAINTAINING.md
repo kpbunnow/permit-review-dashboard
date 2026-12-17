@@ -55,7 +55,7 @@ every chapter.
 | Record links, copying and email | `40-accela.js`, `72-contacts.js`, `A0-event-wiring.js` | Reading a permit row; Email templates; Accela and email FAQs |
 | Saved filters and personal tracking | `71-saved-filters.js`, `64-work-storage.js`, `65-work-center.js` | Save my filters; My work & team |
 | Metrics and daily intake observations | `90-metrics.js`, `91-history.js`, `59e-intake.js` | Metrics |
-| Data refresh, missing sources and support | `57-reports.js`, `D0-init.js`, `C5-problem-report.js` | Refreshing data; Recovery; Report a problem |
+| Data refresh, missing sources and support | `57-reports.js`, `D0-init.js`, `C5-problem-report.js`, `C6-problem-context.js` | Refreshing data; Recovery; Report a problem |
 
 Paths in the middle column are under `src/js/`, except the fixed SQL in
 `report_scripts.py`. This is a documentation map, not another status register.
