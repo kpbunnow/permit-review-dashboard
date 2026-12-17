@@ -264,6 +264,14 @@
      count sits at the right. Opened notes take a line of their own. */
   .status-strip { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin:0 0 12px; }
   .status-strip .src-badges { margin:0; }
+  .source-refresh { font-size:13px; color:var(--accent); }
+  .source-refresh summary { font-weight:600; }
+  .source-refresh[open] { flex-basis:100%; }
+  .source-refresh button { margin:0 6px 4px 0; }
+  .source-refresh button[aria-disabled=true] { opacity:.65; cursor:wait; }
+  .source-progress { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .source-progress:empty { display:none; }
+  @media print { .source-refresh, .source-progress { display:none; } }
   .status-strip .searchrow { margin:0 0 0 auto; }
   .status-strip .countbar { margin:0; }
   .status-strip .searchrow { display:flex; align-items:center; gap:10px; }

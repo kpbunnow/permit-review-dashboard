@@ -4,6 +4,79 @@
 const {assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
+    await scenario("single source refresh waits, reuses identical data and rejects a mismatched confirmation", async p=>{
+      const token='a'.repeat(64), requests=[];
+      let release;
+      const wait=new Promise(resolve=>{release=resolve;});
+      await p.route('**/ssrs.xml',async r=>{
+        requests.push(r.request().headers()['x-dashboard-snapshot']);
+        if(requests.length===2)await wait;
+        const headers={'X-Dashboard-Snapshot':requests.length===3?'b'.repeat(64):token};
+        return requests.length===1 || requests.length===4 ?
+          r.fulfill({headers,contentType:'application/xml',body:xml}):r.fulfill({headers,status:204});
+      });
+      await p.goto(origin);await count(p,4);
+      await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      let others=0;
+      p.on('request',r=>{if(/\.xml$/.test(r.url())&&!r.url().endsWith('/ssrs.xml'))others++;});
+      await p.locator('#sourceRefresh summary').click();
+      const btn=p.locator('#sourceChoices [data-source=main]');
+      await p.evaluate(()=>{window.original=document.querySelector('#list .rec:not(.hidden)');});
+      await btn.click();
+      try{
+        await p.waitForFunction(()=>/Active workflow \(\d+ s\)/.test(document.getElementById('sourceProgress').textContent));
+        assert.ok(await p.evaluate(()=>window.original.isConnected));
+        assert.ok(await p.locator('#refreshBtn').isDisabled());
+      }finally{release();}
+      const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await done();
+      assert.ok(await p.evaluate(()=>window.original.isConnected));
+      assert.match(await p.locator('#supportSummary').textContent(),/unchanged \(reused in memory\)/);
+      assert.equal(await p.locator('#sourceProgress').textContent(),'');
+      await btn.click();await done();
+      assert.match(await btn.innerText(),/Retry/);
+      await count(p,4);
+      await btn.click();await done();
+      assert.doesNotMatch(await btn.innerText(),/Retry/);
+      assert.deepEqual(requests,['new',token,token,token]);
+      assert.equal(others,0);
+    });
+
+    await scenario("file replacement invalidates reuse and late replies cannot end a newer refresh", async p=>{
+      const token='c'.repeat(64);
+      let hold;
+      let first=true;
+      await p.route('**/ssrs.xml',route=>{
+        if(!first){hold(route);return;}
+        first=false;
+        return route.fulfill({contentType:'application/xml',body:xml,headers:{'X-Dashboard-Snapshot':token}});
+      });
+      await p.goto(origin);await count(p,4);
+      const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await done();
+      await p.locator('#sourceRefresh summary').click();
+      const btn=p.locator('#sourceChoices [data-source=main]');
+      const request=async()=>{
+        const intercepted=new Promise(resolve=>{hold=resolve;});
+        await btn.click();return intercepted;
+      };
+      const old=await request();
+      assert.equal(old.request().headers()['x-dashboard-snapshot'],token);
+      const manual='<Report xmlns="Permit_Active_Workflow"><Details RECORD_ID="TEST-MANUAL" PlanReview_STATUS="Assigned for Review" /></Report>';
+      await p.locator('#fileInput').setInputFiles({name:'chosen.xml',mimeType:'application/xml',buffer:Buffer.from(manual)});
+      await count(p,1);await done();
+      const next=await request();
+      assert.equal(next.request().headers()['x-dashboard-snapshot'],'new');
+      const response=p.waitForResponse('**/ssrs.xml');
+      await old.fulfill({status:204,headers:{'X-Dashboard-Snapshot':token}});
+      await (await response).finished();
+      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.ok(await p.locator('#refreshBtn').isDisabled());
+      await count(p,1);
+      await next.fulfill({contentType:'application/xml',body:xml});
+      await done();await count(p,4);
+    });
+
     await scenario("reports load with the section that uses them, once, and My work loads them all", async p=>{
       const hits={landuse:0,tasks:0};let release;const gate=new Promise(r=>{release=r;});
       await p.route('**/landuse.xml',async r=>{hits.landuse++;await gate;await r.fulfill({contentType:'application/xml',body:landUseXml});});
@@ -60,6 +133,20 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.cpanel').isVisible(),true);assert.equal(await row.locator('.tmpl-body').evaluate(el=>el.classList.contains('open')),true);
       assert.equal(await row.locator('input[type=radio]:checked').inputValue(),template);assert.equal(await row.locator('.pick:checked').getAttribute('data-email'),email);
       assert.equal(await row.locator('.pick:checked').evaluate(el=>el===document.activeElement),true);
+    });
+
+    await scenario("refresh keeps Full details contact choices and keyboard focus", async p=>{
+      await p.goto(origin);await count(p,4);
+      const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await done();
+      await (await openDetails(p.locator('.rec[data-record-id="TEST-2026-0001"]'))).click();
+      const pick=p.locator('#drawerBody .pick').first();
+      await pick.check();await pick.focus();
+      const email=await pick.getAttribute('data-email');
+      await p.evaluate(()=>document.getElementById('refreshBtn').click());await done();
+      assert.equal(await pick.getAttribute('data-email'),email);
+      assert.ok(await pick.isChecked());
+      assert.ok(await pick.evaluate(el=>el===document.activeElement));
     });
 
     await scenario("refresh removal returns row focus to a visible search control",async p=>{

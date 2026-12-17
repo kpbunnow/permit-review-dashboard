@@ -90,3 +90,13 @@ test('the check itself catches work that grows with the square of the rows', () 
   const build = n => Array.from({length: n}, (_, i) => i);
   assert.throws(() => assertLinear('quadratic', build, quadratic, 800), /800 rows took/);
 });
+
+test('building searchable list shells scales with the number of permits', () => {
+  const D = load();
+  D.STATE.today = NOW;
+  assertLinear('searchable rows', n => Array.from(D.parseReportXml(mainXml(n), 'Synthetic').permits.values()), permits => {
+    const html = permits.map(p => D.renderRecordPlaceholder(p)).join('');
+    assert.equal((html.match(/class="rec rec-shell"/g) || []).length, permits.length);
+    assert.doesNotMatch(html, /details-btn|class="tracks"/);
+  }, 1500);
+});

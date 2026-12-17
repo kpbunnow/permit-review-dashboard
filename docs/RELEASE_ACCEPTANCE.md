@@ -20,6 +20,41 @@ for this private repository require a plan upgrade. This work does not claim
 to enable repository-enforced protection. Check all PR jobs and the current
 head before merging; the implementation PRs followed this process.
 
+## Repeat for each release
+
+Record the date, version, commit, account role, test environment and result
+(pass, fail, blocked or no suitable case). Keep case details on the city
+workstation. Use a fresh copy of this list for each candidate.
+
+### Automated checks
+
+- [ ] Verify the tested commit matches the PR and the base is current. Check
+  both OS jobs and all browser groups including Edge. Check the source
+  manifest, rebuilt page, manual, developer kit and release archive.
+- [ ] Run the synthetic list checks in [performance.test.js](../tests/js/performance.test.js),
+  [issuance.cjs](../tools/smoke/issuance.cjs) and [sources.cjs](../tools/smoke/sources.cjs).
+  Check delayed replies, file replacement, failed requests, identical reports
+  and opened batches. Print and Copy list must include all matching rows.
+
+### City pilot before distribution
+
+- [ ] With an authorized account, follow the [SQL audit steps](SQL_DEVELOPMENT_LOOP.md).
+  Keep the baseline locally. Compare three slowest SQL and end-to-end times
+  against Support details. Ask the DBA for plans only for repeatable SQL delays.
+- [ ] Use **Refresh one source** on a long list with search and filters on.
+  Confirm time, source, row count, badge and changed records. Open another
+  batch, then check the record in view, keyboard focus, comments and contact
+  selections after a refresh. Confirm failure and recovery using synthetic
+  files or a test environment. Never issue from incomplete information.
+- [ ] Check each Online Permits queue against Accela. Include a BLD permit
+  with Historic only, a non-BLD record and permits also under Building Code,
+  Zoning and Sign/Letter. Check counts and the exclusion rules after refresh.
+- [ ] Clear the optional permit number and turn off names in **Report a problem**.
+  Reopen it. Confirm the preview and copied text match without sending a draft.
+- [ ] Repeat role-sensitive checks with a second authorized account. Record
+  unresolved items, a rollback version and the release decision. Keep pending
+  city and DBA checks separate from CI. My work & team acceptance stays deferred.
+
 ## City Windows acceptance before distributing a release
 
 These steps require an authorized staff account and city network/VPN. Automated

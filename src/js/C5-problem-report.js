@@ -432,7 +432,9 @@ function openProblemReport(ev){
   // The permit open in Full details, or the last one opened, as a starting
   // point the person can clear.
   var rec = document.getElementById("problemRecord");
-  if (!rec.value) rec.value = (_drawer.id !== null ? _drawer.id : PROBLEM.lastRecord) || "";
+  // Follow a different permit on reopen only if staff have not edited or
+  // deliberately cleared this field.
+  if (!PROBLEM.recordEdited) rec.value = (_drawer.id !== null ? _drawer.id : PROBLEM.lastRecord) || "";
   paintProblemPreview();
   if (dlg.showModal && !dlg.open) dlg.showModal(); else dlg.setAttribute("open", "");
   kindEl.focus();
@@ -509,7 +511,7 @@ function runProblemChecks(){
 // Make the draft: the same route, length rule and clipboard step as the
 // contact emails (planEmail / sendSelectedEmails).
 function createProblemEmail(){
-  var body = currentProblemText();
+  var body = document.getElementById("problemPreview").textContent;
   var plan = planEmail(PROBLEM.email ? [PROBLEM.email] : [], problemSubject(STATE.serverVersion), body);
   openMailDraft(plan, function(how){
     document.getElementById("problemStatus").textContent = {
@@ -521,7 +523,7 @@ function createProblemEmail(){
 }
 
 function copyProblemText(){
-  copyText(currentProblemText(), function(ok){
+  copyText(document.getElementById("problemPreview").textContent, function(ok){
     document.getElementById("problemStatus").textContent = ok
       ? "Copied. Paste it into an email or chat to the dashboard maintainer."
       : "Could not copy. Select the text below and copy it by hand.";
@@ -559,6 +561,7 @@ function wireProblemReport(){
   });
   fillProblemSelect("problemImpact", PROBLEM_IMPACT);
   syncProblemKind();
+  document.getElementById("problemRecord").addEventListener("input", function(){ PROBLEM.recordEdited = true; });
   ["problemTrying", "problemExpected", "problemWhat", "problemRecord"].forEach(function(id){
     document.getElementById(id).addEventListener("input", paintProblemPreview);
   });

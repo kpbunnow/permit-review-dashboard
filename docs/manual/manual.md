@@ -673,6 +673,14 @@ and filters stay on. Large or separate views load when you open them. For
 example, Issued permits refreshes while open, or loads again when you return
 to it after a refresh elsewhere.
 
+To check one report, select **Refresh one source** beside the status
+badges. Choose the report. You can keep reading while it loads. After a
+few seconds, the page shows how long the wait has been. A report may
+also need to load a missing report it relies on. Check the other badges
+before acting. Use **Refresh data** to update the reports for your current work.
+If you opened an XML file, refreshing its source replaces it with server
+data when the request succeeds.
+
 ![Report status badges](images/source-unavailable.png "Historic and Issuance show Unavailable. The other views still work.")
 
 | Message | Meaning and next step |

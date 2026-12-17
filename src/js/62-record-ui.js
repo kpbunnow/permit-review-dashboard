@@ -12,11 +12,85 @@
 // report (statuses, names, addresses) is carried into the new rows.
 // ============================================================================
 
+function recordControlSelector(active){
+  // Prefer what identifies the control by meaning (an id, the phone number
+  // it dials, the address it ticks, the template it picks) over position.
+  var selector = null;
+  if (active.id) selector = "#" + cssEscape(active.id);
+  else if (active.hasAttribute("data-dial"))
+    selector = '[data-dial="' + cssEscape(active.getAttribute("data-dial")) + '"]';
+  else if (active.matches(".pick"))
+    selector = '.pick[data-email="' + cssEscape(active.getAttribute("data-email")) + '"]';
+  else if (active.matches("input[type=radio]"))
+    selector = 'input[type=radio][value="' + cssEscape(active.value) + '"]';
+  else if (active.matches(".task-comments summary")) {
+    var t = active.closest(".track");
+    selector =
+      '.track[data-trk="' +
+      cssEscape(t.getAttribute("data-trk")) +
+      '"][data-label="' +
+      cssEscape(t.getAttribute("data-label")) +
+      '"] .task-comments summary';
+  } else if (active.classList.length)
+    selector = active.tagName.toLowerCase() + "." + cssEscape(active.classList[0]);
+  return selector;
+}
+
+function contactChoices(panel){
+  var template = panel.querySelector("input[type=radio]:checked");
+  return {
+    templateOpen: !!panel.querySelector(".tmpl-body.open"),
+    template: template ? template.value : "",
+    selected: Array.from(panel.querySelectorAll(".pick:checked")).map(function(e){
+      return e.getAttribute("data-email");
+    })
+  };
+}
+function restoreContactChoices(panel, state){
+  var body = panel.querySelector(".tmpl-body"),
+    toggle = panel.querySelector(".tmpl-toggle");
+  if (body) body.classList.toggle("open", state.templateOpen);
+  if (toggle) toggle.setAttribute("aria-expanded", String(state.templateOpen));
+  panel.querySelectorAll(".pick").forEach(function(e){
+    e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
+  });
+  var choice = panel.querySelector('input[type=radio][value="' + cssEscape(state.template) + '"]');
+  if (choice && !choice.disabled) choice.checked = true;}
+
+// Sample the first visible record below the sticky filters. Avoid a layout
+// read on every row, even when thousands of records are on the page.
+function readingPosition(){
+  if (!window.scrollY || !document.elementFromPoint || drawerIsOpen()) return null;
+  var bar = document.querySelector(".filterbar"), list = document.getElementById("list");
+  var line = Math.max(0, bar ? bar.getBoundingClientRect().bottom : 0);
+  if (!list || list.getBoundingClientRect().top > line) return null;
+  for (var offset = 1; offset <= 65; offset += 16) {
+    var hit = document.elementFromPoint(window.innerWidth / 2, line + offset);
+    var row = hit && hit.closest("#list .rec");
+    if (row) return { id: row.getAttribute("data-record-id"), top: row.getBoundingClientRect().top };
+  }
+  return null;
+}
+
+// Large lists use estimated heights off screen. A newly visible block can
+// change size for a few frames. Stop immediately on user scroll or rebuild.
+function alignReadingPosition(row, top, frames){
+  var delta = row.getBoundingClientRect().top - top;
+  if (Math.abs(delta) >= 1) window.scrollBy(0, delta);
+  var y = window.scrollY;
+  if (frames) requestAnimationFrame(function(){
+    if (row.isConnected && window.scrollY === y && row.getClientRects().length)
+      alignReadingPosition(row, top, frames - 1);
+  });
+}
+
 // Record, per row, what is open or selected, plus the focused control as a
 // selector that will find the same control in the rebuilt row.
 function captureRecordUi(){
-  var saved = { rows: new Map(), focus: null, y: window.scrollY };
+  var saved = { rows: new Map(), focus: null, y: window.scrollY, anchor: readingPosition(),
+    limit: _appliedView === reviewType() ? _rowLimit : null };
   listRows().forEach(function(row){
+    if (row.classList.contains("rec-shell")) return;
     var panel = row.querySelector(".cpanel"),
       hydrated = panel && panel.getAttribute("data-hydrated") === "1";
     // Comments are keyed by track and task label, not position: the new
@@ -32,41 +106,13 @@ function captureRecordUi(){
         comments: comments,
         hydrated: hydrated,
         contactOpen: panel && !panel.classList.contains("hidden"),
-        templateOpen: !!(panel && panel.querySelector(".tmpl-body.open")),
-        template:
-          hydrated && panel.querySelector("input[type=radio]:checked")
-            ? panel.querySelector("input[type=radio]:checked").value
-            : "",
-        selected: hydrated
-          ? Array.from(panel.querySelectorAll(".pick:checked")).map(function(e){
-              return e.getAttribute("data-email");
-            })
-          : []
+        choices: hydrated ? contactChoices(panel) : null
       });
   });
   var active = document.activeElement,
     row = active && active.closest("#list .rec");
   if (row) {
-    // Prefer what identifies the control by meaning (an id, the phone number
-    // it dials, the address it ticks, the template it picks) over position.
-    var selector = null;
-    if (active.id) selector = "#" + cssEscape(active.id);
-    else if (active.hasAttribute("data-dial"))
-      selector = '[data-dial="' + cssEscape(active.getAttribute("data-dial")) + '"]';
-    else if (active.matches(".pick"))
-      selector = '.pick[data-email="' + cssEscape(active.getAttribute("data-email")) + '"]';
-    else if (active.matches("input[type=radio]"))
-      selector = 'input[type=radio][value="' + cssEscape(active.value) + '"]';
-    else if (active.matches(".task-comments summary")) {
-      var t = active.closest(".track");
-      selector =
-        '.track[data-trk="' +
-        cssEscape(t.getAttribute("data-trk")) +
-        '"][data-label="' +
-        cssEscape(t.getAttribute("data-label")) +
-        '"] .task-comments summary';
-    } else if (active.classList.length)
-      selector = active.tagName.toLowerCase() + "." + cssEscape(active.classList[0]);
+    var selector = recordControlSelector(active);
     saved.focus = { record: row.getAttribute("data-record-id"), selector: selector };
   }
   return saved;
@@ -109,15 +155,7 @@ function restoreRecordUi(saved, focus){
         hydrateContactPanel(panel);
         panel.classList.toggle("hidden", !state.contactOpen);
         row.querySelector(".cbtn").setAttribute("aria-expanded", String(state.contactOpen));
-        var body = panel.querySelector(".tmpl-body"),
-          toggle = panel.querySelector(".tmpl-toggle");
-        if (body) body.classList.toggle("open", state.templateOpen);
-        if (toggle) toggle.setAttribute("aria-expanded", String(state.templateOpen));
-        panel.querySelectorAll(".pick").forEach(function(e){
-          e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
-        });
-        var choice = panel.querySelector('input[type=radio][value="' + cssEscape(state.template) + '"]');
-        if (choice && !choice.disabled) choice.checked = true;
+        restoreContactChoices(panel, state.choices);
       }
     });
   if (focus && saved.focus) {
@@ -131,6 +169,12 @@ function restoreRecordUi(saved, focus){
       return;
     }
     target.focus({ preventScroll: true });
-    window.scrollTo(0, saved.y);
+  }
+  if (focus && (saved.anchor || saved.focus)) {
+    var anchor = saved.anchor && document.querySelector('#list .rec[data-record-id="' + cssEscape(saved.anchor.id) + '"]');
+    drawThroughRecord(anchor);
+    if (anchor && anchor.getClientRects().length)
+      alignReadingPosition(anchor, saved.anchor.top, 3);
+    else window.scrollTo(0, saved.y);
   }
 }

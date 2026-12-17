@@ -291,10 +291,10 @@ class HandlerTests(unittest.TestCase):
         os.chdir(cls._old_cwd)
         cls._tmp.cleanup()
 
-    def _req(self, path, method="GET", host=None):
+    def _req(self, path, method="GET", host=None, headers=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
-            conn.request(method, path, headers={"Host": host} if host else {})
+            conn.request(method, path, headers={"Host": host} if host else (headers or {}))
             resp = conn.getresponse()
             return resp.status, dict(resp.getheaders()), resp.read()
         finally:
@@ -323,6 +323,24 @@ class HandlerTests(unittest.TestCase):
     def test_head_requests(self):
         self.assertEqual(self._req("/health", "HEAD")[0], 200)
         self.assertEqual(self._req("/nope", "HEAD")[0], 404)
+
+    def test_same_report_skips_only_the_body_and_never_skips_a_source_check(self):
+        header = "X-Dashboard-Snapshot"
+        xml = b"<Report/>"
+        with mock.patch.object(sd, "fetch_ssrs_xml", return_value=xml) as fetch:
+            status, headers, body = self._req(sd.PROXY_PATH, headers={header: "new"})
+            self.assertEqual((status, body), (200, xml))
+            token = headers[header]
+            status, checked, body = self._req(sd.PROXY_PATH, headers={header: token})
+            self.assertEqual((status, body), (204, b""))
+            self.assertNotIn("Content-Length", checked)
+            self.assertEqual(checked[header], token)
+            self.assertIn("X-Dashboard-Freshness", checked)
+            fetch.return_value = b"<Report>changed</Report>"
+            self.assertEqual(self._req(sd.PROXY_PATH, headers={header: token})[0], 200)
+            fetch.side_effect = sd.SSRSError(503, "Unavailable")
+            self.assertEqual(self._req(sd.PROXY_PATH, headers={header: token})[0], 503)
+            self.assertEqual(fetch.call_count, 4)
 
     def test_proxy_success(self):
         with mock.patch.object(sd, "fetch_ssrs_xml", return_value=b"<Report/>"):

@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.97
+
+- **Refresh one source** updates one report while you keep reading. Slow reports show how long they have been loading. An unchanged report can reuse its in-memory copy after the server checks it.
+- **Keep your place** when records move during a refresh. The list keeps opened batches, and Full details keeps the same contact choices and keyboard focus when possible.
+- **Report a problem** keeps a cleared permit field empty, follows the latest permit when the field is untouched and uses the preview for the draft or copied text. Server warnings omit upstream error text and handle Windows paths with spaces.
+
 ## 6.96
 
 **Online Permits** also leaves out permits worked in Zoning or Sign/Letter (maintainer's request). No queue lists a permit that the Zoning or Sign/Letter view lists, as 6.95 already did for Building Code. Historic permits still appear, for example in Ready To Issue, when they qualify.

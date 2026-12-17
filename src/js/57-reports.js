@@ -19,10 +19,10 @@ function perfSummaryLines(){
   var lines = Object.keys(PERF.sources).map(function(id){
     var s = PERF.sources[id];
     return "Timing " + ((REPORT_SOURCES[id] || {}).label || id) + ": server " + ms(s.serverMs) + ", waited " + ms(s.waitMs) +
-      ", parse " + ms(s.parseMs) + ", " + Math.round(s.bytes / 1024) + " KB, " + s.rows + " rows";
+      ", parse " + ms(s.parseMs) + ", " + Math.round(s.bytes / 1024) + " KB, " + s.rows + " rows" + (s.unchanged ? ", unchanged (reused in memory)" : "");
   });
   lines.push("Timing page: last render " + ms(PERF.renderMs) + ", filter p95 " + ms(perfP95(PERF.filters)) +
-    " over " + PERF.filters.length + " passes");
+    " over " + PERF.filters.length + " passes, last merge " + ms(PERF.mergeMs));
   return lines;
 }
 
@@ -159,10 +159,9 @@ function reportsInSection(section, rt){
   // must not query unrelated review/assignment datasets. Previously requested
   // sources still retain their own refresh lifecycle in sourcesNeeded.
   // Its companions (6.33: the issued permits' contacts) come with it.
-  // 6.51: alsoLoads adds the reports a view counts without listing them
-  // (Online Permits and its intake queues count each other's records).
+  // Include evidence for all counts on the same screen.
   function withAlso(list, t){
-    (t.alsoLoads || []).forEach(function(id){
+    queueFamilySources(t).forEach(function(id){
       [id].concat(reportCompanions(id)).forEach(function(x){ if (list.indexOf(x) < 0) list.push(x); });
     });
     return list;
@@ -224,6 +223,7 @@ function reportLimitError(what){
 // All sizes are UTF-8 bytes, not UTF-16 character counts.
 function reportUtf8Bytes(text){ return new TextEncoder().encode(text).length; }
 function readReportBody(response, limit, what){
+  if (response.status === 204) return Promise.resolve({text: "", bytes: 0});
   if (!limit) return response.text().then(function(text){ return {text: text, bytes: reportUtf8Bytes(text)}; });
   var length = Number(response.headers.get("Content-Length"));
   if (length > limit) {
@@ -290,12 +290,20 @@ function fetchReportText(provider){
 function fetchReportTextOnce(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
-  return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal})
+  var previous = provider.source === "server" && provider.snapshot && provider.snapshotToken;
+  return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal,
+    headers: provider.merge ? {"X-Dashboard-Snapshot": previous || "new"} : {}})
     .then(function(response){ return readReportBody(response, provider.maxBytes || 0, provider.label).then(function(body){
       var text = body.text;
       if (!response.ok) {
         if (response.status === 413 && provider.maxBytes) throw reportLimitError(provider.label);
         throw new Error("HTTP " + response.status + "\n\n" + text);
+      }
+      var token = response.headers.get("X-Dashboard-Snapshot");
+      if (!/^[a-f0-9]{64}$/.test(token || "")) token = "";
+      var unchanged = response.status === 204;
+      if (unchanged && (!previous || previous !== token || provider.snapshotToken !== token)) {
+        throw new Error("The report has no matching copy. Refresh data to try again.");
       }
       var stamp = response.headers.get("X-Dashboard-Fetched-At");
       var at = stamp ? new Date(stamp) : null;
@@ -306,7 +314,7 @@ function fetchReportTextOnce(provider){
       var schema = parseInt(response.headers.get("X-Dashboard-Schema") || "", 10);
       var asOfText = response.headers.get("X-Dashboard-Source-As-Of");
       var asOf = asOfText ? new Date(asOfText) : null;
-      return {text: text, bytes: body.bytes, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
+      return {text: text, token: token, unchanged: unchanged, bytes: body.bytes, fetchedAt: at && !isNaN(at.getTime()) ? at : null,
               freshness: response.headers.get("X-Dashboard-Freshness") || "",
               serverMs: isNaN(serverMs) ? null : serverMs,
               schema: isNaN(schema) ? null : schema,
@@ -345,6 +353,7 @@ function reportMeta(provider){
 }
 
 function combineReports(){
+  var mergeStarted = perfNow();
   var data = {permits: new Map(), total: 0, skipped: 0, reports: {}};
   var aliases = new Map();
   Object.keys(REPORT_SOURCES).forEach(function(id){
@@ -365,6 +374,7 @@ function combineReports(){
       if (merged.missingPermits) meta.missingPermits = merged.missingPermits;
     }
   });
+  PERF.mergeMs = perfNow() - mergeStarted;
   data.historic = data.reports.historic;
   return data;
 }
@@ -420,7 +430,16 @@ function paintAvailableReports(){
       presentLoadedData(data || combineReports());
       _paintedSnapshots = {};
       ids.forEach(function(id){ _paintedSnapshots[id] = REPORT_SOURCES[id].snapshot; });
-    } else updateReportMetadata();
+    } else {
+      updateReportMetadata();
+      // A confirmed identical body can have a newer fetch time. Keep
+      // provenance, recovery and the header in step without rebuilding rows.
+      if (ids.some(function(id){ return REPORT_SOURCES[id].confirmed; })) {
+        refreshLoadedTime(_lastGoodData);
+        finishSuccessfulLoad(_lastGoodData);
+      }
+    }
+    ids.forEach(function(id){ REPORT_SOURCES[id].confirmed = false; });
     // Main recovery remains available without putting every working view
     // under a global warning for an unavailable supplemental report.
     if (REPORT_SOURCES.main.error) showStatusError(REPORT_SOURCES.main.error);
@@ -539,14 +558,19 @@ function loadReports(seq, only){
     var current = function(){ return provider.fetchSeq === seq && provider.fetchToken === token; };
     var got = null, started = perfNow(), parsing = 0;
     provider.inFlightSeq = seq;
+    provider.started = started;
     var pending = fetchReportText(provider).then(function(answer){
+        if (!current()) return null;
         got = answer; parsing = perfNow();
         schemaProblem(provider, answer.schema);
+        if (answer.unchanged) return provider.snapshot;
         return provider.parse(answer.text, provider.label + " report");
       })
       .then(function(snapshot){
         if (!current()) return;
-        perfSource(id, {serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
+        provider.confirmed = got.unchanged;
+        provider.snapshotToken = got.token;
+        perfSource(id, {unchanged: got.unchanged, serverMs: got.serverMs, waitMs: parsing - started, parseMs: perfNow() - parsing,
           bytes: got.bytes, rows: snapshot.total !== undefined ? snapshot.total : (snapshot.length || 0)});
         provider.snapshot = snapshot; provider.at = got.fetchedAt || new Date(); provider.error = null;
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
@@ -561,6 +585,7 @@ function loadReports(seq, only){
       .then(function(){
         if (!current()) return;
         provider.loading = false;
+        syncSourceRefresh();
         // PERF1 A (loadData): during a held Refresh only the last answer redraws.
         if (_holdPaintSeq === seq && ids.some(function(other){
           var o = REPORT_SOURCES[other]; return o.loading && o.fetchSeq === seq;
@@ -579,6 +604,7 @@ function loadReports(seq, only){
       throw err;
     });
   });
+  syncSourceRefresh();
   if (Object.keys(plan.errors).length) {
     // Normal error UI remains scoped to its report, including an empty root.
     try { paintAvailableReports(); } catch (err) { jobs.push(Promise.reject(err)); }
@@ -597,6 +623,7 @@ function commitFileReports(results, seq){
     provider.fetchSeq = null; provider.fetchToken = null;          // a pending fetch of THIS report no longer applies
     provider.loading = false; provider.requested = true;
     provider.snapshot = result.snapshot; provider.at = new Date(); provider.error = null;
+    provider.confirmed = false; provider.snapshotToken = ""; delete PERF.sources[result.report];
     provider.source = "file"; provider.filename = result.filename; provider.freshness = "";
   });
   // Each provider records its own file name (Support details reads it).
@@ -830,8 +857,7 @@ function viewSourceIds(rt){
   (((REPORT_SOURCES[own] || {}).contract || {}).depends || []).forEach(add);
   // Counts on the same screen can depend on a different list, e.g.
   // Intake on Ready To Issue and the Building Code exclusion on both.
-  (def.alsoLoads || []).forEach(add);
-  add(def.countsNeed);
+  queueFamilySources(def).forEach(add);
   add(def.letterSource);
   return ids;
 }
@@ -895,6 +921,7 @@ function sourceIsQuiet(f, meta){
 }
 
 function renderReportStatus(viewReport){
+  syncSourceRefresh();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
   var badges = Object.keys(REPORT_SOURCES).filter(function(id){ return shown.indexOf(id) >= 0; }).map(function(id){

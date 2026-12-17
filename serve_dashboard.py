@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.96"
+VERSION = "6.97"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -861,8 +861,9 @@ def _support_identity_words():
 
 _SCRUB_PATTERNS = (
     (re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://\S+"), "<address>"),
-    (re.compile(r"\\\\\S+"), "<path>"),
-    (re.compile(r"\b[A-Za-z]:[\\/]\S*"), "<path>"),
+    # Windows paths can have spaces even if the logger did not quote
+    # them. Suppress through the next clause, not just the first word.
+    (re.compile(r"(?:\\\\|\b[A-Za-z]:[\\/])[^;]*;?"), "<path>"),
     (re.compile(r"(?<![\w.>])/(?:[\w.~-]+/)+[\w.~-]*"), "<path>"),
     (re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+"), "<email>"),
     (re.compile(r"'[^']*'|\"[^\"]*\""), "<text>"),
@@ -874,7 +875,7 @@ def scrub_support_text(text, identity=None):
     only, printable ASCII, no addresses, paths, email addresses, quoted text
     (a host name or value from a request), or this computer's user and
     machine names; at most SUPPORT_LOG_TEXT characters."""
-    text = str(text or "").split("\n", 1)[0]
+    text = re.split(r"[\r\n]", str(text or ""), maxsplit=1)[0]
     for pattern, mark in _SCRUB_PATTERNS:
         text = pattern.sub(mark, text)
     for word in (_support_identity_words() if identity is None else identity):
@@ -2535,8 +2536,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         try:
             body = fetch()
         except SSRSError as exc:
-            log.warning("SSRS proxy error %d: %s",
-                        exc.http_code, exc.message.split("\n", 1)[0])
+            # The message can include arbitrary upstream text. The shared
+            # support log needs only the operation and status.
+            log.warning("Report request failed (HTTP %d)", exc.http_code)
             self._send_text(exc.http_code, exc.message)
             return
         except Exception as exc:  # pylint: disable=broad-except
@@ -2548,8 +2550,21 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 self._send_text(500, "Unexpected error proxying SSRS: %s" % exc)
             return
         cache = (holder or {}).get("cache")
-        self._send_bytes(200, "application/xml; charset=utf-8", body,
-                         _provenance_headers(path, body, cache, request))
+        headers = _provenance_headers(path, body, cache, request)
+        # Opt in only for whole-list reads. Always fetch and validate first:
+        # the token says nothing about access, source age or SQL changes.
+        # No shared browser cache and no token in URLs or diagnostics.
+        previous = self.headers.get("X-Dashboard-Snapshot")
+        if previous and (request is None or not DATABASE_VIEWS[request.view_id].get("params")):
+            digest = hashlib.sha256()
+            digest.update((path + "\n" + str(dict(headers).get("X-Dashboard-Schema")) + "\n").encode("utf-8"))
+            digest.update(body)
+            token = digest.hexdigest()
+            headers.append(("X-Dashboard-Snapshot", token))
+            if previous == token:
+                self._send_bytes(204, "application/xml; charset=utf-8", b"", headers)
+                return
+        self._send_bytes(200, "application/xml; charset=utf-8", body, headers)
 
     # -- low-level response helpers -----------------------------------------
 
@@ -2559,7 +2574,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", content_type)
             for name, value in extra_headers:
                 self.send_header(name, value)
-            self.send_header("Content-Length", str(len(body)))
+            if code != 204:
+                self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
             self.send_header("Pragma", "no-cache")
             self.end_headers()

@@ -356,6 +356,30 @@ module.exports = async function (scenario, origin) {
       await p.locator('#listMoreBtn').click();
       await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1005);
       assert.equal(await p.locator('#listMore').isVisible(),false);
+      // Read partway down, then insert another record above the reader.
+      const changed=body.replace('</Details_Collection>', rows[1004].replace('6004','6005')+'</Details_Collection>');
+      await p.route('**/db/issued.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body:changed}));
+      await p.locator('#list .rec:not(.hidden)').nth(500).evaluate(el=>el.scrollIntoView({block:'center'}));
+      const settle=()=>p.evaluate(()=>new Promise(resolve=>{
+        let n=6;function tick(){if(--n)requestAnimationFrame(tick);else resolve();}tick();
+      }));
+      await settle();
+      const anchor=await p.evaluate(()=>{
+        const y=document.querySelector('.filterbar').getBoundingClientRect().bottom;
+        for(let i=1;i<=65;i+=16){
+          const row=document.elementFromPoint(innerWidth/2,y+i).closest('#list .rec');
+          if(row)return row.dataset.recordId;
+        }
+      });
+      assert.ok(anchor);
+      const position=()=>p.locator('.rec[data-record-id="'+anchor+'"]').evaluate(el=>el.getBoundingClientRect().top);
+      const before=await position();
+      await p.evaluate(()=>document.querySelector('#sourceChoices [data-source=issued]').click());
+      await p.waitForFunction(()=>document.querySelectorAll('.rec:not(.hidden):not(.rec-capped)').length===1006);
+      await settle();
+      assert.ok(Math.abs(await position()-before)<3,'refresh keeps the reading position and opened batches');
+      await p.unroute('**/db/issued.xml');
+      await p.route('**/db/issued.xml',r=>{hits.issued++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body});});
       // Back in Building Code the issued rows are not on the page at all, and
       // a Refresh leaves the issued queries alone...
       await p.locator('input[name=rt][value=plan]').locator('..').click();
