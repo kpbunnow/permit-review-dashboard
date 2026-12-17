@@ -755,6 +755,9 @@ def live_audit(sd, tool, entry, request, skip):
                     "check_ms": check_ms, "total_ms": wall + check_ms,
                     "duplicate_rows": repeated, "rows_missing_key": missing}
     entry["columns"] = profile.get("columns", [])
+    if profile and (profile["rows"] != rows or not profile["columns"] or
+                    any(entry["run"][k] < 0 for k in PROFILE_PHASES)):
+        entry["problems"].append("the query profile was incomplete or did not match the answer")
     if not profile:
         entry["warnings"].append("the answer carried no profile (an older candidate script?)")
     if repeated:
@@ -784,12 +787,40 @@ def coverage_audit(sd, entries, firsts):
     return out
 
 
+PROFILE_PHASES = ("connect_ms", "query_ms", "read_ms", "transfer_ms", "check_ms")
+
+
+def performance_summary(entries):
+    """Rank independently by time to first result and end-to-end duration.
+    Only fixed query identifiers and aggregate measurements leave the kit."""
+    ranked, excluded = [], []
+    for entry in entries:
+        run = entry.get("run", {})
+        if (not run.get("ok") or entry["problems"]
+                or not all(type(run.get(k)) is int and run[k] >= 0 for k in PROFILE_PHASES)):
+            excluded.append(entry["report"])
+            continue
+        facts = {k: run[k] for k in PROFILE_PHASES + ("total_ms", "rows", "bytes")}
+        facts.update(report=entry["report"], query=entry["query"], query_sha256=entry["query_sha256"],
+                     largest_phase=max(PROFILE_PHASES, key=run.get))
+        base = entry.get("baseline")
+        if base and base["same_query"]:
+            facts["change_ms"] = base["change_ms"]
+        ranked.append(facts)
+
+    def top(field):
+        return sorted(ranked, key=lambda x: (-x[field], x["report"]))[:3]
+
+    return {"profiled": len(ranked), "excluded": sorted(excluded),
+            "slowest_sql": top("query_ms"), "slowest_total": top("total_ms")}
+
+
 def baseline_of(result):
     return {"format": BASELINE_FORMAT, "version": result.get("version"), "commit": result.get("commit"),
             "taken": time.strftime("%Y-%m-%d"),
             "queries": {e["report"]: {"query_sha256": e["query_sha256"], "columns": e.get("columns", []),
-                                      "rows": e["run"]["rows"], "query_ms": e["run"]["query_ms"],
-                                      "read_ms": e["run"]["read_ms"], "total_ms": e["run"]["total_ms"],
+                                      "rows": e["run"]["rows"],
+                                      **{k: e["run"].get(k) for k in PROFILE_PHASES + ("total_ms",)},
                                       "parameterized": bool((result.get("parameterized") or {}).get(e["report"]))}
                         for e in result["queries"] if e.get("run", {}).get("ok")}}
 
@@ -817,7 +848,10 @@ def compare_baseline(entry, base):
         entry["warnings"].append("slower than the baseline: %d ms, was %d ms" % (after, before))
     if not base.get("parameterized") and base.get("rows") and run["rows"] < base["rows"] * ROWS_DROP:
         entry["warnings"].append("far fewer rows than the baseline: %d, was %d" % (run["rows"], base["rows"]))
-    entry["baseline"] = {"same_query": same_query, "rows": base.get("rows"), "total_ms": before}
+    changes_ms = {k: run[k] - base[k] for k in PROFILE_PHASES + ("total_ms",)
+                  if type(run.get(k)) is int and type(base.get(k)) is int}
+    entry["baseline"] = {"same_query": same_query, "rows": base.get("rows"), "total_ms": before,
+                         "change_ms": changes_ms}
 
 
 def audit(sd, tool=None, live=False, params=(), baseline=None, only=()):
@@ -839,6 +873,7 @@ def audit(sd, tool=None, live=False, params=(), baseline=None, only=()):
             for entry in entries:
                 if entry.get("run", {}).get("ok"):
                     compare_baseline(entry, (queries or {}).get(entry["report"]))
+        result["performance"] = performance_summary(entries)
     result["ok"] = bool(entries) and not any(e["problems"] for e in entries)
     if live and not attempted and result["ok"]:
         result.update(ok=False, problem="No query could run. Check the required parameters in the warnings.")

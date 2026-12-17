@@ -135,6 +135,43 @@ class LiveAudit(unittest.TestCase):
         # The compile run's text was put back.
         self.assertNotIn("NOEXEC", sd.ISSUED_SQL)
 
+    def test_rankings_distinguish_sql_from_total_and_omit_invalid_results(self):
+        result = self.run_audit(fake_runner())
+        entries = result["queries"][:6]
+        for e, query, read in zip(entries, (10, 60, 40, 60, 99, 101), (180, 0, 50, 1, 0, 2)):
+            e["run"].update(query_ms=query, read_ms=read, total_ms=100 + query + read)
+        entries[-1]["problems"].append("PRIVATE")
+        entries[-2]["run"]["query_ms"] = None
+        summary = dev.performance_summary(entries)
+        self.assertEqual(summary["profiled"], 4)
+        self.assertEqual([e["report"] for e in summary["slowest_sql"]], [entries[i]["report"] for i in (1, 3, 2)])
+        self.assertEqual([e["report"] for e in summary["slowest_total"]], [entries[i]["report"] for i in (0, 2, 3)])
+        self.assertEqual(summary["slowest_total"][0]["largest_phase"], "read_ms")
+        self.assertNotIn("PRIVATE", json.dumps(summary))
+        self.assertNotIn("BLD-2099", json.dumps(result))
+
+    def test_phase_deltas_support_older_baselines_and_exclude_skipped_reads(self):
+        base = dev.baseline_of(self.run_audit(fake_runner()))
+        for query in base["queries"].values():
+            query["query_ms"] = 60
+            query.pop("check_ms")
+        result = self.run_audit(fake_runner(), params=[], baseline=base)
+        self.assertEqual(result["performance"]["excluded"], ["inspections"])
+        for item in result["performance"]["slowest_sql"]:
+            self.assertEqual(item["change_ms"]["query_ms"], -20)
+            self.assertEqual(item["change_ms"]["connect_ms"], 0)
+            self.assertNotIn("check_ms", item["change_ms"])
+
+    def test_wrong_profile_row_count_cannot_be_baselined(self):
+        run = fake_runner()
+
+        def wrong(report, **kwargs):
+            return run(report, **kwargs).replace(b"read_ms=7 rows=2", b"read_ms=7 rows=0")
+
+        result = self.run_audit(wrong, only=["issued"], params=[])
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["performance"]["profiled"], 0)
+
     def test_a_compile_error_stops_that_query_and_reports_numbers_only(self):
         result = self.run_audit(fake_runner(compile_error="tasks"))
         entry = next(e for e in result["queries"] if e["report"] == "tasks")
