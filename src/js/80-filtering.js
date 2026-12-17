@@ -101,7 +101,8 @@ function applyFilters(opts){
     result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
   renderEmptyState(f, result.shown);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
-  if (_appliedView !== f.rt) _rowLimit = CONFIG.LIST_PAGE_ROWS || 0;
+  if (_appliedView !== f.rt)
+    _rowLimit = opts && typeof opts.restoreLimit === "number" ? opts.restoreLimit : CONFIG.LIST_PAGE_ROWS || 0;
   capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
@@ -488,7 +489,7 @@ function syncQueueChips(rt){
 // additional source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
   var isSelf = k.id === parent;
-  var needIds = [k.report || "main"].concat(k.countsNeed ? [k.countsNeed] : []);
+  var needIds = queueCountSources(k);
   if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);

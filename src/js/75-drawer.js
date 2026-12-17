@@ -217,7 +217,11 @@ function openDrawer(recordId, trigger){
 function fillDrawer(){
   var p = STATE.byId && STATE.byId.get(_drawer.id);
   var body = document.getElementById("drawerBody");
+  var same = body.querySelector('.dr-record[data-record-id="' + cssEscape(_drawer.id) + '"]');
+  var oldPanel = same && same.querySelector(".cpanel");
+  var choices = oldPanel && contactChoices(oldPanel), scroll = same ? body.scrollTop : 0;
   var hadFocus = body.contains(document.activeElement);
+  var selector = same && hadFocus && recordControlSelector(document.activeElement);
   // A land use record, or one opened from a view of "records" (the intake
   // queues), is a "record": it is not a permit yet.
   var luOnly = p && p.has_lu && !p.has_plan && !p.has_zon && !p.has_hist;
@@ -231,7 +235,14 @@ function fillDrawer(){
   hydrateScopedSections(body);
   noteTemplateRoot(body);
   syncTemplateChoices(reviewType(), true, body);
-  if (hadFocus) document.getElementById("drawerTitle").focus();
+  var panel = body.querySelector(".cpanel");
+  if (panel && choices) restoreContactChoices(panel, choices);
+  if (hadFocus) {
+    var target = selector && body.querySelector(selector);
+    if (target && !target.disabled && target.getClientRects().length) target.focus({preventScroll: true});
+    else document.getElementById("drawerTitle").focus();
+  }
+  body.scrollTop = scroll;
 }
 
 function closeDrawer(){

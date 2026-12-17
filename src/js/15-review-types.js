@@ -299,8 +299,6 @@ function intakeCardBlurbs(){
 //              Intake and Needs Information)
 //   queueMain  a queue view drawn among the main chips (with the parent's
 //              own chip, after them); the others follow under "More"
-//   alsoLoads  reports fetched with the view though no view field names
-//              them (6.51: Online Permits counts its intake queues)
 //   metricsExtra  a function returning more HTML for the view's Metrics
 //              panel (6.53: the intake queues' daily counts)
 //   categoryBlurbs  per-view card tooltips (default CATEGORY_BLURB)
@@ -318,6 +316,15 @@ function intakeCardBlurbs(){
 //   selector   the RECORD_SELECTORS entry choosing the records it can list
 //              (default "review": records with a review track or a home
 //              section). A record-oriented view names its own (32-records.js).
+// One eligibility rule for every Online Permits queue and count. Historic
+// alone is allowed. Building Code and Zoning (including Sign) take priority.
+function onlinePermitView(view){
+  view.excludes = ["hasplan", "haszon"];
+  view.countsNeed = "main";
+  view.recordPrefixes = CONFIG.ONLINE_PERMIT_PREFIXES;
+  return view;
+}
+
 var REVIEW_TYPES = [
   { id: "plan", categoryNames: AT_ISSUANCE_NAMES, label: "Building Code", track: "plan", report: "main", section: "bcr",
     requires: ["hasplan"], excludes: [],
@@ -360,13 +367,13 @@ var REVIEW_TYPES = [
   // online submittals from Intake to issuance. Its three main chips are
   // Intake, Needs Information and Ready To Issue (this view itself, at
   // Permit Issuance). Never rename the id "issue": saved filters store it.
-  { id: "issue", label: "Online Permits", track: "iss", report: "issuance", section: "bcr",
-    queueSelfLabel: "Ready To Issue", alsoLoads: ["intake"],
+  onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", report: "issuance", section: "bcr",
+    queueSelfLabel: "Ready To Issue",
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     // That flag comes from the main report, so its chip waits for it too
     // (6.55: a cold start on an intake queue briefly counted those permits).
-    requires: ["hasiss"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -381,7 +388,7 @@ var REVIEW_TYPES = [
       b[CAT_READY] = "Balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
-    })() },
+    })() }),
   // No-review issuance (5.95, trial; maintainer request December 2026):
   // permits at Permit Issuance with no Plan/Zoning Review tasks or all such
   // tasks Not Required. Same track, readiness rule and evidence as Issuance (where
@@ -390,10 +397,9 @@ var REVIEW_TYPES = [
   // the id "noreview": saved filters store it.
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
-  { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
-    queueOf: "issue", queueLabel: "No review needed (trial)", alsoLoads: ["intake", "main"],
-    selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: ["hasplan", "haszon"],
-    countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+  onlinePermitView({ id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+    queueOf: "issue", queueLabel: "No review needed (trial)",
+    selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -408,7 +414,7 @@ var REVIEW_TYPES = [
       b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
       return b;
-    })() },
+    })() }),
   // Online intake (6.50, trial; maintainer request December 11, 2026): BLD
   // records left at an open Intake task, for the clerical staff who handle
   // both intake and issuance. Its own source, loaded only while one of its
@@ -419,33 +425,33 @@ var REVIEW_TYPES = [
   // waiting on the applicant; Records left at Intake: every other record
   // with an open Intake task (In Process, Issued, Withdrawn, ...), the
   // Intake tasks to close in Accela.
-  { id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
+  onlinePermitView({ id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
-    loadOnOpen: true, alsoLoads: ["issuance", "main"],
+    selector: "intake", reportSchema: 1, requires: ["hasitk"],
+    loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: intakeCardNames(),
-    categoryBlurbs: intakeCardBlurbs() },
-  { id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
+    categoryBlurbs: intakeCardBlurbs() }),
+  onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
-    loadOnOpen: true, alsoLoads: ["issuance", "main"],
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"],
+    loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
     categoryNames: intakeCardNames(),
-    categoryBlurbs: intakeCardBlurbs() },
-  { id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
+    categoryBlurbs: intakeCardBlurbs() }),
+  onlinePermitView({ id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
-    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan", "haszon"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
-    loadOnOpen: true, alsoLoads: ["issuance", "main"],
+    selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
+    loadOnOpen: true,
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
@@ -459,7 +465,7 @@ var REVIEW_TYPES = [
       var b = {};
       b[CAT_NEEDS_REV] = "The record has moved on (its status is on the row) but its Intake task is still open. Close the task in Accela.";
       return b;
-    })() },
+    })() }),
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
@@ -669,4 +675,18 @@ function syncSectionUi(rt){
   var wrap = document.getElementById("reviewTypes");
   if (wrap && wrap.parentNode) wrap.parentNode.classList.toggle("hidden", viewsInSection(section).filter(function(t){ return !t.queueOf; }).length < 2);
   document.documentElement.setAttribute("data-section", section);
+}
+
+// Every chip needs its own report and any extra evidence its count reads.
+// The whole family is visible together, whichever queue is selected.
+function queueCountSources(view){
+  return [view.report || "main"].concat(view.countsNeed ? [view.countsNeed] : []);
+}
+function queueFamilySources(view){
+  var parent = view.queueOf || view.id, ids = [];
+  REVIEW_TYPES.forEach(function(t){
+    if (t.id === parent || t.queueOf === parent)
+      queueCountSources(t).forEach(function(id){ if (ids.indexOf(id) < 0) ids.push(id); });
+  });
+  return ids;
 }

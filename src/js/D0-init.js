@@ -154,6 +154,7 @@ function wireResetButton(){
 
 // Refresh, manual file load and the save-my-filters toggle.
 function wireHeaderButtons(){
+  wireSourceRefresh();
   document.getElementById("refreshBtn").addEventListener("click", function(){
     loadData();
     if (ARR.registered) arrivalsLoad();      // today's inspections too (R-UI-16)
@@ -273,7 +274,7 @@ function supportLoadState(reports, loading, error, hasData){
   var requested = Object.keys(reports || {}).map(function(id){ return reports[id]; })
     .filter(function(r){ return r.requested !== false || r.at || r.loading; });
   if (loading || requested.some(function(r){ return r.loading; })) return "loading";
-  if (error || requested.some(function(r){ return !r.ok; })) return hasData ? "partial" : "unavailable";
+  if (error || requested.some(function(r){ return !r.ok || r.missingPermits; })) return hasData ? "partial" : "unavailable";
   return requested.length ? "ready" : "not loaded";
 }
 // Where a page error happened, as the error type and the names of the
@@ -354,6 +355,8 @@ function wireFileLoading(){
         // The chosen data is on screen, so Refresh is offered again even if
         // a fetch of another report is still pending (a new Refresh
         // supersedes it).
+        _refreshRun++;
+        _holdPaintSeq = 0;
         _loadInFlight = false;
       })
       .catch(function(err){
@@ -416,6 +419,9 @@ function wireFileLoading(){
 var _loadSeq = 0;
 var _fileSeq = 0;
 var _loadInFlight = false;
+// A file can release the refresh button before an older network request
+// finishes. Only the current refresh may change that button or its notice.
+var _refreshRun = 0;
 var _lastGoodData = null;
 var _lastGoodAt = null;
 var _lastLoadError = null;
@@ -436,6 +442,10 @@ function presentLoadedData(data){
   if (observeIntakeTrend(data, new Date())) renderMetrics(trackFor(reviewType()));
   observeWork();
   renderWorkCenter();
+  finishSuccessfulLoad(data);
+}
+
+function finishSuccessfulLoad(data){
   // The newest fetch time among the loaded reports.
   var times = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; })
     .filter(Boolean).map(function(at){ return at.getTime(); });
@@ -576,6 +586,7 @@ function setRefreshBusy(busy){
   if (!btn) return;
   if (busy && document.activeElement === btn) _refreshHadFocus = true;
   btn.disabled = busy;
+  syncSourceRefresh();
   if (!busy && _refreshHadFocus) {
     if (document.activeElement === document.body) btn.focus();
     _refreshHadFocus = false;
@@ -598,7 +609,7 @@ var REFRESH_NOTE = "Refreshing\u2026 the list updates once every report has answ
 function loadData(){
   if (_loadInFlight) return;          // a fetch is already running
   _loadInFlight = true;
-  var seq = ++_loadSeq;
+  var seq = ++_loadSeq, run = ++_refreshRun;
   setRefreshBusy(true);
   var refreshing = !!_lastGoodData;
   showStatusLoading(refreshing ? REFRESH_NOTE : undefined);
@@ -618,12 +629,12 @@ function loadData(){
   }
   loadReports(seq)
     .catch(function(err){
-      if (seq !== _loadSeq) return;
+      if (run !== _refreshRun) return;
       console.error("Permit dashboard load failed:", err);
       showStatusError(err);
     })
     .then(function(){
-      if (seq === _loadSeq) {
+      if (run === _refreshRun) {
         _loadInFlight = false;
         if (_holdPaintSeq === seq) _holdPaintSeq = 0;
         // Only the refresh note: an error said meanwhile stays on screen.

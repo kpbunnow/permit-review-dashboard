@@ -59,15 +59,7 @@ function renderAll(data){
   STATE.workQualityCache = new WeakMap();
   _appliedView = null;
 
-  var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
-  var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
-  var genTime = loadedAt.toLocaleString("en-US", {
-    month: "long", day: "numeric", year: "numeric",
-    hour: "numeric", minute: "2-digit", hour12: true,
-    timeZone: "America/Chicago"
-  });
-  STATE.loadedText = "Loaded " + genTime + " CT";
-  updateLoadedMeta(reviewType());
+  refreshLoadedTime(data);
 
   var savedFilters = captureFilterState();
   buildSummaryCards();
@@ -81,7 +73,7 @@ function renderAll(data){
   tagReviewerViews();
   restoreRecordUi(recordUi, false);
   hideStatusOverlay();
-  apply(); // run initial filter/sort/highlight pass
+  apply({ restoreLimit: recordUi.limit }); // same view keeps its opened batches
   restoreRecordUi(recordUi, true);
   if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
 }
@@ -100,6 +92,18 @@ function permitInSection(p, section){
 
 // "Loaded <time> CT · N permits": N counts the section on screen.
 var _loadedMetaRecords = null, _loadedMetaDay = null, _loadedMetaCounts = {};
+function refreshLoadedTime(data){
+  var timestamps = Object.keys(data.reports || {}).map(function(id){ return data.reports[id].at; }).filter(Boolean);
+  var loadedAt = timestamps.length ? new Date(Math.max.apply(null, timestamps.map(function(d){ return d.getTime(); }))) : new Date();
+  var genTime = loadedAt.toLocaleString("en-US", {
+    month: "long", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true,
+    timeZone: "America/Chicago"
+  });
+  STATE.loadedText = "Loaded " + genTime + " CT";
+  updateLoadedMeta(reviewType());
+}
+
 function updateLoadedMeta(rt){
   var metaEl = document.getElementById("genTimeMeta");
   if (!metaEl || !STATE.loadedText) return;

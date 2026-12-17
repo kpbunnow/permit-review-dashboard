@@ -678,8 +678,12 @@ module.exports = async function (scenario, origin) {
       assert.match(text, /Search: \(left out\)/);
       assert.match(text, /Permit or record: \(not given\)/);
       assert.doesNotMatch(text, /TEST-2026-\d{4}/);
-      // The trail never quotes a control's text.
+      // Closing and reopening must not silently put the permit back.
       assert.doesNotMatch(text, /Full details for/);
+      await p.keyboard.press('Escape');
+      await p.locator('#problemBtn').click();
+      assert.equal(await p.locator('#problemRecord').inputValue(),'');
+      assert.doesNotMatch(await p.locator('#problemPreview').textContent(), /TEST-2026-0002/);
       await p.keyboard.press('Escape');
     });
 

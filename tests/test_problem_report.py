@@ -206,6 +206,9 @@ class SupportLogScrubTests(unittest.TestCase):
             "Site Plan from live Accela data failed (504); using the daily copy":
                 "Site Plan from live Accela data failed (504); using the daily copy",
             "first line\nsecond line C:\\x": "first line",
+            "first line\rsecond line": "first line",
+            r"Read C:\Shared Docs\Private Folder\notes.txt": "Read <path>",
+            r"Read \\share\Shared Docs\Private Folder\notes.txt": "Read <path>",
             "tab\there \u00e9": "tab here",
         }
         for raw, want in cases.items():

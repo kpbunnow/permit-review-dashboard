@@ -15,6 +15,7 @@
 <div id="statusOverlay" class="status-overlay" role="dialog" aria-modal="true" aria-labelledby="statusTitle" aria-describedby="statusMsg">
   <div class="status-card">
     <h2 id="statusTitle" tabindex="-1"><span class="spinner"></span>Loading permit data…</h2>
+    <p id="startProgress" class="source-progress"></p>
     <p id="statusMsg">Checking whether the report can be fetched automatically…</p>
 
     <!-- Manual load: the reliable path when the dashboard is opened as a
@@ -191,6 +192,11 @@
   <!-- One line above the list: report freshness, data notes (summary only
        until opened) and the permit count, so the permits start higher. -->
   <div class="status-strip">
+    <details class="source-refresh hidden" id="sourceRefresh">
+      <summary>Refresh one source</summary>
+      <div id="sourceChoices" role="group" aria-label="Choose a source to refresh"></div>
+    </details>
+    <span id="sourceProgress" class="source-progress"></span>
     <div id="reportBadges" class="src-badges" role="group" aria-label="Report status"></div>
     <!-- 6.21 (staff request): the data notes live in Support details; only
          a note that may hide work from staff is said here. -->
