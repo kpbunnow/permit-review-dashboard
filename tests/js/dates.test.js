@@ -171,3 +171,11 @@ test("recovery help names the report's sources and the right next step (A5)", ()
   assert.match(network, /Check your city network or VPN/);
   assert.doesNotMatch(network, /read access/);
 });
+
+// 6.94: the problem report gives the computer's own time beside UTC.
+test('problem report local time carries the Central offset, standard and daylight', () => {
+  const d = load();
+  assert.equal(d.problemLocalStamp(new Date('2026-12-17T15:02:09Z')), '2026-12-17 9:02:09 AM local (UTC-06:00)');
+  assert.equal(d.problemLocalStamp(new Date('2026-07-01T17:00:00Z')), '2026-07-01 12:00:00 PM local (UTC-05:00)');
+  assert.equal(d.problemClock(new Date('2026-12-17T06:05:00Z')), '12:05:00 AM');
+});

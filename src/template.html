@@ -347,22 +347,43 @@
   </details>
 </main>
 
-<!-- Report a problem (6.57, C5-problem-report.js). The person sees the whole
-     text before a draft is made; nothing is sent on its own. -->
+<!-- Report a problem (6.57, C5-problem-report.js; 6.94 guided questions and
+     context, C6-problem-context.js). The person sees the whole text before a
+     draft is made; nothing is sent on its own. -->
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
-  <h2 id="problemTitle">Report a problem</h2>
-  <label for="problemWhat">What happened, and what were you doing? (Leave out permit records, names, contact details and sign-in information.)</label>
-  <textarea id="problemWhat" rows="4" maxlength="2000"></textarea>
+  <h2 id="problemTitle">Report a problem or suggest an idea</h2>
+  <p class="problem-intro">A few answers here save a phone call. The dashboard adds where you were, what you had chosen and what it was doing.</p>
+  <div class="problem-fields">
+    <label for="problemKind">What kind of report is this?</label>
+    <select id="problemKind"></select>
+    <label for="problemTrying" id="problemTryingLabel">What were you trying to do?</label>
+    <textarea id="problemTrying" rows="2" maxlength="2000"></textarea>
+    <label for="problemExpected" id="problemExpectedLabel">What did you expect to happen?</label>
+    <textarea id="problemExpected" rows="2" maxlength="2000"></textarea>
+    <label for="problemWhat" id="problemWhatLabel">What happened instead?</label>
+    <textarea id="problemWhat" rows="3" maxlength="2000"></textarea>
+    <div class="problem-row">
+      <label><span id="problemOftenLabel">How often does it happen?</span> <select id="problemOften"></select></label>
+      <label>How much does it affect your work? <select id="problemImpact"></select></label>
+    </div>
+    <label for="problemRecord">Permit or record number it happened on (optional)</label>
+    <input id="problemRecord" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="For example BLDRES-2099-00001">
+    <label class="problem-check"><input id="problemIncludeNames" type="checkbox" checked> Include my search text and the staff names I filtered by</label>
+  </div>
+  <p class="problem-tip">To add a picture of the screen: press <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, drag over the area, then paste it (<kbd>Ctrl</kbd>+<kbd>V</kbd>) into the email before you send it.</p>
   <div class="problem-actions">
-    <button id="problemChecksBtn" type="button" class="secondary">Run connection checks</button>
     <button id="problemEmailBtn" type="button">Create email</button>
     <button id="problemCopyBtn" type="button" class="secondary">Copy text</button>
+    <button id="problemChecksBtn" type="button" class="secondary">Run connection checks</button>
     <button id="problemCloseBtn" type="button" class="secondary">Close</button>
   </div>
   <p id="problemStatus" class="problem-status" role="status"></p>
   <p id="problemTo" class="problem-to"></p>
-  <p class="problem-note">Automatic details omit permit records and file paths. Your description is included as entered. Review everything before sharing.</p>
-  <pre id="problemPreview" class="problem-preview"></pre>
+  <p class="problem-note">Leave contact details and sign-in information out of your answers. The automatic details never include record data or file paths; the permit number and your search are included only as shown below. Review everything before sending.</p>
+  <details class="problem-preview-wrap" open>
+    <summary>What will be sent</summary>
+    <pre id="problemPreview" class="problem-preview"></pre>
+  </details>
 </dialog>
 
 <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>

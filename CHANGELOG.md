@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.94
+
+**Report a problem** now collects what is needed to fix a problem without a follow-up call (maintainer's request), and is also the place to suggest new features:
+
+- **Guided questions.** Choose the kind of report (an error, wrong or missing information, slow, hard to use, an idea or request, something else). The questions change to match: what you were trying to do, what you expected, what happened (for an idea: what would help and how you do it today). It also asks how often it happens, how much it affects your work and which permit it happened on. The permit last opened in **Full details** is filled in, and can be cleared. The error screen opens it as an error report.
+- **Where you were and what you had chosen.** The report adds the search, cards, queue, staff, groups, task type and the count shown. On Inspections it adds the day, inspectors, category, status, sort and folded groups. Search text and staff names are included only while **Include my search text and the staff names I filtered by** is ticked.
+- **What you just did.** The last 25 actions, with times: the buttons and lists used (by their names, never what is in a permit row), view changes, reports that failed and page errors.
+- **More of the dashboard's own state.** It adds the incomplete-information notes for the view, how each failed report failed (stage and HTTP code), local time beside UTC, whether it runs in the desktop app, how long the page and server have run, the data source settings, theme, density and saved filters. It also adds the dashboard program's last 20 warnings, with paths, addresses, quoted values and user and computer names removed before they are kept.
+- **Counts of use on this computer** (which views are opened and which buttons are used most, counts only), so reports and ideas show where staff spend their time.
+- **The connection checks start on their own** when a report the open view needs has failed.
+- A screenshot tip (Windows+Shift+S, then paste into the email), and a **What will be sent** preview that can be folded.
+- Support details says "local server (backend not stated)" instead of "not established" for an answer that does not name its source. The browser line also recognises Chromium builds without their brand name.
+
 ## 6.93
 
 - **Online Permits** warns about missing data behind queue counts and loads Intake when reopening a saved No review needed queue. Counts waiting for data show **…**. An empty list also warns when its data gets old.

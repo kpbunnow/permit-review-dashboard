@@ -80,7 +80,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.93"
+VERSION = "6.94"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -375,6 +375,22 @@ def set_support_email(value):
 
 SUPPORT_EMAIL = ""
 _SUPPORT_ENV_PROBLEM = not set_support_email(os.environ.get("PERMIT_DASH_SUPPORT_EMAIL", ""))
+
+# 6.94: how this server was started, for the problem report ("desktop app",
+# "console" or "service"; launch_app.py and main() set it). The report says
+# which, because a fault in the desktop window and one in a plain browser
+# tab are found in different places.
+RUNNING_AS = "unknown"
+_SERVER_STARTED = time.monotonic()
+
+# 6.94: the server's own recent warnings and errors, kept in memory for the
+# problem report (/support_log.json). Until then a report said "the database
+# failed" and the reason (which source, which code, the fallback taken) sat in
+# the log file on that computer, which nobody could read without visiting.
+# Each line is scrubbed when it is logged, so what is kept never held a path,
+# address, user or computer name, or quoted text; only the last lines are kept.
+SUPPORT_LOG_LINES = 20
+SUPPORT_LOG_TEXT = 200
 
 # Inspections section (6.65, in development; plan sections 8 and 11).
 #   The model pack: arrival_model_source in launcher_settings.ini (or
@@ -824,6 +840,98 @@ LOG_BACKUP_COUNT = 5                # keep 5 rotated files (~10 MB total)
 
 
 log = logging.getLogger("permit_dashboard")
+
+
+def _support_identity_words():
+    """This computer's user, domain and machine names, longest first, so a
+    log line that names them can have them taken out (6.94)."""
+    words = []
+    for env in ("USERNAME", "USER", "LOGNAME", "USERDOMAIN", "COMPUTERNAME", "HOSTNAME"):
+        value = os.environ.get(env, "").strip()
+        if len(value) >= 3 and value.lower() not in [w.lower() for w in words]:
+            words.append(value)
+    try:
+        host = socket.gethostname().split(".")[0]
+    except OSError:
+        host = ""
+    if len(host) >= 3 and host.lower() not in [w.lower() for w in words]:
+        words.append(host)
+    return sorted(words, key=len, reverse=True)
+
+
+_SCRUB_PATTERNS = (
+    (re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://\S+"), "<address>"),
+    (re.compile(r"\\\\\S+"), "<path>"),
+    (re.compile(r"\b[A-Za-z]:[\\/]\S*"), "<path>"),
+    (re.compile(r"(?<![\w.>])/(?:[\w.~-]+/)+[\w.~-]*"), "<path>"),
+    (re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+"), "<email>"),
+    (re.compile(r"'[^']*'|\"[^\"]*\""), "<text>"),
+)
+
+
+def scrub_support_text(text, identity=None):
+    """One log message made safe to send in a problem report: the first line
+    only, printable ASCII, no addresses, paths, email addresses, quoted text
+    (a host name or value from a request), or this computer's user and
+    machine names; at most SUPPORT_LOG_TEXT characters."""
+    text = str(text or "").split("\n", 1)[0]
+    for pattern, mark in _SCRUB_PATTERNS:
+        text = pattern.sub(mark, text)
+    for word in (_support_identity_words() if identity is None else identity):
+        text = re.sub(r"(?<![A-Za-z0-9])" + re.escape(word) + r"(?![A-Za-z0-9])", "<name>", text, flags=re.IGNORECASE)
+    text = re.sub(r"[^\x20-\x7e]", " ", text)
+    text = re.sub(r" {2,}", " ", text).strip()
+    return text[:SUPPORT_LOG_TEXT]
+
+
+class _RecentProblems(logging.Handler):
+    """Keeps the last SUPPORT_LOG_LINES warnings and errors, scrubbed."""
+
+    def __init__(self):
+        super().__init__(logging.WARNING)
+        self.lines = collections.deque(maxlen=SUPPORT_LOG_LINES)
+        self.count = 0
+        self.identity = _support_identity_words()
+
+    def emit(self, record):
+        try:
+            try:
+                text = record.getMessage()
+            except Exception:
+                text = "a message that could not be written"
+            line = {"at": record.created, "level": record.levelname if record.levelname in ("WARNING", "ERROR", "CRITICAL") else "WARNING",
+                    "text": scrub_support_text(text, self.identity)}
+            with self.lock:
+                self.lines.append(line)
+                self.count += 1
+        except Exception:
+            pass                        # the log must never break what it records
+
+    def snapshot(self, now=None):
+        now = time.time() if now is None else now
+        with self.lock:
+            lines, count = list(self.lines), self.count
+        return {"count": count, "lines": [
+            {"minutes_ago": max(0, int((now - line["at"]) // 60)), "level": line["level"], "text": line["text"]}
+            for line in lines]}
+
+
+RECENT_PROBLEMS = _RecentProblems()
+log.addHandler(RECENT_PROBLEMS)
+
+
+def support_info():
+    """/support.json: the version, the problem-report address, and how this
+    server runs (6.94): started by the desktop app or a console, for how long,
+    on which Python, and the data-source choices in effect. Fixed words and
+    numbers only."""
+    return {"version": VERSION, "support_email": SUPPORT_EMAIL,
+            "app": RUNNING_AS if RUNNING_AS in ("desktop app", "console", "service") else "unknown",
+            "server_minutes": int((time.monotonic() - _SERVER_STARTED) // 60),
+            "python": "%d.%d" % sys.version_info[:2],
+            "sources": {"main": ACTIVE_WORKFLOW_SOURCE, "historic": HISTORIC_SOURCE, "land_use": LAND_USE_SOURCE}}
+
+
 # The Inspections sources need the log (a bad developer fixture is logged);
 # launch_app calls set_arrival_sources again with this person's settings.
 set_arrival_sources()
@@ -2243,8 +2351,15 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self._send_bytes(200, "text/plain; charset=utf-8", b"ok")
         elif path == "/support.json":
             # 6.57: where "Report a problem" sends its draft.
-            self._send_bytes(200, "application/json", json.dumps(
-                {"version": VERSION, "support_email": SUPPORT_EMAIL}).encode("ascii"))
+            # 6.94: also how this server runs (support_info).
+            self._send_bytes(200, "application/json", json.dumps(support_info()).encode("ascii"))
+        elif path == "/support_log.json":
+            # 6.94: the recent warnings, scrubbed when logged. Asked for with
+            # the same header as the checks, so another web page cannot read it.
+            if self.headers.get(ACCELA_OPEN_HEADER) != "diagnose":
+                self._send_text(403, "This request was refused.")
+            else:
+                self._send_bytes(200, "application/json", json.dumps(RECENT_PROBLEMS.snapshot()).encode("ascii"))
         elif path == "/diagnostics.json":
             self._serve_diagnostics()
         elif path == "/arrival_status.json":
@@ -2605,6 +2720,8 @@ class ThreadingHTTPServer(socketserver.ThreadingTCPServer):
 
 def setup_logging(to_console):
     log.setLevel(logging.INFO)
+    if RECENT_PROBLEMS not in log.handlers:     # 6.94: kept for the problem report
+        log.addHandler(RECENT_PROBLEMS)
     fmt = logging.Formatter("%(asctime)s %(levelname)-7s %(message)s",
                             datefmt="%Y-%m-%d %H:%M:%S")
 
@@ -3002,6 +3119,8 @@ def main():
         return
 
     service_mode = args.service
+    global RUNNING_AS
+    RUNNING_AS = "service" if service_mode else "console"
     setup_logging(to_console=not service_mode)
 
     script_dir = os.path.dirname(os.path.abspath(__file__))

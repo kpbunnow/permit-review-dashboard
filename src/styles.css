@@ -178,6 +178,18 @@
     width:100%; box-sizing:border-box; font:inherit; color:var(--ink);
     background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px;
   }
+  .problem-intro { margin:0 0 10px; color:var(--muted); }
+  .problem-fields > label { margin-top:8px; }
+  .problem-fields select, .problem-fields input[type=text] {
+    font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px;
+  }
+  .problem-fields input[type=text] { width:100%; box-sizing:border-box; }
+  .problem-row { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:8px; }
+  .problem-row label { margin:0; }
+  .problem-dialog .problem-check { display:flex; gap:8px; align-items:center; margin-top:10px; }
+  .problem-tip { margin:10px 0 0; font-size:13px; color:var(--muted); }
+  .problem-tip kbd { font:inherit; font-size:12px; border:1px solid var(--line); border-radius:4px; padding:0 4px; background:var(--bg); }
+  .problem-preview-wrap > summary { cursor:pointer; color:var(--ink); margin-top:6px; }
   .problem-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
   .problem-actions button:disabled { opacity:.6; cursor:progress; }
   .problem-status { min-height:1.2em; margin:6px 0; color:var(--ink); }

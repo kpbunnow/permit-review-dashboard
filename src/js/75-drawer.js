@@ -198,6 +198,7 @@ function openDrawer(recordId, trigger){
   if (_drawer.id !== null && _drawer.id !== recordId) markDrawerRow(_drawer.id, false);
   _drawer.workReturn = trigger && trigger.closest("#workBody") ? {id: recordId, y: window.scrollY} : null;
   _drawer.id = recordId;
+  PROBLEM.lastRecord = recordId;      // 6.94: offered in Report a problem
   // Remember where to come back to: the "Full details" button, found again by
   // permit number on close in case a refresh rebuilt the list meanwhile.
   _drawer.returnTo = trigger || document.activeElement;

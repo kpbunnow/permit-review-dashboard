@@ -239,6 +239,7 @@ function wireRecoveryButtons(){
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
   wireProblemReport();
+  wireProblemTrail();
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);
 }
 
@@ -254,7 +255,9 @@ function supportSourceName(meta){
   if (meta.source === "file") return "downloaded file";
   if (meta.via === "database") return "database";
   if (meta.via === "ssrs") return "report server";
-  return "not established";
+  // 6.94: was "not established", which read as a fault; an older server's
+  // answer simply does not say which backend it came from.
+  return "local server (backend not stated)";
 }
 // A committed source's provenance describes the answer, never a guessed
 // backend based on its transport or a request that has not returned yet.

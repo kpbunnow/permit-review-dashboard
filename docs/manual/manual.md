@@ -720,19 +720,40 @@ For stored filters, see [Save my filters](#save-my-filters).
 
 ### Report a problem
 
-![Report a problem](images/report-problem.png "Describe the problem, review the draft, then create an email.")
+![Report a problem](images/report-problem.png "Choose the kind of report, answer the questions, review the draft, then create an email.")
+
+Use it for problems and for ideas. If something would make your work easier
+(a view, a filter, a column, a total, an email), choose **An idea or a request
+for something new** and say what it is for.
 
 1. Select **Report a problem** at the top of the page, beside **Refresh
-   data** (it is there in every section), or use the recovery screen.
-2. Say what you tried, what you expected and what happened. Do not include
-   permit numbers, names, contacts, passwords or page source.
-3. If useful, select **Run connection checks**. You can send a report without
-   them. See [Connection checks](#about-the-connection-checks).
-4. Read the preview. **Create email** opens a draft; **Copy text** copies it.
-5. Check the recipient and send the draft yourself.
+   data** (it is there in every section), or use the recovery screen. Close
+   **Full details** first; the permit you last opened there is filled in for you.
+2. Choose **What kind of report is this?** The questions below change to
+   match: what you were trying to do, what you expected, and what happened
+   (for an idea: what would help, and how you do it today).
+3. Choose how often it happens and how much it affects your work. Copy any
+   message on the screen word for word.
+4. Check **Permit or record number**. Clear it if the problem is not about
+   one permit. Leave **Include my search text and the staff names I filtered
+   by** ticked unless you would rather not send them.
+5. Read **What will be sent**. **Create email** opens a draft; **Copy text**
+   copies it. To add a picture, press **Windows+Shift+S**, drag over the area,
+   then paste it into the email with **Ctrl+V**.
+6. Check the recipient and send the draft yourself.
 
-Automatic details leave out records and file paths. Your own typed text is
-included, so review it before sending. See [Who receives it](#who-receives-the-report).
+The report adds, on its own: where you were, what you had chosen (search,
+cards, queue, filters, the count shown; on Inspections the day, inspectors and
+display choices), what you clicked in the last few minutes (the names of the
+buttons and lists, never what is in a permit row), any notes about incomplete
+information, how each report loaded or failed, how this computer runs the
+dashboard, the dashboard program's recent warnings, and counts of which views
+and buttons are used on this computer. It never includes contact details,
+addresses from the list or file paths. Leave contact details and sign-in
+information out of your own answers. See [Who receives it](#who-receives-the-report).
+
+If a report the open view needs could not be loaded, the connection checks
+start on their own; you can keep writing while they run.
 
 ### About the connection checks
 

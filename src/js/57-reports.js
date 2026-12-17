@@ -312,7 +312,7 @@ function fetchReportTextOnce(provider){
               schema: isNaN(schema) ? null : schema,
               sourceAsOf: asOf && !isNaN(asOf.getTime()) ? asOf : null};
     }); }).catch(function(err){
-      if (err.name === "AbortError") err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report.");
+      if (err.name === "AbortError") { err = new Error(provider.label + " request timed out. Retry or load a downloaded XML report."); err.timedOut = true; }
       // fetch() and a body read reject with a TypeError when the connection
       // fails; everything else here is an Error with an HTTP status.
       else if (err.name === "TypeError" && !err.stage) err.network = true;
@@ -552,7 +552,12 @@ function loadReports(seq, only){
         provider.source = "server"; provider.filename = ""; provider.via = snapshot.via || "";
         provider.freshness = got.freshness;
         provider.schema = got.schema; provider.sourceAsOf = got.sourceAsOf;
-      }, function(err){ if (current()) { err.report = id; provider.error = err; } })
+      }, function(err){
+        if (!current()) return;
+        err.report = id; provider.error = err;
+        // 6.94: the problem report's trail says which report failed, and how.
+        noteProblemAction(provider.label + " could not be loaded (" + problemErrorCode(err) + ")");
+      })
       .then(function(){
         if (!current()) return;
         provider.loading = false;

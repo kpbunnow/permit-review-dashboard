@@ -252,7 +252,12 @@ SHOTS["support-details"] = async p => {
 SHOTS["report-problem"] = async p => {
   await ready(p);
   await p.locator("#problemBtn").click(); await p.waitForTimeout(400);
+  await p.locator("#problemKind").selectOption("error");
+  await p.locator("#problemTrying").fill("Refresh the Zoning list");
+  await p.locator("#problemExpected").fill("The list I had before, updated");
   await p.locator("#problemWhat").fill("After Refresh the Zoning list was empty for about a minute.");
+  await p.locator("#problemOften").selectOption("Sometimes");
+  await p.locator("#problemImpact").selectOption("I can work around it");
   await p.waitForTimeout(300);
   await shot(p, "report-problem", {locator: "#problemDialog"});
 };
