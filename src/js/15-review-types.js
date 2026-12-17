@@ -271,6 +271,8 @@ function intakeCardBlurbs(){
 //   track      which REVIEW_TRACKS entry it reads
 //   requires   row flags (data-<flag>="1") a permit must have to be listed
 //   excludes   row flags it must NOT have
+//   recordPrefixes  (optional) record-number prefixes it lists; others are
+//              left out (6.95: Online Permits lists BLD permits only)
 //   approvedLabel  what "Approved - awaiting other review" is called here
 //   templateScope  which email templates it offers (EMAIL_TEMPLATES `scope`;
 //              default "main")
@@ -342,6 +344,12 @@ var REVIEW_TYPES = [
     // cards; Historic lists unfinished Historic work (6.40).
     hideCategories: [CAT_REV_DONE, CAT_READY],
     report: "historic", section: "bcr" },
+  // 6.95 (maintainer, December 17, 2026): every Online Permits queue lists
+  // BLD permits only, all submitted online, and never a permit the Building
+  // Code view lists (excludes "hasplan"): that permit is worked there. Its
+  // queues' chips wait for the main report, which says what Building Code
+  // lists. Staff: "Permits in the building code section should never appear
+  // in this group." ZON sign permits at issuance used to appear too.
   // A trial until staff checked it against Accela (roadmap C1); accepted
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
   // 6.51 (staff request): the tab is Online Permits, the clerks' tab for
@@ -354,7 +362,7 @@ var REVIEW_TYPES = [
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     // That flag comes from the main report, so its chip waits for it too
     // (6.55: a cold start on an intake queue briefly counted those permits).
-    requires: ["hasiss"], excludes: ["hasplan"], countsNeed: "main",
+    requires: ["hasiss"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -380,7 +388,8 @@ var REVIEW_TYPES = [
   // Online Permits tab (queueLabel), still its own view underneath.
   { id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
     queueOf: "issue", queueLabel: "No review needed (trial)", alsoLoads: ["intake", "main"],
-    selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: [],
+    selector: "noreview", reportSchema: 3, requires: ["hasiss"], excludes: ["hasplan"],
+    countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
     categoryNames: (function(){
       var n = {};
@@ -409,7 +418,8 @@ var REVIEW_TYPES = [
   { id: "intake", label: "Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Intake", queueMain: true,
     why: "Record status Online Submittal, at an open Intake task",
-    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance", "main"],
+    selector: "intake", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
@@ -419,7 +429,8 @@ var REVIEW_TYPES = [
   { id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance", "main"],
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
@@ -429,7 +440,8 @@ var REVIEW_TYPES = [
   { id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
-    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: [], loadOnOpen: true, alsoLoads: ["issuance", "main"],
+    selector: "intakeother", reportSchema: 1, requires: ["hasitk"], excludes: ["hasplan"], countsNeed: "main", recordPrefixes: CONFIG.ONLINE_PERMIT_PREFIXES,
+    loadOnOpen: true, alsoLoads: ["issuance", "main"],
     templateScope: "intake", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
@@ -578,6 +590,18 @@ function templateScopeFor(rt){
 // the list filter and the metrics panel both use it, so they cannot disagree.
 function inReviewType(r, rt){
   var def = reviewTypeDef(rt);
+  if (!reviewTypeFlagsMatch(r, def)) return false;
+  if (def.selector && def.selector !== "review") {
+    var members = " " + (r.getAttribute("data-view-membership") || "") + " ";
+    if (members.indexOf(" " + def.id + " ") < 0) return false;
+  }
+  return true;
+}
+
+// The flag and record-number part of that test, alone: the queue chips
+// count a queue's selection with it (80-filtering.js), so a chip and its
+// list agree.
+function reviewTypeFlagsMatch(r, def){
   var flag = function(name){ return r.getAttribute("data-" + name) === "1"; };
   for (var i = 0; i < def.requires.length; i++) {
     if (!flag(def.requires[i])) return false;
@@ -585,9 +609,9 @@ function inReviewType(r, rt){
   for (var j = 0; j < def.excludes.length; j++) {
     if (flag(def.excludes[j])) return false;
   }
-  if (def.selector && def.selector !== "review") {
-    var members = " " + (r.getAttribute("data-view-membership") || "") + " ";
-    if (members.indexOf(" " + def.id + " ") < 0) return false;
+  if (def.recordPrefixes) {
+    var id = clean(r.getAttribute("data-record-id")).toUpperCase();
+    if (!def.recordPrefixes.some(function(x){ return id.indexOf(x) === 0; })) return false;
   }
   return true;
 }

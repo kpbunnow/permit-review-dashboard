@@ -7,7 +7,7 @@ module.exports = async function (scenario, origin) {
     await scenario("queue view transitions do not leak the outgoing queue into the next visit", async p=>{
       const row=(id,who)=>'<Details RecordGroup="Permitting" RecordType="Building" Active="Y" Complete="N" RecordID="'+id+'" ProcessId="1" StepId="9" Task="Permit Issuance" Status="Ready" AssignedTo="'+who+'" NoReview="Y" Balance="0" FeeItems="1" FeeNew="0" Holds="0" OtherOpenCount="0" />';
       const body='<Report xmlns="DashboardPermitIssuance" Name="DashboardPermitIssuance"><Issuance><Details_Collection>'+
-        row('NRI-2099-0001','Example Counter')+row('NRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
+        row('BLDNRI-2099-0001','Example Counter')+row('BLDNRI-2099-0002','Example Other')+'</Details_Collection></Issuance></Report>';
       await p.route('**/db/issuance.xml',r=>r.fulfill({contentType:'application/xml',body}));
       await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
       await openNoReview(p);await count(p,2);

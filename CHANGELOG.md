@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.95
+
+**Online Permits** lists only the permits its clerks work (maintainer's request):
+
+- **Building permits only.** Every queue (Intake, Needs Information, Ready To Issue, No review needed and Left at Intake) lists BLD records only. Zoning sign permits at issuance no longer appear in Ready To Issue or No review needed.
+- **Never a Building Code permit.** No queue lists a permit that the Building Code view lists. Ready To Issue already left them out. Now the other queues do too: for example, a record with a Building Code review that still has an open Intake task no longer appears in Left at Intake.
+- **The chip counts follow the same rules as the lists.** A count now waits (**…**) until the main report has loaded, because that report tells which permits are in Building Code.
+
 ## 6.94
 
 **Report a problem** now collects what is needed to fix a problem without a follow-up call (maintainer's request), and is also the place to suggest new features:

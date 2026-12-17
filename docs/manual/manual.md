@@ -255,12 +255,14 @@ Mansion Hill or Adjacent to Landmark. The contact panel offers the
 
 Online Permits brings intake and issuance work into one tab. Its queues have
 different entry rules. A record does not need a Plan Review task to appear here.
+Every queue lists building permits (BLD) only, and never a permit that the
+Building Code view lists: those are worked from Building Code.
 
 | Queue chip | What it lists |
 |---|---|
 | Intake | Building records at an open Intake task with record status Online Submittal. |
 | Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
-| Ready To Issue | Permits at an active Permit Issuance task, except those worked from Building Code. |
+| Ready To Issue | Permits at an active Permit Issuance task. |
 | No review needed (trial) | Permits at issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
 | Left at Intake | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
 

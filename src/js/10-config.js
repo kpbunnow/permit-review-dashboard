@@ -672,6 +672,9 @@ var CONFIG = {
   PLAN_SUPPRESS_PREFIXES: ["ZON", "BLDCRZ", "BLDRRZ"],
   // Record-ID prefixes that count as Sign permits
   SIGN_PREFIXES: ["ZON"],
+  // 6.95 (maintainer): the record-number prefixes the Online Permits tab
+  // lists, in every queue. Only building permits are handled there.
+  ONLINE_PERMIT_PREFIXES: ["BLD"],
   // 6.87: of those, the prefixes of Zoning Letters, badged "Letter" instead
   // of "Sign" in the Sign/Letter view.
   LETTER_PREFIXES: ["ZONZL"],

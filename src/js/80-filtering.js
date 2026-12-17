@@ -492,7 +492,9 @@ function queueChipCount(k, parent, reports){
   if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
   if (isSelf) return String((STATE.permits || []).filter(function(p){ return permitInReviewType(p, parent, STATE.permits, STATE.today); }).length);
   var selection = STATE.viewSelections && STATE.viewSelections.get(k.selector);
-  return String(selection ? selection.size : selectRecords(k.selector, STATE.permits || [], STATE.today).length);
+  var list = selection ? Array.from(selection) : selectRecords(k.selector, STATE.permits || [], STATE.today);
+  // 6.95: the queue's own requires/excludes/recordPrefixes, as its list.
+  return String(list.filter(function(p){ return reviewTypeFlagsMatch(permitMembershipRow(p), k); }).length);
 }
 
 // The Queue choice: a queue view opens that view; any other choice made
