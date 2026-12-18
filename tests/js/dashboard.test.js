@@ -593,3 +593,41 @@ test("compact issued rows retain clocks, cross-view flags and escaped search evi
   assert.match(html,/&lt;a&gt; &quot;quoted&quot; &amp; y/);
   assert.doesNotMatch(html,/data-plan-(days|stxt|rev|cat)=/);
 });
+
+test("email: only applicable wording, neutral defaults on issued and missing information", () => {
+  const d=load(), m=new Map();
+  d.mergeIntakeRows(m,[{RecordID:"BLD-2099-90001",Address:"100 Example",Balance:"150.00",RecordStatus:"Online Submittal"}]);
+  const p=[...m.values()][0];
+  p.balance_due="999";
+  const t=d.defaultTemplate("intake",p);
+  assert.equal(t.id,"intake_in_line");
+  assert.match(t.body(p),/Cost: \$150/);
+  for (const balance of [0, null, -10]) {
+    p.itk_item.balance=balance;
+    assert.doesNotMatch(t.body(p),/Payment|Cost:|BALANCE|999/);
+  }
+  p.itk_item.needsInfo=true;
+  assert.equal(d.defaultTemplate("needinfo",p).label,"Blank email");
+  assert.equal(d.defaultTemplate("intake",p).label,"Blank email");
+  assert.equal(d.defaultTemplate("intakeother",p).label,"Blank email");
+  p.has_isd=true;
+  p.has_iss=true;
+  for (const view of d.REVIEW_TYPES.filter(v=>v.track==="isd"||v.track==="iss")) {
+    assert.equal(d.defaultTemplate(view.id,p).label,"Blank email",view.id);
+    assert.ok(!d.emailChoices(view.id,p).some(t=>t.wording));
+  }
+});
+
+test("email: preview escapes record and staff text, resolves only approved links and protects Bcc", () => {
+  const rendered=D.emailRender("<b>test</b>\n{coa}\nRésumé");
+  assert.match(rendered.html,/&lt;b&gt;test/);
+  assert.match(rendered.html,/<a href="https:/);
+  assert.match(rendered.plain,/\nhttps:/);
+  assert.match(rendered.plain,/Résumé/);
+  const data={to:["one@example.com"],cc:[],bcc:["two@example.com"],subject:"Test",body:"OK"};
+  assert.equal(D.emailIssue(data,rendered,"open"),"");
+  assert.match(D.emailIssue(data,rendered,"plain"),/Bcc/);
+  for(const body of ["[DESCRIPTION]", "x {payment}", "{constructor}", "{unapproved}"])
+    assert.ok(D.emailIssue(data,D.emailRender(body),"open"));
+  assert.ok(D.emailIssue({...data,to:["A@example.com?cc=bad"]},rendered,"open"));
+});

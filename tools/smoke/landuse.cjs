@@ -105,6 +105,8 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual((await map.locator('.tmpl-opt:visible').allInnerTexts()).map(t => t.trim()), ["Blank email"]);
       await map.locator('.pick').first().check();
       await map.locator('.emailsel').click();
+      await p.selectOption('#emMethod','plain');
+      await p.click('#emOpen');
       await p.waitForFunction(() => window.__mail.length === 1);
       const mail = decodeURIComponent(await p.evaluate(() => window.__mail[0]));
       assert.match(mail, /^mailto:sam@example\.com\?subject=LNDMAP-2026-90002 - 202 SAMPLE AVE, #3/);

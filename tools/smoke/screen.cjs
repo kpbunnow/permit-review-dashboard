@@ -399,9 +399,13 @@ module.exports = async function (scenario, origin) {
       assert.deepEqual(await p.evaluate(() => window.__clip), ['TEST-2026-0004']);
       await p.locator('#drawer .pick').first().check();
       await p.locator('#drawer .emailsel').click();
+      await p.selectOption('#emMethod','plain');
+      await p.click('#emOpen');
       await p.waitForFunction(() => window.__mail.length === 1);
       assert.match(decodeURIComponent(await p.evaluate(() => window.__mail[0])), /jo@example\.com/);
-      // Escape closes it and returns focus to the button; the page is usable again.
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('#emailDialog',{state:'hidden'});
+      // The next Escape closes the underlying drawer.
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#drawer').isVisible(), false);
       assert.equal(await btn.evaluate(el => el === document.activeElement), true);

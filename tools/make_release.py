@@ -41,6 +41,7 @@ VERSION_FILES = [
     "report_powershell.py",    # imported by report_scripts.py (6.54)
     "source_requests.py",      # imported by serve_dashboard.py (6.54)
     "sql_workers.py",          # imported by serve_dashboard.py (6.59)
+    "email_drafts.py",         # local, unsent Outlook messages
     "report_cache.py",         # imported by serve_dashboard.py (6.59)
     "arrival_engine.py",       # imported by arrival_model.py and arrival_service.py (6.65)
     "arrival_model.py",        # imported by serve_dashboard.py (6.65)

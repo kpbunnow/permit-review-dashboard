@@ -676,6 +676,7 @@ def _main(root, version_dir, argv=None):
         show_message(IMPORT_PROBLEM)
         return 1
     sd.setup_logging(to_console=False)
+    sd.email_drafts.cleanup()
     sd.RUNNING_AS = "desktop app"       # 6.94: the problem report says so
     log.info("Launcher starting (version folder %s)", os.path.basename(version_dir))
     settings = read_settings(root, version_dir)

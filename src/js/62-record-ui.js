@@ -55,7 +55,10 @@ function restoreContactChoices(panel, state){
     e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
   });
   var choice = panel.querySelector('input[type=radio][value="' + cssEscape(state.template) + '"]');
-  if (choice && !choice.disabled) choice.checked = true;}
+  // A refresh can change eligibility while leaving the old radio in the DOM.
+  // Keep the new visible default if the previous wording no longer applies.
+  if (choice && !choice.disabled && !choice.closest(".tmpl-off")) choice.checked = true;
+}
 
 // Sample the first visible record below the sticky filters. Avoid a layout
 // read on every row, even when thousands of records are on the page.

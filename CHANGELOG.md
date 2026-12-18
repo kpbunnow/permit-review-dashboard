@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.00
+
+- **Create Email** opens a preview with editable wording, To, Cc, Bcc, public links and an optional local signature. Open an unsent formatted draft from the Windows desktop app or download an email file. Plain text remains available. Always review and send in Outlook.
+- Issued permits and requests for missing information no longer suggest a review acceptance. Intake uses its own balance. Unresolved fields block a draft.
+
 ## 6.99
 
 - **Issued Permits** opens faster on large lists. It reads XML attributes with less overhead and builds fewer hidden fields. Reports that finish together share a list update. A slow connection still lets the available data appear.

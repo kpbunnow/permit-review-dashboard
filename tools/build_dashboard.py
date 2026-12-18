@@ -15,11 +15,13 @@ Layout:
                          00-prologue.js opens it, ZZ-epilogue.js closes it.
                          The files are text partials, not modules: they
                          share one scope, exactly as the single file did.
+    email_drafts.LINKS   embedded once at the @@MAIL_LINKS@@ marker.
 
 Files are joined byte-for-byte (no newline added or stripped), so every
 src file must end where the original text ended. Standard library only.
 """
 
+import json
 import os
 import sys
 
@@ -43,12 +45,22 @@ def js_files():
 
 
 def build():
+    # One public link directory for the preview and the local MIME writer.
+    sys.path.insert(0, ROOT)
+    try:
+        from email_drafts import LINKS
+    finally:
+        sys.path.pop(0)
     template = _read("template.html")
     for marker in (STYLES_MARKER, SCRIPT_MARKER):
         if template.count(marker) != 1:
             sys.exit("src/template.html must contain exactly one %r line"
                      % marker.decode().strip())
     script = b"".join(_read("js", n) for n in js_files())
+    if script.count(b"@@MAIL_LINKS@@") != 1:
+        sys.exit("Expected one email link directory in the dashboard")
+    links = json.dumps(LINKS, ensure_ascii=True).replace("<", r"\u003c")
+    script = script.replace(b"@@MAIL_LINKS@@", links.encode("ascii"))
     return (template.replace(STYLES_MARKER, _read("styles.css"))
                     .replace(SCRIPT_MARKER, script))
 

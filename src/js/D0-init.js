@@ -239,6 +239,7 @@ function wireRecoveryButtons(){
     document.getElementById("q").focus();
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
+  wireEmail();
   wireProblemReport();
   wireProblemTrail();
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);

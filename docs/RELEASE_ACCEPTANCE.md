@@ -148,8 +148,8 @@ Before distribution, also verify on a city machine, in the desktop app window:
   dashboard; check it closes with Escape, the close button and a click on the
   dimmed edge, and that the dashboard behind cannot be clicked): from it, open Accela (it must
   reuse the one Accela window), paste the copied permit number, and generate
-  an email template draft without sending it (including the long-message
-  copy-and-paste path). Check Escape returns to the row's button.
+  an email draft without sending it. Check [contact email](#contact-email-700)
+  and confirm Escape returns to the appropriate control.
 - Narrow the app window below 900px and below 640px (or use 200% zoom):
   no sideways scrolling, Full details fills the window, and the filter bar
   does not cover the list. Repeat once in dark theme.
@@ -492,3 +492,27 @@ Pass/Fail/Blocked, particularly for the second intended account, Q-7, current
 query load, same-site progress, exact/type-change/unpaired matching and rollback.
 My work & team testing remains deferred. No live city service was contacted or
 staff/model deployment performed during automated review.
+
+## Contact email (7.00)
+
+**Pending on city computers.** A manually created sample opened as an editable
+HTML message in Classic Outlook. The dashboard handoff, other mail clients and
+recipient handling still need checks. Use test records and authorized test
+addresses. Do not send. Discard test messages and delete downloaded files.
+
+1. From Contact and Full details, compare the suggested template with the work
+   stage. Check new Intake with a positive balance, zero and missing amounts.
+   Confirm Needs Information, Left at Intake and Issued permits start blank.
+2. Open Historic with a long description. Add an accented name, a public link
+   and a test signature. Confirm the last line and link labels reach Outlook
+   without pasting. Check the sender and that the draft is editable.
+3. Check To, Cc, Bcc, Exclude, duplicate addresses and the visible-address
+   warning. Compare all fields in Outlook. Check no Bcc address appears in
+   the body. Clear the saved signature and reopen.
+4. Repeat with another profile and each supported Outlook version. Check
+   download, read-only or missing handler recovery, and the To-only plain
+   fallback. Record any unsupported combination before enabling wider use.
+5. Check that desktop temporary files disappear after 15 minutes or the next
+   app start after expiry. The folder is
+   `%LOCALAPPDATA%\PermitReviewDashboard\EmailDrafts`. Never share the files.
+   Record only date, build, client type and pass/fail by step.

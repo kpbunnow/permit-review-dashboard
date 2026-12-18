@@ -317,12 +317,6 @@ var CONFIG = {
     // applicants (from the Preservation Planning team's own wording).
     PRESERVATION_EMAIL: "landmarkscommission@cityofmadison.com",
     PRESERVATION_PHONE: "608-266-6552",
-    LINKS: {
-      COA: "https://www.cityofmadison.com/dpced/planning/historic-preservation",
-      LANDMARK_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf",
-      DISTRICT_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf",
-      DESIGN_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"
-    },
     // Task names as they appear in the report's open-tasks column (TASKS).
     TASK_LANDMARK: "Landmark Review",
     TASK_HISTORIC: "Local Historic Review",
@@ -534,7 +528,7 @@ var CONFIG = {
     ID3_FIELDS: ["T_ID3", "ID3", "B1_PER_ID3", "PER_ID3", "CAP_ID3"]
   },
   // --- Email delivery ----------------------------------------------------
-  // EMAIL_MODE decides how "Generate Template" opens a message:
+  // EMAIL_MODE controls plain-text fallback and Report a problem:
   //
   //   "mailto" - a normal mailto: link. Works with CLASSIC Outlook.
   //   "owa"    - an Outlook on the web compose deeplink. Use this on
@@ -680,11 +674,8 @@ var CONFIG = {
   // 6.87: of those, the prefixes of Zoning Letters, badged "Letter" instead
   // of "Sign" in the Sign/Letter view.
   LETTER_PREFIXES: ["ZONZL"],
-  // Pay portal URL used in "In Line For Review" email template
-  PAY_PORTAL_URL: "https://elam.cityofmadison.com/CitizenAccess/Default.aspx",
-
-  // Permit counter appointment booking, used in "Issue Permit Reminder".
-  COUNTER_BOOKING_URL: "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"
+  // Shared with the local unsent message writer at build time.
+  EMAIL_LINKS: @@MAIL_LINKS@@
 };
 
 // Category constants (display order matters)
@@ -737,158 +728,3 @@ CATEGORY_BLURB[CAT_REV_DONE]  = "This review is approved. The permit is held " +
                                 "names whichever review is still outstanding.";
 CATEGORY_BLURB[CAT_READY]     = "Both reviews done - ready to issue.";
 CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
-
-// Email templates — labels, subjects, body builders.
-// body(p) receives the merged Permit object and returns the message text.
-// A template with an "unavailable" string is not finished: it is shown
-// disabled in the selector and refused by sendSelectedEmails.
-// `scope` says which Review Type offers a template: "hist" for the Historic
-// view only, "lu" for Site Plan Review, "intake" for the Online Permits
-// intake queues; leave it off for the Building Code, Zoning and Sign views.
-// The office's approved acceptance email (In Line For Review), offered in
-// the review views and, since 6.53, in the Online Permits intake queues.
-function inLineForReviewBody(p){
-      var addr = p.address || "[ADDRESS]";
-      var rid  = p.record_id || "[RECORD_ID]";
-      var bal  = formatBalance(p.balance_due) || "[BALANCE]";
-      return (
-        "Your plan submittal for " + addr + " has been accepted and is in line for review.\n\n" +
-        "Once your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number " + rid + " has been assigned to your application.\n\n" +
-        "In addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:\n\n" +
-        "\u2022  Zoning review \u2013 Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.\n\n" +
-        "\u2022  Payment \u2013 Your permit is already available to pay in your online account: " + CONFIG.PAY_PORTAL_URL + "\n" +
-        "    Cost: " + bal + "\n\n" +
-        "Once all the items above have been approved and completed, your permit will be emailed to you and work can begin."
-      );
-}
-
-var EMAIL_TEMPLATES = [
-  {
-    id: "in_line",
-    label: "In Line For Review",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
-    body: inLineForReviewBody
-  },
-  {
-    id: "addl_info",
-    label: "Additional Information Needed",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Additional Information Needed"; },
-    // No approved wording yet. Until there is, this option is shown greyed
-    // out and cannot be chosen: an unfinished template that still opens a
-    // draft is one distracted click away from being sent to an applicant.
-    // To finish it: write the body, then delete the "unavailable" line.
-    unavailable: "Wording not written yet",
-    body: function(p){
-      return "[[ PLACEHOLDER - DO NOT SEND. The 'Additional Information Needed' " +
-             "email template has not been written yet. Edit EMAIL_TEMPLATES in " +
-             "src/js/10-config.js to add the wording. ]]";
-    }
-  },
-  {
-    id: "approved",
-    label: "Plans Approved",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Plans Approved"; },
-    // No approved wording yet - see the note on "addl_info" above.
-    unavailable: "Wording not written yet",
-    body: function(p){
-      return "[[ PLACEHOLDER - DO NOT SEND. The 'Plans Approved' email template " +
-             "has not been written yet. Edit EMAIL_TEMPLATES in " +
-             "src/js/10-config.js to add the wording. ]]";
-    }
-  },
-  {
-    id: "reminder",
-    label: "Issue Permit Reminder",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Issue Permit Reminder"; },
-    body: function(p){
-      var addr = p.address     || "[ADDRESS]";
-      var rid  = p.record_id   || "[PERMIT NUMBER]";
-      var desc = clean(p.description);
-      // The description is optional in the report. When it's missing, drop
-      // the separator too rather than emailing a dangling " - ".
-      var subject = addr + " " + rid + (desc ? " - " + desc : "");
-      return (
-        "This is a reminder that the permit application for " + subject +
-        " has been reviewed and approved but the permit has not yet been issued.\n\n" +
-        "Please arrange to have the contractor book an appointment at our permit " +
-        "counter to pay any outstanding fees and collect the approved plans so " +
-        "the permit can be issued.\n\n" +
-        "Book Permit Counter Appointment:\n" + CONFIG.COUNTER_BOOKING_URL
-      );
-    }
-  },
-  {
-    // Historic view only. Wording from the Preservation Planning team's
-    // "Historic or Landmark Application Instructions". Mail goes out as
-    // plain text, so each link is written out under its name.
-    id: "historic_instructions",
-    scope: "hist",
-    longMessage: true,           // past EMAIL_MAX_LINK: sent by copy-and-paste, see planEmail
-    label: "Historic or Landmark Application Instructions",
-    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : "") + " - Historic or Landmark Application Instructions"; },
-    body: function(p){
-      var H = CONFIG.HISTORIC;
-      var rid  = p.record_id || "[RECORD NUMBER]";
-      var addr = p.address   || "[ADDRESS]";
-      var desc = clean(p.description) || "[DESCRIPTION]";
-      return (
-        "We have received your online application " + rid + " at " + addr + " for:\n\n" +
-        desc + "\n\n" +
-        "This property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\n" +
-        "Please review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at " + H.PRESERVATION_EMAIL + ".\n\n" +
-        "How to Apply for a Certificate of Approval (COA)\n" + H.LINKS.COA + "\n\n" +
-        "Local Landmarks:\n" +
-        "Secretary of the Interior's Standards for Rehabilitation (PDF)\n" + H.LINKS.LANDMARK_STANDARDS + "\n\n" +
-        "Local Historic Districts:\n" +
-        "Historic District Standards (PDF)\n" + H.LINKS.DISTRICT_STANDARDS + "\n" +
-        "Illustrated Design Standards (PDF)\n" + H.LINKS.DESIGN_STANDARDS + "\n\n" +
-        "You may contact the Preservation team at " + H.PRESERVATION_EMAIL + " or " + H.PRESERVATION_PHONE + " (email is preferred).\n\n" +
-        "Please be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\n" +
-        "Thank you,"
-      );
-    }
-  },
-  {
-    // Site Plan Review has no template wording yet: a plain draft addressed
-    // to the ticked contacts, with the record and address in the subject.
-    id: "lu_blank",
-    label: "Blank email",
-    scope: "lu",
-    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
-    body: function(){ return ""; }
-  },
-  // The Online Permits intake queues (6.53): the approved acceptance email,
-  // and a plain draft for a request for more information until that wording
-  // is approved.
-  {
-    id: "intake_in_line",
-    label: "In Line For Review",
-    scope: "intake",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
-    body: inLineForReviewBody
-  },
-  {
-    id: "intake_blank",
-    label: "Blank email",
-    scope: "intake",
-    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
-    body: function(){ return ""; }
-  }
-];
-
-// Which templates a Review Type offers: a template's `scope` matches a view's
-// REVIEW_TYPES `templateScope` (templateScopeFor); no scope means "main",
-// the templates every ordinary view shares.
-function templateScope(t){ return t.scope || "main"; }
-
-// A scoped template is only built into the records it can apply to.
-var TEMPLATE_SCOPE_APPLIES = {
-  hist: function(p){ return p.has_hist; },
-  lu: function(p){ return p.has_lu; },
-  intake: function(p){ return p.has_itk; }
-};
-function templateOfferedFor(t, p){
-  var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];
-  return test ? !!test(p) : true;
-}
-

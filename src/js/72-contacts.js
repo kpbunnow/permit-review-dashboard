@@ -2,7 +2,7 @@
 // CONTACTS — the Contact bubble on each row and its panel (also used in Full
 // details): contact rows, phone and email controls, and the email template
 // choices. Addresses are validated here (splitEmails / mailtoHref) for every
-// mail path; the send itself is sendSelectedEmails in A0-event-wiring.js.
+// mail path; Create Email opens the editor in A1-email-dialog.js.
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
@@ -25,7 +25,7 @@ function hydrateContactPanel(panel){
   var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
   if (!p) return;
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
-    '<button class="emailsel" type="button">Generate Template</button>';
+    '<button class="emailsel" type="button">Create Email</button>';
   panel.setAttribute("data-hydrated", "1");
   noteTemplateRoot(panel);
   syncTemplateChoices(reviewType(), true, panel);
@@ -114,18 +114,6 @@ function mailtoHref(rawEmail){
   return "mailto:" + addrs.map(function(a){
     return encodeURIComponent(a).replace(/%40/g, "@");
   }).join(CONFIG.EMAIL_SEPARATOR);
-}
-
-// The first template a user is allowed to choose. Unfinished templates are
-// disabled, so the default selection has to skip them.
-function defaultTemplate(rt){
-  var scope = templateScopeFor(rt || REVIEW_TYPES[0].id);
-  for (var i = 0; i < EMAIL_TEMPLATES.length; i++) {
-    if (!EMAIL_TEMPLATES[i].unavailable && templateScope(EMAIL_TEMPLATES[i]) === scope) {
-      return EMAIL_TEMPLATES[i];
-    }
-  }
-  return null;
 }
 
 function renderOneContact(triple, recordId){

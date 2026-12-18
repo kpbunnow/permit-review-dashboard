@@ -671,3 +671,27 @@ class AccelaOpenTests(unittest.TestCase):
             kwargs = {"side_effect": effect} if isinstance(effect, Exception) else {"return_value": effect}
             with mock.patch.object(sd, "open_in_default_browser", **kwargs):
                 self.assertEqual(self._post({"url": self.GOOD})[0], 502)
+
+    def test_email_requires_same_origin_and_validated_text_and_never_launches_downloads(self):
+        headers = {"Origin": "http://127.0.0.1:%d" % self.port, "X-Permit-Dashboard": "draft-download"}
+        payload = dict(to=["a@example.org"], cc=[], bcc=[], subject="Test", body="{coa}")
+        with mock.patch.object(sd.email_drafts, "open_draft") as opened:
+            for change in ({"Origin": None}, {"Origin": "http://localhost:9999"}, {"Origin": "null"},
+                           {"Content-Type": "text/plain"}, {"X-Permit-Dashboard": None}):
+                self.assertEqual(self._post(payload, dict(headers, **change), "/email-draft")[0], 403)
+            for bad in (dict(payload, body="[ADDRESS]"), dict(payload, subject="\nBcc: x"), b"null", b"["):
+                self.assertEqual(self._post(bad, headers, "/email-draft")[0], 400)
+            code, data = self._post(payload, headers, "/email-draft")
+            self.assertEqual(code, 200)
+            self.assertIn(b"X-Unsent: 1", data)
+            headers["X-Permit-Dashboard"] = "draft-open"
+            with mock.patch.object(sd, "RUNNING_AS", "service"):
+                self.assertEqual(self._post(payload, headers, "/email-draft")[0], 409)
+            opened.assert_not_called()
+            with mock.patch.object(sd, "RUNNING_AS", "desktop app"), mock.patch.object(sd.os, "name", "nt"):
+                self.assertEqual(self._post(payload, headers, "/email-draft"), (200, b"ok"))
+                opened.assert_called_once_with(mock.ANY)
+                opened.side_effect = OSError("private error")
+                status, response = self._post(payload, headers, "/email-draft")
+                self.assertEqual(status, 503)
+                self.assertNotIn(b"private error", response)

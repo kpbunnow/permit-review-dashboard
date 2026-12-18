@@ -18,7 +18,7 @@
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
 // link opens the one shared Accela window and copies the number, copy
-// buttons flash "Copied!", and "Generate Template" offers only the selected
+// buttons flash "Copied!", and "Create Email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null};
 
@@ -170,7 +170,7 @@ function drawerHtml(p, rt){
       '<section class="dr-side" aria-label="Contacts and email">' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
-          '<button class="emailsel" type="button">Generate Template</button></div>' +
+          '<button class="emailsel" type="button">Create Email</button></div>' +
       '</section>' +
     '</div>' +
     detailSectionsHtml(p, (view.detailSkip || []).concat(lead ? [lead.id] : [])) +

@@ -491,24 +491,34 @@ if you need a contact not shown here.
 
 ### Sending an email from a template
 
-1. Select the email addresses you need in the contact panel.
-2. Open **Email templates ▾** and choose a template.
-3. Select **Generate Template** to open a draft in Outlook or Outlook on the web,
-   based on your setup.
-4. Check the recipients, subject and text. Fill in anything missing, then send
-   it yourself.
+1. In **Contact** or **Full details**, check the addresses you need.
+2. Open **Email templates ▾** and choose a message. Select **Create Email**.
+3. Check each address. Choose **To**, **Cc**, **Bcc** or **Exclude**. People in
+   To and Cc can see each other's addresses.
+4. Edit the subject and text. Fill in missing fields such as **[ADDRESS]**.
+   Use **Insert link** to add a public link. Leave its code on a line by
+   itself. Check the link text in the preview.
+5. Optional. Open **My signature** and enter your closing. Select **Save on
+   this computer** to reuse it in this dashboard profile. Use **Clear saved
+   signature** to remove it. Check for a second signature in Outlook.
+6. In the desktop app, select **Open Outlook draft**. In a browser, select
+   **Download draft** and open the file in Outlook. Check the sender,
+   recipients, fees and wording before you send. Delete the downloaded file
+   when done. It contains all addresses, including Bcc. Never forward the file.
 
-If a message is too long to pass to Outlook, the dashboard copies its body and
-tells you to paste. Click in the draft body and press **Ctrl+V**. If copying
-fails, follow the message on screen; do not send an empty or incomplete draft.
+![Create email](images/email-preview.png "Review the recipients, subject and links before opening Outlook.")
 
-| Template | Where to find it |
+If the record changes, keep a copy of any edits you need, then close the
+preview and reopen **Contact**. Closing the preview clears the draft here.
+Only Outlook can save it for later.
+
+| Template | When to use it |
 |---|---|
-| In Line For Review | Building Code, Zoning, Sign/Letter and Online Permits intake queues. |
-| Additional Information Needed / Plans Approved | Listed for Building Code, Zoning and Sign/Letter, but disabled until approved wording is added. |
-| Issue Permit Reminder | Building Code, Zoning and Sign/Letter. |
-| Historic or Landmark Application Instructions | Historic. |
-| Blank email | Site Plan and Online Permits intake queues. |
+| In Line For Review | A review waiting to start or a new online Intake. Check the review steps and amount against Accela. |
+| Issue Permit Reminder | A review record at issuance with current evidence for ready to issue or balance due. |
+| Historic or Landmark Application Instructions | Historic. Check the address and work description. |
+| Blank email | Site Plan, Online Permits, Issued permits or a review without a matching message. Write the text yourself. |
+| Additional Information Needed and Plans Approved | Disabled until the office approves the wording. |
 
 The dashboard does not track whether a draft was sent. Keep the official
 record in Accela. For a blank draft or no response, see [Email help](#an-email-draft-is-blank-or-does-not-open).
@@ -832,10 +842,12 @@ permissions. An ordinary Edge window can have a different setting.
 
 ### An email draft is blank or does not open.
 
-Check for a message asking you to paste the copied text with **Ctrl+V**.
-If none appears, ask support to check the email mode for your Outlook version.
-New Outlook and classic Outlook may need different settings. Do not keep
-sending empty drafts. The app never sends for you.
+Check Outlook and Downloads before trying again. If a draft did not open,
+choose **Download email file (.eml)** under **Open with** and open the file
+in Outlook. If it opens read-only, ask support to check which app opens
+email files. **Plain text** works with To addresses only and shows full web
+addresses. Use **Ctrl+V** only when the dashboard confirms it copied a long
+message. Check the last line before sending. The dashboard never sends mail.
 
 ### Why is a staff name missing or spelled differently?
 
