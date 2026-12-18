@@ -52,3 +52,26 @@ test("Studio fields use the record, protect missing data and leave applicant tex
   assert.equal(d.emailRender(text).invalid,false);
   assert.ok(d.emailIssue({to:["a@example.com"],cc:[],bcc:[],subject:"[ENTER ISSUE DATE]",body:"OK"},d.emailRender("OK"),"open"));
 });
+
+test("Shipped Needs Next Inspection follow-up stays in its queue and renders its reviewed links", () => {
+  let all;
+  const d=load({__keep:a=>{all=a;}},"__keep(ALL_EMAIL_TEMPLATES);");
+  const shipped=all.filter(t=>t.id.indexOf("studio_")===0);
+  assert.equal(JSON.stringify(shipped.map(t=>[t.view,t.label])),JSON.stringify([["nextinsp","Need Inspection - Follow-up"]]));
+  const p=d.makePermit("BLDRES-2099-00301"), now=new Date();
+  const ago=days=>new Date(now.getTime()-days*86400000);
+  Object.assign(p,{has_isd:true,address:"100 Example St",description:"Test work",
+    isd_item:{date:ago(200),type:"Test permit",status:"Issued",
+      insp:{known:true,done:1,lastDate:ago(60),lastType:"Framing",lastResult:"Passed"}}});
+  const offered=rt=>d.emailChoices(rt,p).some(t=>t.id===shipped[0].id);
+  assert.ok(offered("nextinsp"));
+  assert.ok(!offered("issued"));
+  assert.ok(!offered("needinsp"));
+  assert.notEqual(d.defaultTemplate("nextinsp",p).id,shipped[0].id);
+  assert.equal(shipped[0].subjectFn(p),"100 Example St - BLDRES-2099-00301 Inspection Needed for Project");
+  const r=d.emailRender(shipped[0].editor(p));
+  assert.equal(r.invalid,false);
+  assert.match(r.plain,/for Test work was:\n\n\d\d\/\d\d\/\d{4}\n/);
+  assert.match(r.html,/<a href="https:\/\/aca-prod\.accela\.com\/MADISON\/Default\.aspx"[^>]*>online portal<\/a>/);
+  assert.match(r.html,/>Online Inspection Scheduling<\/a>/);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.03
+
+- **Needs Next Inspection** offers a new optional Create Email choice, **Need Inspection - Follow-up**. It gives the last inspection date, how to call the office to schedule, and links to the online portal and the inspection scheduling video. The view's usual default is unchanged.
+
 ## 7.02
 
 - Email Template Studio can name, save and reuse public HTTPS links. Exports include only links used in selected messages. The dashboard and Outlook share the reviewed destinations.

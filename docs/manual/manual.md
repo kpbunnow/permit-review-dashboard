@@ -517,6 +517,7 @@ Only Outlook can save it for later.
 | In Line For Review | A review waiting to start or a new online Intake. Check the review steps and amount against Accela. |
 | Issue Permit Reminder | A review record at issuance with current evidence for ready to issue or balance due. |
 | Historic or Landmark Application Instructions | Historic. Check the address and work description. |
+| Need Inspection - Follow-up | Needs Next Inspection. Gives the last inspection date, the scheduling phone number, the online portal and the scheduling video. Check the date against Accela. |
 | Blank email | Site Plan, Online Permits, Issued permits or a review without a matching message. Write the text yourself. |
 | Additional Information Needed and Plans Approved | Disabled until the office approves the wording. |
 

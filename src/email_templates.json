@@ -1,4 +1,23 @@
 {
   "format": "permit-templates-v1",
-  "templates": []
+  "templates": [
+    {
+      "id": "t3444419229-1180161514-3449610174",
+      "view": "nextinsp",
+      "name": "Need Inspection - Follow-up",
+      "subject": "{address} - {record} Inspection Needed for Project",
+      "body": "Hello!\n\nYour last inspection for {address} ({record}) for {work} was:\n\n{lastInspection}\n\nWhen ready, please call our office to schedule a follow-up inspection. Call 608-266-4551 ext 1 M-F 7am-4:30pm to schedule the required inspection.\n\nHave the following information ready when you call:\n\n• Date for the inspection\n• Contact person's name and phone number\n• Access instructions for property\n\nYou can also schedule through the\n{link_online_portal}\n\nFor instructions, please review our step-by-step video:\n\n{link_online_inspection_scheduling}\n\nThank you,\n\nBuilding Inspection\n",
+      "rule": "manual"
+    }
+  ],
+  "links": {
+    "link_online_inspection_scheduling": [
+      "Online Inspection Scheduling",
+      "https://media.cityofmadison.com/Mediasite/Play/07570c77996241d5bf1ff4a65b09734e1d"
+    ],
+    "link_online_portal": [
+      "online portal",
+      "https://aca-prod.accela.com/MADISON/Default.aspx"
+    ]
+  }
 }
