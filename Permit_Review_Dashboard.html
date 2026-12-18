@@ -2975,7 +2975,7 @@ var CONFIG = {
   // of "Sign" in the Sign/Letter view.
   LETTER_PREFIXES: ["ZONZL"],
   // Shared with the local unsent message writer at build time.
-  EMAIL_LINKS: {"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"]}
+  EMAIL_LINKS: {"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"], "link_online_inspection_scheduling": ["Online Inspection Scheduling", "https://media.cityofmadison.com/Mediasite/Play/07570c77996241d5bf1ff4a65b09734e1d"], "link_online_portal": ["online portal", "https://aca-prod.accela.com/MADISON/Default.aspx"]}
 };
 
 // Category constants (display order matters)
@@ -14348,7 +14348,7 @@ function projectEmailTemplate(item){
   return t;
 }
 
-var ALL_EMAIL_TEMPLATES = EMAIL_TEMPLATES.concat([].map(projectEmailTemplate));
+var ALL_EMAIL_TEMPLATES = EMAIL_TEMPLATES.concat([{"id": "t3444419229-1180161514-3449610174", "view": "nextinsp", "name": "Need Inspection - Follow-up", "subject": "{address} - {record} Inspection Needed for Project", "body": "Hello!\n\nYour last inspection for {address} ({record}) for {work} was:\n\n{lastInspection}\n\nWhen ready, please call our office to schedule a follow-up inspection. Call 608-266-4551 ext 1 M-F 7am-4:30pm to schedule the required inspection.\n\nHave the following information ready when you call:\n\n\u2022 Date for the inspection\n\u2022 Contact person's name and phone number\n\u2022 Access instructions for property\n\nYou can also schedule through the\n{link_online_portal}\n\nFor instructions, please review our step-by-step video:\n\n{link_online_inspection_scheduling}\n\nThank you,\n\nBuilding Inspection\n", "rule": "manual"}].map(projectEmailTemplate));
 
 function templateScope(t){ return t.scope || "main"; }
 
