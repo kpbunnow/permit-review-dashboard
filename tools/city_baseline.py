@@ -66,6 +66,10 @@ def collect(root, output, params=(), issued_only=False):
         if (audit.get("commit") != commit or fingerprint(root) != (commit, digest)
                 or stamp()[:10] != started[:10]):
             raise dev.DevError("The day or candidate changed. Start a new pair.")
+        # A rejected parameter or worker failure can return only a problem.
+        # Never copy that message or the local permit into a timing summary.
+        if "queries" not in audit or "performance" not in audit:
+            raise dev.DevError("Audit preflight or execution failed. Check the kit and any local permit, then retry.")
         dev.write_report(output / (phase + ".json"), audit)
         stats = result[phase] = summarize(audit)
         stats["finished"] = stamp()
@@ -102,6 +106,8 @@ def main(argv=None):
     try:
         if not args.live:
             audit = dev.run_audit(only=ISSUED if args.issued_only else ())
+            if "queries" not in audit:
+                raise dev.DevError("Offline preflight failed. Check the extracted kit and retry.")
             print("Offline checks only. SQL executed: no. Queries checked: %d" % len(audit["queries"]))
             return 0 if audit["ok"] else 1
         if sys.version_info < (3, 14) or sys.platform != "win32":

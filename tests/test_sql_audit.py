@@ -145,6 +145,17 @@ class LiveAudit(unittest.TestCase):
                 self.assertNotIn("BLD-2099", (folder / "TIMINGS.json").read_text())
                 self.assertFalse((folder / "first-profile.json").exists())
 
+    def test_preflight_failure_without_query_results_stops_cleanly(self):
+        failure = {"ok": False, "problem": "private marker", "commit": "bundled"}
+        with (tempfile.TemporaryDirectory() as temp, mock.patch.object(dev, "run_audit", return_value=failure) as run,
+              mock.patch.object(city, "fingerprint", return_value=("bundled", "A"))):
+            folder = Path(temp)
+            with self.assertRaisesRegex(dev.DevError, "preflight") as error:
+                city.collect(folder, folder, params=["inspections:record=invalid"])
+            self.assertNotIn("private marker", str(error.exception))
+            run.assert_called_once()
+            self.assertFalse(list(folder.iterdir()))
+
     def test_failed_repeat_or_changed_candidate_never_publishes_a_baseline(self):
         first = dict(self.run_audit(fake_runner(), only=city.ISSUED, params=[]), commit="bundled")
         bad = dict(self.run_audit(fake_runner(failing=("issued",)), only=city.ISSUED, params=[]), commit="bundled")
