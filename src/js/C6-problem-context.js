@@ -27,7 +27,7 @@ var PROBLEM_TRAIL = { items: [], where: "" };
 // permit number, an address or a person's name, so it is never read).
 var PROBLEM_ROW_CONTROLS = { "pid": "permit link", "pid-copy": "copy permit number", "addr": "copy address",
   "balance": "copy balance", "age": "age sort", "cp": "copy phone", "cbtn": "contact panel",
-  "tmpl-toggle": "template list", "emailsel": "Generate Template", "details-btn": "Full details",
+  "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full details",
   "arr-toggle": "fold or unfold a group", "arr-rv-filter": "results tile" };
 // Choices whose value is a fixed word of the dashboard (a view id, a card, a
 // queue, a district, a task type, a sort), safe to name in the trail.

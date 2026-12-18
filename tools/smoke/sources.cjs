@@ -135,6 +135,27 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.pick:checked').evaluate(el=>el===document.activeElement),true);
     });
 
+    await scenario("Email refresh: changed review blocks the old draft and resets the hidden choice", async p=>{
+      const requests=[];
+      await p.route("**/email-draft", r=>{requests.push(r.request().method());return r.fulfill({body:"unexpected"});});
+      await p.goto(origin);await count(p,4);
+      const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await done();
+      const row=p.locator('.rec[data-record-id="TEST-2026-0001"]');
+      await row.locator('.cbtn').click();
+      await row.locator('.pick').first().check();
+      assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'in_line');
+      await row.locator('.emailsel').click();
+      assert.match(await p.inputValue('#emBody'),/in line for review/);
+      await p.route('**/ssrs.xml',r=>r.fulfill({body:xml.replace('PlanReview_STATUS="NULL"','PlanReview_STATUS="Additional Info Required"'),contentType:'application/xml'}));
+      await p.evaluate(()=>document.getElementById('refreshBtn').click());await done();
+      await p.click('#emOpen');
+      assert.match(await p.innerText('#emNotice'),/record changed/);
+      assert.deepEqual(requests,[]);
+      await p.click('#emCancel');
+      assert.equal(await row.locator('.tmpl-body input:checked').inputValue(),'main_blank');
+    });
+
     await scenario("refresh keeps Full details contact choices and keyboard focus", async p=>{
       await p.goto(origin);await count(p,4);
       const done=()=>p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);

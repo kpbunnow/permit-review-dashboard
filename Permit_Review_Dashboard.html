@@ -1804,6 +1804,58 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 @media print {
   .arr-caret { display: none; }
 }
+
+/* One email editor outside the scrolling record list. */
+#emailDialog {
+  width:min(1080px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 36px);
+  color:var(--body); background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  padding:0; box-shadow:var(--shadow-lg); font:14px/1.5 var(--sans);
+}
+#emailDialog[open] { display:flex; flex-direction:column; }
+#emailDialog::backdrop { background:rgba(10,24,48,.55); }
+.em-top,.em-actions,.em-inline { display:flex; gap:10px; align-items:center; }
+.em-top { justify-content:space-between; padding:16px 22px; border-bottom:1px solid var(--line); }
+.em-top h2,.em-review h3 { color:var(--ink); margin:0; font-size:19px; }
+#emContext,#emailDialog small,#emNotice,#emSaved { font-size:13px; color:var(--muted); }
+.em-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); overflow:auto; }
+.em-edit,.em-review { padding:18px 22px; overflow-wrap:anywhere; }
+.em-review { background:var(--bg); border-left:1px solid var(--line); }
+.em-review h3 { text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-size:12px; }
+#emPreviewSubject { font-weight:650; color:var(--ink); font-size:16px; margin:10px 0 16px; }
+#emPreview { white-space:pre-wrap; font-size:15px; line-height:1.55; }
+#emPreview a { color:var(--accent-text); text-decoration:underline; }
+#emailDialog fieldset { border:0; margin:0; padding:0; min-width:0; }
+#emailDialog legend,.em-edit>label,.em-edit details label { display:block; font-weight:600; margin:12px 0 4px; color:var(--ink); }
+#emailDialog legend { margin:0; padding:0; }
+#emailDialog :is(select,button,input,textarea) {
+  box-sizing:border-box; font:inherit; color:var(--ink); background:var(--panel);
+  border:1px solid var(--line); border-radius:7px; padding:7px 10px; min-width:0; max-width:100%;
+}
+#emailDialog :is(button,summary,select) { cursor:pointer; }
+#emailDialog button:hover { background:var(--accent-bg); }
+#emailDialog button:disabled { opacity:.5; cursor:default; }
+#emailDialog input,#emailDialog textarea { width:100%; resize:vertical; }
+#emailDialog details { margin-top:14px; }
+#emailDialog summary { color:var(--accent-text); font-weight:600; }
+#emPeople label { display:flex; gap:10px; align-items:center; margin:5px 0; }
+#emPeople select { flex:none; }
+#emPeople span { overflow-wrap:anywhere; }
+.em-inline { margin:6px 0; }
+#emLink { flex:1; }
+.em-foot { padding:12px 22px 16px; border-top:1px solid var(--line); }
+.em-actions { flex-wrap:wrap; justify-content:flex-end; margin-top:8px; }
+#emMethod { margin-right:auto; }
+#emailDialog #emOpen { background:var(--accent); color:var(--on-accent); border-color:transparent; font-weight:600; }
+#emailDialog #emOpen:hover { background:var(--accent-h); }
+#emailDialog .em-alert { color:var(--warn-ink); background:var(--warn-bg); padding:6px 9px; border-radius:6px; }
+@media(max-width:760px),(max-height:520px) {
+  #emailDialog[open] { display:block; overflow:auto; }
+  .em-grid { display:block; }
+  .em-edit,.em-review,.em-top,.em-foot { padding:12px 14px; }
+  .em-review { border:0; }
+  .em-actions { gap:6px; }
+}
+@media print { #emailDialog[open] { display:none; } }
 </style>
 </head>
 <body>
@@ -2153,6 +2205,47 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 <!-- Report a problem (6.57, C5-problem-report.js; 6.94 guided questions and
      context, C6-problem-context.js). The person sees the whole text before a
      draft is made; nothing is sent on its own. -->
+<dialog id="emailDialog" aria-labelledby="emailTitle">
+  <div class="em-top"><div><h2 id="emailTitle">Create email</h2><div id="emContext"></div></div>
+    <button type="button" id="emClose" aria-label="Close email preview">✕</button></div>
+  <div class="em-grid">
+    <div class="em-edit">
+      <fieldset><legend>Recipients</legend><div id="emPeople"></div>
+        <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
+      </fieldset>
+      <label for="emSubject">Subject</label><input id="emSubject" autocomplete="off">
+      <label for="emBody">Message</label><textarea id="emBody" rows="10" spellcheck="true"></textarea>
+      <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
+        <button type="button" id="emInsert">Insert link</button></div>
+      <small>Keep each link code on its own line. Check the preview before opening the draft.</small>
+      <details><summary>My signature</summary>
+        <label for="emSignature">Signature for this draft</label>
+        <textarea id="emSignature" rows="3" maxlength="1200"></textarea>
+        <button type="button" id="emSave">Save on this computer</button>
+        <button type="button" id="emForget">Clear saved signature</button>
+        <div id="emSaved" role="status"></div>
+      </details>
+    </div>
+    <div class="em-review">
+      <h3>Message preview</h3>
+      <div id="emPreviewSubject"></div>
+      <div id="emPreview"></div>
+    </div>
+  </div>
+  <div class="em-foot">
+    <div id="emNotice" role="status"></div>
+    <div class="em-actions"><label for="emMethod">Open with</label>
+      <select id="emMethod">
+        <option value="open">Outlook on this computer</option>
+        <option value="download">Download email file (.eml)</option>
+        <option value="plain">Plain text (To only)</option>
+      </select>
+      <button type="button" id="emCancel">Cancel</button>
+      <button type="button" id="emOpen">Open Outlook draft</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
   <h2 id="problemTitle">Report a problem or suggest an idea</h2>
   <p class="problem-intro">A few answers here save a phone call. The dashboard adds where you were, what you had chosen and what it was doing.</p>
@@ -2524,12 +2617,6 @@ var CONFIG = {
     // applicants (from the Preservation Planning team's own wording).
     PRESERVATION_EMAIL: "landmarkscommission@cityofmadison.com",
     PRESERVATION_PHONE: "608-266-6552",
-    LINKS: {
-      COA: "https://www.cityofmadison.com/dpced/planning/historic-preservation",
-      LANDMARK_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf",
-      DISTRICT_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf",
-      DESIGN_STANDARDS: "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"
-    },
     // Task names as they appear in the report's open-tasks column (TASKS).
     TASK_LANDMARK: "Landmark Review",
     TASK_HISTORIC: "Local Historic Review",
@@ -2741,7 +2828,7 @@ var CONFIG = {
     ID3_FIELDS: ["T_ID3", "ID3", "B1_PER_ID3", "PER_ID3", "CAP_ID3"]
   },
   // --- Email delivery ----------------------------------------------------
-  // EMAIL_MODE decides how "Generate Template" opens a message:
+  // EMAIL_MODE controls plain-text fallback and Report a problem:
   //
   //   "mailto" - a normal mailto: link. Works with CLASSIC Outlook.
   //   "owa"    - an Outlook on the web compose deeplink. Use this on
@@ -2887,11 +2974,8 @@ var CONFIG = {
   // 6.87: of those, the prefixes of Zoning Letters, badged "Letter" instead
   // of "Sign" in the Sign/Letter view.
   LETTER_PREFIXES: ["ZONZL"],
-  // Pay portal URL used in "In Line For Review" email template
-  PAY_PORTAL_URL: "https://elam.cityofmadison.com/CitizenAccess/Default.aspx",
-
-  // Permit counter appointment booking, used in "Issue Permit Reminder".
-  COUNTER_BOOKING_URL: "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"
+  // Shared with the local unsent message writer at build time.
+  EMAIL_LINKS: {"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"]}
 };
 
 // Category constants (display order matters)
@@ -2944,161 +3028,39 @@ CATEGORY_BLURB[CAT_REV_DONE]  = "This review is approved. The permit is held " +
                                 "names whichever review is still outstanding.";
 CATEGORY_BLURB[CAT_READY]     = "Both reviews done - ready to issue.";
 CATEGORY_BLURB[CAT_OTHER]     = "Unrecognised status.";
-
-// Email templates — labels, subjects, body builders.
-// body(p) receives the merged Permit object and returns the message text.
-// A template with an "unavailable" string is not finished: it is shown
-// disabled in the selector and refused by sendSelectedEmails.
-// `scope` says which Review Type offers a template: "hist" for the Historic
-// view only, "lu" for Site Plan Review, "intake" for the Online Permits
-// intake queues; leave it off for the Building Code, Zoning and Sign views.
-// The office's approved acceptance email (In Line For Review), offered in
-// the review views and, since 6.53, in the Online Permits intake queues.
-function inLineForReviewBody(p){
-      var addr = p.address || "[ADDRESS]";
-      var rid  = p.record_id || "[RECORD_ID]";
-      var bal  = formatBalance(p.balance_due) || "[BALANCE]";
-      return (
-        "Your plan submittal for " + addr + " has been accepted and is in line for review.\n\n" +
-        "Once your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number " + rid + " has been assigned to your application.\n\n" +
-        "In addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:\n\n" +
-        "\u2022  Zoning review \u2013 Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.\n\n" +
-        "\u2022  Payment \u2013 Your permit is already available to pay in your online account: " + CONFIG.PAY_PORTAL_URL + "\n" +
-        "    Cost: " + bal + "\n\n" +
-        "Once all the items above have been approved and completed, your permit will be emailed to you and work can begin."
-      );
-}
-
-var EMAIL_TEMPLATES = [
-  {
-    id: "in_line",
-    label: "In Line For Review",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
-    body: inLineForReviewBody
-  },
-  {
-    id: "addl_info",
-    label: "Additional Information Needed",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Additional Information Needed"; },
-    // No approved wording yet. Until there is, this option is shown greyed
-    // out and cannot be chosen: an unfinished template that still opens a
-    // draft is one distracted click away from being sent to an applicant.
-    // To finish it: write the body, then delete the "unavailable" line.
-    unavailable: "Wording not written yet",
-    body: function(p){
-      return "[[ PLACEHOLDER - DO NOT SEND. The 'Additional Information Needed' " +
-             "email template has not been written yet. Edit EMAIL_TEMPLATES in " +
-             "src/js/10-config.js to add the wording. ]]";
-    }
-  },
-  {
-    id: "approved",
-    label: "Plans Approved",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Plans Approved"; },
-    // No approved wording yet - see the note on "addl_info" above.
-    unavailable: "Wording not written yet",
-    body: function(p){
-      return "[[ PLACEHOLDER - DO NOT SEND. The 'Plans Approved' email template " +
-             "has not been written yet. Edit EMAIL_TEMPLATES in " +
-             "src/js/10-config.js to add the wording. ]]";
-    }
-  },
-  {
-    id: "reminder",
-    label: "Issue Permit Reminder",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - Issue Permit Reminder"; },
-    body: function(p){
-      var addr = p.address     || "[ADDRESS]";
-      var rid  = p.record_id   || "[PERMIT NUMBER]";
-      var desc = clean(p.description);
-      // The description is optional in the report. When it's missing, drop
-      // the separator too rather than emailing a dangling " - ".
-      var subject = addr + " " + rid + (desc ? " - " + desc : "");
-      return (
-        "This is a reminder that the permit application for " + subject +
-        " has been reviewed and approved but the permit has not yet been issued.\n\n" +
-        "Please arrange to have the contractor book an appointment at our permit " +
-        "counter to pay any outstanding fees and collect the approved plans so " +
-        "the permit can be issued.\n\n" +
-        "Book Permit Counter Appointment:\n" + CONFIG.COUNTER_BOOKING_URL
-      );
-    }
-  },
-  {
-    // Historic view only. Wording from the Preservation Planning team's
-    // "Historic or Landmark Application Instructions". Mail goes out as
-    // plain text, so each link is written out under its name.
-    id: "historic_instructions",
-    scope: "hist",
-    longMessage: true,           // past EMAIL_MAX_LINK: sent by copy-and-paste, see planEmail
-    label: "Historic or Landmark Application Instructions",
-    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : "") + " - Historic or Landmark Application Instructions"; },
-    body: function(p){
-      var H = CONFIG.HISTORIC;
-      var rid  = p.record_id || "[RECORD NUMBER]";
-      var addr = p.address   || "[ADDRESS]";
-      var desc = clean(p.description) || "[DESCRIPTION]";
-      return (
-        "We have received your online application " + rid + " at " + addr + " for:\n\n" +
-        desc + "\n\n" +
-        "This property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.\n\n" +
-        "Please review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at " + H.PRESERVATION_EMAIL + ".\n\n" +
-        "How to Apply for a Certificate of Approval (COA)\n" + H.LINKS.COA + "\n\n" +
-        "Local Landmarks:\n" +
-        "Secretary of the Interior's Standards for Rehabilitation (PDF)\n" + H.LINKS.LANDMARK_STANDARDS + "\n\n" +
-        "Local Historic Districts:\n" +
-        "Historic District Standards (PDF)\n" + H.LINKS.DISTRICT_STANDARDS + "\n" +
-        "Illustrated Design Standards (PDF)\n" + H.LINKS.DESIGN_STANDARDS + "\n\n" +
-        "You may contact the Preservation team at " + H.PRESERVATION_EMAIL + " or " + H.PRESERVATION_PHONE + " (email is preferred).\n\n" +
-        "Please be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.\n\n" +
-        "Thank you,"
-      );
-    }
-  },
-  {
-    // Site Plan Review has no template wording yet: a plain draft addressed
-    // to the ticked contacts, with the record and address in the subject.
-    id: "lu_blank",
-    label: "Blank email",
-    scope: "lu",
-    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
-    body: function(){ return ""; }
-  },
-  // The Online Permits intake queues (6.53): the approved acceptance email,
-  // and a plain draft for a request for more information until that wording
-  // is approved.
-  {
-    id: "intake_in_line",
-    label: "In Line For Review",
-    scope: "intake",
-    subjectFn: function(p){ return p.record_id + " - " + p.address + " - In Line For Review"; },
-    body: inLineForReviewBody
-  },
-  {
-    id: "intake_blank",
-    label: "Blank email",
-    scope: "intake",
-    subjectFn: function(p){ return p.record_id + (p.address ? " - " + p.address : ""); },
-    body: function(){ return ""; }
-  }
-];
-
-// Which templates a Review Type offers: a template's `scope` matches a view's
-// REVIEW_TYPES `templateScope` (templateScopeFor); no scope means "main",
-// the templates every ordinary view shares.
-function templateScope(t){ return t.scope || "main"; }
-
-// A scoped template is only built into the records it can apply to.
-var TEMPLATE_SCOPE_APPLIES = {
-  hist: function(p){ return p.has_hist; },
-  lu: function(p){ return p.has_lu; },
-  intake: function(p){ return p.has_itk; }
+// ============================================================================
+// EMAIL WORDING — approved paragraphs only. One blank line between paragraphs.
+// Fields come from emailFields. A link occupies its own line and uses a key
+// from email_drafts.LINKS. No HTML or internal task comments in this library.
+// ============================================================================
+var EMAIL_WORDING = {
+  acceptance: [
+    "Your plan submittal for {address} has been accepted and is in line for review.",
+    "Once your plan is reviewed, you will receive an email identifying whether the plans have been approved or what additional information is required for approval.  Permit Number {record} has been assigned to your application.",
+    "In addition to the building plan review, the following items/reviews need to be completed before the permit can be issued:",
+    "•  Zoning review – Zoning has been given the plans and will contact you directly if they are approved or additional info is needed.",
+    "{paymentSection}",
+    "Once all the items above have been approved and completed, your permit will be emailed to you and work can begin."
+  ],
+  payment: "•  Payment – Your permit is already available to pay in your online account:\n{payment}\n    Cost: {amount}",
+  reminder: [
+    "This is a reminder that the permit application for {summary} has been reviewed and approved but the permit has not yet been issued.",
+    "Please arrange to have the contractor book an appointment at our permit counter to pay any outstanding fees and collect the approved plans so the permit can be issued.",
+    "{booking}"
+  ],
+  historic: [
+    "We have received your online application {record} at {address} for:",
+    "{work}",
+    "This property is in a local historic district or is a local landmark and may require a Certificate of Approval (COA) before the permit application can be approved and issued.  Your permit application cannot be processed or issued until the Preservation team has recorded their approval in the permit application.",
+    "Please review the links below for information on how to prepare your application. Applications will require, at least, pictures of existing conditions, a narrative scope of work, and a list of proposed materials or product specifications. Email submittals to the Preservation Planning Team at {team}.",
+    "{coa}",
+    "Local Landmarks:\n{landmark}",
+    "Local Historic Districts:\n{district}\n{design}",
+    "You may contact the Preservation team at {team} or {phone} (email is preferred).",
+    "Please be aware that the permit application will remain on hold until the Preservation team has granted approval.  Building Inspection staff cannot grant this approval.",
+    "Thank you,"
+  ]
 };
-function templateOfferedFor(t, p){
-  var test = TEMPLATE_SCOPE_APPLIES[templateScope(t)];
-  return test ? !!test(p) : true;
-}
-
 // ============================================================================
 // REVIEW TYPES — the sections (Building Code Review, Site Plan Review) and
 // the views within them (Building Code, Zoning, Sign, Historic, the Online
@@ -3323,7 +3285,7 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections){
     if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
     else hide.push(cat);
   });
-  return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
+  return { id: id, label: label, track: "isd", templateScope: "issued", report: "issued", section: "bcr",
     queueOf: "issued", queueLabel: label, why: why,
     selector: id, reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
@@ -3468,7 +3430,7 @@ var REVIEW_TYPES = [
   // online submittals from Intake to issuance. Its three main chips are
   // Intake, Needs Information and Ready To Issue (this view itself, at
   // Permit Issuance). Never rename the id "issue": saved filters store it.
-  onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", report: "issuance", section: "bcr",
+  onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
     queueSelfLabel: "Ready To Issue",
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
@@ -3498,7 +3460,7 @@ var REVIEW_TYPES = [
   // the id "noreview": saved filters store it.
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
-  onlinePermitView({ id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+  onlinePermitView({ id: "noreview", label: "No-review issuance (trial)", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
     queueOf: "issue", queueLabel: "No review needed (trial)",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
@@ -3542,7 +3504,7 @@ var REVIEW_TYPES = [
     why: "At Intake, waiting on the applicant for more information",
     selector: "needinfo", reportSchema: 1, requires: ["hasitk"],
     loadOnOpen: true,
-    templateScope: "intake", metricsExtra: intakeTrendPanel,
+    templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -3553,7 +3515,7 @@ var REVIEW_TYPES = [
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
     loadOnOpen: true,
-    templateScope: "intake", metricsExtra: intakeTrendPanel,
+    templateScope: "other", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -3570,7 +3532,7 @@ var REVIEW_TYPES = [
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
-  { id: "issued", label: "Issued permits", track: "isd", report: "issued", section: "bcr",
+  { id: "issued", label: "Issued permits", track: "isd", templateScope: "issued", report: "issued", section: "bcr",
     selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 6.36 (staff request): Full details leads with Inspections beside the
@@ -10761,7 +10723,10 @@ function restoreContactChoices(panel, state){
     e.checked = state.selected.indexOf(e.getAttribute("data-email")) >= 0;
   });
   var choice = panel.querySelector('input[type=radio][value="' + cssEscape(state.template) + '"]');
-  if (choice && !choice.disabled) choice.checked = true;}
+  // A refresh can change eligibility while leaving the old radio in the DOM.
+  // Keep the new visible default if the previous wording no longer applies.
+  if (choice && !choice.disabled && !choice.closest(".tmpl-off")) choice.checked = true;
+}
 
 // Sample the first visible record below the sticky filters. Avoid a layout
 // read on every row, even when thousands of records are on the page.
@@ -14129,7 +14094,7 @@ function updateSaveFiltersBtn(){
 // CONTACTS — the Contact bubble on each row and its panel (also used in Full
 // details): contact rows, phone and email controls, and the email template
 // choices. Addresses are validated here (splitEmails / mailtoHref) for every
-// mail path; the send itself is sendSelectedEmails in A0-event-wiring.js.
+// mail path; Create Email opens the editor in A1-email-dialog.js.
 // ============================================================================
 // The "Contact (n)" button and the panel it opens.
 function renderContactBubble(p, contacts, designers){
@@ -14152,7 +14117,7 @@ function hydrateContactPanel(panel){
   var p = STATE.byId.get(panel.closest(".rec").getAttribute("data-record-id"));
   if (!p) return;
   panel.innerHTML = renderContactPanel(p, Object.values(p.contacts), Object.values(p.designers)) +
-    '<button class="emailsel" type="button">Generate Template</button>';
+    '<button class="emailsel" type="button">Create Email</button>';
   panel.setAttribute("data-hydrated", "1");
   noteTemplateRoot(panel);
   syncTemplateChoices(reviewType(), true, panel);
@@ -14243,18 +14208,6 @@ function mailtoHref(rawEmail){
   }).join(CONFIG.EMAIL_SEPARATOR);
 }
 
-// The first template a user is allowed to choose. Unfinished templates are
-// disabled, so the default selection has to skip them.
-function defaultTemplate(rt){
-  var scope = templateScopeFor(rt || REVIEW_TYPES[0].id);
-  for (var i = 0; i < EMAIL_TEMPLATES.length; i++) {
-    if (!EMAIL_TEMPLATES[i].unavailable && templateScope(EMAIL_TEMPLATES[i]) === scope) {
-      return EMAIL_TEMPLATES[i];
-    }
-  }
-  return null;
-}
-
 function renderOneContact(triple, recordId){
   var name = triple[0], phone = triple[1], email = triple[2];
   var bits = ['<div class="contact">'];
@@ -14294,6 +14247,120 @@ function renderPhoneButton(phone){
   );
 }
 // ============================================================================
+// EMAIL MODEL — build only for an open contact panel or draft.
+// ============================================================================
+function emailFields(p, scope){
+  // A description pasted into Accela may itself contain a link code. Only
+  // staff edits and the template may insert links. Treat source braces as text.
+  function literal(s){ return clean(s).replace(/\{/g, "(").replace(/\}/g, ")"); }
+  var addr = literal(p.address) || "[ADDRESS]", work = literal(p.description);
+  // The intake record owns its fee. Never borrow an amount from another view.
+  var raw = scope === "intake" ? p.itk_item && p.itk_item.balance : p.balance_due;
+  var amount = formatBalance(raw);
+  return {
+    record: literal(p.record_id), address: addr, work: work || "[DESCRIPTION]",
+    summary: addr + " " + literal(p.record_id) + (work ? " - " + work : ""),
+    team: CONFIG.HISTORIC.PRESERVATION_EMAIL, phone: CONFIG.HISTORIC.PRESERVATION_PHONE,
+    paymentSection: amount ? EMAIL_WORDING.payment.replace("{amount}", amount) : ""
+  };
+}
+
+function emailTemplate(id, scope, label, wording, rule){
+  var t = {id: id, label: label || "Blank email", wording: wording, rule: rule};
+  if (scope) t.scope = scope;
+  if (wording === "historic") t.longMessage = true;  // Legacy link transport length check.
+  // An unknown wording key must never produce a blank approval draft.
+  if (wording && !Array.isArray(EMAIL_WORDING[wording])) t.unavailable = "Wording not approved yet";
+  t.subjectFn = function(p){
+    return [p.record_id, clean(p.address), label].filter(Boolean).join(" - ").replace(/[\r\n]+/g, " ");
+  };
+  t.editor = function(p){
+    var fields = emailFields(p, scope);
+    if (t.unavailable) return "";
+    return (EMAIL_WORDING[wording] || []).map(function(line){
+      return line.replace(/\{(\w+)\}/g, function(token, key){
+        return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : token;
+      });
+    }).filter(Boolean).join("\n\n");
+  };
+  t.body = function(p){ return emailRender(t.editor(p)).plain; };
+  return t;
+}
+
+// First applicable approved entry is suggested. Keep a neutral option when
+// a queue has no wording or the workflow does not justify a status claim.
+var EMAIL_TEMPLATES = [
+  emailTemplate("in_line", "", "In Line For Review", "acceptance", "waiting"),
+  emailTemplate("addl_info", "", "Additional Information Needed", "pending"),
+  emailTemplate("approved", "", "Plans Approved", "pending"),
+  emailTemplate("reminder", "", "Issue Permit Reminder", "reminder", "issue"),
+  emailTemplate("main_blank", ""),
+  emailTemplate("historic_instructions", "hist", "Historic or Landmark Application Instructions", "historic"),
+  emailTemplate("lu_blank", "lu"),
+  emailTemplate("intake_in_line", "intake", "In Line For Review", "acceptance", "intake"),
+  emailTemplate("intake_blank", "intake"),
+  emailTemplate("needinfo_request", "request", "Additional Information Needed", "pending"),
+  emailTemplate("request_blank", "request"),
+  emailTemplate("other_blank", "other"),
+  emailTemplate("issuance_blank", "issuance"),
+  emailTemplate("issued_blank", "issued")
+];
+
+function templateScope(t){ return t.scope || "main"; }
+
+function templateOfferedFor(t, p){
+  if (!p) return false;
+  if (t.rule && (p.has_isd || identityConflict(p))) return false;
+  if (t.rule === "intake") return intakeQueue(p) === "intake" && !p.has_iss && !p.ready;
+  if (t.rule === "waiting") return !p.ready && !p.has_iss;
+  if (t.rule === "issue") {
+    var verdict = issuanceVerdict(p);
+    return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
+  }
+  if (t.scope === "hist") return !!p.has_hist;
+  if (t.scope === "lu") return !!p.has_lu;
+  if (t.scope === "intake" || t.scope === "request" || t.scope === "other") return !!p.has_itk;
+  if (t.scope === "issued") return !!p.has_isd;
+  if (t.scope === "issuance") return !!p.has_iss;
+  return true;
+}
+
+function emailChoices(rt, p){
+  return EMAIL_TEMPLATES.filter(function(t){
+    if (templateScope(t) !== templateScopeFor(rt) || (p && !templateOfferedFor(t, p))) return false;
+    if (p && t.rule === "waiting") {
+      var tasks = tasksFor(p, trackFor(rt));
+      return tasks.length && tasks.every(function(task){ return task.cat === CAT_IN_LINE; });
+    }
+    return true;
+  });
+}
+
+function defaultTemplate(rt, p){
+  return emailChoices(rt || REVIEW_TYPES[0].id, p).filter(function(t){ return !t.unavailable; })[0] || null;
+}
+
+function emailRender(body){
+  var plain = [], html = [], invalid = false;
+  body.split("\n").forEach(function(line){
+    var match = line.trim().match(/^\{(\w+)\}$/);
+    var link = match && Object.prototype.hasOwnProperty.call(CONFIG.EMAIL_LINKS, match[1]) && CONFIG.EMAIL_LINKS[match[1]];
+    if (link) {
+      plain.push(link[0] + "\n" + link[1]);
+      html.push('<a href="' + esc(link[1]) + '" target="_blank" rel="noopener noreferrer">' + esc(link[0]) + '</a>');
+    } else {
+      if (emailUnresolved(line)) invalid = true;
+      plain.push(line);
+      html.push(/:$/.test(line) ? "<strong>" + esc(line) + "</strong>" : esc(line));
+    }
+  });
+  return {plain: plain.join("\n"), html: html.join("<br>"), invalid: invalid};
+}
+
+function emailUnresolved(s){
+  return /[{}]|\[(?:ADDRESS|BALANCE|DESCRIPTION|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]/i.test(s);
+}
+// ============================================================================
 // PERMIT DETAILS ("Full details")
 // ============================================================================
 // Everything about one permit in one place: every open review task in every
@@ -14313,7 +14380,7 @@ function renderPhoneButton(phone){
 //
 // The actions inside reuse the row's own handlers (recordClick): the Accela
 // link opens the one shared Accela window and copies the number, copy
-// buttons flash "Copied!", and "Generate Template" offers only the selected
+// buttons flash "Copied!", and "Create Email" offers only the selected
 // view's templates, exactly as in the row's Contact panel.
 var _drawer = {id: null, modal: true, returnTo: null};
 
@@ -14465,7 +14532,7 @@ function drawerHtml(p, rt){
       '<section class="dr-side" aria-label="Contacts and email">' +
         '<h3 class="dr-sec">Contacts and email</h3>' +
         '<div class="cpanel dr-contacts">' + renderContactPanel(p, contacts, designers, "-drawer") +
-          '<button class="emailsel" type="button">Generate Template</button></div>' +
+          '<button class="emailsel" type="button">Create Email</button></div>' +
       '</section>' +
     '</div>' +
     detailSectionsHtml(p, (view.detailSkip || []).concat(lead ? [lead.id] : [])) +
@@ -14632,7 +14699,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Generate Template sends. Runs when the Review Type
+// sees selected is what Create Email previews. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened
@@ -14644,16 +14711,19 @@ function noteTemplateRoot(el){ if (el && _tmplRoots.indexOf(el) < 0) _tmplRoots.
 function syncTemplateChoices(rt, force, root){
   if (!root && rt === _tmplRt && !force) return;
   if (!root) _tmplRt = rt;
-  var scope = templateScopeFor(rt);
   _tmplRoots = _tmplRoots.filter(function(el){ return el.isConnected; });
   (root ? [root] : _tmplRoots).forEach(function(box){
-    box.querySelectorAll(".tmpl-opt").forEach(function(opt){
-      opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
-    });
     box.querySelectorAll(".tmpl-body").forEach(function(body){
+      var record = body.closest("[data-record-id]");
+      var permit = record && STATE.byId.get(record.getAttribute("data-record-id"));
+      if (!permit) return;
+      var choices = emailChoices(rt, permit);
       var first = null, ok = false;
-      Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
-        if ((radio.getAttribute("data-scope") || "main") !== scope) return;
+      body.querySelectorAll(".tmpl-opt").forEach(function(opt){
+        var radio = opt.querySelector("input");
+        var visible = choices.some(function(t){ return t.id === radio.value; });
+        opt.classList.toggle("tmpl-off", !visible);
+        if (!visible || radio.disabled) return;
         if (!first) first = radio;
         if (radio.checked) ok = true;
       });
@@ -17007,7 +17077,7 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
-  [".emailsel", sendSelectedEmails]        // "Generate Template"
+  [".emailsel", sendSelectedEmails]        // "Create Email"
 ];
 
 // Permit ID link: copy the number as it opens.
@@ -17134,7 +17204,7 @@ function wireRecordHandlers(){
   // Close open contact panels when clicking outside them.
   // This prevents stale open panels from overlaying other records' buttons.
   document.addEventListener("click", function(ev){
-    if (ev.target.closest(".cbubble")) return;
+    if (ev.target.closest(".cbubble, #emailDialog")) return;
     document.querySelectorAll(".cbubble > .cpanel:not(.hidden)").forEach(function(panel){
       panel.classList.add("hidden");
       var btn = panel.parentNode.querySelector(".cbtn");
@@ -17303,57 +17373,189 @@ function selectedRecipients(box){
   });
   return picks;
 }
+// ============================================================================
+// CONTACT EMAIL — one transient editor shared by Contact and Full details.
+// The draft stays tied to the record snapshot even during background refresh.
+// ============================================================================
+var _emailDraft = null;
+var EMAIL_SIGNATURE_KEY = "permit-dash-email-signature";
 
-// The template ticked in this panel, else the view's default. Only a
-// template this Review Type offers counts: a tick left over from another
-// view must not decide what is sent.
-function chosenTemplate(box, rt){
-  var radio = box.querySelector('input[name^="tmpl-"]:checked');
-  if (radio) {
-    for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
-      if (EMAIL_TEMPLATES[k].id === radio.value &&
-          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rt)) return EMAIL_TEMPLATES[k];
-    }
-  }
-  return defaultTemplate(rt);
-}
+function em(id){ return document.getElementById("em" + id); }
 
-// "Generate Template": open a draft to the ticked contacts using the chosen
-// template. A body too long for a mailto link is copied for pasting instead
-// (planEmail).
 function sendSelectedEmails(btn){
-  var box = btn.closest(".cpanel");
+  var box = btn.closest(".cpanel"), rt = reviewType();
+  var p = STATE.byId.get(btn.closest("[data-record-id]").getAttribute("data-record-id"));
   var picks = selectedRecipients(box);
-  if (!picks.length) {
-    alert("Tick one or more email boxes first.\n\n" +
-          "(If a box is ticked, the address on file may be incomplete.)");
+  if (!p || !picks.length) {
+    alert("Select at least one valid contact email address first.");
     return;
   }
-  var rec = btn.closest("[data-record-id]");
-  var p = STATE.byId && STATE.byId.get(rec.getAttribute("data-record-id") || "");
-  if (!p) return;
-  var tmpl = chosenTemplate(box, reviewType());
-  // Belt and braces: the selector disables unfinished templates, but the
-  // guard that matters is the one next to the action. A placeholder body
-  // must never reach an applicant's draft.
-  if (!tmpl || tmpl.unavailable) {
-    alert("That email template isn't ready yet" +
-          (tmpl && tmpl.unavailable ? " (" + tmpl.unavailable + ")" : "") + ".\n\n" +
-          "Pick another one, or write the message by hand.");
-    return;
-  }
-  var subject = asciiFold(tmpl.subjectFn(p));
-  var body    = asciiFold(tmpl.body(p));
-
-  openMailDraft(planEmail(picks, subject, body), function(how){
-    if (how === "copied") flashLabel(btn, "Message copied - paste it into the draft (Ctrl+V)", 10000);
-    if (how !== "not copied") return;
-    alert("This message is too long to be sure Outlook will open it, and it " +
-          "could not be copied for you.\n\nIf the draft does not appear, or " +
-          "its text is cut short, write the message by hand.");
-  });
+  var radio = box.querySelector('input[type=radio]:checked');
+  var chosen = emailChoices(rt, p).filter(function(t){ return radio && radio.value === t.id && !t.unavailable; })[0];
+  if (!chosen) { alert("This template is unavailable. Reopen Contacts and choose another template."); return; }
+  _emailDraft = {permit: p, rt: rt, template: chosen, picks: picks, busy: false};
+  em("Context").textContent = p.record_id + " · " + chosen.label;
+  em("People").innerHTML = picks.map(function(address){
+    return '<label><select aria-label="Recipient type for ' + esc(address) + '">' +
+      '<option value="to">To</option><option value="cc">Cc</option><option value="bcc">Bcc</option>' +
+      '<option value="skip">Exclude</option></select><span>' + esc(address) + '</span></label>';
+  }).join("");
+  em("Subject").value = chosen.subjectFn(p);
+  em("Body").value = chosen.editor(p);
+  em("Saved").textContent = "";
+  em("Signature").value = "";
+  try { em("Signature").value = localStorage.getItem(EMAIL_SIGNATURE_KEY) || ""; } catch (e) {}
+  var method = em("Method");
+  method.options[0].disabled = !inAppWindow();
+  method.options[1].disabled = window.location.protocol === "file:";
+  method.options[2].textContent = CONFIG.EMAIL_MODE === "owa" ? "Outlook web · plain text (To only)" : "Mail app · plain text (To only)";
+  method.value = inAppWindow() ? "open" : method.options[1].disabled ? "plain" : "download";
+  paintEmail();
+  document.getElementById("emailDialog").showModal();
+  document.querySelector("#emailDialog .em-grid").scrollTop = 0;
 }
 
+function emailInputs(draft){
+  var body = em("Body").value, signature = em("Signature").value.trim();
+  var data = {to: [], cc: [], bcc: [], subject: em("Subject").value.trim(),
+    body: body + (signature ? (body ? "\n\n" : "") + signature : "")};
+  em("People").querySelectorAll("select").forEach(function(select, i){
+    if (select.value !== "skip") data[select.value].push(draft.picks[i]);
+  });
+  return data;
+}
+
+function emailIssue(data, rendered, method){
+  var all = data.to.concat(data.cc, data.bcc);
+  if (!all.length || all.length > 50) return "Select between 1 and 50 recipients.";
+  if (all.some(function(a){
+    return a.length > 254 || !/^[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(a);
+  })) return "Check the contact addresses. Exclude any unusable address.";
+  if (!data.subject || data.subject.length > 255 || /[\x00-\x1f\x7f]/.test(data.subject)) return "Enter a subject of up to 255 characters.";
+  if (rendered.invalid || emailUnresolved(data.subject)) return "Replace missing fields in brackets. Keep approved link codes on separate lines.";
+  if (data.body.length > 30000 || /[\x00-\x08\x0b-\x1f\x7f]/.test(data.body)) return "Use plain text up to 30,000 characters.";
+  if (method === "plain" && (data.cc.length || data.bcc.length)) return "Choose a formatted draft to use Cc or Bcc.";
+  return "";
+}
+
+function paintEmail(){
+  var draft = _emailDraft;
+  if (!draft || draft.busy) return null;
+  var data = emailInputs(draft), method = em("Method").value;
+  var rendered = emailRender(data.body), issue = emailIssue(data, rendered, method);
+  var plan = method === "plain" && !issue ? planEmail(data.to, data.subject, rendered.plain) : null;
+  if (plan && plan.url.length > CONFIG.EMAIL_MAX_LINK) issue = "Too many recipients for a mail link. Choose a formatted draft.";
+  em("Privacy").hidden = data.to.length + data.cc.length < 2;
+  em("PreviewSubject").textContent = method === "plain" ? asciiFold(data.subject) : data.subject;
+  if (method === "plain") em("Preview").textContent = asciiFold(rendered.plain);
+  else em("Preview").innerHTML = rendered.html;
+  em("Open").disabled = !!issue;
+  em("Open").textContent = {open: "Open Outlook draft", download: "Download draft", plain: "Open plain draft"}[method];
+  var notice = {open: "Check the draft and signature in Outlook. Only you can send it.",
+    download: "Open the file in Outlook. Delete your downloaded copy when finished.",
+    plain: plan && plan.copyText ? "Long message. Plain text needs a paste. Choose a formatted draft to avoid it." :
+      "Check the plain text before sending. Some characters may change."}[method];
+  if (data.bcc.length && method === "download") notice += " The file includes Bcc addresses. Do not share the file.";
+  em("Notice").textContent = issue || notice;
+  em("Notice").classList.toggle("em-alert", !!issue);
+  return issue ? null : {data: data, method: method, plan: plan};
+}
+
+function emailBusy(busy){
+  _emailDraft.busy = busy;
+  document.querySelectorAll("#emailDialog .em-edit input, #emailDialog .em-edit textarea, #emailDialog select, #emailDialog button")
+    .forEach(function(el){ el.disabled = busy; });
+}
+
+function emailResult(draft, msg, failed){
+  if (_emailDraft !== draft) return;
+  emailBusy(false);
+  em("Notice").textContent = msg;
+  em("Notice").classList.toggle("em-alert", !!failed);
+  // Avoid duplicate drafts on a second click. A change enables another try.
+  em("Open").disabled = true;
+  em("Cancel").textContent = "Close";
+  em("Cancel").focus();
+}
+
+function deliverEmail(){
+  var draft = _emailDraft, result = paintEmail();
+  if (!result) return;
+  if (draft.rt !== reviewType() || STATE.byId.get(draft.permit.record_id) !== draft.permit ||
+      emailChoices(draft.rt, draft.permit).indexOf(draft.template) < 0) {
+    em("Notice").textContent = "This record changed. Copy any edits you need, then reopen Contacts to check the latest details.";
+    em("Notice").classList.add("em-alert");
+    em("Open").disabled = true;
+    return;
+  }
+  emailBusy(true);
+  if (result.plan) {
+    openMailDraft(result.plan, function(how){
+      emailResult(draft, how === "copied" ? "Message copied. Replace the paste note in Outlook with Ctrl+V." :
+        how === "not copied" ? "The message could not be copied. Check for missing text or download the draft." :
+        "Check your mail app. Confirm the recipients and message before sending.", how === "not copied");
+    });
+    return;
+  }
+  var controller = new AbortController();
+  var timer = setTimeout(function(){ controller.abort(); }, 15000);
+  em("Notice").textContent = "Preparing your draft…";
+  fetch("/email-draft", {method: "POST", cache: "no-store", mode: "same-origin", redirect: "error",
+    headers: {"Content-Type": "application/json", "X-Permit-Dashboard": "draft-" + result.method},
+    body: JSON.stringify(result.data), signal: controller.signal}).then(function(response){
+      if (!response.ok) throw new Error("draft");
+      if (result.method === "open") return response.text().then(function(text){
+        if (text !== "ok") throw new Error("unexpected response");
+        emailResult(draft, "Check Outlook. If no draft appears, choose Download email file.");
+      });
+      if (!/^message\/rfc822/i.test(response.headers.get("Content-Type") || "")) throw new Error("unexpected response");
+      return response.blob().then(function(blob){
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "Permit-draft.eml";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+        emailResult(draft, "Check Downloads. Open the file in Outlook and delete your copy when finished.");
+      });
+    }).catch(function(){
+      emailResult(draft, "Could not confirm the draft. Check Outlook and Downloads first, then change the opening method or reopen Contacts.", true);
+    }).finally(function(){ clearTimeout(timer); });
+}
+
+function wireEmail(){
+  var dialog = document.getElementById("emailDialog");
+  em("Link").innerHTML = Object.keys(CONFIG.EMAIL_LINKS).map(function(k){
+    return '<option value="' + esc(k) + '">' + esc(CONFIG.EMAIL_LINKS[k][0]) + '</option>';
+  }).join("");
+  dialog.addEventListener("input", function(ev){ if (ev.target !== em("Link")) paintEmail(); });
+  dialog.addEventListener("cancel", function(ev){ if (_emailDraft && _emailDraft.busy) ev.preventDefault(); });
+  dialog.addEventListener("close", function(){
+    _emailDraft = null;
+    em("People").replaceChildren();
+    ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
+    ["Context", "PreviewSubject", "Preview", "Notice"].forEach(function(k){ em(k).textContent = ""; });
+    em("Cancel").textContent = "Cancel";
+  });
+  em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };
+  em("Open").onclick = deliverEmail;
+  em("Insert").onclick = function(){
+    var body = em("Body");
+    body.setRangeText("\n{" + em("Link").value + "}\n", body.selectionStart, body.selectionEnd, "end");
+    body.focus();
+    paintEmail();
+  };
+  em("Save").onclick = em("Forget").onclick = function(){
+    var clear = this === em("Forget") || !em("Signature").value.trim();
+    try {
+      if (clear) { localStorage.removeItem(EMAIL_SIGNATURE_KEY); em("Signature").value = ""; }
+      else localStorage.setItem(EMAIL_SIGNATURE_KEY, em("Signature").value.trim());
+      em("Saved").textContent = clear ? "Signature cleared." : "Saved in this dashboard profile.";
+    } catch (e) { em("Saved").textContent = "Storage unavailable. Your saved signature could not be changed."; }
+    paintEmail();
+  };
+}
 // ============================================================================
 // THEME TOGGLE
 // ============================================================================
@@ -18197,7 +18399,7 @@ var PROBLEM_TRAIL = { items: [], where: "" };
 // permit number, an address or a person's name, so it is never read).
 var PROBLEM_ROW_CONTROLS = { "pid": "permit link", "pid-copy": "copy permit number", "addr": "copy address",
   "balance": "copy balance", "age": "age sort", "cp": "copy phone", "cbtn": "contact panel",
-  "tmpl-toggle": "template list", "emailsel": "Generate Template", "details-btn": "Full details",
+  "tmpl-toggle": "template list", "emailsel": "Create Email", "details-btn": "Full details",
   "arr-toggle": "fold or unfold a group", "arr-rv-filter": "results tile" };
 // Choices whose value is a fixed word of the dashboard (a view id, a card, a
 // queue, a district, a task type, a sort), safe to name in the trail.
@@ -18721,6 +18923,7 @@ function wireRecoveryButtons(){
     document.getElementById("q").focus();
   });
   document.getElementById("supportDetails").addEventListener("toggle", updateSupportSummary);
+  wireEmail();
   wireProblemReport();
   wireProblemTrail();
   document.getElementById("statusOverlay").addEventListener("keydown", statusKeyboard);

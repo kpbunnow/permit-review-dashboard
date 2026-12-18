@@ -158,6 +158,16 @@ SHOTS["contact-panel"] = async p => {
   await mark(p, [[firstRec + " .cpanel .contact", 1, "left"], [firstRec + " .tmpl-toggle", 2, "left"], [firstRec + " .emailsel", 3, "left"]]);
   await shot(p, "contact-panel", {clip: {x: Math.max(0, box.x - 380), y: rbox.y - 6, width: Math.min(1440, box.width + 420), height: box.y + box.height - rbox.y + 16}});
 };
+SHOTS["email-preview"] = async p => {
+  await p.evaluate(() => history.replaceState({}, "", "?window=app"));
+  await ready(p); await view(p, "hist");
+  const row = p.locator(".rec", {hasText:"BLDRPR-2026-90001"});
+  await row.locator(".cbtn").click();
+  await row.locator(".pick").first().check();
+  await row.locator(".emailsel").click();
+  await p.waitForSelector("#emailDialog[open]");
+  await shot(p, "email-preview", {locator: "#emailDialog"});
+};
 SHOTS["full-details"] = async p => {
   await ready(p);
   await p.locator(firstRec + " .details-btn").first().click();
@@ -287,7 +297,7 @@ async function main_() {
   });
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const origin = "http://127.0.0.1:" + server.address().port;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
   try {
     for (const name of Object.keys(SHOTS)) {
       if (only.length && !only.some(o => name.indexOf(o) >= 0)) continue;

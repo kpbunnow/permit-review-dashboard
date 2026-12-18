@@ -66,6 +66,7 @@ import source_requests
 # short cache in front of each report.
 import sql_workers
 import report_cache
+import email_drafts
 # And (6.65) the Inspections section's arrival engine, model-pack reader and
 # derived answer (docs/PLAN_INSPECTION_ARRIVALS.md). The page shows nothing
 # from them until a verified route source exists.
@@ -80,7 +81,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "6.99"
+VERSION = "7.00"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -2297,7 +2298,7 @@ def fetch_land_use_xml():
 class DashboardHandler(http.server.BaseHTTPRequestHandler):
     """Serves the dashboard HTML and a fixed set of endpoints: the report
     proxies (REPORT_ENDPOINTS), the database views (/db/<id>.xml), /health,
-    /version, /ping, /support.json, /diagnostics.json and POST /open-accela.
+    /version, /ping, /support.json, /diagnostics.json and POST /open-accela and /email-draft.
 
     Deliberately does NOT inherit SimpleHTTPRequestHandler's directory serving -
     the server folder (which holds the source code and logs) must not be
@@ -2436,10 +2437,39 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._host_allowed():
             return
+        if self.path == "/email-draft":
+            return self._email_draft()
         if self.path.split("?", 1)[0] != "/open-accela":
             self.send_error(404, "Not found")
             return
         self._open_accela()
+
+    def _email_draft(self):
+        """Accept only same-origin, user-initiated draft requests. Never log the content."""
+        action = self.headers.get("X-Permit-Dashboard")
+        if (action not in ("draft-open", "draft-download")
+                or self.headers.get("Origin") != "http://" + self.headers.get("Host", "")
+                or self.headers.get_content_type() != "application/json"
+                or self.headers.get("Transfer-Encoding")):
+            return self._send_text(403, "Open the dashboard on this computer and try again.")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= email_drafts.MAX_BYTES:
+                raise ValueError()
+            content = email_drafts.message_bytes(json.loads(self.rfile.read(size).decode("utf-8")))
+        except (ValueError, RecursionError):
+            return self._send_text(400, "Check the addresses and complete all message fields.")
+        if action == "draft-download":
+            return self._send_bytes(200, "message/rfc822", content,
+                                    [("Content-Disposition", 'attachment; filename="Permit-draft.eml"'),
+                                     ("X-Content-Type-Options", "nosniff")])
+        if RUNNING_AS != "desktop app" or os.name != "nt":
+            return self._send_text(409, "Download the draft and open it in Outlook.")
+        try:
+            email_drafts.open_draft(content)
+        except (OSError, RuntimeError, NotImplementedError):
+            return self._send_text(503, "Check your Outlook file association or download the draft.")
+        self._send_text(200, "ok")
 
     def _open_accela(self):
         """Open an Accela record link in the default browser (see ACCELA_HOST)."""

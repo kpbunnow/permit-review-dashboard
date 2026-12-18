@@ -356,6 +356,47 @@
 <!-- Report a problem (6.57, C5-problem-report.js; 6.94 guided questions and
      context, C6-problem-context.js). The person sees the whole text before a
      draft is made; nothing is sent on its own. -->
+<dialog id="emailDialog" aria-labelledby="emailTitle">
+  <div class="em-top"><div><h2 id="emailTitle">Create email</h2><div id="emContext"></div></div>
+    <button type="button" id="emClose" aria-label="Close email preview">✕</button></div>
+  <div class="em-grid">
+    <div class="em-edit">
+      <fieldset><legend>Recipients</legend><div id="emPeople"></div>
+        <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
+      </fieldset>
+      <label for="emSubject">Subject</label><input id="emSubject" autocomplete="off">
+      <label for="emBody">Message</label><textarea id="emBody" rows="10" spellcheck="true"></textarea>
+      <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
+        <button type="button" id="emInsert">Insert link</button></div>
+      <small>Keep each link code on its own line. Check the preview before opening the draft.</small>
+      <details><summary>My signature</summary>
+        <label for="emSignature">Signature for this draft</label>
+        <textarea id="emSignature" rows="3" maxlength="1200"></textarea>
+        <button type="button" id="emSave">Save on this computer</button>
+        <button type="button" id="emForget">Clear saved signature</button>
+        <div id="emSaved" role="status"></div>
+      </details>
+    </div>
+    <div class="em-review">
+      <h3>Message preview</h3>
+      <div id="emPreviewSubject"></div>
+      <div id="emPreview"></div>
+    </div>
+  </div>
+  <div class="em-foot">
+    <div id="emNotice" role="status"></div>
+    <div class="em-actions"><label for="emMethod">Open with</label>
+      <select id="emMethod">
+        <option value="open">Outlook on this computer</option>
+        <option value="download">Download email file (.eml)</option>
+        <option value="plain">Plain text (To only)</option>
+      </select>
+      <button type="button" id="emCancel">Cancel</button>
+      <button type="button" id="emOpen">Open Outlook draft</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="problemDialog" class="problem-dialog" aria-labelledby="problemTitle">
   <h2 id="problemTitle">Report a problem or suggest an idea</h2>
   <p class="problem-intro">A few answers here save a phone call. The dashboard adds where you were, what you had chosen and what it was doing.</p>

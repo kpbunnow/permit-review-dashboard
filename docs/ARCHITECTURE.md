@@ -195,11 +195,41 @@ Key domain rules (all in `CONFIG` or near the top of the script):
 - **Accela links** default to the classic portlet because V360 routes are
   not deep-linkable; module choice is constrained by per-user Accela
   permissions (documented at length in `CONFIG.ACCELA`).
-- **Email** supports `mailto:` (classic Outlook) and Outlook-on-the-web
-  compose (new Outlook), switchable per user with `?email=owa|mailto|reset`.
+- **Contact email** uses the [draft path](#contact-email) below. Report a
+  problem and the explicit plain fallback retain the per-profile
+  `?email=owa|mailto|reset` choice.
 
-Per-user state (theme, saved filters, email mode, Accela module) lives in
-`localStorage`, always wrapped in `try/catch`.
+Per-user state (theme, saved filters, email mode, optional signature, Accela module)
+lives in `localStorage`, always wrapped in `try/catch`.
+
+## Contact email
+
+The desktop app opens an editable message through the Windows file association.
+The browser offers a download. Staff check the draft and send from their own mail
+program. There is no mailbox access or send operation.
+
+1. Put approved paragraphs in [12-email-wording.js](../src/js/12-email-wording.js).
+   Use fields such as `{record}`, `{address}` and `{work}`. Add a public link to
+   `LINKS` in [email_drafts.py](../email_drafts.py) and put its key alone on a
+   line in braces. Rebuild the dashboard to embed the same names and destinations.
+2. Set `templateScope` in [15-review-types.js](../src/js/15-review-types.js) and
+   register an ID, scope, label, wording and any status rule in
+   [73-email-model.js](../src/js/73-email-model.js). The first eligible approved
+   choice is suggested. Keep a blank option for queues without approved wording.
+   Use the Intake item's own balance. Never substitute internal task notes.
+3. The contact panel and Full details use the same editor in
+   [A1-email-dialog.js](../src/js/A1-email-dialog.js). It checks the active view,
+   record snapshot and eligibility again before handoff. It stores only a signature
+   the user explicitly saves. Plain links are limited to To recipients.
+4. Same-origin `POST /email-draft` accepts only bounded JSON and a custom action
+   header. Python validates headers, escapes text and builds UTF-8 plain and HTML
+   alternatives with `X-Unsent: 1`. Only the Windows desktop app may open the
+   generated file. It uses a random filename in the user's local app data folder
+   and attempts removal after 15 minutes. The next desktop start or draft retries
+   expired files. Staff manage any copies they choose to download.
+
+Check the [workstation scenarios](RELEASE_ACCEPTANCE.md#contact-email-700)
+before rollout.
 
 ## Desktop app
 
@@ -274,7 +304,7 @@ The views across the top are defined by one table, `REVIEW_TYPES` in `src/js/15-
 
 ### Historic view (5.19)
 
-A fourth Review Type, Historic, reads a second SSRS report ("ActiveLandmarkHistoricReviewPermits"; its XML name is accepted in the old spaced spelling too) through its own endpoint, `/historic.xml`, with its own cache in `serve_dashboard.py`, so one report's failure or slowness never affects the other. The browser requests both reports at once; the main report is required and the Historic one optional: its `REPORT_SOURCES` descriptor loads it independently and `combineReports` records the outcome on `data.historic`, and a failure leaves the other three views working while the header line and the Historic tab say why. Rows are merged by permit number: a permit in both reports gets a third track (`has_hist`, `hist_*`, rank key `_hist_rank` so duplicate rows pick one snapshot as for the other tracks); a permit only in the Historic report becomes a permit of its own that only the Historic view shows. The Historic track is independent of "Permit Issuance" (`p.ready`). That report names its columns by position, so `CONFIG.HISTORIC.COLUMNS` is the single place that knows the layout and `historicLayoutProblem` refuses data whose key columns no longer look right. The report carries two tasks side by side (Landmark Review `cell11-14`, Local Historic Review `cell15-18`); each shows when it has data (`has_land` / `has_hld`), and `histPrimary` picks the one that needs attention most to judge the permit by. The Historic view has one email template of its own (`scope: "hist"` in `EMAIL_TEMPLATES`; the others carry no scope and are hidden there); a message too long for a mail link (`CONFIG.EMAIL_MAX_LINK`) is copied to the clipboard and the draft opened with a paste note (`planEmail`). Each permit's district and landmark designation become group bubbles and a filter (`CONFIG.HISTORIC.GROUPS`, `histGroupsFor`, `data-hist-groups`; the row of pills is `#histGroupList`, shown on the Historic view only). The report carries no "task became active" date, so age counts from intake until the task has a status date.
+A fourth Review Type, Historic, reads a second SSRS report ("ActiveLandmarkHistoricReviewPermits"; its XML name is accepted in the old spaced spelling too) through its own endpoint, `/historic.xml`, with its own cache in `serve_dashboard.py`, so one report's failure or slowness never affects the other. The browser requests both reports at once; the main report is required and the Historic one optional: its `REPORT_SOURCES` descriptor loads it independently and `combineReports` records the outcome on `data.historic`, and a failure leaves the other three views working while the header line and the Historic tab say why. Rows are merged by permit number: a permit in both reports gets a third track (`has_hist`, `hist_*`, rank key `_hist_rank` so duplicate rows pick one snapshot as for the other tracks); a permit only in the Historic report becomes a permit of its own that only the Historic view shows. The Historic track is independent of "Permit Issuance" (`p.ready`). That report names its columns by position, so `CONFIG.HISTORIC.COLUMNS` is the single place that knows the layout and `historicLayoutProblem` refuses data whose key columns no longer look right. The report carries two tasks side by side (Landmark Review `cell11-14`, Local Historic Review `cell15-18`); each shows when it has data (`has_land` / `has_hld`), and `histPrimary` picks the one that needs attention most to judge the permit by. Historic offers the preservation instructions through the [email editor](#contact-email). Each permit's district and landmark designation become group bubbles and a filter (`CONFIG.HISTORIC.GROUPS`, `histGroupsFor`, `data-hist-groups`; the row of pills is `#histGroupList`, shown on the Historic view only). The report carries no "task became active" date, so age counts from intake until the task has a status date.
 
 ### Keyboard access and support (5.12)
 

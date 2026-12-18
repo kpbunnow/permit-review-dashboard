@@ -176,12 +176,12 @@ test('6.53: age limits: Intake yellow at 3 and red at 5 business days, Needs Inf
 test('6.53: the intake queues offer the acceptance email and a blank one, only for intake records', () => {
   const D = domain(), {permits} = merged(D);
   assert.equal(D.reviewTypeDef('intake').templateScope, 'intake');
-  assert.equal(D.reviewTypeDef('needinfo').templateScope, 'intake');
+  assert.equal(D.reviewTypeDef('needinfo').templateScope, 'request');
   const mine = D.EMAIL_TEMPLATES.filter(t => t.scope === 'intake');
   assert.deepEqual(Array.from(mine, t => t.label), ['In Line For Review', 'Blank email']);
   const p = permits.get('BLDRES-2099-00201');
   assert.match(mine[0].body(p), /has been accepted and is in line for review/);
-  assert.equal(mine[0].body(p), D.EMAIL_TEMPLATES.find(t => t.id === 'in_line').body(p));   // the same approved wording
+  assert.doesNotMatch(mine[0].body(p), /\[BALANCE\]/);
   assert.equal(D.templateOfferedFor(mine[0], p), true);
   assert.equal(D.templateOfferedFor(mine[0], D.makePermit('BLD-2099-1')), false);
 });

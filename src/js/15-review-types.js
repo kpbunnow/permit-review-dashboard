@@ -222,7 +222,7 @@ function issuedQueueView(id, label, why, regroup, cards, byInspections){
     if (cards[cat]) { names[cat] = cards[cat][0]; blurbs[cat] = why + " " + cards[cat][1]; }
     else hide.push(cat);
   });
-  return { id: id, label: label, track: "isd", report: "issued", section: "bcr",
+  return { id: id, label: label, track: "isd", templateScope: "issued", report: "issued", section: "bcr",
     queueOf: "issued", queueLabel: label, why: why,
     selector: id, reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
@@ -367,7 +367,7 @@ var REVIEW_TYPES = [
   // online submittals from Intake to issuance. Its three main chips are
   // Intake, Needs Information and Ready To Issue (this view itself, at
   // Permit Issuance). Never rename the id "issue": saved filters store it.
-  onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", report: "issuance", section: "bcr",
+  onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
     queueSelfLabel: "Ready To Issue",
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
@@ -397,7 +397,7 @@ var REVIEW_TYPES = [
   // the id "noreview": saved filters store it.
   // queueOf (6.21, staff request): no tab of its own; it is a queue of the
   // Online Permits tab (queueLabel), still its own view underneath.
-  onlinePermitView({ id: "noreview", label: "No-review issuance (trial)", track: "iss", report: "issuance", section: "bcr",
+  onlinePermitView({ id: "noreview", label: "No-review issuance (trial)", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
     queueOf: "issue", queueLabel: "No review needed (trial)",
     selector: "noreview", reportSchema: 3, requires: ["hasiss"],
     approvedLabel: "Review done", hideCategories: [CAT_IN_LINE, CAT_REV_DONE],
@@ -441,7 +441,7 @@ var REVIEW_TYPES = [
     why: "At Intake, waiting on the applicant for more information",
     selector: "needinfo", reportSchema: 1, requires: ["hasitk"],
     loadOnOpen: true,
-    templateScope: "intake", metricsExtra: intakeTrendPanel,
+    templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_NEEDS_REV, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -452,7 +452,7 @@ var REVIEW_TYPES = [
     why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
     loadOnOpen: true,
-    templateScope: "intake", metricsExtra: intakeTrendPanel,
+    templateScope: "other", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
     detailLead: "intake",
     hideCategories: [CAT_ON_APPL, CAT_IN_LINE, CAT_REV_DONE, CAT_READY, CAT_OTHER],
@@ -469,7 +469,7 @@ var REVIEW_TYPES = [
   // Issued-permit summary (roadmap S1, 6.10 trial; scope chosen by the
   // maintainer 2026-12-09). Never rename the id "issued": saved filters
   // store it.
-  { id: "issued", label: "Issued permits", track: "isd", report: "issued", section: "bcr",
+  { id: "issued", label: "Issued permits", track: "isd", templateScope: "issued", report: "issued", section: "bcr",
     selector: "issued", reportSchema: 1, requires: ["hasisd"], excludes: [], loadOnOpen: true,
     noun: "permits", startLabel: "issued", approvedLabel: "Issued",
     // 6.36 (staff request): Full details leads with Inspections beside the

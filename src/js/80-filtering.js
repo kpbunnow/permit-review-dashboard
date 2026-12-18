@@ -10,7 +10,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Generate Template sends. Runs when the Review Type
+// sees selected is what Create Email previews. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened
@@ -22,16 +22,19 @@ function noteTemplateRoot(el){ if (el && _tmplRoots.indexOf(el) < 0) _tmplRoots.
 function syncTemplateChoices(rt, force, root){
   if (!root && rt === _tmplRt && !force) return;
   if (!root) _tmplRt = rt;
-  var scope = templateScopeFor(rt);
   _tmplRoots = _tmplRoots.filter(function(el){ return el.isConnected; });
   (root ? [root] : _tmplRoots).forEach(function(box){
-    box.querySelectorAll(".tmpl-opt").forEach(function(opt){
-      opt.classList.toggle("tmpl-off", (opt.getAttribute("data-scope") || "main") !== scope);
-    });
     box.querySelectorAll(".tmpl-body").forEach(function(body){
+      var record = body.closest("[data-record-id]");
+      var permit = record && STATE.byId.get(record.getAttribute("data-record-id"));
+      if (!permit) return;
+      var choices = emailChoices(rt, permit);
       var first = null, ok = false;
-      Array.prototype.forEach.call(body.querySelectorAll('input[type=radio]:not(:disabled)'), function(radio){
-        if ((radio.getAttribute("data-scope") || "main") !== scope) return;
+      body.querySelectorAll(".tmpl-opt").forEach(function(opt){
+        var radio = opt.querySelector("input");
+        var visible = choices.some(function(t){ return t.id === radio.value; });
+        opt.classList.toggle("tmpl-off", !visible);
+        if (!visible || radio.disabled) return;
         if (!first) first = radio;
         if (radio.checked) ok = true;
       });

@@ -232,7 +232,7 @@ var RECORD_ACTIONS = [
   ["button.cp", copyPhone],
   [".cbtn", toggleContactPanel],
   [".tmpl-toggle", toggleTemplateList],
-  [".emailsel", sendSelectedEmails]        // "Generate Template"
+  [".emailsel", sendSelectedEmails]        // "Create Email"
 ];
 
 // Permit ID link: copy the number as it opens.
@@ -359,7 +359,7 @@ function wireRecordHandlers(){
   // Close open contact panels when clicking outside them.
   // This prevents stale open panels from overlaying other records' buttons.
   document.addEventListener("click", function(ev){
-    if (ev.target.closest(".cbubble")) return;
+    if (ev.target.closest(".cbubble, #emailDialog")) return;
     document.querySelectorAll(".cbubble > .cpanel:not(.hidden)").forEach(function(panel){
       panel.classList.add("hidden");
       var btn = panel.parentNode.querySelector(".cbtn");
@@ -528,54 +528,3 @@ function selectedRecipients(box){
   });
   return picks;
 }
-
-// The template ticked in this panel, else the view's default. Only a
-// template this Review Type offers counts: a tick left over from another
-// view must not decide what is sent.
-function chosenTemplate(box, rt){
-  var radio = box.querySelector('input[name^="tmpl-"]:checked');
-  if (radio) {
-    for (var k = 0; k < EMAIL_TEMPLATES.length; k++) {
-      if (EMAIL_TEMPLATES[k].id === radio.value &&
-          templateScope(EMAIL_TEMPLATES[k]) === templateScopeFor(rt)) return EMAIL_TEMPLATES[k];
-    }
-  }
-  return defaultTemplate(rt);
-}
-
-// "Generate Template": open a draft to the ticked contacts using the chosen
-// template. A body too long for a mailto link is copied for pasting instead
-// (planEmail).
-function sendSelectedEmails(btn){
-  var box = btn.closest(".cpanel");
-  var picks = selectedRecipients(box);
-  if (!picks.length) {
-    alert("Tick one or more email boxes first.\n\n" +
-          "(If a box is ticked, the address on file may be incomplete.)");
-    return;
-  }
-  var rec = btn.closest("[data-record-id]");
-  var p = STATE.byId && STATE.byId.get(rec.getAttribute("data-record-id") || "");
-  if (!p) return;
-  var tmpl = chosenTemplate(box, reviewType());
-  // Belt and braces: the selector disables unfinished templates, but the
-  // guard that matters is the one next to the action. A placeholder body
-  // must never reach an applicant's draft.
-  if (!tmpl || tmpl.unavailable) {
-    alert("That email template isn't ready yet" +
-          (tmpl && tmpl.unavailable ? " (" + tmpl.unavailable + ")" : "") + ".\n\n" +
-          "Pick another one, or write the message by hand.");
-    return;
-  }
-  var subject = asciiFold(tmpl.subjectFn(p));
-  var body    = asciiFold(tmpl.body(p));
-
-  openMailDraft(planEmail(picks, subject, body), function(how){
-    if (how === "copied") flashLabel(btn, "Message copied - paste it into the draft (Ctrl+V)", 10000);
-    if (how !== "not copied") return;
-    alert("This message is too long to be sure Outlook will open it, and it " +
-          "could not be copied for you.\n\nIf the draft does not appear, or " +
-          "its text is cut short, write the message by hand.");
-  });
-}
-

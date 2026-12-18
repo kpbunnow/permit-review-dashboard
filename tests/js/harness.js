@@ -36,7 +36,7 @@ const EXPORTS = [
   "isSignPermit", "suppressesPlanTrack", "categorizeStatus", "formatBalance",
   "makePermit", "mergeRow", "permitCategories", "planTrack", "zonTrack",
   "statusDisplay", "splitEmails", "mailtoHref", "accelaV360Url",
-  "safeDecode", "parseReportXml", "cleanServerVersion", "EMAIL_TEMPLATES", "buildComposeUrl", "renderOneRecord", "workPersonText", "renderContactPanel", "metricsHtml",
+  "safeDecode", "parseReportXml", "cleanServerVersion", "EMAIL_TEMPLATES", "emailChoices", "emailRender", "emailIssue", "buildComposeUrl", "renderOneRecord", "workPersonText", "renderContactPanel", "metricsHtml",
   "recordFilterState", "recordAgeState", "normalizeSavedFilters", "sameFilters", "STATE", "CONFIG", "asciiFold", "readyAwareFilter", "landUseStatusMeaning", "workUntrackedIds", "emptyStateText", "checkMissingFlags", "WORK_ACTIONS"
   , "SCOPED_SOURCES", "SCOPED_CACHE", "scopedParamValue", "scopedQuery", "scopeKey", "scopedUrl", "parseScopedAnswer", "scopedFetch", "scopedImport", "scopedChain", "loadScopedPage", "_scopedChains", "scopedView", "scopedCoverageHtml", "scopedSectionHtml"
   , "parseIssuedContactsXml", "mergeIssuedContactRows", "parseIssuedInspectionsXml", "mergeIssuedInspectionRows", "issuedContactName", "inspectionsHtml", "inspectionRows", "inspectionTone", "reportCompanions", "INSPECTIONS_SOURCE"
