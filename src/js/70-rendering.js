@@ -43,6 +43,7 @@ function renderAll(data){
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
+  STATE.onlineBlocked = onlineScopeBlocked(STATE.reports, new Date());
   STATE.evidenceKey = issuanceEvidenceKey();
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
@@ -276,6 +277,7 @@ function buildGroupOptions(){
     if (view.groupFilter) values = histGroupOptionValues();
     else if (view.taskGroup) {
       STATE.permits.forEach(function(p){
+        if (view.online && (!p.has_itk || !permitInReviewType(p, view.id))) return;
         tasksFor(p, view.track).forEach(function(t){
           var g = view.taskGroup(t);
           if (g && values.indexOf(g) < 0) values.push(g);
@@ -295,7 +297,7 @@ function buildGroupOptions(){
 // Show the pills and names that belong to the selected view's section.
 function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  document.getElementById("reviewerListLabel").textContent = reviewTypeDef(rt).taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
+  document.getElementById("reviewerListLabel").textContent = view.online ? "Staff" : view.taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
   var inSection = function(el){
     // 6.45: by view once the rows have been read (tagReviewerViews).
     if (el.hasAttribute("data-views")) return el.getAttribute("data-views").split(" ").indexOf(rt) >= 0;
@@ -681,7 +683,7 @@ function renderTrackBlock(p, b){
   // Building/Zoning pair, not the independent Historic task.
   if (def.readyOverride && p.ready && !status.trim()) return "";
   if (b.cat === null && status.trim()) return "";
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def, recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk") ? "" : recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
 }
 
 // The record's stage ("Permit Issuance") and balance due, or "" for neither.
@@ -722,9 +724,24 @@ function trackOpenTag(p, b, def){
 // Accela listed the reviewer who set "Assigned for Initial Review"). Only the
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
+function onlineAction(b){
+  if (b.track === "iss") {
+    if (b.sub === SUB_ISS_READY) return "Confirm in Accela";
+    if (b.sub === SUB_ISS_BALANCE) return "Check payment";
+    return b.nextAction || "Verify in Accela";
+  }
+  if (b.track !== "itk") return "";
+  if (b.sub === INTAKE_LEFT_SUB) return "Verify open Intake task";
+  return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
+}
+
 function trackRowHtml(b, def, iss){
   var who = trackWho(b, def);
-  var stTxt = taskStatusText(b.track, b.status, b.sub);
+  var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
+  if ((b.track === "iss" || b.track === "itk") && !b.reviewer) {
+    who = {name: true, text: "Unassigned", label: "Staff", title: "No assigned staff reported"};
+  }
+  var action = onlineAction(b);
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
@@ -734,6 +751,7 @@ function trackRowHtml(b, def, iss){
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
                 : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(who.text) + '</span>') +
       '</span>' +
+    (action ? '<span class="online-action">' + esc(action) + '</span>' : '') +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
     trackDaysHtml(b) +
   '</div>';
@@ -775,6 +793,7 @@ function trackNamesTasks(def, several){
 function statusPillHtml(text, cat, sub, track){
   var owner = stageOwner(cat, sub || "", track);
   var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
+  if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
 }
 
@@ -812,7 +831,9 @@ function buildSearchBlob(p, contacts, designers){
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
-      if (!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
+      if (track === "iss" || track === "itk") {
+        parts.push(taskStatusText(track, task.status, task.sub, task.recordStatus), onlineAction(task));
+      } else if (!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
   });

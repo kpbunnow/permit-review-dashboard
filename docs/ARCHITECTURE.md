@@ -187,8 +187,16 @@ Key domain rules (all in `CONFIG` or near the top of the script):
   prefixes `ZON`, `BLDCRZ`, `BLDRRZ` have no plan track.
 - **Status → category**: `STATUS_TO_CATEGORY`. "Not Required", "Withdrawn",
   "Closed" suppress a track entirely. Unknown statuses → "Other".
-- **Permit Issuance** in `ACTIVE_WORKFLOW` marks a permit ready and (by
-  default) overrides track categories.
+- **Permit Issuance** in `ACTIVE_WORKFLOW` marks the workflow stage.
+  Readiness comes from `issuanceCategory`. Check permit-wide evidence before
+  collapsing duplicate task joins. A conflict blocks every step. The row,
+  details and clipboard use `taskStatusText` for the decision. Export only
+  controlled blocker labels. Keep raw workflow status in details.
+- **Online Permits** requires current Active workflow coverage for its
+  exclusions. Recompute `STATE.onlineBlocked` per snapshot and on coverage
+  transitions. A valid empty workflow and an unavailable one are different.
+  Preserve the queue IDs for saved views. Daily Intake history counts all
+  open Intake records before those exclusions.
 - **Age** is business days: weekends and City of Madison holidays excluded,
   using Madison's observance rule (Sunday → Monday; Saturday → no closure,
   unlike the federal rule). Thresholds differ per stage.

@@ -112,9 +112,9 @@ var REVIEW_TRACKS = {
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
-         // 6.21 (staff request): a permit held only by a balance says
-         // "Balance due", not Accela's task status ("Ready" in yellow).
-         statusFromSub: ["Balance due"],
+         // The workflow status is context in Full details. The row and
+         // clipboard always show the decision made by issuanceCategory.
+         statusFromSub: ["Balance due", "Needs verification", "Ready to issue"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
   // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before)
@@ -149,8 +149,8 @@ var REVIEW_TRACKS = {
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
          categorize: function(t){ return intakeCategory(t); },
          taskOpen: function(){ return true; },
-         // As Issued permits: nobody is assigned, so no work queue or
-         // team count takes an intake task as someone's work.
+         // Intake can have an assignee, but stays outside review workload
+         // metrics. Its open state and display are independent of ownership.
          stageOwner: (function(){
            var o = {};
            o[CAT_NEEDS_REV] = o[CAT_ON_APPL] = o[CAT_IN_LINE] = o[CAT_REV_DONE] = o[CAT_READY] = "done";
@@ -321,6 +321,7 @@ function intakeCardBlurbs(){
 function onlinePermitView(view){
   view.excludes = ["hasplan", "haszon"];
   view.countsNeed = "main";
+  view.online = true;
   view.recordPrefixes = CONFIG.ONLINE_PERMIT_PREFIXES;
   return view;
 }
@@ -365,10 +366,10 @@ var REVIEW_TYPES = [
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
   // 6.51 (staff request): the tab is Online Permits, the clerks' tab for
   // online submittals from Intake to issuance. Its three main chips are
-  // Intake, Needs Information and Ready To Issue (this view itself, at
+  // Intake, Needs Information and At Permit Issuance (this view itself, at
   // Permit Issuance). Never rename the id "issue": saved filters store it.
   onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueSelfLabel: "Ready To Issue",
+    queueSelfLabel: "At Permit Issuance",
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     // That flag comes from the main report, so its chip waits for it too
@@ -379,11 +380,12 @@ var REVIEW_TYPES = [
       var n = {};
       n[CAT_NEEDS_REV] = "Needs verification";
       n[CAT_ON_APPL] = "Balance due";
+      n[CAT_READY] = "Ready to issue";
       return n;
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "At Permit Issuance, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
       b[CAT_READY] = "Balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
@@ -405,11 +407,12 @@ var REVIEW_TYPES = [
       var n = {};
       n[CAT_NEEDS_REV] = "Needs verification";
       n[CAT_ON_APPL] = "Balance due";
+      n[CAT_READY] = "Ready to issue";
       return n;
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "No review needed, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_NEEDS_REV] = "Even without review, check fees, holds, prerequisites and missing information.";
       b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
       b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
@@ -449,7 +452,8 @@ var REVIEW_TYPES = [
     categoryBlurbs: intakeCardBlurbs() }),
   onlinePermitView({ id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
-    why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
+    why: "Check the record in Accela before closing an open Intake task",
+    groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
     loadOnOpen: true,
     templateScope: "other", metricsExtra: intakeTrendPanel,
@@ -611,7 +615,19 @@ function inReviewType(r, rt){
 // The flag and record-number part of that test, alone: the queue chips
 // count a queue's selection with it (80-filtering.js), so a chip and its
 // list agree.
+// Evaluate once for the snapshot. A valid empty workflow can exclude
+// nothing. An unavailable or incomplete workflow cannot prove membership.
+function onlineScopeBlocked(reports, now){
+  var main = reports && reports.main;
+  return !sourceCoverage("main", main, now, reports).current || main.at > now;
+}
+
+function onlineUnavailable(view){
+  return !!(view.online && STATE.onlineBlocked);
+}
+
 function reviewTypeFlagsMatch(r, def){
+  if (onlineUnavailable(def)) return false;
   var flag = function(name){ return r.getAttribute("data-" + name) === "1"; };
   for (var i = 0; i < def.requires.length; i++) {
     if (!flag(def.requires[i])) return false;

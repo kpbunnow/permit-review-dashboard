@@ -1856,6 +1856,36 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .em-actions { gap:6px; }
 }
 @media print { #emailDialog[open] { display:none; } }
+
+/* Online Permits uses the same rows and age clock at every width. */
+.online-tools {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px;
+  font-size:13px; color:var(--muted);
+}
+.online-tools select { font:inherit; background:var(--panel); color:var(--body);
+  padding:4px 6px; border:1px solid var(--line); border-radius:var(--radius-xs); }
+#onlineFree[aria-pressed="true"] { color:var(--accent-text); background:var(--accent-bg); border-color:var(--accent); }
+.online-action { display:none; }
+.online-list .track.on-line .online-action {
+  display:block; grid-column:3 / -1; color:var(--body); font-size:.9em; overflow-wrap:anywhere;
+}
+.online-list .rec .rec-date::before {
+  display:block; content:attr(data-basis); font-size:.8em; font-weight:600;
+}
+.online-list .rec .st-pill { white-space:normal; overflow-wrap:anywhere; }
+@container (min-width:1340px) {
+  .online-list .list-head, .online-list .rec {
+    grid-template-columns:10.8em minmax(9em,12em) minmax(6em,1fr) minmax(7em,9em) 6.6em 5.8em minmax(10em,12em) minmax(9em,12em) 6em 2.6em;
+    column-gap:9px;
+  }
+  .online-list .list-head .online-action { display:block; }
+  .online-list .track.on-line .online-action { grid-area:1 / 8; }
+  .online-list .rec .rec-date { grid-area:1 / 9; }
+  .online-list .rec .age { grid-area:1 / 10; }
+}
+@container (max-width:1100px) {
+  .online-list .track.on-line .online-action { grid-column:1 / -1; }
+}
 </style>
 </head>
 <body>
@@ -1994,6 +2024,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     <div class="seg-wrap"><div class="seg" id="reviewTypes" role="radiogroup" aria-label="Review Type"></div></div>
     <label class="fb-field">Queue <select id="queuePreset" aria-label="Review queue">
       <option value="all">All permits</option><option value="mine">My review queue</option>
+      <option value="online-unassigned" hidden>Unassigned in this queue</option>
       <option value="unassigned">Unassigned</option><option value="overdue">Overdue</option>
       <option value="applicant">Waiting on Applicant</option><option value="ready" hidden>LM ready to advance</option></select></label>
     <label id="landTaskTypeLabel" class="fb-field hidden">Open task type <select id="landTaskType" aria-label="Open Site Plan task type"><option value="">Any task type</option></select></label>
@@ -2026,6 +2057,13 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   </div>
   <!-- The Queue choices of the view, as chips with counts (6.44). Shown by apply(). -->
   <div class="queue-chips hidden" id="queueChips" role="group" aria-label="Queues"></div>
+  <div id="onlineTools" class="online-tools hidden">
+    <button id="onlineFree" class="subchip" type="button" aria-pressed="false">Unassigned only</button>
+    <label>Sort by age <select id="onlineOrder">
+      <option value="-1">Oldest first</option><option value="1">Newest first</option>
+    </select></label>
+    <span id="onlineHint"></span>
+  </div>
   <div class="cards" id="cardsArea" role="group" aria-label="Status filter" aria-describedby="statusCountScope"></div>
   <p id="statusCountScope" class="status-count-scope visually-hidden"></p>
   <div class="subchips hidden" id="subChips" role="group"
@@ -2081,6 +2119,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   <section id="metricsPanel" class="metrics hidden" aria-label="Workload and aging metrics" aria-describedby="metricsScope"></section>
   <div id="emptyState" class="empty-state hidden" role="status">
     <p id="emptyStateText"></p>
+    <button id="onlineRetry" class="hidden" type="button">Refresh Active workflow</button>
     <button id="emptyResetBtn" type="button">Reset filters</button>
   </div>
   <section id="workCenter" class="work-center hidden" aria-labelledby="workTitle">
@@ -2172,7 +2211,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
     </div>
   </section>
   <div class="list-wrap">
-    <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span>Date</span><span class="lh-r">Days</span></div>
+    <div class="list-head" aria-hidden="true"><span>Record</span><span>Address</span><span>Description</span><span>Staff</span><span></span><span></span><span>Status</span><span class="online-action">Next action</span><span>Date</span><span class="lh-r">Days</span></div>
     <div id="list" aria-label="Permit list"></div>
     <!-- 6.46: shown when more rows match than are drawn (capRows). -->
     <div id="listMore" class="list-more hidden" role="status">
@@ -3175,9 +3214,9 @@ var REVIEW_TRACKS = {
          reviewerLabel: "Assigned to", emptyStatus: "Not started",
          taskList: function(p){ return p.iss_tasks || []; },
          categorize: function(t, p){ return issuanceCategory(t, null, p); },
-         // 6.21 (staff request): a permit held only by a balance says
-         // "Balance due", not Accela's task status ("Ready" in yellow).
-         statusFromSub: ["Balance due"],
+         // The workflow status is context in Full details. The row and
+         // clipboard always show the decision made by issuanceCategory.
+         statusFromSub: ["Balance due", "Needs verification", "Ready to issue"],
          ageDefault: { warn: null, alert: null } },
   // Issued permits (59a-issued.js; roadmap S1, 6.10 trial): one item per
   // permit, issued in the last 1,097 days (6.43; 730 in 6.38, 90 before)
@@ -3212,8 +3251,8 @@ var REVIEW_TRACKS = {
          taskList: function(p){ return p.itk_item ? [p.itk_item] : []; },
          categorize: function(t){ return intakeCategory(t); },
          taskOpen: function(){ return true; },
-         // As Issued permits: nobody is assigned, so no work queue or
-         // team count takes an intake task as someone's work.
+         // Intake can have an assignee, but stays outside review workload
+         // metrics. Its open state and display are independent of ownership.
          stageOwner: (function(){
            var o = {};
            o[CAT_NEEDS_REV] = o[CAT_ON_APPL] = o[CAT_IN_LINE] = o[CAT_REV_DONE] = o[CAT_READY] = "done";
@@ -3384,6 +3423,7 @@ function intakeCardBlurbs(){
 function onlinePermitView(view){
   view.excludes = ["hasplan", "haszon"];
   view.countsNeed = "main";
+  view.online = true;
   view.recordPrefixes = CONFIG.ONLINE_PERMIT_PREFIXES;
   return view;
 }
@@ -3428,10 +3468,10 @@ var REVIEW_TYPES = [
   // and promoted in 5.94. Never rename the id "issue": saved filters store it.
   // 6.51 (staff request): the tab is Online Permits, the clerks' tab for
   // online submittals from Intake to issuance. Its three main chips are
-  // Intake, Needs Information and Ready To Issue (this view itself, at
+  // Intake, Needs Information and At Permit Issuance (this view itself, at
   // Permit Issuance). Never rename the id "issue": saved filters store it.
   onlinePermitView({ id: "issue", label: "Online Permits", track: "iss", templateScope: "issuance", report: "issuance", section: "bcr",
-    queueSelfLabel: "Ready To Issue",
+    queueSelfLabel: "At Permit Issuance",
     // 6.45 (staff request): a permit listed under Building Code is worked
     // there (its At Permit Issuance card), so Ready To Issue leaves it out.
     // That flag comes from the main report, so its chip waits for it too
@@ -3442,11 +3482,12 @@ var REVIEW_TYPES = [
       var n = {};
       n[CAT_NEEDS_REV] = "Needs verification";
       n[CAT_ON_APPL] = "Balance due";
+      n[CAT_READY] = "Ready to issue";
       return n;
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "At Permit Issuance, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_NEEDS_REV] = "Check fees, holds, prerequisites or missing information. Read the reason on each row.";
       b[CAT_ON_APPL] = "At Permit Issuance with a balance due and nothing else in the way.";
       b[CAT_READY] = "Balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
@@ -3468,11 +3509,12 @@ var REVIEW_TYPES = [
       var n = {};
       n[CAT_NEEDS_REV] = "Needs verification";
       n[CAT_ON_APPL] = "Balance due";
+      n[CAT_READY] = "Ready to issue";
       return n;
     })(),
     categoryBlurbs: (function(){
       var b = {};
-      b[CAT_NEEDS_REV] = "No review needed, but something is unpaid-looking, not invoiced, held, still open or not reported. The row lists what.";
+      b[CAT_NEEDS_REV] = "Even without review, check fees, holds, prerequisites and missing information.";
       b[CAT_ON_APPL] = "No review needed; a balance is due and nothing else is in the way.";
       b[CAT_READY] = "No review needed, balance $0, every fee invoiced, no holds and no other open tasks in current data. Confirm in Accela before issuing.";
       b[CAT_OTHER] = "Unrecognised status.";
@@ -3512,7 +3554,8 @@ var REVIEW_TYPES = [
     categoryBlurbs: intakeCardBlurbs() }),
   onlinePermitView({ id: "intakeother", label: "Records left at Intake (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Left at Intake",
-    why: "Another record status (In Process, Issued, Withdrawn, ...) with the Intake task still open: close it in Accela",
+    why: "Check the record in Accela before closing an open Intake task",
+    groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
     loadOnOpen: true,
     templateScope: "other", metricsExtra: intakeTrendPanel,
@@ -3674,7 +3717,19 @@ function inReviewType(r, rt){
 // The flag and record-number part of that test, alone: the queue chips
 // count a queue's selection with it (80-filtering.js), so a chip and its
 // list agree.
+// Evaluate once for the snapshot. A valid empty workflow can exclude
+// nothing. An unavailable or incomplete workflow cannot prove membership.
+function onlineScopeBlocked(reports, now){
+  var main = reports && reports.main;
+  return !sourceCoverage("main", main, now, reports).current || main.at > now;
+}
+
+function onlineUnavailable(view){
+  return !!(view.online && STATE.onlineBlocked);
+}
+
 function reviewTypeFlagsMatch(r, def){
+  if (onlineUnavailable(def)) return false;
   var flag = function(name){ return r.getAttribute("data-" + name) === "1"; };
   for (var i = 0; i < def.requires.length; i++) {
     if (!flag(def.requires[i])) return false;
@@ -5339,7 +5394,7 @@ function reviewTasks(p, track){
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "",
-        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
+        recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
@@ -5398,7 +5453,8 @@ function tasksFor(p, track){
 // status yet means the application is in, but no review has started.
 // sub: the task's sub-status; a track's statusFromSub names those shown
 // instead of the reported status.
-function taskStatusText(track, status, sub){
+function taskStatusText(track, status, sub, recordStatus){
+  if (track === "itk" && sub === INTAKE_LEFT_SUB) return recordStatus || "Status unknown";
   var def = REVIEW_TRACKS[track] || {};
   if (sub && (def.statusFromSub || []).indexOf(sub) >= 0) return sub;
   return (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
@@ -5480,7 +5536,7 @@ function renderReviewBlocks(p){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
           reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned to",
           emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
-          status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
+          recordStatus: t.recordStatus, nextAction: t.nextAction, status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
     }
@@ -5550,7 +5606,7 @@ function trackAttrs(p, f, a, onlyTrack){
 // Queues, My work and Metrics still use the assignee alone.
 function taskStaff(t){
   if (t.rev) return t.rev;
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
+  if (t.track === "iss" || (REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
   return clean(t.actionBy);
 }
 
@@ -5560,7 +5616,8 @@ function taskMatchesQueue(task, preset, reviewer){
   // Names on tasks are already one per person (33-staff-names.js); a saved
   // "my name" from before 6.34 is resolved the same way.
   if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
-  if (preset === "unassigned") return !task.rev && ours;
+  if (preset === "online-unassigned") return !task.rev;
+  if (preset === "unassigned") return !task.rev && (ours || task.track === "iss");
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
   return true;
@@ -7734,6 +7791,10 @@ function syncSourceRefresh(){
 }
 
 function wireSourceRefresh(){
+  document.getElementById("onlineRetry").addEventListener("click", function(){
+    var main = document.querySelector('#sourceChoices button[data-source="main"]');
+    if (main) main.click();
+  });
   document.getElementById("sourceChoices").addEventListener("click", function(ev){
     var btn = ev.target.closest("button[data-source]");
     if (!btn || btn.getAttribute("aria-disabled") === "true" || _loadInFlight || !_lastGoodData) return;
@@ -7987,7 +8048,8 @@ function issuanceRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUAN
 function issuanceNumber(v){
   v = clean(v);
   if (!v || !/^-?\d+(\.\d+)?$/.test(v)) return null;
-  return Number(v);
+  var n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }
 
 function issuanceMoney(n){
@@ -7998,16 +8060,22 @@ function issuanceMoney(n){
 // evidence). Each: {kind: "applicant" | "verify", text}.
 function issuanceReasons(e){
   var out = [];
-  if (e.balance === null) out.push({kind: "verify", text: "Balance not reported"});
-  else if (e.balance > 0) out.push({kind: "applicant", text: "Balance due " + issuanceMoney(e.balance)});
-  else if (e.balance < 0) out.push({kind: "verify", text: "Credit balance " + issuanceMoney(e.balance) + "; check the fees"});
-  if (e.feeNew === null) out.push({kind: "verify", text: "Fee invoicing not reported"});
-  else if (e.feeNew > 0) out.push({kind: "verify", text: e.feeNew + (e.feeNew === 1 ? " fee" : " fees") +
+  if ([e.feeNew, e.holds, e.otherOpenCount, e.feeItems].some(function(n){
+    return n !== null && (!Number.isSafeInteger(n) || n < 0);
+  }) || (e.feeNew === 0 && e.feeNewAmount) ||
+    (e.feeItems !== null && e.feeNew > e.feeItems) || (e.otherOpenCount === 0 && e.otherOpen)) {
+    out.push({kind: "verify", label: "Inconsistent data", text: "Inconsistent fee, hold or task data. Verify in Accela"});
+  }
+  if (e.balance === null) out.push({kind: "verify", label: "Missing balance", text: "Balance not reported"});
+  else if (e.balance > 0) out.push({kind: "applicant", label: "Collect balance", action: "Check payment", text: "Balance due " + issuanceMoney(e.balance)});
+  else if (e.balance < 0) out.push({kind: "verify", label: "Credit balance", action: "Check credit balance", text: "Credit balance " + issuanceMoney(e.balance) + "; check the fees"});
+  if (e.feeNew === null) out.push({kind: "verify", label: "Missing fee data", text: "Fee invoicing not reported"});
+  else if (e.feeNew > 0) out.push({kind: "verify", label: "Uninvoiced fee", action: "Check uninvoiced fee", text: e.feeNew + (e.feeNew === 1 ? " fee" : " fees") +
     " assessed but not invoiced" + (e.feeNewAmount ? " (" + issuanceMoney(e.feeNewAmount) + ")" : "")});
-  if (e.holds === null) out.push({kind: "verify", text: "Holds not reported"});
-  else if (e.holds > 0) out.push({kind: "verify", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
-  if (e.otherOpenCount === null) out.push({kind: "verify", text: "Other open tasks not reported"});
-  else if (e.otherOpenCount > 0) out.push({kind: "verify", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
+  if (e.holds === null) out.push({kind: "verify", label: "Missing hold data", text: "Holds not reported"});
+  else if (e.holds > 0) out.push({kind: "verify", label: "Hold or lock", action: "Check hold or lock", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
+  if (e.otherOpenCount === null) out.push({kind: "verify", label: "Missing task data", text: "Other open tasks not reported"});
+  else if (e.otherOpenCount > 0) out.push({kind: "verify", label: "Open prerequisite", action: "Check open tasks", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
   return out;
 }
 
@@ -8048,13 +8116,19 @@ function mergeIssuanceRows(permits, rows){
     // or missing flag cannot turn into a no-review claim by row arrival order.
     var basis = clean(row.NoReview).toUpperCase() === "Y" &&
       (!reason || reason === "not_required" || reason === "no_tasks") ? (reason || "not_required") : "";
-    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
+    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_conflict = false; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
     else if (!basis || basis !== p.iss_no_review_basis) { p.iss_no_review = false; p.iss_no_review_basis = ""; }
     p.has_iss = true;
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");
     var t = issuanceTaskFromRow(row);
+    // Fees, balance, holds and prerequisites are permit-wide. Check agreement
+    // before discarding a repeated join, including across different steps.
+    var first = p.iss_tasks[0];
+    if (first && Object.keys(t.evidence).some(function(k){
+      return first.evidence[k] !== t.evidence[k];
+    })) p.iss_conflict = true;
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
   });
@@ -8128,7 +8202,8 @@ function issuanceEvidenceKey(){
 // render (roadmap R1): normalized tasks, cards and rows are cached per render,
 // so a claim must be recomputed, not just its badge. Returns whether it did.
 function rerenderIfEvidenceChanged(){
-  if (!_lastGoodData || STATE.evidenceKey === issuanceEvidenceKey()) return false;
+  if (!_lastGoodData || (STATE.evidenceKey === issuanceEvidenceKey() &&
+      STATE.onlineBlocked === onlineScopeBlocked(STATE.reports, new Date()))) return false;
   // Called from a report load and the clock timer: a drawing failure here
   // must not stop that load from finishing (its own render reports it).
   try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
@@ -8160,8 +8235,11 @@ var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB
 // One task -> [category, sub], and the sentence the row shows about it.
 function issuanceCategory(t, ctx, p){
   var reasons = (t.reasons || []).slice();
-  if (identityConflict(p)) reasons.push({kind: "verify", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
-  if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
+  if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
+  if (identityConflict(p)) reasons.push({kind: "verify", label: "Record identity", action: "Check record identity", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
+  if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
+  t.nextAction = reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "";
+  t.blockers = reasons.map(function(r){ return r.label; }).join(", ");
   t.comments = reasons.length
     ? reasons.map(function(r){ return r.text; }).join("; ") + "."
     // 6.46 (staff request): a ready permit's row carries no sentence; the
@@ -8809,7 +8887,7 @@ function noteIntakeTrend(counts, now){
 function intakeTrendHtml(history, rows){
   history = validIntakeTrend(history);
   var days = Object.keys(history).sort();
-  var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3>';
+  var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3><p>All open Intake records before Building Code, Zoning and Sign/Letter exclusions. Queue totals may be lower.</p>';
   if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
   var first = history[days[0]], last = history[days[days.length - 1]];
   function change(i){
@@ -8837,7 +8915,8 @@ function intakeDetailHtml(p){
   var t = p.itk_item, none = '<span class="dr-muted">Not reported</span>';
   return '<dl class="dr-kv">' +
     '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' +
-    '<dt>Intake status</dt><dd>' + (t.status ? esc(t.status) : '<span class="dr-muted">None set (new submission)</span>') +
+    '<dt>Intake status</dt><dd>' + (t.status ? esc(t.status) :
+      '<span class="dr-muted">' + (intakeItemQueue(t) === "intake" ? "None set (new submission)" : "None set") + '</span>') +
       (t.date ? ' <span class="dr-muted">since ' + esc(fmtDate(t.date)) + '</span>' : '') + '</dd>' +
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
       (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +
@@ -13120,6 +13199,7 @@ function renderAll(data){
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
+  STATE.onlineBlocked = onlineScopeBlocked(STATE.reports, new Date());
   STATE.evidenceKey = issuanceEvidenceKey();
   STATE.today = new Date();
   STATE.today.setHours(0,0,0,0);
@@ -13353,6 +13433,7 @@ function buildGroupOptions(){
     if (view.groupFilter) values = histGroupOptionValues();
     else if (view.taskGroup) {
       STATE.permits.forEach(function(p){
+        if (view.online && (!p.has_itk || !permitInReviewType(p, view.id))) return;
         tasksFor(p, view.track).forEach(function(t){
           var g = view.taskGroup(t);
           if (g && values.indexOf(g) < 0) values.push(g);
@@ -13372,7 +13453,7 @@ function buildGroupOptions(){
 // Show the pills and names that belong to the selected view's section.
 function syncSectionPills(rt){
   var section = sectionOf(rt), view = reviewTypeDef(rt);
-  document.getElementById("reviewerListLabel").textContent = reviewTypeDef(rt).taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
+  document.getElementById("reviewerListLabel").textContent = view.online ? "Staff" : view.taskTypeFilter ? "Assigned staff (open tasks)" : "Reviewer";
   var inSection = function(el){
     // 6.45: by view once the rows have been read (tagReviewerViews).
     if (el.hasAttribute("data-views")) return el.getAttribute("data-views").split(" ").indexOf(rt) >= 0;
@@ -13758,7 +13839,7 @@ function renderTrackBlock(p, b){
   // Building/Zoning pair, not the independent Historic task.
   if (def.readyOverride && p.ready && !status.trim()) return "";
   if (b.cat === null && status.trim()) return "";
-  return trackOpenTag(p, b, def) + trackRowHtml(b, def, recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
+  return trackOpenTag(p, b, def) + trackRowHtml(b, def, (b.track === "iss" || b.track === "itk") ? "" : recordIssHtml(p)) + trackCommentsHtml(b.comments) + '</div>';
 }
 
 // The record's stage ("Permit Issuance") and balance due, or "" for neither.
@@ -13799,9 +13880,24 @@ function trackOpenTag(p, b, def){
 // Accela listed the reviewer who set "Assigned for Initial Review"). Only the
 // text changes: queues, filters and Metrics still treat the task as
 // unassigned, and the hover text says it is the last action.
+function onlineAction(b){
+  if (b.track === "iss") {
+    if (b.sub === SUB_ISS_READY) return "Confirm in Accela";
+    if (b.sub === SUB_ISS_BALANCE) return "Check payment";
+    return b.nextAction || "Verify in Accela";
+  }
+  if (b.track !== "itk") return "";
+  if (b.sub === INTAKE_LEFT_SUB) return "Verify open Intake task";
+  return b.cat === CAT_ON_APPL ? "Check for applicant reply" : "Review application";
+}
+
 function trackRowHtml(b, def, iss){
   var who = trackWho(b, def);
-  var stTxt = taskStatusText(b.track, b.status, b.sub);
+  var stTxt = taskStatusText(b.track, b.status, b.sub, b.recordStatus);
+  if ((b.track === "iss" || b.track === "itk") && !b.reviewer) {
+    who = {name: true, text: "Unassigned", label: "Staff", title: "No assigned staff reported"};
+  }
+  var action = onlineAction(b);
   var named = trackNamesTasks(def, b.several);
   return '<div class="trk-r' + (named ? ' has-h' : '') + '">' +
     (named ? '<span class="trk-h">' + esc(b.label) + '</span>' : '') +
@@ -13811,6 +13907,7 @@ function trackRowHtml(b, def, iss){
       (who.name ? '<span class="trk-name">' + esc(who.text) + '</span>'
                 : '<span class="kv-none" aria-hidden="true">\u2014</span><span class="visually-hidden">' + esc(who.text) + '</span>') +
       '</span>' +
+    (action ? '<span class="online-action">' + esc(action) + '</span>' : '') +
     (b.dateText ? '<span class="trk-date">' + esc(b.dateText) + '</span>' : '') +
     trackDaysHtml(b) +
   '</div>';
@@ -13852,6 +13949,7 @@ function trackNamesTasks(def, several){
 function statusPillHtml(text, cat, sub, track){
   var owner = stageOwner(cat, sub || "", track);
   var tone = owner === "applicant" ? "st-warn" : (owner === "done" || owner === "pickup") ? "st-ok" : "st-city";
+  if (track === "itk") tone = cat === CAT_ON_APPL ? "st-warn" : "st-city";
   return '<span class="st-pill ' + tone + '">' + esc(text) + '</span>';
 }
 
@@ -13889,7 +13987,9 @@ function buildSearchBlob(p, contacts, designers){
       parts.push(def.taskList ? task.status : statusDisplay(task.status));
       if (!task.rev) parts.push("Not Yet Assigned", "Waiting To Be Assigned");   // the old wording still finds it
       if (task.assignment !== "unknown" && task.rev) parts.push(task.rev);
-      if (!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
+      if (track === "iss" || track === "itk") {
+        parts.push(taskStatusText(track, task.status, task.sub, task.recordStatus), onlineAction(task));
+      } else if (!clean(task.status)) parts.push(def.emptyStatus || "Application In Line");
       if (task.comments) parts.push(task.comments);
     });
   });
@@ -13962,13 +14062,15 @@ function normalizeSavedFilters(snap){
         v.indexOf(x) === i;
     }).sort();
   }
+  var view = reviewTypeDef(snap.rt);
+  var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
+    ["mine", "unassigned", "overdue", "applicant"].concat(view.readyQueue ? ["ready"] : []);
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
-    // A queue view is itself the queue; other queue choices return to its
-    // parent. Normalize old snapshots too, so no hidden second queue survives.
-    preset: !reviewTypeDef(snap.rt).queueOf && ["all", "mine", "unassigned", "overdue", "applicant"].concat(reviewTypeDef(snap.rt).readyQueue ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
+    // Never restore a hidden parent preset into a child queue.
+    preset: presets.indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
 function readSavedFilters(rt){
@@ -14063,8 +14165,21 @@ function applySavedFilters(snap){
   barAll(".f-rev").forEach(function(cb){
     cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });
+  // A saved status must survive an early render while either report is
+  // missing. Group options are rebuilt from eligible records on recovery.
+  if (snap.rt === "intakeother" && (STATE.onlineBlocked || !meta || !meta.at)) {
+    snap.groups.forEach(function(group){
+      var list = document.getElementById("histGroupList");
+      if (Array.prototype.some.call(list.querySelectorAll('[data-view="intakeother"] input'), function(cb){ return cb.value === group; })) return;
+      var pill = document.createElement("label"); pill.className = "revpill";
+      pill.setAttribute("data-view", "intakeother");
+      var cb = document.createElement("input"); cb.className = "f-hgrp"; cb.type = "checkbox"; cb.value = group;
+      var name = document.createElement("span"); name.textContent = group + " (waiting for report)";
+      pill.appendChild(cb); pill.appendChild(name); list.appendChild(pill);
+    });
+  }
   barAll(".f-hgrp").forEach(function(cb){
-    cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
+    cb.checked = cb.closest("label").getAttribute("data-view") === snap.rt && (snap.groups || []).indexOf(cb.value) >= 0;
   });
   return true;
 }
@@ -14258,7 +14373,7 @@ function emailFields(p, scope){
   var intake = scope === "intake" || scope === "request" || scope === "other";
   var issued = p.isd_item, inspections = issued && issued.insp;
   var record = intake ? p.itk_item : scope === "issued" ? issued : issued || p.itk_item;
-  var evidence = p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
+  var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   var raw = p.balance_due;
   if (intake || scope === "issued") raw = record && record.balance;
   else if (scope === "issuance") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
@@ -14371,6 +14486,7 @@ function templateOfferedFor(t, p){
 }
 
 function emailChoices(rt, p){
+  if (onlineUnavailable(reviewTypeDef(rt))) return [];
   var member;
   return ALL_EMAIL_TEMPLATES.filter(function(t){
     if (t.view) {
@@ -14462,10 +14578,12 @@ function reviewsTableHtml(p, rt){
     var mine = t.track === view.track;
     var th = thresholdsFor(t.cat, t.sub, t.track);
     var u = ageUrgency(t.days, th);
-    var whose = DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
+    var whose = t.track === "itk" ? "Intake still open" :
+      t.track === "iss" ? onlineAction(t) : DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
     return '<tr' + (mine ? ' class="rd-this"' : '') + ' data-track="' + esc(t.track) + '">' +
       '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') + '</th>' +
-      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub), t.cat, t.sub, t.track) +
+      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
+        ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow status: ' + esc(t.status) + '</span>' : '') +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
       '<td data-label="Assigned to">' + reviewPersonHtml(t) + '</td>' +
       '<td data-label="Department">' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +
@@ -14840,7 +14958,9 @@ function applyFilters(opts){
   if (syncRowFamily(f.rt)) { _appliedView = null; opts = null; }
   syncFilterControls(f, opts);
   var result = filterRecords(f);
-  document.getElementById("countbar").textContent =
+  var blocked = onlineUnavailable(f.view);
+  document.getElementById("copyListBtn").disabled = blocked;
+  document.getElementById("countbar").textContent = blocked ? "Queue unverified" :
     result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
   renderEmptyState(f, result.shown);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
@@ -14849,6 +14969,7 @@ function applyFilters(opts){
   capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
+  if (blocked) document.getElementById("cardsArea").classList.add("hidden");
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
@@ -15005,6 +15126,7 @@ function syncFilterControls(f, opts){
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   syncQueueViews(f.rt);
+  syncOnlineTools(f);
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(f.view.report || "main");
@@ -15086,6 +15208,7 @@ function countChips(tasks, out){
 
 // Why nothing is shown, most specific reason first.
 function emptyStateText(f){
+  if (onlineUnavailable(f.view)) return "Online Permits needs current Active workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active workflow to verify this queue.";
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
@@ -15100,7 +15223,11 @@ function emptyStateText(f){
 
 function renderEmptyState(f, shown){
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
-  var reportMissing = !viewReport || !viewReport.at;
+  var blocked = onlineUnavailable(f.view);
+  var retry = document.getElementById("onlineRetry");
+  retry.classList.toggle("hidden", !blocked || location.protocol === "file:");
+  retry.disabled = !!(STATE.reports.main && STATE.reports.main.loading);
+  var reportMissing = blocked || !viewReport || !viewReport.at;
   document.getElementById("emptyState").classList.toggle("hidden", shown !== 0);
   document.getElementById("emptyStateText").textContent = emptyStateText(f);
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
@@ -15156,12 +15283,34 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
 
 // Queue views (REVIEW_TYPES queueOf, 6.21): listed in the Queue choice of
 // their parent view and selected there while open.
+function syncOnlineTools(f){
+  var online = !!f.view.online;
+  document.getElementById("list").parentElement.classList.toggle("online-list", online);
+  document.getElementById("onlineTools").classList.toggle("hidden", !online || onlineUnavailable(f.view));
+  if (!online) return;
+  document.getElementById("onlineOrder").value = String(STATE.ageDir);
+  document.getElementById("onlineFree").setAttribute("aria-pressed",
+    String(f.preset === "unassigned" || f.preset === "online-unassigned"));
+  var hint = {
+    issue: "Includes blocked permits. Choose Ready to issue for final checks.",
+    noreview: "Also counted in At Permit Issuance. Confirm fees and holds in Accela.",
+    intakeother: "Grouped by record status. Use Filters to select a group.",
+    intake: "Ages start at filing until Intake has a status date.",
+    needinfo: "Waiting on the applicant. Check the date shown before following up."
+  };
+  document.getElementById("onlineHint").textContent = hint[f.rt];
+}
+
 function syncQueueViews(rt){
   var view = reviewTypeDef(rt), parent = view.queueOf || rt;
   var queue = document.getElementById("queuePreset");
   queue.querySelectorAll("option[data-queue-of]").forEach(function(opt){
     opt.hidden = opt.getAttribute("data-queue-of") !== parent;
   });
+  var child = !!(view.online && view.queueOf);
+  queue.querySelector('option[value="online-unassigned"]').hidden = !child;
+  queue.querySelector('option[value="unassigned"]').hidden = child;
+  if (child && queue.value === "online-unassigned") return;
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
 }
@@ -15195,7 +15344,7 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   box.classList.toggle("queue-chips-cards", asCards);
   if (cardsBox) cardsBox.classList.toggle("hidden", asCards && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)"));
-  key += asCards ? "|cards" : "";
+  key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
   if (key === _queueChipsKey && STATE.permits === box._permits) return;
   _queueChipsKey = key; box._permits = STATE.permits;
   // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
@@ -15231,6 +15380,7 @@ function syncQueueChips(rt){
 // arrived or lacks summaries. Each queue needs its own report and any
 // additional source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
+  if (onlineUnavailable(k)) return "\u2026";
   var isSelf = k.id === parent;
   var needIds = queueCountSources(k);
   if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
@@ -15246,6 +15396,10 @@ function queueChipCount(k, parent, reports){
 function onQueueChange(){
   var queue = document.getElementById("queuePreset"), value = queue.value;
   var current = reviewTypeDef(reviewType());
+  if (value === "online-unassigned" && current.online && current.queueOf) {
+    barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    apply(); return;
+  }
   var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
   if (!target) { apply(); return; }
   var radio = barOne('input[name=rt][value="' + cssEscape(target) + '"]');
@@ -15358,10 +15512,11 @@ function rowClock(r, rt){
 
 function updateHeaderDates(rt, rows){
   var recs = rows || listRows();
+  var online = reviewTypeDef(rt).online;
   // 6.46: a row's dates depend only on the view's track and start label
   // (and its own data, fixed until the rows are rebuilt), so moving between
   // views that share them (Issued permits and its six queues) redoes none.
-  var memo = trackFor(rt) + "|" + (reviewTypeDef(rt).startLabel || "intake");
+  var memo = (online ? rt : trackFor(rt)) + "|" + (reviewTypeDef(rt).startLabel || "intake");
   recs.forEach(function(r){
     if (r._datesKey === memo) return;
     r._datesKey = memo;
@@ -15411,6 +15566,16 @@ function updateHeaderDates(rt, rows){
     // unparseable value looks like a rendering fault to staff.
     var shownDate = /\d/.test(clock.date) ? clock.date : "";
     dateSpan.textContent = shownDate;
+    if (online) {
+      var basis = clock.label.indexOf("Since status") === 0
+        ? (rt === "needinfo" ? "Waiting since" : "Status date")
+        : (track === "itk" ? "Filed" : "Intake");
+      dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");
+      dateSpan.setAttribute("aria-label", shownDate ? basis + " " + shownDate : "No date");
+    } else {
+      dateSpan.removeAttribute("data-basis");
+      dateSpan.removeAttribute("aria-label");
+    }
     if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
   });
 }
@@ -15521,7 +15686,13 @@ function sortByAge(){
   var list = document.getElementById("list");
   var recs = listRows().slice();
   var before = recs.slice();
+  var cleanup = reviewType() === "intakeother";
+  if (cleanup) recs.forEach(function(r){
+    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
+    r._statusGroup = permit && permit.itk_item && permit.itk_item.recordStatus || "Status unknown";
+  });
   recs.sort(function(a, b){
+    if (cleanup && a._statusGroup !== b._statusGroup) return a._statusGroup.localeCompare(b._statusGroup);
     var nx = a._sortDays, ny = b._sortDays;
     if (nx === null && ny === null) return 0;
     if (nx === null) return 1;
@@ -15616,13 +15787,18 @@ function listCopyRow(r, rt){
   var trk = trackFor(rt);
   var task = p.record_id ? primaryReviewTask(tasksFor(p, trk), trk) : null;
   var clock = rowClock(r, rt);
+  var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
+  // Only controlled reason labels, never free-form comments or names.
+  if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
+  if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
-    task ? taskStaff(task) : "", task ? taskStatusText(trk, task.status, task.sub) : "",
+    task ? taskStaff(task) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
 }
 
 function copyList(btn){
   var rt = reviewType();
+  if (onlineUnavailable(reviewTypeDef(rt))) return;
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";
@@ -17175,7 +17351,11 @@ function copyButtonValue(btn){
 // Age chip: toggles the sort direction.
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
-  STATE.ageDir = -STATE.ageDir;
+  setAgeSort(-STATE.ageDir);
+}
+function setAgeSort(direction){
+  STATE.ageDir = direction;
+  document.getElementById("onlineOrder").value = String(direction);
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
@@ -18852,6 +19032,17 @@ function wireFilterControls(){
   });
 
   document.getElementById("queuePreset").addEventListener("change", onQueueChange);
+  document.getElementById("onlineFree").addEventListener("click", function(){
+    var view = reviewTypeDef(reviewType());
+    var queue = document.getElementById("queuePreset");
+    var on = this.getAttribute("aria-pressed") === "true";
+    queue.value = on ? "all" : view.queueOf ? "online-unassigned" : "unassigned";
+    if (!on) barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    apply();
+  });
+  document.getElementById("onlineOrder").addEventListener("change", function(){
+    setAgeSort(this.value === "-1" ? -1 : 1);
+  });
   document.getElementById("landTaskType").addEventListener("change", apply);
   document.getElementById("showLandReady").addEventListener("click", function(){
     removeFilter(null);

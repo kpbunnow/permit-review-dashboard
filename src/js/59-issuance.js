@@ -43,7 +43,8 @@ function issuanceRootMatches(root){ return reportRootMatches(root, CONFIG.ISSUAN
 function issuanceNumber(v){
   v = clean(v);
   if (!v || !/^-?\d+(\.\d+)?$/.test(v)) return null;
-  return Number(v);
+  var n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }
 
 function issuanceMoney(n){
@@ -54,16 +55,22 @@ function issuanceMoney(n){
 // evidence). Each: {kind: "applicant" | "verify", text}.
 function issuanceReasons(e){
   var out = [];
-  if (e.balance === null) out.push({kind: "verify", text: "Balance not reported"});
-  else if (e.balance > 0) out.push({kind: "applicant", text: "Balance due " + issuanceMoney(e.balance)});
-  else if (e.balance < 0) out.push({kind: "verify", text: "Credit balance " + issuanceMoney(e.balance) + "; check the fees"});
-  if (e.feeNew === null) out.push({kind: "verify", text: "Fee invoicing not reported"});
-  else if (e.feeNew > 0) out.push({kind: "verify", text: e.feeNew + (e.feeNew === 1 ? " fee" : " fees") +
+  if ([e.feeNew, e.holds, e.otherOpenCount, e.feeItems].some(function(n){
+    return n !== null && (!Number.isSafeInteger(n) || n < 0);
+  }) || (e.feeNew === 0 && e.feeNewAmount) ||
+    (e.feeItems !== null && e.feeNew > e.feeItems) || (e.otherOpenCount === 0 && e.otherOpen)) {
+    out.push({kind: "verify", label: "Inconsistent data", text: "Inconsistent fee, hold or task data. Verify in Accela"});
+  }
+  if (e.balance === null) out.push({kind: "verify", label: "Missing balance", text: "Balance not reported"});
+  else if (e.balance > 0) out.push({kind: "applicant", label: "Collect balance", action: "Check payment", text: "Balance due " + issuanceMoney(e.balance)});
+  else if (e.balance < 0) out.push({kind: "verify", label: "Credit balance", action: "Check credit balance", text: "Credit balance " + issuanceMoney(e.balance) + "; check the fees"});
+  if (e.feeNew === null) out.push({kind: "verify", label: "Missing fee data", text: "Fee invoicing not reported"});
+  else if (e.feeNew > 0) out.push({kind: "verify", label: "Uninvoiced fee", action: "Check uninvoiced fee", text: e.feeNew + (e.feeNew === 1 ? " fee" : " fees") +
     " assessed but not invoiced" + (e.feeNewAmount ? " (" + issuanceMoney(e.feeNewAmount) + ")" : "")});
-  if (e.holds === null) out.push({kind: "verify", text: "Holds not reported"});
-  else if (e.holds > 0) out.push({kind: "verify", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
-  if (e.otherOpenCount === null) out.push({kind: "verify", text: "Other open tasks not reported"});
-  else if (e.otherOpenCount > 0) out.push({kind: "verify", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
+  if (e.holds === null) out.push({kind: "verify", label: "Missing hold data", text: "Holds not reported"});
+  else if (e.holds > 0) out.push({kind: "verify", label: "Hold or lock", action: "Check hold or lock", text: e.holds + (e.holds === 1 ? " hold or lock" : " holds or locks") + " applied"});
+  if (e.otherOpenCount === null) out.push({kind: "verify", label: "Missing task data", text: "Other open tasks not reported"});
+  else if (e.otherOpenCount > 0) out.push({kind: "verify", label: "Open prerequisite", action: "Check open tasks", text: "Still open: " + (e.otherOpen || e.otherOpenCount + " other tasks")});
   return out;
 }
 
@@ -104,13 +111,19 @@ function mergeIssuanceRows(permits, rows){
     // or missing flag cannot turn into a no-review claim by row arrival order.
     var basis = clean(row.NoReview).toUpperCase() === "Y" &&
       (!reason || reason === "not_required" || reason === "no_tasks") ? (reason || "not_required") : "";
-    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
+    if (!seen.has(p)) { seen.add(p); p.iss_tasks = []; p.iss_conflict = false; p.iss_no_review = !!basis; p.iss_no_review_basis = basis; }
     else if (!basis || basis !== p.iss_no_review_basis) { p.iss_no_review = false; p.iss_no_review_basis = ""; }
     p.has_iss = true;
     takeFirst(p, "address", clean(row.Address));
     takeFirst(p, "description", clean(row.Description));
     offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "issuance");
     var t = issuanceTaskFromRow(row);
+    // Fees, balance, holds and prerequisites are permit-wide. Check agreement
+    // before discarding a repeated join, including across different steps.
+    var first = p.iss_tasks[0];
+    if (first && Object.keys(t.evidence).some(function(k){
+      return first.evidence[k] !== t.evidence[k];
+    })) p.iss_conflict = true;
     if (p.iss_tasks.some(function(x){ return x.id === t.id; })) return;
     p.iss_tasks.push(t);
   });
@@ -184,7 +197,8 @@ function issuanceEvidenceKey(){
 // render (roadmap R1): normalized tasks, cards and rows are cached per render,
 // so a claim must be recomputed, not just its badge. Returns whether it did.
 function rerenderIfEvidenceChanged(){
-  if (!_lastGoodData || STATE.evidenceKey === issuanceEvidenceKey()) return false;
+  if (!_lastGoodData || (STATE.evidenceKey === issuanceEvidenceKey() &&
+      STATE.onlineBlocked === onlineScopeBlocked(STATE.reports, new Date()))) return false;
   // Called from a report load and the clock timer: a drawing failure here
   // must not stop that load from finishing (its own render reports it).
   try { renderAll(_lastGoodData); updateDataHealth(_lastGoodData); }
@@ -216,8 +230,11 @@ var SUB_ISS_READY = "Ready to issue", SUB_ISS_VERIFY = "Needs verification", SUB
 // One task -> [category, sub], and the sentence the row shows about it.
 function issuanceCategory(t, ctx, p){
   var reasons = (t.reasons || []).slice();
-  if (identityConflict(p)) reasons.push({kind: "verify", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
-  if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", text: "Issuance data is not current; refresh or check Accela"});
+  if (p && p.iss_conflict) reasons = [{kind: "verify", label: "Conflicting evidence", action: "Compare issuance rows", text: "Issuance rows disagree. Check fees, holds and open tasks in Accela"}];
+  if (identityConflict(p)) reasons.push({kind: "verify", label: "Record identity", action: "Check record identity", text: "Sources disagree on this record's Accela key; check the record identity in Accela"});
+  if (!issuanceDataCurrent(ctx)) reasons.push({kind: "verify", label: "Refresh required", action: "Refresh issuance", text: "Issuance data is not current; refresh or check Accela"});
+  t.nextAction = reasons.length === 1 ? reasons[0].action : reasons.length ? "Check all blockers" : "";
+  t.blockers = reasons.map(function(r){ return r.label; }).join(", ");
   t.comments = reasons.length
     ? reasons.map(function(r){ return r.text; }).join("; ") + "."
     // 6.46 (staff request): a ready permit's row carries no sentence; the

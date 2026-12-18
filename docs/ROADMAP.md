@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current runtime **[v7.03](https://github.com/kpbunnow/permit-review-dashboard/pull/251)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
+Current runtime **[v7.04](../CHANGELOG.md#704)**. The maintainer accepted email development through [Template Studio](https://github.com/kpbunnow/permit-review-dashboard/pull/250) and owns future wording. This handoff is separate from the [Outlook release checks](RELEASE_ACCEPTANCE.md#contact-email-700). The [changes since 6.81](https://github.com/kpbunnow/permit-review-dashboard/compare/5ddd1ef5b0c82f1a00c2ff92318c62b2610aa70c...f081e3c99834203bbf41ac75724c6fc456c3b978) include direct route reads, result notes, Sign/Letter and the AM/PM group. The [maintainability review](reviews/MAINTAINABILITY_REVIEW_2026-12-12.md) covers refactoring PRs #191/#192, extension search, active-worker shutdown and release guardrails. The [earlier December 12 review](reviews/CODE_REVIEW_2026-12-12.md) covers #177–#190 and the intake/worker corrections. What each release changed is in the [changelog](../CHANGELOG.md).
 
 This document owns each open item's current status: what is being done now, what is next and what waits on someone. Linked plans give objectives and instructions; dated reviews (in [reviews/](reviews/)) give evidence. Finished items, the dated preamble and the closed-items table moved to [the roadmap history](archive/ROADMAP_HISTORY.md) on December 11, 2026 (6.53); their regression tests must keep passing.
 
@@ -83,7 +83,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 
 | ID | Item | Priority / status | Remaining objective and evidence | Dependencies / owner |
 |---|---|---|---|---|
-| OP1 | Online Permits | P1 / trial, v7.03 review complete, corrections and city checks pending | Follow the [review and regression cases](reviews/ONLINE_PERMITS_REVIEW_7_03.md). Keep [BLD only](https://github.com/kpbunnow/permit-review-dashboard/pull/243), exclude Building Code, Zoning and Sign/Letter, allow Historic alone and preserve [Intake assignees](https://github.com/kpbunnow/permit-review-dashboard/pull/246). Reconcile live intake counts after exclusions and verify the independent filed date, live-only history and Intake 3/5 and Needs Information 7/10 business-day warnings. | Developer, clerical staff and DBA. N1 covers no-review acceptance. |
+| OP1 | Online Permits | P1 / v7.04 implemented, city checks pending | [Review cases](reviews/ONLINE_PERMITS_REVIEW_7_03.md) covered by [issuance](../tests/js/issuance.test.js), [intake](../tests/js/intake.test.js) and [browser checks](../tools/smoke/issuance.cjs). Check queue exclusions, issuance decisions, copied reasons and recovery. Reconcile pre-exclusion daily counts with queue counts. Confirm Intake 3/5 and Needs Information 7/10 business-day warnings. | Clerical staff and DBA. N1 covers no-review acceptance. |
 | DONE | Finished items: S2, DEV1, Q1–Q6, A1 | Accepted or implemented; see [the history](archive/ROADMAP_HISTORY.md#finished-register-rows) | Q1–Q6 stay the foundation every new source reuses; do not rebuild them. | — |
 | HIST1 | Unfinished Historic work list | Corrected 6.40; targeted city recheck pending | Exclude approval-only Historic permits while retaining mixed unfinished reviews and completed details. Shared selector covers list, filters, counts and Metrics; source SQL remains unchanged. [Review](reviews/CODE_REVIEW_2026-12-10_HISTORIC.md) | Maintainer: approved-only and mixed-review examples |
 | S1 | Issued-permit summary | Trial; maintainer source acceptance recorded on 6.13, 2026-12-09 | 5,421 permits validated and compared with Accela. v6.17 fixes future-date scope and record-view presentation. Retest that delta; confirm DBA date authority and second intended account before promotion. [Dated evidence](SQL_INTAKE_S1_ISSUED_SUMMARY.md) | Q1–Q6; maintainer/DBA; #130–#134, #139 |
@@ -104,7 +104,7 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | SUP1 | Actionable problem reports | Implemented 6.57; privacy copy corrected 6.60; resilience/source-awareness implemented 6.67 (hang, malformed, busy, retry and close/reopen fixtures pass) | Remaining: the city Outlook/clipboard path and a source-specific check on a city PC. Keep drafts manual and previewed. [Objectives](#next-development-proposals) | Maintainer-approved recipient; city Outlook/clipboard and source-specific acceptance |
 | COPY1 | Copy list | Implemented 6.58; city Excel/Outlook acceptance pending | Verify columns, Unicode, long/capped filtered lists and formula-like values on the staff applications. Text/HTML are escaped and formula prefixes protected; contacts are excluded. Intake copy clocks share the corrected source-owned date. | Maintainer; no automatic distribution |
 | CONTACT1 | Stable contact identity | P2 / proposed; source mapping and matching decision needed | The accepted email/phone heuristic can collapse different names at a shared office contact point. Prefer verified source contact IDs and explicit roles; preserve distinct people and retain legitimate Applicant/professional role consolidation. Do not change the approved heuristic until mappings/rules are confirmed. | Source owner/maintainer; synthetic shared-office and same-person fixtures |
-| UX2 | Intake clean-up focus | P2 / proposed after OP1 validation | Add record-status facets for Left at Intake and a clear loaded/filtered count so staff can isolate records already issued or withdrawn. Retain all approved records, saved queue IDs, keyboard behavior and read-only Accela workflow. [Objectives](#next-development-proposals) | OP1 status/rule validation; no new formal deadlines or writeback |
+| UX2 | Intake clean-up focus | Implemented 7.04, display acceptance pending | [Left at Intake](manual/manual.md#online-permits) groups and filters by record status. Verify saved choices, unassigned work, keyboard focus, sort order and copied rows on a 24-inch monitor at 100% and 125%. | OP1 population check and staff display check |
 | UX1 | Compact display clarity | P2 / suggested, preserve approved layout | Keep the one-line default; consider a small provenance/urgency cue, clear age units and keyboard-accessible full text. New record/subject views must use their own meaningful metrics and applicability rules. | Staff feedback; 24-inch, zoom and keyboard checks; no formal Site Plan deadline change |
 | IA | Inspection routes, models, progress and comparison | **Implemented through 6.93, first city training run/street-001 activation recorded 2026-12-13; current staff delta acceptance pending** | Preserve live route/actuals evidence and the first city run (27 weekdays, 37.3 vs 46.0 min replay error, 17 min early bias). Verify direct G6ACTION reads after [cleared route orders](SQL_INTAKE_IA_ROUTE_DAY.md). In 6.89 finished stops cannot receive new forecasts or borrow another inspection's projection. 6.90 defers layout for offscreen inspectors in both views. 6.93 keeps saved choices through an empty start, includes folded rows in print and [limits comparison work](../tests/test_work_states.py) to relevant records. Verify refresh position, keyboard navigation and printing on a pilot workstation. See [progress](../tests/test_arrival_progress.py), [matching](../tests/test_arrival_review.py) and [board tests](../tools/smoke/inspections.cjs). Existing model schemas 1/2 and three-minute transitions remain supported; installing the app activates nothing. Next: [deployment checks](DEPLOYMENT_CHECKS_2026-12-14.md), Q-7, second account, query-load and actual comparison/promotion evidence; then composite-parent/lifecycle work and SA18. [Final review](reviews/FINAL_DEPLOYMENT_REVIEW_2026-12-13.md), [remaining plan](PLAN_INSPECTION_ARRIVALS.md) | Maintainer/source owner: city run, current model and matching checks; staff: second account/SA18; developer: preserve F/Q foundation |
 | E1 | Additional inspection audience | Later / deferred | Discover a new audience and its authorization after a separate request; current staff inspection details/queues are I1. | Maintainer |
@@ -127,11 +127,12 @@ this work; source/business acceptance remains with its existing items below.
 
 **Continue IA from the implemented live source.** Keep the maintainer's default-on settings and existing source/query evidence. Complete the [remaining intake comparisons](SQL_INTAKE_IA_ROUTE_DAY.md), explicitly review/reapprove older input digests, then run the v6.76 trainer and inspect eligible-day, paired-coverage and routed/all-visit results. Ordinary training does not activate a model. Validate the implemented street-model/map contract and explicit activation/rollback on city clients; agree promotion criteria; continue composite-parent integration and lifecycle tests in parallel. [Next development slices](PLAN_INSPECTION_ARRIVALS.md#10-recommended-next-development-slices).
 
-1. **Correct Online Permits before city validation (OP1).**
-   Match row and copied statuses to the issuance decision, guard missing
-   Active workflow data, reconcile conflicting task evidence and fix the
-   clean-up label. Use the [synthetic cases and count reconciliation](reviews/ONLINE_PERMITS_REVIEW_7_03.md).
-   Then check queue membership, ages and counts against Accela. Confirm the
+1. **Validate Online Permits and the display on a city PC (OP1, UX2).**
+   Compare unfiltered BLD queues with Accela, including Historic-only
+   records and Building Code, Zoning and Sign/Letter exclusions. Follow the
+   [count reconciliation](reviews/ONLINE_PERMITS_REVIEW_7_03.md#reconcile-intake-counts).
+   Verify fees, holds and open tasks before relying on the ready count.
+   Check copied statuses in Excel and Outlook without sending. Confirm the
    Permitting default on cold sign-in, desktop and another account. Preserve
    explicit saved choices and the maintainer's recorded v6.49 correction.
 2. **Validate latency and recovery through DEV1.** Preview the pinned latest
@@ -139,7 +140,7 @@ this work; source/business acceptance remains with its existing items below.
    filters after an empty read and compare folded Earlier day print with Copy list.
    In Issued permits, confirm that inspection counts return after a full refresh.
    See the [inspection](../tools/smoke/inspections.cjs) and [issuance](../tools/smoke/issuance.cjs) scenarios.
-   Compare Ready To Issue and
+   Compare At Permit Issuance and
    Issued loading with the compiled writer, note server/parse/render/filter
    timings, then switch repeatedly between families and queues. Check saved
    staff filters, later-batch search, Show more, complete filtered printing
@@ -192,14 +193,6 @@ their age, and per-check roles weighed against what the page loaded
 (`problemCheckSummary`) are implemented; the synthetic fixtures
 (`tests/test_problem_report.py`, `tests/js/problem-report.test.js`, smoke
 "SUP1") pass. The city Outlook/clipboard check remains.
-
-**UX2 — help staff work the clean-up list.** Objective: find the next useful
-record without changing the accepted population. Instructions: validate the
-record-status groupings with OP1, then add status facets to Left at Intake
-with truthful loaded/filtered counts and retained keyboard focus. Copy list
-must match every filtered row, including capped ones. Done when grouping/count
-and saved-view tests pass and staff confirm the 24-inch/125% experience. No
-shared tracking, automatic Accela edits or new deadline policy is included.
 
 **CONTACT1 — preserve distinct people at shared contact points.** Objective:
 consolidate one person's roles without silently combining different people who

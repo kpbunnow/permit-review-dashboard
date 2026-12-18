@@ -42,7 +42,7 @@ function reviewTasks(p, track){
       return { assignment: owner ? "approval" : "known", id: t.id, v: t.id, key: t.key || t.label, legacyKey: t.legacyKey || "", keyVerified: t.keyVerified !== false, track: track, label: t.label, rev: t.reviewer || owner || "",
         status: t.status || "", date: t.date || null, startDate: def.startDate ? def.startDate(p, t) : null,
         cat: tr[0], sub: tr[1] || "",
-        comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
+        recordStatus: t.recordStatus || "", blockers: t.blockers || "", nextAction: t.nextAction || "", comments: t.comments || "", dept: t.dept || "", taskType: t.task || "", parent: t.parent || "",
         active: t.active, activityKnown: t.activityKnown, complete: t.complete, completionKnown: t.completionKnown,
         actionBy: t.actionBy || "", actionDept: t.actionDept || "",
         days: def.calendarAge && t.date ? Math.max(0, calendarDaysBetween(t.date, STATE.today)) :
@@ -101,7 +101,8 @@ function tasksFor(p, track){
 // status yet means the application is in, but no review has started.
 // sub: the task's sub-status; a track's statusFromSub names those shown
 // instead of the reported status.
-function taskStatusText(track, status, sub){
+function taskStatusText(track, status, sub, recordStatus){
+  if (track === "itk" && sub === INTAKE_LEFT_SUB) return recordStatus || "Status unknown";
   var def = REVIEW_TRACKS[track] || {};
   if (sub && (def.statusFromSub || []).indexOf(sub) >= 0) return sub;
   return (def.taskList ? clean(status) : statusDisplay(status)) || def.emptyStatus || "Application In Line";
@@ -183,7 +184,7 @@ function renderReviewBlocks(p){
         return renderTrackBlock(p, { track: track, label: t.label, has: true, reviewer: t.rev,
           reviewerLabel: (def.kind === "record" && def.reviewerLabel) || "Assigned to",
           emptyReviewer: def.emptyReviewer, lastActor: def.kind === "record" ? "" : t.actionBy,
-          status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
+          recordStatus: t.recordStatus, nextAction: t.nextAction, status: t.status, date: t.date, dateText: t.date ? fmtDate(t.date) : "", comments: t.comments, cat: t.cat, sub: t.sub,
           variant: t.id, lead: lead !== null && lead === t.id, dept: t.dept, several: list.length > 1 });
       }).join("");
     }
@@ -253,7 +254,7 @@ function trackAttrs(p, f, a, onlyTrack){
 // Queues, My work and Metrics still use the assignee alone.
 function taskStaff(t){
   if (t.rev) return t.rev;
-  if ((REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
+  if (t.track === "iss" || (REVIEW_TRACKS[t.track] || {}).kind === "record" || !clean(t.status)) return "";
   return clean(t.actionBy);
 }
 
@@ -263,7 +264,8 @@ function taskMatchesQueue(task, preset, reviewer){
   // Names on tasks are already one per person (33-staff-names.js); a saved
   // "my name" from before 6.34 is resolved the same way.
   if (preset === "mine") return !!reviewer && !!task.rev && task.rev === staffName(reviewer) && ours;
-  if (preset === "unassigned") return !task.rev && ours;
+  if (preset === "online-unassigned") return !task.rev;
+  if (preset === "unassigned") return !task.rev && (ours || task.track === "iss");
   if (preset === "overdue") return taskColour(task) === "red";
   if (preset === "applicant") return stageOwner(task.cat, task.sub, task.track) === "applicant";
   return true;

@@ -100,7 +100,9 @@ function applyFilters(opts){
   if (syncRowFamily(f.rt)) { _appliedView = null; opts = null; }
   syncFilterControls(f, opts);
   var result = filterRecords(f);
-  document.getElementById("countbar").textContent =
+  var blocked = onlineUnavailable(f.view);
+  document.getElementById("copyListBtn").disabled = blocked;
+  document.getElementById("countbar").textContent = blocked ? "Queue unverified" :
     result.shown + " of " + result.inType + " " + (f.view.noun || "permits") + " shown";
   renderEmptyState(f, result.shown);
   renderActiveFilters(f.term, f.preset, f.myReviewer, f.cats, f.needSubs, f.revs, f.groups, f.landTaskType);
@@ -109,6 +111,7 @@ function applyFilters(opts){
   capRows(result.shown, f.view.noun || "permits", _appliedView !== f.rt);
   recountCards(result.chipCounts);
   syncQueueChips(f.rt);
+  if (blocked) document.getElementById("cardsArea").classList.add("hidden");
   // The Needs Review sub-statuses are review stages; a record view has none.
   updateSubChips(result.subChipCounts, (REVIEW_TRACKS[f.track] || {}).kind === "record" ? [] : f.cats);
   updateSaveFiltersBtn();
@@ -265,6 +268,7 @@ function syncFilterControls(f, opts){
     "Task type and assigned staff must match the same active, unfinished task. Select staff under Filters.";
   document.querySelector('#queuePreset option[value="ready"]').hidden = !f.view.readyQueue;
   syncQueueViews(f.rt);
+  syncOnlineTools(f);
   renderLandUseAdvanceAlert();
   if (!opts || !opts.textOnly) renderWorkCenter();
   renderReportStatus(f.view.report || "main");
@@ -346,6 +350,7 @@ function countChips(tasks, out){
 
 // Why nothing is shown, most specific reason first.
 function emptyStateText(f){
+  if (onlineUnavailable(f.view)) return "Online Permits needs current Active workflow data to exclude Building Code, Zoning and Sign/Letter records. Refresh Active workflow to verify this queue.";
   // A view whose report has no copy yet is empty for that reason; the
   // banner above says why and offers recovery, so this only points to it.
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
@@ -360,7 +365,11 @@ function emptyStateText(f){
 
 function renderEmptyState(f, shown){
   var viewReport = (STATE.reports || {})[f.view.report || "main"];
-  var reportMissing = !viewReport || !viewReport.at;
+  var blocked = onlineUnavailable(f.view);
+  var retry = document.getElementById("onlineRetry");
+  retry.classList.toggle("hidden", !blocked || location.protocol === "file:");
+  retry.disabled = !!(STATE.reports.main && STATE.reports.main.loading);
+  var reportMissing = blocked || !viewReport || !viewReport.at;
   document.getElementById("emptyState").classList.toggle("hidden", shown !== 0);
   document.getElementById("emptyStateText").textContent = emptyStateText(f);
   document.getElementById("emptyResetBtn").classList.toggle("hidden", STATE.permits.length === 0 || reportMissing);
@@ -416,12 +425,34 @@ function syncTaskRows(rec, track, all, matches, filtered, term){
 
 // Queue views (REVIEW_TYPES queueOf, 6.21): listed in the Queue choice of
 // their parent view and selected there while open.
+function syncOnlineTools(f){
+  var online = !!f.view.online;
+  document.getElementById("list").parentElement.classList.toggle("online-list", online);
+  document.getElementById("onlineTools").classList.toggle("hidden", !online || onlineUnavailable(f.view));
+  if (!online) return;
+  document.getElementById("onlineOrder").value = String(STATE.ageDir);
+  document.getElementById("onlineFree").setAttribute("aria-pressed",
+    String(f.preset === "unassigned" || f.preset === "online-unassigned"));
+  var hint = {
+    issue: "Includes blocked permits. Choose Ready to issue for final checks.",
+    noreview: "Also counted in At Permit Issuance. Confirm fees and holds in Accela.",
+    intakeother: "Grouped by record status. Use Filters to select a group.",
+    intake: "Ages start at filing until Intake has a status date.",
+    needinfo: "Waiting on the applicant. Check the date shown before following up."
+  };
+  document.getElementById("onlineHint").textContent = hint[f.rt];
+}
+
 function syncQueueViews(rt){
   var view = reviewTypeDef(rt), parent = view.queueOf || rt;
   var queue = document.getElementById("queuePreset");
   queue.querySelectorAll("option[data-queue-of]").forEach(function(opt){
     opt.hidden = opt.getAttribute("data-queue-of") !== parent;
   });
+  var child = !!(view.online && view.queueOf);
+  queue.querySelector('option[value="online-unassigned"]').hidden = !child;
+  queue.querySelector('option[value="unassigned"]').hidden = child;
+  if (child && queue.value === "online-unassigned") return;
   if (view.queueOf) queue.value = "view:" + rt;
   else if (queue.value.indexOf("view:") === 0) queue.value = "all";
 }
@@ -455,7 +486,7 @@ function syncQueueChips(rt){
   box.classList.remove("hidden");
   box.classList.toggle("queue-chips-cards", asCards);
   if (cardsBox) cardsBox.classList.toggle("hidden", asCards && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)"));
-  key += asCards ? "|cards" : "";
+  key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
   if (key === _queueChipsKey && STATE.permits === box._permits) return;
   _queueChipsKey = key; box._permits = STATE.permits;
   // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
@@ -491,6 +522,7 @@ function syncQueueChips(rt){
 // arrived or lacks summaries. Each queue needs its own report and any
 // additional source it reads (6.55: Ready To Issue also reads "main").
 function queueChipCount(k, parent, reports){
+  if (onlineUnavailable(k)) return "\u2026";
   var isSelf = k.id === parent;
   var needIds = queueCountSources(k);
   if (needIds.some(function(id){ return !reports[id] || !reports[id].ok || reports[id].missingPermits; })) return "\u2026";
@@ -506,6 +538,10 @@ function queueChipCount(k, parent, reports){
 function onQueueChange(){
   var queue = document.getElementById("queuePreset"), value = queue.value;
   var current = reviewTypeDef(reviewType());
+  if (value === "online-unassigned" && current.online && current.queueOf) {
+    barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    apply(); return;
+  }
   var target = value.indexOf("view:") === 0 ? value.slice(5) : current.queueOf;
   if (!target) { apply(); return; }
   var radio = barOne('input[name=rt][value="' + cssEscape(target) + '"]');
@@ -618,10 +654,11 @@ function rowClock(r, rt){
 
 function updateHeaderDates(rt, rows){
   var recs = rows || listRows();
+  var online = reviewTypeDef(rt).online;
   // 6.46: a row's dates depend only on the view's track and start label
   // (and its own data, fixed until the rows are rebuilt), so moving between
   // views that share them (Issued permits and its six queues) redoes none.
-  var memo = trackFor(rt) + "|" + (reviewTypeDef(rt).startLabel || "intake");
+  var memo = (online ? rt : trackFor(rt)) + "|" + (reviewTypeDef(rt).startLabel || "intake");
   recs.forEach(function(r){
     if (r._datesKey === memo) return;
     r._datesKey = memo;
@@ -671,6 +708,16 @@ function updateHeaderDates(rt, rows){
     // unparseable value looks like a rendering fault to staff.
     var shownDate = /\d/.test(clock.date) ? clock.date : "";
     dateSpan.textContent = shownDate;
+    if (online) {
+      var basis = clock.label.indexOf("Since status") === 0
+        ? (rt === "needinfo" ? "Waiting since" : "Status date")
+        : (track === "itk" ? "Filed" : "Intake");
+      dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");
+      dateSpan.setAttribute("aria-label", shownDate ? basis + " " + shownDate : "No date");
+    } else {
+      dateSpan.removeAttribute("data-basis");
+      dateSpan.removeAttribute("aria-label");
+    }
     if (shownDate) dateSpan.title = dateLabel; else dateSpan.removeAttribute("title");
   });
 }
@@ -781,7 +828,13 @@ function sortByAge(){
   var list = document.getElementById("list");
   var recs = listRows().slice();
   var before = recs.slice();
+  var cleanup = reviewType() === "intakeother";
+  if (cleanup) recs.forEach(function(r){
+    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
+    r._statusGroup = permit && permit.itk_item && permit.itk_item.recordStatus || "Status unknown";
+  });
   recs.sort(function(a, b){
+    if (cleanup && a._statusGroup !== b._statusGroup) return a._statusGroup.localeCompare(b._statusGroup);
     var nx = a._sortDays, ny = b._sortDays;
     if (nx === null && ny === null) return 0;
     if (nx === null) return 1;

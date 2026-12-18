@@ -265,3 +265,28 @@ test('legacy issuance copies without type/stage evidence are refused with migrat
     assert.throws(()=>D.parseIssuanceXml(xml([row])),/current issuance XML export/);
   }
 });
+
+test('conflicting permit evidence blocks every step and detail regardless of join order', () => {
+  for (const step of [READY.StepId, '12']) {
+    const held = {...READY, StepId:step, Holds:'1'};
+    for (const rows of [[held,READY],[READY,held]]) {
+      const D=domain(), records=new Map();
+      D.mergeIssuanceRows(records,D.parseIssuanceXml(xml(rows)));
+      const p=records.get(READY.RecordID);
+      assert.equal(D.issuanceVerdict(p).sub,'Needs verification');
+      assert.equal(p.iss_tasks.length,step===READY.StepId?1:2);
+      for(const t of D.reviewTasks(p,'iss')){
+        assert.equal(t.sub,'Needs verification');
+        assert.match(t.comments,/disagree/);
+      }
+    }
+  }
+});
+
+test('invalid counts and contradictions require verification even at zero balance',()=>{
+  for (const fields of [{Holds:'-1'},{FeeNew:'-2'},{FeeItems:'-5'},{OtherOpenCount:'-1'},
+      {FeeNew:'0',FeeNewAmount:'75'},{OtherOpenCount:'0',OtherOpen:'Synthetic task'},
+      {FeeNew:'3',FeeItems:'2'},{Holds:'0.2'}]) {
+    assert.equal(task(domain(),{...READY,...fields}).sub,'Needs verification');
+  }
+});

@@ -10,7 +10,7 @@ function emailFields(p, scope){
   var intake = scope === "intake" || scope === "request" || scope === "other";
   var issued = p.isd_item, inspections = issued && issued.insp;
   var record = intake ? p.itk_item : scope === "issued" ? issued : issued || p.itk_item;
-  var evidence = p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
+  var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   var raw = p.balance_due;
   if (intake || scope === "issued") raw = record && record.balance;
   else if (scope === "issuance") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
@@ -123,6 +123,7 @@ function templateOfferedFor(t, p){
 }
 
 function emailChoices(rt, p){
+  if (onlineUnavailable(reviewTypeDef(rt))) return [];
   var member;
   return ALL_EMAIL_TEMPLATES.filter(function(t){
     if (t.view) {

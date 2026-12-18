@@ -279,7 +279,11 @@ function copyButtonValue(btn){
 // Age chip: toggles the sort direction.
 function toggleAgeSort(btn, ev){
   ev.preventDefault();
-  STATE.ageDir = -STATE.ageDir;
+  setAgeSort(-STATE.ageDir);
+}
+function setAgeSort(direction){
+  STATE.ageDir = direction;
+  document.getElementById("onlineOrder").value = String(direction);
   sortByAge();
   var f = readFilters();
   capRows(listRows().filter(function(r){ return !r.classList.contains("hidden"); }).length, f.view.noun || "permits");
