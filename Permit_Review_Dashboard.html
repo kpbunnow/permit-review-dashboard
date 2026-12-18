@@ -14147,8 +14147,8 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
       '<div class="tmpl-body">'
   );
   var firstUsable = defaultTemplate();
-  for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
-    var tmpl = EMAIL_TEMPLATES[t];
+  for (var t = 0; t < ALL_EMAIL_TEMPLATES.length; t++) {
+    var tmpl = ALL_EMAIL_TEMPLATES[t];
     // A scoped template (Historic, Site Plan, intake) is built only into records it can
     // apply to, and shown only on its view (see syncTemplateChoices).
     if (!templateOfferedFor(tmpl, p)) continue;
@@ -14306,10 +14306,31 @@ var EMAIL_TEMPLATES = [
   emailTemplate("issued_blank", "issued")
 ];
 
+// Reviewed Studio exports are additional choices. A template for a single
+// view must never become the default or leak into another view sharing its scope.
+function projectEmailTemplate(item){
+  var scope = templateScopeFor(item.view);
+  var t = emailTemplate("studio_" + item.id, scope, item.name, "", item.rule === "manual" ? "" : item.rule);
+  t.view = item.view;
+  function fill(text, p){
+    var fields = emailFields(p, scope);
+    fields.request = "[REQUEST]";
+    return text.replace(/\{([a-zA-Z]+)\}/g, function(token, key){
+      return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : token;
+    });
+  }
+  t.subjectFn = function(p){ return fill(item.subject, p).replace(/[\r\n]+/g, " "); };
+  t.editor = function(p){ return fill(item.body, p).replace(/\n{3,}/g, "\n\n").trim(); };
+  return t;
+}
+
+var ALL_EMAIL_TEMPLATES = EMAIL_TEMPLATES.concat([].map(projectEmailTemplate));
+
 function templateScope(t){ return t.scope || "main"; }
 
 function templateOfferedFor(t, p){
   if (!p) return false;
+  if (t.view && identityConflict(p)) return false;
   if (t.rule && (p.has_isd || identityConflict(p))) return false;
   if (t.rule === "intake") return intakeQueue(p) === "intake" && !p.has_iss && !p.ready;
   if (t.rule === "waiting") return !p.ready && !p.has_iss;
@@ -14326,7 +14347,13 @@ function templateOfferedFor(t, p){
 }
 
 function emailChoices(rt, p){
-  return EMAIL_TEMPLATES.filter(function(t){
+  var member;
+  return ALL_EMAIL_TEMPLATES.filter(function(t){
+    if (t.view) {
+      if (t.view !== rt) return false;
+      if (p && member === undefined) member = permitInReviewType(p, rt);
+      if (p && !member) return false;
+    }
     if (templateScope(t) !== templateScopeFor(rt) || (p && !templateOfferedFor(t, p))) return false;
     if (p && t.rule === "waiting") {
       var tasks = tasksFor(p, trackFor(rt));
@@ -14358,7 +14385,7 @@ function emailRender(body){
 }
 
 function emailUnresolved(s){
-  return /[{}]|\[(?:ADDRESS|BALANCE|DESCRIPTION|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]/i.test(s);
+  return /[{}]|\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]/i.test(s);
 }
 // ============================================================================
 // PERMIT DETAILS ("Full details")

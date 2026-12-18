@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Email Template Studio • Permit Review Dashboard</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#182f42;--mute:#526879;--line:#d6e0e4;--green:#00695e;--soft:#e2f4ee;--navy:#112c40;--paper:#fff}
+body{margin:0;background:#edf2f4;color:var(--ink);font:15px/1.48 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3,p{margin:0}
+h1{font-size:21px;font-weight:620;letter-spacing:-.45px}
+h2{font-size:18px;letter-spacing:-.35px}
+h3{font-size:15px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button,select,input,textarea,.control{background:white;border:1px solid #bfced6;border-radius:8px;padding:9px 11px;min-width:0}
+input,textarea,select{width:100%;font-size:14px}
+button,.control,.row,header,nav{display:flex;align-items:center;gap:9px}
+button,.control{font-weight:600;justify-content:center;font-size:13px;line-height:1.45;min-height:37px}
+button:hover,select:hover,.control:hover{background:#f0f6f6;border-color:#8ba2ad}
+button:disabled{opacity:.52;cursor:default}
+.primary{background:var(--green);border-color:var(--green);color:white}
+.primary:hover{background:#03574e}
+.quiet{border:0;background:transparent;padding:7px;color:var(--mute)}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid #3798d3;outline-offset:2px}
+header{background:var(--navy);color:white;justify-content:space-between;padding:17px max(22px,calc((100% - 1720px)/2));gap:14px;flex-wrap:wrap}
+.brand{gap:14px}
+.logo{background:#8aead1;color:#113b40;border-radius:12px;display:grid;place-items:center;width:44px;height:44px}
+.logo svg{height:26px;width:26px}
+.kicker{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:1.55px;color:#aed2db}
+nav{flex-wrap:wrap}
+nav button{background:#1c394d;border-color:#446072;padding:10px 14px}
+nav button:hover{background:#2a4c60}
+nav .primary{background:#8aead1;color:#123b3c;border-color:#8aead1}
+nav .primary:hover{background:#b2f6e4}
+main{display:grid;grid-template-columns:clamp(240px,19%,310px) minmax(410px,1.12fr) minmax(360px,1fr);gap:18px;margin:22px auto;max-width:1764px;padding:0 22px;align-items:start}
+section,aside,article,.card,dialog{border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #112c4005;background:white;min-width:0}
+aside,section{padding:21px}
+aside{padding:18px 14px}
+.between{justify-content:space-between;flex-wrap:wrap}
+small,.hint{font-size:12.5px;color:var(--mute);font-weight:400}
+#count{font-size:12px;color:#345565;background:#edf2f4;padding:2px 8px;border-radius:12px;font-weight:600}
+#new{width:100%;margin:16px 0 10px}
+.search{position:relative}
+.search svg{position:absolute;top:11px;left:10px;color:var(--mute)}
+#search{padding-left:35px;background:#f7f9fb;border-color:var(--line)}
+#list{overflow:auto;max-height:max(290px,calc(100vh - 365px));padding:4px;margin:9px -4px;scrollbar-width:thin}
+.entry{display:flex;gap:10px;font-weight:600;align-items:flex-start;text-align:left;width:100%;border:1px solid transparent;background:none;margin:3px 0;padding:11px 8px;justify-content:flex-start;overflow-wrap:anywhere}
+.entry:hover{background:#f2f7f8}
+.entry[aria-current=true]{color:#00564c;background:var(--soft);border-color:#a9dccc}
+.entry small{display:block;font-size:12px;margin-top:2px}
+.entry svg{margin-top:2px;color:#688091;width:16px}
+.entry[aria-current=true] svg{color:var(--green)}
+#saveState{border-top:1px solid var(--line);padding:13px 2px 0;display:flex;align-items:center;gap:7px}
+#saveState svg{color:var(--green)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{font-weight:600;font-size:13px;margin-top:16px}
+label.field{display:block}.field input,.field select{display:block;margin-top:6px;font-weight:400}
+#title{font-weight:600;font-size:16px}
+#delete{color:#96483f}
+section>.row:first-child{padding-bottom:13px;border-bottom:1px solid var(--line)}
+.edit{border:1px solid #bfced6;border-radius:9px;margin:6px 0 10px;overflow:hidden}
+.toolbar{background:#f3f7f9;padding:6px 9px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.toolbar button{font-size:12.5px;color:#254a5f;min-height:32px;padding:4px 8px;border-color:var(--line)}
+#body{display:block;border:0;padding:15px;font:15px/1.62 "Segoe UI",system-ui,sans-serif;resize:vertical;min-height:240px;height:clamp(240px,calc(100vh - 650px),480px);border-radius:0}
+#body:focus-visible{outline-offset:-3px}
+#check{font-size:13px;line-height:1.55;margin-top:16px;color:#006354;background:#ebf7f2;padding:10px 13px;border-radius:8px;display:flex;align-items:flex-start;gap:8px}
+#check svg{margin-top:1px}
+#check.error,.error{color:#89370d;background:#fff1df}
+article{background:#f8fafb;padding:20px}
+.tabs{border:1px solid var(--line);border-radius:9px;padding:3px;background:#eaf0f3;display:flex}
+.tabs button{background:transparent;border:0;color:var(--mute);font-size:12px;min-height:29px;padding:5px 10px}
+.tabs [aria-pressed=true]{color:var(--ink);background:white;box-shadow:0 1px 3px #16375125;border-radius:6px}
+#scenario{background:transparent;border:0;width:auto;font-size:13px;padding:7px 4px;color:var(--green);font-weight:600;max-width:100%}
+.sample{margin:14px 0 10px}
+.card{border-radius:10px;overflow:hidden;overflow-wrap:anywhere}
+.mailhead{padding:20px;border-bottom:1px solid #e6ecef}
+#subjectPreview{font-size:18px;line-height:1.35;letter-spacing:-.25px;font-weight:650;margin-bottom:14px}
+.avatar{border-radius:100%;background:#e0e8f9;width:35px;height:35px;display:grid;place-items:center;color:#395b8e;font-weight:650;font-size:12px}
+.mailhead .row{font-size:13px;line-height:1.45}
+#message{padding:21px;white-space:pre-wrap;line-height:1.55;font-family:Calibri,"Segoe UI",sans-serif;max-height:max(300px,calc(100vh - 472px));overflow:auto}
+#message a{color:#0862b6;text-decoration:underline;text-underline-offset:2px}
+mark{background:#ffecb6;color:#743811}
+#test{margin:15px 0 8px;width:100%}
+dialog{width:min(530px,94vw);padding:24px;color:var(--ink);box-shadow:0 20px 80px #16375121;max-height:87vh}
+dialog::backdrop{background:#071d31a1}
+dialog p,dialog ol{margin:12px 0}
+dialog li{margin:8px 0}
+.dialogBody{max-height:49vh;overflow:auto;padding:4px}
+.dialogBody button,.pickrow{width:100%;margin:6px 0;text-align:left;justify-content:flex-start;display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.dialogBody small{display:block;overflow-wrap:anywhere}
+.pickrow{cursor:pointer;font-size:14px;font-weight:600}
+.pickrow input{width:17px;height:17px;accent-color:var(--green);flex:none}
+code{color:var(--green);font-size:12px}
+footer{margin-top:14px}
+[hidden]{display:none!important}
+@media(max-width:1180px){main{grid-template-columns:230px minmax(370px,1.05fr) minmax(310px,1fr);gap:12px;padding:0 12px}article,section,aside{padding:14px}.fields{grid-template-columns:1fr;gap:0}}
+@media(max-width:980px){main{grid-template-columns:1fr 1fr}aside{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}#list{grid-column:1/-1;display:flex;max-height:none;gap:6px;margin:0}.entry{min-width:195px;width:195px}#new{margin:0}#saveState{border:0;padding:0}.search{grid-row:2;grid-column:1}}
+@media(max-width:740px){header{padding:14px}nav{gap:6px}nav button{padding:8px;font-size:12px}nav button svg{display:none}main{display:block;margin:12px auto}aside,section{margin-bottom:12px}.brand{gap:10px}.quiet{font-size:12px}h2{font-size:16px}article{padding:13px}.mailhead,#message{padding:15px}#message{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+<div class="row brand"><span class="logo" data-icon="mail"></span><div><div class="kicker">Permit Review Dashboard</div><h1>Email Template Studio</h1></div></div>
+<nav aria-label="Files"><button id="help" data-icon="help">Help</button><button id="open" data-icon="folder">Open file</button><button id="save" data-icon="save">Save library</button><button id="export" class="primary" data-icon="down">Export for project</button><input type="file" id="file" hidden accept=".json,application/json"></nav>
+</header>
+<main>
+<aside>
+<div class="row between"><h2>My templates</h2><span id="count"></span></div>
+<button class="primary" id="new" data-icon="plus">New template</button>
+<div class="search" data-icon="search"><input id="search" type="search" placeholder="Find a template" aria-label="Search by template or view"></div>
+<div id="list" aria-label="Select a template"></div>
+<small id="saveState" role="status"></small>
+</aside>
+<section aria-label="Edit template">
+<div class="row between"><h2>Write template</h2><div class="row"><button class="quiet" id="copy" data-icon="copy">Duplicate</button><button class="quiet" id="delete" aria-label="Delete template" title="Delete template" data-icon="trash"></button></div></div>
+<label class="field">Template name<input id="title" maxlength="80" placeholder="Name shown to staff"></label>
+<div class="fields">
+<label class="field">Dashboard view<select id="view"></select></label>
+<label class="field">When to offer it<select id="rule"></select></label>
+</div>
+<label class="field">Subject<input id="subject" maxlength="180" placeholder="Use a short subject"></label>
+<div class="row between field"><label for="body">Message</label> <small id="length"></small></div>
+<div class="edit">
+<div class="row toolbar"><button id="fields" data-icon="field">Insert field</button><button id="links" data-icon="link">Insert link</button><button id="bullet" data-icon="list">Bullet</button></div>
+<textarea id="body" maxlength="10000" placeholder="Write your message here. Select Insert field to add permit details."></textarea>
+</div>
+<p class="hint">End a heading with a colon to make it bold. Leave personal signatures to staff. Use fictional details only.</p>
+<div id="check" role="status"></div>
+</section>
+<article aria-label="Preview">
+<div class="row between"><h2>Live preview</h2><div class="tabs"><button id="rich" aria-pressed="true">Formatted</button><button id="plain" aria-pressed="false">Plain text</button></div></div>
+<div class="row between sample"><small>Sample record</small><select id="scenario" aria-label="Preview sample record"><option value="default">Complete record</option><option value="zero">No balance</option><option value="missing">Missing details</option></select></div>
+<div class="card">
+<div class="mailhead"><h3 id="subjectPreview"></h3><div class="row"><span class="avatar">PR</span><div><b>Permit Review</b><br><small>To &nbsp; Sample applicant</small></div></div></div>
+<div id="message"></div>
+</div>
+<button id="test" data-icon="mail">Download Outlook test</button>
+<p class="hint">The test file uses sample details and has no recipients. Open it in Outlook to check the layout. Do not send it.</p>
+</article>
+</main>
+<dialog id="modal" aria-labelledby="caption"><div class="row between"><h2 id="caption"></h2><button class="quiet" id="close" aria-label="Close" data-icon="close"></button></div><p id="description" class="hint"></p><div id="choices" class="dialogBody"></div><footer id="footer" class="row between"><span id="note" class="hint" role="status"></span><button class="primary" id="confirm"></button></footer></dialog>
+<script>
+(function(){
+"use strict";
+var icons={
+  mail:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>',
+  folder:'<path d="M3 19V5h7l3 3h8v11zM3 11h18"/>',
+  save:'<path d="M4 3h13l4 4v14H3V3h1m3 0v6h9V3M7 21v-8h10v8"/>',
+  down:'<path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/>',
+  plus:'<path d="M5 12h14M12 5v14"/>',
+  search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+  copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/>',
+  trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+  field:'<path d="M9 3C3 3 9 12 3 12c6 0 0 9 6 9M15 3c6 0 0 9 6 9-6 0 0 9-6 9"/>',
+  link:'<path d="M10 14l4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m-4-10 3-3a4 4 0 0 1 6 6l-3 3"/>',
+  list:'<path d="M4 6h.3M4 12h.3M4 18h.3M9 6h11M9 12h11M9 18h11"/>',
+  ok:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 3-3 2-3 5m0 3h.01"/>'
+};
+function el(id){return document.getElementById(id)}
+function node(tag,text,cls){
+  var n=document.createElement(tag);
+  if(text!=null)n.textContent=text;
+  if(cls)n.className=cls;
+  return n;
+}
+function icon(k){
+  var svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  svg.innerHTML=icons[k];
+  return svg;
+}
+document.querySelectorAll("[data-icon]").forEach(function(n){n.prepend(icon(n.dataset.icon))});
+var views={
+  plan:"Building Code",zon:"Zoning",sign:"Sign/Letter",hist:"Historic",lu:"Site Plan",
+  intake:"Online · Intake",needinfo:"Online · Needs Information",intakeother:"Online · Left at Intake",
+  issue:"Online · Ready To Issue",noreview:"Online · No-review issuance",issued:"Issued permits",
+  needinsp:"Needs Inspection",nextinsp:"Needs Next Inspection",failinsp:"Failed Inspection Needs Follow-up",
+  expiring:"About To Expire",renewal:"Need Renewal Or Final Inspection",expired:"Expired Close Permit"
+};
+var rules={manual:"Any record in this view",waiting:"In line for review",issue:"Ready to issue or balance due",intake:"New Intake only"};
+function rulesFor(v){
+  if(["plan","zon","sign"].includes(v))return ["manual","waiting","issue"];
+  if(["issue","noreview"].includes(v))return ["manual","issue"];
+  return v==="intake"?["manual","intake"]:["manual"];
+}
+var links={"coa": ["How to Apply for a Certificate of Approval (COA)", "https://www.cityofmadison.com/dpced/planning/historic-preservation"], "landmark": ["Secretary of the Interior's Standards for Rehabilitation (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/SOI.pdf"], "district": ["Historic District Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/Historic%20Districts%20Standards.pdf"], "design": ["Illustrated Design Standards (PDF)", "https://www.cityofmadison.com/dpced/planning/documents/historic-preservation/2025_MadisonWI_DesignGuideline_r.pdf"], "payment": ["Pay online", "https://elam.cityofmadison.com/CitizenAccess/Default.aspx"], "booking": ["Book Permit Counter Appointment", "https://login.nowaitinside.com/booking/p880LWaKWiWXvKcTwrx1jf9B"]};
+var payment="•  Payment – Your permit is already available to pay in your online account:\n{payment}\n    Cost: {amount}";
+var library="permit-library-v1", project="permit-templates-v1";
+var storageKey="permit-review-email-library-v1";
+var starters=[
+  ["hist","Historic review instructions","{record} | Historic review for {address}","Thank you for your application for {address}. Your project may need a Certificate of Approval.\n\nWhat to prepare:\n• Photos of the property\n• A short description of the work\n• A list of proposed materials\n\n{coa}\n\nFor properties in a historic district:\n{district}\n{design}\n\nPlease contact {team} if you have questions."],
+  ["plan","Additional information","{record} | Information needed","To continue the building code review for {address}, please provide the following items.\n\n{request}\n\nThank you."],
+  ["plan","Review acknowledgment","{record} | In line for review","We received your plans for {address}. They are in line for building code review.\n\nWe will contact you if we need more information.","waiting"],
+  ["zon","Zoning follow-up","{record} | Zoning review","Please send the following information for our zoning review of {address}.\n\n{request}"],
+  ["sign","Sign review update","{record} | Sign review","We are reviewing your sign application for {address}.\n\nProposed work:\n{work}"],
+  ["lu","Agency comments","{record} | Site plan review","Please address these agency comments for {address}.\n\n{request}"],
+  ["intake","Application received","{record} | Application received","We received your application for {address}.\n\n{paymentSection}\n\nPlease keep your record number for future questions.","intake"],
+  ["needinfo","Missing items","{record} | Missing items","We need the following items to continue processing your application for {address}.\n\n{request}"],
+  ["issue","Counter appointment","{record} | Permit appointment","You can book an appointment at the permit counter for {address}.\n\n{booking}","issue"],
+  ["needinsp","Inspection reminder","{record} | Inspection reminder","Please contact us about scheduling the next inspection at {address}."],
+  ["expiring","Expiration reminder","{record} | Permit expiration","Please check the expiration date of your permit for {address}. Contact us if you have questions about the remaining work."]
+];
+function create(view,name,subject,body,rule){
+  return {id:"t"+crypto.getRandomValues(new Uint32Array(3)).join("-"),view:view,name:name||"",subject:subject||"",body:body||"",rule:rule||"manual"};
+}
+function examples(){return starters.map(function(s){return create.apply(null,s)})}
+var items=examples(),current=items[0],plain=false,target="body",sample,unsaved=false;
+function fields(t,subject){
+  var map={record:"Record number",address:"Property address"};
+  if(!subject){
+    map.work="Description of work";
+    map.summary="Address, number and work";
+    map.request="Items staff must type before opening a draft";
+    if(t.view==="hist"){map.team="Preservation email";map.phone="Preservation phone"}
+    if(t.rule==="intake")map.paymentSection="Payment paragraph for a positive Intake balance";
+  }
+  return map;
+}
+function own(obj,k){return Object.prototype.hasOwnProperty.call(obj,k)}
+function issue(t){
+  if(!t.name.trim()||!t.subject.trim()||!t.body.trim())return "Enter a name, subject and message.";
+  if(/[{}]/.test(t.name))return "Use plain text for the name.";
+  if(/[\x00-\x09\x0b-\x1f\x7f]|https?:|www\.|mailto:|<[/!a-z]/i.test(t.name+t.subject+t.body))return "Use plain text without HTML, tabs or web addresses. Use Insert link for public links.";
+  if(/\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]/i.test(t.name+t.subject+t.body))return "Use Insert field instead of square brackets.";
+  if(t.body.trim()==="{paymentSection}")return "Add a message for a record without a fee.";
+  for(var key of ["subject","body"]){
+    var allowed=fields(t,key==="subject");
+    for(var line of t[key].split("\n")){
+      if(/[{}]/.test(line.replace(/\{[a-zA-Z]+\}/g,"")))return "Check the braces in the "+key+". Use Insert field.";
+      for(var code of line.match(/\{[a-zA-Z]+\}/g)||[]){
+        var k=code.slice(1,-1);
+        if(own(links,k)||k==="paymentSection"&&own(allowed,k)){
+          if(key==="subject"||line.trim()!==code)return "Place "+code+" on its own line in the message.";
+        }else if(!own(allowed,k))return code+" is unavailable in this "+key+". Use Insert field.";
+      }
+    }
+  }
+  return "";
+}
+function convert(t){
+  var scenario=el("scenario").value,missing=scenario==="missing";
+  var data={record:t.view==="lu"?"SITE-2099-00001":"BLD-2099-00001",address:missing?"[ADDRESS]":"100 Example Street",
+    work:missing?"[DESCRIPTION]":"Replace two windows",request:"[REQUEST]",team:"preservation@example.org",phone:"608-555-0101",
+    paymentSection:scenario==="default"?payment.replace("{amount}","$125.50"):""};
+  data.summary=data.address+" "+data.record+(missing?"":" - "+data.work);
+  function fill(s){return s.replace(/\{([a-zA-Z]+)\}/g,function(token,k){return own(data,k)?data[k]:token})}
+  var text=fill(t.body).replace(/\n{3,}/g,"\n\n").trim(),rich=node("div"),lines=[];
+  text.split("\n").forEach(function(line,i){
+    if(i)rich.append(node("br"));
+    var code=line.trim().match(/^\{([a-zA-Z]+)\}$/);
+    if(code&&own(links,code[1])){
+      var pair=links[code[1]],a=node("a",pair[0]);
+      a.href=pair[1];a.target="_blank";a.rel="noopener noreferrer";a.title=pair[1];
+      rich.append(a);lines.push(pair.join("\n"));
+    }else{
+      lines.push(line);
+      var targetLine=line.endsWith(":")?node("strong"):document.createDocumentFragment();
+      line.split(/(\[(?:REQUEST|DESCRIPTION|ADDRESS)\])/).forEach(function(part){
+        targetLine.append(/^\[(?:REQUEST|DESCRIPTION|ADDRESS)\]$/.test(part)?node("mark",part):part);
+      });
+      rich.append(targetLine);
+    }
+  });
+  return {subject:fill(t.subject).trim(),rich:rich,plain:lines.join("\n")};
+}
+function preview(){
+  sample=convert(current);
+  el("subjectPreview").textContent=sample.subject||"Your subject";
+  el("message").replaceChildren(plain?sample.plain:sample.rich);
+  el("plain").setAttribute("aria-pressed",plain);
+  el("rich").setAttribute("aria-pressed",!plain);
+  el("length").textContent=current.body.length.toLocaleString()+" characters";
+  var problem=issue(current);
+  var needs=/\[(ADDRESS|DESCRIPTION|REQUEST)\]/.test(sample.plain+sample.subject);
+  var status=problem||(needs?"Staff must replace bracketed fields before opening the draft.":"Fields and links look good. Review the wording before export.");
+  el("check").classList.toggle("error",!!problem);
+  el("check").replaceChildren(icon(problem?"help":"ok"),node("span",status));
+  el("test").disabled=!!problem;
+}
+function showList(){
+  var list=el("list"),query=el("search").value.trim().toLowerCase();
+  list.replaceChildren();
+  items.forEach(function(t){
+    if(!(t.name+" "+views[t.view]).toLowerCase().includes(query))return;
+    var b=node("button",null,"entry"),title=node("span",t.name||"Untitled template");
+    title.append(node("small",views[t.view]));
+    b.append(icon("mail"),title);
+    b.setAttribute("aria-current",current===t);
+    b.onclick=function(){choose(t);el("title").focus()};
+    list.append(b);
+  });
+  if(!list.childElementCount)list.append(node("small","No matches. Try another name or view."));
+  el("count").textContent=items.length;
+}
+function saveLocal(){
+  var ok=true;
+  try{localStorage.setItem(storageKey,JSON.stringify({format:library,templates:items,active:current.id}))}catch(e){ok=false}
+  el("saveState").replaceChildren(icon(ok?"ok":"help"),ok?"Saved in this browser":"Use Save library to keep edits");
+  unsaved=!ok;
+}
+function setRules(){
+  el("rule").replaceChildren();
+  rulesFor(current.view).forEach(function(k){el("rule").add(new Option(rules[k],k))});
+  if(!rulesFor(current.view).includes(current.rule))current.rule="manual";
+  el("rule").value=current.rule;
+}
+function choose(t,reset){
+  if(reset)el("search").value="";
+  current=t;target="body";
+  el("title").value=t.name;el("subject").value=t.subject;el("body").value=t.body;
+  el("view").value=t.view;setRules();showList();preview();saveLocal();
+  el("message").scrollTop=el("body").scrollTop=0;
+  var selected=el("list").querySelector('[aria-current="true"]');
+  if(selected)selected.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+function edit(){
+  var lastName=current.name,lastView=current.view;
+  current.name=el("title").value;current.subject=el("subject").value;
+  current.body=el("body").value;current.rule=el("rule").value;
+  if(current.view!==el("view").value){
+    current.view=el("view").value;current.rule="manual";setRules();
+  }
+  if(current.name!==lastName||current.view!==lastView)showList();
+  preview();saveLocal();
+}
+function popup(title,desc,action,fn){
+  el("caption").textContent=title;el("description").textContent=desc;
+  el("choices").replaceChildren();el("footer").hidden=!action;
+  el("note").textContent="";el("confirm").disabled=false;
+  el("confirm").textContent=action||"";
+  el("confirm").onclick=fn||null;
+  el("modal").showModal();
+}
+function closeDialog(){el("modal").close()}
+function warn(msg){popup("Check your file",msg,"Close",closeDialog)}
+function insert(code,alone){
+  var field=el(target),start=field.selectionStart,end=field.selectionEnd;
+  if(alone){
+    if(start&&field.value[start-1]!=="\n")code="\n"+code;
+    if(end===field.value.length||field.value[end]!=="\n")code+="\n";
+  }
+  if(field.value.length+code.length-(end-start)>field.maxLength){alert("Shorten this field first.");return}
+  field.setRangeText(code,start,end,"end");
+  field.focus();edit();
+}
+function picker(isLink){
+  if(isLink)target="body";
+  var map=isLink?links:fields(current,target==="subject");
+  popup(isLink?"Insert public link":"Insert field",isLink?"Links go on a separate line in the message. The applicant sees the link label.":"Insert into the "+target+". Select the subject or message first to switch.");
+  Object.keys(map).forEach(function(k){
+    var b=node("button"),label=node("span",isLink?map[k][0]:map[k]);
+    label.append(node("small",isLink?map[k][1]:"{"+k+"}"));
+    b.append(icon(isLink?"link":"field"),label);
+    b.onclick=function(){closeDialog();insert("{"+k+"}",isLink||k==="paymentSection")};
+    el("choices").append(b);
+  });
+}
+function download(name,content,type){
+  var a=node("a");
+  a.href=URL.createObjectURL(new Blob([content],{type:type}));
+  a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},60000);
+}
+function saveFile(kind,templates){
+  var isProject=kind===project;
+  var text=JSON.stringify({format:kind,templates:templates},null,2)+"\n";
+  download(isProject?"Permit-templates.json":"My-template-library.json",text,"application/json");
+}
+function projectExport(){
+  popup("Export for project","Choose the messages you want reviewed for the dashboard. Only checked templates go into Permit-templates.json. The file does not publish changes.","Download JSON",function(){
+    var chosen=selected();
+    if(chosen.length&&!el("confirm").disabled){saveFile(project,chosen);closeDialog()}
+  });
+  function selected(){
+    return items.filter(function(t,i){return el("choices").children[i].firstChild.checked});
+  }
+  function updateSelection(){
+    var chosen=selected(),names=new Set(),problem="";
+    chosen.forEach(function(t){
+      var key=t.view+"|"+t.name.toLowerCase().trim();
+      if(names.has(key))problem="Use unique names within each view.";
+      names.add(key);
+    });
+    if(new Blob([JSON.stringify({format:project,templates:chosen},null,2)+"\n"]).size>2000000)problem="Export fewer templates at a time.";
+    el("confirm").disabled=!!problem||!chosen.length;
+    el("note").textContent=problem||chosen.length+" selected";
+  }
+  items.forEach(function(t){
+    var item=node("label",null,"pickrow"),cb=node("input"),desc=node("span",t.name||"Untitled template");
+    var problem=issue(t);
+    cb.type="checkbox";cb.disabled=!!problem;cb.checked=!problem&&t===current;
+    cb.onchange=updateSelection;
+    desc.append(node("small",views[t.view]+" · "+rules[t.rule]));
+    if(problem)desc.append(node("small",problem,"error"));
+    item.append(cb,desc);el("choices").append(item);
+  });
+  updateSelection();
+  var selectedRow=el("choices").querySelector(":checked");
+  if(selectedRow)selectedRow.scrollIntoView({block:"nearest"});
+}
+function readPack(data){
+  if(!data||![library,project].includes(data.format)||!Array.isArray(data.templates)||
+      !data.templates.length||data.templates.length>60)throw Error("Choose a Studio library or project export with 1 to 60 templates.");
+  var ids=new Set();
+  var list=data.templates.map(function(t){
+    if(!t||Object.keys(t).sort().join(",")!=="body,id,name,rule,subject,view"||
+        Object.values(t).some(function(s){return typeof s!=="string"})||
+        !own(views,t.view)||!rulesFor(t.view).includes(t.rule)||!/^[a-z0-9_-]{1,48}$/.test(t.id)||ids.has(t.id)||
+        t.name.length>80||t.subject.length>180||t.body.length>10000||/[\r\n]/.test(t.name+t.subject)||/\r/.test(t.body))
+      throw Error("This file has invalid or duplicate entries. Your library is unchanged.");
+    ids.add(t.id);return t;
+  });
+  return list;
+}
+function add(t){
+  if(items.length>=60){alert("Save your library and remove an item before adding more. Each library holds 60 templates.");return}
+  items.unshift(t);choose(t,true);el("title").select();
+}
+function encoded(text){
+  var bytes=new TextEncoder().encode(text),binary="";
+  bytes.forEach(function(b){binary+=String.fromCharCode(b)});
+  return btoa(binary);
+}
+function testMessage(){
+  if(issue(current))return;
+  // Fold without splitting a Unicode character. Never set any address headers.
+  var parts=[],word="";
+  Array.from("[TEST ONLY] "+sample.subject).forEach(function(c){
+    if(encoded(word+c).length>52){parts.push(word);word=""}
+    word+=c;
+  });
+  parts.push(word);
+  var subject=parts.map(function(w){return "=?utf-8?B?"+encoded(w)+"?="}).join("\r\n ");
+  var boundary="test-"+current.id;
+  var banner="Example only. Do not send this message.";
+  function part(type,text){
+    return ["--"+boundary,"Content-Type: text/"+type+"; charset=utf-8","Content-Transfer-Encoding: base64","",
+      encoded(text.replace(/\n/g,"\r\n")).match(/.{1,76}/g).join("\r\n")].join("\r\n");
+  }
+  var message=['X-Unsent: 1','Subject: '+subject,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','',
+    part("plain",banner+"\n\n"+sample.plain),
+    part("html",'<html><body style="font:11pt Calibri,Arial,sans-serif"><b>'+banner+'</b><br><br>'+sample.rich.innerHTML+'</body></html>'),
+    "--"+boundary+"--",""].join("\r\n");
+  download("Template-test.eml",message,"message/rfc822");
+}
+el("help").onclick=function(){
+  popup("Using Template Studio","This tool works offline. It does not send email or change the live dashboard.");
+  var list=node("ol");
+  ["Start with a sample or choose New template. All examples are drafts for review. Use fictional details only.",
+   "Choose a dashboard view. Staff select your template manually. Pick a narrower rule if the message depends on the review stage.",
+   "Click in the subject or message, then choose Insert field. The request field leaves [REQUEST] for staff to replace in the dashboard.",
+   "Use Insert link for approved public pages. Keep each link code on its own line. Send requests for new link labels and URLs separately for review.",
+   "Check the sample record, missing details and plain text. The preview uses a fictional preservation contact. The dashboard uses its configured team details.",
+   "Save library downloads all your drafts. Use Open file to restore them on another computer. Keep a backup even if your browser saves changes.",
+   "Choose Export for project. Select the finished messages. Attach Permit-templates.json to the project conversation for review and integration."
+  ].forEach(function(s){list.append(node("li",s))});
+  el("choices").append(list);
+};
+el("file").onchange=async function(){
+  var file=this.files[0];this.value="";
+  if(!file)return;
+  try{
+    if(file.size>5000000)throw Error("Choose a smaller Studio file.");
+    var loaded=readPack(JSON.parse(await file.text()));
+    popup("Open library","This replaces all templates in this browser with "+loaded.length+" from your file. Save a backup first if you need to keep your current work.","Replace library",function(){
+      closeDialog();items=loaded;choose(items[0],true);
+    });
+    var backup=node("button","Back up current library");
+    backup.onclick=function(){saveFile(library,items)};
+    el("choices").append(backup);
+  }catch(e){warn(e instanceof SyntaxError?"Choose a valid JSON file from this editor.":e.message)}
+};
+el("open").onclick=function(){el("file").click()};
+el("save").onclick=function(){saveFile(library,items)};
+el("test").onclick=testMessage;
+el("export").onclick=projectExport;
+el("close").onclick=closeDialog;
+el("new").onclick=function(){add(create(current.view,"","{record} | ",""))};
+el("copy").onclick=function(){add(create(current.view,(current.name.slice(0,73)+" (copy)"),current.subject,current.body,current.rule))};
+el("delete").onclick=function(){
+  popup("Delete template","Remove “"+(current.name||"Untitled template")+"” from this library?","Delete template",function(){
+    var index=items.indexOf(current);
+    items.splice(index,1);
+    if(!items.length)items.push(create("plan"));
+    closeDialog();choose(items[Math.min(items.length-1,index)],true);
+  });
+};
+el("search").oninput=showList;
+el("rich").onclick=function(){plain=false;preview()};
+el("plain").onclick=function(){plain=true;preview()};
+el("scenario").onchange=preview;
+el("fields").onclick=function(){picker(false)};
+el("links").onclick=function(){picker(true)};
+el("bullet").onclick=function(){
+  target="body";var field=el(target);
+  var s=field.value.slice(field.selectionStart,field.selectionEnd);
+  insert((field.selectionStart&&field.value[field.selectionStart-1]!=="\n"?"\n":"")+"• "+s.replace(/\n/g,"\n• "));
+};
+["body","subject"].forEach(function(k){el(k).onfocus=function(){target=k}});
+["body","title","subject","view","rule"].forEach(function(k){el(k).oninput=edit});
+Object.keys(views).forEach(function(k){el("view").add(new Option(views[k],k))});
+window.addEventListener("beforeunload",function(event){if(unsaved){event.preventDefault();event.returnValue=true}});
+try{
+  var cached=localStorage.getItem(storageKey);
+  if(cached){
+    var data=JSON.parse(cached);
+    items=readPack(data);
+    current=items.find(function(t){return t.id===data.active})||items[0];
+  }
+}catch(e){if(cached)alert("Your browser copy could not be restored. Open your saved library file.")}
+choose(current);
+})();
+</script>
+</body>
+</html>

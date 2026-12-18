@@ -46,7 +46,7 @@ class DraftTests(unittest.TestCase):
         for change in (dict(to="a@example.org"), dict(cc=["A@example.org"]), dict(subject="\rbcc: x"),
                        dict(to=["a@example.org,other@example.org"]), dict(cc=["x@x.com\r\nBcc:"]),
                        dict(to=[], cc=[], bcc=[]), dict(subject=""), dict(path="file"),
-                       dict(body="{pay}"), dict(body="[BALANCE]"), dict(body="\x00"),
+                       dict(body="{pay}"), dict(body="[BALANCE]"), dict(body="[REQUEST]"), dict(body="\x00"),
                        dict(body="{coa} inline"), dict(body="X" * 30001)):
             with self.subTest(change=list(change)), self.assertRaises(ValueError):
                 drafts.message_bytes(sample(**change))

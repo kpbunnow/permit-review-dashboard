@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.01
+
+- The offline Email Template Studio lets the maintainer prepare and check wording for individual views. Reviewed additions become optional choices at build time. This release keeps all existing defaults and includes no new staff wording.
+- Drafts with an unfinished `[REQUEST]` field require staff to fill it in first.
+
 ## 7.00
 
 - **Create Email** opens a preview with editable wording, To, Cc, Bcc, public links and an optional local signature. Open an unsent formatted draft from the Windows desktop app or download an email file. Plain text remains available. Always review and send in Outlook.
