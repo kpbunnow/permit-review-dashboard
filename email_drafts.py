@@ -28,16 +28,17 @@ MAX_BYTES = 128 * 1024
 LIFETIME = 15 * 60
 _ADDRESS = re.compile(r"[A-Za-z0-9_+'-]+(?:\.[A-Za-z0-9_+'-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
                       r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+")
-_FIELDS = re.compile(r"\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]|\{[^{}\n]*\}", re.I)
+_FIELDS = re.compile(r"\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]|\{[^{}\n]*\}", re.I)
 
 
 def _render(text):
+    from project_email_links import PROJECT_LINKS
     plain, rich = [], []
     for line in text.split("\n"):
         match = re.fullmatch(r"\{(\w+)\}", line.strip())
         key = match[1] if match else ""
-        if key in LINKS:
-            label, url = LINKS[key]
+        if key in LINKS or key in PROJECT_LINKS:
+            label, url = LINKS.get(key) or PROJECT_LINKS[key]
             plain.append(label + "\n" + url)
             rich.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(label)))
         else:

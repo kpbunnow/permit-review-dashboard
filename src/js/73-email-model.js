@@ -6,10 +6,29 @@ function emailFields(p, scope){
   // staff edits and the template may insert links. Treat source braces as text.
   function literal(s){ return clean(s).replace(/\{/g, "(").replace(/\}/g, ")"); }
   var addr = literal(p.address) || "[ADDRESS]", work = literal(p.description);
-  // The intake record owns its fee. Never borrow an amount from another view.
-  var raw = scope === "intake" ? p.itk_item && p.itk_item.balance : p.balance_due;
+  // Never borrow a fee from a different queue when this source omits it.
+  var intake = scope === "intake" || scope === "request" || scope === "other";
+  var issued = p.isd_item, inspections = issued && issued.insp;
+  var record = intake ? p.itk_item : scope === "issued" ? issued : issued || p.itk_item;
+  var evidence = p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
+  var raw = p.balance_due;
+  if (intake || scope === "issued") raw = record && record.balance;
+  else if (scope === "issuance") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
   var amount = formatBalance(raw);
+  function detail(value, name){ return literal(value) || "[ENTER " + name + "]"; }
+  if (!inspections || !inspections.known) inspections = {};
   return {
+    amount: amount || (/^\$?0+(?:\.0+)?$/.test(clean(raw)) ? "$0.00" : "[BALANCE]"),
+    filed: detail(fmtDate(intake ? record && record.filed : p.intake_date), "FILED DATE"),
+    issued: detail(fmtDate(issued && issued.date), "ISSUE DATE"),
+    permitType: detail(record && record.type, "PERMIT TYPE"),
+    recordStatus: detail(record && (record === issued ? record.status : record.recordStatus), "RECORD STATUS"),
+    historicDistrict: detail(p.hist_district, "DISTRICT"),
+    designation: detail(p.hist_designation, "DESIGNATION"),
+    lastInspection: detail(fmtDate(inspections.lastDate), "LAST INSPECTION DATE"),
+    inspectionType: detail(inspections.lastType, "INSPECTION TYPE"),
+    inspectionResult: detail(inspections.lastResult, "INSPECTION RESULT"),
+    nextInspection: detail(fmtDate(inspections.nextDate), "NEXT INSPECTION DATE"),
     record: literal(p.record_id), address: addr, work: work || "[DESCRIPTION]",
     summary: addr + " " + literal(p.record_id) + (work ? " - " + work : ""),
     team: CONFIG.HISTORIC.PRESERVATION_EMAIL, phone: CONFIG.HISTORIC.PRESERVATION_PHONE,
@@ -67,6 +86,11 @@ function projectEmailTemplate(item){
   function fill(text, p){
     var fields = emailFields(p, scope);
     fields.request = "[REQUEST]";
+    var view = reviewTypeDef(item.view);
+    fields.review = view.queueLabel || view.queueSelfLabel || view.label;
+    // The Intake wording asserts online payment is available. Other views
+    // can state the amount without making that claim.
+    if (item.rule !== "intake" && fields.paymentSection) fields.paymentSection = "Balance due: " + fields.amount;
     return text.replace(/\{([a-zA-Z]+)\}/g, function(token, key){
       return Object.prototype.hasOwnProperty.call(fields, key) ? fields[key] : token;
     });
@@ -137,5 +161,5 @@ function emailRender(body){
 }
 
 function emailUnresolved(s){
-  return /[{}]|\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]/i.test(s);
+  return /[{}]|\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]/i.test(s);
 }

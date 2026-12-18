@@ -15,8 +15,11 @@ VIEWS = ("plan", "zon", "sign", "hist", "lu", "intake", "needinfo", "intakeother
 RULES = {"manual": VIEWS, "waiting": ("plan", "zon", "sign"),
          "issue": ("plan", "zon", "sign", "issue", "noreview"), "intake": ("intake",)}
 LIMITS = {"id": 48, "view": 20, "rule": 10, "name": 80, "subject": 180, "body": 10000}
-TOKEN = re.compile(r"\{([a-zA-Z]+)\}")
-UNSAFE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]|https?:|www\.|mailto:|<[/!a-z]|\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]", re.I)
+TOKEN = re.compile(r"\{([a-zA-Z][a-zA-Z0-9_]*)\}")
+FIELDS = {"review", "record", "address", "work", "summary", "request", "team", "phone", "amount",
+          "filed", "issued", "permitType", "recordStatus", "historicDistrict", "designation",
+          "lastInspection", "inspectionType", "inspectionResult", "nextInspection"}
+UNSAFE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]|https?:|www\.|mailto:|<[/!a-z]|\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]", re.I)
 
 
 def _unique(pairs):
@@ -28,14 +31,36 @@ def _unique(pairs):
     return result
 
 
-def validate(raw, links):
+def check_links(custom, builtins):
+    """Studio links are data. Only reviewed, public HTTPS destinations may ship."""
+    if not isinstance(custom, dict) or len(custom) > 100:
+        raise ValueError("Expected a directory of up to 100 links")
+    for key, pair in custom.items():
+        if (not re.fullmatch(r"link_[a-z0-9_]{1,48}", key) or key in builtins
+                or not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(v, str) for v in pair)):
+            raise ValueError("Invalid custom link")
+        label, url = pair
+        if (not label.strip() or label.strip() != label or len(label.encode("utf-16-le")) > 240
+                or re.search(r"[\x00-\x1f\x7f<>{}\u202a-\u202e\u2066-\u2069]", label)):
+            raise ValueError("Check the link label")
+        match = re.fullmatch(r"https://([a-z0-9.-]+)(?:/[!-~]*)?", url)
+        if (not match or len(url) > 2048 or re.search(r"""[<>\\{}"]|%0[ad]""", url, re.I)
+                or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", match[1])
+                or match[1].endswith((".localhost", ".local", ".internal", ".lan", ".home"))):
+            raise ValueError("Use a public HTTPS link without credentials or a custom port")
+
+
+def read_project(raw, links):
     if len(raw) > 2_000_000:
         raise ValueError("Split large template files before review")
     pack = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique)
-    if (not isinstance(pack, dict) or set(pack) != {"format", "templates"}
-            or pack["format"] != "permit-templates-v1"
-            or not isinstance(pack["templates"], list) or len(pack["templates"]) > 60):
+    if (not isinstance(pack, dict) or set(pack) - {"format", "templates", "links"}
+            or pack.get("format") != "permit-templates-v1"
+            or not isinstance(pack.get("templates"), list) or len(pack["templates"]) > 60):
         raise ValueError("Choose Export for project in Template Studio (up to 60 templates)")
+    custom = pack.get("links", {})
+    check_links(custom, links)
+    used = set()
     ids, names = set(), set()
     for index, item in enumerate(pack["templates"], 1):
         prefix = "Template %d: " % index
@@ -53,25 +78,28 @@ def validate(raw, links):
             raise ValueError(prefix + "check view, rule and unique name or ID")
         ids.add(key)
         names.add(name)
-        fields = {"address", "record"}
         for field in ("subject", "body"):
-            if field == "body":
-                fields.update(("work", "summary", "request"))
-                if view == "hist":
-                    fields.update(("team", "phone"))
             for line in item[field].split("\n"):
                 if re.search("[{}]", TOKEN.sub("", line)):
                     raise ValueError(prefix + "unmatched braces")
                 for token in TOKEN.findall(line):
-                    if token in fields:
+                    if token in FIELDS:
                         continue
                     if (field == "body" and line.strip() == "{%s}" % token
-                            and (token in links or (token == "paymentSection" and rule == "intake"))):
+                            and (token in links or token in custom or token == "paymentSection")):
+                        if token in custom:
+                            used.add(token)
                         continue
                     raise ValueError(prefix + "check field or link placement in " + field)
-        if item["body"].strip() == "{paymentSection}":
+        if not item["body"].replace("{paymentSection}", "").strip():
             raise ValueError(prefix + "add text for records without a balance")
-    return pack["templates"]
+    if used != set(custom):
+        raise ValueError("Remove unused links before publishing")
+    return pack["templates"], custom
+
+
+def validate(raw, links):
+    return read_project(raw, links)[0]
 
 
 if __name__ == "__main__":

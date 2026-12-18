@@ -91,6 +91,14 @@ dialog p,dialog ol{margin:12px 0}
 dialog li{margin:8px 0}
 .dialogBody{max-height:49vh;overflow:auto;padding:4px}
 .dialogBody button,.pickrow{width:100%;margin:6px 0;text-align:left;justify-content:flex-start;display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.dialogBody .pickAction{background:var(--soft);color:var(--green);border-color:#b8dcd1;justify-content:center}
+.dialogBody .linkRow{display:flex;gap:6px;align-items:center}
+.dialogBody .linkRow button:first-child{flex:1;min-width:0}
+.dialogBody .linkRow button:last-child{width:auto}
+.dialogBody button span{min-width:0}
+#choices .field{margin:5px 0 14px}
+#linkError{color:#9d351d;font-size:13px}
+#fieldTarget{width:auto;margin-left:8px}
 .dialogBody small{display:block;overflow-wrap:anywhere}
 .pickrow{cursor:pointer;font-size:14px;font-weight:600}
 .pickrow input{width:17px;height:17px;accent-color:var(--green);flex:none}
@@ -212,31 +220,33 @@ function create(view,name,subject,body,rule){
 }
 function examples(){return starters.map(function(s){return create.apply(null,s)})}
 var items=examples(),current=items[0],plain=false,target="body",sample,unsaved=false;
-function fields(t,subject){
-  var map={record:"Record number",address:"Property address"};
-  if(!subject){
-    map.work="Description of work";
-    map.summary="Address, number and work";
-    map.request="Items staff must type before opening a draft";
-    if(t.view==="hist"){map.team="Preservation email";map.phone="Preservation phone"}
-    if(t.rule==="intake")map.paymentSection="Payment paragraph for a positive Intake balance";
-  }
-  return map;
-}
+// Every view uses the same catalog. Missing source values become explicit
+// prompts in the dashboard, so authors can use a field before data is loaded.
+var fieldList={
+  record:"Record number",address:"Property address",work:"Description of work",
+  summary:"Address, number and work",request:"Items staff must type",review:"Dashboard view",
+  amount:"Balance due",paymentSection:"Payment paragraph for a positive balance",
+  filed:"Date filed or opened",issued:"Issue date",permitType:"Permit type",recordStatus:"Record status",
+  team:"Preservation email",phone:"Preservation phone",historicDistrict:"Historic district",designation:"Historic designation",
+  lastInspection:"Last inspection date",inspectionType:"Last inspection type",inspectionResult:"Last inspection result",
+  nextInspection:"Next inspection date"
+};
+var customLinks={};
+function linkPair(k){return own(links,k)?links[k]:own(customLinks,k)?customLinks[k]:null}
 function own(obj,k){return Object.prototype.hasOwnProperty.call(obj,k)}
 function issue(t){
   if(!t.name.trim()||!t.subject.trim()||!t.body.trim())return "Enter a name, subject and message.";
   if(/[{}]/.test(t.name))return "Use plain text for the name.";
   if(/[\x00-\x09\x0b-\x1f\x7f]|https?:|www\.|mailto:|<[/!a-z]/i.test(t.name+t.subject+t.body))return "Use plain text without HTML, tabs or web addresses. Use Insert link for public links.";
-  if(/\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]/i.test(t.name+t.subject+t.body))return "Use Insert field instead of square brackets.";
-  if(t.body.trim()==="{paymentSection}")return "Add a message for a record without a fee.";
+  if(/\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER|ENTER [A-Z ]+)\]/i.test(t.name+t.subject+t.body))return "Use Insert field instead of square brackets.";
+  if(!t.body.replace(/\{paymentSection\}/g,"").trim())return "Add a message for a record without a fee.";
   for(var key of ["subject","body"]){
-    var allowed=fields(t,key==="subject");
+    var allowed=fieldList;
     for(var line of t[key].split("\n")){
-      if(/[{}]/.test(line.replace(/\{[a-zA-Z]+\}/g,"")))return "Check the braces in the "+key+". Use Insert field.";
-      for(var code of line.match(/\{[a-zA-Z]+\}/g)||[]){
+      if(/[{}]/.test(line.replace(/\{[a-zA-Z][a-zA-Z0-9_]*\}/g,"")))return "Check the braces in the "+key+". Use Insert field.";
+      for(var code of line.match(/\{[a-zA-Z][a-zA-Z0-9_]*\}/g)||[]){
         var k=code.slice(1,-1);
-        if(own(links,k)||k==="paymentSection"&&own(allowed,k)){
+        if(linkPair(k)||k==="paymentSection"){
           if(key==="subject"||line.trim()!==code)return "Place "+code+" on its own line in the message.";
         }else if(!own(allowed,k))return code+" is unavailable in this "+key+". Use Insert field.";
       }
@@ -248,22 +258,33 @@ function convert(t){
   var scenario=el("scenario").value,missing=scenario==="missing";
   var data={record:t.view==="lu"?"SITE-2099-00001":"BLD-2099-00001",address:missing?"[ADDRESS]":"100 Example Street",
     work:missing?"[DESCRIPTION]":"Replace two windows",request:"[REQUEST]",team:"preservation@example.org",phone:"608-555-0101",
-    paymentSection:scenario==="default"?payment.replace("{amount}","$125.50"):""};
+    review:views[t.view].replace(/^Online · /,""),amount:missing?"[BALANCE]":scenario==="zero"?"$0.00":"$125.50",
+    filed:"01/04/2099",issued:"02/01/2099",permitType:"Residential alteration",recordStatus:"Issued",
+    historicDistrict:"Example District",designation:"Local landmark",lastInspection:"02/09/2099",
+    inspectionType:"Framing",inspectionResult:"Passed",nextInspection:"02/23/2099",
+    paymentSection:scenario==="default"?(t.rule==="intake"?payment.replace("{amount}","$125.50"):"Balance due: $125.50"):""};
+  if(missing){
+    var prompts={filed:"FILED DATE",issued:"ISSUE DATE",permitType:"PERMIT TYPE",recordStatus:"RECORD STATUS",
+      historicDistrict:"DISTRICT",designation:"DESIGNATION",lastInspection:"LAST INSPECTION DATE",
+      inspectionType:"INSPECTION TYPE",inspectionResult:"INSPECTION RESULT",nextInspection:"NEXT INSPECTION DATE"};
+    Object.keys(prompts).forEach(function(k){data[k]="[ENTER "+prompts[k]+"]"});
+  }
   data.summary=data.address+" "+data.record+(missing?"":" - "+data.work);
   function fill(s){return s.replace(/\{([a-zA-Z]+)\}/g,function(token,k){return own(data,k)?data[k]:token})}
   var text=fill(t.body).replace(/\n{3,}/g,"\n\n").trim(),rich=node("div"),lines=[];
   text.split("\n").forEach(function(line,i){
     if(i)rich.append(node("br"));
-    var code=line.trim().match(/^\{([a-zA-Z]+)\}$/);
-    if(code&&own(links,code[1])){
-      var pair=links[code[1]],a=node("a",pair[0]);
+    var code=line.trim().match(/^\{([a-zA-Z][a-zA-Z0-9_]*)\}$/);
+    var pair=code&&linkPair(code[1]);
+    if(pair){
+      var a=node("a",pair[0]);
       a.href=pair[1];a.target="_blank";a.rel="noopener noreferrer";a.title=pair[1];
       rich.append(a);lines.push(pair.join("\n"));
     }else{
       lines.push(line);
       var targetLine=line.endsWith(":")?node("strong"):document.createDocumentFragment();
-      line.split(/(\[(?:REQUEST|DESCRIPTION|ADDRESS)\])/).forEach(function(part){
-        targetLine.append(/^\[(?:REQUEST|DESCRIPTION|ADDRESS)\]$/.test(part)?node("mark",part):part);
+      line.split(/(\[(?:REQUEST|DESCRIPTION|ADDRESS|BALANCE|ENTER [A-Z ]+)\])/).forEach(function(part){
+        targetLine.append(/^\[(?:REQUEST|DESCRIPTION|ADDRESS|BALANCE|ENTER [A-Z ]+)\]$/.test(part)?node("mark",part):part);
       });
       rich.append(targetLine);
     }
@@ -278,7 +299,7 @@ function preview(){
   el("rich").setAttribute("aria-pressed",!plain);
   el("length").textContent=current.body.length.toLocaleString()+" characters";
   var problem=issue(current);
-  var needs=/\[(ADDRESS|DESCRIPTION|REQUEST)\]/.test(sample.plain+sample.subject);
+  var needs=/\[(ADDRESS|DESCRIPTION|REQUEST|BALANCE|ENTER [A-Z ]+)\]/.test(sample.plain+sample.subject);
   var status=problem||(needs?"Staff must replace bracketed fields before opening the draft.":"Fields and links look good. Review the wording before export.");
   el("check").classList.toggle("error",!!problem);
   el("check").replaceChildren(icon(problem?"help":"ok"),node("span",status));
@@ -301,7 +322,7 @@ function showList(){
 }
 function saveLocal(){
   var ok=true;
-  try{localStorage.setItem(storageKey,JSON.stringify({format:library,templates:items,active:current.id}))}catch(e){ok=false}
+  try{localStorage.setItem(storageKey,JSON.stringify({format:library,templates:items,active:current.id,links:customLinks}))}catch(e){ok=false}
   el("saveState").replaceChildren(icon(ok?"ok":"help"),ok?"Saved in this browser":"Use Save library to keep edits");
   unsaved=!ok;
 }
@@ -336,7 +357,8 @@ function popup(title,desc,action,fn){
   el("note").textContent="";el("confirm").disabled=false;
   el("confirm").textContent=action||"";
   el("confirm").onclick=fn||null;
-  el("modal").showModal();
+  if(!el("modal").open)el("modal").showModal();
+  el("choices").scrollTop=0;
 }
 function closeDialog(){el("modal").close()}
 function warn(msg){popup("Check your file",msg,"Close",closeDialog)}
@@ -350,17 +372,126 @@ function insert(code,alone){
   field.setRangeText(code,start,end,"end");
   field.focus();edit();
 }
+function publicAddress(text){
+  // Never navigate to a typed address as part of checking it.
+  var value=text.trim();
+  if(!/^https:\/\/[a-z0-9.-]+(?::443)?(?:[/?#]|$)/i.test(value)||/[<>"\\{}\x00-\x1f\x7f]|%0[ad]/i.test(value))return "";
+  try{
+    var url=new URL(value);
+    if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(url.hostname)||
+       /\.(localhost|local|internal|lan|home)$/.test(url.hostname)||url.href.length>2048)return "";
+    return url.href;
+  }catch(e){return ""}
+}
+function validLabel(name){
+  return name.length>0&&name.length<=120&&name.trim()===name&&!/[\x00-\x1f\x7f<>{}\u202a-\u202e\u2066-\u2069]/.test(name);
+}
+function checkedLinks(data){
+  if(data===undefined)return {};
+  if(!data||Array.isArray(data)||typeof data!=="object"||Object.keys(data).length>100)throw Error("Invalid link directory.");
+  Object.keys(data).forEach(function(k){
+    var pair=data[k];
+    if(!/^link_[a-z0-9_]{1,48}$/.test(k)||own(links,k)||!Array.isArray(pair)||pair.length!==2||
+       typeof pair[0]!=="string"||typeof pair[1]!=="string"||!validLabel(pair[0])||publicAddress(pair[1])!==pair[1])
+      throw Error("Check the names and HTTPS addresses in this file. Your library is unchanged.");
+  });
+  return data;
+}
+function usesLink(templates,k){return templates.some(function(t){return t.body.includes("{"+k+"}")})}
+function linkEditor(key){
+  var original=key&&customLinks[key];
+  popup(key?"Edit link":"Add a link",key?"Changes apply to every template in this library that uses this link.":
+    "Use a public HTTPS page. Leave out private records, sign-in codes and personal details.",
+    key?"Save changes":"Save and insert",saveLink);
+  var form=el("choices");
+  var back=node("button","Back to links","quiet");
+  back.onclick=function(){picker(true)};
+  function input(id,title,value,hint,limit){
+    var label=node("label",title,"field"),field=node("input");
+    field.id=id;field.value=value||"";field.placeholder=hint;field.maxLength=limit;
+    field.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();saveLink()}});
+    label.append(field);form.append(label);return field;
+  }
+  var name=input("linkName","Link text",original&&original[0],"Apply for a permit",120);
+  var url=input("linkURL","Web address",original&&original[1],"https://www.example.org/apply",2048);
+  url.type="url";url.spellcheck=false;
+  var error=node("p");error.id="linkError";error.setAttribute("role","alert");form.append(error);
+  form.append(back);
+  if(key){
+    var del=node("button","Remove link");
+    del.disabled=usesLink(items,key);
+    if(del.disabled)form.append(node("small","Remove the link code from your messages before deleting this link."));
+    del.onclick=function(){delete customLinks[key];saveLocal();picker(true)};
+    form.append(del);
+    el("note").textContent="{"+key+"}";
+  }
+  name.focus();
+  function saveLink(){
+    var label=name.value.trim(),address=publicAddress(url.value);
+    if(!validLabel(label)){error.textContent="Enter a short, plain-text link name.";name.focus();return}
+    if(!address){error.textContent="Enter a public https:// address without credentials or a custom port.";url.focus();return}
+    var keys=Object.keys(links).concat(Object.keys(customLinks));
+    if(keys.some(function(k){return k!==key&&linkPair(k)[0].toLowerCase()===label.toLowerCase()})){
+      error.textContent="This name is in use. Choose a different name or select the existing link.";return
+    }
+    if(!key&&Object.keys(customLinks).length>=100){error.textContent="Remove an unused link before adding more.";return}
+    var base="link_"+(label.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,40)||"page");
+    var code=key||base,n=2;
+    while(!key&&own(customLinks,code))code=base+"_"+(n++);
+    customLinks[code]=[label,address];
+    closeDialog();saveLocal();
+    if(!key)insert("{"+code+"}",true);
+    else preview();
+  }
+}
 function picker(isLink){
   if(isLink)target="body";
-  var map=isLink?links:fields(current,target==="subject");
-  popup(isLink?"Insert public link":"Insert field",isLink?"Links go on a separate line in the message. The applicant sees the link label.":"Insert into the "+target+". Select the subject or message first to switch.");
-  Object.keys(map).forEach(function(k){
-    var b=node("button"),label=node("span",isLink?map[k][0]:map[k]);
-    label.append(node("small",isLink?map[k][1]:"{"+k+"}"));
-    b.append(icon(isLink?"link":"field"),label);
-    b.onclick=function(){closeDialog();insert("{"+k+"}",isLink||k==="paymentSection")};
-    el("choices").append(b);
-  });
+  var list=el("choices");
+  popup(isLink?"Insert link":"Insert field",isLink?"Choose a link or add your own. The formatted message shows the link text.":
+    "Choose a field for any template. Staff fill in missing values before opening a draft.");
+  if(isLink){
+    var addLink=node("button","Add a link","pickAction");
+    addLink.id="addLink";addLink.prepend(icon("plus"));
+    addLink.onclick=function(){linkEditor("")};
+    list.append(addLink);
+  }else{
+    var label=node("label","Insert into","field"),select=node("select");
+    select.id="fieldTarget";
+    select.add(new Option("Subject","subject"));select.add(new Option("Message","body"));select.value=target;
+    select.onchange=function(){target=select.value;picker(false);el("fieldTarget").focus()};
+    label.append(select);list.append(label);
+    var filter=node("input");
+    filter.type="search";filter.placeholder="Find a field";filter.setAttribute("aria-label","Find a field");
+    filter.oninput=function(){
+      var query=filter.value.trim().toLowerCase(),count=0;
+      list.querySelectorAll("[data-code]").forEach(function(btn){
+        btn.hidden=!btn.textContent.toLowerCase().includes(query);
+        if(!btn.hidden)count++;
+      });
+      empty.hidden=!!count;
+    };
+    var empty=node("p","No fields match. Try another name.","hint");
+    empty.hidden=true;
+    list.append(filter,empty);
+  }
+  function choice(k){
+    var pair=isLink&&linkPair(k),b=node("button"),name=node("span",isLink?pair[0]:fieldList[k]);
+    b.dataset.code=k;
+    var block=k==="paymentSection";
+    name.append(node("small",isLink?pair[1]:"{"+k+"}"+(block?" · Message only":"")));
+    b.append(icon(isLink?"link":"field"),name);
+    b.disabled=block&&target==="subject";
+    b.onclick=function(){closeDialog();insert("{"+k+"}",isLink||block)};
+    if(isLink&&own(customLinks,k)){
+      var row=node("div",null,"linkRow"),change=node("button","Edit");
+      change.setAttribute("aria-label","Edit "+pair[0]);
+      change.onclick=function(){linkEditor(k)};
+      row.append(b,change);list.append(row);
+    }else list.append(b);
+  }
+  if(isLink)Object.keys(customLinks).forEach(choice);
+  Object.keys(isLink?links:fieldList).forEach(choice);
+  if(!isLink)filter.focus();
 }
 function download(name,content,type){
   var a=node("a");
@@ -368,9 +499,17 @@ function download(name,content,type){
   a.download=name;document.body.append(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(a.href)},60000);
 }
+function packText(kind,templates){
+  var data={format:kind,templates:templates},included={};
+  Object.keys(customLinks).forEach(function(k){
+    if(kind===library||usesLink(templates,k))included[k]=customLinks[k];
+  });
+  if(Object.keys(included).length)data.links=included;
+  return JSON.stringify(data,null,2)+"\n";
+}
 function saveFile(kind,templates){
   var isProject=kind===project;
-  var text=JSON.stringify({format:kind,templates:templates},null,2)+"\n";
+  var text=packText(kind,templates);
   download(isProject?"Permit-templates.json":"My-template-library.json",text,"application/json");
 }
 function projectExport(){
@@ -388,7 +527,7 @@ function projectExport(){
       if(names.has(key))problem="Use unique names within each view.";
       names.add(key);
     });
-    if(new Blob([JSON.stringify({format:project,templates:chosen},null,2)+"\n"]).size>2000000)problem="Export fewer templates at a time.";
+    if(new Blob([packText(project,chosen)]).size>2000000)problem="Export fewer templates at a time.";
     el("confirm").disabled=!!problem||!chosen.length;
     el("note").textContent=problem||chosen.length+" selected";
   }
@@ -455,8 +594,8 @@ el("help").onclick=function(){
   var list=node("ol");
   ["Start with a sample or choose New template. All examples are drafts for review. Use fictional details only.",
    "Choose a dashboard view. Staff select your template manually. Pick a narrower rule if the message depends on the review stage.",
-   "Click in the subject or message, then choose Insert field. The request field leaves [REQUEST] for staff to replace in the dashboard.",
-   "Use Insert link for approved public pages. Keep each link code on its own line. Send requests for new link labels and URLs separately for review.",
+   "Choose Insert field, then Subject or Message. All views offer the same fields. Staff replace [REQUEST] and missing values before opening a draft. The payment paragraph goes in the message and only appears for a positive balance.",
+   "Choose Insert link, then Add a link. Enter the text people will see and the public HTTPS address. Keep each link code on its own line. Only links used in selected templates go into a project export.",
    "Check the sample record, missing details and plain text. The preview uses a fictional preservation contact. The dashboard uses its configured team details.",
    "Save library downloads all your drafts. Use Open file to restore them on another computer. Keep a backup even if your browser saves changes.",
    "Choose Export for project. Select the finished messages. Attach Permit-templates.json to the project conversation for review and integration."
@@ -468,9 +607,9 @@ el("file").onchange=async function(){
   if(!file)return;
   try{
     if(file.size>5000000)throw Error("Choose a smaller Studio file.");
-    var loaded=readPack(JSON.parse(await file.text()));
+    var pack=JSON.parse(await file.text()),loaded=readPack(pack),loadedLinks=checkedLinks(pack.links);
     popup("Open library","This replaces all templates in this browser with "+loaded.length+" from your file. Save a backup first if you need to keep your current work.","Replace library",function(){
-      closeDialog();items=loaded;choose(items[0],true);
+      closeDialog();customLinks=loadedLinks;items=loaded;choose(items[0],true);
     });
     var backup=node("button","Back up current library");
     backup.onclick=function(){saveFile(library,items)};
@@ -511,7 +650,8 @@ try{
   var cached=localStorage.getItem(storageKey);
   if(cached){
     var data=JSON.parse(cached);
-    items=readPack(data);
+    var savedLinks=checkedLinks(data.links);
+    items=readPack(data);customLinks=savedLinks;
     current=items.find(function(t){return t.id===data.active})||items[0];
   }
 }catch(e){if(cached)alert("Your browser copy could not be restored. Open your saved library file.")}
