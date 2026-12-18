@@ -4,6 +4,51 @@
 const {captureMail, assert, fs, path, root, version, fixture, xml, historicXml, landUseXml, lifecycleProfile, startSqlFoundationDemo, taskRow, tasksXml, openDisplay, openSupport, openNoReview, openFilters, count, openDetails, noSidewaysScroll} = require("./common.cjs");
 
 module.exports = async function (scenario, origin) {
+    await scenario("Template Studio: edit, preview, test, export and reopen an offline library", async p => {
+      await p.route("**/studio", r=>r.fulfill({path:path.join(root,"tools","Email_Template_Studio.html"),contentType:"text/html"}));
+      await p.goto(origin+"/studio");
+      const download = async click => {
+        const [file] = await Promise.all([p.waitForEvent("download"),p.click(click)]);
+        return fs.readFileSync(await file.path());
+      };
+      assert.equal(await p.locator("#message a").count(),3);
+      await p.click("#plain");
+      assert.match(await p.textContent("#message"),/https:\/\//);
+      await p.click("#rich");
+      await p.click("#copy");
+      await p.fill("#title","Example notice");
+      await p.fill("#body","Work at {address}\n{unknown}");
+      assert.ok(await p.isDisabled("#test"));
+      await p.fill("#body","Work at {address}");
+      await p.press("#body","End");
+      await p.click("#links");
+      await p.locator("#choices button").first().click();
+      assert.equal(await p.locator("#message a").count(),1);
+      await p.selectOption("#scenario","missing");
+      assert.match(await p.textContent("#message"),/\[ADDRESS\]/);
+      await p.selectOption("#scenario","default");
+      const file = (await download("#test")).toString();
+      assert.ok(file.startsWith("X-Unsent: 1\r\n"));
+      assert.doesNotMatch(file,/^(To|Bcc|Cc|From):/im);
+      const library = await download("#save");
+      await p.click("#export");
+      const result = JSON.parse(await download("#confirm"));
+      assert.equal(result.format,"permit-templates-v1");
+      assert.equal(result.templates.length,1);
+      assert.equal(result.templates[0].name,"Example notice");
+      assert.equal(result.templates[0].view,"hist");
+      assert.match(result.templates[0].body,/\{coa\}/);
+      await p.click("#new");
+      await p.fill("#title","Another example");
+      await p.reload();
+      assert.equal(await p.inputValue("#title"),"Another example");
+      await p.setInputFiles("#file",{name:"demo.json",mimeType:"application/json",buffer:library});
+      await p.click("#confirm");
+      assert.equal(await p.inputValue("#title"),"Example notice");
+      await p.setViewportSize({width:390,height:820});
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    });
+
     await scenario("Email preview: desktop sends one unsent draft request and preserves recipient privacy", async p => {
       await captureMail(p,"deny");
       const posts=[];

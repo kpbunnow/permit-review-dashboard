@@ -28,7 +28,7 @@ MAX_BYTES = 128 * 1024
 LIFETIME = 15 * 60
 _ADDRESS = re.compile(r"[A-Za-z0-9_+'-]+(?:\.[A-Za-z0-9_+'-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
                       r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+")
-_FIELDS = re.compile(r"\[(?:ADDRESS|BALANCE|DESCRIPTION|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]|\{[^{}\n]*\}", re.I)
+_FIELDS = re.compile(r"\[(?:ADDRESS|BALANCE|DESCRIPTION|REQUEST|RECORD_ID|PERMIT NUMBER|RECORD NUMBER)\]|\{[^{}\n]*\}", re.I)
 
 
 def _render(text):

@@ -55,8 +55,8 @@ function renderContactPanel(p, contacts, designers, nameSuffix){
       '<div class="tmpl-body">'
   );
   var firstUsable = defaultTemplate();
-  for (var t = 0; t < EMAIL_TEMPLATES.length; t++) {
-    var tmpl = EMAIL_TEMPLATES[t];
+  for (var t = 0; t < ALL_EMAIL_TEMPLATES.length; t++) {
+    var tmpl = ALL_EMAIL_TEMPLATES[t];
     // A scoped template (Historic, Site Plan, intake) is built only into records it can
     // apply to, and shown only on its view (see syncTemplateChoices).
     if (!templateOfferedFor(tmpl, p)) continue;

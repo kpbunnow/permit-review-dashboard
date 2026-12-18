@@ -15,6 +15,7 @@ Layout:
                          00-prologue.js opens it, ZZ-epilogue.js closes it.
                          The files are text partials, not modules: they
                          share one scope, exactly as the single file did.
+    src/email_templates.json   reviewed, optional choices for each queue.
     email_drafts.LINKS   embedded once at the @@MAIL_LINKS@@ marker.
 
 Files are joined byte-for-byte (no newline added or stripped), so every
@@ -49,6 +50,7 @@ def build():
     sys.path.insert(0, ROOT)
     try:
         from email_drafts import LINKS
+        from tools.email_templates import validate
     finally:
         sys.path.pop(0)
     template = _read("template.html")
@@ -61,6 +63,11 @@ def build():
         sys.exit("Expected one email link directory in the dashboard")
     links = json.dumps(LINKS, ensure_ascii=True).replace("<", r"\u003c")
     script = script.replace(b"@@MAIL_LINKS@@", links.encode("ascii"))
+    if script.count(b"@@PROJECT_TEMPLATES@@") != 1:
+        sys.exit("Expected one project email template directory")
+    approved = validate(_read("email_templates.json"), LINKS)
+    embedded = json.dumps(approved, ensure_ascii=True).replace("<", r"\u003c")
+    script = script.replace(b"@@PROJECT_TEMPLATES@@", embedded.encode("ascii"))
     return (template.replace(STYLES_MARKER, _read("styles.css"))
                     .replace(SCRIPT_MARKER, script))
 

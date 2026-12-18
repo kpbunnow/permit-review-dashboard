@@ -204,6 +204,10 @@ lives in `localStorage`, always wrapped in `try/catch`.
 
 ## Contact email
 
+Use [Email Template Studio](EMAIL_TEMPLATE_STUDIO.md) for additional, view-specific
+choices. Only reviewed project exports go into the build. The steps below cover
+built-in wording and new public links.
+
 The desktop app opens an editable message through the Windows file association.
 The browser offers a download. Staff check the draft and send from their own mail
 program. There is no mailbox access or send operation.
