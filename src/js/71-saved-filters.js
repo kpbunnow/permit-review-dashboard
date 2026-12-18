@@ -47,13 +47,15 @@ function normalizeSavedFilters(snap){
         v.indexOf(x) === i;
     }).sort();
   }
+  var view = reviewTypeDef(snap.rt);
+  var presets = view.queueOf ? (view.online ? ["online-unassigned"] : []) :
+    ["mine", "unassigned", "overdue", "applicant"].concat(view.readyQueue ? ["ready"] : []);
   return { rt: snap.rt, cats: values(snap.cats, CATEGORY_ORDER),
     needSubs: values(snap.needSubs, [SUB_UNDER, SUB_REV_RECEIVED]),
     revs: values(snap.revs), groups: values(snap.groups),
     taskType: reviewTypeDef(snap.rt).taskTypeFilter && typeof snap.taskType === "string" ? snap.taskType : "",
-    // A queue view is itself the queue; other queue choices return to its
-    // parent. Normalize old snapshots too, so no hidden second queue survives.
-    preset: !reviewTypeDef(snap.rt).queueOf && ["all", "mine", "unassigned", "overdue", "applicant"].concat(reviewTypeDef(snap.rt).readyQueue ? ["ready"] : []).indexOf(snap.preset) >= 0 ? snap.preset : "all" };
+    // Never restore a hidden parent preset into a child queue.
+    preset: presets.indexOf(snap.preset) >= 0 ? snap.preset : "all" };
 }
 
 function readSavedFilters(rt){
@@ -148,8 +150,21 @@ function applySavedFilters(snap){
   barAll(".f-rev").forEach(function(cb){
     cb.checked = savedRevs.indexOf(cb.value) >= 0 || (snap.revs || []).indexOf(cb.value) >= 0;
   });
+  // A saved status must survive an early render while either report is
+  // missing. Group options are rebuilt from eligible records on recovery.
+  if (snap.rt === "intakeother" && (STATE.onlineBlocked || !meta || !meta.at)) {
+    snap.groups.forEach(function(group){
+      var list = document.getElementById("histGroupList");
+      if (Array.prototype.some.call(list.querySelectorAll('[data-view="intakeother"] input'), function(cb){ return cb.value === group; })) return;
+      var pill = document.createElement("label"); pill.className = "revpill";
+      pill.setAttribute("data-view", "intakeother");
+      var cb = document.createElement("input"); cb.className = "f-hgrp"; cb.type = "checkbox"; cb.value = group;
+      var name = document.createElement("span"); name.textContent = group + " (waiting for report)";
+      pill.appendChild(cb); pill.appendChild(name); list.appendChild(pill);
+    });
+  }
   barAll(".f-hgrp").forEach(function(cb){
-    cb.checked = (snap.groups || []).indexOf(cb.value) >= 0;
+    cb.checked = cb.closest("label").getAttribute("data-view") === snap.rt && (snap.groups || []).indexOf(cb.value) >= 0;
   });
   return true;
 }

@@ -1848,3 +1848,33 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
   .em-actions { gap:6px; }
 }
 @media print { #emailDialog[open] { display:none; } }
+
+/* Online Permits uses the same rows and age clock at every width. */
+.online-tools {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px;
+  font-size:13px; color:var(--muted);
+}
+.online-tools select { font:inherit; background:var(--panel); color:var(--body);
+  padding:4px 6px; border:1px solid var(--line); border-radius:var(--radius-xs); }
+#onlineFree[aria-pressed="true"] { color:var(--accent-text); background:var(--accent-bg); border-color:var(--accent); }
+.online-action { display:none; }
+.online-list .track.on-line .online-action {
+  display:block; grid-column:3 / -1; color:var(--body); font-size:.9em; overflow-wrap:anywhere;
+}
+.online-list .rec .rec-date::before {
+  display:block; content:attr(data-basis); font-size:.8em; font-weight:600;
+}
+.online-list .rec .st-pill { white-space:normal; overflow-wrap:anywhere; }
+@container (min-width:1340px) {
+  .online-list .list-head, .online-list .rec {
+    grid-template-columns:10.8em minmax(9em,12em) minmax(6em,1fr) minmax(7em,9em) 6.6em 5.8em minmax(10em,12em) minmax(9em,12em) 6em 2.6em;
+    column-gap:9px;
+  }
+  .online-list .list-head .online-action { display:block; }
+  .online-list .track.on-line .online-action { grid-area:1 / 8; }
+  .online-list .rec .rec-date { grid-area:1 / 9; }
+  .online-list .rec .age { grid-area:1 / 10; }
+}
+@container (max-width:1100px) {
+  .online-list .track.on-line .online-action { grid-column:1 / -1; }
+}

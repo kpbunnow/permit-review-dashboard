@@ -218,7 +218,7 @@ When **Needs Review** is selected, two chips appear under the cards:
 Received** (revisions back and waiting). Select one to see only those permits.
 
 Permits worked from Building Code's **At Permit Issuance** card are left out of
-Online Permits' **Ready To Issue** queue. If you cannot find one there, check
+Online Permits' **At Permit Issuance** queue. If you cannot find one there, check
 Building Code. See [Missing permits](#a-permit-i-expected-is-missing).
 
 ### Sign/Letter
@@ -251,38 +251,51 @@ Mansion Hill or Adjacent to Landmark. The contact panel offers the
 
 ### Online Permits
 
-![Online Permits at Ready To Issue](images/view-online-permits.png "Choose a queue with the chips below the view tabs.")
+![Online Permits at the issuance stage](images/view-online-permits.png "Choose a queue with the chips below the view tabs.")
 
 Online Permits brings intake and issuance work into one tab. Its queues have
 different entry rules. A record does not need a Plan Review task to appear here.
 Every queue lists building permits (BLD) only, and never a permit that the
 Building Code, Zoning or Sign/Letter view lists: those are worked from that
 view. A Historic permit still appears here when it qualifies.
-In the Intake, Needs Information and Left at Intake queues, a row names the
-person Accela assigns the Intake task to ("Intake: name"), and **Filters** →
-**Staff** can show one person's records.
+
+Choose a queue below the tabs. Use **Unassigned only** to find work without
+a staff name or **Filters** → **Staff** to see one person's work. Use **Sort
+by age** for oldest or newest first. **Next action** suggests what to check.
+Look above each date to see when the count starts.
+
+If **Queue unverified** appears, select **Refresh Active workflow**. Without
+a current workflow report, the dashboard cannot tell which records belong
+in other views. Check Accela if the problem continues.
 
 | Queue chip | What it lists |
 |---|---|
 | Intake | Building records at an open Intake task with record status Online Submittal. |
 | Needs Information | Building records at Intake waiting on the applicant. The task says Add'l Info Req'd or Application Incomplete, or the record says Additional Info Required. |
-| Ready To Issue | Permits at an active Permit Issuance task. |
-| No review needed (trial) | Permits at issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
+| At Permit Issuance | All permits at this stage, including those with blockers. |
+| No review needed (trial) | A subset of At Permit Issuance with no Plan/Zoning tasks, or all such tasks marked Not Required. |
 | Left at Intake | Records that have moved on but still have an open Intake task. Verify the record before closing that task in Accela. |
 
 ![The Intake queue](images/view-online-intake.png "Intake lists submissions that need an initial response.")
 
-In **Ready To Issue**, the cards show what is still in the way:
+In **Left at Intake**, records are grouped by status. Select **Filters** →
+**Record status** to focus on one or more groups. Age sorting works within
+each group. A missing status appears as **Status unknown**.
+
+In **At Permit Issuance**, select a card to narrow the list.
 
 | Card | Meaning |
 |---|---|
 | Needs verification | Fees, holds, open tasks or missing data need a check. Read the reason on the row. |
 | Balance due | Money is due and no other blocker is reported. |
-| Permit Ready To Issue | Current data reports a zero balance, invoiced fees, no holds and no other open tasks. |
+| Ready to issue | Current data reports a zero balance, invoiced fees, no holds and no other open tasks. |
 
-> **Important:** Confirm fees, holds and workflow in Accela before issuing.
-> “Ready” is a prompt to check, not an approval to issue. Trial queues are still
-> being checked by staff; report records that do not belong.
+**Full details** shows the original workflow status. The list and
+[Copy list](#copy-list) use the dashboard's decision. A copied **Needs
+verification** status includes the reason without private comments.
+
+> **Important** — Confirm fees, holds and workflow in Accela before issuing.
+> Report any records that do not belong in a trial queue.
 
 For intake warnings, see [Age colours](#age-colours-how-long-a-permit-has-waited).
 For applicant messages, see [Email templates](#sending-an-email-from-a-template).
@@ -402,7 +415,9 @@ not legal deadlines. Hover over an age for the rule used on that row.
 | Online Intake | 3 business days | 5 business days |
 | Online Needs Information | 7 business days | 10 business days |
 
-Intake warnings use the filed date, not the last workflow change.
+Intake uses the filed date until a task status and date are available.
+Needs Information shows when the wait began. If that date is missing,
+the row labels the filed date instead.
 Left at Intake, finished reviews, Site Plan and Issued permits have no overdue
 colour rule. Other review stages use 15/30 business days unless noted on the row.
 Issued permits use calendar age and separate [queue rules](#issued-permits).
@@ -644,8 +659,9 @@ by your main-list search or filters. The contents depend on the view:
 - Other work still holding a permit after this review is complete.
 - **Review history**, which loads when needed. Read the notes under each
   figure for what it counts.
-- Intake views can show daily queue counts saved on this computer. Gaps in
-  that history are not zero counts or a complete office-wide history.
+- Intake history counts all open Intake records before the dashboard removes
+  records in other review views. Totals can be higher than the queue counts.
+  This computer saves the history. Missing days mean no count was saved.
 
 Select **Metrics** again to close it. When a count's list is open, **Esc**
 closes that list. For a list matching your
@@ -823,8 +839,8 @@ refresh again. Your current filters may also hide the record you expect.
 Check the view, queue, selected cards, filters and search. Use
 [Reset](#reset) to clear them. Then check source warnings and coverage:
 Site Plan has a 30-day test window; Issued permits has a 1,097-day window;
-Historic leaves out finished-only work. Ready To Issue leaves out permits
-worked from Building Code. Search is not a search of all Accela records.
+Historic leaves out finished-only work. Online Permits leaves out permits
+worked from Building Code, Zoning and Sign/Letter. Search is not a search of all Accela records.
 
 ### Accela opens blank or shows the wrong record.
 
@@ -1002,7 +1018,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **R**
 
-- [Ready To Issue](#online-permits)
+- [Ready to issue](#online-permits)
 - [Refresh data](#refreshing-data-and-report-status)
 - [Refresh gave the same data](#clicking-refresh-quickly-gave-me-the-same-data)
 - [Report a problem](#report-a-problem)

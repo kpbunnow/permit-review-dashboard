@@ -552,10 +552,10 @@ test("errorLocation names the error type and functions only (6.19)", () => {
   assert.equal(errorLocation({ name: "<b>", stack: "" }), "Error");
 });
 
-test("6.21: Issuance says Balance due; other tracks keep the reported status", () => {
+test("Issuance shows the eligibility decision; other tracks keep the reported status", () => {
   assert.equal(D.taskStatusText("iss", "Ready", "Balance due"), "Balance due");
-  assert.equal(D.taskStatusText("iss", "Ready", "Ready to issue"), "Ready");
-  assert.equal(D.taskStatusText("iss", "Ready", "Needs verification"), "Ready");
+  assert.equal(D.taskStatusText("iss", "Ready", "Ready to issue"), "Ready to issue");
+  assert.equal(D.taskStatusText("iss", "Ready", "Needs verification"), "Needs verification");
   assert.equal(D.taskStatusText("zon", "Approved", "Balance due"), "Approved");
 });
 

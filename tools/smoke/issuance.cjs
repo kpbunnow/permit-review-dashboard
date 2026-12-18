@@ -20,8 +20,22 @@ module.exports = async function (scenario, origin) {
       assert.match(await text('BLDISS-2026-0003'),/Balance due \$40\.00/);
       // 6.21: held only by a balance, the status says so (not Accela's "Ready").
       assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0003"] .track.on-line .st-pill').innerText(),'Balance due');
-      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready');
+      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0001"] .track.on-line .st-pill').innerText(),'Ready to issue');
+      assert.equal(await p.locator('.rec[data-record-id="BLDISS-2026-0002"] .track.on-line .st-pill').innerText(),'Needs verification');
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        write:async items=>{window.copyResult=await Promise.all(['text/plain','text/html'].map(async type=>(await items[0].getType(type)).text()));}
+      }}));
+      await p.locator('#copyListBtn').click();
+      await p.waitForFunction(()=>window.copyResult);
+      for(const table of await p.evaluate(()=>window.copyResult)){
+        assert.match(table,/Needs verification — Uninvoiced fee/);
+        assert.equal((table.match(/Ready to issue/g)||[]).length,1);
+      }
       assert.match(await p.locator('#cardsArea').innerText(),/Needs verification/);
+      assert.match(await text('BLDISS-2026-0002'),/Check uninvoiced fee/);
+      assert.equal(await p.locator('.online-list .list-head .online-action').textContent(),'Next action');
+      await p.locator('#onlineFree').click();await count(p,0);
+      await p.locator('#onlineFree').click();await count(p,3);
       // These records do not occur in the main report: Full details must
       // still use their own issuance evidence, not its missing stage flag.
       await (await openDetails(p.locator('.rec[data-record-id="BLDISS-2026-0001"]'))).click();
@@ -449,7 +463,7 @@ module.exports = async function (scenario, origin) {
       const chip=id=>p.locator('#queueChips [data-queue-view="'+id+'"]');
       await p.waitForFunction(()=>/^1\s*Intake/.test((document.querySelector('#queueChips [data-queue-view=intake]')||{}).innerText||''));
       assert.deepEqual((await p.locator('#queueChips [data-queue-view]').allInnerTexts()).map(t=>t.replace(/^[\d\u2026]+\s*/,'')),
-        ['Intake','Needs Information','Ready To Issue','No review needed (trial)','Left at Intake']);
+        ['Intake','Needs Information','At Permit Issuance','No review needed (trial)','Left at Intake']);
       assert.match(await chip('needinfo').innerText(),/^3/);
       assert.equal(await chip('issue').getAttribute('aria-pressed'),'true');
       assert.equal(await p.locator('.rec[data-record-id="BLDRES-2099-00201"]:not(.hidden)').count(),0);
@@ -475,7 +489,30 @@ module.exports = async function (scenario, origin) {
       const sec=p.locator('#drawer [data-section=intake]');
       assert.match(await sec.innerText(),/Add'l Info Req'd[\s\S]*Pending Payment[\s\S]*Need site plan/);
       await p.locator('#drawerClose').click();
+      assert.equal(await p.locator('.rec:not(.hidden) .track.on-line .st-warn').count(),3);
+      await p.locator('#onlineOrder').selectOption('-1');
+      const ages=()=>p.locator('.rec:not(.hidden)').evaluateAll(rows=>rows.map(r=>Number(r.dataset.age)));
+      const descending=await ages();
+      assert.deepEqual(descending,descending.slice().sort((a,b)=>b-a));
+      await p.locator('#onlineOrder').selectOption('1');
+      assert.deepEqual(await ages(),descending.slice().reverse());
       await chip('intakeother').click();await count(p,1);
+      const withdrawn=p.locator('.rec[data-record-id="BLDRES-2099-00204"]');
+      assert.equal(await withdrawn.locator('.track.on-line .st-pill').innerText(),'Withdrawn');
+      assert.doesNotMatch(await withdrawn.innerText(),/New submission/);
+      await p.locator('#onlineFree').click();await count(p,1);
+      assert.equal(await p.locator('#queuePreset').inputValue(),'online-unassigned');
+      assert.equal(await chip('intakeother').getAttribute('aria-pressed'),'true');
+      await p.locator('#onlineFree').click();
+      await openFilters(p);
+      await p.locator('#histGroupList label[data-view="intakeother"]').filter({hasText:'Withdrawn'}).click();
+      await count(p,1);
+      assert.match(await p.locator('#activeFilters').innerText(),/Record status: Withdrawn/);
+      await p.locator('#clearFilters').click();
+      await p.locator('#moreFilters').click();
+      await (await openDetails(withdrawn)).click();
+      assert.doesNotMatch(await p.locator('#drawer').innerText(),/new submission|this review is done/i);
+      await p.locator('#drawerClose').click();
       assert.match(await p.locator('.rec[data-record-id="BLDRES-2099-00204"]').innerText(),/Record status Withdrawn/);
       // Back to Ready To Issue: the intake records are not listed there.
       await chip('issue').click();
@@ -486,6 +523,55 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('view:intake');await count(p,1);
       await p.locator('input[name=rt][value=plan]').locator('..').click();await count(p,4);
       assert.equal(await p.locator('.rec[data-record-id^="BLD"][data-record-id$="-00201"]').count(),0);
+    });
+
+    await scenario("Online Permits: cleanup status groups, unassigned staff, saved filters and copied rows agree", async p=>{
+      const item=(id,status,assigned)=>'<Details RecordID="BLD-DEMO-'+id+'" RecordGroup="Permitting" RecordType="Building" RecordStatus="'+status+'" AssignedTo="'+assigned+'" FiledDate="2026-10-01" />';
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8').replace('</Details_Collection>',
+        item('A','Issued','Sample Clerk')+item('B','Issued','')+item('C','Closed','')+'</Details_Collection>');
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body}));
+      await p.addInitScript(()=>{
+        localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'intakeother',groups:['Issued'],preset:'online-unassigned'}));
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+          write:async items=>{window.cleanupCopy=await (await items[0].getType('text/plain')).text();}
+        }});
+      });
+      await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,1);
+      assert.equal(await p.locator('.rec:not(.hidden)').getAttribute('data-record-id'),'BLD-DEMO-B');
+      assert.match(await p.locator('#countbar').innerText(),/1 of 4/);
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>window.cleanupCopy);
+      const copied=await p.evaluate(()=>window.cleanupCopy);
+      assert.match(copied,/Issued — Intake still open/);
+      assert.doesNotMatch(copied,/BLD-DEMO-A|New submission|Withdrawn/i);
+      await p.locator('#onlineFree').click();await count(p,2);
+      await p.locator('#clearFilters').click();await count(p,4);
+      assert.deepEqual(await p.locator('.rec:not(.hidden) .track.on-line .st-pill').allInnerTexts(),['Closed','Issued','Issued','Withdrawn']);
+      for (const width of [1920,1536,390]) {
+        await p.setViewportSize({width,height:860});await noSidewaysScroll(p,'cleanup '+width);
+      }
+    });
+
+    await scenario("Online Permits: Active workflow failure blocks rows and exports until retry, including after a retained refresh", async p=>{
+      let fail=true;
+      await p.route('**/ssrs.xml',r=>r.fulfill(fail?{status:503,body:'Synthetic outage'}:{contentType:'application/xml',body:xml}));
+      await p.route('**/db/intake.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},
+        body:fs.readFileSync(path.join(root,'tests','fixtures','intake_report.xml'),'utf8')}));
+      await p.addInitScript(()=>localStorage.setItem('permit-dash-saved-filters',JSON.stringify({rt:'intake'})));
+      const retry=p.locator('#onlineRetry');
+      const blocked=async()=>{
+        await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled && document.getElementById('onlineRetry').offsetWidth);
+        assert.equal(await p.locator('.rec:not(.hidden)').count(),0);
+        assert.ok(await p.locator('#copyListBtn').isDisabled());
+        assert.ok(await p.locator('#cardsArea').isHidden());
+        assert.deepEqual(await p.locator('#queueChips .subchip-n').allTextContents(),Array(5).fill('…'));
+      };
+      await p.goto(origin);await blocked();
+      fail=false;await retry.click();await count(p,1);
+      assert.ok(await p.locator('#copyListBtn').isEnabled());
+      assert.ok(await p.locator('#cardsArea').isVisible());
+      fail=true;await p.locator('#refreshBtn').click();await blocked();
+      fail=false;await retry.click();await count(p,1);
     });
 
     await scenario("6.55: opening straight on Intake, the Ready To Issue chip waits for the main report and never counts Building Code permits", async p=>{
@@ -511,7 +597,7 @@ module.exports = async function (scenario, origin) {
       for (let i=0;i<100&&!mainHits;i++) await p.waitForTimeout(50);
       assert.ok(mainHits>0,'the intake queue loads the main report for the Ready To Issue count');
       release();
-      await p.waitForFunction(()=>/^1\s*Ready To Issue/.test((document.querySelector('#queueChips [data-queue-view=issue]')||{}).innerText||''));
+      await p.waitForFunction(()=>/^1\s*At Permit Issuance/.test((document.querySelector('#queueChips [data-queue-view=issue]')||{}).innerText||''));
       const seen=await p.evaluate(()=>window.__issueChip);
       assert.ok(!seen.includes('2') && !seen.includes('3'), 'Ready To Issue never counted the Building Code or zoning permit: '+seen.join(','));
       assert.equal(seen[seen.length-1],'1');

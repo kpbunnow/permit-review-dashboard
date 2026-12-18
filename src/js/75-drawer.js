@@ -49,10 +49,12 @@ function reviewsTableHtml(p, rt){
     var mine = t.track === view.track;
     var th = thresholdsFor(t.cat, t.sub, t.track);
     var u = ageUrgency(t.days, th);
-    var whose = DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
+    var whose = t.track === "itk" ? "Intake still open" :
+      t.track === "iss" ? onlineAction(t) : DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
     return '<tr' + (mine ? ' class="rd-this"' : '') + ' data-track="' + esc(t.track) + '">' +
       '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') + '</th>' +
-      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub), t.cat, t.sub, t.track) +
+      '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
+        ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow status: ' + esc(t.status) + '</span>' : '') +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
       '<td data-label="Assigned to">' + reviewPersonHtml(t) + '</td>' +
       '<td data-label="Department">' + (t.dept ? esc(t.dept) : '<span class="kv-none">—</span>') + '</td>' +

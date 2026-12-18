@@ -39,7 +39,7 @@ test('the queues sit in the Online Permits tab, load their own source (and the t
   const D = domain();
   const v = D.reviewTypeDef('intake');
   assert.equal(D.reviewTypeDef('issue').label, 'Online Permits');
-  assert.equal(D.reviewTypeDef('issue').queueSelfLabel, 'Ready To Issue');
+  assert.equal(D.reviewTypeDef('issue').queueSelfLabel, 'At Permit Issuance');
   ['intake', 'needinfo', 'intakeother'].forEach(id => {
     assert.equal(D.reviewTypeDef(id).queueOf, 'issue');
     assert.equal(D.reviewTypeDef(id).loadOnOpen, true);
@@ -232,4 +232,30 @@ test('daily observations require successful live coverage and retain their fetch
     assert.equal(D.intakeTrendObservation([...permits.values()],{...good,...change},now),null);
   }
   assert.deepEqual({...D.intakeTrendObservation([],good,now).counts},{intake:0,needinfo:0,other:0});
+});
+
+test('a cleanup record never inherits New submission in text, search or details',()=>{
+  const D=domain(), {permits}=merged(D), p=permits.get('BLDRES-2099-00204');
+  const t=task(D,p);
+  assert.equal(D.taskStatusText('itk',t.status,t.sub,t.recordStatus),'Withdrawn');
+  assert.equal(D.taskStatusText('itk',t.status,t.sub,''),'Status unknown');
+  assert.doesNotMatch(D.buildSearchBlob(p,[],[]),/new submission/i);
+  assert.doesNotMatch(D.drawerHtml(p,'intakeother'),/new submission|this review is done/i);
+  assert.equal(D.reviewTypeDef('intakeother').taskGroup(t),'Withdrawn');
+  assert.equal(D.normalizeSavedFilters({rt:'intakeother',preset:'online-unassigned'}).preset,'online-unassigned');
+  assert.equal(D.normalizeSavedFilters({rt:'issued',preset:'online-unassigned'}).preset,'all');
+});
+
+test('Online Permits needs complete current workflow even when a different source is live',()=>{
+  const D=domain(),now=new Date(), main={at:now,ok:true,rows:0,source:'server',freshness:'live'};
+  assert.equal(D.onlineScopeBlocked({main},now),false);
+  assert.equal(D.onlineScopeBlocked({},now),true);
+  for(const delta of [{ok:false,stale:true},{missingPermits:1},{partial:true},{unsupported:true},
+    {at:new Date(now.getTime()+1000)},{at:new Date(now.getTime()-86400000)},{source:'file'}]){
+    assert.equal(D.onlineScopeBlocked({main:{...main,...delta}},now),true);
+  }
+  const p=merged(D).permits.get('BLDRES-2099-00201');
+  D.STATE.onlineBlocked=true;
+  assert.equal(D.permitInReviewType(p,'intake'),false);
+  assert.equal(D.emailChoices('intake',p).length,0);
 });

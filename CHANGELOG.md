@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.04
+
+- Online Permits separates **At Permit Issuance** from **Ready to issue**. Rows, details and copied lists use the same decision. Conflicting issuance evidence and invalid counts require verification.
+- If Active workflow cannot verify queue membership, Online Permits pauses the list and offers a retry. Other views remain available.
+- See the next action and age basis, choose unassigned items, sort by age and filter Left at Intake by record status. Intake history explains why its totals can differ from queue counts.
+
 ## 7.03
 
 - **Needs Next Inspection** offers a new optional Create Email choice, **Need Inspection - Follow-up**. It gives the last inspection date, how to call the office to schedule, and links to the online portal and the inspection scheduling video. The view's usual default is unchanged.

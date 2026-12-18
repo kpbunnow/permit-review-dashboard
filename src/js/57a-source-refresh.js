@@ -43,6 +43,10 @@ function syncSourceRefresh(){
 }
 
 function wireSourceRefresh(){
+  document.getElementById("onlineRetry").addEventListener("click", function(){
+    var main = document.querySelector('#sourceChoices button[data-source="main"]');
+    if (main) main.click();
+  });
   document.getElementById("sourceChoices").addEventListener("click", function(ev){
     var btn = ev.target.closest("button[data-source]");
     if (!btn || btn.getAttribute("aria-disabled") === "true" || _loadInFlight || !_lastGoodData) return;

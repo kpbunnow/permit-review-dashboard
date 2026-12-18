@@ -215,7 +215,7 @@ function noteIntakeTrend(counts, now){
 function intakeTrendHtml(history, rows){
   history = validIntakeTrend(history);
   var days = Object.keys(history).sort();
-  var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3>';
+  var head = '<section class="m-intake-trend"><h3>Daily counts on this computer</h3><p>All open Intake records before Building Code, Zoning and Sign/Letter exclusions. Queue totals may be lower.</p>';
   if (!days.length) return head + '<p class="m-empty">No counts yet: they are noted each time the intake list loads.</p></section>';
   var first = history[days[0]], last = history[days[days.length - 1]];
   function change(i){
@@ -243,7 +243,8 @@ function intakeDetailHtml(p){
   var t = p.itk_item, none = '<span class="dr-muted">Not reported</span>';
   return '<dl class="dr-kv">' +
     '<dt>Filed</dt><dd>' + (t.filed ? esc(fmtDate(t.filed)) : none) + '</dd>' +
-    '<dt>Intake status</dt><dd>' + (t.status ? esc(t.status) : '<span class="dr-muted">None set (new submission)</span>') +
+    '<dt>Intake status</dt><dd>' + (t.status ? esc(t.status) :
+      '<span class="dr-muted">' + (intakeItemQueue(t) === "intake" ? "None set (new submission)" : "None set") + '</span>') +
       (t.date ? ' <span class="dr-muted">since ' + esc(fmtDate(t.date)) + '</span>' : '') + '</dd>' +
     '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) +
       (t.recordStatusDate ? ' <span class="dr-muted">since ' + esc(fmtDate(t.recordStatusDate)) + '</span>' : '') + '</dd>' +

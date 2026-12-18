@@ -43,13 +43,18 @@ function listCopyRow(r, rt){
   var trk = trackFor(rt);
   var task = p.record_id ? primaryReviewTask(tasksFor(p, trk), trk) : null;
   var clock = rowClock(r, rt);
+  var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
+  // Only controlled reason labels, never free-form comments or names.
+  if (trk === "iss" && task && task.sub === SUB_ISS_VERIFY && task.blockers) status += " — " + task.blockers;
+  if (trk === "itk" && task && task.sub === INTAKE_LEFT_SUB) status += " — Intake still open";
   return [id, p.address ? String(p.address).toUpperCase() : "", p.description || "",
-    task ? taskStaff(task) : "", task ? taskStatusText(trk, task.status, task.sub) : "",
+    task ? taskStaff(task) : "", status,
     clock.date, clock.days === null || isNaN(clock.days) ? "" : clock.days];
 }
 
 function copyList(btn){
   var rt = reviewType();
+  if (onlineUnavailable(reviewTypeDef(rt))) return;
   var rows = listRows().filter(function(r){ return !r.classList.contains("hidden"); })
     .map(function(r){ return listCopyRow(r, rt); });
   var noun = reviewTypeDef(rt).noun || "permits";

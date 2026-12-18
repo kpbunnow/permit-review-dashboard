@@ -117,6 +117,17 @@ function wireFilterControls(){
   });
 
   document.getElementById("queuePreset").addEventListener("change", onQueueChange);
+  document.getElementById("onlineFree").addEventListener("click", function(){
+    var view = reviewTypeDef(reviewType());
+    var queue = document.getElementById("queuePreset");
+    var on = this.getAttribute("aria-pressed") === "true";
+    queue.value = on ? "all" : view.queueOf ? "online-unassigned" : "unassigned";
+    if (!on) barAll(".f-rev").forEach(function(cb){ cb.checked = false; });
+    apply();
+  });
+  document.getElementById("onlineOrder").addEventListener("change", function(){
+    setAgeSort(this.value === "-1" ? -1 : 1);
+  });
   document.getElementById("landTaskType").addEventListener("change", apply);
   document.getElementById("showLandReady").addEventListener("click", function(){
     removeFilter(null);
