@@ -11,6 +11,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import sql_dev as dev  # noqa: E402
+import city_baseline as city  # noqa: E402
 import sql_discovery as discovery  # noqa: E402
 import source_manifest  # noqa: E402
 import serve_dashboard as sd  # noqa: E402
@@ -118,6 +119,46 @@ class LiveAudit(unittest.TestCase):
     def run_audit(self, runner, **kw):
         with mock.patch.object(sd, "_run_sql_report", runner):
             return dev.audit(sd, discovery, live=True, params=kw.pop("params", ["inspections:record=BLD-2099-00001"]), **kw)
+
+    def test_pair_uses_same_inputs_and_excludes_unmeasured_queries_and_values(self):
+        for narrow, params, count in ((True, (), 3), (False, (), 13),
+                                      (False, ("inspections:record=BLD-2099-00001",), 14)):
+            def run(**kw):
+                self.assertTrue(kw["live"])
+                self.assertEqual(kw["params"], params)
+                data = self.run_audit(fake_runner(), params=kw["params"], only=kw["only"],
+                                      baseline=dev.read_baseline(kw["baseline"]) if kw["baseline"] else None)
+                data["commit"] = "bundled"
+                data["queries"][0]["warnings"].append("private marker")
+                return data
+            with (tempfile.TemporaryDirectory() as temp, mock.patch.object(dev, "run_audit", side_effect=run) as pair,
+                  mock.patch.object(city, "fingerprint", return_value=("bundled", "A"))):
+                folder = Path(temp)
+                summary = city.collect(folder, folder, params, narrow)
+                self.assertEqual(pair.call_count, 2)
+                self.assertTrue(summary["paired"])
+                self.assertEqual(len(dev.read_baseline(folder / "baseline.json")["queries"]), count)
+                self.assertEqual(summary["excluded"], ["inspections"] if count == 13 else [])
+                self.assertEqual(len(summary["first"]["slowest_sql"]), 3)
+                self.assertEqual(summary["repeat"]["queries"]["issued"]["query_ms"], 40)
+                self.assertNotIn("private marker", (folder / "TIMINGS.json").read_text())
+                self.assertNotIn("BLD-2099", (folder / "TIMINGS.json").read_text())
+                self.assertFalse((folder / "first-profile.json").exists())
+
+    def test_failed_repeat_or_changed_candidate_never_publishes_a_baseline(self):
+        first = dict(self.run_audit(fake_runner(), only=city.ISSUED, params=[]), commit="bundled")
+        bad = dict(self.run_audit(fake_runner(failing=("issued",)), only=city.ISSUED, params=[]), commit="bundled")
+        for mode in ("failure", "changed"):
+            with (tempfile.TemporaryDirectory() as temp, mock.patch.object(dev, "run_audit", side_effect=[first, bad]),
+                  mock.patch.object(city, "fingerprint", return_value=("bundled", "A")) as fp):
+                folder = Path(temp)
+                if mode == "changed":
+                    fp.side_effect = [("bundled", "A")] * 3 + [("bundled", "B")]
+                    with self.assertRaises(dev.DevError):
+                        city.collect(folder, folder, issued_only=True)
+                else:
+                    self.assertFalse(city.collect(folder, folder, issued_only=True)["paired"])
+                self.assertFalse((folder / "baseline.json").exists())
 
     def test_each_query_is_compiled_then_run_once_with_its_timings_and_types(self):
         runner = fake_runner()

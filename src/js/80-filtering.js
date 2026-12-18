@@ -285,8 +285,8 @@ function filteredTasks(f, permit, allTasks){
 }
 
 // Does the record pass the record-level filters (view, search, groups)?
-function recordPasses(f, r, permit){
-  if (!inReviewType(r, f.rt) || !viewRecordOpen(f.view, permit)) return false;
+function recordPasses(f, r){
+  // The caller has checked membership and open state once for the count.
   if (f.term && !textHasTerm(r.getAttribute("data-search"), f.term)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
@@ -316,7 +316,7 @@ function filterRecords(f){
     var inType = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
     if (inType) out.inType++;
     var allTasks = inType ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
-    var tasks = inType && recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
+    var tasks = inType && recordPasses(f, r) ? filteredTasks(f, permit, allTasks) : [];
     if (tasks.length) {
       countChips(tasks, out);
       tasks = tasks.filter(function(t){ return taskCategoryMatches(f, t); });
@@ -626,7 +626,10 @@ function updateHeaderDates(rt, rows){
     var clock = rowClock(r, rt);
     var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
-    r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
+    // Sort comparisons use the number already computed here, avoiding
+    // two DOM lookups and conversions per comparison.
+    r._sortDays = days !== null && !isNaN(days) ? days : null;
+    r.setAttribute("data-age", r._sortDays === null ? "" : days);
 
     // Thresholds depend on the stage this permit is in, so a plan sitting
     // with a reviewer turns yellow far sooner than one waiting on the
@@ -776,9 +779,7 @@ function sortByAge(){
   var recs = listRows().slice();
   var before = recs.slice();
   recs.sort(function(a, b){
-    var x = a.getAttribute("data-age"), y = b.getAttribute("data-age");
-    var nx = x === "" ? null : parseInt(x, 10);
-    var ny = y === "" ? null : parseInt(y, 10);
+    var nx = a._sortDays, ny = b._sortDays;
     if (nx === null && ny === null) return 0;
     if (nx === null) return 1;
     if (ny === null) return -1;

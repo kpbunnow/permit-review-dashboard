@@ -59,6 +59,10 @@ class VerificationKitTests(unittest.TestCase):
                     self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(), expected)
                 self.assertIn("Permit_Review_Dashboard.html", archive.namelist())
                 self.assertIn("tools/sql_dev.py", archive.namelist())
+                self.assertIn("tools/city_baseline.py", archive.namelist())
+                launcher = archive.read("City_SQL_Baseline.bat")
+                self.assertNotIn(b"\n", launcher.replace(b"\r\n", b""))
+                self.assertLess(launcher.index(b"choice /c YN"), launcher.index(b"--live"))
                 self.assertIn("docs/NEXT_SESSION.md", archive.namelist())
                 guide = archive.read("docs/NEXT_SESSION.md").decode("utf-8")
                 for link in re.findall(r"\]\(([^\s)]+)\)", guide):
@@ -77,6 +81,9 @@ class VerificationKitTests(unittest.TestCase):
                 [sys.executable, "tools/sql_discovery.py", "search", "SYNTHETIC", "--fixture",
                  "tests/fixtures/sql_metadata.json"],
                 cwd=os.path.join(temp, "kit"), capture_output=True, timeout=20, check=False)
+            offline = subprocess.run([sys.executable, "tools/city_baseline.py", "--issued-only"],
+                                     cwd=os.path.join(temp, "kit"), capture_output=True, timeout=25, check=True)
+            self.assertIn(b"SQL executed: no. Queries checked: 3", offline.stdout)
             preflight = subprocess.run(
                 [sys.executable, "tools/sql_dev.py", "check", "issued"],
                 cwd=os.path.join(temp, "kit"), capture_output=True, timeout=20, check=False)

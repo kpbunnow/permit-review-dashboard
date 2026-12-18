@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.99
+
+- **Issued Permits** opens faster on large lists. It reads XML attributes with less overhead and builds fewer hidden fields. Reports that finish together share a list update. A slow connection still lets the available data appear.
+- The separate **SQL verification kit** can measure a first and repeat run, rank queries and save a timing summary. It runs on demand on an authorized city PC.
+
 ## 6.98
 
 - **Online Permits shows who the Intake task is assigned to** (maintainer's request). The Intake, Needs Information and Left at Intake rows read "Intake: <name>" with the person Accela assigns the Intake task to, and **Filters → Staff** lists those names. Before, every intake row showed nobody, even when Accela had someone assigned. A record nobody is assigned to still shows a dash. These rows are still not counted as anyone's review work in My work.

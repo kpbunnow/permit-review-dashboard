@@ -9,7 +9,9 @@ function collapse(s){
 }
 function esc(s){
   if (s == null) return "";
-  return String(s)
+  var value = String(s);
+  if (!/[&<>"']/.test(value)) return value;
+  return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

@@ -290,10 +290,16 @@ function fetchReportText(provider){
 function fetchReportTextOnce(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
+  var tokenAtStart = provider.fetchToken;
   var previous = provider.source === "server" && provider.snapshot && provider.snapshotToken;
   return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal,
     headers: provider.merge ? {"X-Dashboard-Snapshot": previous || "new"} : {}})
-    .then(function(response){ return readReportBody(response, provider.maxBytes || 0, provider.label).then(function(body){
+    .then(function(response){
+      // Only an answer already arriving can extend a pending list paint.
+      // A later request or file load invalidates this marker by identity.
+      if (response.ok && tokenAtStart && provider.fetchToken === tokenAtStart)
+        provider.readingToken = tokenAtStart;
+      return readReportBody(response, provider.maxBytes || 0, provider.label).then(function(body){
       var text = body.text;
       if (!response.ok) {
         if (response.status === 413 && provider.maxBytes) throw reportLimitError(provider.label);
@@ -326,7 +332,10 @@ function fetchReportTextOnce(provider){
       else if (err.name === "TypeError" && !err.stage) err.network = true;
       if (!err.stage) err.stage = "fetch";
       throw err;
-    }).then(function(got){ clearTimeout(timer); return got; }, function(err){ clearTimeout(timer); throw err; });
+    }).finally(function(){
+      if (provider.readingToken === tokenAtStart) provider.readingToken = null;
+      clearTimeout(timer);
+    });
 }
 
 // Foundation F3: an answer in a NEWER format than this page understands is
@@ -511,14 +520,27 @@ function ensureSources(){
 // model once per answer was especially costly for issued contacts/summary.
 // Each batch has its original load sequence: a newer Refresh/file load wins.
 var _reportPaintBatches = new Map();
-function scheduleReportPaint(seq){
+function scheduleReportPaint(seq, group){
   if (_reportPaintBatches.has(seq)) return _reportPaintBatches.get(seq);
   var pending = new Promise(function(resolve, reject){
-    setTimeout(function(){
+    var turns = CONFIG.SOURCE_PAINT_EXTRA_TURNS;
+    function paint(){
+      // Large lists can still be transferring when the first body parses.
+      // Yield a few short turns for siblings in that case only. Never hold
+      // the list for a companion still waiting on SQL or a stuck transfer.
+      if (seq === _loadSeq && group && turns > 0 && group.some(function(id){
+        var p = REPORT_SOURCES[id];
+        return p.loading && p.fetchSeq === seq && p.fetchToken && p.fetchToken === p.readingToken;
+      })) {
+        turns--;
+        setTimeout(paint, CONFIG.SOURCE_PAINT_BATCH_MS);
+        return;
+      }
       _reportPaintBatches.delete(seq);
       try { if (seq === _loadSeq) paintAvailableReports(); resolve(); }
       catch (err) { reject(err); }
-    }, CONFIG.SOURCE_PAINT_BATCH_MS);
+    }
+    setTimeout(paint, CONFIG.SOURCE_PAINT_BATCH_MS);
   });
   _reportPaintBatches.set(seq, pending);
   return pending;
@@ -592,7 +614,10 @@ function loadReports(seq, only){
         })) { updateReportMetadata(); return; }
         // Review views keep their immediate delivery; batch only the large
         // record-view joins whose repeated rebuilds dominate loading time.
-        if (viewFamily(reviewType()) !== "review") return scheduleReportPaint(seq);
+        if (viewFamily(reviewType()) !== "review") {
+          var parent = provider.companionOf || id;
+          return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
+        }
         paintAvailableReports();
       });
     provider.inFlight = pending;

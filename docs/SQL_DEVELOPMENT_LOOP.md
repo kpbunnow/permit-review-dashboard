@@ -112,8 +112,8 @@ result columns and key, so a query whose output changes shows up in review.
 On an authorized city PC, `--live` asks SQL Server itself:
 
 ```powershell
-python tools/sql_dev.py audit --live --write-baseline baseline.json --output audit.json
-python tools/sql_dev.py audit --live --baseline baseline.json --output audit.json
+python tools/sql_dev.py audit --live --write-baseline baseline.json --output first.json
+python tools/sql_dev.py audit --live --baseline baseline.json --output repeat.json
 ```
 
 For each query, in order:
@@ -165,6 +165,52 @@ Check for `baseline_written: true` after requesting a baseline. A failed run,
 missing profile or narrower selection that would drop existing queries
 leaves the old file alone. Use a separate filename for a smaller selection.
 Keep the baseline beside the kit on the city PC. Never commit it.
+
+## Capture the city baseline
+
+Use the **6.99 or newer SQL verification kit** outside the installed dashboard.
+Keep previous runs in place. Use a new folder for each version. No Git,
+staff update or database credentials file is needed.
+
+1. On the authorized Windows PC, extract the entire kit to a short, writable
+   local path. Use the city network and your normal Windows account. Allow
+   time for two passes over the registry. Avoid other heavy activity.
+2. Double-click `City_SQL_Baseline.bat`. Choose **Y** only in the agreed
+   test window. Each pass compiles and profiles each eligible read in sequence.
+   Both use the same verified candidate. Do not update the kit mid-run.
+3. Open the new `.sql-dev/timing-…` folder named in the window. In
+   `TIMINGS.json`, check `paired`, `scope`, `excluded` and the individual query
+   states. The default measures 13 queries. It skips `inspections`, which
+   needs one permit. Both issued companions are included.
+4. A successful pair keeps the first profile as `baseline.json` for future
+   `audit --baseline` comparisons. Keep that file and both detailed audits
+   local. Review **TIMINGS.json** before sharing only that summary. It has
+   counts, phase timings, query hashes, ranks, version and timestamps.
+5. If `paired` is false, check failures and warnings in the local audit.
+   A failed pair cannot replace a previous baseline. An incomplete first
+   pass stops before the repeat. Changed inputs or a date change require
+   a fresh run. Do not combine different revisions, roles or workloads.
+
+Optional commands from the extracted folder:
+
+```powershell
+python tools/city_baseline.py
+python tools/city_baseline.py --live --issued-only
+python tools/city_baseline.py --live --include-record
+```
+
+The first command checks the registry offline. The second measures just
+`issued`, `issued_contacts` and `issued_inspections`. Use it to isolate an
+Issued Permits slowdown or when an unrelated query blocks the full run.
+The third measures all 14 with a local permit entered at the hidden prompt.
+Use a valid issued permit you may access. Do not include it in shared notes.
+
+For the staff experience, separately open Issued Permits and save its
+aggregate Support details timings. Compare a first open with Refresh data.
+An unchanged response may reuse the browser copy. The SQL audit always
+performs the reads and does not measure the browser or a warm dashboard cache.
+Record workstation role and time window locally. These measurements alone
+do not establish permissions for a second account.
 
 ## Measure and prioritize slow reads
 
