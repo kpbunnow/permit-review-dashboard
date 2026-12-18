@@ -35,9 +35,30 @@ function sendSelectedEmails(btn){
   method.options[1].disabled = window.location.protocol === "file:";
   method.options[2].textContent = CONFIG.EMAIL_MODE === "owa" ? "Outlook web · plain text (To only)" : "Mail app · plain text (To only)";
   method.value = inAppWindow() ? "open" : method.options[1].disabled ? "plain" : "download";
+  if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
   paintEmail();
   document.getElementById("emailDialog").showModal();
   document.querySelector("#emailDialog .em-grid").scrollTop = 0;
+}
+
+// Reuse the one-permit Full details request only for a selected template.
+// Keep potentially private comments outside the message until staff opt in.
+function loadEmailInspection(draft){
+  var p = draft.permit, summary = p.isd_item && p.isd_item.insp;
+  var status = em("InspectionStatus");
+  var missing = "No verified notes available. Enter the notes yourself or remove the field.";
+  status.textContent = missing;
+  if (!summary || !summary.known || !summary.done || !summary.lastId || !summary.lastDate) return;
+  status.textContent = "Checking the last completed inspection…";
+  scopedFetch("inspections", {record: p.record_id}).then(function(entry){
+    if (_emailDraft !== draft) return;
+    var notes = emailInspectionNotes(p, summary, entry);
+    status.textContent = notes ? fmtDate(summary.lastDate) + " · Check that these notes can be shared with the recipient." : missing;
+    em("InspectionText").textContent = notes;
+    em("UseNotes").hidden = !notes;
+  }).catch(function(){
+    if (_emailDraft === draft) status.textContent = missing;
+  });
 }
 
 function emailInputs(draft){
@@ -67,6 +88,7 @@ function paintEmail(){
   var draft = _emailDraft;
   if (!draft || draft.busy) return null;
   var data = emailInputs(draft), method = em("Method").value;
+  em("Inspection").hidden = !draft.template.usesInspectionNotes || em("Body").value.indexOf(INSPECTION_NOTES_PROMPT) < 0;
   var rendered = emailRender(data.body), issue = emailIssue(data, rendered, method);
   var plan = method === "plain" && !issue ? planEmail(data.to, data.subject, rendered.plain) : null;
   if (plan && plan.url.length > CONFIG.EMAIL_MAX_LINK) issue = "Too many recipients for a mail link. Choose a formatted draft.";
@@ -160,11 +182,18 @@ function wireEmail(){
     _emailDraft = null;
     em("People").replaceChildren();
     ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
-    ["Context", "PreviewSubject", "Preview", "Notice"].forEach(function(k){ em(k).textContent = ""; });
+    em("Inspection").hidden = em("UseNotes").hidden = true;
+    ["Context", "PreviewSubject", "Preview", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
     em("Cancel").textContent = "Cancel";
   });
   em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };
   em("Open").onclick = deliverEmail;
+  em("UseNotes").onclick = function(){
+    var body = em("Body");
+    body.value = body.value.split(INSPECTION_NOTES_PROMPT).join(em("InspectionText").textContent);
+    body.focus();
+    paintEmail();
+  };
   em("Insert").onclick = function(){
     var body = em("Body");
     body.setRangeText("\n{" + em("Link").value + "}\n", body.selectionStart, body.selectionEnd, "end");

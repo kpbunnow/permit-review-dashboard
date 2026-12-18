@@ -46,11 +46,13 @@ class TemplateStudio(unittest.TestCase):
     def test_all_views_accept_the_same_fields(self):
         studio = (Path(__file__).resolve().parents[1] / "tools/Email_Template_Studio.html").read_text(encoding="utf-8")
         fields = re.search(r"var fieldList=\{(.*?)\};", studio, re.S)[1]
-        self.assertEqual(set(re.findall(r'(\w+):"', fields)), FIELDS | {"paymentSection"})
-        self.assertFalse(set(LINKS) & (FIELDS | {"paymentSection"}))
+        self.assertEqual(set(re.findall(r'(\w+):"', fields)), FIELDS | {"paymentSection", "inspectionNotes"})
+        self.assertFalse(set(LINKS) & (FIELDS | {"paymentSection", "inspectionNotes"}))
         text = " ".join("{%s}" % field for field in FIELDS)
         for view in VIEWS:
-            validate(pack(view=view, subject="{team} {work} {issued}", body=text + "\n{paymentSection}"), LINKS)
+            validate(pack(view=view, subject="{team} {work} {issued}", body=text + "\nNotes: {inspectionNotes}\n{paymentSection}"), LINKS)
+        with self.assertRaises(ValueError):
+            validate(pack(subject="{inspectionNotes}"), LINKS)
 
     def test_only_reviewed_directory_reaches_both_renderers(self):
         key = "link_guidelines"

@@ -1821,6 +1821,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .em-edit,.em-review { padding:18px 22px; overflow-wrap:anywhere; }
 .em-review { background:var(--bg); border-left:1px solid var(--line); }
 .em-review h3 { text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-size:12px; }
+#emInspection { margin-top:12px; padding:10px; border-left:3px solid var(--accent); background:var(--accent-bg); font-size:14px; }
+#emInspectionText { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; }
+#emInspectionText:not(:empty) { margin:8px 0; }
 #emPreviewSubject { font-weight:650; color:var(--ink); font-size:16px; margin:10px 0 16px; }
 #emPreview { white-space:pre-wrap; font-size:15px; line-height:1.55; }
 #emPreview a { color:var(--accent-text); text-decoration:underline; }
@@ -2253,6 +2256,12 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
       </fieldset>
       <label for="emSubject">Subject</label><input id="emSubject" autocomplete="off">
+      <div id="emInspection" hidden>
+        <strong>Last inspection notes</strong>
+        <div id="emInspectionStatus" role="status"></div>
+        <div id="emInspectionText"></div>
+        <button type="button" id="emUseNotes" hidden>Insert reviewed notes</button>
+      </div>
       <label for="emBody">Message</label><textarea id="emBody" rows="10" spellcheck="true"></textarea>
       <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
         <button type="button" id="emInsert">Insert link</button></div>
@@ -6837,7 +6846,7 @@ var REPORT_SOURCES = {
     records: false, companionOf: "issued", usedBy: "the Needs Inspection, Needs Next Inspection, Failed Inspection Needs Follow-up, About To Expire, Need Renewal Or Final Inspection and Expired Close Permit queues",
     contract: {grain: "one row per issued permit", keys: ["RecordID"], home: null,
       scope: "the inspection counts, latest completed inspection and next scheduled date of each permit the issued-permit summary lists; says nothing about other permits", complete: true,
-      schema: 1, nullable: ["NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult"],
+      schema: 1, nullable: ["NextInspectionDate", "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId"],
       depends: [], enriches: ["issued"], bounds: {window: "permits issued in the last 1097 days", limit: 90000, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" },
   // Database only (58-tasks.js). Last, so the permits it attaches to exist.
@@ -8331,6 +8340,7 @@ function issuedInspectionSummary(row){
     done: done === null ? 0 : done,
     pending: pending === null ? 0 : pending,
     nextDate: parseDate(clean(row.NextInspectionDate)),
+    lastId: clean(row.LastInspectionId),
     lastDate: parseDate(clean(row.LastInspectionDate)),
     lastType: clean(row.LastInspectionType),
     lastResult: clean(row.LastInspectionResult)
@@ -14364,6 +14374,22 @@ function renderPhoneButton(phone){
 // ============================================================================
 // EMAIL MODEL — build only for an open contact panel or draft.
 // ============================================================================
+var INSPECTION_NOTES_PROMPT = "[ENTER LAST INSPECTION NOTES]";
+
+// The summary and Full details can be fetched at different times. Never
+// substitute an older comment, even for the same inspection type and date.
+function emailInspectionNotes(p, summary, entry){
+  if (!summary || !summary.known || !summary.done || !summary.lastId || !summary.lastDate ||
+      entry.source !== "server" || entry.freshness !== "live" || entry.nextCursor) return "";
+  var rows = inspectionRows(p, entry.rows), latest = rows[0];
+  if (!latest || rows.length !== summary.done || clean(latest.InspectionId) !== summary.lastId ||
+      rows.some(function(r, i){ return i && clean(r.InspectionId) === summary.lastId; }) ||
+      fmtDate(parseDate(latest.InspectionDate)) !== fmtDate(summary.lastDate) ||
+      clean(latest.InspectionType) !== summary.lastType || clean(latest.Result) !== summary.lastResult) return "";
+  // A result comment is plain text, never a project link or field code.
+  return clean(latest.ResultComment).replace(/\r\n?/g, "\n").replace(/\{/g, "(").replace(/\}/g, ")");
+}
+
 function emailFields(p, scope){
   // A description pasted into Accela may itself contain a link code. Only
   // staff edits and the template may insert links. Treat source braces as text.
@@ -14446,9 +14472,11 @@ function projectEmailTemplate(item){
   var scope = templateScopeFor(item.view);
   var t = emailTemplate("studio_" + item.id, scope, item.name, "", item.rule === "manual" ? "" : item.rule);
   t.view = item.view;
+  t.usesInspectionNotes = item.body.indexOf("{inspectionNotes}") !== -1;
   function fill(text, p){
     var fields = emailFields(p, scope);
     fields.request = "[REQUEST]";
+    fields.inspectionNotes = INSPECTION_NOTES_PROMPT;
     var view = reviewTypeDef(item.view);
     fields.review = view.queueLabel || view.queueSelfLabel || view.label;
     // The Intake wording asserts online payment is available. Other views
@@ -17641,9 +17669,30 @@ function sendSelectedEmails(btn){
   method.options[1].disabled = window.location.protocol === "file:";
   method.options[2].textContent = CONFIG.EMAIL_MODE === "owa" ? "Outlook web · plain text (To only)" : "Mail app · plain text (To only)";
   method.value = inAppWindow() ? "open" : method.options[1].disabled ? "plain" : "download";
+  if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
   paintEmail();
   document.getElementById("emailDialog").showModal();
   document.querySelector("#emailDialog .em-grid").scrollTop = 0;
+}
+
+// Reuse the one-permit Full details request only for a selected template.
+// Keep potentially private comments outside the message until staff opt in.
+function loadEmailInspection(draft){
+  var p = draft.permit, summary = p.isd_item && p.isd_item.insp;
+  var status = em("InspectionStatus");
+  var missing = "No verified notes available. Enter the notes yourself or remove the field.";
+  status.textContent = missing;
+  if (!summary || !summary.known || !summary.done || !summary.lastId || !summary.lastDate) return;
+  status.textContent = "Checking the last completed inspection…";
+  scopedFetch("inspections", {record: p.record_id}).then(function(entry){
+    if (_emailDraft !== draft) return;
+    var notes = emailInspectionNotes(p, summary, entry);
+    status.textContent = notes ? fmtDate(summary.lastDate) + " · Check that these notes can be shared with the recipient." : missing;
+    em("InspectionText").textContent = notes;
+    em("UseNotes").hidden = !notes;
+  }).catch(function(){
+    if (_emailDraft === draft) status.textContent = missing;
+  });
 }
 
 function emailInputs(draft){
@@ -17673,6 +17722,7 @@ function paintEmail(){
   var draft = _emailDraft;
   if (!draft || draft.busy) return null;
   var data = emailInputs(draft), method = em("Method").value;
+  em("Inspection").hidden = !draft.template.usesInspectionNotes || em("Body").value.indexOf(INSPECTION_NOTES_PROMPT) < 0;
   var rendered = emailRender(data.body), issue = emailIssue(data, rendered, method);
   var plan = method === "plain" && !issue ? planEmail(data.to, data.subject, rendered.plain) : null;
   if (plan && plan.url.length > CONFIG.EMAIL_MAX_LINK) issue = "Too many recipients for a mail link. Choose a formatted draft.";
@@ -17766,11 +17816,18 @@ function wireEmail(){
     _emailDraft = null;
     em("People").replaceChildren();
     ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
-    ["Context", "PreviewSubject", "Preview", "Notice"].forEach(function(k){ em(k).textContent = ""; });
+    em("Inspection").hidden = em("UseNotes").hidden = true;
+    ["Context", "PreviewSubject", "Preview", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
     em("Cancel").textContent = "Cancel";
   });
   em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };
   em("Open").onclick = deliverEmail;
+  em("UseNotes").onclick = function(){
+    var body = em("Body");
+    body.value = body.value.split(INSPECTION_NOTES_PROMPT).join(em("InspectionText").textContent);
+    body.focus();
+    paintEmail();
+  };
   em("Insert").onclick = function(){
     var body = em("Body");
     body.setRangeText("\n{" + em("Link").value + "}\n", body.selectionStart, body.selectionEnd, "end");

@@ -1813,6 +1813,9 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 .em-edit,.em-review { padding:18px 22px; overflow-wrap:anywhere; }
 .em-review { background:var(--bg); border-left:1px solid var(--line); }
 .em-review h3 { text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-size:12px; }
+#emInspection { margin-top:12px; padding:10px; border-left:3px solid var(--accent); background:var(--accent-bg); font-size:14px; }
+#emInspectionText { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; }
+#emInspectionText:not(:empty) { margin:8px 0; }
 #emPreviewSubject { font-weight:650; color:var(--ink); font-size:16px; margin:10px 0 16px; }
 #emPreview { white-space:pre-wrap; font-size:15px; line-height:1.55; }
 #emPreview a { color:var(--accent-text); text-decoration:underline; }

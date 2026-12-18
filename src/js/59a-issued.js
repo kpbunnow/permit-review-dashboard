@@ -80,6 +80,7 @@ function issuedInspectionSummary(row){
     done: done === null ? 0 : done,
     pending: pending === null ? 0 : pending,
     nextDate: parseDate(clean(row.NextInspectionDate)),
+    lastId: clean(row.LastInspectionId),
     lastDate: parseDate(clean(row.LastInspectionDate)),
     lastType: clean(row.LastInspectionType),
     lastResult: clean(row.LastInspectionResult)

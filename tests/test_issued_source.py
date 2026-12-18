@@ -295,7 +295,7 @@ class IssuedInspectionSummaryTests(unittest.TestCase):
     inspection table, so the issued list never waits for it."""
 
     COLUMNS = ("InspectionsDone", "InspectionsPending", "NextInspectionDate",
-               "LastInspectionDate", "LastInspectionType", "LastInspectionResult")
+               "LastInspectionDate", "LastInspectionType", "LastInspectionResult", "LastInspectionId")
 
     def text(self):
         # remote_text shows the batch quoted twice over; read it back unquoted.
@@ -336,7 +336,8 @@ class IssuedInspectionSummaryTests(unittest.TestCase):
         self.assertIn("CASE WHEN ISNULL(I.INSP_RESULT_TYPE,'') = ''\n                  AND I.G6_STATUS = 'Scheduled' THEN 1 ELSE 0 END AS Pending", text)
         # The latest completed one is numbered among completed ones only.
         self.assertIn("I.B1_PER_ID3, d.Done", text)
-        self.assertIn("i.Done = 1 AND i.Newest = 1", text)
+        self.assertIn("i.Done = 1 AND i.Newest = 1 THEN i.InspectionId END) AS LastId", text)
+        self.assertIn("CONVERT(varchar(20), I.G6_ACT_NUM) AS InspectionId", text)
 
     def test_counts_and_dates_only(self):
         for field in ("GA_FNAME", "GA_LNAME", "BACTIVITY_COMMENT", "CLOBTEXT", "TEXT,"):

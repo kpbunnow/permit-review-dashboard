@@ -6,7 +6,7 @@
 
 1. Choose **New template**, or open one of the 11 examples and select **Duplicate**. Examples are drafts for discussion. Use fictional information only.
 2. Give it a short name that staff can recognize. Choose the exact dashboard view. The default offers it as an extra option for any record in that view. Choose a narrower rule if the wording depends on a review stage. Changing the view resets the rule.
-3. Choose **Insert field**. Select **Subject** or **Message**, then search or browse the list. Every view offers the same 19 text fields. Use the request field when staff need to type missing items. Staff fill in any bracketed values before opening the draft. The payment paragraph goes on its own line in the message. It disappears unless the record has a positive balance. Only the **New Intake only** rule uses the online payment wording.
+3. Choose **Insert field**. Select **Subject** or **Message**, then search or browse the list. Every view offers the same fields. Use the request field when staff need to type missing items. Staff fill in any bracketed values before opening the draft. The payment paragraph goes on its own line in the message. It disappears unless the record has a positive balance. Only the **New Intake only** rule uses the online payment wording.
 4. Choose **Insert link** and then **Add a link**. Enter the text the applicant should see and the full public HTTPS address. Choose **Save and insert**. Keep the code on its own line. Select **Edit** beside a custom link to update it across this library. You can remove it once no messages use it. Leave out private records, sign-in tokens and personal details.
 5. Check the preview with a complete record, no balance and missing details. **Download Outlook test** creates an unsent sample with no recipients. Discard the test after checking the layout. The sample uses fictional contact details.
 
@@ -15,9 +15,24 @@
 - Record number, property address, work description, combined summary, items staff must type and dashboard view
 - Balance due, filing date, issue date, permit type and record status
 - Preservation email and phone, historic district and designation
-- Last inspection date, type and result, and next inspection date
+- Last inspection date, type, status / result and notes, and next inspection date
 
-Availability of actual values depends on the record and reports loaded. Choose **Missing details** in the preview to see which values staff may need to enter. Check all amounts and dates. A field does not fetch more data. Internal comments, staff notes and recipient lists stay out of the field picker.
+Availability of actual values depends on the record and reports loaded. Choose **Missing details** in the preview to see which values staff may need to enter. Check all amounts and dates. Personal tracking notes and recipient lists stay out of the field picker.
+
+### Last completed inspection
+
+Choose **Insert field → Message** and search for **last inspection**. For example, use this in a follow-up template.
+
+```text
+On {lastInspection}, the {inspectionType} inspection result was {inspectionResult}.
+
+Inspector’s notes
+{inspectionNotes}
+```
+
+Studio shows fictional notes. In dashboard 7.05 or later, choosing a template with **Last inspection notes** checks the result comment in Full details for that permit. Read it first. Select **Insert reviewed notes** to add it to the message. Edit out private details and check the preview. Notes cannot go in the subject.
+
+If the last completed inspection has no comment, the two reports disagree or details are unavailable, enter the appropriate wording or remove the field. The dashboard never uses an older comment.
 
 ## Save work and hand it off
 

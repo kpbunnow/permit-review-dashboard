@@ -228,7 +228,8 @@ var fieldList={
   amount:"Balance due",paymentSection:"Payment paragraph for a positive balance",
   filed:"Date filed or opened",issued:"Issue date",permitType:"Permit type",recordStatus:"Record status",
   team:"Preservation email",phone:"Preservation phone",historicDistrict:"Historic district",designation:"Historic designation",
-  lastInspection:"Last inspection date",inspectionType:"Last inspection type",inspectionResult:"Last inspection result",
+  lastInspection:"Last inspection date",inspectionType:"Last inspection type",inspectionResult:"Last inspection status / result",
+  inspectionNotes:"Last inspection notes",
   nextInspection:"Next inspection date"
 };
 var customLinks={};
@@ -246,6 +247,7 @@ function issue(t){
       if(/[{}]/.test(line.replace(/\{[a-zA-Z][a-zA-Z0-9_]*\}/g,"")))return "Check the braces in the "+key+". Use Insert field.";
       for(var code of line.match(/\{[a-zA-Z][a-zA-Z0-9_]*\}/g)||[]){
         var k=code.slice(1,-1);
+        if(k==="inspectionNotes"&&key==="subject")return "Use last inspection notes in the message only.";
         if(linkPair(k)||k==="paymentSection"){
           if(key==="subject"||line.trim()!==code)return "Place "+code+" on its own line in the message.";
         }else if(!own(allowed,k))return code+" is unavailable in this "+key+". Use Insert field.";
@@ -261,12 +263,12 @@ function convert(t){
     review:views[t.view].replace(/^Online · /,""),amount:missing?"[BALANCE]":scenario==="zero"?"$0.00":"$125.50",
     filed:"01/04/2099",issued:"02/01/2099",permitType:"Residential alteration",recordStatus:"Issued",
     historicDistrict:"Example District",designation:"Local landmark",lastInspection:"02/09/2099",
-    inspectionType:"Framing",inspectionResult:"Passed",nextInspection:"02/23/2099",
+    inspectionType:"Framing",inspectionResult:"Passed",inspectionNotes:"Framing meets the approved plans.",nextInspection:"02/23/2099",
     paymentSection:scenario==="default"?(t.rule==="intake"?payment.replace("{amount}","$125.50"):"Balance due: $125.50"):""};
   if(missing){
     var prompts={filed:"FILED DATE",issued:"ISSUE DATE",permitType:"PERMIT TYPE",recordStatus:"RECORD STATUS",
       historicDistrict:"DISTRICT",designation:"DESIGNATION",lastInspection:"LAST INSPECTION DATE",
-      inspectionType:"INSPECTION TYPE",inspectionResult:"INSPECTION RESULT",nextInspection:"NEXT INSPECTION DATE"};
+      inspectionType:"INSPECTION TYPE",inspectionResult:"INSPECTION RESULT",inspectionNotes:"LAST INSPECTION NOTES",nextInspection:"NEXT INSPECTION DATE"};
     Object.keys(prompts).forEach(function(k){data[k]="[ENTER "+prompts[k]+"]"});
   }
   data.summary=data.address+" "+data.record+(missing?"":" - "+data.work);
@@ -477,10 +479,10 @@ function picker(isLink){
   function choice(k){
     var pair=isLink&&linkPair(k),b=node("button"),name=node("span",isLink?pair[0]:fieldList[k]);
     b.dataset.code=k;
-    var block=k==="paymentSection";
-    name.append(node("small",isLink?pair[1]:"{"+k+"}"+(block?" · Message only":"")));
+    var block=k==="paymentSection",notes=k==="inspectionNotes";
+    name.append(node("small",isLink?pair[1]:"{"+k+"}"+(notes?" · Message only · Staff review before inserting":block?" · Message only":"")));
     b.append(icon(isLink?"link":"field"),name);
-    b.disabled=block&&target==="subject";
+    b.disabled=(block||notes)&&target==="subject";
     b.onclick=function(){closeDialog();insert("{"+k+"}",isLink||block)};
     if(isLink&&own(customLinks,k)){
       var row=node("div",null,"linkRow"),change=node("button","Edit");
@@ -595,6 +597,7 @@ el("help").onclick=function(){
   ["Start with a sample or choose New template. All examples are drafts for review. Use fictional details only.",
    "Choose a dashboard view. Staff select your template manually. Pick a narrower rule if the message depends on the review stage.",
    "Choose Insert field, then Subject or Message. All views offer the same fields. Staff replace [REQUEST] and missing values before opening a draft. The payment paragraph goes in the message and only appears for a positive balance.",
+   "Choose Last inspection notes in Message. The preview uses a sample. In the dashboard, review the latest result comment before selecting Insert reviewed notes. Remove any private details.",
    "Choose Insert link, then Add a link. Enter the text people will see and the public HTTPS address. Keep each link code on its own line. Only links used in selected templates go into a project export.",
    "Check the sample record, missing details and plain text. The preview uses a fictional preservation contact. The dashboard uses its configured team details.",
    "Save library downloads all your drafts. Use Open file to restore them on another computer. Keep a backup even if your browser saves changes.",

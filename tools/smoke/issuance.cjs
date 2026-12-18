@@ -119,6 +119,55 @@ module.exports = async function (scenario, origin) {
       await count(p,3);
     });
 
+    await scenario("Inspection notes in a Studio draft wait for staff review and preserve edits", async p=>{
+      const item={id:"notes",view:"issued",rule:"manual",name:"Result",subject:"Result for {record}",
+        body:"{lastInspection} {inspectionType} {inspectionResult}\n{inspectionNotes}"};
+      const html=fs.readFileSync(path.join(root,"Permit_Review_Dashboard.html"),"utf8")
+        .replace("EMAIL_TEMPLATES.concat([","EMAIL_TEMPLATES.concat(["+JSON.stringify(item)+",");
+      await p.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
+      const id="ISD-2099-0088", day=new Date().toISOString().slice(0,10);
+      const answer=(name,attrs,schema,scope="")=>({contentType:"application/xml",
+        headers:{"X-Dashboard-Freshness":"live","X-Dashboard-Schema":schema},
+        body:'<Report xmlns="'+name+'" Name="'+name+'" DashboardSource="database" '+scope+'><Rows><Details_Collection>'+
+          '<Details RecordID="'+id+'" '+attrs+'/></Details_Collection></Rows></Report>'});
+      await p.route("**/db/issued.xml",r=>r.fulfill(answer("DashboardIssuedPermits",
+        'IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"',"3")));
+      await p.route("**/db/issued_contacts.xml",r=>r.fulfill(answer("DashboardIssuedContacts",
+        'Kind="application" ContactType="Application contact" Email="test@example.com" Name="Example" SortOrder="4"',"1")));
+      await p.route("**/db/issued_inspections.xml",r=>r.fulfill(answer("DashboardIssuedInspections",
+        'InspectionsDone="1" InspectionsPending="0" LastInspectionId="3" LastInspectionDate="'+day+'" LastInspectionType="Final" LastInspectionResult="Failed"',"1")));
+      let release, hits=0;
+      const held=new Promise(resolve=>{release=resolve;});
+      await p.route("**/db/inspections.xml*",async r=>{
+        hits++; await held;
+        await r.fulfill(answer("DashboardInspections",
+          'InspectionId="3" InspectionDate="'+day+'" InspectionType="Final" Result="Failed" ResultType="DENIED" ResultComment="Recheck &lt;door&gt;."',
+          "1",'DashboardScope="record='+id+'" DashboardSchema="1"'));
+      });
+      await p.goto(origin); await count(p,4);
+      await p.locator("input[name=rt][value=issued]").locator("..").click();
+      const rec=p.locator('.rec[data-record-id="'+id+'"]');
+      await rec.getByText(/Last inspection .*Failed/).first().waitFor();
+      await rec.locator(".cbtn").click();
+      await rec.locator(".pick").first().check();
+      await rec.locator(".tmpl-toggle").click();
+      await rec.locator('input[value="studio_notes"]').check();
+      assert.equal(hits,0);
+      await rec.locator(".emailsel").click();
+      assert.match(await p.inputValue("#emBody"),/Final Failed\n\[ENTER LAST INSPECTION NOTES\]/);
+      await p.fill("#emBody","My edit\n"+await p.inputValue("#emBody"));
+      release();
+      await p.locator("#emUseNotes").waitFor();
+      assert.equal(hits,1);
+      assert.equal(await p.isDisabled("#emOpen"),true);
+      assert.doesNotMatch(await p.innerText("#emPreview"),/Recheck/);
+      await p.click("#emUseNotes");
+      assert.match(await p.innerText("#emPreview"),/^My edit[\s\S]*Recheck <door>\./);
+      assert.equal(await p.isDisabled("#emOpen"),false);
+      await p.click("#emCancel");
+      await p.waitForFunction(()=>!document.querySelector("#emInspectionText").textContent);
+    });
+
     await scenario("Issued permits (6.33): contacts load with the view; Full details lists completed inspections, with Try again", async p=>{
       const day=new Date().toISOString().slice(0,10);
       const row=id=>'<Details RecordID="'+id+'" IssuedDate="'+day+'" RecordGroup="Permitting" RecordType="Building" Status="Issued"/>';

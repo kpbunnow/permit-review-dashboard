@@ -374,6 +374,12 @@
         <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
       </fieldset>
       <label for="emSubject">Subject</label><input id="emSubject" autocomplete="off">
+      <div id="emInspection" hidden>
+        <strong>Last inspection notes</strong>
+        <div id="emInspectionStatus" role="status"></div>
+        <div id="emInspectionText"></div>
+        <button type="button" id="emUseNotes" hidden>Insert reviewed notes</button>
+      </div>
       <label for="emBody">Message</label><textarea id="emBody" rows="10" spellcheck="true"></textarea>
       <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
         <button type="button" id="emInsert">Insert link</button></div>

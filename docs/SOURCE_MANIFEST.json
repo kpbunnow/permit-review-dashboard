@@ -525,7 +525,8 @@
         "NextInspectionDate",
         "LastInspectionDate",
         "LastInspectionType",
-        "LastInspectionResult"
+        "LastInspectionResult",
+        "LastInspectionId"
       ],
       "covers": {
         "every": true,
@@ -565,7 +566,8 @@
         "NextInspectionDate",
         "LastInspectionDate",
         "LastInspectionType",
-        "LastInspectionResult"
+        "LastInspectionResult",
+        "LastInspectionId"
       ],
       "role": "enrichment",
       "schema": 1,
@@ -1020,7 +1022,8 @@
         "NextInspectionDate",
         "LastInspectionDate",
         "LastInspectionType",
-        "LastInspectionResult"
+        "LastInspectionResult",
+        "LastInspectionId"
       ]
     },
     "land_use": {
