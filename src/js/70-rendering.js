@@ -395,7 +395,9 @@ function syncRowFamily(rt){
 
 function renderRecordList(rt){
   var list = document.getElementById("list");
-  _rowFamily = viewFamily(rt || reviewType());
+  rt = rt || reviewType();
+  _rowFamily = viewFamily(rt);
+  var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
   list.innerHTML = "";
@@ -403,7 +405,7 @@ function renderRecordList(rt){
   for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
     for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(_rowFamily !== "review" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
+      rows.push(onlyTrack ? renderRecordPlaceholder(permits[i], onlyTrack) : renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }
@@ -417,9 +419,9 @@ function renderRecordList(rt){
 // Keep filter/search/sort evidence for every record, without constructing
 // thousands of invisible contact, task and detail controls. A drawn row
 // uses the unchanged full renderer; its outer element/identity stays put.
-function renderRecordPlaceholder(p){
+function renderRecordPlaceholder(p, onlyTrack){
   return '<div class="rec rec-shell"' + recordDataAttrs(p, recordFilterState(p), recordAgeState(p),
-    buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers))) + '></div>';
+    buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers)), onlyTrack) + '></div>';
 }
 function hydrateRecordRow(row){
   if (!row.classList.contains("rec-shell")) return false;
@@ -428,7 +430,9 @@ function hydrateRecordRow(row){
   var template = document.createElement("template");
   template.innerHTML = renderOneRecord(p);
   var full = template.content.firstElementChild;
-  row.innerHTML = full.innerHTML;
+  // Move the parsed nodes once. Serializing and reparsing each opened
+  // row costs a second HTML pass on every batch and on print.
+  row.replaceChildren.apply(row, Array.from(full.childNodes));
   if (full.hasAttribute("data-adaptive-tasks")) row.setAttribute("data-adaptive-tasks", "1");
   row.classList.remove("rec-shell");
   row._layoutTrack = null; row._datesKey = null;
@@ -578,7 +582,7 @@ function renderPermitIdLink(p){
 
 // The data-* attributes on a row, which the filters, sort and search read.
 // `f` is recordFilterState(p), `a` is recordAgeState(p).
-function recordDataAttrs(p, f, a, searchBlob){
+function recordDataAttrs(p, f, a, searchBlob, onlyTrack){
   return ' data-record-id="' + esc(p.record_id) + '"' +
     ' data-sign="' + (f.sign ? "1" : "0") + '"' +
     // Only when there are some, so rows without Historic groups render as before.
@@ -591,7 +595,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     (p.from_task_list ? ' data-task-start="1"' : '') +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
-    ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a) + recordViewAttrs(p);
+    ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a, onlyTrack) + recordViewAttrs(p);
 }
 
 function renderOneRecord(p){

@@ -17,6 +17,7 @@ var CONFIG = {
   REFRESH_HOLD_MS: 20000,
   // Coalesce sources finishing together; never wait for a slow companion.
   SOURCE_PAINT_BATCH_MS: 40,
+  SOURCE_PAINT_EXTRA_TURNS: 4, // up to 160 ms more for bodies already arriving
   SOURCE_PROGRESS_MS: 3000,
   // Site Plan on "auto" (LAND_USE_SOURCE, 6.14) tries three bounded sources
   // in turn: the live query (60 s + 30), the daily copy (120 s + 30), then

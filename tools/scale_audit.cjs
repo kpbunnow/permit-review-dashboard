@@ -139,7 +139,7 @@ function pageHtml(){
   let html = fs.readFileSync(path.join(root, 'Permit_Review_Dashboard.html'), 'utf8');
   const end = html.lastIndexOf('})();');
   return html.slice(0, end) +
-    'window.__scale={STATE:STATE,PERF:PERF,passes:0,taskLoads:0};var scaleFilter=perfFilter;perfFilter=function(ms){window.__scale.passes++;return scaleFilter(ms);};' +
+    'window.__scale={STATE:STATE,PERF:PERF,pageSize:CONFIG.LIST_PAGE_ROWS,passes:0,taskLoads:0};var scaleFilter=perfFilter;perfFilter=function(ms){window.__scale.passes++;return scaleFilter(ms);};' +
     'var scaleSource=perfSource;perfSource=function(id,facts){if(id==="tasks")window.__scale.taskLoads++;if(id==="intake")window.__scale.intakeLoads=(window.__scale.intakeLoads||0)+1;return scaleSource(id,facts);};' +
     html.slice(end);
 }
@@ -247,6 +247,18 @@ async function main(){
           window.__scale.STATE.reports.issuedInspections && window.__scale.STATE.reports.issuedInspections.ok &&
           !document.getElementById('refreshBtn').disabled);
       });
+      // Guard both sides of the optimization. A fast partial result or
+      // constructing every offscreen body is a regression.
+      const initial = await p.evaluate(() => ({
+        pageSize: window.__scale.pageSize,
+        matches: document.querySelectorAll('#list .rec:not(.hidden)').length,
+        opened: document.querySelectorAll('#list .rec:not(.hidden):not(.rec-shell)').length,
+        capped: document.querySelectorAll('#list .rec:not(.hidden).rec-capped').length
+      }));
+      if (initial.matches !== +process.env.SCALE_ISSUED || initial.opened + initial.capped !== initial.matches ||
+          initial.opened !== Math.min(initial.matches, initial.pageSize || initial.matches))
+        throw Error('Unexpected issued population or batch: ' + JSON.stringify(initial));
+      console.log(JSON.stringify({initialIssued: initial}));
       for (const view of ['needinsp', 'nextinsp', 'failinsp', 'expiring', 'renewal', 'expired', 'issued'])
         await lap('queue_' + view, async () => {
           await p.evaluate(v => { const q = document.getElementById('queuePreset'); q.value = v === 'issued' ? 'all' : 'view:' + v; q.dispatchEvent(new Event('change', {bubbles: true})); }, view);

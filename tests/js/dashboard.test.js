@@ -580,3 +580,16 @@ test("6.52: the search matches every word typed, in any order", () => {
   assert.equal(D.textHasAnyWord("final inspection", "roof final"), true);
   assert.equal(D.textHasAnyWord("final inspection", "roof"), false);
 });
+
+test("compact issued rows retain clocks, cross-view flags and escaped search evidence", () => {
+  const p=D.makePermit("BLD-2099-1234");
+  D.mergeRow(p, {RECORD_ID:p.record_id, PlanReview_STATUS:"Assigned for Review"});
+  D.mergeIssuedRows(new Map([[p.record_id,p]]), [{RecordID:p.record_id,IssuedDate:"2026-11-02",Status:"Issued"}]);
+  p.description='X <a> "quoted" & Y';
+  const html=D.renderRecordPlaceholder(p,"isd");
+  assert.match(html,/data-hasplan="1"/);
+  assert.match(html,/data-hasisd="1"/);
+  assert.match(html,/data-isd-days="\d+"/);
+  assert.match(html,/&lt;a&gt; &quot;quoted&quot; &amp; y/);
+  assert.doesNotMatch(html,/data-plan-(days|stxt|rev|cat)=/);
+});

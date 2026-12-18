@@ -228,14 +228,18 @@ function trackRowValues(p, track, f, a){
 // track reports a start date), which the filters, sorting and
 // metrics read. One writer for all tracks (6.61; Plan, Zoning and Historic
 // used to be written by hand).
-function trackAttrs(p, f, a){
+function trackAttrs(p, f, a, onlyTrack){
   return Object.keys(REVIEW_TRACKS).map(function(track){
     var v = trackRowValues(p, track, f, a);
+    // A record family is rebuilt on track changes. Keep every membership
+    // flag (including intake exclusions), but only its own dates and status.
+    var flag = ' data-has' + track + '="' + (v.has ? "1" : "0") + '"';
+    if (onlyTrack && onlyTrack !== track) return flag;
     var attrs = {cat: v.cat || "", sub: v.sub || "", rev: v.rev || "",
       days: v.days !== null && v.days !== undefined && v.days !== "" ? v.days : "",
       stxt: v.stxt || "", waiting: v.waiting ? "1" : "0"};
     if (v.startdays !== undefined) { attrs.startdays = v.startdays; attrs.starttxt = v.starttxt; }
-    return ' data-has' + track + '="' + (v.has ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
+    return flag + Object.keys(attrs).map(function(k){
       return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
     }).join("");
   }).join("");

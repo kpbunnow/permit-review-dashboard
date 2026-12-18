@@ -48,3 +48,26 @@ test('support source and aggregate state follow committed metadata, including la
   assert.equal(D.supportLoadState({}, false, null, false), 'not loaded');
   assert.equal(D.supportLoadState({main:{ok:false}}, false, {}, false), 'unavailable');
 });
+
+test("record batches wait briefly for an arriving sibling, never for SQL, a stale token or a stalled body", async()=>{
+  const timers=[];
+  const D=load({setTimeout:fn=>{timers.push(fn);return 1;}},
+    "_loadSeq=7; STATE.paints=0; paintAvailableReports=function(){STATE.paints++;};");
+  const p=D.REPORT_SOURCES.issuedContacts, group=["issued","issuedContacts"];
+  p.fetchSeq=7;p.loading=true;p.fetchToken={};
+  for(const old of [null,{}]){
+    p.readingToken=old;
+    const paint=D.scheduleReportPaint(7,group);timers.shift()();await paint;
+    assert.equal(timers.length,0);
+  }
+  p.readingToken=p.fetchToken;
+  const paint=D.scheduleReportPaint(7,group);
+  timers.shift()();assert.equal(D.STATE.paints,2);
+  assert.equal(D.scheduleReportPaint(7,group),paint);
+  p.loading=false;timers.shift()();await paint;
+  assert.equal(D.STATE.paints,3);
+  p.loading=true;
+  const stalled=D.scheduleReportPaint(7,group);
+  for(let i=0;i<=D.CONFIG.SOURCE_PAINT_EXTRA_TURNS;i++)timers.shift()();
+  await stalled;assert.equal(D.STATE.paints,4);assert.equal(timers.length,0);
+});

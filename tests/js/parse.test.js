@@ -818,3 +818,10 @@ test('an over-limit answer names its own source; review history keeps its advice
   assert.match(d.reportLimitError().message, /^Review history exceeds/);
   assert.equal(d.reportLimitError('Issued permits').budget, true);
 });
+
+test("browser XML attribute access preserves names, decoded punctuation and blanks", () => {
+  const row = {RecordID:"ISD-TEST", Name:"A & B <test>", Other:""};
+  const element = {getAttributeNames:()=>Object.keys(row),getAttribute:k=>row[k],
+    get attributes(){throw Error("unexpected Attr allocation");}};
+  assert.deepEqual({...load().attributeRow(element)},row);
+});

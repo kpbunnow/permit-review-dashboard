@@ -19,8 +19,17 @@ function parseReportXml(text, sourceLabel){
 // One <Details> element's attributes as a plain row object (every report's
 // rows are attribute-only elements).
 function attributeRow(el){
-  var row = {}, attrs = el.attributes;
-  for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+  var row = {};
+  // Chromium materializes an Attr node for each indexed attribute. On the
+  // contacts report this can mean a million temporary nodes. Read the same
+  // XML names and decoded values without retaining those wrappers.
+  if (el.getAttributeNames) {
+    var names = el.getAttributeNames();
+    for (var i = 0; i < names.length; i++) row[names[i]] = el.getAttribute(names[i]);
+  } else {
+    var attrs = el.attributes;
+    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+  }
   return row;
 }
 

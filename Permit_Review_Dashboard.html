@@ -2224,6 +2224,7 @@ var CONFIG = {
   REFRESH_HOLD_MS: 20000,
   // Coalesce sources finishing together; never wait for a slow companion.
   SOURCE_PAINT_BATCH_MS: 40,
+  SOURCE_PAINT_EXTRA_TURNS: 4, // up to 160 ms more for bodies already arriving
   SOURCE_PROGRESS_MS: 3000,
   // Site Plan on "auto" (LAND_USE_SOURCE, 6.14) tries three bounded sources
   // in turn: the live query (60 s + 30), the daily copy (120 s + 30), then
@@ -3801,7 +3802,9 @@ function collapse(s){
 }
 function esc(s){
   if (s == null) return "";
-  return String(s)
+  var value = String(s);
+  if (!/[&<>"']/.test(value)) return value;
+  return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -5560,14 +5563,18 @@ function trackRowValues(p, track, f, a){
 // track reports a start date), which the filters, sorting and
 // metrics read. One writer for all tracks (6.61; Plan, Zoning and Historic
 // used to be written by hand).
-function trackAttrs(p, f, a){
+function trackAttrs(p, f, a, onlyTrack){
   return Object.keys(REVIEW_TRACKS).map(function(track){
     var v = trackRowValues(p, track, f, a);
+    // A record family is rebuilt on track changes. Keep every membership
+    // flag (including intake exclusions), but only its own dates and status.
+    var flag = ' data-has' + track + '="' + (v.has ? "1" : "0") + '"';
+    if (onlyTrack && onlyTrack !== track) return flag;
     var attrs = {cat: v.cat || "", sub: v.sub || "", rev: v.rev || "",
       days: v.days !== null && v.days !== undefined && v.days !== "" ? v.days : "",
       stxt: v.stxt || "", waiting: v.waiting ? "1" : "0"};
     if (v.startdays !== undefined) { attrs.startdays = v.startdays; attrs.starttxt = v.starttxt; }
-    return ' data-has' + track + '="' + (v.has ? "1" : "0") + '"' + Object.keys(attrs).map(function(k){
+    return flag + Object.keys(attrs).map(function(k){
       return ' data-' + track + '-' + k + '="' + esc(attrs[k]) + '"';
     }).join("");
   }).join("");
@@ -5832,8 +5839,17 @@ function parseReportXml(text, sourceLabel){
 // One <Details> element's attributes as a plain row object (every report's
 // rows are attribute-only elements).
 function attributeRow(el){
-  var row = {}, attrs = el.attributes;
-  for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+  var row = {};
+  // Chromium materializes an Attr node for each indexed attribute. On the
+  // contacts report this can mean a million temporary nodes. Read the same
+  // XML names and decoded values without retaining those wrappers.
+  if (el.getAttributeNames) {
+    var names = el.getAttributeNames();
+    for (var i = 0; i < names.length; i++) row[names[i]] = el.getAttribute(names[i]);
+  } else {
+    var attrs = el.attributes;
+    for (var a = 0; a < attrs.length; a++) row[attrs[a].name] = attrs[a].value;
+  }
   return row;
 }
 
@@ -6986,10 +7002,16 @@ function fetchReportText(provider){
 function fetchReportTextOnce(provider){
   var controller = new AbortController();
   var timer = setTimeout(function(){ controller.abort(); }, provider.timeoutMs || CONFIG.REPORT_TIMEOUT_MS || 160000);
+  var tokenAtStart = provider.fetchToken;
   var previous = provider.source === "server" && provider.snapshot && provider.snapshotToken;
   return fetch(provider.url, {credentials: "include", cache: "no-store", signal: controller.signal,
     headers: provider.merge ? {"X-Dashboard-Snapshot": previous || "new"} : {}})
-    .then(function(response){ return readReportBody(response, provider.maxBytes || 0, provider.label).then(function(body){
+    .then(function(response){
+      // Only an answer already arriving can extend a pending list paint.
+      // A later request or file load invalidates this marker by identity.
+      if (response.ok && tokenAtStart && provider.fetchToken === tokenAtStart)
+        provider.readingToken = tokenAtStart;
+      return readReportBody(response, provider.maxBytes || 0, provider.label).then(function(body){
       var text = body.text;
       if (!response.ok) {
         if (response.status === 413 && provider.maxBytes) throw reportLimitError(provider.label);
@@ -7022,7 +7044,10 @@ function fetchReportTextOnce(provider){
       else if (err.name === "TypeError" && !err.stage) err.network = true;
       if (!err.stage) err.stage = "fetch";
       throw err;
-    }).then(function(got){ clearTimeout(timer); return got; }, function(err){ clearTimeout(timer); throw err; });
+    }).finally(function(){
+      if (provider.readingToken === tokenAtStart) provider.readingToken = null;
+      clearTimeout(timer);
+    });
 }
 
 // Foundation F3: an answer in a NEWER format than this page understands is
@@ -7207,14 +7232,27 @@ function ensureSources(){
 // model once per answer was especially costly for issued contacts/summary.
 // Each batch has its original load sequence: a newer Refresh/file load wins.
 var _reportPaintBatches = new Map();
-function scheduleReportPaint(seq){
+function scheduleReportPaint(seq, group){
   if (_reportPaintBatches.has(seq)) return _reportPaintBatches.get(seq);
   var pending = new Promise(function(resolve, reject){
-    setTimeout(function(){
+    var turns = CONFIG.SOURCE_PAINT_EXTRA_TURNS;
+    function paint(){
+      // Large lists can still be transferring when the first body parses.
+      // Yield a few short turns for siblings in that case only. Never hold
+      // the list for a companion still waiting on SQL or a stuck transfer.
+      if (seq === _loadSeq && group && turns > 0 && group.some(function(id){
+        var p = REPORT_SOURCES[id];
+        return p.loading && p.fetchSeq === seq && p.fetchToken && p.fetchToken === p.readingToken;
+      })) {
+        turns--;
+        setTimeout(paint, CONFIG.SOURCE_PAINT_BATCH_MS);
+        return;
+      }
       _reportPaintBatches.delete(seq);
       try { if (seq === _loadSeq) paintAvailableReports(); resolve(); }
       catch (err) { reject(err); }
-    }, CONFIG.SOURCE_PAINT_BATCH_MS);
+    }
+    setTimeout(paint, CONFIG.SOURCE_PAINT_BATCH_MS);
   });
   _reportPaintBatches.set(seq, pending);
   return pending;
@@ -7288,7 +7326,10 @@ function loadReports(seq, only){
         })) { updateReportMetadata(); return; }
         // Review views keep their immediate delivery; batch only the large
         // record-view joins whose repeated rebuilds dominate loading time.
-        if (viewFamily(reviewType()) !== "review") return scheduleReportPaint(seq);
+        if (viewFamily(reviewType()) !== "review") {
+          var parent = provider.companionOf || id;
+          return scheduleReportPaint(seq, [parent].concat(reportCompanions(parent)));
+        }
         paintAvailableReports();
       });
     provider.inFlight = pending;
@@ -13466,7 +13507,9 @@ function syncRowFamily(rt){
 
 function renderRecordList(rt){
   var list = document.getElementById("list");
-  _rowFamily = viewFamily(rt || reviewType());
+  rt = rt || reviewType();
+  _rowFamily = viewFamily(rt);
+  var onlyTrack = _rowFamily === "review" ? null : trackFor(rt);
   var permits = permitsForFamily(_rowFamily);
   list.classList.toggle("large-report", permits.length >= CONFIG.WORK.LARGE_REPORT);
   list.innerHTML = "";
@@ -13474,7 +13517,7 @@ function renderRecordList(rt){
   for (var start = 0; start < permits.length; start += RECORD_CHUNK) {
     var rows = [];
     for (var i = start; i < Math.min(start + RECORD_CHUNK, permits.length); i++) {
-      rows.push(_rowFamily !== "review" ? renderRecordPlaceholder(permits[i]) : renderOneRecord(permits[i]));
+      rows.push(onlyTrack ? renderRecordPlaceholder(permits[i], onlyTrack) : renderOneRecord(permits[i]));
     }
     list.insertAdjacentHTML("beforeend", rows.join(""));
   }
@@ -13488,9 +13531,9 @@ function renderRecordList(rt){
 // Keep filter/search/sort evidence for every record, without constructing
 // thousands of invisible contact, task and detail controls. A drawn row
 // uses the unchanged full renderer; its outer element/identity stays put.
-function renderRecordPlaceholder(p){
+function renderRecordPlaceholder(p, onlyTrack){
   return '<div class="rec rec-shell"' + recordDataAttrs(p, recordFilterState(p), recordAgeState(p),
-    buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers))) + '></div>';
+    buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers)), onlyTrack) + '></div>';
 }
 function hydrateRecordRow(row){
   if (!row.classList.contains("rec-shell")) return false;
@@ -13499,7 +13542,9 @@ function hydrateRecordRow(row){
   var template = document.createElement("template");
   template.innerHTML = renderOneRecord(p);
   var full = template.content.firstElementChild;
-  row.innerHTML = full.innerHTML;
+  // Move the parsed nodes once. Serializing and reparsing each opened
+  // row costs a second HTML pass on every batch and on print.
+  row.replaceChildren.apply(row, Array.from(full.childNodes));
   if (full.hasAttribute("data-adaptive-tasks")) row.setAttribute("data-adaptive-tasks", "1");
   row.classList.remove("rec-shell");
   row._layoutTrack = null; row._datesKey = null;
@@ -13649,7 +13694,7 @@ function renderPermitIdLink(p){
 
 // The data-* attributes on a row, which the filters, sort and search read.
 // `f` is recordFilterState(p), `a` is recordAgeState(p).
-function recordDataAttrs(p, f, a, searchBlob){
+function recordDataAttrs(p, f, a, searchBlob, onlyTrack){
   return ' data-record-id="' + esc(p.record_id) + '"' +
     ' data-sign="' + (f.sign ? "1" : "0") + '"' +
     // Only when there are some, so rows without Historic groups render as before.
@@ -13662,7 +13707,7 @@ function recordDataAttrs(p, f, a, searchBlob){
     (p.from_task_list ? ' data-task-start="1"' : '') +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
-    ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a) + recordViewAttrs(p);
+    ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a, onlyTrack) + recordViewAttrs(p);
 }
 
 function renderOneRecord(p){
@@ -14862,8 +14907,8 @@ function filteredTasks(f, permit, allTasks){
 }
 
 // Does the record pass the record-level filters (view, search, groups)?
-function recordPasses(f, r, permit){
-  if (!inReviewType(r, f.rt) || !viewRecordOpen(f.view, permit)) return false;
+function recordPasses(f, r){
+  // The caller has checked membership and open state once for the count.
   if (f.term && !textHasTerm(r.getAttribute("data-search"), f.term)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
@@ -14893,7 +14938,7 @@ function filterRecords(f){
     var inType = inReviewType(r, f.rt) && viewRecordOpen(f.view, permit);
     if (inType) out.inType++;
     var allTasks = inType ? viewTasks(f.view, permit, (STATE.tasks.get(permit.record_id) || {})[f.track] || []) : [];
-    var tasks = inType && recordPasses(f, r, permit) ? filteredTasks(f, permit, allTasks) : [];
+    var tasks = inType && recordPasses(f, r) ? filteredTasks(f, permit, allTasks) : [];
     if (tasks.length) {
       countChips(tasks, out);
       tasks = tasks.filter(function(t){ return taskCategoryMatches(f, t); });
@@ -15203,7 +15248,10 @@ function updateHeaderDates(rt, rows){
     var clock = rowClock(r, rt);
     var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
-    r.setAttribute("data-age", (days !== null && !isNaN(days)) ? days : "");
+    // Sort comparisons use the number already computed here, avoiding
+    // two DOM lookups and conversions per comparison.
+    r._sortDays = days !== null && !isNaN(days) ? days : null;
+    r.setAttribute("data-age", r._sortDays === null ? "" : days);
 
     // Thresholds depend on the stage this permit is in, so a plan sitting
     // with a reviewer turns yellow far sooner than one waiting on the
@@ -15353,9 +15401,7 @@ function sortByAge(){
   var recs = listRows().slice();
   var before = recs.slice();
   recs.sort(function(a, b){
-    var x = a.getAttribute("data-age"), y = b.getAttribute("data-age");
-    var nx = x === "" ? null : parseInt(x, 10);
-    var ny = y === "" ? null : parseInt(y, 10);
+    var nx = a._sortDays, ny = b._sortDays;
     if (nx === null && ny === null) return 0;
     if (nx === null) return 1;
     if (ny === null) return -1;
