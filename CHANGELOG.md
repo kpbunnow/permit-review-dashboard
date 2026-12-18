@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.05
+
+- [Template Studio](docs/EMAIL_TEMPLATE_STUDIO.md#last-completed-inspection) groups the last inspection date, type, status / result and notes. Notes are for the message only. Staff review the matching result comment before inserting it.
+- The inspection summary adds an optional inspection ID. Only drafts that request notes use the existing one-permit inspection lookup. Missing or mismatched notes require staff input.
+
 ## 7.04
 
 - Online Permits separates **At Permit Issuance** from **Ready to issue**. Rows, details and copied lists use the same decision. Conflicting issuance evidence and invalid counts require verification.

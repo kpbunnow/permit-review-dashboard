@@ -75,3 +75,32 @@ test("Shipped Needs Next Inspection follow-up stays in its queue and renders its
   assert.match(r.html,/<a href="https:\/\/aca-prod\.accela\.com\/MADISON\/Default\.aspx"[^>]*>online portal<\/a>/);
   assert.match(r.html,/>Online Inspection Scheduling<\/a>/);
 });
+
+test("Last inspection notes require review and the latest matching live result", () => {
+  const d = withStudio("issued","manual","{lastInspection} {inspectionType} {inspectionResult}\n{inspectionNotes}");
+  const p = d.makePermit("BLD-2099-00302");
+  const summary = d.issuedInspectionSummary({InspectionsDone:"2", InspectionsPending:"1",
+    LastInspectionDate:"2099-02-01", LastInspectionId:"22", LastInspectionType:"Final", LastInspectionResult:"Failed"});
+  Object.assign(p,{has_isd:true,isd_item:{date:new Date(2099,0,1),insp:summary}});
+  const t = d.emailChoices("issued",p).find(t=>t.id==="studio_fixture");
+  assert.ok(t.usesInspectionNotes);
+  assert.equal(t.editor(p),"02/01/2099 Final Failed\n[ENTER LAST INSPECTION NOTES]");
+  assert.ok(d.emailRender(t.editor(p)).invalid);
+  const latest = {RecordID:p.record_id, InspectionDate:"2099-02-01T16:30:00", InspectionId:"22",
+    InspectionType:"Final", Result:"Failed", ResultComment:"Recheck <door>\r\n{coa}"};
+  const first = {...latest,InspectionId:"25",InspectionDate:"2099-02-01T09:15:00",ResultComment:"Earlier"};
+  const entry = {source:"server",freshness:"live",rows:[first, latest]};
+  const notes = d.emailInspectionNotes(p,summary,entry);
+  assert.equal(notes,"Recheck <door>\n(coa)");
+  assert.equal(d.emailRender(notes).html, "Recheck &lt;door&gt;<br>(coa)");
+  for (const change of [{InspectionId:"27"},{ResultComment:""},{Result:"Passed"},{InspectionType:"Other"},
+    {RecordID:"BLD-2099-00303"},{InspectionDate:"2099-02-02"}]) {
+    assert.equal(d.emailInspectionNotes(p,summary,{...entry,rows:[first,{...latest,...change}]}),"");
+  }
+  for (const change of [{source:"file"},{freshness:"unknown"},{nextCursor:"next"},{rows:[latest,latest]}]) {
+    assert.equal(d.emailInspectionNotes(p,summary,{...entry,...change}),"");
+  }
+  for (const change of [{known:false},{done:0},{lastId:""}]) {
+    assert.equal(d.emailInspectionNotes(p,{...summary,...change},entry),"");
+  }
+});

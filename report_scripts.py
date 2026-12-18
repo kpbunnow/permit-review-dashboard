@@ -1130,7 +1130,8 @@ ORDER BY x.RecordID, x.SortOrder, x.Business, x.Name;
 # once (as ISSUED_CONTACTS_SQL), and the inspection table is read in ONE pass
 # for all of them, numbered newest first per permit. A permit with no
 # inspections still has its row (zeros), so a missing row means not reported.
-# Counts, dates, the type and the result only.
+# Keep result comments in the one-permit lookup. The latest inspection ID
+# lets a draft match that lookup to this snapshot, even for same-day visits.
 ISSUED_INSPECTIONS_SQL = remote_batch(r"""
 SET NOCOUNT ON;
 
@@ -1145,7 +1146,7 @@ SELECT k.B1_ALT_ID AS RecordID,
        CONVERT(varchar(20), ISNULL(s.Pending, 0)) AS InspectionsPending,
        s.NextDate AS NextInspectionDate,
        s.LastDate AS LastInspectionDate, s.LastType AS LastInspectionType,
-       s.LastResult AS LastInspectionResult
+       s.LastResult AS LastInspectionResult, s.LastId AS LastInspectionId
 FROM #c AS k
 LEFT JOIN (
     SELECT i.SERV_PROV_CODE, i.B1_PER_ID1, i.B1_PER_ID2, i.B1_PER_ID3,
@@ -1153,10 +1154,12 @@ LEFT JOIN (
            MIN(CASE WHEN i.Pending = 1 THEN i.G6_ACT_DD END) AS NextDate,
            MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_COMPL_DD END) AS LastDate,
            MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_ACT_TYP END) AS LastType,
-           MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_STATUS END) AS LastResult
+           MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.G6_STATUS END) AS LastResult,
+           MAX(CASE WHEN i.Done = 1 AND i.Newest = 1 THEN i.InspectionId END) AS LastId
     FROM (
         SELECT I.SERV_PROV_CODE, I.B1_PER_ID1, I.B1_PER_ID2, I.B1_PER_ID3,
                I.G6_ACT_DD, I.G6_COMPL_DD, I.G6_ACT_TYP, I.G6_STATUS, d.Done, d.Pending,
+               CONVERT(varchar(20), I.G6_ACT_NUM) AS InspectionId,
                ROW_NUMBER() OVER (PARTITION BY I.SERV_PROV_CODE, I.B1_PER_ID1, I.B1_PER_ID2,
                                                I.B1_PER_ID3, d.Done
                                   ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC) AS Newest

@@ -228,7 +228,7 @@ test('6.36: Days on an issued permit is calendar days since it was issued', () =
 // 6.39: the inspection columns come from their own companion source
 // (DATABASE_VIEWS "issued_inspections"); a row without them has no summary row.
 const INSPECTION_COLUMNS = ['InspectionsDone', 'InspectionsPending', 'NextInspectionDate',
-  'LastInspectionDate', 'LastInspectionType', 'LastInspectionResult'];
+  'LastInspectionDate', 'LastInspectionType', 'LastInspectionResult', 'LastInspectionId'];
 const attrs = (r, keep) => Object.entries(r).filter(([k]) => keep(k)).map(([k, v]) => k + '="' + v + '"').join(' ');
 function summaryXml(rows) {
   return '<Report xmlns="DashboardIssuedInspections" Name="DashboardIssuedInspections"><Inspections><Details_Collection>' +

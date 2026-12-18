@@ -83,7 +83,7 @@ def read_project(raw, links):
                 if re.search("[{}]", TOKEN.sub("", line)):
                     raise ValueError(prefix + "unmatched braces")
                 for token in TOKEN.findall(line):
-                    if token in FIELDS:
+                    if token in FIELDS or (field == "body" and token == "inspectionNotes"):
                         continue
                     if (field == "body" and line.strip() == "{%s}" % token
                             and (token in links or token in custom or token == "paymentSection")):
