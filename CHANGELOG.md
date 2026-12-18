@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.02
+
+- Email Template Studio can name, save and reuse public HTTPS links. Exports include only links used in selected messages. The dashboard and Outlook share the reviewed destinations.
+- Every template offers the same field list. Staff fill missing record details before opening an email. Payment paragraphs require a positive balance.
+
 ## 7.01
 
 - The offline Email Template Studio lets the maintainer prepare and check wording for individual views. Reviewed additions become optional choices at build time. This release keeps all existing defaults and includes no new staff wording.

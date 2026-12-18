@@ -34,3 +34,21 @@ test("Studio payment paragraph uses only the current Intake record", () => {
   p.itk_item.needsInfo=true;
   assert.ok(!find());
 });
+
+test("Studio fields use the record, protect missing data and leave applicant text literal", () => {
+  const d=withStudio("plan","manual","{team} {phone} {historicDistrict} {designation} {work} {amount} {filed} {issued} {lastInspection} {nextInspection} {inspectionResult} {inspectionType} {recordStatus} {permitType}\n{paymentSection}");
+  const p=d.makePermit("BLD-2099-00101");
+  d.mergeRow(p,{RECORD_ID:p.record_id,PlanReview_STATUS:"Additional Info Required"});
+  const t=d.emailChoices("plan",p).find(t=>t.id==="studio_fixture");
+  assert.ok(d.emailRender(t.editor(p)).invalid);
+  assert.match(t.editor(p),/\[ENTER ISSUE DATE\]/);
+  assert.doesNotMatch(t.editor(p),/Balance due:/);
+  Object.assign(p,{description:"{link_fake}", hist_district:"Example", hist_designation:"Landmark",
+    balance_due:"18",intake_date:new Date(2099,0,1),isd_item:{date:new Date(2099,1,1),type:"Test permit",status:"Issued",
+      insp:{known:true,lastDate:new Date(2099,2,1),nextDate:new Date(2099,3,1),lastType:"Framing",lastResult:"Passed"}}});
+  const text=t.editor(p);
+  assert.match(text,/Example Landmark \(link_fake\) \$18 01\/01\/2099 02\/01\/2099 03\/01\/2099 04\/01\/2099 Passed Framing Issued Test permit/);
+  assert.match(text,/Balance due: \$18/);
+  assert.equal(d.emailRender(text).invalid,false);
+  assert.ok(d.emailIssue({to:["a@example.com"],cc:[],bcc:[],subject:"[ENTER ISSUE DATE]",body:"OK"},d.emailRender("OK"),"open"));
+});

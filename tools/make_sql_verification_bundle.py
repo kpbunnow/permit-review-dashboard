@@ -14,7 +14,7 @@ import zipfile
 from make_release import ROOT, read_version
 
 FILES = (
-    "serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "email_drafts.py",
+    "serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "email_drafts.py", "project_email_links.py",
     "arrival_engine.py", "arrival_model.py", "arrival_service.py", "arrival_actuals.py", "arrival_admin.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_progress.py", "arrival_accuracy.py", "arrival_review.py", "tools/sql_discovery.py", "tools/sql_dev.py", "tools/city_baseline.py",
     "Permit_Review_Dashboard.html", "docs/SQL_DEVELOPMENT_LOOP.md",
     "docs/NEXT_SESSION.md", "docs/SQL_INTAKE_S1_ISSUED_SUMMARY.md",

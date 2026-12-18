@@ -205,7 +205,10 @@ lives in `localStorage`, always wrapped in `try/catch`.
 ## Contact email
 
 Use [Email Template Studio](EMAIL_TEMPLATE_STUDIO.md) for additional, view-specific
-choices. Only reviewed project exports go into the build. The steps below cover
+choices. Only reviewed project exports go into the build. Studio custom links
+are validated together with the templates. The build embeds those links in the
+HTML and generates `project_email_links.py` for the server. Both outputs must
+match the same reviewed source. The steps below cover
 built-in wording and new public links.
 
 The desktop app opens an editable message through the Windows file association.

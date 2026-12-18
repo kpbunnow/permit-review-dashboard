@@ -22,7 +22,7 @@ module.exports = async function (scenario, origin) {
       await p.fill("#body","Work at {address}");
       await p.press("#body","End");
       await p.click("#links");
-      await p.locator("#choices button").first().click();
+      await p.click('#choices [data-code="coa"]');
       assert.equal(await p.locator("#message a").count(),1);
       await p.selectOption("#scenario","missing");
       assert.match(await p.textContent("#message"),/\[ADDRESS\]/);
@@ -47,6 +47,54 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.inputValue("#title"),"Example notice");
       await p.setViewportSize({width:390,height:820});
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    });
+
+    await scenario("Template Studio: name and reuse a link, export the used subset and insert fields across views", async p => {
+      await p.route("**/studio", r=>r.fulfill({path:path.join(root,"tools","Email_Template_Studio.html"),contentType:"text/html"}));
+      await p.goto(origin+"/studio");
+      const download=async btn=>{
+        const [file]=await Promise.all([p.waitForEvent("download"),p.click(btn)]);
+        return fs.readFileSync(await file.path());
+      };
+      const add=async (name,url)=>{
+        await p.click("#links");await p.click("#addLink");
+        await p.fill("#linkName",name);await p.fill("#linkURL",url);
+        await p.click("#confirm");
+      };
+      await add("Other page","https://example.org/other");
+      await p.click("#new");
+      await p.fill("#title","New message");await p.selectOption("#view","zon");
+      await p.fill("#body","Please read");
+      await add("My guide","javascript:alert(1)");
+      assert.match(await p.textContent("#linkError"),/https/);
+      await p.fill("#linkURL","https://example.org/guide?a=1&b=2");await p.click("#confirm");
+      assert.equal(await p.textContent("#message a"),"My guide");
+      await p.click("#links");await p.getByRole("button",{name:"Edit My guide"}).click();
+      await p.fill("#linkName","Plans & fees");await p.click("#confirm");
+      await p.reload();
+      assert.equal(await p.textContent("#message a"),"Plans & fees");
+      await p.click("#plain");
+      assert.match(await p.textContent("#message"),/Plans & fees\nhttps:\/\/example.org\/guide\?a=1&b=2/);
+      await p.click("#rich");
+      await p.click("#subject");await p.press("#subject","End");await p.click("#fields");
+      assert.equal(await p.locator("#choices [data-code]").count(),20);
+      await p.click('[data-code="work"]');
+      assert.match(await p.inputValue("#subject"),/\{work\}/);
+      await p.click("#body");await p.press("#body","Control+End");await p.click("#fields");
+      await p.fill('[aria-label="Find a field"]',"preservation");
+      await p.click('[data-code="team"]');
+      assert.match(await p.inputValue("#body"),/\{team\}/);
+      const backup=await download("#save");
+      assert.equal(Object.keys(JSON.parse(backup).links).length,2);
+      await p.click("#export");const result=JSON.parse(await download("#confirm"));
+      assert.deepEqual(result.links,{link_my_guide:["Plans & fees","https://example.org/guide?a=1&b=2"]});
+      const bad={...result,links:{link_my_guide:["Fake","javascript:alert(1)"]}};
+      await p.setInputFiles("#file",{name:"bad.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(bad))});
+      await p.click("#close");
+      assert.equal(await p.textContent("#message a"),"Plans & fees");
+      await p.setInputFiles("#file",{name:"saved.json",mimeType:"application/json",buffer:backup});
+      await p.click("#confirm");await p.click("#links");await p.click('[data-code="link_other_page"]');
+      assert.equal(await p.locator("#message a").count(),2);
     });
 
     await scenario("Email preview: desktop sends one unsent draft request and preserves recipient privacy", async p => {
