@@ -335,7 +335,16 @@ function filterRecords(f){
     }
     var ok = tasks.length > 0;
     if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
-    if (!ok) { if (permit) noteSelectedTask(permit, f.track, null); return; }
+    if (!ok) {
+      // A filter can hide a non-default task and be cleared while the
+      // record stays hidden. Restore its clock and sort age at the same
+      // time as its selection, even if the next pass uses the default.
+      if (permit && STATE.lineTasks.has(permit.record_id) && noteSelectedTask(permit, f.track, null)) {
+        r._datesKey = null;
+        changedClocks.push(r);
+      }
+      return;
+    }
     out.shown++;
     var adaptive = r.hasAttribute("data-adaptive-tasks");
     // The task the row's line shows (36-record-facts.js, 7.09): its age,

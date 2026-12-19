@@ -6828,7 +6828,6 @@ function landUseCategory(t){
   return [CAT_NEEDS_REV, SUB_UNDER];
 }
 
-// Is this XML root the Site Plan (Land Use) report?
 // The Site Plan view's loaded line (its REVIEW_TYPES loadedText): when its
 // report arrived and the scope it covers, or that it is still coming.
 function landUseLoadedText(meta){
@@ -6836,6 +6835,7 @@ function landUseLoadedText(meta){
     (meta && meta.message ? "Site Plan unavailable" : "Loading Site Plan\u2026");
 }
 
+// Is this XML root the Site Plan (Land Use) report?
 function landUseRootMatches(root){
   if (!root || root.localName !== "Report") return false;
   var L = CONFIG.LAND_USE;
@@ -6857,12 +6857,22 @@ function parseLandUseXmlContent(text, where){
     throw new Error(where + " is XML from a different report. Expected \"" +
       CONFIG.LAND_USE.REPORT_NAMES[0] + "\".");
   }
-  var details = root.namespaceURI ? doc.getElementsByTagNameNS(root.namespaceURI, "Details") : [];
-  if (!details.length) details = doc.getElementsByTagName("Details");
+  // Match the server's all-or-nothing check for XML files and report
+  // fallback too. Ignoring one foreign child can turn 1/2 into 1/1 ready.
+  var details = doc.getElementsByTagNameNS(root.namespaceURI, "Details");
+  if (details.length !== doc.getElementsByTagNameNS("*", "Details").length) {
+    throw new Error(where + " contains tasks outside the Site Plan report. Refresh or load a new export.");
+  }
   var rows = [];
   for (var i = 0; i < details.length; i++) {
     var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name.replace(/^Det_/, "")] = attrs[a].value;
+    for (var a = 0; a < attrs.length; a++) {
+      var field = attrs[a].name.replace(/^Det_/, "");
+      if (Object.prototype.hasOwnProperty.call(row, field) && row[field] !== attrs[a].value) {
+        throw new Error(where + " contains conflicting columns. Refresh or load a new export.");
+      }
+      row[field] = attrs[a].value;
+    }
     rows.push(row);
   }
   // Which source answered (serve_dashboard.py, LAND_USE_SOURCE: on "auto"
@@ -9601,6 +9611,12 @@ function parseArrivalEnvelope(obj, date){
   if (obj.stops.length > C.MAX_STOPS || obj.routes.length > C.MAX_STOPS || obj.unassigned.length > C.MAX_STOPS) {
     return no("the answer has more stops than allowed");
   }
+  // A missing route (or unassigned stop) can leave all remaining keys
+  // and positions consistent. Verify the server's independent totals too.
+  if (!obj.counts || src.rows !== obj.stops.length || obj.counts.stops !== obj.stops.length ||
+      obj.counts.routes !== obj.routes.length || obj.counts.unassigned !== obj.unassigned.length) {
+    return no("the route and inspection counts do not match the reported stops");
+  }
   if (!arrivalContractsMatch(obj.engine)) return no("not a supported arrival engine contract");
   var model = obj.model;
   if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0) return no("the model state is missing");
@@ -10748,7 +10764,9 @@ function arrivalsMaybeRegister(){
   document.addEventListener("visibilitychange", function(){
     if (document.hidden) return;
     var age = ARR.env && !ARR.env.failed ? arrivalAgeMinutes(ARR.env.source.fetched_at, Date.now()) : null;
-    if (!arrivalsDayCheck() && (age === null || age > CONFIG.ARRIVALS.REFRESH_MINUTES)) arrivalsLoad();
+    // Jitter can make a scheduled read fall before the freshness threshold.
+    // If hidden at that instant, no timer remains when the tab returns.
+    if (!arrivalsDayCheck() && (ARR.timer === null || age === null || age > CONFIG.ARRIVALS.REFRESH_MINUTES)) arrivalsLoad();
   });
 }
 
@@ -10854,27 +10872,42 @@ function readArrivalControls(){
 function arrivalsSyncSelect(id, values, anyLabel){
   var el = document.getElementById(id);
   if (!el) return;
-  var key = values.join("\u0001");
+  // Do not widen a same-day filter when its last matching stop disappears.
+  var keep = el.getAttribute("data-day") === ARR.date ? el.value : "";
+  var missing = keep && values.indexOf(keep) < 0 ? keep : "";
+  var key = JSON.stringify([ARR.date, values, missing]);
   if (el.getAttribute("data-values") === key) return;
-  var keep = el.value;
+  el.setAttribute("data-day", ARR.date);
   el.innerHTML = '<option value="">' + esc(anyLabel) + '</option>' + values.map(function(v){
     return '<option value="' + esc(v) + '">' + esc(v) + '</option>';
   }).join("");
+  if (missing) el.add(new Option(missing + " (no stops)", missing));
   el.setAttribute("data-values", key);
-  el.value = values.indexOf(keep) >= 0 ? keep : "";
+  el.value = keep;
 }
 
 function arrivalsSyncInspectors(env){
   var box = document.getElementById("arrInspectors");
   if (!box) return;
   var routes = env && !env.failed ? env.routes : [];
-  var key = routes.map(function(r){ return r.inspector_id + "=" + (r.inspector_name || ""); }).join("\u0001");
+  var options = routes.map(function(r){ return {id: r.inspector_id, name: r.inspector_name}; });
+  var keep = [];
+  if (ARR.pending && routes.length) {
+    keep = ARR.pending.inspectors;
+  } else if (box.getAttribute("data-day") === ARR.date) {
+    var present = new Set(options.map(function(o){ return o.id; }));
+    box.querySelectorAll("input:checked").forEach(function(cb){
+      keep.push(cb.value);
+      if (!present.has(cb.value)) options.push({id: cb.value, name: cb.getAttribute("data-name"), missing: true});
+    });
+  }
+  var key = JSON.stringify([ARR.date, options]);
   if (box.getAttribute("data-values") === key) return;
-  var keep = ARR.pending && routes.length ? ARR.pending.inspectors : readArrivalControls().inspectors;
-  box.innerHTML = routes.map(function(r){
-    var label = r.inspector_name || r.inspector_id + " (no name on record)";
-    return '<label><input type="checkbox" value="' + esc(r.inspector_id) + '"' +
-      (keep.indexOf(r.inspector_id) >= 0 ? " checked" : "") + '> ' + esc(label) + '</label>';
+  box.setAttribute("data-day", ARR.date);
+  box.innerHTML = options.map(function(r){
+    var label = r.name || r.id + " (no name on record)";
+    return '<label><input type="checkbox" value="' + esc(r.id) + '" data-name="' + esc(label) + '"' +
+      (keep.indexOf(r.id) >= 0 ? " checked" : "") + '> ' + esc(label) + (r.missing ? " (no stops)" : "") + '</label>';
   }).join("") || '<p class="arr-none">No inspectors today.</p>';
   box.setAttribute("data-values", key);
   arrivalsInspectorCount();
@@ -15814,7 +15847,16 @@ function filterRecords(f){
     }
     var ok = tasks.length > 0;
     if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
-    if (!ok) { if (permit) noteSelectedTask(permit, f.track, null); return; }
+    if (!ok) {
+      // A filter can hide a non-default task and be cleared while the
+      // record stays hidden. Restore its clock and sort age at the same
+      // time as its selection, even if the next pass uses the default.
+      if (permit && STATE.lineTasks.has(permit.record_id) && noteSelectedTask(permit, f.track, null)) {
+        r._datesKey = null;
+        changedClocks.push(r);
+      }
+      return;
+    }
     out.shown++;
     var adaptive = r.hasAttribute("data-adaptive-tasks");
     // The task the row's line shows (36-record-facts.js, 7.09): its age,

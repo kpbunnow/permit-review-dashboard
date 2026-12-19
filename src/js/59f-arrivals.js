@@ -182,6 +182,12 @@ function parseArrivalEnvelope(obj, date){
   if (obj.stops.length > C.MAX_STOPS || obj.routes.length > C.MAX_STOPS || obj.unassigned.length > C.MAX_STOPS) {
     return no("the answer has more stops than allowed");
   }
+  // A missing route (or unassigned stop) can leave all remaining keys
+  // and positions consistent. Verify the server's independent totals too.
+  if (!obj.counts || src.rows !== obj.stops.length || obj.counts.stops !== obj.stops.length ||
+      obj.counts.routes !== obj.routes.length || obj.counts.unassigned !== obj.unassigned.length) {
+    return no("the route and inspection counts do not match the reported stops");
+  }
   if (!arrivalContractsMatch(obj.engine)) return no("not a supported arrival engine contract");
   var model = obj.model;
   if (!model || ARRIVAL_MODEL_STATES.indexOf(model.state) < 0) return no("the model state is missing");

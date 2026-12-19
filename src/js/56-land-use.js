@@ -66,7 +66,6 @@ function landUseCategory(t){
   return [CAT_NEEDS_REV, SUB_UNDER];
 }
 
-// Is this XML root the Site Plan (Land Use) report?
 // The Site Plan view's loaded line (its REVIEW_TYPES loadedText): when its
 // report arrived and the scope it covers, or that it is still coming.
 function landUseLoadedText(meta){
@@ -74,6 +73,7 @@ function landUseLoadedText(meta){
     (meta && meta.message ? "Site Plan unavailable" : "Loading Site Plan\u2026");
 }
 
+// Is this XML root the Site Plan (Land Use) report?
 function landUseRootMatches(root){
   if (!root || root.localName !== "Report") return false;
   var L = CONFIG.LAND_USE;
@@ -95,12 +95,22 @@ function parseLandUseXmlContent(text, where){
     throw new Error(where + " is XML from a different report. Expected \"" +
       CONFIG.LAND_USE.REPORT_NAMES[0] + "\".");
   }
-  var details = root.namespaceURI ? doc.getElementsByTagNameNS(root.namespaceURI, "Details") : [];
-  if (!details.length) details = doc.getElementsByTagName("Details");
+  // Match the server's all-or-nothing check for XML files and report
+  // fallback too. Ignoring one foreign child can turn 1/2 into 1/1 ready.
+  var details = doc.getElementsByTagNameNS(root.namespaceURI, "Details");
+  if (details.length !== doc.getElementsByTagNameNS("*", "Details").length) {
+    throw new Error(where + " contains tasks outside the Site Plan report. Refresh or load a new export.");
+  }
   var rows = [];
   for (var i = 0; i < details.length; i++) {
     var row = {}, attrs = details[i].attributes;
-    for (var a = 0; a < attrs.length; a++) row[attrs[a].name.replace(/^Det_/, "")] = attrs[a].value;
+    for (var a = 0; a < attrs.length; a++) {
+      var field = attrs[a].name.replace(/^Det_/, "");
+      if (Object.prototype.hasOwnProperty.call(row, field) && row[field] !== attrs[a].value) {
+        throw new Error(where + " contains conflicting columns. Refresh or load a new export.");
+      }
+      row[field] = attrs[a].value;
+    }
     rows.push(row);
   }
   // Which source answered (serve_dashboard.py, LAND_USE_SOURCE: on "auto"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.18
+
+- Clearing task filters while a search hides a record now restores the displayed task's date and age when the record returns.
+- Site Plan rejects XML with conflicting task fields or unreadable detail rows. A missing subtask could make LM Agency Verification look ready too early. Check the source notice before acting on an earlier copy.
+- Inspections resumes automatic updates after a hidden tab misses a refresh. If an inspector, category or status drops out of the day's data, the selected filter stays marked **(no stops)** until cleared or the option returns.
+- Inspections checks route and stop totals before replacing the board so that a partial response cannot silently remove a whole route or unassigned stop.
+
 ## 7.17
 
 - Database view cleanup now leaves a replacement registration intact even if the original cleanup runs twice. Registration rejects blank report identifiers and non-finite timeouts before creating the view cache.

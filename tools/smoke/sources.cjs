@@ -69,7 +69,9 @@ module.exports = async function (scenario, origin) {
       assert.equal(next.request().headers()['x-dashboard-snapshot'],'new');
       const response=p.waitForResponse('**/ssrs.xml');
       await old.fulfill({status:204,headers:{'X-Dashboard-Snapshot':token}});
-      await (await response).finished();
+      // A 204 is complete at the headers. Waiting for a body completion
+      // event can hang indefinitely in Chromium on an intercepted 204.
+      assert.equal((await response).status(), 204);
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       assert.ok(await p.locator('#refreshBtn').isDisabled());
       await count(p,1);

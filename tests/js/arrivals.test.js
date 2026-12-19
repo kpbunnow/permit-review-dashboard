@@ -73,6 +73,14 @@ test('malformed or mismatched answers are refused whole', () => {
   };
   assert.equal(D.parseArrivalEnvelope(copy(PROJECTED), '2026-12-15').ok, false);
   bad((o) => { o.schema = 2; }, 'schema');
+  bad((o) => { o.source.rows++; }, 'source has more inspections than the board');
+  bad((o) => { o.counts.stops++; }, 'summary has more inspections than the board');
+  bad((o) => { o.counts.routes--; }, 'summary understates the routes');
+  bad((o) => { o.counts.unassigned++; }, 'summary overstates unassigned inspections');
+  bad((o) => {
+    const key = o.unassigned.pop();
+    o.stops = o.stops.filter(s => s.key !== key);
+  }, 'a lost unassigned inspection still leaves every remaining route internally consistent');
   bad((o) => { o.format = 'Other'; }, 'format');
   bad((o) => { o.model.state = 'guessing'; }, 'model state');
   bad((o) => { o.stops[1].key = o.stops[0].key; }, 'duplicate key');
@@ -247,6 +255,8 @@ test('board HTML escapes values, shows reasons and never repeats an id', () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.equal((html.match(/data-stop="/g) || []).length, 11);
   const empty = copy(ROUTE_ONLY); empty.stops = []; empty.routes = []; empty.unassigned = [];
+  empty.source.rows = 0;
+  for (const key of Object.keys(empty.counts)) empty.counts[key] = 0;
   const ee = env(empty);
   assert.match(D.arrivalBoardHtml(D.arrivalBoard(ee, {}), D.arrivalTrust(ee, FETCHED, DAY)), /Routes may not be entered yet/);
 });

@@ -30,6 +30,11 @@ async function serveArrivals(p, opts) {
   });
 }
 
+function clearDay(env){
+  env.routes = []; env.stops = []; env.unassigned = []; env.source.rows = 0;
+  for (const key of Object.keys(env.counts)) env.counts[key] = 0;
+}
+
 const sections = p => p.locator("#sectionSwitch .section-opt span").allInnerTexts();
 const stops = p => p.locator("#arrivalsBoard .arr-stop");
 
@@ -144,6 +149,8 @@ module.exports = async function (scenario, origin) {
       answer.stops.push({...proto, parent, key, inspection_id: id, position: j, route_order: String(j)});
     }
     big.permits = big.stops.length;
+    answer.source.rows = answer.counts.stops = answer.stops.length;
+    answer.counts.projected_stops = answer.counts.permits = answer.stops.length;
     let reads = 0;
     await p.setViewportSize({width: 1600, height: 900});
     const resulted = PROJECTED.stops.find(s => s.result);
@@ -571,13 +578,69 @@ module.exports = async function (scenario, origin) {
     assert.ok((await states("#arrReviewBody")).every(v => v === "true"));
   });
 
+  await scenario("Inspections: an empty refresh keeps today's selected route, category and status", async p => {
+    let empty = false;
+    await serveArrivals(p, {change(env){
+      if (empty) clearDay(env);
+    }});
+    await p.goto(origin);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await stops(p).first().waitFor();
+    await p.locator("#arrInspectorsLabel").click();
+    const box = p.locator('#arrInspectors input[value="BIZAA"]');
+    await box.check();
+    await p.locator("#arrInspectorsLabel").click();
+    await p.locator("#arrCategory").selectOption("Building");
+    await p.locator("#arrStatus").selectOption("Scheduled");
+    const matching = await stops(p).count();
+    assert.ok(matching > 0 && matching < 11);
+    for (empty of [true, false]) {
+      await p.locator("#arrRefresh").click();
+      await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled);
+      assert.equal(await stops(p).count(), empty ? 0 : matching);
+      assert.equal(await p.locator("#arrStatus").inputValue(), "Scheduled");
+      assert.equal(await p.locator("#arrCategory").inputValue(), "Building");
+      assert.ok(await box.isChecked());
+      const labels = await p.locator('#arrInspectors label:has(input:checked), #arrCategory option:checked, #arrStatus option:checked').allTextContents();
+      assert.equal(labels.length, 3);
+      for (const label of labels) assert.equal(label.includes("(no stops)"), empty);
+    }
+  });
+
+  await scenario("Inspections: a hidden automatic refresh resumes even with a fresh route snapshot", async p => {
+    await p.addInitScript(() => {
+      const schedule = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...args) => {
+        if (ms >= 540000 && ms <= 660000) {
+          window.refreshWhileHidden = fn;
+          return -7;
+        }
+        return schedule(fn, ms, ...args);
+      };
+    });
+    let reads = 0;
+    await serveArrivals(p, {change(){ reads++; }});
+    await p.goto(origin);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await stops(p).first().waitFor();
+    await p.evaluate(() => {
+      Object.defineProperty(document, "hidden", {configurable:true, value:true});
+      const timer = window.refreshWhileHidden;
+      window.refreshWhileHidden = null;
+      timer();
+      Object.defineProperty(document, "hidden", {configurable:true, value:false});
+      document.dispatchEvent(new Event("visibilitychange"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await p.waitForFunction(() => !!window.refreshWhileHidden, null, {timeout:4000});
+    assert.equal(reads, 2, "a single read restarts polling");
+  });
+
   // 6.92 (staff request): optional personal defaults for Inspections.
   await scenario("Inspections: saved filters survive an empty first read and failed storage writes are visible", async p => {
     let empty = true;
     await serveArrivals(p, {change(env){
-      if (!empty) return;
-      env.routes = []; env.stops = []; env.unassigned = []; env.source.rows = 0;
-      for (const key of Object.keys(env.counts)) env.counts[key] = 0;
+      if (empty) clearDay(env);
     }});
     await p.addInitScript(() => localStorage.setItem("permit-dash-inspections-defaults",
       JSON.stringify({open:true, choices:{inspectors:["BIZAA"]}})));

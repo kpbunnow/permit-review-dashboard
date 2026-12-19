@@ -116,7 +116,9 @@ function arrivalsMaybeRegister(){
   document.addEventListener("visibilitychange", function(){
     if (document.hidden) return;
     var age = ARR.env && !ARR.env.failed ? arrivalAgeMinutes(ARR.env.source.fetched_at, Date.now()) : null;
-    if (!arrivalsDayCheck() && (age === null || age > CONFIG.ARRIVALS.REFRESH_MINUTES)) arrivalsLoad();
+    // Jitter can make a scheduled read fall before the freshness threshold.
+    // If hidden at that instant, no timer remains when the tab returns.
+    if (!arrivalsDayCheck() && (ARR.timer === null || age === null || age > CONFIG.ARRIVALS.REFRESH_MINUTES)) arrivalsLoad();
   });
 }
 
@@ -222,27 +224,42 @@ function readArrivalControls(){
 function arrivalsSyncSelect(id, values, anyLabel){
   var el = document.getElementById(id);
   if (!el) return;
-  var key = values.join("\u0001");
+  // Do not widen a same-day filter when its last matching stop disappears.
+  var keep = el.getAttribute("data-day") === ARR.date ? el.value : "";
+  var missing = keep && values.indexOf(keep) < 0 ? keep : "";
+  var key = JSON.stringify([ARR.date, values, missing]);
   if (el.getAttribute("data-values") === key) return;
-  var keep = el.value;
+  el.setAttribute("data-day", ARR.date);
   el.innerHTML = '<option value="">' + esc(anyLabel) + '</option>' + values.map(function(v){
     return '<option value="' + esc(v) + '">' + esc(v) + '</option>';
   }).join("");
+  if (missing) el.add(new Option(missing + " (no stops)", missing));
   el.setAttribute("data-values", key);
-  el.value = values.indexOf(keep) >= 0 ? keep : "";
+  el.value = keep;
 }
 
 function arrivalsSyncInspectors(env){
   var box = document.getElementById("arrInspectors");
   if (!box) return;
   var routes = env && !env.failed ? env.routes : [];
-  var key = routes.map(function(r){ return r.inspector_id + "=" + (r.inspector_name || ""); }).join("\u0001");
+  var options = routes.map(function(r){ return {id: r.inspector_id, name: r.inspector_name}; });
+  var keep = [];
+  if (ARR.pending && routes.length) {
+    keep = ARR.pending.inspectors;
+  } else if (box.getAttribute("data-day") === ARR.date) {
+    var present = new Set(options.map(function(o){ return o.id; }));
+    box.querySelectorAll("input:checked").forEach(function(cb){
+      keep.push(cb.value);
+      if (!present.has(cb.value)) options.push({id: cb.value, name: cb.getAttribute("data-name"), missing: true});
+    });
+  }
+  var key = JSON.stringify([ARR.date, options]);
   if (box.getAttribute("data-values") === key) return;
-  var keep = ARR.pending && routes.length ? ARR.pending.inspectors : readArrivalControls().inspectors;
-  box.innerHTML = routes.map(function(r){
-    var label = r.inspector_name || r.inspector_id + " (no name on record)";
-    return '<label><input type="checkbox" value="' + esc(r.inspector_id) + '"' +
-      (keep.indexOf(r.inspector_id) >= 0 ? " checked" : "") + '> ' + esc(label) + '</label>';
+  box.setAttribute("data-day", ARR.date);
+  box.innerHTML = options.map(function(r){
+    var label = r.name || r.id + " (no name on record)";
+    return '<label><input type="checkbox" value="' + esc(r.id) + '" data-name="' + esc(label) + '"' +
+      (keep.indexOf(r.id) >= 0 ? " checked" : "") + '> ' + esc(label) + (r.missing ? " (no stops)" : "") + '</label>';
   }).join("") || '<p class="arr-none">No inspectors today.</p>';
   box.setAttribute("data-values", key);
   arrivalsInspectorCount();
