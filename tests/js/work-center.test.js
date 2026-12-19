@@ -76,7 +76,7 @@ test('verified issuance handoff first observation remains stable until readiness
  p.iss_tasks=[];set(2);p.iss_tasks=tasks;set(3);assert.notEqual(d.workFirstSeen('TEST','Permit issuance'),first);
 });
 test('Land Use observation keys survive task ordering changes',()=>{
- const d=load();const p={record_id:'LNDUSE-TEST',lu_tasks:[{id:'lu0',task:'Planning',label:'Planning',active:true,activityKnown:true,complete:false,completionKnown:true,status:'In Review'}]};
+ const d=load();const p={record_id:'LNDUSE-TEST',has_lu:true,lu_tasks:[{id:'lu0',task:'Planning',label:'Planning',active:true,activityKnown:true,complete:false,completionKnown:true,status:'In Review'}]};
  const a=d.workTasks(p)[0].key;p.lu_tasks[0].id='lu9';assert.equal(d.workTasks(p)[0].key,a);
 });
 test('malformed saved history entries are discarded',()=>{

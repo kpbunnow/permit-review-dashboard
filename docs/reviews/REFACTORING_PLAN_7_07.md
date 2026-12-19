@@ -189,6 +189,23 @@ R5 depends on R1–R4.
 **Done when** a developer can register, display, test and remove a
 synthetic view without special cases in unrelated views or the HTTP handler.
 
+**Status: done in 7.12.**
+- One server definition per source: `source_definition` /
+  `source_definition_problems` in `serve_dashboard.py`, written into
+  `docs/SOURCE_MANIFEST.json` (answer budget and queries per source).
+- The page's expectations (`pageSourceExpectations`) are checked against it
+  by `sourceAgreement` in `tests/js/source-manifest.test.js`, in CI.
+- View settings are declared by aspect (`VIEW_FIELDS`, `viewDeclaration`,
+  `viewDeclarationProblems`). Five checks on view ids moved into settings,
+  and email scopes into `TEMPLATE_SCOPES`. A scan fails on any new check of a
+  view id outside `15-review-types.js`.
+- Proof: `tests/js/synthetic-view.test.js` registers, displays, tests and
+  removes the synthetic view. Every shipped view is unchanged with it loaded.
+  The one leak it found (a list track drawing blocks on records it did not
+  own) is fixed in `reviewTasks`.
+- Minimum steps: [ADDING_A_VIEW.md](../ADDING_A_VIEW.md). Track-level wording
+  that still names a track is listed there; a new track needs none of it.
+
 ## R6: simplify the Python server
 
 R6 depends on R5.

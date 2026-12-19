@@ -20,7 +20,7 @@
   SECTIONS.push({ id: "sqf", label: "SQL foundation (test only)" });
 
   REPORT_SOURCES.sqlissued = {
-    label: "Issued (test)", url: "/db/sqlsyn_issued.xml?" + SCOPE, timeoutMs: 10000, maxBytes: 256 * 1024,
+    label: "Issued (test)", url: "/db/sqlsyn_issued.xml?" + SCOPE, timeoutMs: 50000, maxBytes: 256 * 1024,
     matches: function(root){ return !!root && root.localName === "Report" && root.getAttribute("Name") === "SyntheticIssued"; },
     parse: function(text, what){
       var doc = readXmlDocument(text, what), root = doc.documentElement;
@@ -79,7 +79,7 @@
     selector: "sqlissued_bld", requires: ["hassqi"], excludes: [], noun: "records", startLabel: "issued", approvedLabel: "Issued" });
 
   SCOPED_SOURCES.sqlsyn_events = { id: "sqlsyn_events", label: "Events (test)", url: "/db/sqlsyn_events.xml",
-    namespace: NS, name: "SyntheticEvents", schema: 1, timeoutMs: 10000, maxBytes: 256 * 1024, maxRows: 500, maxValueChars: 400, required: ["RecordID", "Seq", "EventType"], scopeColumns: {record: "RecordID"}, cursor: "after", pageLimit: "limit",
+    namespace: NS, name: "SyntheticEvents", schema: 1, timeoutMs: 50000, maxBytes: 256 * 1024, maxRows: 500, maxValueChars: 400, required: ["RecordID", "Seq", "EventType"], scopeColumns: {record: "RecordID"}, cursor: "after", pageLimit: "limit",
     params: [
       { name: "limit", type: "int", min: 1, max: 50, default: 3 },
       { name: "record", type: "record", required: true, max_len: 30 },

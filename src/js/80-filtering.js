@@ -222,7 +222,7 @@ function readFilters(){
     var pill = barOne('.f-rev[value="' + cssEscape(name) + '"]');
     var label = pill ? pill.closest("label") : null;
     // 6.45: a name this view does not offer (tagReviewerViews) does not filter it.
-    if (f.rt === "lu") return true; // keep a saved zero-match assignment until removed
+    if (reviewTypeDef(f.rt).keepSavedChoices) return true; // keep a saved zero-match assignment until removed
     if (label && label.hasAttribute("data-views")) return label.getAttribute("data-views").split(" ").indexOf(f.rt) >= 0;
     var sections = label ? (label.getAttribute("data-sections") || "") : "";
     return !sections || sections.split(" ").indexOf(f.section) >= 0;
@@ -653,7 +653,7 @@ function rowClock(r, rt){
 
 function updateHeaderDates(rt, rows){
   var recs = rows || listRows();
-  var online = reviewTypeDef(rt).online;
+  var view = reviewTypeDef(rt), online = view.online;
   // 6.46: a row's dates depend only on the view's track and start label
   // (and its own data, fixed until the rows are rebuilt), so moving between
   // views that share them (Issued permits and its six queues) redoes none.
@@ -709,8 +709,8 @@ function updateHeaderDates(rt, rows){
     dateSpan.textContent = shownDate;
     if (online) {
       var basis = clock.label.indexOf("Since status") === 0
-        ? (rt === "needinfo" ? "Waiting since" : "Status date")
-        : (track === "itk" ? "Filed" : "Intake");
+        ? (view.statusDateLabel || "Status date")
+        : (view.startLabel ? view.startLabel.charAt(0).toUpperCase() + view.startLabel.slice(1) : "Intake");
       dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");
       dateSpan.setAttribute("aria-label", shownDate ? basis + " " + shownDate : "No date");
     } else {
@@ -826,15 +826,16 @@ function thresholdText(th){
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
-  var cleanup = reviewType() === "intakeother";
+  // A view may sort into groups first (its sortGroup; Records left at
+  // Intake: by record status), then by age within each group.
+  var sortGroup = reviewTypeDef(reviewType()).sortGroup;
   // Each row's sort values, read once by record identity, never off the row.
   var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id"), permit = cleanup ? STATE.byId.get(id) : null;
-    return { r: r, i: i, days: rowAge(id),
-      group: cleanup ? (permit && permit.itk_item && permit.itk_item.recordStatus || "Status unknown") : "" };
+    var id = r.getAttribute("data-record-id");
+    return { r: r, i: i, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
   items.sort(function(a, b){
-    if (cleanup && a.group !== b.group) return a.group.localeCompare(b.group);
+    if (sortGroup && a.group !== b.group) return a.group.localeCompare(b.group);
     var nx = a.days, ny = b.days;
     if (nx === null && ny === null) return a.i - b.i;
     if (nx === null) return 1;

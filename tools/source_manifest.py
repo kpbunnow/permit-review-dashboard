@@ -31,6 +31,51 @@ def _plain(value):
     return value
 
 
+def view_entry(sd, view_id):
+    """One database view's manifest entry: its server definition as the page
+    and reviewers see it (shipped views, and the test-only synthetic views in
+    tests/fixtures/synthetic_source_manifest.json)."""
+    spec = sd.DATABASE_VIEWS[view_id]
+    report = sd._SQL_REPORTS[spec["report"]]
+    definition = sd.source_definition(view_id)
+    return {
+        "path": sd.DATABASE_VIEW_PREFIX + view_id + ".xml",
+        "schema": spec["schema"],
+        "role": spec["role"],
+        "load": spec["load"],
+        "freshness": spec["freshness"],
+        "grain": spec["grain"],
+        "scope": spec["scope"],
+        "required": _plain(spec["required"]),
+        "columns": _plain(spec.get("columns", ())),
+        "need_rows": spec["need_rows"],
+        "params": _plain(spec.get("params", ())),
+        "bound": sd.bound_parameter_names(spec),
+        "paging": _plain(spec.get("paging")),
+        "payload": _plain(spec.get("payload")),
+        "bounds": _plain(spec.get("bounds")),
+        "namespace": report["ns"],
+        "name": report["name"],
+        "query": report["query_name"],
+        "linked": report.get("linked"),
+        "probe": spec["probe"],
+        "acceptance": spec["acceptance"],
+        "deprecated": spec.get("deprecated"),
+        "reader": spec.get("reader", "page"),
+        # 6.89: the row key, what a companion covers, and every column the
+        # query returns (read from its text): a query whose output changes
+        # changes this file, so the change is reviewed, not discovered.
+        "key": _plain(report.get("key", ())),
+        "covers": _plain(spec.get("covers")),
+        "result_columns": _plain(sql_dev.projection(getattr(sd, report["sql"])) or []),
+        # 7.12 (plan R5): the source's one definition adds how long its
+        # query may run and the longest the server takes to answer; the
+        # page must wait longer than that.
+        "timeout_s": definition["queries"][0]["timeout_s"],
+        "answer_budget_s": definition["answer_budget_s"],
+    }
+
+
 def manifest(sd=None):
     """The manifest as a dict (test-only views are never included)."""
     if sd is None:
@@ -39,43 +84,16 @@ def manifest(sd=None):
     for view_id, spec in sorted(sd.DATABASE_VIEWS.items()):
         if spec.get("test_only"):
             continue
-        report = sd._SQL_REPORTS[spec["report"]]
-        views[view_id] = {
-            "path": sd.DATABASE_VIEW_PREFIX + view_id + ".xml",
-            "schema": spec["schema"],
-            "role": spec["role"],
-            "load": spec["load"],
-            "freshness": spec["freshness"],
-            "grain": spec["grain"],
-            "scope": spec["scope"],
-            "required": _plain(spec["required"]),
-            "columns": _plain(spec.get("columns", ())),
-            "need_rows": spec["need_rows"],
-            "params": _plain(spec.get("params", ())),
-            "bound": sd.bound_parameter_names(spec),
-            "paging": _plain(spec.get("paging")),
-            "payload": _plain(spec.get("payload")),
-            "bounds": _plain(spec.get("bounds")),
-            "namespace": report["ns"],
-            "name": report["name"],
-            "query": report["query_name"],
-            "linked": report.get("linked"),
-            "probe": spec["probe"],
-            "acceptance": spec["acceptance"],
-            "deprecated": spec.get("deprecated"),
-            "reader": spec.get("reader", "page"),
-            # 6.89: the row key, what a companion covers, and every column the
-            # query returns (read from its text): a query whose output changes
-            # changes this file, so the change is reviewed, not discovered.
-            "key": _plain(report.get("key", ())),
-            "covers": _plain(spec.get("covers")),
-            "result_columns": _plain(sql_dev.projection(getattr(sd, report["sql"])) or []),
-        }
+        views[view_id] = view_entry(sd, view_id)
     reports = {}
     for path in sorted(sd.REPORT_ENDPOINTS):
+        definition = sd.source_definition(path)
         reports[path] = {
-            "schema": sd.REPORT_SCHEMA.get(path),
-            "freshness": sd.REPORT_PROVENANCE.get(path, (None, "unknown"))[1],
+            "schema": definition["schema"],
+            "freshness": definition["freshness"],
+            "answer_budget_s": definition["answer_budget_s"],
+            "queries": [{"id": q["id"], "query": q["query"], "key": _plain(q["key"]),
+                         "namespace": q["namespace"], "name": q["name"]} for q in definition["queries"]],
         }
     queries = {}
     for report_id, report in sorted(sd._SQL_REPORTS.items()):

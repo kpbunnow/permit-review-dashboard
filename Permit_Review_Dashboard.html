@@ -3138,6 +3138,8 @@ var EMAIL_WORDING = {
 //     task LIST per record (taskList / categorize) instead of fixed task
 //     fields, which is the pattern for any report with one row per task.
 // Then add the view to tests/js/review-types.test.js and a browser scenario.
+// The minimum steps, and how the synthetic view proves them, are in
+// docs/ADDING_A_VIEW.md (7.12, plan R5).
 
 // Review tracks: one per kind of review a permit can have. A track is what a
 // view reads its category, reviewer, status date and comments from.
@@ -3424,6 +3426,22 @@ function intakeCardBlurbs(){
 //   selector   the RECORD_SELECTORS entry choosing the records it can list
 //              (default "review": records with a review track or a home
 //              section). A record-oriented view names its own (32-records.js).
+//   7.12 (plan R5): settings that replaced checks on a view id elsewhere:
+//   keepSavedChoices  a saved filter or a switch to this view keeps the
+//              choices it names even when nothing matches them yet (Site
+//              Plan: a saved filter with no matches stays empty, plan R3)
+//   loadedText(meta)  the "Loaded ..." line for this view, from its report's
+//              status (Site Plan: landUseLoadedText); default the main one
+//   statusDateLabel  the date-basis name of the status date (default
+//              "Status date"; Needs information: "Waiting since")
+//   sortGroup(p)  rows sort by this group first, then by age (Other online
+//              permits: by record status)
+//   keepGroupsWhileWaiting  a saved choice of sortGroup values is kept while
+//              the view's report is still loading
+// Every field must be in VIEW_FIELDS below (with its aspect and type);
+// viewDeclarationProblems refuses anything else. No other file may test a
+// view id (tests/js/review-types.test.js scans for it): give the view a
+// setting here instead. docs/ADDING_A_VIEW.md has the minimum steps.
 // One eligibility rule for every Online Permits queue and count. Historic
 // alone is allowed. Building Code and Zoning (including Sign) take priority.
 function onlinePermitView(view){
@@ -3550,7 +3568,7 @@ var REVIEW_TYPES = [
   onlinePermitView({ id: "needinfo", label: "Needs Information (trial)", track: "itk", report: "intake", section: "bcr",
     queueOf: "issue", queueLabel: "Needs Information", queueMain: true,
     why: "At Intake, waiting on the applicant for more information",
-    selector: "needinfo", reportSchema: 1, requires: ["hasitk"],
+    selector: "needinfo", reportSchema: 1, requires: ["hasitk"], statusDateLabel: "Waiting since",
     loadOnOpen: true,
     templateScope: "request", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -3563,6 +3581,10 @@ var REVIEW_TYPES = [
     why: "Check the record in Accela before closing an open Intake task",
     groupLabel: "Record status", taskGroup: function(t){ return t.sub === INTAKE_LEFT_SUB ? t.recordStatus || "Status unknown" : ""; },
     selector: "intakeother", reportSchema: 1, requires: ["hasitk"],
+    // Sorted by record status, then age; a saved status stays while the
+    // report (or the Online Permits evidence) is not in yet.
+    sortGroup: function(p){ return p && p.itk_item && p.itk_item.recordStatus || "Status unknown"; },
+    keepGroupsWhileWaiting: true,
     loadOnOpen: true,
     templateScope: "other", metricsExtra: intakeTrendPanel,
     noun: "records", startLabel: "filed", approvedLabel: "Review done",
@@ -3623,6 +3645,9 @@ var REVIEW_TYPES = [
     recordOpen: function(p){ return landUseRecordOpen(p); },
     taskTypeParents: [CONFIG.LAND_USE.AGENCY_PARENT_TASK],
     approvedLabel: "Has completed tasks", templateScope: "lu",
+    // A saved staff or department choice stays, matching nothing, when its
+    // last open task closes (7.10); the loaded line names the report's scope.
+    keepSavedChoices: true, loadedText: landUseLoadedText,
     groupLabel: "Department", taskGroup: function(t){ return t.dept || ""; },
     hideCategories: [CAT_READY], noun: "records", startLabel: "opened",
     categoryBlurbs: (function(){
@@ -3635,6 +3660,81 @@ var REVIEW_TYPES = [
       return b;
     })() }
 ];
+
+// ---- What a view declares (refactoring plan R5, 7.12) ----------------------
+// Every field a REVIEW_TYPES entry may set, the part of the view it belongs
+// to and its type. A view is its declaration: who it lists, which sources it
+// reads, what it shows, how it filters, its cards, its sort and warnings and
+// its email templates; no shared code tests a view's id. A field not listed
+// here is refused (viewDeclarationProblems), so a misspelled setting fails a
+// test instead of being silently ignored. Each field is described in the
+// comments above REVIEW_TYPES.
+var VIEW_FIELDS = {
+  id: ["identity", "string"], label: ["identity", "string"], section: ["identity", "string"],
+  track: ["eligibility", "string"], selector: ["eligibility", "string"], requires: ["eligibility", "array"],
+  excludes: ["eligibility", "array"], recordPrefixes: ["eligibility", "array"], recordOpen: ["eligibility", "function"],
+  online: ["eligibility", "boolean"],
+  report: ["sources", "string"], reportSchema: ["sources", "number"], loadOnOpen: ["sources", "boolean"],
+  countsNeed: ["sources", "string"], letterSource: ["sources", "string"], loadedText: ["sources", "function"],
+  noun: ["fields", "string"], startLabel: ["fields", "string"], statusDateLabel: ["fields", "string"],
+  approvedLabel: ["fields", "string"], why: ["fields", "string"], detailLead: ["fields", "string"],
+  detailSkip: ["fields", "array"], metricsExtra: ["fields", "function"],
+  groupFilter: ["filters", "boolean"], groupLabel: ["filters", "string"], taskGroup: ["filters", "function"],
+  taskTypeFilter: ["filters", "boolean"], taskTypeParents: ["filters", "array"], readyQueue: ["filters", "boolean"],
+  keepSavedChoices: ["filters", "boolean"], keepGroupsWhileWaiting: ["filters", "boolean"],
+  categoryNames: ["categories", "object"], categoryBlurbs: ["categories", "object"],
+  hideCategories: ["categories", "array"], regroup: ["categories", "function"],
+  sortGroup: ["sort", "function"],
+  templateScope: ["email", "string"],
+  queueOf: ["queue", "string"], queueLabel: ["queue", "string"], queueMain: ["queue", "boolean"],
+  queueSelfLabel: ["queue", "string"], queueCards: ["queue", "boolean"]
+};
+var VIEW_ASPECTS = ["identity", "eligibility", "sources", "fields", "filters", "categories", "sort", "warnings", "email", "queue"];
+
+function viewFieldType(v){
+  return Array.isArray(v) ? "array" : v === null ? "null" : typeof v;
+}
+
+// Everything wrong with one view's declaration, as sentences (none: it is
+// complete). Names it uses must exist: its track, section, report, selector,
+// email scope and parent queue.
+function viewDeclarationProblems(view){
+  var problems = [], id = view && view.id;
+  if (!view || typeof id !== "string" || !/^[a-z]+$/.test(id)) return ["a view needs an id of lower-case letters"];
+  Object.keys(view).forEach(function(k){
+    var f = VIEW_FIELDS[k];
+    if (!f) problems.push(id + ": " + k + " is not a view field");
+    else if (viewFieldType(view[k]) !== f[1]) problems.push(id + ": " + k + " must be " + f[1]);
+  });
+  ["label", "track", "section", "requires", "excludes", "approvedLabel"].forEach(function(k){
+    if (!(k in view)) problems.push(id + ": " + k + " is missing");
+  });
+  if (view.track && !REVIEW_TRACKS[view.track]) problems.push(id + ": track " + view.track + " is not a review track");
+  if (view.section && !SECTIONS.some(function(s){ return s.id === view.section; })) problems.push(id + ": section " + view.section + " does not exist");
+  if (!REPORT_SOURCES[view.report || "main"]) problems.push(id + ": report " + view.report + " is not a source");
+  if (view.selector && !RECORD_SELECTORS[view.selector]) problems.push(id + ": selector " + view.selector + " is not a record selector");
+  if (view.templateScope && !TEMPLATE_SCOPES[view.templateScope]) problems.push(id + ": email scope " + view.templateScope + " is not declared");
+  if (view.queueOf && !REVIEW_TYPES.some(function(t){ return t.id === view.queueOf && t.id !== view.id; })) problems.push(id + ": queueOf " + view.queueOf + " is not a view");
+  if (view.countsNeed && !REPORT_SOURCES[view.countsNeed]) problems.push(id + ": countsNeed " + view.countsNeed + " is not a source");
+  return problems;
+}
+
+// One view's declaration, by aspect, with what it inherits filled in: the
+// sources it reads (viewSourceIds), its track's age warnings and its email
+// scope. Pure; the review-types test and docs read it.
+function viewDeclaration(view){
+  var out = {};
+  VIEW_ASPECTS.forEach(function(a){ out[a] = {}; });
+  Object.keys(view).forEach(function(k){ if (VIEW_FIELDS[k]) out[VIEW_FIELDS[k][0]][k] = view[k]; });
+  var track = REVIEW_TRACKS[view.track] || {};
+  out.sources.reads = viewSourceIds(view.id);
+  out.sort.by = view.sortGroup ? "group, then age" : "age";
+  out.warnings = {thresholds: track.ageThresholds || CONFIG.AGE_THRESHOLDS || [],
+                  otherwise: track.ageDefault || CONFIG.AGE_DEFAULT,
+                  businessDays: !track.calendarAge};
+  out.email.templateScope = view.templateScope || "main";
+  return out;
+}
 
 // A section with a `layout` (6.66; the Inspections section's "routes") has
 // no REVIEW_TYPES views: it is a panel of its own, shown in place of the
@@ -5437,6 +5537,10 @@ function reviewTasks(p, track){
   // issued permits, intake): each already
   // carries its own fields; the track decides its category.
   if (def.taskList) {
+    // R5: a list track owns only the records that carry its flag. Two tracks
+    // may read the same list (a test view over the issued facts), and
+    // without this check each would draw blocks on the other's records.
+    if (def.present && !p[def.present]) return [];
     return def.taskList(p).map(function(t){
       var tr = def.categorize(t, p);
       if (tr[0] === null) return null;
@@ -6725,6 +6829,13 @@ function landUseCategory(t){
 }
 
 // Is this XML root the Site Plan (Land Use) report?
+// The Site Plan view's loaded line (its REVIEW_TYPES loadedText): when its
+// report arrived and the scope it covers, or that it is still coming.
+function landUseLoadedText(meta){
+  return meta && meta.at ? reportLoadedText(meta.at) + " \u00b7 " + landUseScopeText(meta) :
+    (meta && meta.message ? "Site Plan unavailable" : "Loading Site Plan\u2026");
+}
+
 function landUseRootMatches(root){
   if (!root || root.localName !== "Report") return false;
   var L = CONFIG.LAND_USE;
@@ -7159,6 +7270,74 @@ var REPORT_SOURCES = {
       depends: [], enriches: ["main", "historic", "issuance"], bounds: {window: null, limit: null, paging: false}},
     snapshot: null, at: null, error: null, loading: false, source: "server" }
 };
+
+// ---- The page's side of each source definition (refactoring plan R5, 7.12)
+// The server gathers everything it says about a source into one definition
+// (serve_dashboard.source_definition), written out in docs/SOURCE_MANIFEST.json.
+// These say what the page expects of the same source, and sourceAgreement
+// lists every way the two differ; tests/js/source-manifest.test.js runs it
+// for every source, so a format, key, deadline, size or load-policy change on
+// one side only fails a test instead of a staff member's refresh.
+
+// When the page asks for a source: with its section, when a view that needs
+// it opens, or once per record (Full details).
+function sourceLoadPolicy(id){
+  if (typeof SCOPED_SOURCES !== "undefined" && SCOPED_SOURCES[id]) return "per record";
+  var d = REPORT_SOURCES[id];
+  if (!d) return null;
+  if (d.section) return "with section";
+  if (d.companionOf) return sourceLoadPolicy(d.companionOf);
+  return REVIEW_TYPES.some(function(t){
+    return (t.report || "main") === id && !t.loadOnOpen && (REVIEW_TRACKS[t.track] || {}).kind !== "record";
+  }) ? "with section" : "on demand";
+}
+
+function pageSourceExpectations(){
+  var out = Object.keys(REPORT_SOURCES).map(function(id){
+    var d = REPORT_SOURCES[id];
+    return {id: id, url: d.url, timeoutMs: d.timeoutMs, maxBytes: d.maxBytes || 0, schema: d.contract.schema,
+            keys: d.contract.keys, matches: d.matches, load: sourceLoadPolicy(id)};
+  });
+  out.push({id: "history", url: CONFIG.HISTORY_PROXY_URL, timeoutMs: CONFIG.HISTORY_REPORT_TIMEOUT_MS,
+            maxBytes: CONFIG.HISTORY.MAX_BYTES, schema: CONFIG.HISTORY.SCHEMA, keys: null, load: "on demand",
+            matches: function(root){ return reportRootMatches(root, CONFIG.HISTORY.NAMESPACE); }});
+  Object.keys(SCOPED_SOURCES).forEach(function(id){
+    var d = SCOPED_SOURCES[id];
+    out.push({id: id, url: d.url, timeoutMs: d.timeoutMs, maxBytes: d.maxBytes, schema: d.schema, keys: null,
+              load: "per record", matches: function(root){ return reportRootMatches(root, d.namespace); }});
+  });
+  return out;
+}
+
+function sourceKeyName(k){ return String(k).replace(/_/g, "").toLowerCase(); }
+function sourceTestRoot(namespace, name){
+  return {localName: "Report", namespaceURI: namespace || null,
+          getAttribute: function(a){ return a === "Name" ? (name || null) : null; }};
+}
+
+// Every way one page expectation (above) differs from the server's
+// definition of the same source (a SOURCE_MANIFEST.json entry), as sentences.
+function sourceAgreement(page, server){
+  var problems = [], what = page.id + " (" + page.url + ")";
+  if (page.schema !== server.schema)
+    problems.push(what + " reads answer format " + page.schema + " but the server sends " + server.schema);
+  if (!(page.timeoutMs > server.answer_budget_s * 1000))
+    problems.push(what + " stops waiting after " + (page.timeoutMs / 1000) + " s, but the server may take " + server.answer_budget_s + " s");
+  if (page.maxBytes && server.payload && page.maxBytes < server.payload.max_bytes)
+    problems.push(what + " refuses answers over " + page.maxBytes + " bytes that the server sends (up to " + server.payload.max_bytes + ")");
+  if (page.load !== server.load)
+    problems.push(what + " is asked for " + page.load + " but the server registers it " + server.load);
+  var queries = server.queries || [{query: server.query, namespace: server.namespace, name: server.name, key: server.key}];
+  queries.forEach(function(q){
+    if (page.matches && !page.matches(sourceTestRoot(q.namespace, q.name)))
+      problems.push(what + " does not accept the answer of " + q.query);
+    if (page.keys && q.key && q.key.map(sourceKeyName).join("|") !== page.keys.map(sourceKeyName).join("|"))
+      problems.push(what + " keys rows by " + page.keys.join(", ") + " but " + q.query + " by " + q.key.join(", "));
+  });
+  if (page.matches && page.matches(sourceTestRoot("SomeOtherSource", "SomeOtherSource")))
+    problems.push(what + " accepts another source's answer");
+  return problems;
+}
 
 // Resolve required dependencies per root. A bad descriptor blocks only its
 // own root, so unrelated sections still load. Optional enrichments are not
@@ -7982,7 +8161,7 @@ function sourceIsQuiet(f, meta){
 
 function renderReportStatus(viewReport){
   syncSourceRefresh();
-  if (reviewType() === "lu") updateLoadedMeta("lu");
+  if (reviewTypeDef(reviewType()).loadedText) updateLoadedMeta(reviewType());
   renderLandUseAdvanceAlert();
   var now = new Date(), reports = STATE.reports || {};
   var shown = reportsInSection(sectionOf(reviewType()));
@@ -13658,11 +13837,8 @@ function updateLoadedMeta(rt){
   var n = _loadedMetaCounts[key];
   var moduleNote = metaEl.getAttribute("data-module-note");
   var loaded = STATE.loadedText;
-  if (rt === "lu") {
-    var meta = (STATE.reports || {}).landuse;
-    loaded = meta && meta.at ? reportLoadedText(meta.at) + " · " + landUseScopeText(meta) :
-      (meta && meta.message ? "Site Plan unavailable" : "Loading Site Plan…");
-  }
+  // A view whose report says more about itself (Site Plan: its scope).
+  if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
   metaEl.textContent = loaded + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 }
@@ -13849,7 +14025,7 @@ function syncSectionPills(rt){
     return !s || s.split(" ").indexOf(section) >= 0;
   };
   document.querySelectorAll("#reviewerList .revpill").forEach(function(label){
-    label.classList.toggle("hidden", !inSection(label) && !(rt === "lu" && label.querySelector(".f-rev:checked")));
+    label.classList.toggle("hidden", !inSection(label) && !(reviewTypeDef(rt).keepSavedChoices && label.querySelector(".f-rev:checked")));
   });
   document.querySelectorAll("#myReviewer option[data-sections]").forEach(function(opt){
     opt.hidden = !inSection(opt);
@@ -14543,9 +14719,10 @@ function applySavedFilters(snap){
   var waiting = !meta || meta.loading || !meta.at;
   // A saved Site Plan choice must not widen to everybody when the last
   // matching task closes. Keep an explicit, removable zero-match selection.
-  if (snap.rt === "lu" || (meta && (meta.loading || meta.requested === false))) {
+  var keep = !!reviewTypeDef(snap.rt).keepSavedChoices;
+  if (keep || (meta && (meta.loading || meta.requested === false))) {
     (snap.revs || []).forEach(function(name){
-      if (snap.rt === "lu") name = staffName(name);
+      if (keep) name = staffName(name);
       if (Array.prototype.some.call(barAll(".f-rev"), function(cb){ return cb.value === name; })) return;
       var label = document.createElement("label"); label.className = "revpill";
       label.setAttribute("data-sections", sectionOf(snap.rt));
@@ -14562,14 +14739,14 @@ function applySavedFilters(snap){
   });
   // A saved status must survive an early render while either report is
   // missing. Group options are rebuilt from eligible records on recovery.
-  if (snap.rt === "lu" || (snap.rt === "intakeother" && (STATE.onlineBlocked || !meta || !meta.at))) {
+  if (keep || (reviewTypeDef(snap.rt).keepGroupsWhileWaiting && (STATE.onlineBlocked || !meta || !meta.at))) {
     snap.groups.forEach(function(group){
       var list = document.getElementById("histGroupList");
       if (Array.prototype.some.call(list.querySelectorAll('[data-view="' + snap.rt + '"] input'), function(cb){ return cb.value === group; })) return;
       var pill = document.createElement("label"); pill.className = "revpill";
       pill.setAttribute("data-view", snap.rt);
       var cb = document.createElement("input"); cb.className = "f-hgrp"; cb.type = "checkbox"; cb.value = group;
-      var name = document.createElement("span"); name.textContent = group + (snap.rt === "lu" && !waiting ? " (no open tasks)" : " (waiting for report)");
+      var name = document.createElement("span"); name.textContent = group + (keep && !waiting ? " (no open tasks)" : " (waiting for report)");
       pill.appendChild(cb); pill.appendChild(name); list.appendChild(pill);
     });
   }
@@ -14775,25 +14952,47 @@ function emailInspectionNotes(p, summary, entry){
   return clean(latest.ResultComment).replace(/\r\n?/g, "\n").replace(/\{/g, "(").replace(/\}/g, ")");
 }
 
+// Each email template scope, declared once (refactoring plan R5, 7.12):
+//   present  the record flag a template of this scope needs (none: any permit)
+//   record   the record item its fields and balance are read from (intake
+//            and issued scopes); without one, the issued or intake item a
+//            permit happens to have fills the record fields
+//   balance  "evidence": the verified issuance evidence while it is current;
+//            otherwise the record item's balance, or the main report's.
+// A view names its scope with templateScope; viewDeclarationProblems checks it.
+var TEMPLATE_SCOPES = {
+  main: {},
+  hist: {present: "has_hist"},
+  lu: {present: "has_lu"},
+  intake: {present: "has_itk", record: "itk_item"},
+  request: {present: "has_itk", record: "itk_item"},
+  other: {present: "has_itk", record: "itk_item"},
+  issued: {present: "has_isd", record: "isd_item"},
+  issuance: {present: "has_iss", balance: "evidence"}
+};
+function templateScopeDef(scope){
+  return Object.prototype.hasOwnProperty.call(TEMPLATE_SCOPES, scope) ? TEMPLATE_SCOPES[scope] : TEMPLATE_SCOPES.main;
+}
+
 function emailFields(p, scope){
   // A description pasted into Accela may itself contain a link code. Only
   // staff edits and the template may insert links. Treat source braces as text.
   function literal(s){ return clean(s).replace(/\{/g, "(").replace(/\}/g, ")"); }
   var addr = literal(p.address) || "[ADDRESS]", work = literal(p.description);
   // Never borrow a fee from a different queue when this source omits it.
-  var intake = scope === "intake" || scope === "request" || scope === "other";
+  var sd = templateScopeDef(scope);
   var issued = p.isd_item, inspections = issued && issued.insp;
-  var record = intake ? p.itk_item : scope === "issued" ? issued : issued || p.itk_item;
+  var record = sd.record ? p[sd.record] : issued || p.itk_item;
   var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   var raw = p.balance_due;
-  if (intake || scope === "issued") raw = record && record.balance;
-  else if (scope === "issuance") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
+  if (sd.record) raw = record && record.balance;
+  else if (sd.balance === "evidence") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
   var amount = formatBalance(raw);
   function detail(value, name){ return literal(value) || "[ENTER " + name + "]"; }
   if (!inspections || !inspections.known) inspections = {};
   return {
     amount: amount || (/^\$?0+(?:\.0+)?$/.test(clean(raw)) ? "$0.00" : "[BALANCE]"),
-    filed: detail(fmtDate(intake ? record && record.filed : p.intake_date), "FILED DATE"),
+    filed: detail(fmtDate(sd.record === "itk_item" ? record && record.filed : p.intake_date), "FILED DATE"),
     issued: detail(fmtDate(issued && issued.date), "ISSUE DATE"),
     permitType: detail(record && record.type, "PERMIT TYPE"),
     recordStatus: detail(record && (record === issued ? record.status : record.recordStatus), "RECORD STATUS"),
@@ -14890,12 +15089,8 @@ function templateOfferedFor(t, p){
     var verdict = issuanceVerdict(p);
     return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
   }
-  if (t.scope === "hist") return !!p.has_hist;
-  if (t.scope === "lu") return !!p.has_lu;
-  if (t.scope === "intake" || t.scope === "request" || t.scope === "other") return !!p.has_itk;
-  if (t.scope === "issued") return !!p.has_isd;
-  if (t.scope === "issuance") return !!p.has_iss;
-  return true;
+  var present = templateScopeDef(t.scope).present;
+  return present ? !!p[present] : true;
 }
 
 function emailChoices(rt, p){
@@ -15502,7 +15697,7 @@ function readFilters(){
     var pill = barOne('.f-rev[value="' + cssEscape(name) + '"]');
     var label = pill ? pill.closest("label") : null;
     // 6.45: a name this view does not offer (tagReviewerViews) does not filter it.
-    if (f.rt === "lu") return true; // keep a saved zero-match assignment until removed
+    if (reviewTypeDef(f.rt).keepSavedChoices) return true; // keep a saved zero-match assignment until removed
     if (label && label.hasAttribute("data-views")) return label.getAttribute("data-views").split(" ").indexOf(f.rt) >= 0;
     var sections = label ? (label.getAttribute("data-sections") || "") : "";
     return !sections || sections.split(" ").indexOf(f.section) >= 0;
@@ -15933,7 +16128,7 @@ function rowClock(r, rt){
 
 function updateHeaderDates(rt, rows){
   var recs = rows || listRows();
-  var online = reviewTypeDef(rt).online;
+  var view = reviewTypeDef(rt), online = view.online;
   // 6.46: a row's dates depend only on the view's track and start label
   // (and its own data, fixed until the rows are rebuilt), so moving between
   // views that share them (Issued permits and its six queues) redoes none.
@@ -15989,8 +16184,8 @@ function updateHeaderDates(rt, rows){
     dateSpan.textContent = shownDate;
     if (online) {
       var basis = clock.label.indexOf("Since status") === 0
-        ? (rt === "needinfo" ? "Waiting since" : "Status date")
-        : (track === "itk" ? "Filed" : "Intake");
+        ? (view.statusDateLabel || "Status date")
+        : (view.startLabel ? view.startLabel.charAt(0).toUpperCase() + view.startLabel.slice(1) : "Intake");
       dateSpan.setAttribute("data-basis", shownDate ? basis : "No date");
       dateSpan.setAttribute("aria-label", shownDate ? basis + " " + shownDate : "No date");
     } else {
@@ -16106,15 +16301,16 @@ function thresholdText(th){
 function sortByAge(){
   var list = document.getElementById("list");
   var before = listRows();
-  var cleanup = reviewType() === "intakeother";
+  // A view may sort into groups first (its sortGroup; Records left at
+  // Intake: by record status), then by age within each group.
+  var sortGroup = reviewTypeDef(reviewType()).sortGroup;
   // Each row's sort values, read once by record identity, never off the row.
   var items = before.map(function(r, i){
-    var id = r.getAttribute("data-record-id"), permit = cleanup ? STATE.byId.get(id) : null;
-    return { r: r, i: i, days: rowAge(id),
-      group: cleanup ? (permit && permit.itk_item && permit.itk_item.recordStatus || "Status unknown") : "" };
+    var id = r.getAttribute("data-record-id");
+    return { r: r, i: i, days: rowAge(id), group: sortGroup ? sortGroup(STATE.byId.get(id)) : "" };
   });
   items.sort(function(a, b){
-    if (cleanup && a.group !== b.group) return a.group.localeCompare(b.group);
+    if (sortGroup && a.group !== b.group) return a.group.localeCompare(b.group);
     var nx = a.days, ny = b.days;
     if (nx === null && ny === null) return a.i - b.i;
     if (nx === null) return 1;

@@ -17,25 +17,47 @@ function emailInspectionNotes(p, summary, entry){
   return clean(latest.ResultComment).replace(/\r\n?/g, "\n").replace(/\{/g, "(").replace(/\}/g, ")");
 }
 
+// Each email template scope, declared once (refactoring plan R5, 7.12):
+//   present  the record flag a template of this scope needs (none: any permit)
+//   record   the record item its fields and balance are read from (intake
+//            and issued scopes); without one, the issued or intake item a
+//            permit happens to have fills the record fields
+//   balance  "evidence": the verified issuance evidence while it is current;
+//            otherwise the record item's balance, or the main report's.
+// A view names its scope with templateScope; viewDeclarationProblems checks it.
+var TEMPLATE_SCOPES = {
+  main: {},
+  hist: {present: "has_hist"},
+  lu: {present: "has_lu"},
+  intake: {present: "has_itk", record: "itk_item"},
+  request: {present: "has_itk", record: "itk_item"},
+  other: {present: "has_itk", record: "itk_item"},
+  issued: {present: "has_isd", record: "isd_item"},
+  issuance: {present: "has_iss", balance: "evidence"}
+};
+function templateScopeDef(scope){
+  return Object.prototype.hasOwnProperty.call(TEMPLATE_SCOPES, scope) ? TEMPLATE_SCOPES[scope] : TEMPLATE_SCOPES.main;
+}
+
 function emailFields(p, scope){
   // A description pasted into Accela may itself contain a link code. Only
   // staff edits and the template may insert links. Treat source braces as text.
   function literal(s){ return clean(s).replace(/\{/g, "(").replace(/\}/g, ")"); }
   var addr = literal(p.address) || "[ADDRESS]", work = literal(p.description);
   // Never borrow a fee from a different queue when this source omits it.
-  var intake = scope === "intake" || scope === "request" || scope === "other";
+  var sd = templateScopeDef(scope);
   var issued = p.isd_item, inspections = issued && issued.insp;
-  var record = intake ? p.itk_item : scope === "issued" ? issued : issued || p.itk_item;
+  var record = sd.record ? p[sd.record] : issued || p.itk_item;
   var evidence = !p.iss_conflict && p.iss_tasks && p.iss_tasks.length === 1 && p.iss_tasks[0].evidence;
   var raw = p.balance_due;
-  if (intake || scope === "issued") raw = record && record.balance;
-  else if (scope === "issuance") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
+  if (sd.record) raw = record && record.balance;
+  else if (sd.balance === "evidence") raw = evidence && issuanceDataCurrent() ? evidence.balance : null;
   var amount = formatBalance(raw);
   function detail(value, name){ return literal(value) || "[ENTER " + name + "]"; }
   if (!inspections || !inspections.known) inspections = {};
   return {
     amount: amount || (/^\$?0+(?:\.0+)?$/.test(clean(raw)) ? "$0.00" : "[BALANCE]"),
-    filed: detail(fmtDate(intake ? record && record.filed : p.intake_date), "FILED DATE"),
+    filed: detail(fmtDate(sd.record === "itk_item" ? record && record.filed : p.intake_date), "FILED DATE"),
     issued: detail(fmtDate(issued && issued.date), "ISSUE DATE"),
     permitType: detail(record && record.type, "PERMIT TYPE"),
     recordStatus: detail(record && (record === issued ? record.status : record.recordStatus), "RECORD STATUS"),
@@ -132,12 +154,8 @@ function templateOfferedFor(t, p){
     var verdict = issuanceVerdict(p);
     return !!verdict && (verdict.sub === SUB_ISS_READY || verdict.sub === SUB_ISS_BALANCE);
   }
-  if (t.scope === "hist") return !!p.has_hist;
-  if (t.scope === "lu") return !!p.has_lu;
-  if (t.scope === "intake" || t.scope === "request" || t.scope === "other") return !!p.has_itk;
-  if (t.scope === "issued") return !!p.has_isd;
-  if (t.scope === "issuance") return !!p.has_iss;
-  return true;
+  var present = templateScopeDef(t.scope).present;
+  return present ? !!p[present] : true;
 }
 
 function emailChoices(rt, p){

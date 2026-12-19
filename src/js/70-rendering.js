@@ -139,11 +139,8 @@ function updateLoadedMeta(rt){
   var n = _loadedMetaCounts[key];
   var moduleNote = metaEl.getAttribute("data-module-note");
   var loaded = STATE.loadedText;
-  if (rt === "lu") {
-    var meta = (STATE.reports || {}).landuse;
-    loaded = meta && meta.at ? reportLoadedText(meta.at) + " · " + landUseScopeText(meta) :
-      (meta && meta.message ? "Site Plan unavailable" : "Loading Site Plan…");
-  }
+  // A view whose report says more about itself (Site Plan: its scope).
+  if (view.loadedText) loaded = view.loadedText((STATE.reports || {})[view.report || "main"]);
   metaEl.textContent = loaded + " \u00b7 " + n + " " + (n === 1 ? (view.noun || "permits").replace(/s$/, "") : (view.noun || "permits")) +
     (moduleNote ? " \u00b7 " + moduleNote : "");
 }
@@ -330,7 +327,7 @@ function syncSectionPills(rt){
     return !s || s.split(" ").indexOf(section) >= 0;
   };
   document.querySelectorAll("#reviewerList .revpill").forEach(function(label){
-    label.classList.toggle("hidden", !inSection(label) && !(rt === "lu" && label.querySelector(".f-rev:checked")));
+    label.classList.toggle("hidden", !inSection(label) && !(reviewTypeDef(rt).keepSavedChoices && label.querySelector(".f-rev:checked")));
   });
   document.querySelectorAll("#myReviewer option[data-sections]").forEach(function(opt){
     opt.hidden = !inSection(opt);

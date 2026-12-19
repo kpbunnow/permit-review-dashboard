@@ -81,7 +81,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.11"
+VERSION = "7.12"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -607,6 +607,22 @@ REPORT_SCHEMA = {
     PROXY_PATH: 1,
     HISTORIC_PROXY_PATH: 1,
     LAND_USE_PROXY_PATH: 1,
+}
+
+# Refactoring plan R5 (7.12): the database queries each report endpoint can
+# answer from, in the order "auto" tries them, and the longest the endpoint
+# can take to answer (every stage of that order, each with its PowerShell
+# margin). source_definition() reports both; the page's wait for the
+# endpoint must be longer (tests/js/source-manifest.test.js).
+REPORT_QUERIES = {
+    PROXY_PATH: ("active_workflow",),
+    HISTORIC_PROXY_PATH: ("historic",),
+    LAND_USE_PROXY_PATH: ("land_use_live", "land_use"),
+}
+REPORT_FETCH_BUDGETS = {
+    PROXY_PATH: ACTIVE_WORKFLOW_FETCH_BUDGET_SECONDS,
+    HISTORIC_PROXY_PATH: HISTORIC_FETCH_BUDGET_SECONDS,
+    LAND_USE_PROXY_PATH: LAND_USE_FETCH_BUDGET_SECONDS + 5,
 }
 
 # Views read ONLY from the database (roadmap B1): one entry per view, and the
@@ -2218,6 +2234,72 @@ def register_database_view(view_id, spec, sql_report=None):
         if sql_report is not None:
             _SQL_REPORTS.pop(spec["report"], None)
     return unregister
+
+
+# -- One definition per source (refactoring plan R5, 7.12) ------------------
+# Everything the release says about one data source, gathered from the
+# registries above into one answer: its fixed query (or, for a report
+# endpoint, the queries "auto" tries), the fields and key every row must
+# carry, what may be missing, how long it may take, when the page loads it,
+# what it fills in, its answer limits and the --diagnose check that covers
+# it. docs/SOURCE_MANIFEST.json is these definitions written out, and the
+# page's REPORT_SOURCES descriptors are checked against them
+# (tests/js/source-manifest.test.js), so the two sides cannot drift.
+def _query_definition(report_id):
+    report = _SQL_REPORTS[report_id]
+    return {"id": report_id, "query": report["query_name"], "linked": report.get("linked"),
+            "namespace": report["ns"], "name": report["name"], "key": tuple(report.get("key", ())),
+            "timeout_s": globals()[report["timeout"]]}
+
+
+def source_definition(source):
+    """One source's definition: a DATABASE_VIEWS id or a REPORT_ENDPOINTS
+    path. Raise KeyError for anything else."""
+    if source in REPORT_ENDPOINTS:
+        return {"kind": "report", "path": source, "schema": REPORT_SCHEMA[source],
+                "freshness": REPORT_PROVENANCE[source][1], "load": "with section",
+                "queries": tuple(_query_definition(q) for q in REPORT_QUERIES[source]),
+                "report_server_timeout_s": SSRS_TIMEOUT,
+                "answer_budget_s": REPORT_FETCH_BUDGETS[source]}
+    spec = DATABASE_VIEWS[source]
+    query = _query_definition(spec["report"])
+    return {"kind": "database view", "id": source, "path": DATABASE_VIEW_PREFIX + source + ".xml",
+            "schema": spec["schema"], "freshness": spec["freshness"], "role": spec["role"],
+            "load": spec["load"], "reader": spec.get("reader", "page"),
+            "grain": spec["grain"], "scope": spec["scope"],
+            "queries": (query,), "key": query["key"], "required": tuple(spec["required"]),
+            "optional": tuple(spec.get("columns", ())), "need_rows": spec["need_rows"],
+            "params": tuple(spec.get("params", ())), "paging": spec.get("paging"),
+            "payload": spec.get("payload"), "bounds": spec.get("bounds"), "covers": spec.get("covers"),
+            # The query's own limit, its PowerShell margin, and the wait for
+            # a request that arrives while another is fetching (_new_view_cache).
+            "answer_budget_s": query["timeout_s"] + 30 + 5,
+            "probe": spec["probe"], "acceptance": spec["acceptance"], "deprecated": spec.get("deprecated")}
+
+
+def source_definition_problems(source):
+    """What is inconsistent in one source's definition, as sentences."""
+    d = source_definition(source)
+    problems = []
+    probes = [p[0] if isinstance(p, tuple) else p for p in DB_PROBES]
+    for q in d["queries"]:
+        if not q["key"]:
+            problems.append("query %s declares no row key" % q["id"])
+    if d["kind"] == "database view":
+        if d["probe"] is not None and d["probe"] not in probes:
+            problems.append("probe %s is not a --diagnose --database check" % d["probe"])
+        if not set(d["key"]) & set(d["required"]):
+            problems.append("its row key %s shares nothing with the fields every row must carry" % (d["key"],))
+        if set(d["required"]) & set(d["optional"]):
+            problems.append("a field cannot be both required and optional")
+        if d["covers"] and d["covers"]["view"] not in DATABASE_VIEWS:
+            problems.append("it covers %s, which is not a database view" % d["covers"]["view"])
+    else:
+        keys = set(q["key"] for q in d["queries"])
+        names = set((q["namespace"], q["name"]) for q in d["queries"])
+        if len(keys) > 1 or len(names) > 1:
+            problems.append("its queries disagree on the row key or answer format")
+    return problems
 
 
 class _ScopedCaches:

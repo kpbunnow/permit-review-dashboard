@@ -1,0 +1,130 @@
+# Adding a view: the minimum steps
+
+Refactoring plan R5 (7.12). A view and its data are each declared once. The
+shared code reads those declarations; it never tests a view's id. The checks
+below fail if a declaration is incomplete, or if the page and the server
+disagree about a source.
+
+The worked example is the test-only synthetic view: section `sqf`, views
+`sqi` and `sqib`, track `sqi`, records source `sqlissued` and per-record
+source `sqlsyn_events`.
+- Page side: `tests/fixtures/sql_foundation_profile.js`.
+- Server side: `tests/synthetic_sql_views.py`.
+- Proof: `tests/js/synthetic-view.test.js` registers, displays, tests and
+  removes it. Every shipped view's members, rows and record HTML are the same
+  with and without it.
+
+## 1. The data (skip if the view reads a source that already exists)
+
+On the server, one definition per source. Follow
+[SQL_SOURCE_RECIPE.md](SQL_SOURCE_RECIPE.md) for the details.
+1. A fixed `SELECT` in `report_scripts.py`.
+2. An `_SQL_REPORTS` row with its `key`, timeout and namespace.
+3. One `DATABASE_VIEWS` entry with its contract: grain, required and optional
+   fields, parameters, paging, bounds and load policy.
+4. A `db_*` probe in `DB_PROBES`.
+
+The server joins all of this into one definition. To print it, run
+`serve_dashboard.source_definition(id)`. It contains:
+- the query, key and fields
+- the answer budget (query timeout + 35 s)
+- dependencies, the probe, and the acceptance status
+
+`source_definition_problems(id)` lists anything that disagrees with itself,
+and `tests/test_source_contracts.py` fails on any problem. Then regenerate
+`docs/SOURCE_MANIFEST.json` with `python tools/source_manifest.py`.
+
+On the page, add one `REPORT_SOURCES` descriptor (`57-reports.js`; a scoped
+source goes in `SCOPED_SOURCES`). It holds:
+- the url, `timeoutMs` and `maxBytes`
+- the root matcher, the parser and the merge
+- its `contract` (keys, schema, nullable fields, dependencies)
+
+`tests/js/source-manifest.test.js` holds every page expectation to the
+server's definition through `sourceAgreement`. It fails if:
+- the schema or the key differs;
+- the page gives up before the server's answer budget, or accepts fewer bytes
+  than the server may send;
+- the load policies differ (`sourceLoadPolicy`: with section, on demand,
+  follows its parent, or per record);
+- the matcher refuses the query's own root, or accepts another source's root.
+
+It also fails if a server source the page should read has no page reader.
+
+## 2. The track (skip if the view reuses one, as Sign reuses Zoning)
+
+Add a `REVIEW_TRACKS` entry (`15-review-types.js`; the fields are listed
+above it). A track whose tasks are a list on the record gives:
+- `taskList(p)`
+- `categorize(t)`
+- `present`, the flag its merge sets on every record it owns
+
+A list track owns only records that carry its `present` flag (7.12). Two
+tracks can then read the same facts without drawing blocks on each other's
+records. A track that lists things that are not reviews sets
+`kind: "record"`; never invent review tasks to represent them.
+
+## 3. The view
+
+Add one `REVIEW_TYPES` entry. Every field belongs to one aspect in
+`VIEW_FIELDS`:
+
+| Aspect | Fields (examples) |
+|---|---|
+| identity | `id` (never rename a shipped one), `label`, `section` |
+| eligibility | `track`, `selector`, `requires`, `excludes`, `recordPrefixes`, `recordOpen` |
+| sources | `report`, `loadOnOpen`, `countsNeed`, `loadedText` |
+| fields | `noun`, `startLabel`, `statusDateLabel`, `approvedLabel`, `detailLead`, `detailSkip` |
+| filters | `groupFilter`, `taskTypeFilter`, `readyQueue`, `keepSavedChoices`, `keepGroupsWhileWaiting` |
+| categories | `categoryNames`, `categoryBlurbs`, `hideCategories`, `regroup` |
+| sort | `sortGroup` (default: by age) |
+| warnings | from the track's `ageThresholds` / `ageDefault` |
+| email | `templateScope`, a `TEMPLATE_SCOPES` entry (`73-email-model.js`) |
+| queue | `queueOf`, `queueLabel`, `queueMain`, `queueSelfLabel`, `queueCards` |
+
+`viewDeclarationProblems(view)` refuses:
+- an unknown field, or one of the wrong type;
+- a missing label, track, section, requires, excludes or approvedLabel;
+- a name that points nowhere (track, section, report, selector, email scope,
+  queue parent, `countsNeed`).
+
+`viewDeclaration(view)` prints the whole declaration by aspect, including the
+sources it reads and the warnings it inherits.
+
+If the view needs behaviour no field gives, add a field to `VIEW_FIELDS`. Do
+not test `rt === "<id>"` in another file. `tests/js/review-types.test.js`
+scans `src/js` and fails on such a test. The view's own module is the only
+allowed exception: Site Plan's banner in `56-land-use.js`.
+
+## 4. Test it
+
+1. `node --test tests/js/review-types.test.js` checks every declaration.
+2. Write a parse test for the source with synthetic fixture data only (never
+   a real export).
+3. Add a browser scenario in its area file under `tools/smoke/`.
+4. Run the full command list in `AGENTS.md`.
+
+## 5. Remove it
+
+Delete:
+- the `REVIEW_TYPES` entry, and the track if no other view uses it;
+- the `REPORT_SOURCES` descriptor;
+- for a database source, its `DATABASE_VIEWS` entry, `_SQL_REPORTS` row,
+  query and probe.
+
+Then regenerate the manifest. A saved filter that named the view opens the
+first view (Building Code; `reviewTypeDef`).
+
+## Track policies not yet declared
+
+Some track-level wording still checks a track id in shared code:
+- `35-review-tasks.js`: the intake status text, and the Site Plan and
+  issuance status lines and unassigned rule;
+- `70-rendering.js`: the issuance and intake rows, and the Site Plan
+  unassigned line;
+- `75-drawer.js`: the "whose turn" wording;
+- `36-record-facts.js` / `65-work-center.js`: Site Plan's default task;
+- `80-filtering.js`: "All records".
+
+A new track needs none of these: the synthetic track uses none. Move one into
+a `REVIEW_TRACKS` field when a second track needs the same behaviour.
