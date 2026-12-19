@@ -489,7 +489,7 @@ function syncQueueViews(rt){
 // the Metrics tiles. A queue that reads a companion source (`countsNeed`)
 // shows "\u2026" until that source has loaded, never a misleading 0. Counted
 // again only when the view, the day or a source's load time changes.
-var _queueChipsKey = null;
+var _queueChipsKey = null, _queueChipsPermits = null;
 function syncQueueChips(rt){
   var box = document.getElementById("queueChips");
   if (!box) return;
@@ -512,8 +512,8 @@ function syncQueueChips(rt){
   box.classList.toggle("queue-chips-cards", asCards);
   if (cardsBox) cardsBox.classList.toggle("hidden", asCards && !cardsBox.querySelector(".card:not(.hidden):not(.card-empty)"));
   key += (asCards ? "|cards" : "") + (onlineUnavailable(view) ? "|blocked" : "");
-  if (key === _queueChipsKey && STATE.permits === box._permits) return;
-  _queueChipsKey = key; box._permits = STATE.permits;
+  if (key === _queueChipsKey && STATE.permits === _queueChipsPermits) return;
+  _queueChipsKey = key; _queueChipsPermits = STATE.permits;
   // 6.51: a parent with queueSelfLabel is itself a chip (Online Permits:
   // Intake, Needs Information, then Ready To Issue); the queues not marked
   // queueMain follow under "More".
@@ -645,42 +645,10 @@ function thresholdsFor(cat, sub, track){
            track: track, label: (sub ? cat + " \u2014 " + sub : cat) || "this stage" };
 }
 
-// Which clock a row's age runs on in view `rt`, from its data attributes:
-// the task's own status date once someone has acted, the intake (or the
-// view's start) date until then. Every track writes the same three
-// attributes (data-<track>-days / -stxt / -waiting). The age badge and the
-// copied list (6.58) both read it. Returns {days, date, label, from}.
+// A row's clock in view `rt`: the record's (recordClock, 36-record-facts.js),
+// found by the row's record identity. Kept for the callers that hold a row.
 function rowClock(r, rt){
-  var intakeDays = parseInt(r.getAttribute("data-intake-days") || "", 10);
-  var intakeTxt  = r.getAttribute("data-intake-txt") || "";
-  var trk   = trackFor(rt);
-  // A record-only track may own a different start date from the review
-  // intake date on the joined record. An explicitly missing start stays
-  // unknown rather than borrowing another source's date.
-  if (r.hasAttribute("data-" + trk + "-startdays")) {
-    intakeDays = parseInt(r.getAttribute("data-" + trk + "-startdays") || "", 10);
-    intakeTxt = r.getAttribute("data-" + trk + "-starttxt") || "";
-  }
-  var start = reviewTypeDef(rt).startLabel || "intake";
-  var tDays = r.getAttribute("data-" + trk + "-days");
-  var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
-  var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
-  var line = rowSelectedTask(r, rt);
-  if (line) {
-    tWait = countFromIntake(line.status) || !line.date;
-    tDays = line.days;
-    tStxt = fmtDate(line.date);
-  }
-  if (!tWait && tDays !== "" && tDays !== null) {
-    return { days: parseInt(tDays, 10), date: tStxt, label: "Since status " + tStxt,
-             from: "the review's status date, " + tStxt };
-  }
-  if (r.hasAttribute("data-task-start")) {
-    return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since earliest task date " + intakeTxt,
-             from: "the earliest assignment or status date, " + intakeTxt };
-  }
-  return { days: isNaN(intakeDays) ? null : intakeDays, date: intakeTxt, label: "Since " + start + " " + intakeTxt,
-           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + intakeTxt + " (no review action recorded yet)" };
+  return recordClock(STATE.byId ? STATE.byId.get(r.getAttribute("data-record-id")) : null, rt);
 }
 
 function updateHeaderDates(rt, rows){
@@ -697,19 +665,17 @@ function updateHeaderDates(rt, rows){
     var clock = rowClock(r, rt);
     var days = clock.days, dateLabel = clock.label, clockFrom = clock.from;
 
-    // Sort comparisons use the number already computed here, avoiding
-    // two DOM lookups and conversions per comparison.
-    r._sortDays = days !== null && !isNaN(days) ? days : null;
-    r.setAttribute("data-age", r._sortDays === null ? "" : days);
+    // The sort reads this number by record identity (rowAge), computed once
+    // here; data-age mirrors it for the browser checks.
+    var sortDays = days !== null && !isNaN(days) ? days : null;
+    if (!STATE.rowAges) STATE.rowAges = new Map();
+    STATE.rowAges.set(r.getAttribute("data-record-id"), sortDays);
+    r.setAttribute("data-age", sortDays === null ? "" : days);
 
     // Thresholds depend on the stage this permit is in, so a plan sitting
     // with a reviewer turns yellow far sooner than one waiting on the
-    // applicant. Read the stage off the active track's data attributes.
-    var stageCat = r.getAttribute("data-" + track + "-cat") || "";
-    var stageSub = r.getAttribute("data-" + track + "-sub") || "";
-    var line = rowSelectedTask(r, rt);
-    if (line) { stageCat = line.cat; stageSub = line.sub; }
-    var th = thresholdsFor(stageCat, stageSub, track);
+    // applicant. The stage is the clock's task's (recordClock).
+    var th = thresholdsFor(clock.cat, clock.sub, track);
     // Record them so the metrics panel can reuse the same decision.
     r.setAttribute("data-warn-at",  th.none ? "" : th.warn);
     r.setAttribute("data-alert-at", th.none ? "" : th.alert);
@@ -859,21 +825,23 @@ function thresholdText(th){
 
 function sortByAge(){
   var list = document.getElementById("list");
-  var recs = listRows().slice();
-  var before = recs.slice();
+  var before = listRows();
   var cleanup = reviewType() === "intakeother";
-  if (cleanup) recs.forEach(function(r){
-    var permit = STATE.byId.get(r.getAttribute("data-record-id"));
-    r._statusGroup = permit && permit.itk_item && permit.itk_item.recordStatus || "Status unknown";
+  // Each row's sort values, read once by record identity, never off the row.
+  var items = before.map(function(r, i){
+    var id = r.getAttribute("data-record-id"), permit = cleanup ? STATE.byId.get(id) : null;
+    return { r: r, i: i, days: rowAge(id),
+      group: cleanup ? (permit && permit.itk_item && permit.itk_item.recordStatus || "Status unknown") : "" };
   });
-  recs.sort(function(a, b){
-    if (cleanup && a._statusGroup !== b._statusGroup) return a._statusGroup.localeCompare(b._statusGroup);
-    var nx = a._sortDays, ny = b._sortDays;
-    if (nx === null && ny === null) return 0;
+  items.sort(function(a, b){
+    if (cleanup && a.group !== b.group) return a.group.localeCompare(b.group);
+    var nx = a.days, ny = b.days;
+    if (nx === null && ny === null) return a.i - b.i;
     if (nx === null) return 1;
     if (ny === null) return -1;
-    return (nx - ny) * STATE.ageDir;
+    return (nx - ny) * STATE.ageDir || a.i - b.i;
   });
+  var recs = items.map(function(it){ return it.r; });
   // Re-attaching every row makes the browser redo layout for the whole list,
   // which is the slow part with thousands of rows. A filter change does not
   // change the ages, so most passes leave the order exactly as it was: only

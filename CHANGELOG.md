@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.10
+
+- If a refresh removes the record whose **Full details** are open, the window says "This record is no longer in the report." for Site Plan records, matching its title. Before, it said "permit".
+- Maintenance (refactoring plan R3): a row's age, date, warning colour and sort order now come from the record and the task the filters picked, found by record number, not from values stored on the page. Refreshes and switches between views and sections keep every choice that still applies. A Site Plan choice with no open tasks left stays and matches nothing. No other change to what staff see.
+
 ## 7.09
 
 - When a filter matches a permit's second open task (for example the Local Historic review rather than the Landmark one), the row's date, age, sort order and warning colour now come from that task, as the copied list and **Full details** do. Full details marks the task with **Shown in the list**.

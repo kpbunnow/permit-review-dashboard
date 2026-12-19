@@ -332,6 +332,46 @@ module.exports = async function (scenario, origin) {
       await p.locator('#clearFilters').click();await count(p,2);
     });
 
+    await scenario("7.10: refresh and section switches keep each valid choice, a closed Site Plan choice stays empty, a removed record's details show only that it is gone", async p => {
+      let stage = 0;
+      const report = () => stage === 0 ? landUseXml
+        : landUseXml.replace(/<Details [^>]*RecordId="LNDMAC-2026-90004"[^>]*\/>/g, '');
+      await p.route('**/landuse.xml', r => r.fulfill({contentType:'application/xml', body: report()}));
+      const refresh = async () => { await p.locator('#refreshBtn').click(); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled); };
+      const order = () => p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.dataset.recordId));
+      await p.goto(origin); await count(p, 4); await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      // Building Code: the oldest-first sort, a reviewer and a search survive
+      // a refresh and a trip to Site Plan and back.
+      await p.locator('.age').first().click();
+      await openFilters(p); await p.locator('.revpill:not(.hidden) .f-rev').first().locator('..').click();
+      const reviewer = await p.locator('.f-rev:checked').getAttribute('value');
+      const building = await order();
+      await refresh(); assert.deepEqual(await order(), building, 'a refresh keeps the sort and filters');
+      await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p, 4);
+      await p.locator('#landTaskType').selectOption('Planning Review'); await count(p, 1);
+      await p.locator('input[name=section][value=bcr]').locator('..').click();
+      assert.deepEqual(await order(), building, 'the other section keeps its choices');
+      assert.equal(await p.locator('.f-rev:checked').getAttribute('value'), reviewer);
+      await p.locator('input[name=section][value=lu]').locator('..').click(); await count(p, 1);
+      assert.equal(await p.locator('#landTaskType').inputValue(), 'Planning Review');
+      // Its only record leaves the report while its details are open.
+      await (await openDetails(p.locator('.rec[data-record-id="LNDMAC-2026-90004"]'))).click();
+      assert.match(await p.locator('#drawerIdent').innerText(), /Add patio/);
+      assert.match(await p.locator('#drawerBody').innerText(), /Minor Alteration/);
+      stage = 1;
+      await p.evaluate(() => document.getElementById('refreshBtn').click());
+      await p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      assert.equal((await p.locator('#drawerBody').innerText()).trim(), 'This record is no longer in the report.');
+      assert.equal(await p.locator('#drawerIdent').innerText(), '');
+      await p.locator('#drawerClose').click();
+      // The choice with nothing left to match stays, matching nothing.
+      await count(p, 0);
+      assert.equal(await p.locator('#landTaskType').inputValue(), 'Planning Review');
+      assert.match(await p.locator('#landTaskType option:checked').innerText(), /no open tasks/);
+      assert.equal(await p.locator('.rec[data-record-id="LNDMAC-2026-90004"]').count(), 0);
+      await p.locator('#clearFilters').click(); await count(p, 3);
+    });
+
     await scenario("a previous actor remains visible without becoming an assigned staff filter", async p => {
       const report='<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks">'+
         '<Details RecordId="LNDUSE-2026-88000" Task="Planning Review" TaskStatus="In Review" IsActive="Y" IsComplete="N" ActionBy="Previous Actor" ActionByDept="Old Department"/>'+

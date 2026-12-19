@@ -51,6 +51,8 @@ function renderAll(data){
   STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
   // Filter choices belong to one snapshot (36-record-facts.js).
   STATE.lineTasks = new Map();
+  STATE.recordFacts = new Map();   // rows' filter and age state (recordFacts)
+  STATE.rowAges = new Map();       // rows' sort ages (rowAge)
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){
@@ -435,7 +437,8 @@ function renderRecordList(rt){
 // thousands of invisible contact, task and detail controls. A drawn row
 // uses the unchanged full renderer; its outer element/identity stays put.
 function renderRecordPlaceholder(p, onlyTrack){
-  return '<div class="rec rec-shell"' + recordDataAttrs(p, recordFilterState(p), recordAgeState(p),
+  var facts = recordFacts(p);
+  return '<div class="rec rec-shell"' + recordDataAttrs(p, facts.f, facts.a,
     buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers)), onlyTrack) + '></div>';
 }
 function hydrateRecordRow(row){
@@ -614,8 +617,9 @@ function recordDataAttrs(p, f, a, searchBlob, onlyTrack){
 }
 
 function renderOneRecord(p){
-  var f = recordFilterState(p);
-  var ages = recordAgeState(p);
+  var facts = recordFacts(p);
+  var f = facts.f;
+  var ages = facts.a;
 
   var contacts  = Object.values(p.contacts);
   var designers = Object.values(p.designers);

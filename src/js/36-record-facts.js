@@ -49,19 +49,112 @@ function noteSelectedTask(p, track, task){
   return true;
 }
 
-// The task whose own date and stage a row's clock must use instead of the
-// row's written attributes, or null when those attributes already describe
-// it. Site Plan always reads its task (its attributes describe the default,
-// which is the same values); any track does when the filters picked a task
-// other than the default.
-function rowSelectedTask(r, rt){
-  var p = STATE.byId ? STATE.byId.get(r.getAttribute("data-record-id")) : null;
+// The task whose own date and stage a record's clock uses instead of its
+// track's row values, or null when those values already describe it. Site
+// Plan always reads its task (the row values describe the default, which is
+// the same task); any track does when the filters picked a task other than
+// the default.
+function clockTask(p, track){
   if (!p) return null;
-  var track = trackFor(rt), task = selectedTask(p, track);
-  if (!task) return null;
-  if (track === "lu") return task;
-  var def = defaultTask(p, track);
-  return def && def.id !== task.id ? task : null;
+  // No pick for this record (the usual case): the default, which only Site
+  // Plan reads here. noteSelectedTask never stores the default.
+  if (!clockPicked(p, track)) return track === "lu" ? defaultTask(p, track) : null;
+  return STATE.lineTasks.get(p.record_id).task;
+}
+
+// Whether the filters picked a task other than the default for this record
+// and track in this snapshot.
+function clockPicked(p, track){
+  var hit = STATE.lineTasks ? STATE.lineTasks.get(p.record_id) : null;
+  return !!hit && hit.p === p && hit.track === track;
+}
+
+// ----------------------------------------------------------------------------
+// The row's clock from the record (refactoring plan R3, 7.10)
+// ----------------------------------------------------------------------------
+// Before 7.10 the age badge, its colour, the date, the sort order and the
+// copied list rebuilt a row's dates from its HTML data attributes, and the
+// sort read its number off the row element (`_sortDays`). They now come from
+// the record and the selected task, found by record identity, so nothing a
+// decision rests on is kept on the page. The data attributes stay for the
+// stylesheet, the browser checks and the Metrics panel, written from the same
+// values.
+
+// The filter and age state a record's row is drawn from, calculated once per
+// snapshot (renderAll clears STATE.recordFacts) and reused by the full row,
+// its placeholder and its clock. A permit object outside the snapshot (a test,
+// an older object) is calculated fresh and never cached.
+function recordFacts(p){
+  var day = STATE.today.getTime();
+  var current = STATE.byId && STATE.byId.get(p.record_id) === p;
+  var hit = current && STATE.recordFacts ? STATE.recordFacts.get(p.record_id) : null;
+  if (hit && hit.p === p && hit.day === day) return hit;
+  hit = {p: p, day: day, f: recordFilterState(p), a: recordAgeState(p)};
+  if (current) {
+    if (!STATE.recordFacts) STATE.recordFacts = new Map();
+    STATE.recordFacts.set(p.record_id, hit);
+  }
+  return hit;
+}
+
+function clockDays(x){
+  if (x === null || x === undefined || x === "") return null;
+  var n = parseInt(x, 10);
+  return isNaN(n) ? null : n;
+}
+
+// Which clock a record's age runs on in view `rt`: the task's own status date
+// once someone has acted, the intake (or the view's start) date until then.
+// Returns {days, date, label, from, cat, sub}; cat and sub are the stage the
+// age limits are looked up for. The age badge, the date, the sort order and
+// the copied list (6.58) all read it.
+function recordClock(p, rt){
+  var start = reviewTypeDef(rt).startLabel || "intake";
+  if (!p) return {days: null, date: "", label: "Since " + start + " ", cat: "", sub: "",
+    from: (start === "intake" ? "intake" : "the date it was " + start) + ",  (no review action recorded yet)"};
+  var facts = recordFacts(p), trk = trackFor(rt);
+  var line = clockTask(p, trk);
+  // Without a filter's pick the clock depends only on the snapshot's record,
+  // the track and the start label, so each is worked out once per snapshot.
+  var key = clockPicked(p, trk) ? null : trk + "|" + start;
+  if (key && facts.clocks && facts.clocks[key]) return facts.clocks[key];
+  var clock = clockFrom(p, facts, trk, start, line);
+  if (key) { if (!facts.clocks) facts.clocks = {}; facts.clocks[key] = clock; }
+  return clock;
+}
+
+function clockFrom(p, facts, trk, start, line){
+  var a = facts.a, v = trackRowValues(p, trk, facts.f, a);
+  // A record-only track may own a different start date from the review
+  // intake date on the joined record. An explicitly missing start stays
+  // unknown rather than borrowing another source's date.
+  var startDays = a.intakeDays, startTxt = a.intakeTxt || "";
+  if (v.startdays !== undefined) { startDays = v.startdays; startTxt = v.starttxt || ""; }
+  startDays = clockDays(startDays);
+  var days = clockDays(v.days), stxt = v.stxt || "", wait = !!v.waiting, cat = v.cat || "", sub = v.sub || "";
+  if (line) {
+    wait = countFromIntake(line.status) || !line.date;
+    days = clockDays(line.days);
+    stxt = fmtDate(line.date);
+    cat = line.cat || ""; sub = line.sub || "";
+  }
+  if (!wait && days !== null) {
+    return { days: days, date: stxt, label: "Since status " + stxt, cat: cat, sub: sub,
+             from: "the review's status date, " + stxt };
+  }
+  if (p.from_task_list) {
+    return { days: startDays, date: startTxt, label: "Since earliest task date " + startTxt, cat: cat, sub: sub,
+             from: "the earliest assignment or status date, " + startTxt };
+  }
+  return { days: startDays, date: startTxt, label: "Since " + start + " " + startTxt, cat: cat, sub: sub,
+           from: (start === "intake" ? "intake" : "the date it was " + start) + ", " + startTxt + " (no review action recorded yet)" };
+}
+
+// The age a row sorts on, by record identity (updateHeaderDates fills
+// STATE.rowAges from recordClock; renderAll clears it).
+function rowAge(id){
+  var days = STATE.rowAges ? STATE.rowAges.get(id) : undefined;
+  return days === undefined ? null : days;
 }
 
 // Site Plan LM readiness for this snapshot: the value renderAll calculated,

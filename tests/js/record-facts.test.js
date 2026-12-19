@@ -37,7 +37,7 @@ test("Historic: a filter that picks the second task moves the row's clock, stage
   const row = rowFor(d, p);
   // No filter: the default task decides everything.
   assert.equal(d.selectedTask(p, "hist").id, def.id);
-  assert.equal(d.rowSelectedTask(row, "hist"), null, "the row's attributes already describe the default");
+  assert.equal(d.clockTask(p, "hist"), null, "the row values already describe the default");
   const before = d.rowClock(row, "hist");
   // The reviewer filter matches only the other task.
   const visible = d.visibleReviewTasks("hist", tasks, [other], true, "");
