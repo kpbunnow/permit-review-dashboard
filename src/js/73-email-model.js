@@ -33,6 +33,7 @@ var TEMPLATE_SCOPES = {
   request: {present: "has_itk", record: "itk_item"},
   other: {present: "has_itk", record: "itk_item"},
   issued: {present: "has_isd", record: "isd_item"},
+  certificates: {present: "has_cof", record: "cof_item"},
   issuance: {present: "has_iss", balance: "evidence"}
 };
 function templateScopeDef(scope){
@@ -112,7 +113,8 @@ var EMAIL_TEMPLATES = [
   emailTemplate("request_blank", "request"),
   emailTemplate("other_blank", "other"),
   emailTemplate("issuance_blank", "issuance"),
-  emailTemplate("issued_blank", "issued")
+  emailTemplate("issued_blank", "issued"),
+  emailTemplate("certificates_blank", "certificates")
 ];
 
 // Reviewed Studio exports are additional choices. A template for a single

@@ -66,6 +66,8 @@ CO_PROBE_TEXT = {
     "db_co_fire_task": ("the commercial Fire Inspection tasks", "%d BLDNCC candidates have the task"),
     "db_co_fire_approved": ("the approved Fire Inspection tasks", "%d BLDNCC candidates have it Approved"),
     "db_co_ready": ("the candidates ready to issue", "%d meet every rule (fee invoiced; paid not yet checked)"),
+    "db_certificates_live": ("live Accela data for the Certificate of Occupancy list",
+                        "%d permits in the Certificate of Occupancy tab"),
 }
 
 # What each probe is called in support output, and what passing means.

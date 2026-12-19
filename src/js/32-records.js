@@ -441,6 +441,11 @@ var RECORD_SELECTORS = {
   },
   intakeother: function(records){
     return records.filter(function(p){ return intakeQueue(p) === "other"; });
+  },
+  // Certificate of Occupancy (7.26, trial): every permit the source listed;
+  // the tab's cards split them (certificateVerdict, 59i-certificates.js).
+  co: function(records){
+    return records.filter(function(p){ return !!(p.has_cof && p.cof_item); });
   }
 };
 function selectRecords(selectorId, records, now){
@@ -530,6 +535,11 @@ var DETAIL_SECTIONS = [
   { id: "intake", title: "Intake",
     applies: function(p){ return !!(p && p.has_itk && p.itk_item); },
     html: function(p){ return intakeDetailHtml(p); } },
+  // Certificate of Occupancy (7.26, trial): the fee, tasks, Finals and the
+  // linked permits the tab's rules read, and what is still open.
+  { id: "certificate", title: "Certificate of Occupancy",
+    applies: function(p){ return !!(p && p.has_cof && p.cof_item); },
+    html: function(p){ return certificateDetailHtml(p); } },
   // Completed inspections (6.33): loaded for this permit only, when Full
   // details opens on an issued permit (59c-inspections.js).
   { id: "inspections", title: "Inspections", source: "inspections",

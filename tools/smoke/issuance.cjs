@@ -892,4 +892,27 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator('.src-badge[data-report=issued]').getAttribute('data-state'),'stale');
       assert.match(await p.locator('#viewIncomplete').innerText(),/Issued permits could not be refreshed; the copy shown is from/);
     });
+    await scenario("certificates: the Certificate of Occupancy tab groups, flags and Full details",async p=>{
+      // 7.26 (trial): its own tab, loaded on opening; synthetic rows only.
+      const body=fs.readFileSync(path.join(root,'tests','fixtures','certificates_report.xml'),'utf8');
+      let hits=0;
+      await p.route('**/db/certificates.xml',r=>{hits++;return r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'1'},body});});
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      assert.equal(hits,0);
+      await p.locator('input[name=rt][value=co]').locator('..').click();await count(p,3);
+      assert.equal(hits,1);
+      const ready=p.locator('.rec[data-record-id="BLDNRC-2099-00301"]');
+      const waiting=p.locator('.rec[data-record-id="BLDNCC-2099-00302"]');
+      assert.match(await ready.innerText(),/Ready to issue/);
+      assert.match(await waiting.innerText(),/Waiting: 3 open/);
+      assert.match(await waiting.innerText(),/Withdrawn, cannot be finished; Check by hand: HVAC permit/);
+      assert.match(await p.locator('.rec[data-record-id="BLDNRC-2099-00303"]').innerText(),/No COO1 fee/);
+      assert.match(await p.locator('#cardsArea').innerText(),/Ready to issue[\s\S]*Clean-up: task open, no COO1 fee/);
+      await (await openDetails(waiting)).click();
+      const dlg=p.locator('#drawer');
+      assert.match(await dlg.innerText(),/Certificate of Occupancy/);
+      assert.match(await dlg.innerText(),/Early Start \(not a trade permit\)/);
+      assert.match(await dlg.innerText(),/Fire Inspection\s+Not approved/);
+      assert.match(await dlg.innerText(),/No plumbing permit linked/);
+    });
 };

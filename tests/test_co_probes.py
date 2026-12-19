@@ -156,6 +156,8 @@ class COProbeTests(unittest.TestCase):
             "db_co_trade_closed_out": 1, "db_co_trade_final_approved": 9, "db_co_trade_final_other": 1,
             "db_co_building_final": 5, "db_co_building_final_approved": 4,
             "db_co_fire_task": 2, "db_co_fire_approved": 1, "db_co_ready": 3,
+            # 7.26: the tab lists the candidates and the clean-up group.
+            "db_certificates_live": len(CANDIDATES) + 2,
         }
         self.assertEqual(set(expected), set(dict(rs.CO_PROBES)))
         self.assertEqual({name: self.count(name) for name in expected}, expected)

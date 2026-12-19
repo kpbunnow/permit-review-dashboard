@@ -1,0 +1,131 @@
+"use strict";
+// 7.26 (trial): the Certificate of Occupancy tab. The maintainer's rules
+// (docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md) are applied on the page by
+// certificateVerdict; these tests hold each rule. Synthetic data only.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const {load} = require('./harness');
+
+const XML = fs.readFileSync(path.join(__dirname, '../fixtures/certificates_report.xml'), 'utf8');
+
+function domain() {
+  const D = load({document:{readyState:'loading',addEventListener(){},querySelector(){return {value:'plan'};}}});
+  D.STATE.today = new Date(2099, 3, 1);
+  return D;
+}
+const LINKS = 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20|' +
+  'HVA-2099-2~New HVAC~Closed~CO Approved Closed~2099-02-21|PLU-2099-3~New Plumbing~Closed~CO Approved Open~2099-02-22';
+function row(extra) {
+  return Object.assign({RecordID: 'BLDNRC-2099-00001', IssuedDate: '2099-01-10T09:00:00', FeeState: 'INVOICED',
+    FeePaid: 'Y', FinalResult: 'Approved', Links: LINKS}, extra || {});
+}
+const item = (D, extra) => D.certificateItemFromRow(row(extra));
+
+test('a residential permit with every Final approved and the fee paid is ready to issue', () => {
+  const D = domain(), t = item(D);
+  assert.equal(t.verdict.group, 'ready');
+  assert.deepEqual(Array.from(t.verdict.open), []);
+  assert.deepEqual(Array.from(t.verdict.flags), []);
+  assert.equal(t.status, 'Ready to issue');
+  assert.equal(D.certificateCategory(t)[0], 'Permit Ready To Issue');
+});
+
+test('an unpaid fee or a building Final not approved keeps it waiting, and the row says why', () => {
+  const D = domain();
+  let t = item(D, {FeePaid: 'N'});
+  assert.equal(t.verdict.group, 'waiting');
+  assert.deepEqual(Array.from(t.verdict.open), ['COO1 fee not paid']);
+  t = item(D, {FinalResult: 'Not Approved'});
+  assert.deepEqual(Array.from(t.verdict.open), ['Building: latest Final Not Approved']);
+  t = item(D, {FinalResult: ''});
+  assert.deepEqual(Array.from(t.verdict.open), ['Building: no Final result yet']);
+  assert.equal(t.status, 'Waiting: 1 open');
+  assert.equal(D.certificateCategory(t)[0], 'Needs Review');
+});
+
+test('commercial permits also need the Fire Inspection task approved; no task is flagged', () => {
+  const D = domain(), id = 'BLDNCC-2099-00002';
+  assert.equal(item(D, {RecordID: id, FireTask: 'Y', FireApproved: 'Y'}).verdict.group, 'ready');
+  let t = item(D, {RecordID: id, FireTask: 'Y', FireApproved: 'N'});
+  assert.deepEqual(Array.from(t.verdict.open), ['Fire Inspection not approved']);
+  t = item(D, {RecordID: id});
+  assert.equal(t.verdict.group, 'ready');
+  assert.deepEqual(Array.from(t.verdict.flags), ['No Fire Inspection task']);
+  // Residential permits never need Fire.
+  assert.equal(item(D, {FireTask: 'Y', FireApproved: 'N'}).verdict.group, 'ready');
+});
+
+test('a trade with no linked permit is flagged for a check by hand, not held', () => {
+  const D = domain();
+  const t = item(D, {Links: 'ELE-2099-1~New Electrical~Closed~Approved~2099-02-20|EAR-2099-9~Early Start Program~Closed~~'});
+  assert.equal(t.verdict.group, 'ready');
+  assert.deepEqual(Array.from(t.verdict.flags), ['No HVAC permit linked', 'No plumbing permit linked']);
+  assert.match(t.comments, /^Check by hand: No HVAC permit linked, No plumbing permit linked$/);
+});
+
+test('a voided, withdrawn or expired trade permit is flagged and keeps the permit waiting', () => {
+  const D = domain();
+  for (const status of ['Void', 'Withdrawn', 'Expired']) {
+    const t = item(D, {Links: LINKS.replace('Closed~CO Approved Closed', status + '~')});
+    assert.equal(t.verdict.group, 'waiting', status);
+    assert.deepEqual(Array.from(t.verdict.flags), ['HVAC permit HVA-2099-2 is ' + status]);
+    assert.deepEqual(Array.from(t.verdict.open), ['HVAC HVA-2099-2: ' + status + ', cannot be finished']);
+  }
+});
+
+test('a linked trade Final not approved names that permit', () => {
+  const D = domain();
+  const t = item(D, {Links: LINKS.replace('Closed~Approved~', 'Issued~Partial Approval~')});
+  assert.deepEqual(Array.from(t.verdict.open), ['Electric ELE-2099-1: latest Final Partial Approval']);
+});
+
+test('the clean-up group: the task open without an invoiced COO1 fee', () => {
+  const D = domain();
+  const reasons = {NONE: 'No COO1 fee', NEW: 'COO1 fee assessed, not invoiced', OTHER: 'COO1 fee voided or credited',
+    GARBLED: 'No COO1 fee'};
+  for (const state of Object.keys(reasons)) {
+    const t = item(D, {FeeState: state, FeePaid: 'N', FinalResult: ''});
+    assert.equal(t.verdict.group, 'cleanup', state);
+    assert.equal(t.status, reasons[state]);
+    assert.equal(D.certificateCategory(t)[0], 'Other');
+  }
+});
+
+test('the Links column: malformed entries are counted and flagged, never guessed', () => {
+  const D = domain();
+  const out = D.parseCertificateLinks('ELE-2099-1~New Electrical~Closed~Approved~2099-02-20|broken|~x~y~z~w||');
+  assert.equal(out.links.length, 1);
+  assert.equal(out.unreadable, 2);
+  assert.equal(out.links[0].trade, 'electrical');
+  assert.equal(D.parseCertificateLinks('').links.length, 0);
+  const t = item(D, {Links: LINKS + '|broken'});
+  assert.ok(Array.from(t.verdict.flags).includes('Some related records could not be read'));
+});
+
+test('parses the synthetic answer, merges one item per permit and escapes Full details', () => {
+  const D = domain(), permits = new Map(), rows = D.parseCertificatesXml(XML);
+  assert.equal(rows.length, 3);
+  const result = D.mergeCertificateRows(permits, rows);
+  assert.equal(result.skipped, 0);
+  const groups = Array.from(permits.values(), p => p.cof_item.verdict.group);
+  assert.deepEqual(groups, ['ready', 'waiting', 'cleanup']);
+  const p = permits.get('BLDNCC-2099-00302');
+  assert.equal(p.has_cof, true);
+  assert.equal(p.address, '200 SAMPLE AVE');
+  // The Early Start record is shown but not counted as a trade.
+  const html = D.certificateDetailHtml(p);
+  assert.match(html, /Early Start \(not a trade permit\)/);
+  assert.match(html, /HVAC permit HVA-2099-00322 is Withdrawn/);
+  assert.match(html, /No plumbing permit linked/);
+  const evil = D.certificateItemFromRow(row({Links: 'X<b>~New Electrical~<i>~<s>~'}));
+  const q = {cof_item: evil};
+  assert.doesNotMatch(D.certificateDetailHtml(q), /<b>|<i>|<s>/);
+});
+
+test('rows outside BLDNRC and BLDNCC are not this tab\'s', () => {
+  const D = domain();
+  const other = XML.replace('BLDNRC-2099-00303', 'BLDRES-2099-00303');
+  assert.equal(D.parseCertificatesXml(other).length, 2);
+});

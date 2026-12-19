@@ -121,8 +121,8 @@ class LiveAudit(unittest.TestCase):
             return dev.audit(sd, discovery, live=True, params=kw.pop("params", ["inspections:record=BLD-2099-00001"]), **kw)
 
     def test_pair_uses_same_inputs_and_excludes_unmeasured_queries_and_values(self):
-        for narrow, params, count in ((True, (), 3), (False, (), 13),
-                                      (False, ("inspections:record=BLD-2099-00001",), 14)):
+        for narrow, params, count in ((True, (), 3), (False, (), 14),
+                                      (False, ("inspections:record=BLD-2099-00001",), 15)):
             def run(**kw):
                 self.assertTrue(kw["live"])
                 self.assertEqual(kw["params"], params)
@@ -138,7 +138,7 @@ class LiveAudit(unittest.TestCase):
                 self.assertEqual(pair.call_count, 2)
                 self.assertTrue(summary["paired"])
                 self.assertEqual(len(dev.read_baseline(folder / "baseline.json")["queries"]), count)
-                self.assertEqual(summary["excluded"], ["inspections"] if count == 13 else [])
+                self.assertEqual(summary["excluded"], ["inspections"] if count == 14 else [])
                 self.assertEqual(len(summary["first"]["slowest_sql"]), 3)
                 self.assertEqual(summary["repeat"]["queries"]["issued"]["query_ms"], 40)
                 self.assertNotIn("private marker", (folder / "TIMINGS.json").read_text())

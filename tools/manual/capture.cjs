@@ -97,8 +97,8 @@ SHOTS["header"] = async p => {
 };
 SHOTS["filterbar"] = async p => {
   await ready(p);
-  await mark(p, [["#reviewTypes", 1, "left"], ["#queuePreset", 2, "above"], ["#q", 3, "above"], ["#moreFilters", 4, "above"], ["#clear", 5, "above"], ["#cardsArea", 6, "below"]]);
-  await shot(p, "filterbar", {clip: {x: 0, y: 100, width: 1440, height: 190}});
+  await mark(p, [["#reviewTypes", 1, "left"], ["#queuePreset", 2, "above"], ["#q", 3, "left"], ["#moreFilters", 4, "above"], ["#clear", 5, "above"], ["#cardsArea", 6, "below"]]);
+  await shot(p, "filterbar", {clip: {x: 0, y: 100, width: 1440, height: 235}});
 };
 SHOTS["row-anatomy"] = async p => {
   await ready(p);

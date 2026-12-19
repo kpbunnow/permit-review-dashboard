@@ -12,6 +12,7 @@ against the report server or the database takes a new release.
   TASKS_SQL          the live workflow-task list (/db/tasks.xml)
   ISSUANCE_SQL       the live permit-issuance queue (/db/issuance.xml)
   INTAKE_SQL         BLD records left at an open Intake task (/db/intake.xml, 6.50)
+  CO_SQL             the Certificate of Occupancy tab (/db/certificates.xml, 7.26)
   HISTORY_SQL        review history for the Metrics panel (/db/history.xml)
   ISSUED_SQL         issued permits not closed (/db/issued.xml, S1, 6.10), with
                      ISSUED_CONTACTS_SQL and ISSUED_INSPECTIONS_SQL beside it
@@ -1652,6 +1653,97 @@ _CO_READY_SQL = (_co_final_approved("A") +
                  " AND NOT " + _co_linked(_CO_TRADE_IN + " AND ISNULL(" + _co_latest_final("C") + ", '') NOT IN (%s)"
                                           % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED)))
 
+# The Certificate of Occupancy list (CO1/CO2, 7.26; DATABASE_VIEWS
+# "certificates"). One row per issued BLDNRC / BLDNCC permit whose
+# Certificate of Occupancy task is not completed and that either carries an
+# invoiced COO1 fee (the permits needing a certificate) or has that task open
+# without one (the clean-up group the maintainer asked for). 5,279 permits on
+# the December 19, 2026 city run. The row carries the facts; the page applies
+# the rules (59i-certificates.js), so they are tested in one place:
+#   FeeState       INVOICED, NEW (assessed only), OTHER (voided, credited) or
+#                  NONE: the best COO1 line on the permit
+#   FeePaid        Y when an invoiced COO1 line is covered by its own payments
+#                  (X4PAYMENT_FEEITEM; maintainer, December 19: 1,353 of 1,358)
+#   CoTask*        the open Certificate of Occupancy task: status, active
+#   Fire*          the Fire Inspection task (BLDNCC only matters): any, and
+#                  whether one is Approved
+#   Final*         the building permit own most recent resulted Final
+#   Links          its related records (XAPP2REF, the permit as the parent),
+#                  one per entry: number ~ category ~ status ~ latest Final
+#                  result ~ its date, entries joined by a vertical bar
+# Read-only, live through ERDBPROD; no contacts (Full details has the
+# record own contact button once a later source adds them).
+CO_LIST_FROM_SQL = CO_PARENT_FROM_SQL + "\n  AND (" + _CO_INVOICED + "\n       OR " + _co_task(
+    "'Certificate of Occupancy'") + ")"
+
+CO_SQL = remote_batch(r"""
+SET NOCOUNT ON;
+
+SELECT A.B1_ALT_ID AS RecordID,
+       iss.IssuedDate AS IssuedDate,
+       A.B1_APPL_STATUS AS Status,
+       A.B1_PER_TYPE AS RecordType, A.B1_PER_SUB_TYPE AS RecordSubType, A.B1_PER_CATEGORY AS RecordCategory,
+       ad.AddrLine AS Address, BW.B1_WORK_DESC AS Description,
+       A.B1_PER_ID1 AS AccelaID1, A.B1_PER_ID2 AS AccelaID2, A.B1_PER_ID3 AS AccelaID3,
+       CASE WHEN /* FEE_INVOICED */ THEN 'INVOICED'
+            WHEN /* FEE_NEW */ THEN 'NEW'
+            WHEN /* FEE_ANY */ THEN 'OTHER' ELSE 'NONE' END AS FeeState,
+       CASE WHEN /* FEE_PAID */ THEN 'Y' ELSE 'N' END AS FeePaid,
+       ct.SD_APP_DES AS CoTaskStatus,
+       CASE WHEN ct.SD_CHK_LV1 = 'Y' THEN 'Y' ELSE 'N' END AS CoTaskActive,
+       CASE WHEN /* FIRE_TASK */ THEN 'Y' ELSE 'N' END AS FireTask,
+       CASE WHEN /* FIRE_APPROVED */ THEN 'Y' ELSE 'N' END AS FireApproved,
+       fn.G6_STATUS AS FinalResult, fn.G6_COMPL_DD AS FinalDate,
+       STUFF((SELECT '|' + C.B1_ALT_ID + '~' + ISNULL(C.B1_PER_CATEGORY, '') + '~' + ISNULL(C.B1_APPL_STATUS, '')
+                     + '~' + ISNULL(cf.G6_STATUS, '') + '~' + ISNULL(CONVERT(varchar(10), cf.G6_COMPL_DD, 23), '')
+              FROM dbo.XAPP2REF AS R
+              JOIN dbo.B1PERMIT AS C ON /* CHILD_KEY */
+              OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD FROM dbo.G6ACTION AS I
+                           WHERE /* CHILD_FINAL_KEY */ AND I.REC_STATUS = 'A' AND I.G6_ACT_TYP = 'Final'
+                             AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
+                           ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC) AS cf
+              WHERE R.REC_STATUS = 'A' AND C.REC_STATUS = 'A' AND /* PARENT_KEY */
+              ORDER BY C.B1_ALT_ID
+              FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '') AS Links
+FROM (SELECT A.SERV_PROV_CODE, A.B1_PER_ID1, A.B1_PER_ID2, A.B1_PER_ID3, A.B1_ALT_ID,
+             A.B1_APPL_STATUS, A.B1_PER_TYPE, A.B1_PER_SUB_TYPE, A.B1_PER_CATEGORY
+/* CO_CANDIDATES */) AS A
+OUTER APPLY (SELECT MAX(G.G6_STAT_DD) AS IssuedDate FROM dbo.GPROCESS AS G
+             WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'
+               AND G.SD_CHK_LV2 = 'Y') AS iss
+OUTER APPLY (SELECT TOP 1 G.SD_APP_DES, G.SD_CHK_LV1 FROM dbo.GPROCESS AS G
+             WHERE /* TASK_KEY */ AND G.SD_PRO_DES = 'Certificate of Occupancy'
+               AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'
+             ORDER BY CASE WHEN G.SD_CHK_LV1 = 'Y' THEN 0 ELSE 1 END, G.G6_STAT_DD DESC) AS ct
+OUTER APPLY (SELECT TOP 1 I.G6_STATUS, I.G6_COMPL_DD FROM dbo.G6ACTION AS I
+             WHERE /* FINAL_KEY */ AND I.REC_STATUS = 'A' AND I.G6_ACT_TYP = 'Final'
+               AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'
+             ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC) AS fn
+LEFT JOIN dbo.BWORKDES AS BW
+  ON BW.SERV_PROV_CODE = A.SERV_PROV_CODE AND BW.B1_PER_ID1 = A.B1_PER_ID1
+ AND BW.B1_PER_ID2 = A.B1_PER_ID2 AND BW.B1_PER_ID3 = A.B1_PER_ID3
+OUTER APPLY (   -- street line, primary address first (as ISSUANCE_SQL)
+/* ADDRESS_LINE */
+) AS ad
+ORDER BY A.B1_ALT_ID;
+""".replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL)
+   .replace("/* CO_CANDIDATES */", CO_LIST_FROM_SQL)
+   .replace("/* FEE_INVOICED */", _CO_INVOICED)
+   .replace("/* FEE_NEW */", _co_fee("F.GF_ITEM_STATUS_FLAG = 'NEW'"))
+   .replace("/* FEE_ANY */", _co_fee("1 = 1"))
+   .replace("/* FEE_PAID */", _co_fee(
+       "F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND (SELECT ISNULL(SUM(P.FEE_ALLOCATION),0) "
+       "FROM dbo.X4PAYMENT_FEEITEM AS P WHERE " + _co_same("P", "F") +
+       " AND P.FEEITEM_SEQ_NBR = F.FEEITEM_SEQ_NBR AND ISNULL(P.REC_STATUS,'A') = 'A') >= F.GF_FEE"))
+   .replace("/* FIRE_TASK */", _co_task("'Fire Inspection'"))
+   .replace("/* FIRE_APPROVED */", _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'"))
+   .replace("/* CHILD_KEY */", _co_same("C", "R"))
+   .replace("/* CHILD_FINAL_KEY */", _co_same("I", "C"))
+   .replace("/* PARENT_KEY */", _co_same("A", "R", "B1_MASTER_ID"))
+   .replace("/* TASK_KEY */", _co_same("G", "A"))
+   .replace("/* FINAL_KEY */", _co_same("I", "A")))
+
+
 CO_PROBES = (
     # The related-records table alone (no REC_STATUS): fails only if
     # XAPP2REF or its master/record columns are named differently.
@@ -1720,6 +1812,8 @@ CO_PROBES = (
      remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%' AND " +
                   _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'"))),
     ("db_co_ready", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " + _CO_READY_SQL)),
+    # 7.26: the permits the Certificate of Occupancy tab lists (CO_SQL).
+    ("db_certificates_live", remote_count(CO_LIST_FROM_SQL)),
 )
 
 

@@ -166,6 +166,28 @@ var REVIEW_TRACKS = {
            { cat: CAT_NEEDS_REV, warn: CONFIG.INTAKE.AGE_LIMITS.INTAKE.warn, alert: CONFIG.INTAKE.AGE_LIMITS.INTAKE.alert },
            { cat: CAT_ON_APPL, warn: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.warn, alert: CONFIG.INTAKE.AGE_LIMITS.NEEDS_INFO.alert }
          ],
+         ageDefault: { warn: null, alert: null } },
+  // Certificate of Occupancy (59i-certificates.js; 7.26 trial): one item per
+  // issued BLDNRC / BLDNCC permit whose certificate task is not completed.
+  // A record track (F6): nobody is assigned it, so no queue, My work or
+  // review metric counts it. Days are calendar days since issue, never
+  // flagged (889 listed permits were issued over three years ago).
+  cof: { kind: "record", name: "Certificate of Occupancy", otherName: "", others: [], present: "has_cof", pickup: false,
+         namesTasks: false, reviewerLabel: "Certificate", emptyReviewer: "Certificate of Occupancy", emptyStatus: "Not reported",
+         taskList: function(p){ return p.cof_item ? [p.cof_item] : []; },
+         categorize: function(t){ return certificateCategory(t); },
+         taskOpen: function(){ return true; },
+         stageOwner: (function(){
+           var o = {};
+           // Waiting is still City work (accent pill); Ready to issue is the
+           // clerk's to pick up (green), as on the Building Code view.
+           o[CAT_NEEDS_REV] = o[CAT_ON_APPL] = o[CAT_IN_LINE] = o[CAT_REV_DONE] = "ours";
+           o[CAT_READY] = "pickup";
+           o[CAT_OTHER] = "other";
+           return o;
+         })(),
+         calendarAge: true,
+         ageThresholds: [],
          ageDefault: { warn: null, alert: null } }
 };
 
@@ -534,6 +556,16 @@ var REVIEW_TYPES = [
   issuedQueueView("expired", "Expired Close Permit",
     "Issued more than 28 and up to 36 months ago.",
     issuedInspectionCategory, issuedInspectionCards("Never inspected", "Inspected, nothing scheduled", "Inspection scheduled")),
+  // Certificate of Occupancy (roadmap CO1, 7.26 trial; rules decided by the
+  // maintainer 2026-12-19): its own tab for the staff who issue
+  // certificates. Never rename the id "co": saved filters store it.
+  { id: "co", label: "Certificate of Occupancy", track: "cof", templateScope: "certificates", report: "certificates", section: "bcr",
+    selector: "co", reportSchema: 1, requires: ["hascof"], excludes: [], loadOnOpen: true,
+    noun: "permits", startLabel: "issued", approvedLabel: "Issued",
+    detailLead: "certificate", detailSkip: ["noreview"],
+    hideCategories: [CAT_IN_LINE, CAT_ON_APPL, CAT_REV_DONE],
+    categoryNames: certificateCardNames(),
+    categoryBlurbs: certificateCardBlurbs() },
   { id: "lu", label: "Site Plan", track: "lu", section: "lu", report: "landuse",
     requires: ["haslu"], excludes: [], taskTypeFilter: true, readyQueue: true,
     recordOpen: function(p){ return landUseRecordOpen(p); },

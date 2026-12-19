@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.26
+
+- Building Code Review has a new tab, **Certificate of Occupancy** (a trial). It lists issued new residential (BLDNRC) and new commercial (BLDNCC) permits from the day they are issued until their Certificate of Occupancy task is completed, however old. It loads when the tab is opened, read live from Accela.
+- **Ready to issue**: the COO1 fee is invoiced and paid (the fee line's own payments; a voided line never counts), and the building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. On commercial permits the Fire Inspection task must also be Approved. **Waiting** names what is still open. A third group, **Clean-up: task open, no COO1 fee**, lists permits whose task is open without an invoiced COO1 fee.
+- Flagged to check by hand, never ignored: a trade with no linked permit, a linked trade permit that is Void, Withdrawn or Expired (the permit stays Waiting), and a commercial permit with no Fire Inspection task. **Full details** lists every related record with its status and latest Final; records that are not trade permits, such as Early Start, are shown but not counted.
+- Maintainers: `--diagnose --database` counts the tab's list (`db_certificates_live`). The full query (`CO_SQL`) has not run on SQL Server yet; check it on a city PC before staff rely on the tab.
+
 ## 7.25
 
 - Maintainers: `--diagnose --database` has 28 new counts-only checks (`db_co_*`) for the planned **Certificate of Occupancy** tab. They count issued BLDNRC and BLDNCC permits with the COO1 fee, their linked electrical, HVAC and plumbing permits, Final inspection results, the Fire Inspection task and the fee's paid state, so one city-PC run confirms the tables before the tab is built. Each returns one number, never record numbers or names. Nothing staff see changes. The rules and what to send back are in `docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md`.

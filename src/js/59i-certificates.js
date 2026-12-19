@@ -1,0 +1,232 @@
+// ============================================================================
+// CERTIFICATE OF OCCUPANCY — the permits that need a certificate, and which
+// are ready to issue (database-only source, 7.26; roadmap CO1)
+// ============================================================================
+//
+// serve_dashboard.DATABASE_VIEWS "certificates" (report_scripts.CO_SQL): one
+// row per issued BLDNRC / BLDNCC permit whose Certificate of Occupancy task
+// is not completed, with an invoiced COO1 fee or that task open without one.
+// Each row carries its fee, task, Fire Inspection and Final facts and its
+// related records; the rules are applied here (certificateVerdict), so they
+// are tested in one place. The maintainer's rules (December 19, 2026;
+// docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md):
+//   - A permit needs a certificate when its COO1 fee is invoiced and paid; a
+//     voided line never counts. One with the task open but no invoiced COO1
+//     fee goes in the clean-up group (3,921 on the city run).
+//   - Ready to issue: the building permit's own most recent Final and that of
+//     every linked electrical, HVAC and plumbing permit is Approved, CO
+//     Approved Open or CO Approved Closed, and on BLDNCC the Fire Inspection
+//     task is Approved. Otherwise Waiting, with what is still open named.
+//   - Flags for a check by hand, never ignored: a trade with no linked permit
+//     (staff check when they issue), a linked trade permit voided, withdrawn
+//     or expired (it cannot finish, so the permit stays Waiting), and a BLDNCC
+//     permit with no Fire Inspection task.
+//   - Every listed permit is shown, however old (889 issued more than three
+//     years ago, to clean up by hand).
+// Ages are calendar days since the permit was issued.
+
+function parseCertificatesXml(text, sourceLabel){
+  return parseSourceRows(text, sourceLabel || "The Certificate of Occupancy list", {
+    namespace: CONFIG.CO.NAMESPACE, what: "Certificate of Occupancy list",
+    check: function(row){
+      return !row.RecordID || !row.IssuedDate || !row.FeeState ? "a row has no RecordID, IssuedDate or FeeState." : "";
+    },
+    // The query lists BLDNRC and BLDNCC permits only; anything else is not this tab's.
+    inScope: function(row){ return certificatePrefix(row.RecordID) !== ""; }
+  });
+}
+
+function certificatesRootMatches(root){ return reportRootMatches(root, CONFIG.CO.NAMESPACE); }
+
+function certificatePrefix(recordId){
+  var id = clean(recordId).toUpperCase();
+  for (var i = 0; i < CONFIG.CO.PREFIXES.length; i++) {
+    if (id.indexOf(CONFIG.CO.PREFIXES[i]) === 0) return CONFIG.CO.PREFIXES[i];
+  }
+  return "";
+}
+
+function certificateListed(list, value){
+  var v = collapse(value);
+  return !!v && list.some(function(s){ return collapse(s) === v; });
+}
+
+// Which trade a related record is (CONFIG.CO.TRADES), from its record
+// category; null for anything else (an Early Start permit and the like).
+function certificateTrade(category){
+  var v = collapse(category);
+  for (var i = 0; i < CONFIG.CO.TRADES.length; i++) {
+    if (collapse(CONFIG.CO.TRADES[i].category) === v) return CONFIG.CO.TRADES[i];
+  }
+  return null;
+}
+
+// The Links column: entries joined by "|", each number ~ category ~ status ~
+// latest Final result ~ its date (yyyy-mm-dd). A malformed entry is dropped
+// and counted, so Full details can say the list is incomplete.
+function parseCertificateLinks(text){
+  var out = {links: [], unreadable: 0};
+  clean(text).split("|").forEach(function(entry){
+    if (!clean(entry)) return;
+    var f = entry.split("~");
+    if (f.length !== 5 || !clean(f[0])) { out.unreadable++; return; }
+    var trade = certificateTrade(f[1]);
+    out.links.push({
+      id: clean(f[0]), category: clean(f[1]), trade: trade ? trade.key : null,
+      status: clean(f[2]), closedOut: certificateListed(CONFIG.CO.CLOSED_OUT, f[2]),
+      final: clean(f[3]), finalDate: parseDate(clean(f[4]))
+    });
+  });
+  return out;
+}
+
+function certificateFinalApproved(result){ return certificateListed(CONFIG.CO.FINAL_APPROVED, result); }
+
+function certificateFinalText(result){
+  return clean(result) ? "latest Final " + clean(result) : "no Final result yet";
+}
+
+// Pure: where the permit stands. group is "ready", "waiting" or "cleanup";
+// open lists what keeps it from being ready; flags what staff check by hand.
+function certificateVerdict(t){
+  var open = [], flags = [];
+  if (t.fee.state !== "INVOICED") {
+    return {group: "cleanup", open: [], flags: [], reason: CONFIG.CO.CLEANUP_REASONS[t.fee.state] || CONFIG.CO.CLEANUP_REASONS.NONE};
+  }
+  if (!t.fee.paid) open.push("COO1 fee not paid");
+  if (!certificateFinalApproved(t.final.result)) open.push("Building: " + certificateFinalText(t.final.result));
+  if (t.commercial) {
+    if (!t.fire.task) flags.push("No Fire Inspection task");
+    else if (!t.fire.approved) open.push("Fire Inspection not approved" + (t.fire.status ? " (" + t.fire.status + ")" : ""));
+  }
+  CONFIG.CO.TRADES.forEach(function(trade){
+    var links = t.links.filter(function(l){ return l.trade === trade.key; });
+    if (!links.length) { flags.push("No " + trade.noun + " permit linked"); return; }
+    links.forEach(function(l){
+      if (l.closedOut) {
+        flags.push(trade.label + " permit " + l.id + " is " + l.status);
+        open.push(trade.label + " " + l.id + ": " + l.status + ", cannot be finished");
+      } else if (!certificateFinalApproved(l.final)) {
+        open.push(trade.label + " " + l.id + ": " + certificateFinalText(l.final));
+      }
+    });
+  });
+  if (t.linksUnreadable) flags.push("Some related records could not be read");
+  return {group: open.length ? "waiting" : "ready", open: open, flags: flags, reason: ""};
+}
+
+// One permit's single item on the certificate track. The issued date is the
+// item's date, so the Days column counts from it.
+function certificateItemFromRow(row){
+  var raw = clean(row.IssuedDate), links = parseCertificateLinks(row.Links);
+  var feeState = clean(row.FeeState).toUpperCase();
+  var item = {
+    id: "cof", key: "cof", task: "Certificate of Occupancy", parent: "", label: "Certificate of Occupancy",
+    date: parseDate(raw), rawDate: raw, recordStatus: clean(row.Status), type: issuedTypeText(row),
+    commercial: certificatePrefix(row.RecordID) === CONFIG.CO.COMMERCIAL_PREFIX,
+    fee: {state: ["INVOICED", "NEW", "OTHER"].indexOf(feeState) >= 0 ? feeState : "NONE", paid: clean(row.FeePaid) === "Y"},
+    coTask: {status: clean(row.CoTaskStatus), active: clean(row.CoTaskActive) === "Y"},
+    fire: {task: clean(row.FireTask) === "Y", approved: clean(row.FireApproved) === "Y"},
+    final: {result: clean(row.FinalResult), date: parseDate(clean(row.FinalDate))},
+    links: links.links, linksUnreadable: links.unreadable,
+    active: true, activityKnown: true, complete: false, completionKnown: true,
+    reviewer: "", dept: ""
+  };
+  item.verdict = certificateVerdict(item);
+  item.status = certificateStatusText(item.verdict);
+  item.comments = certificateItemComments(item.verdict);
+  return item;
+}
+
+function certificateStatusText(v){
+  if (v.group === "cleanup") return v.reason;
+  if (v.group === "ready") return "Ready to issue";
+  return "Waiting: " + v.open.length + " open";
+}
+
+// The row's comment: what is still open, then what to check by hand.
+function certificateItemComments(v){
+  var parts = v.open.slice();
+  if (v.flags.length) parts.push("Check by hand: " + v.flags.join(", "));
+  return parts.join("; ");
+}
+
+// The three groups (cards): Waiting, Ready to issue and the clean-up group.
+var CERTIFICATE_GROUPS = {waiting: CAT_NEEDS_REV, ready: CAT_READY, cleanup: CAT_OTHER};
+function certificateCategory(t){ return [CERTIFICATE_GROUPS[t.verdict.group] || CAT_OTHER, null]; }
+
+function certificateCardNames(){
+  var n = {};
+  n[CAT_NEEDS_REV] = "Waiting";
+  n[CAT_READY] = "Ready to issue";
+  n[CAT_OTHER] = "Clean-up: task open, no COO1 fee";
+  return n;
+}
+function certificateCardBlurbs(){
+  var b = {};
+  b[CAT_NEEDS_REV] = "The COO1 fee is invoiced, but a Final inspection, the Fire Inspection task or the fee payment is still open. The row says what.";
+  b[CAT_READY] = "COO1 invoiced and paid; the building permit and every linked trade permit have an approved latest Final, and on commercial permits Fire Inspection is Approved. Check any flags, then confirm in Accela before issuing.";
+  b[CAT_OTHER] = "The Certificate of Occupancy task is open but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela.";
+  return b;
+}
+
+// Adds the permits to the record map. One row per permit (the source's key);
+// a repeated row keeps the first.
+function mergeCertificateRows(permits, rows){
+  var skipped = rows.scopeSkipped || 0;
+  rows.forEach(function(row){
+    var rid = clean(row.RecordID);
+    if (!rid) { skipped++; return; }
+    var p = permits.get(rid);
+    if (!p) { p = makePermit(rid); permits.set(rid, p); }
+    if (p.cof_item) return;
+    p.cof_item = certificateItemFromRow(row);
+    p.has_cof = true;
+    takeFirst(p, "address", clean(row.Address));
+    takeFirst(p, "description", clean(row.Description));
+    offerRecordIdentity(p, [row.AccelaID1, row.AccelaID2, row.AccelaID3], "certificates");
+  });
+  return { rows: rows.length, skipped: skipped };
+}
+
+// Full details: the facts the rules read, the linked permits and the verdict.
+function certificateDetailHtml(p){
+  var t = p.cof_item, none = '<span class="dr-muted">Not reported</span>';
+  var v = t.verdict, fee = {INVOICED: "Invoiced", NEW: "Assessed, not invoiced", OTHER: "Voided or credited", NONE: "None"}[t.fee.state];
+  function finalText(result, date){
+    return clean(result) ? esc(result) + (date ? ' <span class="dr-muted">' + esc(fmtDate(date)) + '</span>' : '') :
+      '<span class="dr-muted">No Final result yet</span>';
+  }
+  var html = '<dl class="dr-kv">' +
+    '<dt>Issued</dt><dd>' + (t.date ? esc(fmtDate(t.date)) : none) + '</dd>' +
+    '<dt>Record status</dt><dd>' + (t.recordStatus ? esc(t.recordStatus) : none) + '</dd>' +
+    '<dt>Type</dt><dd>' + (t.type ? esc(t.type) : none) + '</dd>' +
+    '<dt>COO1 fee</dt><dd>' + esc(fee) + (t.fee.state === "INVOICED" ? esc(t.fee.paid ? ", paid" : ", not paid") : '') + '</dd>' +
+    '<dt>Certificate task</dt><dd>' + esc(t.coTask.active ? "Active" : "Not active yet") +
+      (t.coTask.status ? ' <span class="dr-muted">' + esc(t.coTask.status) + '</span>' : '') + '</dd>' +
+    (t.commercial ? '<dt>Fire Inspection</dt><dd>' + esc(!t.fire.task ? "No task" : t.fire.approved ? "Approved" : "Not approved") + '</dd>' : '') +
+    '<dt>Building Final</dt><dd>' + finalText(t.final.result, t.final.date) + '</dd>' +
+    '</dl>';
+  if (t.links.length) {
+    html += '<div class="rd-wrap"><table class="rd-table cof-links"><thead><tr><th scope="col">Related record</th><th scope="col">Trade</th>' +
+      '<th scope="col">Status</th><th scope="col">Latest Final</th></tr></thead><tbody>' +
+      t.links.map(function(l){
+        var trade = certificateTrade(l.category);
+        return '<tr' + (l.closedOut ? ' class="cof-closed"' : '') + '><td>' + esc(l.id) + '</td><td>' +
+          esc(trade ? trade.label : (l.category || "Other") + " (not a trade permit)") + '</td><td>' + esc(l.status || "Not reported") +
+          '</td><td>' + (trade ? finalText(l.final, l.finalDate) : '<span class="dr-muted">Not counted</span>') + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
+  } else {
+    html += '<p class="dr-muted">No related records are linked to this permit in Accela.</p>';
+  }
+  if (v.group === "cleanup") {
+    html += '<p><strong>' + esc(v.reason) + '.</strong> The Certificate of Occupancy task is open without an invoiced COO1 fee: close the task or correct the fee in Accela.</p>';
+  } else {
+    html += '<p><strong>' + esc(v.group === "ready" ? "Ready to issue." : "Still open:") + '</strong></p>' +
+      (v.open.length ? '<ul class="cof-open">' + v.open.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>' : '') +
+      (v.flags.length ? '<p><strong>Check by hand:</strong></p><ul class="cof-flags">' +
+        v.flags.map(function(s){ return '<li>' + esc(s) + '</li>'; }).join("") + '</ul>' : '');
+  }
+  return html + '<p class="dr-muted">Listed from issue until the Certificate of Occupancy task is completed (trial). Source: ' +
+    esc(reportFreshness("certificates", (STATE.reports || {}).certificates, new Date()).short) + '. Confirm in Accela before issuing.</p>';
+}
