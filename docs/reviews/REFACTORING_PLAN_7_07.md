@@ -94,7 +94,19 @@ Keep these date choices exactly as they are:
 
 ## R3: separate application state from the page
 
-R3 depends on R2.
+R3 depends on R2. **Done in 7.10:**
+- `recordClock` (`src/js/36-record-facts.js`) gives a row's age, date, stage
+  and sort age from the record and its selected task. The age badge, date,
+  warning colour, sort and Copy list read it by record identity. The 7.09
+  clock read the row's data attributes, and the sort read `_sortDays` off
+  the element.
+- Each row's filter and age state is calculated once per snapshot
+  (`recordFacts`). Sort ages are kept by record id (`STATE.rowAges`).
+- The five groups are declared in `src/js/60-state.js`.
+- `tests/js/app-state.test.js` holds the record clock to the 7.09 clock for
+  every fixture record in every view. It also fails if a page element is
+  given any property except a display memo.
+- The Site Plan smoke scenario "7.10" checks the three conditions below.
 
 - Move business values, such as the Site Plan `_landLine`, off HTML
   elements.

@@ -240,7 +240,9 @@ function fillDrawer(){
     '</span>' + esc(_drawer.id);
   document.getElementById("drawerIdent").innerHTML = p ? drawerIdentHtml(p) : "";
   body.innerHTML = p ? drawerHtml(p, reviewType())
-    : '<p class="dr-muted">This permit is no longer in the report.</p>';
+    // A record a refresh removed shows only that it is gone: nothing of
+    // another record, and nothing kept from before (plan R3, 7.10).
+    : '<p class="dr-muted dr-gone">This ' + (asRecord ? "record" : "permit") + ' is no longer in the report.</p>';
   hydrateScopedSections(body);
   noteTemplateRoot(body);
   syncTemplateChoices(reviewType(), true, body);
