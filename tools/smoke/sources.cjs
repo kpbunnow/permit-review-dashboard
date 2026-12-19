@@ -426,4 +426,58 @@ module.exports = async function (scenario, origin) {
       assert.match(await p.locator('.src-badge[data-report=historic]').getAttribute('title'), /timed out/);
       assert.equal(await p.locator('#statusOverlay').isVisible(),false);
     });
+
+    await scenario("7.11: a refresh with one changed source matches a fresh load of the same data in every view, Copy list and print", async p => {
+      // Refactoring plan R4: a refresh reuses day counts and builds view
+      // membership and search text once per snapshot. Whatever it reuses, the
+      // page must end exactly as a fresh load of the final reports would.
+      await p.addInitScript(() => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+        write: async items => { window.__clip.push(await (await items[0].getType('text/plain')).text()); },
+        writeText: async t => { window.__clip.push(t); }}}); });
+      let stage = 0;
+      const main = () => stage === 0 ? xml : xml.replace('PlanReview_STATUS="NULL"', 'PlanReview_STATUS="Additional Info Required"');
+      const land = () => stage === 0 ? landUseXml : landUseXml.replace(/<Details [^>]*RecordId="LNDMAC-2026-90004"[^>]*\/>/g, '');
+      await p.route('**/ssrs.xml', r => r.fulfill({contentType:'application/xml', body: main()}));
+      await p.route('**/historic.xml', r => r.fulfill({contentType:'application/xml', body: historicXml}));
+      await p.route('**/landuse.xml', r => r.fulfill({contentType:'application/xml', body: land()}));
+      const idle = () => p.waitForFunction(() => !document.getElementById('refreshBtn').disabled);
+      const view = async (section, rt) => {
+        await p.locator('input[name=section][value=' + section + ']').locator('..').click();
+        if (rt) await p.locator('input[name=rt][value=' + rt + ']').locator('..').click();
+        await idle();
+      };
+      const snapshot = async () => {
+        const out = {};
+        for (const [section, rt] of [['bcr','plan'], ['bcr','zon'], ['bcr','sign'], ['bcr','hist'], ['lu', null]]) {
+          await view(section, rt);
+          const key = rt || section;
+          out[key] = {
+            count: await p.locator('#countbar').innerText(),
+            chips: await p.locator('input[name=rt]').evaluateAll(els => els.map(e => e.parentElement.innerText.trim())),
+            rows: await p.locator('.rec:not(.hidden)').evaluateAll(els => els.map(e => e.dataset.recordId + ' | ' + e.innerText.replace(/\s+/g, ' ').trim()))
+          };
+          const n = await p.evaluate(() => window.__clip.length);
+          await p.locator('#copyListBtn').click();
+          await p.waitForFunction(n => window.__clip.length > n, n);
+          out[key].copy = await p.evaluate(() => window.__clip[window.__clip.length - 1]);
+          await p.waitForFunction(() => document.getElementById('copyListBtn').textContent === 'Copy list', null, {timeout: 6000});
+          await p.emulateMedia({media: 'print'});
+          out[key].print = (await p.locator('#list').innerText()).replace(/\s+/g, ' ').trim();
+          await p.emulateMedia({media: 'screen'});
+        }
+        return out;
+      };
+      await p.goto(origin); await count(p, 4); await idle();
+      const first = await snapshot();             // every source loaded, before the change
+      stage = 1;
+      await view('bcr', 'plan');
+      await p.locator('#refreshBtn').click(); await idle();
+      await view('lu', null); await p.locator('#refreshBtn').click(); await idle();
+      const refreshed = await snapshot();
+      assert.notDeepEqual(refreshed.plan.rows, first.plan.rows, 'the changed review shows after the refresh');
+      assert.ok(!refreshed.lu.rows.some(r => r.startsWith('LNDMAC-2026-90004 ')), 'the removed Site Plan record is gone');
+      await p.reload(); await idle();
+      const fresh = await snapshot();
+      for (const key of Object.keys(fresh)) assert.deepEqual(refreshed[key], fresh[key], key + ': the refresh equals a fresh load');
+    });
 };

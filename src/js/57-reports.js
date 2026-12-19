@@ -8,6 +8,15 @@ var PERF = { sources: {}, renderMs: null, filters: [] };
 function perfNow(){ return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now(); }
 function perfSource(id, facts){ PERF.sources[id] = facts; }
 function perfFilter(ms){ PERF.filters.push(ms); if (PERF.filters.length > 50) PERF.filters.shift(); }
+// The steps of one redraw (renderAll), each in ms: staff names, shared facts,
+// filter controls, rows, the filter pass and restoring what was open. Merge
+// is timed in combineReports (PERF.mergeMs), parsing per source.
+var PERF_PHASES = ["names", "facts", "controls", "rows", "filter", "restore"];
+function perfPhases(){
+  var out = {}, last = perfNow();
+  PERF.phases = out;
+  return function(name){ var now = perfNow(); out[name] = now - last; last = now; };
+}
 function perfP95(list){
   if (!list.length) return null;
   var sorted = list.slice().sort(function(a, b){ return a - b; });
@@ -23,6 +32,9 @@ function perfSummaryLines(){
   });
   lines.push("Timing page: last render " + ms(PERF.renderMs) + ", filter p95 " + ms(perfP95(PERF.filters)) +
     " over " + PERF.filters.length + " passes, last merge " + ms(PERF.mergeMs));
+  if (PERF.phases) lines.push("Timing render steps: " + PERF_PHASES.map(function(name){
+    return name + " " + ms(PERF.phases[name]);
+  }).join(", "));
   return lines;
 }
 

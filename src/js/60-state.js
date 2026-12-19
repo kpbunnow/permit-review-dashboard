@@ -53,6 +53,7 @@ var STATE = {
   permits: [],            // the records the views' selectors list (insertion order)
   viewSelections: null,   // selector -> its answer for this snapshot
   viewSelectionUniverse: null,
+  viewMembership: null,   // record -> the selector views listing it (viewMembershipIndex)
   today: new Date(),      // midnight of the snapshot's day; ages count to it
   tasks: null,            // record id -> track -> tasks (tasksFor)
   taskCacheDay: null,

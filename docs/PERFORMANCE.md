@@ -466,3 +466,67 @@ The heap is measured after a forced garbage collection, using the browser's own 
 - **What these numbers don't cover:**
   - The server and SQL side. Answers come instantly from a local test server.
   - Staff PCs. City SQL timings and staff PC timings are recorded separately (plan R7).
+
+## Refresh reuse (7.11, plan R4)
+
+[Plan R4](reviews/REFACTORING_PLAN_7_07.md#r4-reduce-repeated-work-during-refresh) asked for timing by step, reuse of unchanged work, and proof that a refresh ends where a fresh load would.
+
+### Where a refresh spent its time
+
+Profiling the 7.10 page (Chrome profiler, the baseline data) showed:
+
+- **Parsing:** about 40% of a Site Plan open.
+  - The browser's XML parser takes about 700 ms and `parseLandUseXmlContent` about 660 ms.
+  - Parsing runs only for an answer that changed; an unchanged answer is already reused, by the server's 204 and by `_paintedSnapshots`.
+- **Redraw (`renderAll`):**
+  - 1.1 s of a Site Plan open and 2.6 s of an Issued inspection-summary refresh.
+  - Placeholder rows took 550 ms, and the filter pass about 1 s, a quarter of it asking every view whether each record belongs to it.
+  - Business-day counting (`holidaysBetween`) took 150–250 ms.
+
+### What changed
+
+- **Timing by step:** `renderAll` now times each step: names, facts, controls, rows, filter, restore.
+  - They show in Support details ("Timing render steps") and in the perf tool's `render_phases`.
+- **Day counts:** `daysBetween` remembers each answer, keyed by the two calendar days and the counting mode.
+  - The holidays are fixed rules, so a remembered count can never be wrong. This is the only reuse that lasts across refreshes.
+  - The memo holds at most 50,000 answers and empties when full.
+- **View membership:** worked out once per snapshot from the views' own selections (`viewMembershipIndex`), instead of asking every view about every record.
+- **Search text:**
+  - Built once per snapshot, and only when a search is typed (`recordSearchText`). It is no longer written into every row as `data-search`.
+  - Everything else is still rebuilt for every new snapshot, so a change in identity, staff names, companion reports, dates or freshness is always reflected.
+
+### Results (ms, median of 3 runs; 7.10 and 7.11 alternated twice on the same machine)
+
+| Step | 7.10 | 7.11 | Change |
+|---|---:|---:|---:|
+| main: last full redraw | 349 / 387 | 330 / 300 | −14% |
+| main: refresh Assignments only | 705 / 786 | 762 / 704 | −2% |
+| issued: last full redraw | 2,360 / 2,598 | 2,257 / 2,011 | −14% |
+| issued: Needs Next Inspection queue | 1,048 / 1,001 | 924 / 900 | −11% |
+| issued: refresh inspection summary only | 5,206 / 5,311 | 5,275 / 4,679 | −5% |
+| issued: first search after opening | 750 / 790 | 1,093 / 979 | +35% |
+| siteplan: last full redraw | 1,028 / 990 | 846 / 873 | −15% |
+| siteplan: refresh Site Plan only | 3,411 / 3,336 | 3,397 / 3,284 | −1% |
+
+Heap, row counts and page size are unchanged. The other steps moved by less than the noise between rounds.
+
+**The first search is slower.** Its search text used to be built during the redraw; now the first search builds it.
+- An extra round tried building the text during the redraw while still keeping it out of the page.
+  - First search: back to 790–900 ms.
+  - Redraw: lost most of its gain.
+  - Heap: 24 MB more.
+  - Opening Issued plus the first search: no faster in total (8.3 s against 8.2 s lazily).
+- So the text is built lazily:
+  - A refresh with no search typed skips the work.
+  - A refresh with a search typed does what 7.10 did, without writing the text into the page.
+
+### Proof that reuse changes nothing
+
+- `tests/js/refresh-reuse.test.js`:
+  - Remembered day counts equal the full count for two years of dates, in both counting modes, around weekends and holidays.
+  - The membership index equals asking each view about each record, over the main, Historic, Site Plan, Issued and intake fixtures.
+  - The kept search text equals a fresh build for every record.
+- The browser scenario "7.11" (`tools/smoke/sources.cjs`):
+  - It loads every report, changes the main report and Site Plan, and refreshes.
+  - It then compares the page with a fresh load of the same reports, in Building Code, Zoning, Sign/Letter, Historic and Site Plan.
+  - It compares the count line, the queue chips, each row's text (staff, age, readiness) in order, the Copy list and the printed list.

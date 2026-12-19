@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.11
+
+- Maintenance (refactoring plan R4): a refresh does less repeated work. Day counts for ages are remembered between refreshes, each record's view membership and search text are worked out once per refresh, and the search text is no longer copied into every row of the page. Support details show how long each redraw step took. No change to what staff see: a refresh with one changed report now ends exactly as a fresh load of the same data would, in every view, the Copy list and print.
+
 ## 7.10
 
 - If a refresh removes the record whose **Full details** are open, the window says "This record is no longer in the report." for Site Plan records, matching its title. Before, it said "permit".

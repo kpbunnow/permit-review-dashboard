@@ -298,7 +298,7 @@ function filteredTasks(f, permit, allTasks){
 // Does the record pass the record-level filters (view, search, groups)?
 function recordPasses(f, r){
   // The caller has checked membership and open state once for the count.
-  if (f.term && !textHasTerm(r.getAttribute("data-search"), f.term)) return false;
+  if (f.term && !textHasTerm(rowSearchText(r), f.term)) return false;
   if (f.recordGroups.length) {
     var mine = (r.getAttribute("data-hist-groups") || "").split("|");
     if (!f.recordGroups.some(function(g){ return mine.indexOf(g) >= 0; })) return false;

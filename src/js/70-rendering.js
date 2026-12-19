@@ -25,6 +25,9 @@ function restoreFilterState(state){
 }
 
 function renderAll(data){
+  // Refactoring plan R4 (7.11): each step of a redraw is timed on its own
+  // (PERF.phases; Support details and tools/perf_baseline.cjs read it).
+  var phase = perfPhases();
   var recordUi = captureRecordUi();
   // Every merged record is kept (STATE.records, by identity: F1); the lists
   // show what the views' selectors pick (viewRecords), so a record kept only
@@ -35,11 +38,13 @@ function renderAll(data){
   else STAFF = data.staffNames;
   // My work's chosen name, saved under another spelling, is the same person.
   if (typeof WORK !== "undefined" && WORK && WORK.person) WORK.person = staffName(WORK.person);
+  phase("names");
   STATE.records = Array.from(data.permits.values());
   var selected = selectViewRecords(STATE.records, new Date());
   STATE.permits = selected.records;
   STATE.viewSelections = selected.selections;
   STATE.viewSelectionUniverse = new Set(STATE.records);
+  STATE.viewMembership = viewMembershipIndex(selected.selections);
   STATE.byId = data.permits;
   STATE.historic = data.historic || null;
   STATE.reports = data.reports || {};
@@ -63,6 +68,7 @@ function renderAll(data){
   STATE.workTaskCache = new WeakMap();
   STATE.workQualityCache = new WeakMap();
   _appliedView = null;
+  phase("facts");
 
   refreshLoadedTime(data);
 
@@ -74,13 +80,17 @@ function renderAll(data){
   } else {
     applySavedFilters(readSavedFilters()); // first load opens on saved view
   }
+  phase("controls");
   renderRecordList();
+  phase("rows");
   tagReviewerViews();
   restoreRecordUi(recordUi, false);
   hideStatusOverlay();
   apply({ restoreLimit: recordUi.limit }); // same view keeps its opened batches
+  phase("filter");
   restoreRecordUi(recordUi, true);
   if (drawerIsOpen()) { fillDrawer(); markDrawerRow(_drawer.id, true); }   // new data under an open drawer
+  phase("restore");
 }
 
 // Which permits belong to a section: those with a review its views read. A
@@ -438,8 +448,7 @@ function renderRecordList(rt){
 // uses the unchanged full renderer; its outer element/identity stays put.
 function renderRecordPlaceholder(p, onlyTrack){
   var facts = recordFacts(p);
-  return '<div class="rec rec-shell"' + recordDataAttrs(p, facts.f, facts.a,
-    buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers)), onlyTrack) + '></div>';
+  return '<div class="rec rec-shell"' + recordDataAttrs(p, facts.f, facts.a, onlyTrack) + '></div>';
 }
 function hydrateRecordRow(row){
   if (!row.classList.contains("rec-shell")) return false;
@@ -598,9 +607,10 @@ function renderPermitIdLink(p){
   '</span>';
 }
 
-// The data-* attributes on a row, which the filters, sort and search read.
-// `f` is recordFilterState(p), `a` is recordAgeState(p).
-function recordDataAttrs(p, f, a, searchBlob, onlyTrack){
+// The data-* attributes on a row, which the filters and the stylesheet read.
+// `f` is recordFilterState(p), `a` is recordAgeState(p). The search text is
+// not among them (7.11): it is the record's (recordSearchText).
+function recordDataAttrs(p, f, a, onlyTrack){
   return ' data-record-id="' + esc(p.record_id) + '"' +
     ' data-sign="' + (f.sign ? "1" : "0") + '"' +
     // Only when there are some, so rows without Historic groups render as before.
@@ -613,7 +623,7 @@ function recordDataAttrs(p, f, a, searchBlob, onlyTrack){
     (p.from_task_list ? ' data-task-start="1"' : '') +
     ' data-intake-days="' + (a.intakeDays != null ? a.intakeDays : "") + '"' +
     ' data-intake-txt="' + esc(a.intakeTxt) + '"' +
-    ' data-search="' + esc(searchBlob) + '"' + trackAttrs(p, f, a, onlyTrack) + recordViewAttrs(p);
+    trackAttrs(p, f, a, onlyTrack) + recordViewAttrs(p);
 }
 
 function renderOneRecord(p){
@@ -642,8 +652,6 @@ function renderOneRecord(p){
   // Small tags that belong with the description (district, Sign, LM ready).
   var tags = groupBadges + signBadge + landUseReadyHtml(p, false);
 
-  var searchBlob = buildSearchBlob(p, contacts, designers);
-
   // Addresses read in capitals everywhere (6.23, staff request), as Accela
   // and the city's maps write them; the copied text is left as reported.
   var addrHtml = p.address ? esc(p.address.toUpperCase()) : "No address";
@@ -657,7 +665,7 @@ function renderOneRecord(p){
   // line up down the list. layoutTracks marks which task block is on the
   // line (.on-line); further tasks are short lines underneath.
   return (
-    '<div class="rec"' + recordDataAttrs(p, f, ages, searchBlob) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
+    '<div class="rec"' + recordDataAttrs(p, f, ages) + ((multiple || longComments) ? ' data-adaptive-tasks="1"' : '') + '>' +
       '<div class="rec-top" aria-label="Permit ' + esc(p.record_id) + '">' +
         '<div class="rec-left">' +
           renderPermitIdLink(p) +

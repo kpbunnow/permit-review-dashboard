@@ -8,7 +8,7 @@ const {load} = require("./harness");
 // A row as the list holds it: the attributes renderOneRecord writes.
 function rowFor(d, p){
   const attrs = {};
-  const text = d.recordDataAttrs(p, d.recordFilterState(p), d.recordAgeState(p), "", null);
+  const text = d.recordDataAttrs(p, d.recordFilterState(p), d.recordAgeState(p), null);
   for (const m of text.matchAll(/ ([a-z0-9-]+)="([^"]*)"/g)) attrs[m[1]] = m[2].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   return {getAttribute: n => (n in attrs ? attrs[n] : null), hasAttribute: n => n in attrs};
 }
