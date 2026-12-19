@@ -51,6 +51,46 @@ class ContractTests(unittest.TestCase):
                                  before, field)
                 self.assertNotIn("sqlsyn_bad", sd._database_view_caches)
 
+    def _registries(self):
+        return (dict(sd.DATABASE_VIEWS), dict(sd.DATABASE_VIEW_PATHS), dict(sd._SQL_REPORTS),
+                dict(sd._database_view_caches))
+
+    def test_a_bad_query_or_timeout_reference_leaves_nothing_and_a_corrected_retry_works(self):
+        # Maintenance plan R1: a timeout setting that does not exist used to
+        # raise KeyError while the cache was built, leaving the view and its
+        # path registered without a cache, so the corrected retry was refused.
+        cases = {
+            "timeout": dict(syn.ISSUED_REPORT, timeout="SYNTH_NO_SUCH_TIMEOUT"),
+            "sql": dict(syn.ISSUED_REPORT, sql="SYNTH_NO_SUCH_SQL"),
+        }
+        with mock.patch.object(sd, "SYNTH_ISSUED_SQL", syn.ISSUED_SQL, create=True), \
+             mock.patch.object(sd, "SYNTH_TIMEOUT", 10, create=True):
+            for field, report in cases.items():
+                before = self._registries()
+                with self.assertRaises(ValueError, msg=field) as caught:
+                    sd.register_database_view("sqlsyn_issued", dict(syn.ISSUED_VIEW), report)
+                self.assertIn(field, str(caught.exception))
+                self.assertEqual(self._registries(), before, field)
+                unregister = sd.register_database_view("sqlsyn_issued", dict(syn.ISSUED_VIEW),
+                                                       dict(syn.ISSUED_REPORT))
+                try:
+                    self.assertEqual(sd.DATABASE_VIEW_PATHS["/db/sqlsyn_issued.xml"], "sqlsyn_issued")
+                    self.assertIn("sqlsyn_issued", sd._database_view_caches)
+                finally:
+                    unregister()
+                self.assertEqual(self._registries(), before, field)
+
+    def test_an_unexpected_failure_while_building_the_cache_is_rolled_back(self):
+        with mock.patch.object(sd, "SYNTH_ISSUED_SQL", syn.ISSUED_SQL, create=True), \
+             mock.patch.object(sd, "SYNTH_TIMEOUT", 10, create=True):
+            before = self._registries()
+            with mock.patch.object(sd, "_new_view_cache", side_effect=RuntimeError("synthetic")):
+                with self.assertRaises(RuntimeError):
+                    sd.register_database_view("sqlsyn_issued", dict(syn.ISSUED_VIEW), dict(syn.ISSUED_REPORT))
+            self.assertEqual(self._registries(), before)
+            sd.register_database_view("sqlsyn_issued", dict(syn.ISSUED_VIEW), dict(syn.ISSUED_REPORT))()
+            self.assertEqual(self._registries(), before)
+
     def test_a_view_cannot_be_registered_twice(self):
         with self.assertRaises(ValueError):
             sd.register_database_view("tasks", dict(sd.DATABASE_VIEWS["tasks"]))

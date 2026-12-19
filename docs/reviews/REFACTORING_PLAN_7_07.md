@@ -1,0 +1,230 @@
+# Refactoring plan (reviewed at 7.07)
+
+Proposed maintenance work, tracked under roadmap **M1**. The phase labels
+R1–R7 are local to this plan; they are not roadmap IDs.
+
+## Recommendation
+
+1. Fix SQL view registration and measure performance first.
+2. Then give the record list, filters, detail panel, copied lists and work
+   center one shared answer to two questions: which task matters, and which
+   date, status and staff member belong to it.
+
+The shared workflow rules, SQL workers, caches and request validation stay
+as they are.
+
+## Priorities
+
+| Rank | Improvement | Main benefit | Effort | Phase |
+|---|---|---|---|---|
+| 1 | Centralize record and task calculations | Consistent answers across views | Medium | R2 |
+| 2 | Simplify SQL source registration | Easier, safer addition of datasets | Medium | R1, R5 |
+| 3 | Separate data processing from rendering | Less repeated work during refresh | High | R4 |
+| 4 | Separate application state from display state | Preserve selections and record context | Medium | R3 |
+| 5 | Standardize view definitions | Fewer special cases for new views | Medium | R5 |
+| 6 | Centralize date and age selection | Consistent dates, sorting and warnings | Medium | R2 |
+| 7 | Expand performance regression testing | Detect slowdowns earlier | Low | R1, R7 |
+| 8 | Simplify the Python server | Easier troubleshooting and testing | Medium | R6 |
+
+## R1: fix registration and set a baseline
+
+**Status:** the registration fix is done in 7.08. The performance baseline
+is still open.
+
+**The bug.** Registering a synthetic view whose timeout setting did not
+exist raised a `KeyError` while its cache was built. The view, its report
+and its URL path stayed registered, with no cache. A corrected retry in the
+same process was then refused as a duplicate. No shipped view had a bad
+setting.
+
+**The 7.08 fix (`register_database_view`):**
+- It checks the query and timeout names before publishing anything.
+- It builds the cache before publishing the path.
+- On any failure it removes only what that attempt added.
+
+**Tests** are in `tests/test_source_contracts.py`.
+
+**Still to do:** measure the current build on the R7 synthetic workloads.
+Record the fixture sizes, browser, machine and timings.
+
+## R2: share record, task and aging rules
+
+R2 depends on R1.
+
+- Calculate these once per data snapshot and reuse them everywhere:
+  - record identity
+  - task status
+  - where the assignment comes from
+  - completion
+  - readiness
+  - blockers
+- Keep the default task separate from the task the current filters select.
+  The owner, status, date and age shown come from the selected task.
+- Reuse the Site Plan readiness calculation in the list, details, work
+  center and quality checks.
+- Keep source freshness separate, so an aging snapshot can lose its live
+  designation without a reload.
+
+Keep these date choices exactly as they are:
+
+| Work | Date |
+|---|---|
+| Initial review | Intake date |
+| Active review | Workflow status date, with the existing fallback |
+| Site Plan | Matching task status date, or the record opening date |
+| Issued permit | Issuance date |
+| Completed inspection | Inspection completion date |
+| Online application | Intake or workflow date, as its queue defines |
+
+**Done when:**
+- A filtered subtask shows the same owner, status, date and age in the row,
+  the details and the copied list.
+- Reopening one child task removes LM readiness everywhere.
+- Missing or conflicting evidence never creates a ready alert.
+
+## R3: separate application state from the page
+
+R3 depends on R2.
+
+- Move business values, such as the Site Plan `_landLine`, off HTML
+  elements.
+- Filtering and Copy list read the same selection, by stable record
+  identity.
+
+The state falls into five groups:
+
+| Group | What it holds |
+|---|---|
+| Source | Snapshots, timestamps, errors, freshness |
+| Record | Merged permits, task identities, derived facts, where each value came from |
+| View | Section, queue, filters, search, sort order |
+| Personal | Notes, follow-ups, acknowledgments, preferences |
+| Display | Scroll position, open details, focus, visible batches |
+
+**Done when:**
+- A refresh or a view switch keeps every choice that is still valid.
+- A saved Site Plan filter with no matches stays empty.
+- A removed record never leaves another record's details on screen.
+
+## R4: reduce repeated work during refresh
+
+R4 depends on R2 and R3.
+
+A refresh runs these steps in order:
+1. Read and validate source data.
+2. Merge records and resolve identities.
+3. Calculate the shared facts.
+4. Select the view and its matching tasks.
+5. Draw the visible rows.
+
+The work:
+- Time merge, calculation, filtering and rendering separately. Start with
+  the most expensive step.
+- Reuse calculations whose inputs have not changed.
+- Recalculate the related records when identity, staff names, companion
+  reports, dates or freshness change.
+- Keep a full rebuild for uncertain cases. Compare the incremental result
+  with the full rebuild on the same fixtures.
+
+**Done when** both paths agree on:
+- counts and ordering
+- task ownership and readiness
+- copied rows and print output
+
+Keep an optimization only if it shows a repeatable improvement over the R1
+baseline.
+
+## R5: standardize SQL sources and views
+
+R5 depends on R1–R4.
+
+- Each source gets one definition that covers its:
+  - fixed query
+  - required and optional fields, and keys
+  - timeout and refresh policy
+  - dependencies
+  - validation and diagnostic checks
+- The build checks the browser's expectations of each source against the
+  server's contract.
+- Each view declares its:
+  - record eligibility and required sources
+  - displayed fields, filters and categories
+  - sort order and warnings
+  - email templates
+- Prove the process with a synthetic view. Document the minimum steps to add
+  a view.
+
+**Done when** a developer can register, display, test and remove a
+synthetic view without special cases in unrelated views or the HTTP handler.
+
+## R6: simplify the Python server
+
+R6 depends on R5.
+
+The server keeps startup, shutdown and HTTP handling. Move these out in
+small, separately tested changes:
+- registration
+- source fallback decisions
+- diagnostic reporting
+
+The changes must:
+- keep every endpoint, setting, error message, worker deadline and cache
+  behaviour;
+- test timeouts, failed sources, fallback order, recovery, cancellation and
+  shutdown on their own;
+- check that every new runtime module ships in every package.
+
+**Done when:**
+- The packaged application passes the same behaviour tests.
+- Each extracted part has its own tests.
+- No new runtime dependency is needed.
+
+## R7: verify performance and release readiness
+
+R7 depends on R1–R6.
+
+Repeat the R1 measurements on the same machine, browser and fixtures. These
+synthetic stress sizes are not measured city volumes:
+
+| Dataset | Volume |
+|---|---|
+| Active workflow | 2,000 records |
+| Issued permits | 50,000 records |
+| Inspection results | 100,000 rows |
+| Site Plan | 2,000 records |
+| Site Plan subtasks | 25,000 tasks |
+
+- Test each dataset alone, and together where source limits allow. Test
+  limit handling separately.
+- Measure cold load, repeat refresh, single-source refresh, search,
+  filtering, view switching and memory. Report the median and the 95th
+  percentile.
+- Compare what staff see before and after the refactoring. Include records
+  that are empty, stale, failed, partly loaded, duplicated and reopened.
+- Follow the release checks in `AGENTS.md`.
+- Require passing Windows, Ubuntu and browser checks on the exact pull
+  request revision.
+- Record separately:
+  - city SQL performance
+  - second-account checks
+  - staff acceptance
+
+**Done when:**
+- The release candidate passes the automated checks.
+- Performance changes are documented.
+- Any workstation checks still outstanding are named before deployment.
+
+## Constraints
+
+- Keep:
+  - the dependency-free Python and PowerShell runtime
+  - the single built HTML file
+  - the loopback-only server
+  - fixed, read-only SQL
+- Keep the installation process, personal tracking, Accela profile
+  preferences and default Permitting links.
+- Keep the one-year Site Plan window and its warning rules. Site Plan gets no
+  new deadline.
+- Automated checks use synthetic fixtures and mocks only.
+- No new production views or framework migrations in this maintenance
+  release.
