@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.14
+
+- Maintenance (refactoring plan R6, second step): the rule that decides whether a report comes from the database or the report server, and the checks a database answer must pass before it is used, moved into their own program file, `source_fallback.py`, which ships with every release. The order of tries, the messages and the time limits are unchanged. No change to what staff see.
+
 ## 7.13
 
 - Maintenance (refactoring plan R6, first step): registering the database sources and describing each one moved out of the server into its own program file, `source_registry.py`, which ships with every release. No change to what staff see.

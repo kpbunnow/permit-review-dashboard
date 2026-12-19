@@ -156,7 +156,10 @@ requests/contracts in `source_requests.py`, child lifecycle in
 two do not import the server. Database view registration and the one
 definition of each source are `source_registry.py` (7.13, plan R6): each
 function takes the server module and reads its registries and settings at
-call time, so a setting a test replaces on the server is the one used. The Inspections section's engine, model-pack
+call time, so a setting a test replaces on the server is the one used.
+The database-or-report-server rule and the database answer checks are
+`source_fallback.py` (7.14): pure functions given the fetch functions and
+the source setting; it does not import the server. The Inspections section's engine, model-pack
 reader and derived answer are `arrival_engine.py`, `arrival_model.py` and
 `arrival_service.py` (none imports the server; the route source is a
 placeholder until the IA0 intake). SQL and PowerShell remain fixed release text.
