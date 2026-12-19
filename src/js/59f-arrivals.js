@@ -32,6 +32,7 @@ var ARRIVAL_PROJECTION_NOTE = "Route-based projection; does not account for actu
 var ARRIVAL_TIME_RE = /^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/;
 var ARRIVAL_PROGRESS_STATES = ["applied", "not_supported", "unavailable", "not_read"];
 var ARRIVAL_STOP_PROGRESS = ["planned", "done", "passed", "updated"];
+var ARRIVAL_RESULT_STATES = ["read", "unavailable", "not_read"];
 var ARRIVAL_PROGRESS_NOTE = "Times after an inspector's latest entered result are projected from that result; " +
   "other times are the morning's route-based projection.";
 
@@ -250,9 +251,19 @@ function parseArrivalEnvelope(obj, date){
   if (progress !== null && !(progress && typeof progress === "object" && ARRIVAL_PROGRESS_STATES.indexOf(progress.state) >= 0)) {
     return no("the progress state is unknown");
   }
+  // 7.22 (INSP1): whether today's entered results were read. An earlier
+  // server sends none; progress applied (or not supported) means it read them.
+  var entered = obj.entered_results, results;
+  if (entered === undefined || entered === null) {
+    results = progress && (progress.state === "applied" || progress.state === "not_supported") ? "read" : "not_read";
+  } else if (entered && typeof entered === "object" && ARRIVAL_RESULT_STATES.indexOf(entered.state) >= 0) {
+    results = entered.state;
+  } else {
+    return no("the entered results state is unknown");
+  }
   return {ok: true, env: {date: date, failed: false, source: src, model: model, engine: obj.engine,
     calculated_at: obj.calculated_at, counts: obj.counts, routes: obj.routes, unassigned: obj.unassigned,
-    stops: obj.stops, byKey: byKey, progress: progress ? progress.state : "not_read"}};
+    stops: obj.stops, byKey: byKey, progress: progress ? progress.state : "not_read", results: results}};
 }
 
 function arrivalAgeMinutes(stamp, nowMs){
@@ -317,7 +328,7 @@ function arrivalTrust(env, nowMs, today){
     if (state === "current") state = "source_stale";
     lines.unshift("Route data is " + (age === null ? "of unknown age" : "over " + C.REFRESH_MINUTES + " minutes old") + ". Refresh to update it.");
   }
-  return {state: state, showTimes: showTimes,
+  return {state: state, showTimes: showTimes, stale: stale,
     badgeTimes: showTimes && age !== null && age <= C.BADGE_MAX_AGE_MINUTES, lines: lines};
 }
 
@@ -371,9 +382,74 @@ function arrivalPermitCount(stops){
   return parents.size;
 }
 
+// ---------------------------------------------------------------------------
+// 7.22 (INSP1): Needs attention. Two claims only, each from evidence the
+// answer carries, never from the clock (an elapsed projected time alone
+// never flags a stop; a time is a guess, not a missed visit):
+//   * "unassigned": an unfinished inspection with no inspector;
+//   * "no_result": an unfinished route stop before a later stop on the same
+//     route that has a result (probably done, not yet entered). Claimed only
+//     when today's entered results were read: a failed result read must not
+//     look like a clean board. A stop whose route order another stop shares
+//     (duplicate_order) has no known place, so it neither makes nor gets
+//     this claim; a stop whose order Accela cleared has no position.
+// Keyed by stop key, so a stop is listed once whatever else is true of it.
+// ---------------------------------------------------------------------------
+var ARRIVAL_ATTENTION_TEXT = {
+  unassigned: "Not assigned to an inspector",
+  no_result: "No result entered, though a later stop on this route has one"
+};
+
+// {stop key: [reason, ...]} over the whole day (pure).
+function arrivalAttention(env){
+  var out = Object.create(null);
+  if (!env || env.failed) return out;
+  env.unassigned.forEach(function(key){
+    if (!arrivalStopDone(env.byKey[key])) out[key] = ["unassigned"];
+  });
+  if (env.results !== "read") return out;
+  env.routes.forEach(function(route){
+    var members = route.stops.map(function(key){ return env.byKey[key]; });
+    function placed(s){ return !!s.position && s.flags.indexOf("duplicate_order") < 0; }
+    var through = 0;
+    members.forEach(function(s){ if (placed(s) && arrivalStopDone(s) && s.position > through) through = s.position; });
+    members.forEach(function(s){
+      if (placed(s) && s.position < through && !arrivalStopDone(s) && !out[s.key]) out[s.key] = ["no_result"];
+    });
+  });
+  return out;
+}
+
+function arrivalAttentionText(reasons){
+  return (reasons || []).map(function(r){ return ARRIVAL_ATTENTION_TEXT[r] || r; }).join("; ");
+}
+
+// What Needs attention could not check, each said on its own line (pure):
+// result gaps when results were not read, old route data, routes missing
+// information and missing projections (which this list never uses).
+function arrivalAttentionLines(info, trust){
+  var lines = [];
+  if (info.results === "unavailable") {
+    lines.push("Today's entered results could not be read, so stops still waiting for a result cannot be checked: only unassigned inspections are listed. Refresh inspections to try again.");
+  } else if (info.results !== "read") {
+    lines.push("Today's entered results are not read here, so stops still waiting for a result cannot be checked: only unassigned inspections are listed.");
+  }
+  if (trust.stale) lines.push("Route data is old: refresh inspections before acting on this list.");
+  if (info.incomplete) {
+    lines.push(arrivalCount(info.incomplete, "route") + (info.incomplete === 1 ? " is" : " are") +
+      " missing information on a stop; " + (info.incomplete === 1 ? "its" : "their") + " stops are still checked by route order.");
+  }
+  if (info.unprojected) {
+    lines.push(arrivalCount(info.unprojected, "route") + (info.unprojected === 1 ? " has" : " have") +
+      " no projected times; this list does not use projected times.");
+  }
+  return lines;
+}
+
 // Arrange the answer for display. `opts`: search (text), inspectors,
 // categories, statuses (arrays; empty = all), hideDone (completed stops
-// collapsed, still counted), sort "route" | "time" | "street". Returns
+// collapsed, still counted), attention (7.22: only stops that need
+// attention, with the other filters), sort "route" | "time" | "street". Returns
 // {groups, counts}; each group carries its complete route size whatever
 // is shown (R-UI-6). The calculation is never repeated.
 function arrivalBoard(env, opts){
@@ -382,7 +458,9 @@ function arrivalBoard(env, opts){
   var routeNames = Object.create(null);
   env.routes.forEach(function(r){ routeNames[r.inspector_id] = r.inspector_name; });
   function listed(list, value){ return !list || !list.length || list.indexOf(value) >= 0; }
+  var attention = opts.attention ? arrivalAttention(env) : null;
   function shown(stop){
+    if (attention && !attention[stop.key]) return false;
     if (opts.hideDone && arrivalStopDone(stop)) return false;
     if (!listed(opts.inspectors, stop.inspector_id || "")) return false;
     if (!listed(opts.categories, stop.category || "")) return false;
@@ -430,15 +508,22 @@ function arrivalBoard(env, opts){
     done: unassignedAll.filter(arrivalStopDone).length, stops: sortStops(unassignedAll.filter(shown))};
   var shownCount = unassigned.stops.length;
   groups.forEach(function(g){ shownCount += g.stops.length; });
+  var info = null;
+  if (attention) {
+    info = {total: Object.keys(attention).length, results: env.results,
+      incomplete: env.routes.filter(function(r){ return r.state === "incomplete"; }).length,
+      unprojected: env.model.state === "ready" ? env.routes.filter(function(r){ return r.state === "not_projected"; }).length
+        : env.routes.length};
+  }
   return {groups: groups.filter(function(g){ return g.stops.length || !hasDisplayFilter(opts); }),
-    unassigned: unassigned,
+    unassigned: unassigned, attention: attention, attentionInfo: info,
     counts: {inspections: env.stops.length, shown: shownCount, inspectors: env.routes.length,
       permits: arrivalPermitCount(env.stops), unassigned: unassignedAll.length}};
 }
 
 function hasDisplayFilter(opts){
   return !!(String(opts.search || "").trim() || (opts.inspectors && opts.inspectors.length) ||
-    (opts.categories && opts.categories.length) || (opts.statuses && opts.statuses.length) || opts.hideDone);
+    (opts.categories && opts.categories.length) || (opts.statuses && opts.statuses.length) || opts.hideDone || opts.attention);
 }
 
 // One permit's inspections today, for its badge (R-UI-12): lead with the
@@ -491,7 +576,8 @@ function arrivalCopyRows(board, trust){
   function add(g, who){
     g.stops.forEach(function(s){
       var p = trust.showTimes ? s.prediction : null;
-      var notes = s.reasons.length ? [arrivalReasonText(s)] : [];
+      var notes = board.attention && board.attention[s.key] ? ["Needs attention: " + arrivalAttentionText(board.attention[s.key])] : [];
+      if (s.reasons.length) notes.push(arrivalReasonText(s));
       if (s.actual || s.entered) { /* the entered time has its own column */ }
       else if (s.progress === "passed") notes.push("No result entered yet");
       else if (p && p.basis === "progress") notes.push("Projected from the latest entered result");
@@ -516,7 +602,7 @@ function arrivalReasonText(stop){
   return stop.reasons.map(function(r){ return ARRIVAL_REASON_TEXT[r] || r; }).join("; ");
 }
 
-function arrivalStopHtml(stop, trust){
+function arrivalStopHtml(stop, trust, attention){
   var p = stop.prediction, when, e = stop.entered || null;
   // 6.84 (maintainer): the projected time stays beside the entered one, so
   // a finished stop can be compared with its projection at a glance.
@@ -536,13 +622,14 @@ function arrivalStopHtml(stop, trust){
   if (stop.flags.indexOf("duplicate_order") >= 0) {
     when += '<span class="arr-flag" title="A stop at another address has the same route order number, so which comes first is not known">Same order as another stop; times may swap</span>';
   }
+  if (attention) when = '<span class="arr-attn">' + esc(arrivalAttentionText(attention)) + '</span>' + when;
   var actual = e && e.time ? e.time : stop.actual ? stop.actual.time : "";
   var status = arrivalStopStatus(stop);
   // 6.83 (maintainer): Permit, Site address, Inspection type, Category,
   // Projected arrival; 6.84: then Actual arrival (the time the inspector
   // entered), Status and the inspector's result Notes. The route position
   // is the row's order and its title.
-  return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + '" data-stop="' + esc(stop.key) +
+  return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + (attention ? " arr-needs" : "") + '" data-stop="' + esc(stop.key) +
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
     '<span class="arr-permit">' + permit + '</span>' +
@@ -598,6 +685,12 @@ function arrivalBoardHtml(board, trust, collapsed){
   }
   out.push('<p class="arr-counts">' + esc(board.counts.shown + " of " + arrivalCount(board.counts.inspections, "inspection") + " · " +
     arrivalCount(board.counts.inspectors, "inspector") + " · " + arrivalCount(board.counts.permits, "permit")) + '</p>');
+  var info = board.attentionInfo;
+  if (info) {
+    out.push('<div class="arr-attn-notes"><p><strong>' + esc(arrivalCount(info.total, "inspection") +
+      (info.total === 1 ? " needs" : " need") + " attention today") + '</strong></p>' +
+      arrivalAttentionLines(info, trust).map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div>');
+  }
   function section(g, heading){
     var key = arrivalGroupKey(g), folded = arrivalFolded(collapsed, key), listId = "arr-stops-" + (groupIndex++);
     var times = g.first && trust.showTimes ? " · " + g.first + "–" + g.last : "";
@@ -614,7 +707,9 @@ function arrivalBoardHtml(board, trust, collapsed){
         (g.flags.indexOf("duplicate_orders") >= 0 ? " · Two stops at different addresses share an order number" : "") +
         (g.unknownInspector && g.state === "projected" ? " · Not in the model's inspector list: less reliable" : "")) + '</p>' +
       '<div class="arr-stops-wrap" id="' + listId + '"' + (folded ? " hidden" : "") + '>' + ARRIVAL_STOPS_HEAD +
-      '<ol class="arr-stops">' + g.stops.map(function(s){ return arrivalStopHtml(s, trust); }).join("") + '</ol></div></section>');
+      '<ol class="arr-stops">' + g.stops.map(function(s){
+        return arrivalStopHtml(s, trust, board.attention ? board.attention[s.key] : null);
+      }).join("") + '</ol></div></section>');
   }
   board.groups.forEach(function(g){
     section(g, g.label + (g.nameMissing ? " (no name on record)" : "") + " · " + g.category);
@@ -622,6 +717,10 @@ function arrivalBoardHtml(board, trust, collapsed){
   if (board.unassigned.total) section(board.unassigned, "Unassigned inspections");
   if (!board.counts.inspections) {
     out.push('<p class="arr-empty">No inspections are on today\'s routes. Routes may not be entered yet.</p>');
+  } else if (!board.counts.shown && info) {
+    out.push('<p class="arr-empty">' + esc(info.results === "read"
+      ? "Nothing needs attention within these filters: no unassigned inspection and no stop waiting for a result before a later one."
+      : "No unassigned inspection within these filters. Stops waiting for a result could not be checked.") + '</p>');
   } else if (!board.counts.shown) {
     out.push('<p class="arr-empty">No inspection matches these filters.</p>');
   }

@@ -15,6 +15,9 @@
   "engine_contract": "arrival-street-engine-v1",
   "normalization_contract": "arrival-street-input-v1"
  },
+ "entered_results": {
+  "state": "read"
+ },
  "format": "DashboardArrivalPredictions",
  "model": {
   "category": null,

@@ -386,7 +386,13 @@ class EnvelopeTests(unittest.TestCase):
     def test_envelope_shape_and_encoding(self):
         env = envelope([row(), row(InspectionId="2", RouteOrder="2", InspectorId=None)])
         self.assertEqual(set(env), {"format", "schema", "date", "source", "model", "engine", "calculated_at",
-                                    "counts", "routes", "unassigned", "stops", "progress"})
+                                    "counts", "routes", "unassigned", "stops", "progress",
+                                    "entered_results"})
+        self.assertEqual(env["entered_results"], {"state": "not_read"})
+        self.assertEqual(svc.build_envelope(DAY, [row()], SOURCE, actual_rows=[])["entered_results"], {"state": "read"})
+        self.assertEqual(svc.build_envelope(DAY, [row()], SOURCE, actuals_failed=True)["entered_results"],
+                         {"state": "unavailable"})
+        self.assertEqual(svc.failed_envelope(DAY, "timeout")["entered_results"], {"state": "not_read"})
         self.assertEqual((env["format"], env["schema"], env["date"]), (svc.FORMAT, 1, DAY))
         data = svc.encode(env)
         self.assertEqual(json.loads(data.decode("utf-8")), env)

@@ -482,6 +482,11 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
         "engine": {"engine_contract": getattr(model, "engine_contract", arrival_engine.ENGINE_CONTRACT),
                    "normalization_contract": getattr(model, "normalization_contract", arrival_engine.NORMALIZATION_CONTRACT)},
         "calculated_at": calculated_at, "counts": counts, "routes": routes, "progress": progress,
+        # 7.22 (INSP1): whether today's entered results were read at all,
+        # with or without a model. "progress" says only whether they moved
+        # times; Needs attention must not read "no result" when none were read.
+        "entered_results": {"state": "unavailable" if actuals_failed else
+                            ("read" if actual_rows is not None else "not_read")},
         "unassigned": unassigned, "stops": ordered,
     }
 
@@ -495,7 +500,8 @@ def failed_envelope(date, category, calculated_at=None):
             "source": {"state": "failed", "category": category},
             "model": None, "engine": None, "calculated_at": calculated_at,
             "counts": None, "routes": [], "unassigned": [], "stops": [],
-            "progress": {"state": "not_read", "results": None, "updated": None}}
+            "progress": {"state": "not_read", "results": None, "updated": None},
+            "entered_results": {"state": "not_read"}}
 
 
 def cache_key(date, source, rows_hash, pack_state, actuals_hash=None):
