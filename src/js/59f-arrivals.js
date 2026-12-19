@@ -526,13 +526,112 @@ function hasDisplayFilter(opts){
     (opts.categories && opts.categories.length) || (opts.statuses && opts.statuses.length) || opts.hideDone || opts.attention);
 }
 
+// ---------------------------------------------------------------------------
+// 7.23 (INSP2): a permit and its inspections today are matched by agency and
+// the three Accela ID parts only, never by the permit number shown or the
+// address: a public number can label more than one record, and one record
+// can carry more than one label. A stop is focused by its full key, which
+// adds the inspection number.
+// ---------------------------------------------------------------------------
+// "AGENCY|id1|id2|id3", or "" when a part is missing (pure).
+function arrivalParentKey(agency, id1, id2, id3){
+  var parts = [agency, id1, id2, id3].map(function(v){ return v === null || v === undefined ? "" : String(v).trim(); });
+  if (parts.some(function(v){ return !v || v.indexOf("|") >= 0; })) return "";
+  parts[0] = parts[0].toUpperCase();
+  return parts.join("|");
+}
+
+function arrivalStopParentKey(stop){
+  var p = stop.parent;
+  return arrivalParentKey(p.agency, p.id1, p.id2, p.id3);
+}
+
+// A loaded record's key: only a verified identity (all three ID parts, no
+// conflict between sources) can be matched.
+function arrivalRecordParentKey(p){
+  if (!p) return "";
+  var id = recordIdentity(p);
+  return id.verified ? arrivalParentKey(id.agency, p.accela_id1, p.accela_id2, p.accela_id3) : "";
+}
+
+// One parent's stops today, in board order (each route in the answer's
+// order, then the unassigned list), with the inspector's name (pure).
+function arrivalParentStops(env, key){
+  var out = [];
+  if (!key || !env || env.failed) return out;
+  env.routes.forEach(function(r){
+    r.stops.forEach(function(k){
+      var s = env.byKey[k];
+      if (arrivalStopParentKey(s) === key) out.push({stop: s, inspector: r.inspector_name || r.inspector_id});
+    });
+  });
+  env.unassigned.forEach(function(k){
+    var s = env.byKey[k];
+    if (arrivalStopParentKey(s) === key) out.push({stop: s, inspector: ""});
+  });
+  return out;
+}
+
+// What can be said about one parent's inspections today (pure). `read`:
+// {env, problem, loading}; trust from arrivalTrust. States: no_key (the
+// record has no full Accela ID), loading, unchecked, unavailable (the read
+// failed), other_day (an answer for another Madison day: never shown as
+// today's), none, found. `stale`: the answer is old, or the latest read
+// failed and this is the earlier one.
+function arrivalLookup(read, trust, key){
+  var env = read.env;
+  if (!key) return {state: "no_key", stops: [], stale: false};
+  if (!env && read.loading) return {state: "loading", stops: [], stale: false};
+  if (!env) return {state: read.problem ? "unavailable" : "unchecked", stops: [], stale: false};
+  if (trust.state === "other_day" || trust.state === "not_checked") return {state: "other_day", stops: [], stale: false};
+  if (env.failed || trust.state === "source_failed") return {state: "unavailable", stops: [], stale: false};
+  var stops = arrivalParentStops(env, key);
+  return {state: stops.length ? "found" : "none", stops: stops, stale: !!(trust.stale || read.problem)};
+}
+
+var ARRIVAL_LOOKUP_TEXT = {
+  no_key: "Today's inspections cannot be matched: this record has no full Accela ID.",
+  loading: "Reading today's inspections…",
+  unchecked: "Today's inspections have not been checked yet.",
+  unavailable: "Today's inspections could not be read. Try Refresh inspections; if it keeps failing, tell the maintainer.",
+  other_day: "Today's inspections are not read for today yet.",
+  none: "No inspection on today's routes for this permit."
+};
+
+// The Full details section (pure): every stop of the parent, each with a
+// button that shows that exact stop on Today's routes.
+function arrivalDetailsHtml(look, trust){
+  var out = [];
+  if (look.state !== "found") out.push('<p class="dr-note">' + esc(ARRIVAL_LOOKUP_TEXT[look.state] || "") + '</p>');
+  if (look.state === "unchecked" || look.state === "other_day") {
+    out.push('<button type="button" class="dr-btn arr-check-now">Check today\'s inspections</button>');
+  }
+  if (look.stale && (look.state === "found" || look.state === "none")) {
+    out.push('<p class="dr-note">Route data is old. Refresh inspections before relying on it.</p>');
+  }
+  if (look.state !== "found") return out.join("");
+  out.push('<p class="dr-note">' + esc(arrivalCount(look.stops.length, "inspection") + " on today's routes") + '</p>');
+  out.push('<table class="arr-detail"><thead><tr><th>Inspector</th><th>Stop</th><th>Inspection type</th>' +
+    '<th>Projected arrival</th><th>Status</th><th><span class="visually-hidden">Show</span></th></tr></thead><tbody>' +
+    look.stops.map(function(row){
+      var s = row.stop, p = trust.showTimes && !arrivalStopDone(s) ? s.prediction : null;
+      var place = s.position ? String(s.position) : s.flags.indexOf("order_cleared") >= 0 ? "Order cleared" : "";
+      return '<tr data-stop="' + esc(s.key) + '"><td>' + esc(row.inspector || "Unassigned") + '</td><td>' + esc(place) + '</td>' +
+        '<td>' + esc(s.inspection_type || "Type not given") + '</td><td>' + esc(p ? p.projected + " (" + p.earliest + "–" + p.latest + ")" : "") + '</td>' +
+        '<td>' + esc(arrivalStopStatus(s)) + '</td>' +
+        '<td><button type="button" class="dr-btn arr-goto" data-arr-goto="' + esc(s.key) + '">Show on Today\'s routes</button></td></tr>';
+    }).join("") + '</tbody></table>');
+  return out.join("");
+}
+
 // One permit's inspections today, for its badge (R-UI-12): lead with the
 // next stop not yet done, in route order; never present a finished stop
 // as a coming arrival. Returns null when the permit has none today.
-function arrivalBadge(env, recordId, trust){
-  if (!env || env.failed) return null;
-  var mine = env.stops.filter(function(s){ return s.parent.record_id === recordId; });
-  if (arrivalPermitCount(mine) !== 1) return null;
+// 7.23 (INSP2): matched by the parent key, never by the permit number.
+function arrivalBadge(env, parentKey, trust){
+  if (!env || env.failed || !parentKey) return null;
+  var mine = arrivalParentStops(env, parentKey).map(function(row){ return row.stop; });
+  if (!mine.length) return null;
   var pending = mine.filter(function(s){ return !arrivalStopDone(s); });
   pending.sort(function(a, b){ return (a.position || 1e9) - (b.position || 1e9); });
   var more = mine.length > 1 ? " (" + mine.length + " today)" : "";
@@ -632,7 +731,8 @@ function arrivalStopHtml(stop, trust, attention){
   return '<li class="arr-stop' + (arrivalStopDone(stop) ? " arr-done" : "") + (attention ? " arr-needs" : "") + '" data-stop="' + esc(stop.key) +
     '" data-record-id="' + esc(stop.parent.record_id) + '"' +
     (stop.position ? ' title="Stop ' + esc(String(stop.position)) + ' on the route"' : "") + '>' +
-    '<span class="arr-permit">' + permit + '</span>' +
+    '<span class="arr-permit">' + permit +
+      '<button type="button" class="arr-details" data-arr-details="' + esc(stop.key) + '" title="Full details for this permit">Details</button></span>' +
     '<span class="arr-addr">' + esc(stop.address || "No address") + '</span>' +
     '<span class="arr-type">' + esc(stop.inspection_type || "Type not given") + '</span>' +
     '<span class="arr-cat">' + esc(stop.category) + '</span>' +
