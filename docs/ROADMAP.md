@@ -111,6 +111,11 @@ software slice; real-source acceptance belongs to S1 or a later source item.
 | UX2 | Intake clean-up focus | Implemented 7.04, display acceptance pending | [Left at Intake](manual/manual.md#online-permits) groups and filters by record status. Verify saved choices, unassigned work, keyboard focus, sort order and copied rows on a 24-inch monitor at 100% and 125%. | OP1 population check and staff display check |
 | UX1 | Compact display clarity | P2 / suggested, preserve approved layout | Keep the one-line default; consider a small provenance/urgency cue, clear age units and keyboard-accessible full text. New record/subject views must use their own meaningful metrics and applicability rules. | Staff feedback; 24-inch, zoom and keyboard checks; no formal Site Plan deadline change |
 | IA | Inspection routes, models, progress and comparison | **Implemented through 6.93, first city training run/street-001 activation recorded 2026-12-13; current staff delta acceptance pending** | Preserve live route/actuals evidence and the first city run (27 weekdays, 37.3 vs 46.0 min replay error, 17 min early bias). Verify direct G6ACTION reads after [cleared route orders](SQL_INTAKE_IA_ROUTE_DAY.md). In 6.89 finished stops cannot receive new forecasts or borrow another inspection's projection. 6.90 defers layout for offscreen inspectors in both views. 6.93 keeps saved choices through an empty start, includes folded rows in print and [limits comparison work](../tests/test_work_states.py) to relevant records. Verify refresh position, keyboard navigation and printing on a pilot workstation. See [progress](../tests/test_arrival_progress.py), [matching](../tests/test_arrival_review.py) and [board tests](../tools/smoke/inspections.cjs). Existing model schemas 1/2 and three-minute transitions remain supported; installing the app activates nothing. Next: [deployment checks](DEPLOYMENT_CHECKS_2026-12-14.md), Q-7, second account, query-load and actual comparison/promotion evidence; then composite-parent/lifecycle work and SA18. [Final review](reviews/FINAL_DEPLOYMENT_REVIEW_2026-12-13.md), [remaining plan](PLAN_INSPECTION_ARRIVALS.md) | Maintainer/source owner: city run, current model and matching checks; staff: second account/SA18; developer: preserve F/Q foundation |
+| SP1 | [Site Plan on-demand rendering](#sp1--site-plan-on-demand-rendering) | P1 / planned | Reduce page size and speed up first open and search while keeping all tasks searchable. | M1, PERF1 / developer |
+| SP2 | [One agency remaining](#sp2--one-agency-remaining) | P1 / planned | Identify the last unfinished LM review and its owner. | LM workflow evidence / developer and Site Plan staff |
+| INSP1 | [Needs attention queue for Inspections](#insp1--needs-attention-queue-for-inspections) | P1 / planned | Surface unassigned stops and gaps in result entry. | IA progress and route evidence / developer and inspection staff |
+| INSP2 | [Cross-view inspection integration](#insp2--cross-view-inspection-integration) | P2 / planned | Open the exact inspection from a permit and return to the same row. | IA parent identity / developer and pilot staff |
+| INSP3 | [Prediction accuracy calibration](#insp3--prediction-accuracy-calibration) | P2 / evaluation planned | Measure error and bias on held-out days before changing the model. | IA3 and original forecasts / maintainer and source owner |
 | E1 | Additional inspection audience | Later / deferred | Discover a new audience and its authorization after a separate request; current staff inspection details/queues are I1. | Maintainer |
 | E2 | Enforcement audience | Later / deferred | Discover needs and enforce access at the query boundary after a separate request. | Maintainer |
 
@@ -129,7 +134,9 @@ contract and growth tests (`tests/test_source_fixtures.py`,
 `tests/js/performance.test.js`) gate a new source. M1 owns
 this work; source/business acceptance remains with its existing items below.
 
-**Continue IA from the implemented live source.** Keep the maintainer's default-on settings and existing source/query evidence. Complete the [remaining intake comparisons](SQL_INTAKE_IA_ROUTE_DAY.md), explicitly review/reapprove older input digests, then run the v6.76 trainer and inspect eligible-day, paired-coverage and routed/all-visit results. Ordinary training does not activate a model. Validate the implemented street-model/map contract and explicit activation/rollback on city clients; agree promotion criteria; continue composite-parent integration and lifecycle tests in parallel. [Next development slices](PLAN_INSPECTION_ARRIVALS.md#10-recommended-next-development-slices).
+**Continue IA from the recorded city run.** Complete the [remaining intake comparisons](SQL_INTAKE_IA_ROUTE_DAY.md) and [pilot checks](PLAN_INSPECTION_ARRIVALS.md#10-recommended-next-development-slices). Preserve the active model and current settings during validation. Training and activation remain separate decisions.
+
+**After the pilot freeze**, follow the [Site Plan and Inspections development sequence](#site-plan-and-inspections-development). Start with SP1's paired measurements, then SP2 and INSP1. Complete INSP2 and INSP3 as their identity and forecast evidence becomes available.
 
 1. **Validate Online Permits and the display on a city PC (OP1, UX2).**
    Compare unfiltered BLD queues with Accela, including Historic-only
@@ -168,6 +175,130 @@ this work; source/business acceptance remains with its existing items below.
 Use additional development capacity for the [compute work plan](DEVELOPMENT_COMPUTE_PLAN.md):
 repeatable synthetic scale/recovery checks and GUI compatibility (DEV2 is done). Keep
 live database checks manual on the authorized city workstation.
+
+## Site Plan and Inspections development
+
+Follow the [status register](#authoritative-status-register) for priority and
+ownership. The order below is the recommended build sequence. Keep the
+existing pilot and release checks separate from development work.
+Use synthetic cases for development and record dated, aggregate workstation
+evidence for staff acceptance. Leave unavailable cases open.
+
+### SP1 — Site Plan on-demand rendering
+
+**Objective.** Reduce first-open and search times without losing work hidden in
+collapsed records. Start with the [7.18 measurements](PERFORMANCE.md#post-refactor-check-for-718).
+
+**Dependencies.** Reuse M1's task selection and PERF1's list handling. Capture
+a baseline before changing the renderer. Keep the one-year query unchanged.
+
+**Implementation.** Keep all tasks in the data model. In
+[rendering](../src/js/70-rendering.js) and [filtering](../src/js/80-filtering.js),
+build only the lead task and visible matches initially. Create the other rows
+when expanded. Use stable task keys to restore focus, expansion and scroll
+position on refresh. Keep search, totals, copy and print independent of which
+rows have been drawn.
+
+**Acceptance criteria.** Run at least five paired before/after trials with
+[`perf_baseline.cjs`](../tools/perf_baseline.cjs) on the same machine using
+2,000 records and 25,000 subtasks. Record median and p95 times, heap and page
+element count. Require fewer elements and faster median first open and search.
+Investigate any repeatable filter or refresh slowdown before release. In the
+[Site Plan browser tests](../tools/smoke/landuse.cjs), find a collapsed child,
+clear filters while hidden, expand by keyboard and refresh. Verify the task,
+date, age, order, counts, focus, copied rows and printed content against the baseline.
+
+### SP2 — One agency remaining
+
+**Objective.** Help staff see which single review is holding up an open Site
+Plan record and who can act on it.
+
+**Dependencies.** Use the [LM readiness assessment](../src/js/56-land-use.js)
+and shared task flags. Verify child coverage in the
+[one-year workstation check](RELEASE_ACCEPTANCE.md#site-plan-review-707) before rollout.
+
+**Implementation.** Add a queue for one unambiguous, active, unfinished LM
+Agency Verification parent with exactly one active unfinished direct child.
+Require explicit completion of every other direct child. Keep uncertain or
+conflicting evidence and inactive unfinished children in **Check LM workflow**.
+Show the remaining task, department, assigned staff or unassigned state, age
+and completed/total count. Match task, staff and department on that child.
+Preserve source warnings and existing readiness rules. Add no deadline.
+
+**Acceptance criteria.** Test one remaining child, two open children in the
+same department, no children, missing flags, duplicate parents, closed records
+and reopened work. Only the qualifying record appears, once. On refresh,
+completing its last child moves it to **Ready to advance** if still eligible.
+Reopening it reverses the move. Verify counts, filters, copy and details against
+the same task and confirm a sample against Accela.
+
+### INSP1 — Needs attention queue for Inspections
+
+**Objective.** Let staff find unassigned inspections and possible gaps in
+result entry without classifying a forecast as a missed visit.
+
+**Dependencies.** Use IA's current-day route and result sources, the shared
+completion rules and [progress logic](../arrival_progress.py). Check retained
+and cleared route orders against the [pilot cases](DEPLOYMENT_CHECKS_2026-12-14.md#inspection-checks).
+
+**Implementation.** Add a **Needs attention** filter to Today's routes. Include
+unassigned work and stops marked passed with no result after a later stop has a
+result. Give each stop a reason. Show stale data, incomplete routes, unavailable
+results and missing projections separately. Suppress claims that depend on
+missing evidence. Keep route order and intersect with existing filters.
+
+**Acceptance criteria.** In [inspection scenarios](../tools/smoke/inspections.cjs),
+verify each reason, duplicate prevention by stop key, a late-entered result,
+reassignment and a refresh that removes a flag. An elapsed ETA alone never
+flags a stop. A failed result feed cannot imply a clean board. Verify counts,
+copy, print and preserved selections on empty and recovered responses.
+
+### INSP2 — Cross-view inspection integration
+
+**Objective.** Move between a permit and its exact inspection today without
+losing the staff member's place.
+
+**Dependencies.** Build on [7.19 parent counts](../CHANGELOG.md#719), IA's
+[identity and detail requirements](PLAN_INSPECTION_ARRIVALS.md#41-cross-view-discovery-and-parent-details)
+and the existing shared, date-scoped read. Require verified parent keys at
+each entry point.
+
+**Implementation.** Pass agency and all three Accela ID parts to the badge
+and detail lookup. Include inspection ID when focusing a stop. Never join by
+address or display number. List multiple stops, support route-only parents and
+preserve the Accela module preference. Distinguish unchecked, empty, unavailable
+and stale sources. Restore filters, scroll and focus on return.
+
+**Acceptance criteria.** Test identical labels on different parents, two labels
+on one parent, several stops, missing keys, a route-only permit and a Madison
+date change. No cross-record matches or stale next-day badges. Keyboard navigation
+lands on the chosen stop and returns to the originating row. Verify one shared
+read across views and compare the opened record under a second staff account.
+
+### INSP3 — Prediction accuracy calibration
+
+**Objective.** Determine where arrival estimates run early or late and whether
+a model change would improve staff guidance.
+
+**Dependencies.** Follow [IA3](PLAN_INSPECTION_ARRIVALS.md#5-ia3--prove-three-different-kinds-of-parity-p1)
+and the [street-model runbook](INSPECTION_STREET_MODEL.md). Obtain approved
+forecast snapshots, eligible actual arrivals and matching source, model and map
+versions. Agree on sample sizes and promotion thresholds before evaluating a candidate.
+
+**Implementation.** Compare the current model and candidate on identical days
+excluded from training. Score before any refit. Keep the three-minute
+transition as the baseline. Use routed visits in recorded order for the primary
+replay. Report all-visit replay separately. Only original snapshots can establish
+what staff saw when the forecast was made. Report sample size, exclusions,
+coverage, mean, median and 90th-percentile absolute error, signed
+bias (predicted minus actual) and window width by trade, time of day and route
+position. Flag missing original orders and small samples.
+
+**Acceptance criteria.** Reproduce the aggregate report from pinned inputs,
+test the bias sign with known early and late arrivals and verify that training
+and evaluation days do not overlap. Document a keep, change or insufficient
+evidence decision against the agreed thresholds. Model activation requires
+separate approval, a second-account check and a successful rollback rehearsal.
 
 ## Next development proposals
 
