@@ -558,4 +558,62 @@ module.exports = async function (scenario, origin) {
       assert.equal(await row.locator('.track[data-label="LM Agency Verification \u203a Traffic Review"]').isVisible(),true);
       assert.equal(await row.locator('.rec-date').innerText(),'11/02/2026');
     });
+    await scenario("SP2 (7.21): One agency remaining lists the record whose last LM review is open, follows that task, and moves on refresh", async p => {
+      let state='one';
+      const child=(task,dept,who,date,open)=>'<Details RecordId="LNDUSE-2026-88041" Task="'+task+'" ParentTask="LM Agency Verification" DateStatus="'+date+'" AssignedTo="'+who+'" AssignedDept="'+dept+'" '+
+        (open?'IsActive="Y" IsComplete="N" TaskStatus="In Review"':'IsActive="N" IsComplete="Y" TaskStatus="Approved"')+'/>';
+      const report=()=>'<Report Name="Land Use Active Workflow Tasks" xmlns="LandUseActiveWorkflowTasks" DashboardSource="database">'+
+        '<Details RecordId="LNDUSE-2026-88041" Task="LM Agency Verification" DateStatus="2026-10-01" IsActive="Y" IsComplete="N" AssignedTo="Parent Planner" TaskStatus="In Review"/>'+
+        child('Traffic Review','Traffic','Sam Test','2026-11-02',state==='reopened')+
+        child('Fire Review','Fire','Lee Placeholder','2026-11-18',state==='one')+
+        // Two open children in one department: not one remaining.
+        '<Details RecordId="LNDUSE-2026-88042" Task="LM Agency Verification" DateStatus="2026-10-05" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
+        '<Details RecordId="LNDUSE-2026-88042" Task="Fire Review" ParentTask="LM Agency Verification" DateStatus="2026-11-10" AssignedDept="Fire" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
+        '<Details RecordId="LNDUSE-2026-88042" Task="Fire Hydrants" ParentTask="LM Agency Verification" DateStatus="2026-11-11" AssignedDept="Fire" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
+        // A missing completion flag: Check LM workflow, never one remaining.
+        '<Details RecordId="LNDUSE-2026-88043" Task="LM Agency Verification" DateStatus="2026-10-06" IsActive="Y" IsComplete="N" TaskStatus="In Review"/>'+
+        '<Details RecordId="LNDUSE-2026-88043" Task="Fire Review" ParentTask="LM Agency Verification" DateStatus="2026-11-12" IsActive="Y" TaskStatus="In Review"/></Report>';
+      await p.route('**/landuse.xml',r=>r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live'},body:report()}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=section][value=lu]').locator('..').click();await count(p,3);
+      assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),/^One agency remaining \(1\)$/);
+      await p.selectOption('#queuePreset','lmone');await count(p,1);
+      const row=p.locator('.rec:not(.hidden)');
+      assert.equal(await row.getAttribute('data-record-id'),'LNDUSE-2026-88041');
+      // The row's line is the remaining child: staff, its date and age.
+      assert.match(await row.locator('.track.on-line').innerText(),/Fire Review[\s\S]*Lee Placeholder/);
+      assert.equal(await row.locator('.rec-date').innerText(),'11/18/2026');
+      assert.match(await row.locator('.land-progress').innerText(),/^LM 1\/2 complete \u00b7 1 left$/);
+      assert.match(await row.locator('.land-progress').getAttribute('title'),/One agency remaining: Fire Review \(Fire\), assigned to Lee Placeholder\./);
+      // Staff and department filters read the same child.
+      await openFilters(p);
+      await p.locator('.f-rev[value="Parent Planner"]').locator('..').click();await count(p,0);
+      assert.match(await p.locator('#emptyState').innerText(),/exactly one LM agency review left/);
+      await p.locator('.f-rev[value="Parent Planner"]').locator('..').click();
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Fire"]').locator('..').click();await count(p,1);
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__clip=t;}}}));
+      await p.locator('#copyListBtn').click();await p.waitForFunction(()=>!!window.__clip);
+      const copied=await p.evaluate(()=>window.__clip);
+      assert.match(copied,/LNDUSE-2026-88041.*Lee Placeholder.*11\/18\/2026/);
+      assert.doesNotMatch(copied,/88042|88043/);
+      await (await openDetails(row)).click();
+      assert.match(await p.locator('#drawerBody').innerText(),/One agency remaining: Fire Review \(Fire\), assigned to Lee Placeholder\./);
+      await p.keyboard.press('Escape');
+      await p.locator('#histGroupList label[data-view="lu"] .f-hgrp[value="Fire"]').locator('..').click();
+      // The last child finished: the record leaves this queue for Ready to advance.
+      state='done';
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,0);
+      assert.match(await p.locator('#queuePreset option[value="lmone"]').innerText(),/\(0\)$/);
+      assert.match(await p.locator('#landAdvanceTitle').innerText(),/^1 record ready to advance$/);
+      await p.selectOption('#queuePreset','ready');await count(p,1);
+      // Reopened: back in One agency remaining, on the reopened child.
+      state='reopened';
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,0);
+      await p.selectOption('#queuePreset','lmone');await count(p,1);
+      assert.match(await p.locator('.rec:not(.hidden) .track.on-line').innerText(),/Traffic Review[\s\S]*Sam Test/);
+      await p.selectOption('#queuePreset','lmcheck');
+      assert.ok(await p.locator('.rec:not(.hidden)[data-record-id="LNDUSE-2026-88043"]').count()===1);
+    });
 };

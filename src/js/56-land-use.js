@@ -289,10 +289,18 @@ function landUseReadiness(p){
   if (unknown.length) problems.push("Check completion for " + unknown.map(function(t){ return t.task; }).join(", ") + ".");
   var inactive = children.filter(taskSetAside).map(function(t){ return t.task; });
   var open = landUseRecordOpen(p);
+  // SP2 (7.21): one agency remaining. The same evidence as ready, except
+  // that exactly one direct child is still active and unfinished (open by
+  // its explicit flags); every other child is explicitly complete. Uncertain,
+  // conflicting or inactive unfinished children stay in Check LM workflow.
+  var unfinished = children.filter(function(t){ return !taskCompleted(t); });
+  var one = open && !!parent && !problems.length && !inactive.length &&
+    unfinished.length === 1 && landUseTaskOpen(unfinished[0]);
   return {ready: open && !!parent && !problems.length && completed === children.length,
     check: open && !!parents.length && !!(problems.length || inactive.length),
     parentId: parent ? parent.id : "", total: children.length, completed: completed,
-    problems: problems, setAside: inactive};
+    problems: problems, setAside: inactive,
+    remainingId: one ? unfinished[0].id : "", remaining: one ? unfinished[0].task : ""};
 }
 
 function landUseReadyHtml(p, detail){
@@ -303,8 +311,11 @@ function landUseReadyHtml(p, detail){
     var progress = result.completed + " of " + result.total + " reported subtasks explicitly complete.";
     var reasons = result.problems.slice();
     if (result.setAside.length) reasons.push("Inactive unfinished subtasks: " + result.setAside.join(", ") + ".");
+    var left = landUseRemainingText(p, result);
+    if (left) reasons.push(left);
     if (!detail) {
-      var label = result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete";
+      var label = result.check ? "Check LM workflow" : "LM " + result.completed + "/" + result.total + " complete" +
+        (left ? " \u00b7 1 left" : "");
       return '<span class="land-progress' + (result.check ? ' is-check' : '') + '" title="' +
         esc([progress].concat(reasons).join(" ")) + '">' + esc(label) + '</span>';
     }
@@ -318,12 +329,24 @@ function landUseReadyHtml(p, detail){
     : '<span class="land-ready-badge" title="' + esc(why) + '">LM ready' + copy + '</span>';
 }
 
+// SP2 (7.21): the one remaining LM review, with its department and who has
+// it (or that nobody does), as Full details and the progress tag say it.
+function landUseRemainingText(p, result){
+  if (!result || !result.remainingId) return "";
+  var t = tasksFor(p, "lu").filter(function(x){ return x.id === result.remainingId; })[0];
+  if (!t) return "";
+  return "One agency remaining: " + result.remaining + (t.dept ? " (" + t.dept + ")" : "") + ", " +
+    (t.rev ? "assigned to " + t.rev : "not assigned") + ".";
+}
+
 // Visible even when list filters exclude a ready record; the section count
 // also makes readiness discoverable while staff are in Building Code Review.
 function renderLandUseAdvanceAlert(){
   var counts = landReadyCounts(STATE.landReadiness), ready = counts.ready, checks = counts.check;
   var checkOption = document.querySelector('#queuePreset option[value="lmcheck"]');
   if (checkOption) checkOption.textContent = "Check LM workflow (" + checks + ")";
+  var oneOption = document.querySelector('#queuePreset option[value="lmone"]');
+  if (oneOption) oneOption.textContent = "One agency remaining (" + counts.one + ")";
   var meta = (STATE.reports || {}).landuse;
   var current = landSourceCurrent(meta, new Date());
   document.body.classList.toggle("land-live", current);

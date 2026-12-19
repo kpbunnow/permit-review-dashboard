@@ -211,7 +211,8 @@ Rollback: 7.15 and 7.07 are both known-good earlier versions (see [Rollback](#ro
 2. Record first load and refresh time, row and record totals, skipped rows and any timeout. Have the DBA review the wider read if latency or load rises. A report owner must confirm the published report's range and child coverage separately.
 3. Select LM Agency Verification with an assigned reviewer and department. Check the displayed task, date, age and copied list against the same open subtask. Save and refresh. A missing selection must still narrow the list until cleared. On a record with different parent and child dates, hide it with a search. Clear the task, staff and department filters, then clear the search. Check the date, age and copied list against the task now shown.
 4. Compare progress, **Check LM workflow** and a ready example against every direct child. Confirm an inactive unfinished child blocks advancement. If no example exists, leave that check pending. Verify personal notes stay with the same record across refreshes.
-5. Record date, version, source, aggregate timings and pass, fail or unavailable by step. Do not paste record details or staff names.
+5. **One agency remaining (7.21, SP2).** Choose it in Queue. For a sample record, compare in Accela that every other direct child of LM Agency Verification is complete, and that the one shown is active and unfinished, with the same staff and department. Complete or reopen nothing for the test; watch a record move to **LM ready to advance** on a later refresh when its last child is finished in normal work. A record with missing flags or an inactive unfinished child must be in **Check LM workflow** instead.
+6. Record date, version, source, aggregate timings and pass, fail or unavailable by step. Do not paste record details or staff names.
 
 ## Site Plan Review acceptance (5.46; named Land Use Review until 5.60)
 

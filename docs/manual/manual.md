@@ -376,6 +376,21 @@ other list filters so a ready record is not hidden.
 
 An asterisk or “ready in the loaded copy” means the data may be old.
 Refresh and verify the current workflow in Accela before advancing it.
+
+### One agency remaining
+
+Choose **One agency remaining** in Queue to find records where every LM
+Agency Verification subtask but one is explicitly complete, and that one is
+active and unfinished. The row shows that subtask, who has it (or
+**Unassigned**), its date and age. The LM count reads, for example,
+**LM 2/3 complete · 1 left**; its hover text and **Full details** name the
+remaining subtask and its department. Staff and department filters match that
+same subtask.
+
+A record with missing or conflicting details, or an inactive unfinished
+subtask, is never listed here; it stays in **Check LM workflow**. When the
+last subtask is completed, the record moves to **LM ready to advance** on the
+next refresh. There is no deadline for this queue.
 No alert does not prove that no record is ready; check the load state and
 date range. See [Data freshness](#refreshing-data-and-report-status).
 
@@ -458,6 +473,7 @@ one card; adding the card counts may not equal the record total.
 | Overdue | Work with a red age warning. |
 | Waiting on Applicant | Work waiting for the applicant's response. |
 | LM ready to advance | Site Plan records with all reported verification subtasks complete. |
+| One agency remaining | Site Plan records with exactly one LM verification subtask still open. |
 
 Online Permits and Issued permits also offer queue chips or cards. The available
 choices depend on the view. See [Online Permits](#online-permits),
@@ -1017,6 +1033,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **O**
 
+- [One agency remaining](#one-agency-remaining)
 - [Online Permits view](#online-permits)
 - [Opening the dashboard](#opening-and-closing-the-dashboard)
 - [Overdue](#age-colours-how-long-a-permit-has-waited)
