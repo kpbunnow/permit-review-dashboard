@@ -232,6 +232,18 @@ class RouteBoardTests(unittest.TestCase):
         self.assertEqual(env["counts"]["permits"], 1)
         self.assertEqual(env["routes"][0]["permits"], 1)
 
+    def test_permit_totals_use_the_full_parent_identity(self):
+        for column in ("Agency", "AccelaID1", "AccelaID2", "AccelaID3"):
+            with self.subTest(column=column):
+                other = row(InspectionId="2", RouteOrder="2", **{column: "OTHER"})
+                env = envelope([row(), other], mode="route_only")
+                self.assertEqual(env["counts"]["permits"], 2)
+                self.assertEqual(env["routes"][0]["permits"], 2)
+        # A different display label for the same parent is still one permit.
+        env = envelope([row(), row(InspectionId="2", RouteOrder="2", RecordID="SYN-OTHER")], mode="route_only")
+        self.assertEqual(env["counts"]["permits"], 1)
+        self.assertEqual(env["routes"][0]["permits"], 1)
+
     def test_inspector_ids_and_names(self):
         rows = [row(InspectorId=" bizaa "), row(InspectionId="2", InspectorId="BIZAA", RouteOrder="2",
                                                  InspectorFirst=None, InspectorLast=None),
