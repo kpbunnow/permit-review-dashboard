@@ -9789,6 +9789,17 @@ function arrivalMarkSearch(root, selector, term){
 }
 var ARRIVAL_MARK_TODAY = ".arr-toggle .arr-name, .arr-permit a.pid, .arr-addr, .arr-type, .arr-cat, .arr-status, .arr-note";
 
+// As in arrival_service._permit_count, count each Accela parent once.
+// A public permit number can label more than one parent.
+function arrivalPermitCount(stops){
+  var parents = new Set();
+  stops.forEach(function(s){
+    var p = s.parent;
+    parents.add([p.agency, p.id1, p.id2, p.id3].join("|"));
+  });
+  return parents.size;
+}
+
 // Arrange the answer for display. `opts`: search (text), inspectors,
 // categories, statuses (arrays; empty = all), hideDone (completed stops
 // collapsed, still counted), sort "route" | "time" | "street". Returns
@@ -9827,13 +9838,11 @@ function arrivalBoard(env, opts){
   var groups = env.routes.map(function(route){
     var all = route.stops.map(function(key){ return env.byKey[key]; });
     var timed = all.filter(function(s){ return s.prediction; });
-    var permits = {};
-    all.forEach(function(s){ permits[s.parent.record_id] = true; });
     var visible = sortStops(all.filter(shown));
     return {id: route.inspector_id, label: route.inspector_name || route.inspector_id,
       nameMissing: !route.inspector_name, state: route.state, flags: route.flags, progress: route.progress || null,
       unknownInspector: !!route.unknown_inspector, category: route.home_category || arrivalGroupCategory(all),
-      total: all.length, done: all.filter(arrivalStopDone).length, permits: Object.keys(permits).length,
+      total: all.length, done: all.filter(arrivalStopDone).length, permits: arrivalPermitCount(all),
       first: timed.length ? timed[0].prediction.projected : null,
       last: timed.length ? timed[timed.length - 1].prediction.projected : null,
       stops: visible};
@@ -9848,13 +9857,12 @@ function arrivalBoard(env, opts){
   var unassignedAll = env.unassigned.map(function(key){ return env.byKey[key]; });
   var unassigned = {id: "", label: "Unassigned", state: "unassigned", flags: [], total: unassignedAll.length,
     done: unassignedAll.filter(arrivalStopDone).length, stops: sortStops(unassignedAll.filter(shown))};
-  var shownCount = unassigned.stops.length, permitSet = {};
+  var shownCount = unassigned.stops.length;
   groups.forEach(function(g){ shownCount += g.stops.length; });
-  env.stops.forEach(function(s){ permitSet[s.parent.record_id] = true; });
   return {groups: groups.filter(function(g){ return g.stops.length || !hasDisplayFilter(opts); }),
     unassigned: unassigned,
     counts: {inspections: env.stops.length, shown: shownCount, inspectors: env.routes.length,
-      permits: Object.keys(permitSet).length, unassigned: unassignedAll.length}};
+      permits: arrivalPermitCount(env.stops), unassigned: unassignedAll.length}};
 }
 
 function hasDisplayFilter(opts){
@@ -9868,7 +9876,7 @@ function hasDisplayFilter(opts){
 function arrivalBadge(env, recordId, trust){
   if (!env || env.failed) return null;
   var mine = env.stops.filter(function(s){ return s.parent.record_id === recordId; });
-  if (!mine.length) return null;
+  if (arrivalPermitCount(mine) !== 1) return null;
   var pending = mine.filter(function(s){ return !arrivalStopDone(s); });
   pending.sort(function(a, b){ return (a.position || 1e9) - (b.position || 1e9); });
   var more = mine.length > 1 ? " (" + mine.length + " today)" : "";

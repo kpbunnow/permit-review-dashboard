@@ -187,8 +187,11 @@ activation without bypassing source/accuracy proof.
 ### 4.1 Cross-view discovery and parent details
 
 - Connect typed inspection subjects using agency plus full CAP tuple. Public
-  permit number is display/search text, not the join key. The `arrivalBadge`
-  helper still needs this join before production use. Counts need the same key.
+  permit numbers are for display and search. [7.19](../CHANGELOG.md#719)
+  uses the full parent key for route and day counts. The `arrivalBadge`
+  helper skips ambiguous display numbers. Before exposing it, require the
+  calling view to supply the full parent key too. Cover duplicate labels
+  on different parents and different labels on one parent.
 - Wire actual badges, Today's inspections Full details, exact-stop focus and
   lookup for route-only permits absent from review/issued lists. Reuse shared
   Accela links and explicit module preferences.

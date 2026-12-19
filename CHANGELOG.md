@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.19
+
+- The **Today's routes** board counts each permit by its agency and three Accela ID parts, both for the day and for each inspector. A repeated permit number can no longer merge two different records in the totals. Multiple stops on the same record still count as separate inspections.
+
 ## 7.18
 
 - Clearing task filters while a search hides a record now restores the displayed task's date and age when the record returns.

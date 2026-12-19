@@ -131,6 +131,12 @@ def stop_key(row):
     return "|".join(row[name] for name in IDENTITY_COLUMNS)
 
 
+def _permit_count(stops):
+    # Validated stop keys are agency, three CAP parts and inspection ID.
+    # Only the last component varies between inspections of one permit.
+    return len({s["key"].rsplit("|", 1)[0] for s in stops})
+
+
 def check_rows(rows, date):
     """Validate one route-day answer for ``date`` and return clean rows.
 
@@ -286,7 +292,7 @@ def route_board(rows, entered_minutes=None):
             "inspector_id": inspector, "inspector_name": name,
             "state": "not_projected", "flags": flags, "unknown_inspector": None, "home_category": None,
             "stops": [m[1]["key"] for m in ordered],
-            "permits": len(set(m[1]["parent"]["record_id"] for m in members)),
+            "permits": _permit_count(stop for _, stop in members),
             "progress": None,
         })
     return routes, stops, unassigned
@@ -464,7 +470,7 @@ def build_envelope(date, rows, source, pack_state=None, model=None, calculated_a
         "incomplete_routes": sum(1 for r in routes if r["state"] == "incomplete"),
         "not_projected_routes": sum(1 for r in routes if r["state"] == "not_projected"),
         "projected_stops": sum(1 for s in ordered if s["prediction"] is not None),
-        "permits": len(set(s["parent"]["record_id"] for s in ordered)),
+        "permits": _permit_count(ordered),
     }
     return {
         "format": FORMAT, "schema": SCHEMA, "date": date,

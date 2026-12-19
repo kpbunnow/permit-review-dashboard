@@ -22,6 +22,25 @@ const copy = (o) => JSON.parse(JSON.stringify(o));
 const read = (o) => D.parseArrivalEnvelope(copy(o), DAY);
 const env = (o) => { const r = read(o || PROJECTED); assert.ok(r.ok, r.problem); return r.env; };
 
+test('a repeated permit label cannot collapse distinct Accela parents or select an ambiguous badge', () => {
+  const input = copy(PROJECTED);
+  const [a, b] = input.stops;
+  b.parent.record_id = a.parent.record_id;
+  const e = env(input);
+  const board = D.arrivalBoard(e, {search: a.parent.record_id});
+  assert.equal(board.counts.permits, input.counts.permits);
+  assert.equal(board.groups[0].permits, input.routes[0].permits);
+  assert.equal(board.counts.shown, 2);
+  const trust = D.arrivalTrust(e, FETCHED, DAY);
+  assert.equal(D.arrivalBadge(e, a.parent.record_id, trust), null);
+  assert.match(D.arrivalBoardHtml(board, trust), /10 permits/);
+  const alias = copy(PROJECTED);
+  alias.stops[3].parent.record_id = "SYN-OTHER";
+  const all = D.arrivalBoard(env(alias), {});
+  assert.equal(all.counts.permits, 10);
+  assert.equal(all.groups.find(g => g.id === "BIZAA").permits, 4);
+});
+
 test('street-model answers show three-minute transitions and identify fallback travel', () => {
   const e = env(STREET);
   assert.equal(e.engine.engine_contract, D.CONFIG.ARRIVALS.STREET_ENGINE_CONTRACT);
