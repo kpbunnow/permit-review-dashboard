@@ -19,6 +19,9 @@ and its PowerShell start-up. A shipped view with an incomplete contract stops
 the server at start (and fails the tests) rather than serving half a view.
 """
 
+import math
+
+
 # The PowerShell start-up and connection margin added to a query's own
 # timeout, and the wait of a request queued behind one already fetching.
 POWERSHELL_MARGIN_SECONDS = 30
@@ -69,7 +72,7 @@ def report_reference_problems(server, spec):
     if not isinstance(sql, str) or not sql.strip():
         problems.append("sql %r does not name fixed query text" % (report.get("sql"),))
     timeout = _setting(server, report.get("timeout"))
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0 or (isinstance(timeout, float) and not math.isfinite(timeout)):
         problems.append("timeout %r does not name a positive number of seconds" % (report.get("timeout"),))
     return problems
 
@@ -96,13 +99,16 @@ def register(server, view_id, spec, sql_report=None):
     contract is incomplete; nothing is left registered then."""
     views, reports = server.DATABASE_VIEWS, server._SQL_REPORTS
     paths, caches = server.DATABASE_VIEW_PATHS, server._database_view_caches
-    if view_id in views or (sql_report is not None and spec.get("report") in reports):
+    report_id = spec.get("report")
+    if not isinstance(report_id, str) or not report_id.strip():
+        raise ValueError("Database view %s requires a report id" % view_id)
+    if view_id in views or (sql_report is not None and report_id in reports):
         raise ValueError("Database view %s (or its report) is already registered" % view_id)
     path = view_path(server, view_id)
     if path in paths or view_id in caches:
         raise ValueError("Database view %s is already registered" % view_id)
     if sql_report is not None:
-        reports[spec["report"]] = sql_report
+        reports[report_id] = sql_report
     views[view_id] = spec
     try:
         server._install_database_view(view_id)
@@ -113,16 +119,22 @@ def register(server, view_id, spec, sql_report=None):
         paths.pop(path, None)
         caches.pop(view_id, None)
         if sql_report is not None:
-            reports.pop(spec["report"], None)
+            reports.pop(report_id, None)
         raise
 
+    # The same spec can be installed again. Only this installation owns
+    # this cache, so a delayed or repeated cleanup cannot evict its successor.
+    installed_cache = caches[view_id]
+
     def unregister():
+        if caches.get(view_id) is not installed_cache:
+            return
         views.pop(view_id, None)
         paths.pop(path, None)
         caches.pop(view_id, None)
         server._scoped_caches.drop_view(view_id)
         if sql_report is not None:
-            reports.pop(spec["report"], None)
+            reports.pop(report_id, None)
     return unregister
 
 

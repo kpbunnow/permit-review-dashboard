@@ -71,6 +71,34 @@ class RegistrationTests(unittest.TestCase):
         self.assertTrue(empty(s))
         self.assertEqual(s._scoped_caches.dropped, ["fake"])
 
+    def test_old_cleanup_cannot_remove_a_replacement_registration(self):
+        s = fake_server()
+        spec = dict(VIEW)
+        undo = source_registry.register(s, "fake", spec, dict(REPORT))
+        undo()
+        replacement = source_registry.register(s, "fake", spec, dict(REPORT))
+        cache = s._database_view_caches["fake"]
+        undo()
+        self.assertIs(s._database_view_caches.get("fake"), cache)
+        self.assertEqual(s.DATABASE_VIEW_PATHS.get("/db/fake.xml"), "fake")
+        self.assertEqual(s._scoped_caches.dropped, ["fake"])
+        self.assertIn("fake", s._SQL_REPORTS)
+        replacement()
+        self.assertTrue(empty(s))
+
+    def test_invalid_references_fail_cleanly_before_registration(self):
+        for report in (None, "", []):
+            s = fake_server()
+            with self.assertRaisesRegex(ValueError, "report"):
+                source_registry.register(s, "fake", dict(VIEW, report=report), dict(REPORT))
+            self.assertTrue(empty(s))
+        s = fake_server()
+        for timeout in (float("nan"), float("inf")):
+            s.FAKE_TIMEOUT = timeout
+            with self.assertRaisesRegex(ValueError, "timeout"):
+                source_registry.register(s, "fake", dict(VIEW), dict(REPORT))
+            self.assertTrue(empty(s))
+
     def test_an_incomplete_contract_leaves_nothing_and_a_corrected_retry_works(self):
         s = fake_server()
         bad = dict(VIEW, grain="")
