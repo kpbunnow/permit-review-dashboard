@@ -252,6 +252,101 @@ module.exports = async function (scenario, origin) {
     assert.doesNotMatch(await p.locator("#arrivalsPanel").innerText(), /How close were the projected times/);
     assert.equal(accuracyReads, 0);
   });
+  await scenario("INSP1 (7.22): Needs attention lists unassigned work and stops waiting for a result, and never a clean board from missing evidence", async p => {
+    await captureMail(p, "record");
+    const answer = JSON.parse(fs.readFileSync(path.join(DIR, "derived_progress.json"), "utf8"));
+    let stage = "base";
+    await serveArrivals(p, {answer, change(env){
+      const find = id => env.stops.find(x => x.inspection_id === id);
+      if (stage === "late" || stage === "moved") find("810002").entered = {time: "9:12 AM", status: "Approved", note: ""};
+      if (stage === "moved") {
+        const key = env.unassigned.pop(), route = env.routes.find(r => r.inspector_id === "EIZXX"), stop = find("810011");
+        stop.inspector_id = "EIZXX"; stop.position = route.stops.length + 1; route.stops.push(key);
+        env.counts.unassigned = 0;
+      }
+      if (stage === "results_failed") env.entered_results = {state: "unavailable"};
+      if (stage === "empty") clearDay(env);
+      if (stage === "failed") { for (const k of Object.keys(env)) if (!["format", "schema", "date", "calculated_at"].includes(k)) delete env[k];
+        Object.assign(env, {source: {state: "failed", category: "timeout"}, model: null, engine: null, counts: null,
+          routes: [], unassigned: [], stops: []}); }
+    }});
+    await p.goto(origin); await count(p, 4);
+    await p.locator("#sectionSwitch input[value=insp]").locator("..").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 12);
+    const label = () => p.locator("#arrAttentionLabel").innerText();
+    const refresh = async () => { await p.locator("#arrRefresh").click(); await p.waitForFunction(() => !document.getElementById("arrRefresh").disabled); };
+    assert.equal(await label(), "Needs attention (2)");
+    await p.locator("#arrAttention").check();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 2);
+    // Each reason on its stop; route order kept; each stop once (by key).
+    const keys = await stops(p).evaluateAll(els => els.map(e => e.getAttribute("data-stop")));
+    assert.deepEqual(keys.map(k => k.split("|").pop()), ["810002", "810011"]);
+    assert.equal(new Set(keys).size, 2);
+    assert.equal(await p.locator('#arrivalsBoard [data-stop$="|810002"] .arr-attn').innerText(), "No result entered, though a later stop on this route has one");
+    assert.equal(await p.locator('#arrivalsBoard [data-stop$="|810011"] .arr-attn').innerText(), "Not assigned to an inspector");
+    let text = await p.locator("#arrivalsBoard").innerText();
+    assert.match(text, /2 of 12 inspections/);
+    assert.match(text, /2 inspections need attention today/);
+    assert.match(text, /1 route is missing information on a stop/);
+    assert.match(text, /1 route has no projected times/);
+    // The stops with a past projected time and no result after them are not flagged.
+    assert.equal(await p.locator('#arrivalsBoard [data-stop$="|810005"]').count(), 0);
+    assert.match(await p.locator("#arrivalsScope").innerText(), /needing attention only/);
+    // Copy list: the flagged stops, with their reasons.
+    await p.locator("#arrCopy").click();
+    await p.waitForFunction(() => window.__clip.length === 1);
+    const lines = (await p.evaluate(() => window.__clip[0])).split("\r\n");
+    assert.equal(lines.length, 3);
+    assert.match(lines[1].split("\t")[11], /^Needs attention: No result entered/);
+    assert.match(lines[2].split("\t")[11], /^Needs attention: Not assigned/);
+    // Print shows the same list and what it could not check.
+    await p.emulateMedia({media: "print"});
+    assert.ok(await p.locator("#arrivalsBoard .arr-attn-notes").isVisible());
+    assert.equal(await stops(p).count(), 2);
+    await p.emulateMedia({media: "screen"});
+    // It intersects the other filters.
+    await p.locator("#arrInspectorsLabel").click();
+    await p.locator('#arrInspectors input[value="BIZAA"]').check();
+    await p.locator("#arrInspectorsLabel").click();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 1);
+    await p.locator("#arrInspectorsLabel").click();
+    await p.locator('#arrInspectors input[value="BIZAA"]').uncheck();
+    await p.locator("#arrInspectorsLabel").click();
+    // A late-entered result removes its flag; a reassignment removes the other.
+    stage = "late"; await refresh();
+    assert.equal(await label(), "Needs attention (1)");
+    assert.deepEqual((await stops(p).evaluateAll(els => els.map(e => e.getAttribute("data-stop")))).map(k => k.split("|").pop()), ["810011"]);
+    stage = "moved"; await refresh();
+    assert.equal(await label(), "Needs attention (0)");
+    assert.equal(await stops(p).count(), 0);
+    assert.match(await p.locator("#arrivalsBoard").innerText(), /Nothing needs attention within these filters/);
+    // Results that could not be read never read as a clean board.
+    stage = "results_failed"; await refresh();
+    text = await p.locator("#arrivalsBoard").innerText();
+    assert.match(text, /entered results could not be read, so stops still waiting for a result cannot be checked/);
+    assert.doesNotMatch(text, /Nothing needs attention/);
+    assert.equal(await stops(p).count(), 1, "the unassigned stop is still listed");
+    // An empty day, then a recovered one: the choice stays, counts follow.
+    stage = "empty"; await refresh();
+    assert.ok(await p.locator("#arrAttention").isChecked());
+    assert.equal(await label(), "Needs attention (0)");
+    assert.match(await p.locator("#arrivalsBoard").innerText(), /No inspections are on today's routes/);
+    await p.locator("#arrCopy").click();
+    assert.match(await p.locator("#arrCopy").innerText(), /Nothing to copy/);
+    stage = "base"; await refresh();
+    assert.ok(await p.locator("#arrAttention").isChecked());
+    assert.equal(await label(), "Needs attention (2)");
+    assert.equal(await stops(p).count(), 2);
+    // A failed route read: no count, no stops, nothing that looks clean.
+    stage = "failed"; await refresh();
+    assert.equal(await label(), "Needs attention");
+    text = await p.locator("#arrivalsBoard").innerText();
+    assert.match(text, /could not be read/);
+    assert.doesNotMatch(text, /Nothing needs attention|need attention today/);
+    stage = "base"; await refresh();
+    await p.locator("#arrAttention").uncheck();
+    await p.waitForFunction(() => document.querySelectorAll("#arrivalsBoard .arr-stop").length === 12);
+  });
   await scenario("Inspections: an earlier day's results compare projected and entered times", async p => {
     const review = JSON.parse(fs.readFileSync(path.join(DIR, "derived_review.json"), "utf8"));
     await serveArrivals(p);
@@ -671,6 +766,7 @@ module.exports = async function (scenario, origin) {
     const who = await first.getAttribute("value");
     await p.locator("#arrInspectors").locator("..").locator("summary").click();
     await first.check();
+    await p.locator("#arrInspectors").locator("..").locator("summary").click();   // close the picker
     await p.locator("#arrSort").selectOption("street");
     await p.locator("#arrHideDone").check();
     assert.equal(await p.locator("#arrSaveChoices").innerText(), "Save my choices");

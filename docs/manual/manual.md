@@ -149,6 +149,20 @@ This board is separate from the [Issued permits](#issued-permits) follow-up list
   where it was, even inside a long inspector list. If a refresh removes the
   last stop for a selected inspector, category or status, the filter stays on
   for that day. Look for **(no stops)**. Clear the filter to see other work.
+- Tick **Needs attention** to list only the inspections that may need a
+  follow-up, still in route order and within the other choices. The number
+  beside it counts the whole day. Each listed stop says why:
+  - **Not assigned to an inspector**: unfinished work on no inspector's route.
+  - **No result entered, though a later stop on this route has one**: the
+    inspector has moved on, so the result was probably not entered yet.
+
+  A projected time that has passed never puts a stop on this list: a time is
+  an estimate, not a missed visit. Above the list, the board says what it could
+  not check. If today's entered results could not be read, it lists unassigned
+  inspections only and says so; an empty list then does not mean nothing needs
+  attention. It also says when the route data is old, when a route is missing
+  information and when routes have no projected times. **Copy list** and
+  **Print** include the reason for each stop.
 - **Save my choices** remembers the inspectors, category, status, sort and
   **Hide completed** on this computer. Choices apply when inspections load.
   Until then, the save button is off. When it reads **Choices saved**, select it
@@ -1028,6 +1042,7 @@ Every topic in this manual, A to Z. Select a topic to go to it.
 
 **N**
 
+- [Needs attention (inspections)](#inspection-routes)
 - [Needs Review breakdown](#building-code-and-zoning)
 - [Notes and saved filters lost](#my-notes-or-saved-filters-are-gone)
 

@@ -76,6 +76,7 @@ function arrivalFilterText(opts, names){
   if (opts.categories && opts.categories.length) parts.push("category " + opts.categories.join(", "));
   if (opts.statuses && opts.statuses.length) parts.push("status " + opts.statuses.join(", "));
   if (opts.hideDone) parts.push("completed hidden");
+  if (opts.attention) parts.push("needing attention only");
   var sort = {time: "projected time", street: "street name"}[opts.sort] || "route order";
   return (parts.length ? "Showing " + parts.join("; ") : "Showing every inspection") + "; sorted by " + sort + ".";
 }
@@ -215,8 +216,9 @@ function readArrivalControls(){
   var inspectors = [];
   document.querySelectorAll("#arrInspectors input:checked").forEach(function(box){ inspectors.push(box.value); });
   var cat = val("arrCategory"), status = val("arrStatus"), done = document.getElementById("arrHideDone");
+  var attention = document.getElementById("arrAttention");
   return {search: arrivalsSearchTerm(), inspectors: inspectors, categories: cat ? [cat] : [], statuses: status ? [status] : [],
-    hideDone: !!(done && done.checked), sort: val("arrSort") || "route"};
+    hideDone: !!(done && done.checked), attention: !!(attention && attention.checked), sort: val("arrSort") || "route"};
 }
 
 // Rebuild a choice list only when its values change, so a refresh keeps
@@ -311,6 +313,14 @@ function renderArrivals(){
     arrivalsInspectorCount();
   }
   var data = env && !env.failed ? arrivalBoard(env, readArrivalControls()) : null;
+  // 7.22 (INSP1): the whole day's count beside the box, whatever is shown;
+  // none when the day could not be read (never "0" for an unread day).
+  var attnLabel = document.getElementById("arrAttentionLabel");
+  if (attnLabel) {
+    var attnText = "Needs attention" + (env && !env.failed && env.date === today
+      ? " (" + Object.keys(arrivalAttention(env)).length + ")" : "");
+    if (attnLabel.textContent !== attnText) attnLabel.textContent = attnText;
+  }
   var html = data ? "" : '<div class="arr-board"><div class="arr-trust">' + trust.lines.map(function(l){ return '<p>' + esc(l) + '</p>'; }).join("") + '</div></div>';
   renderInspectionGroups(board, data ? arrivalBoardHtml(data, trust, ARR.collapsed) : html,
     ARRIVAL_MARK_TODAY, data ? arrivalsSearchTerm() : "");
@@ -578,7 +588,7 @@ function arrivalsWire(){
   ARR.wired = true;
   arrivalReviewWire();
   var rerender = function(){ arrivalsInspectorCount(); renderArrivals(); };
-  ["arrCategory", "arrStatus", "arrSort", "arrHideDone"].forEach(function(id){
+  ["arrCategory", "arrStatus", "arrSort", "arrHideDone", "arrAttention"].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.addEventListener("change", rerender);
   });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.22
+
+- **Today's routes** has a new **Needs attention** box. Ticked, it lists only unassigned inspections and stops with no result entered while a later stop on the same route has one. The list keeps route order and the other filters, and each stop says why it is listed. The number beside the box counts the whole day. A projected time that has passed never lists a stop.
+- The list says what it could not check: entered results that could not be read (then only unassigned inspections are listed, and an empty list is not called clean), old route data, routes missing information and routes with no projected times. Copy list and Print include each stop's reason. The local server now says whether it read today's entered results, even when times are off.
+
 ## 7.21
 
 - Site Plan Review has a new queue, **One agency remaining**. It lists open records whose LM Agency Verification is active, where every subtask but one is explicitly complete and that one is active and unfinished. The row shows that subtask, who has it (or **Unassigned**), its date and age, and the LM count reads, for example, "LM 2/3 complete · 1 left". The count's hover text and **Full details** name the remaining subtask and its department. Staff and department filters, Copy list and Full details all follow that subtask.

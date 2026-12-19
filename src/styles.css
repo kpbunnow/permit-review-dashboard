@@ -1673,6 +1673,10 @@
    accuracy panel itself is gone). */
 .arr-actual { font-weight: 600; color: var(--body); font-variant-numeric: tabular-nums; }
 .arr-passed { background: var(--warn-chip-bg); color: var(--warn-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
+/* 7.22 (INSP1): why a stop needs attention, and what the list could not check. */
+.arr-attn { background: var(--alert-chip-bg); color: var(--alert-chip-ink); border-radius: 999px; padding: 0 7px; font-size: 11px; }
+.arr-attn-notes { margin: 4px 0 8px; }
+.arr-attn-notes p { margin: 2px 0; }
 .arr-acc-help { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
 .arr-acc-wrap { overflow-x: auto; }
 .arr-acc { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }

@@ -15,6 +15,9 @@
   "engine_contract": "arrival-engine-v1",
   "normalization_contract": "arrival-input-v1"
  },
+ "entered_results": {
+  "state": "not_read"
+ },
  "format": "DashboardArrivalPredictions",
  "model": {
   "category": null,

@@ -669,3 +669,82 @@ test('earlier day distinguishes a lost route order from an empty schedule', () =
   empty.source.order_cleared = -1;
   assert.equal(D.parseArrivalReview(empty).ok, false);
 });
+
+// 7.22 (INSP1): Needs attention.
+test('needs attention: unassigned work and stops waiting for a result, each once, from evidence only', () => {
+  const e = env(PROGRESS);
+  assert.equal(e.results, 'read');
+  const s = byId(e);
+  const attn = D.arrivalAttention(e);
+  assert.equal(JSON.stringify(attn), JSON.stringify({[s['810011'].key]: ['unassigned'], [s['810002'].key]: ['no_result']}));
+  const trust = D.arrivalTrust(e, FETCHED, DAY);
+  const board = D.arrivalBoard(e, {attention: true});
+  assert.equal(board.counts.shown, 2);
+  assert.equal(board.attentionInfo.total, 2);
+  // Route order kept; only groups with a flagged stop are listed.
+  assert.equal(board.groups.map((g) => g.id).join(), 'BIZAA');
+  assert.equal(board.groups[0].stops.map((x) => x.inspection_id).join(), '810002');
+  const html = D.arrivalBoardHtml(board, trust);
+  assert.match(html, /2 inspections need attention today/);
+  assert.match(html, /<span class="arr-attn">No result entered, though a later stop on this route has one<\/span>/);
+  assert.match(html, /<span class="arr-attn">Not assigned to an inspector<\/span>/);
+  assert.match(html, /1 route is missing information on a stop/);
+  assert.match(html, /1 route has no projected times; this list does not use projected times/);
+  assert.equal((html.match(/data-stop="/g) || []).length, 2, 'each stop once');
+  const rows = D.arrivalCopyRows(board, trust);
+  assert.deepEqual(JSON.parse(JSON.stringify(rows.map((r) => r[11].split('; ')[0]))),
+    ['Needs attention: No result entered, though a later stop on this route has one', 'Needs attention: Not assigned to an inspector']);
+  // Intersects the other filters.
+  assert.equal(D.arrivalBoard(e, {attention: true, inspectors: ['BIZAA']}).counts.shown, 1);
+  assert.equal(D.arrivalBoard(e, {attention: true, search: 'no such words'}).counts.shown, 0);
+  assert.match(D.arrivalBoardHtml(D.arrivalBoard(e, {attention: true, search: 'zz'}), trust), /Nothing needs attention within these filters/);
+  // A late-entered result removes the flag; a later stop's result adds one.
+  const late = copy(PROGRESS);
+  late.stops.find((x) => x.inspection_id === '810002').entered = {time: '9:10 AM', status: 'Approved', note: ''};
+  assert.equal(D.arrivalAttention(env(late))[s['810002'].key], undefined);
+  // Reassignment: the unassigned stop joins a route and is no longer flagged.
+  const moved = copy(PROGRESS);
+  const key = moved.unassigned.pop();
+  const stop = moved.stops.find((x) => x.key === key);
+  const route = moved.routes.find((r) => r.inspector_id === 'EIZXX');
+  stop.inspector_id = 'EIZXX'; stop.position = route.stops.length + 1;
+  route.stops.push(key);
+  moved.counts.unassigned = 0;
+  assert.equal(JSON.stringify(Object.keys(D.arrivalAttention(env(moved)))), JSON.stringify([s['810002'].key]));
+});
+
+test('needs attention: an elapsed time alone never flags, and unread results never look clean', () => {
+  const e = env(PROGRESS);
+  // A projected time long past (the clock is not evidence): still only two.
+  const trust = D.arrivalTrust(e, FETCHED + 600 * MIN, DAY);
+  assert.equal(Object.keys(D.arrivalAttention(e)).length, 2);
+  assert.match(D.arrivalAttentionLines(D.arrivalBoard(e, {attention: true}).attentionInfo, trust).join(' '), /Route data is old/);
+  // Results not read: no "no result" claims, and the board says so.
+  for (const state of ['unavailable', 'not_read']) {
+    const off = copy(PROGRESS);
+    off.entered_results = {state};
+    const e2 = env(off);
+    const attn = D.arrivalAttention(e2);
+    assert.equal(Object.values(attn).map((r) => r[0]).join(), 'unassigned');
+    const html = D.arrivalBoardHtml(D.arrivalBoard(e2, {attention: true, inspectors: ['BIZAA']}), D.arrivalTrust(e2, FETCHED, DAY));
+    assert.match(html, /stops still waiting for a result cannot be checked/);
+    assert.match(html, /Stops waiting for a result could not be checked/);
+    assert.doesNotMatch(html, /Nothing needs attention/);
+  }
+  // An earlier server: no entered_results; progress applied means read.
+  const old = copy(PROGRESS);
+  delete old.entered_results;
+  assert.equal(env(old).results, 'read');
+  const older = copy(ROUTE_ONLY);
+  delete older.entered_results;
+  assert.equal(env(older).results, 'not_read');
+  const bad = copy(PROGRESS);
+  bad.entered_results = {state: 'maybe'};
+  assert.equal(read(bad).ok, false);
+  // A stop sharing its route order neither makes nor gets the claim.
+  const dup = copy(PROGRESS);
+  dup.stops.find((x) => x.inspection_id === '810009').entered = {time: '9:00 AM', status: 'Approved', note: ''};
+  assert.equal(D.arrivalAttention(env(dup))[byId(env(dup))['810008'].key], undefined);
+  // A failed source has nothing to claim.
+  assert.equal(Object.keys(D.arrivalAttention({failed: true})).length, 0);
+});
