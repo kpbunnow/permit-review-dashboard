@@ -14,6 +14,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import report_scripts
 import serve_dashboard as sd
 
 
@@ -293,6 +294,8 @@ class DatabaseDiagnosticTests(unittest.TestCase):
                "db_intake_live": 1582, "db_intake_queue_intake": 900,
                "db_intake_queue_needinfo": 400, "db_intake_queue_other": 282,
                "db_route_day_live": 31, "db_inspection_actuals_live": 118}
+    # CO1 (7.25): the Certificate of Occupancy probes, any counts.
+    ANSWERS.update((name, 7) for name, _sql in report_scripts.CO_PROBES)
 
     def windows(self, stack):
         stack.enter_context(mock.patch.object(sd.os, "name", "nt"))
