@@ -153,7 +153,10 @@ if it is out of date.
 Keep HTTP policy and provider selection in `serve_dashboard.py`, typed
 requests/contracts in `source_requests.py`, child lifecycle in
 `sql_workers.py`, and single-flight caching in `report_cache.py`. The last
-two do not import the server. The Inspections section's engine, model-pack
+two do not import the server. Database view registration and the one
+definition of each source are `source_registry.py` (7.13, plan R6): each
+function takes the server module and reads its registries and settings at
+call time, so a setting a test replaces on the server is the one used. The Inspections section's engine, model-pack
 reader and derived answer are `arrival_engine.py`, `arrival_model.py` and
 `arrival_service.py` (none imports the server; the route source is a
 placeholder until the IA0 intake). SQL and PowerShell remain fixed release text.

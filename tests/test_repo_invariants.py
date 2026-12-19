@@ -172,7 +172,7 @@ class NoConsoleWindowTests(unittest.TestCase):
 
     def test_every_child_program_is_started_without_a_window(self):
         import ast
-        for name in ("serve_dashboard.py", "sql_workers.py", "report_cache.py", "email_drafts.py", "project_email_links.py", "launch_app.py", "source_requests.py",
+        for name in ("serve_dashboard.py", "sql_workers.py", "report_cache.py", "source_registry.py", "email_drafts.py", "project_email_links.py", "launch_app.py", "source_requests.py",
                      "report_scripts.py", "report_powershell.py", "install_dashboard.py",
                      "arrival_engine.py", "arrival_model.py", "arrival_service.py", "arrival_actuals.py", "arrival_admin.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_progress.py", "arrival_accuracy.py", "arrival_review.py",
                      "Permit_Dashboard.pyw"):
@@ -257,7 +257,7 @@ class BuildTests(unittest.TestCase):
 class RuntimeFilesTests(unittest.TestCase):
 
     def test_runtime_files_present(self):
-        for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "email_drafts.py", "project_email_links.py",
+        for name in ("serve_dashboard.py", "report_scripts.py", "report_powershell.py", "source_requests.py", "sql_workers.py", "report_cache.py", "source_registry.py", "email_drafts.py", "project_email_links.py",
                      "arrival_engine.py", "arrival_model.py", "arrival_service.py", "arrival_actuals.py", "arrival_admin.py", "arrival_streets.py", "arrival_train.py", "arrival_street_model.py", "arrival_progress.py", "arrival_accuracy.py", "arrival_review.py", "Permit_Review_Dashboard.html",
                      "Start_Dashboard.bat", "Start_Dashboard.ps1",
                      "Run_Service.bat", "Run_Service.ps1", "launch_app.py",

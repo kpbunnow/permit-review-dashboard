@@ -16,7 +16,7 @@ Two runtime pieces, both deliberately dependency-free:
   `report_scripts.py`, the PowerShell scripts in `report_powershell.py`, and
   the database views' source contracts, typed request parameters and page
   cursors in `source_requests.py` (both split out in 6.54; the server and
-  `report_scripts.py` re-export their names). `sql_workers.py` owns the
+  `report_scripts.py` re-export their names). `source_registry.py` (7.13) registers database views and builds each source's one definition. `sql_workers.py` owns the
   reusable child processes and `report_cache.py` the single-flight caches.
   All of these modules ship beside the server in every release.
   `arrival_engine.py` (the Inspections arrival-time engine) and
@@ -64,7 +64,7 @@ python tools/build_dashboard.py                  # rebuild the HTML after ANY ch
 python -m unittest discover -s tests -v          # Python: server + repo invariants
 node tools/check_inline_js.js                    # JS syntax check of the inline script
 node --test                                      # JS tests: finds every tests/js/*.test.js (Node built-in runner)
-python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py email_drafts.py project_email_links.py report_scripts.py report_powershell.py arrival_engine.py arrival_model.py arrival_service.py arrival_actuals.py arrival_admin.py arrival_streets.py arrival_train.py arrival_street_model.py arrival_progress.py arrival_accuracy.py arrival_review.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
+python -m pyflakes serve_dashboard.py source_requests.py sql_workers.py report_cache.py source_registry.py email_drafts.py project_email_links.py report_scripts.py report_powershell.py arrival_engine.py arrival_model.py arrival_service.py arrival_actuals.py arrival_admin.py arrival_streets.py arrival_train.py arrival_street_model.py arrival_progress.py arrival_accuracy.py arrival_review.py launch_app.py install_dashboard.py Permit_Dashboard.pyw tests tools   # lint (install tools/requirements-dev.txt with --require-hashes)
 ```
 
 `python tools/build_dashboard.py --check` reports whether the built HTML is
@@ -183,7 +183,7 @@ no city network and no SSRS access. Therefore:
    Staff open the dashboard from a desktop shortcut that runs
    `Permit_Dashboard.pyw` under `pythonw` (no console at all; see
    `docs/DESKTOP_APP.md`). So on every path that app runs
-   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `source_requests.py`, `sql_workers.py`, `report_cache.py`, `arrival_*.py`,
+   (`Permit_Dashboard.pyw`, `launch_app.py`, `serve_dashboard.py`, `source_requests.py`, `sql_workers.py`, `report_cache.py`, `source_registry.py`, `arrival_*.py`,
    `report_scripts.py`, `report_powershell.py`):
    `sys.stdout`/`sys.stderr` may be `None`, so do not `print()` or write to
    them unguarded; any failure the user must know about goes through
