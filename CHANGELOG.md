@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.15
+
+- Maintenance (refactoring plan R6, last step): what the connection checks (`--diagnose` and **Report a problem**) say about each report, the database and the Inspections section moved into their own program file, `diagnostics.py`, which ships with every release. The checks, their order and their wording are unchanged. The server itself now keeps only start-up, shutdown and answering requests. No change to what staff see.
+
 ## 7.14
 
 - Maintenance (refactoring plan R6, second step): the rule that decides whether a report comes from the database or the report server, and the checks a database answer must pass before it is used, moved into their own program file, `source_fallback.py`, which ships with every release. The order of tries, the messages and the time limits are unchanged. No change to what staff see.
