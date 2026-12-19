@@ -30,7 +30,7 @@ Inspector’s notes
 {inspectionNotes}
 ```
 
-Studio shows fictional notes. In dashboard 7.05 or later, choosing a template with **Last inspection notes** checks the result comment in Full details for that permit. Read it first. Select **Insert reviewed notes** to add it to the message. Edit out private details and check the preview. Notes cannot go in the subject.
+Studio shows fictional notes. In dashboard 7.05 or later, choosing a template with **Last inspection notes** checks the result comment in Full details for that permit. Read it first. Select **Insert reviewed notes** to add it to the message. Edit out private details and check the draft in Outlook. Notes cannot go in the subject.
 
 If the last completed inspection has no comment, the two reports disagree or details are unavailable, enter the appropriate wording or remove the field. The dashboard never uses an older comment.
 

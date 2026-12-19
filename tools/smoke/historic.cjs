@@ -110,7 +110,7 @@ module.exports = async function (scenario, origin) {
       assert.equal(await p.locator("#message a").count(),2);
     });
 
-    await scenario("Email preview: desktop sends one unsent draft request and preserves recipient privacy", async p => {
+    await scenario("Email editor: desktop sends one unsent draft request and preserves recipient privacy", async p => {
       await captureMail(p,"deny");
       const posts=[];
       await p.route("**/email-draft", async r => {
@@ -126,7 +126,9 @@ module.exports = async function (scenario, origin) {
       await rec.locator('.pick').first().check();
       await rec.locator('.emailsel').click();
       assert.equal(await p.inputValue('#emMethod'),'open');
-      assert.equal(await p.locator('#emPreview a').count(),4);
+      assert.equal(await p.locator('#emPreview,.em-review').count(),0);
+      assert.equal((await p.inputValue('#emBody')).match(/^\{\w+\}$/gm).length,4);
+      assert.ok(await p.locator('#emBody').evaluate(el=>el.offsetWidth>el.closest('dialog').offsetWidth*0.85));
       assert.equal(await p.locator('#emPeople select').count(),3);
       assert.equal(await p.isVisible('#emPrivacy'),true);
       await p.locator('#emPeople select').nth(1).selectOption('bcc');
@@ -163,7 +165,7 @@ module.exports = async function (scenario, origin) {
       await p.click('#emForget');
       assert.equal(await p.inputValue('#emSignature'),'');
       await p.fill('#emBody','<img src=x>\n{broken}');
-      assert.equal(await p.locator('#emPreview img').count(),0);
+      assert.equal(await p.locator('#emailDialog img').count(),0);
       assert.equal(await p.isDisabled('#emOpen'),true);
       await p.fill('#emBody','New test');
       await p.route("**/email-draft", r=>r.fulfill({status:503,body:'failed'}));

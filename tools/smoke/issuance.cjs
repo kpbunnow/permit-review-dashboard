@@ -160,9 +160,9 @@ module.exports = async function (scenario, origin) {
       await p.locator("#emUseNotes").waitFor();
       assert.equal(hits,1);
       assert.equal(await p.isDisabled("#emOpen"),true);
-      assert.doesNotMatch(await p.innerText("#emPreview"),/Recheck/);
+      assert.doesNotMatch(await p.inputValue("#emBody"),/Recheck/);
       await p.click("#emUseNotes");
-      assert.match(await p.innerText("#emPreview"),/^My edit[\s\S]*Recheck <door>\./);
+      assert.match(await p.inputValue("#emBody"),/^My edit[\s\S]*Recheck <door>\./);
       assert.equal(await p.isDisabled("#emOpen"),false);
       await p.click("#emCancel");
       await p.waitForFunction(()=>!document.querySelector("#emInspectionText").textContent);

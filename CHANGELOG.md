@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.06
+
+- **Create Email** opens a single, wider editor. Edit recipients, subject, message and signature together. Check the formatted draft in Outlook before sending. The separate Template Studio keeps its sample preview.
+
 ## 7.05
 
 - [Template Studio](docs/EMAIL_TEMPLATE_STUDIO.md#last-completed-inspection) groups the last inspection date, type, status / result and notes. Notes are for the message only. Staff review the matching result comment before inserting it.
