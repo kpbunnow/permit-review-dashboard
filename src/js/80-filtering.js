@@ -10,7 +10,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Create Email previews. Runs when the Review Type
+// sees selected is what Create Email opens. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened

@@ -1799,7 +1799,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 
 /* One email editor outside the scrolling record list. */
 #emailDialog {
-  width:min(1080px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 36px);
+  width:min(840px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 36px);
   color:var(--body); background:var(--panel); border:1px solid var(--line); border-radius:14px;
   padding:0; box-shadow:var(--shadow-lg); font:14px/1.5 var(--sans);
 }
@@ -1807,18 +1807,12 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #emailDialog::backdrop { background:rgba(10,24,48,.55); }
 .em-top,.em-actions,.em-inline { display:flex; gap:10px; align-items:center; }
 .em-top { justify-content:space-between; padding:16px 22px; border-bottom:1px solid var(--line); }
-.em-top h2,.em-review h3 { color:var(--ink); margin:0; font-size:19px; }
+.em-top h2 { color:var(--ink); margin:0; font-size:19px; }
 #emContext,#emailDialog small,#emNotice,#emSaved { font-size:13px; color:var(--muted); }
-.em-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); overflow:auto; }
-.em-edit,.em-review { padding:18px 22px; overflow-wrap:anywhere; }
-.em-review { background:var(--bg); border-left:1px solid var(--line); }
-.em-review h3 { text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-size:12px; }
+.em-edit { overflow:auto; padding:16px 22px; overflow-wrap:anywhere; }
 #emInspection { margin-top:12px; padding:10px; border-left:3px solid var(--accent); background:var(--accent-bg); font-size:14px; }
 #emInspectionText { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; }
 #emInspectionText:not(:empty) { margin:8px 0; }
-#emPreviewSubject { font-weight:650; color:var(--ink); font-size:16px; margin:10px 0 16px; }
-#emPreview { white-space:pre-wrap; font-size:15px; line-height:1.55; }
-#emPreview a { color:var(--accent-text); text-decoration:underline; }
 #emailDialog fieldset { border:0; margin:0; padding:0; min-width:0; }
 #emailDialog legend,.em-edit>label,.em-edit details label { display:block; font-weight:600; margin:12px 0 4px; color:var(--ink); }
 #emailDialog legend { margin:0; padding:0; }
@@ -1845,9 +1839,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #emailDialog .em-alert { color:var(--warn-ink); background:var(--warn-bg); padding:6px 9px; border-radius:6px; }
 @media(max-width:760px),(max-height:520px) {
   #emailDialog[open] { display:block; overflow:auto; }
-  .em-grid { display:block; }
-  .em-edit,.em-review,.em-top,.em-foot { padding:12px 14px; }
-  .em-review { border:0; }
+  .em-edit,.em-top,.em-foot { padding:12px 14px; }
   .em-actions { gap:6px; }
 }
 @media print { #emailDialog[open] { display:none; } }

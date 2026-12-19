@@ -1807,7 +1807,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 
 /* One email editor outside the scrolling record list. */
 #emailDialog {
-  width:min(1080px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 36px);
+  width:min(840px,calc(100vw - 28px)); max-width:none; max-height:calc(100dvh - 36px);
   color:var(--body); background:var(--panel); border:1px solid var(--line); border-radius:14px;
   padding:0; box-shadow:var(--shadow-lg); font:14px/1.5 var(--sans);
 }
@@ -1815,18 +1815,12 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #emailDialog::backdrop { background:rgba(10,24,48,.55); }
 .em-top,.em-actions,.em-inline { display:flex; gap:10px; align-items:center; }
 .em-top { justify-content:space-between; padding:16px 22px; border-bottom:1px solid var(--line); }
-.em-top h2,.em-review h3 { color:var(--ink); margin:0; font-size:19px; }
+.em-top h2 { color:var(--ink); margin:0; font-size:19px; }
 #emContext,#emailDialog small,#emNotice,#emSaved { font-size:13px; color:var(--muted); }
-.em-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); overflow:auto; }
-.em-edit,.em-review { padding:18px 22px; overflow-wrap:anywhere; }
-.em-review { background:var(--bg); border-left:1px solid var(--line); }
-.em-review h3 { text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-size:12px; }
+.em-edit { overflow:auto; padding:16px 22px; overflow-wrap:anywhere; }
 #emInspection { margin-top:12px; padding:10px; border-left:3px solid var(--accent); background:var(--accent-bg); font-size:14px; }
 #emInspectionText { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; }
 #emInspectionText:not(:empty) { margin:8px 0; }
-#emPreviewSubject { font-weight:650; color:var(--ink); font-size:16px; margin:10px 0 16px; }
-#emPreview { white-space:pre-wrap; font-size:15px; line-height:1.55; }
-#emPreview a { color:var(--accent-text); text-decoration:underline; }
 #emailDialog fieldset { border:0; margin:0; padding:0; min-width:0; }
 #emailDialog legend,.em-edit>label,.em-edit details label { display:block; font-weight:600; margin:12px 0 4px; color:var(--ink); }
 #emailDialog legend { margin:0; padding:0; }
@@ -1853,9 +1847,7 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
 #emailDialog .em-alert { color:var(--warn-ink); background:var(--warn-bg); padding:6px 9px; border-radius:6px; }
 @media(max-width:760px),(max-height:520px) {
   #emailDialog[open] { display:block; overflow:auto; }
-  .em-grid { display:block; }
-  .em-edit,.em-review,.em-top,.em-foot { padding:12px 14px; }
-  .em-review { border:0; }
+  .em-edit,.em-top,.em-foot { padding:12px 14px; }
   .em-actions { gap:6px; }
 }
 @media print { #emailDialog[open] { display:none; } }
@@ -2249,9 +2241,8 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
      draft is made; nothing is sent on its own. -->
 <dialog id="emailDialog" aria-labelledby="emailTitle">
   <div class="em-top"><div><h2 id="emailTitle">Create email</h2><div id="emContext"></div></div>
-    <button type="button" id="emClose" aria-label="Close email preview">✕</button></div>
-  <div class="em-grid">
-    <div class="em-edit">
+    <button type="button" id="emClose" aria-label="Close email editor">✕</button></div>
+  <div class="em-edit">
       <fieldset><legend>Recipients</legend><div id="emPeople"></div>
         <div id="emPrivacy" class="em-alert" hidden>People in To and Cc can see each other’s addresses. Use Bcc for privacy.</div>
       </fieldset>
@@ -2262,10 +2253,10 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <div id="emInspectionText"></div>
         <button type="button" id="emUseNotes" hidden>Insert reviewed notes</button>
       </div>
-      <label for="emBody">Message</label><textarea id="emBody" rows="10" spellcheck="true"></textarea>
+      <label for="emBody">Message</label><textarea id="emBody" rows="13" spellcheck="true"></textarea>
       <div class="em-inline"><select id="emLink" aria-label="Public link to insert"></select>
         <button type="button" id="emInsert">Insert link</button></div>
-      <small>Keep each link code on its own line. Check the preview before opening the draft.</small>
+      <small>Keep each link code on its own line. Outlook displays the link text in formatted drafts.</small>
       <details><summary>My signature</summary>
         <label for="emSignature">Signature for this draft</label>
         <textarea id="emSignature" rows="3" maxlength="1200"></textarea>
@@ -2273,12 +2264,6 @@ html[data-layout="routes"] #saveFiltersBtn, html[data-layout="routes"] #workCent
         <button type="button" id="emForget">Clear saved signature</button>
         <div id="emSaved" role="status"></div>
       </details>
-    </div>
-    <div class="em-review">
-      <h3>Message preview</h3>
-      <div id="emPreviewSubject"></div>
-      <div id="emPreview"></div>
-    </div>
   </div>
   <div class="em-foot">
     <div id="emNotice" role="status"></div>
@@ -14896,7 +14881,7 @@ function reviewType(){
 // Each Review Type offers its own email templates (see EMAIL_TEMPLATES
 // `scope` and REVIEW_TYPES templateScope). This hides the other views'
 // options and makes sure a visible one is the ticked one, so what the user
-// sees selected is what Create Email previews. Runs when the Review Type
+// sees selected is what Create Email opens. Runs when the Review Type
 // changes or the list is rebuilt.
 var _tmplRt = null;
 // The template choices live only in contact panels that have been opened
@@ -17672,7 +17657,7 @@ function sendSelectedEmails(btn){
   if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
   paintEmail();
   document.getElementById("emailDialog").showModal();
-  document.querySelector("#emailDialog .em-grid").scrollTop = 0;
+  document.querySelector("#emailDialog .em-edit").scrollTop = 0;
 }
 
 // Reuse the one-permit Full details request only for a selected template.
@@ -17727,9 +17712,6 @@ function paintEmail(){
   var plan = method === "plain" && !issue ? planEmail(data.to, data.subject, rendered.plain) : null;
   if (plan && plan.url.length > CONFIG.EMAIL_MAX_LINK) issue = "Too many recipients for a mail link. Choose a formatted draft.";
   em("Privacy").hidden = data.to.length + data.cc.length < 2;
-  em("PreviewSubject").textContent = method === "plain" ? asciiFold(data.subject) : data.subject;
-  if (method === "plain") em("Preview").textContent = asciiFold(rendered.plain);
-  else em("Preview").innerHTML = rendered.html;
   em("Open").disabled = !!issue;
   em("Open").textContent = {open: "Open Outlook draft", download: "Download draft", plain: "Open plain draft"}[method];
   var notice = {open: "Check the draft and signature in Outlook. Only you can send it.",
@@ -17817,7 +17799,7 @@ function wireEmail(){
     em("People").replaceChildren();
     ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
     em("Inspection").hidden = em("UseNotes").hidden = true;
-    ["Context", "PreviewSubject", "Preview", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
+    ["Context", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
     em("Cancel").textContent = "Cancel";
   });
   em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };

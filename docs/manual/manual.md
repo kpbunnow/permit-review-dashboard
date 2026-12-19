@@ -512,7 +512,9 @@ if you need a contact not shown here.
    To and Cc can see each other's addresses.
 4. Edit the subject and text. Fill in missing fields such as **[ADDRESS]**.
    Use **Insert link** to add a public link. Leave its code on a line by
-   itself. Check the link text in the preview.
+   itself. Check the link text in Outlook. If the template asks for inspection
+   notes, read the comment first. Select **Insert reviewed notes** or type
+   your own wording. Remove private details.
 5. Optional. Open **My signature** and enter your closing. Select **Save on
    this computer** to reuse it in this dashboard profile. Use **Clear saved
    signature** to remove it. Check for a second signature in Outlook.
@@ -524,7 +526,7 @@ if you need a contact not shown here.
 ![Create email](images/email-preview.png "Review the recipients, subject and links before opening Outlook.")
 
 If the record changes, keep a copy of any edits you need, then close the
-preview and reopen **Contact**. Closing the preview clears the draft here.
+editor and reopen **Contact**. Closing the editor clears the draft here.
 Only Outlook can save it for later.
 
 | Template | When to use it |

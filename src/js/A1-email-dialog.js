@@ -38,7 +38,7 @@ function sendSelectedEmails(btn){
   if (chosen.usesInspectionNotes) loadEmailInspection(_emailDraft);
   paintEmail();
   document.getElementById("emailDialog").showModal();
-  document.querySelector("#emailDialog .em-grid").scrollTop = 0;
+  document.querySelector("#emailDialog .em-edit").scrollTop = 0;
 }
 
 // Reuse the one-permit Full details request only for a selected template.
@@ -93,9 +93,6 @@ function paintEmail(){
   var plan = method === "plain" && !issue ? planEmail(data.to, data.subject, rendered.plain) : null;
   if (plan && plan.url.length > CONFIG.EMAIL_MAX_LINK) issue = "Too many recipients for a mail link. Choose a formatted draft.";
   em("Privacy").hidden = data.to.length + data.cc.length < 2;
-  em("PreviewSubject").textContent = method === "plain" ? asciiFold(data.subject) : data.subject;
-  if (method === "plain") em("Preview").textContent = asciiFold(rendered.plain);
-  else em("Preview").innerHTML = rendered.html;
   em("Open").disabled = !!issue;
   em("Open").textContent = {open: "Open Outlook draft", download: "Download draft", plain: "Open plain draft"}[method];
   var notice = {open: "Check the draft and signature in Outlook. Only you can send it.",
@@ -183,7 +180,7 @@ function wireEmail(){
     em("People").replaceChildren();
     ["Subject", "Body", "Signature"].forEach(function(k){ em(k).value = ""; });
     em("Inspection").hidden = em("UseNotes").hidden = true;
-    ["Context", "PreviewSubject", "Preview", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
+    ["Context", "Notice", "InspectionText", "InspectionStatus"].forEach(function(k){ em(k).textContent = ""; });
     em("Cancel").textContent = "Cancel";
   });
   em("Cancel").onclick = em("Close").onclick = function(){ dialog.close(); };
