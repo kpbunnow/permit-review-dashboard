@@ -70,6 +70,8 @@ import email_drafts
 # And (7.13, refactoring plan R6) registering database views and the one
 # definition of each data source.
 import source_registry
+# And (7.14) the fallback rule between the database and the report server.
+import source_fallback
 # And (6.65) the Inspections section's arrival engine, model-pack reader and
 # derived answer (docs/PLAN_INSPECTION_ARRIVALS.md). The page shows nothing
 # from them until a verified route source exists.
@@ -84,7 +86,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.13"
+VERSION = "7.14"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -1855,10 +1857,11 @@ def _diagnostic_database():
     return results
 
 
-def _report_not_published(exc):
-    """Did the report server say the report does not exist (as opposed to
-    failing to run it)? SSRS answers rsItemNotFound with HTTP 500 or 404."""
-    return exc.http_code == 404 or "rsItemNotFound" in (exc.message or "")
+# The fallback rule and the database answer checks live in source_fallback.py
+# (refactoring plan R6, 7.14); these names keep the server's callers and
+# tests unchanged. The fetch functions are passed in as lambdas that look
+# them up here at call time, so tests can replace them on this module.
+_report_not_published = source_fallback.report_not_published
 
 
 # Which Site Plan answer was live (6.14): the database step tries live Accela
@@ -1874,17 +1877,10 @@ def _land_use_from_database():
     answer breaks the source contract. Raise SSRSError when both fail (the
     daily copy's error, which says what to do; the live one is logged)."""
     global _land_use_answer
-    try:
-        data = _run_powershell_land_use_live_sql()
-        problem = _database_answer_problem(data, False, ("Det_RecordId",), "land_use_live")
-        if not problem:
-            _land_use_answer = (data, "live")
-            return data
-        log.warning("Site Plan from live Accela data %s; using the daily copy", problem)
-    except SSRSError as exc:
-        log.warning("Site Plan from live Accela data failed (%s); using the daily copy", exc.http_code)
-    data = _run_powershell_sql()
-    _land_use_answer = (data, "unknown")
+    data, freshness = source_fallback.live_then_copy(
+        lambda: _run_powershell_land_use_live_sql(), lambda: _run_powershell_sql(),
+        lambda data: _database_answer_problem(data, False, ("Det_RecordId",), "land_use_live"))
+    _land_use_answer = (data, freshness)
     return data
 
 
@@ -1898,132 +1894,39 @@ def fetch_land_use_upstream():
 
 
 def _report_rows(data, required=(), budget=None, label=None):
-    """What report-shaped XML holds: (rows, names, root, bad_rows, foreign_rows). rows counts
-    <Details> elements by name in any namespace; names is every attribute name
-    seen on them; root is (namespace, local name, Name attribute) of the
-    document element; bad_rows counts rows missing any `required` attribute or
-    carrying it empty; foreign_rows counts Details outside the root namespace.
-    None when it is not XML at all.
-
-    A substring test is not enough: the database serializer always writes a
-    <Details_Collection> wrapper, even around zero rows, and "<Details" matches
-    it (independent review 2026-12-07, finding 1; roadmap A1)."""
-    budget = budget or {}
-    if budget.get("max_bytes") and len(data) > budget["max_bytes"]:
-        raise SSRSError(413, _limit_hint(label))
-    rows = bad = foreign = 0
-    names = set()
-    root = None
-    try:
-        for event, el in ET.iterparse(io.BytesIO(data), events=("start", "end")):
-            if event == "start":
-                if root is None:
-                    root = (_tag_namespace(el.tag), el.tag.rsplit("}", 1)[-1], el.get("Name", ""))
-                continue
-            if el.tag.rsplit("}", 1)[-1] != "Details":
-                continue
-            rows += 1
-            _hold_row_to_budget(el, rows, budget, label)
-            if _tag_namespace(el.tag) != root[0]:
-                foreign += 1
-            names.update(el.attrib)
-            if any(not (el.get(k) or "").strip() for k in required):
-                bad += 1
-            el.clear()
-    except ET.ParseError:
-        return None
-    return rows, names, root, bad, foreign
+    """What report-shaped XML holds: (rows, names, root, bad_rows,
+    foreign_rows), or None when it is not XML (source_fallback.report_rows)."""
+    return source_fallback.report_rows(data, required, budget, label, _limit_hint)
 
 
-def _tag_namespace(tag):
-    """The namespace of an ElementTree tag ("{ns}name"), or ""."""
-    return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
+_tag_namespace = source_fallback.tag_namespace
 
 
 def _hold_row_to_budget(el, rows, budget, label=None):
-    """Refuse the whole answer (413) once a row is past the view's row budget
-    or carries a value longer than its value budget (UTF-16 units, as the
-    browser and SqlClient count them)."""
-    if budget.get("max_rows") and rows > budget["max_rows"]:
-        raise SSRSError(413, _limit_hint(label))
-    limit = budget.get("max_value_chars")
-    if limit and any(len(v) > limit or (not v.isascii() and len(v.encode("utf-16-le")) > 2 * limit)
-                     for v in el.attrib.values()):
-        raise SSRSError(413, _limit_hint(label))
+    source_fallback.hold_row_to_budget(el, rows, budget, label, _limit_hint)
 
 
 def _database_answer_problem(data, need_rows, required, report=None, columns=(), budget=None):
-    """Why a database answer must not be used, or "" when it is fine.
-    A small schema contract only (roadmap R8): is it XML, is it this view's
-    own document (report: the _SQL_REPORTS id whose namespace and Name the
-    root must carry), does it hold rows when the source is never legitimately
-    empty, does EVERY row carry its key (`required`, non-empty), and is each
-    optional column present on at least one row. Business rules stay in the
-    page; NULL optional values are legitimate."""
-    seen = _report_rows(data, required, budget, _SQL_REPORTS[report]["label"] if report else None)
-    if seen is None:
-        return "was not readable XML"
-    rows, names, root, bad, foreign = seen
-    if report is not None:
-        spec = _SQL_REPORTS[report]
-        if root is None or root[1] != "Report" or (root[0] != spec["ns"] or root[2] != spec["name"]):
-            return "was not the %s document (wrong root or namespace)" % spec["label"]
-    if foreign:
-        return "had rows outside the report namespace"
-    if need_rows and not rows:
-        return "had no rows"
-    if rows and required and not set(required) <= names:
-        return "was missing %s" % ", ".join(sorted(set(required) - names))
-    if bad:
-        return "had %d row%s without %s" % (bad, "" if bad == 1 else "s", ", ".join(required))
-    if rows and columns and not set(columns) <= names:
-        return "was missing %s" % ", ".join(sorted(set(columns) - names))
-    return ""
+    """Why a database answer must not be used, or "" when it is fine
+    (source_fallback.answer_problem). report: the _SQL_REPORTS id whose root
+    the answer must carry."""
+    return source_fallback.answer_problem(data, need_rows, required,
+                                          _SQL_REPORTS[report] if report is not None else None,
+                                          columns, budget, _limit_hint)
 
 
 def _from_source(source, from_database, from_report, label, need_rows=False,
                  required=(), report=None):
-    """The shared rule behind every source setting: "database" only, "auto"
-    the database then the report server, otherwise the report server.
-
-    On "auto", a database answer that breaks the source's contract counts as a
-    failure too, and the report server is tried once:
-    need_rows: no rows at all (the active workflow is never empty; an empty
-        answer means the view or the query is wrong). Historic can be empty.
-    required: attribute names EVERY row must carry (the page's key column).
-    report: the _SQL_REPORTS id whose root the database answer must have.
-    "database" returns whatever the database said; the page reports it.
-    """
-    if source == "database":
-        return from_database()
-    if source != "auto":
-        return from_report()
-    try:
-        data = from_database()
-        problem = _database_answer_problem(data, need_rows, required, report)
-        if not problem:
-            return data
-        log.warning("%s from the database %s; using the report server", label, problem)
-        db_failure = SSRSError(502, "The answer from the database %s." % problem)
-    except SSRSError as exc:
-        log.warning("%s from the database failed (%s); using the report server",
-                    label, exc.http_code)
-        db_failure = exc
-    try:
-        return from_report()
-    except SSRSError as exc:
-        raise _both_sources_failed(label, db_failure, exc)
+    """The shared rule behind every source setting (source_fallback.from_source).
+    need_rows: no rows at all breaks the contract (the active workflow is
+    never empty). required: attribute names EVERY row must carry. report: the
+    _SQL_REPORTS id whose root the database answer must have."""
+    return source_fallback.from_source(
+        source, from_database, from_report, label,
+        lambda data: _database_answer_problem(data, need_rows, required, report))
 
 
-def _both_sources_failed(label, db_failure, report_failure):
-    """One error naming both tries, so recovery help can say which source
-    failed and why (roadmap A5). An unpublished report (Site Plan) is not the
-    interesting failure: the database's code and advice come first then."""
-    lead = db_failure if _report_not_published(report_failure) else report_failure
-    message = ("%s could not be loaded from the database or from the report server.\n\n"
-               "Database: %s\n\nReport server: %s"
-               % (label, db_failure.message.strip(), report_failure.message.strip()))
-    return SSRSError(lead.http_code, message)
+_both_sources_failed = source_fallback.both_sources_failed
 
 
 def fetch_active_workflow_upstream():
