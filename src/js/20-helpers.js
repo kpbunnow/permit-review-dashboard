@@ -225,6 +225,22 @@ function holidaysBetween(start, end){
 // set CONFIG.COUNT_BUSINESS_DAYS to false for plain calendar days.
 function daysBetween(date, today){
   if (!date) return null;
+  // Refactoring plan R4 (7.11): the answer depends only on the two calendar
+  // days and the counting mode (the holidays are fixed rules), and a refresh
+  // asks the same few hundred pairs for every task again, so each pair is
+  // worked out once. Profiled: business-day counting was 150-250 ms of a
+  // 2,000-record Site Plan redraw.
+  var key = dayKeyOf(date) + "|" + dayKeyOf(today) + (CONFIG.COUNT_BUSINESS_DAYS ? "|b" : "|c");
+  var hit = _daysMemo.get(key);
+  if (hit !== undefined) return hit;
+  var days = daysBetweenUncached(date, today);
+  if (_daysMemo.size >= DAYS_MEMO_MAX) _daysMemo.clear();
+  _daysMemo.set(key, days);
+  return days;
+}
+var _daysMemo = new Map(), DAYS_MEMO_MAX = 50000;
+function dayKeyOf(d){ return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); }
+function daysBetweenUncached(date, today){
   // A date in the future is 0 days old in either mode (never negative).
   if (!CONFIG.COUNT_BUSINESS_DAYS) {
     return Math.max(0, calendarDaysBetween(date, today));

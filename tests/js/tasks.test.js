@@ -37,7 +37,7 @@ test('additional task tracks use registered policies without HTML or new selecto
   assert.equal(D.collectMetrics('fire').byReviewer['Test Reviewer'].red,1);
   const html=D.renderOneRecord(p);
   assert.match(html,/data-hasfire="1"/);
-  assert.match(html,/data-search="[^"]*sprinkler layout missing/);
+  assert.match(D.recordSearchText(p),/sprinkler layout missing/);
   assert.match(html,/t-fire/);
   assert.match(html,/Fire Review/);
   // Fixed fields do not imply their names/person were already indexed by

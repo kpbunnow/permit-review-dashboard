@@ -171,6 +171,9 @@ async function runOnce(browser, origin, workload, sizes){
     facts.parse_ms = await p.evaluate(() => Object.fromEntries(Object.entries(window.__b.PERF.sources)
       .map(([k, v]) => [k, Math.round(v.parseMs || 0)])));
     facts.render_ms = await p.evaluate(() => Math.round(window.__b.PERF.renderMs || 0));
+    // 7.11 (plan R4): the last redraw's steps, so a slower redraw shows where.
+    facts.render_phases = await p.evaluate(() => Object.fromEntries(Object.entries(window.__b.PERF.phases || {})
+      .map(([k, v]) => [k, Math.round(v)])));
     if (errors.length) throw Error(workload + ': ' + errors.join('; '));
     return {ms, facts};
   } finally { await context.close(); }

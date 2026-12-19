@@ -479,9 +479,30 @@ function selectorAllowsRecord(p, view, records, now){
   return selectRecords(id, records || [p], now || new Date()).indexOf(p) >= 0;
 }
 function recordViewMembership(p, records, now){
+  // A rendered snapshot answers from its index (viewMembershipIndex).
+  if (!records && STATE.viewMembership && STATE.viewSelectionUniverse && STATE.viewSelectionUniverse.has(p))
+    return STATE.viewMembership.get(p) || "";
   return REVIEW_TYPES.filter(function(v){
     return v.selector && v.selector !== "review" && selectorAllowsRecord(p, v, records, now);
   }).map(function(v){ return v.id; }).join(" ");
+}
+// Refactoring plan R4 (7.11): every record's view list for one snapshot,
+// built by walking each selector view's own selection once, in REVIEW_TYPES
+// order, instead of asking every view about every row (about 30 views for
+// 50,000 issued permits: 240 ms of a refresh). Same answer as asking each
+// view in turn (tests/js/refresh-reuse.test.js).
+function viewMembershipIndex(selections){
+  var index = new Map();
+  REVIEW_TYPES.forEach(function(v){
+    if (!v.selector || v.selector === "review") return;
+    var selected = selections.get(v.selector);
+    if (!selected) return;
+    selected.forEach(function(p){
+      var had = index.get(p);
+      index.set(p, had ? had + " " + v.id : v.id);
+    });
+  });
+  return index;
 }
 function recordViewAttrs(p){
   if (!REVIEW_TYPES.some(function(v){ return v.selector && v.selector !== "review"; })) return "";

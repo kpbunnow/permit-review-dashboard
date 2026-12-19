@@ -29,7 +29,8 @@ test('model membership rows share selection evidence across views without buildi
     assert.equal(calls, 1, 'one selector calculation for the snapshot membership row');
     const html = D.renderRecordPlaceholder(p);
     assert.match(html, /class="rec rec-shell"/);
-    assert.match(html, /data-search="[^"]*bld-2099-7100/);
+    assert.doesNotMatch(html, /data-search=/, 'the search text is the record\'s, not the row\'s (7.11)');
+    assert.match(D.recordSearchText(p), /bld-2099-7100/);
     assert.doesNotMatch(html, /details-btn|class="tracks"/);
   } finally { D.RECORD_SELECTORS.historic = select; }
 });
@@ -590,7 +591,9 @@ test("compact issued rows retain clocks, cross-view flags and escaped search evi
   assert.match(html,/data-hasplan="1"/);
   assert.match(html,/data-hasisd="1"/);
   assert.match(html,/data-isd-days="\d+"/);
-  assert.match(html,/&lt;a&gt; &quot;quoted&quot; &amp; y/);
+  // 7.11: the search text stays with the record; the row holds no copy to escape.
+  assert.match(D.recordSearchText(p),/x <a> "quoted" & y/);
+  assert.doesNotMatch(html,/<a>|data-search=/);
   assert.doesNotMatch(html,/data-plan-(days|stxt|rev|cat)=/);
 });
 

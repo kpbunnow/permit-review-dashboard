@@ -97,6 +97,23 @@ function recordFacts(p){
   return hit;
 }
 
+// Everything a search can find on a record, lower case (buildSearchBlob):
+// built once per snapshot and kept with its facts, not in a page attribute
+// (refactoring plan R4, 7.11). Before, every row carried it as data-search,
+// built again when the row was drawn in full, and the filter read it back
+// off the element. For the issued permits that is the bulk of the list's
+// HTML, contacts included.
+function recordSearchText(p){
+  var facts = recordFacts(p);
+  if (facts.search === undefined)
+    facts.search = buildSearchBlob(p, Object.values(p.contacts), Object.values(p.designers));
+  return facts.search;
+}
+function rowSearchText(r){
+  var p = STATE.byId ? STATE.byId.get(r.getAttribute("data-record-id")) : null;
+  return p ? recordSearchText(p) : "";
+}
+
 function clockDays(x){
   if (x === null || x === undefined || x === "") return null;
   var n = parseInt(x, 10);

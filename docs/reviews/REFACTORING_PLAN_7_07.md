@@ -156,6 +156,16 @@ The work:
 Keep an optimization only if it shows a repeatable improvement over the R1
 baseline.
 
+**Status: done in 7.11.**
+- Results and the one trade-off (the first search builds the search text) are in
+  [PERFORMANCE.md](../PERFORMANCE.md#refresh-reuse-711-plan-r4).
+- Equivalence is checked by `tests/js/refresh-reuse.test.js` and the browser
+  scenario "7.11".
+- Not done, because they don't pay for their risk:
+  - Reusing row HTML between refreshes: comparing rows costs about as much as
+    drawing them.
+  - Merging only the changed source: identity and companions cross sources.
+
 ## R5: standardize SQL sources and views
 
 R5 depends on R1–R4.
