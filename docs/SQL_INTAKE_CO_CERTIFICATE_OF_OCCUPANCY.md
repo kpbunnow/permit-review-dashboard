@@ -3,9 +3,10 @@
 Working document for the planned **Certificate of Occupancy** tab. It follows
 the [intake template](SQL_SOURCE_INTAKE_TEMPLATE.md). Rules marked
 **Decided** come from the maintainer (December 19, 2026). Facts marked
-**Unknown** are what the counts-only probes in 7.25 are meant to settle on a
-city PC. There is no list query or page code yet. The tab is built only after
-the probe results are recorded here.
+**Unknown** were what the counts-only probes in 7.25 were meant to settle on a
+city PC. The maintainer ran them in SSMS on December 19, 2026; the
+[results](#results-city-pc-2026-12-19) are recorded below, and every assumed
+table and column exists. There is no list query or page code yet.
 
 Real record numbers, addresses and names stay out of this document. The
 maintainer's Accela screenshots were used to work out the rules and are not
@@ -34,6 +35,10 @@ kept in the repository.
 | Needs a certificate | The permit has a **COO1** fee line ("First Certificate of Occupancy"), **invoiced and paid**. A voided line never counts. No other fee code matters. |
 | Listed | From the day the permit is **issued** (Permit Issuance completed as Issued). |
 | Removed | When the **Certificate of Occupancy** workflow task is completed. |
+| Old permits | **Every** listed permit is shown, however long ago it was issued (Decided after the run: 889 were issued more than three years ago, and staff will clean them up by hand). |
+| No Fire Inspection task | A BLDNCC permit with no Fire Inspection task is **flagged** "No Fire Inspection task" for a manual check, like a missing trade (Decided after the run: 67 such permits). |
+| Task open, no fee | Issued BLDNRC/BLDNCC permits with the Certificate of Occupancy task open but no invoiced COO1 fee go in their **own clean-up group** (Decided after the run: 3,921). The maintainer handles them in Accela. |
+| Paid | The COO1 fee line's own payments cover the fee (`X4PAYMENT_FEEITEM`; Decided after the run, as the precise test: 1,353 of 1,358 lines paid). An invoiced line not yet paid keeps the permit in Waiting with "COO1 fee not paid". |
 | Trade permits | The permit's **related records** in Accela: electrical, HVAC and plumbing permits (for example BLDNRE/BLDNRH/BLDNRP under BLDNRC, BLDNCE/BLDNCH/BLDNCP under BLDNCC). Staff link them when the records are made, and the maintainer considers the links generally reliable. |
 | Not a trade permit | Any other related record, such as an Early Start permit (BLDCES). It is shown in Full details but never decides readiness. |
 | Finished | The most recent **Final** inspection (the same inspection type on every permit) has the result **Approved**, **CO Approved Open** or **CO Approved Closed**. If there is more than one Final, the most recent one decides. |
@@ -47,11 +52,15 @@ kept in the repository.
 - **Ready to issue:** the fee is invoiced and paid, the building permit's own
   Final is finished, every linked trade permit's Final is finished and, on
   BLDNCC, Fire Inspection is Approved.
-- **Waiting:** everything else that is listed. The row names what is still
-  open, for example "Electric: latest Final Failed" or "Fire Inspection not
-  approved".
-- **Flags:** a missing trade, a closed-out trade, or a fee that is invoiced
-  but not paid. Flags appear in either group. A permit with no trade linked is
+- **Waiting:** everything else with the COO1 fee invoiced. The row names
+  what is still open, for example "Electric: latest Final Failed" or "Fire
+  Inspection not approved".
+- **Clean-up: task open, no COO1 fee:** issued BLDNRC/BLDNCC permits whose
+  Certificate of Occupancy task is open with no invoiced COO1 line. The row
+  says which: no COO1 line, COO1 assessed but not invoiced, or COO1 voided or
+  credited.
+- **Flags:** a missing trade, a closed-out trade, no Fire Inspection task on
+  BLDNCC, or a fee that is invoiced but not paid. Flags appear in either group. A permit with no trade linked is
   never called ready silently: it is Ready with the flag shown.
 
 ### Proposed row (for discussion when the tab is built)
@@ -69,13 +78,14 @@ Inspections links already in Full details.
 | Source | Live Accela through the ERDBPROD linked server, as every live query | Same route as existing queries |
 | Issued | `GPROCESS` task Permit Issuance, `SD_APP_DES` Issued, `SD_CHK_LV2` Y (as `ISSUED_CANDIDATE_FROM_SQL`) | Verified for the issued list |
 | Certificate task | `GPROCESS` task named **Certificate of Occupancy**; completed = `SD_CHK_LV2` Y | Name seen in Accela; completion flag as other tasks |
-| Fire task | `GPROCESS` task **Fire Inspection**, status `SD_APP_DES` Approved | Name seen in Accela; status Decided, **Unknown** in data |
-| Fee line | `F4FEEITEM`: `GF_COD` = COO1, `GF_ITEM_STATUS_FLAG` INVOICED, `REC_STATUS` A | `F4FEEITEM` and the status flag are verified; `GF_COD` **Unknown** |
-| Paid | Payments on the line (`X4PAYMENT_FEEITEM.FEE_ALLOCATION` by `FEEITEM_SEQ_NBR`) at least the fee, or the permit balance (`BPERMIT_DETAIL.BALANCE`) at zero | **Unknown** which is reliable |
-| Related records | `XAPP2REF`: parent in `B1_MASTER_ID1..3`, related record in `B1_PER_ID1..3`, `REC_STATUS` A | **Unknown** (Accela's standard table, not yet checked here) |
-| Trade of a related record | `B1PERMIT.B1_PER_CATEGORY`: New Electrical, New HVAC, New Plumbing (seen in Accela's record type) | **Unknown** whether other categories also occur |
+| Fire task | `GPROCESS` task **Fire Inspection**, status `SD_APP_DES` Approved | Verified 2026-12-19: 1,045 BLDNCC candidates have the task, 789 Approved |
+| Fee line | `F4FEEITEM`: `GF_COD` = COO1, `GF_ITEM_STATUS_FLAG` INVOICED, `REC_STATUS` A | Verified 2026-12-19: columns exist; 1,369 permits with a COO1 line, 1,358 invoiced |
+| Paid | Payments on the line (`X4PAYMENT_FEEITEM.FEE_ALLOCATION` by `FEEITEM_SEQ_NBR`) at least the fee | Verified 2026-12-19 and chosen: 1,353 of 1,358 paid (the permit-balance test found 1,347, since other fees can be owed) |
+| Related records | `XAPP2REF`: parent in `B1_MASTER_ID1..3`, related record in `B1_PER_ID1..3`, `REC_STATUS` A | Verified 2026-12-19: columns exist; 40,178 links under BLDNRC/BLDNCC permits. The parent is the master side: 3,978 links have one of these permits as the related record instead, which the tab does not follow |
+| Trade of a related record | `B1PERMIT.B1_PER_CATEGORY`: New Electrical, New HVAC, New Plumbing (seen in Accela's record type) | Verified 2026-12-19: 2,383 trade links on candidates; 417 other related records (Early Start and the like), which never decide readiness |
 | Final inspection | `G6ACTION`: `G6_ACT_TYP` Final, result in `G6_STATUS`, resulted = `INSP_RESULT_TYPE` set and not Rescheduled, latest by completed date then number (as the issued inspection summary) | Type and results Decided; mapping as existing queries |
-| Closed-out statuses | `B1_APPL_STATUS` Void, Voided, Withdrawn or Expired | **Unknown** exact wording |
+| Closed-out statuses | `B1_APPL_STATUS` Void, Voided, Withdrawn or Expired | Found 60 linked trade permits, 2026-12-19; other wordings are not ruled out |
+| Final inspection results | Final, Approved / CO Approved Open / CO Approved Closed | Verified 2026-12-19: 835 of 963 building permits with a resulted Final are approved; 1,309 linked trade permits approved, 162 another result |
 
 ## Counts-only probes (7.25)
 
@@ -129,17 +139,48 @@ Things to look for:
 - A large `db_co_other_links` means more related-record categories than
   electrical, HVAC, plumbing and Early Start; their names are then needed.
 
-## Results (city PC)
+## Results (city PC, 2026-12-19)
 
-| Date | Version | Check | Count | Notes |
-|---|---|---|---|---|
-| Unknown | 7.25 | — | — | Not run yet |
+Run by the maintainer in SSMS (the same checks as 7.25's `db_co_*`). Part 1
+listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
+`F4FEEITEM`; Parts 2 to 4 ran without error.
+
+| Check | Count | Reading |
+|---|---|---|
+| `db_co_issued_open` | 5,279 | Issued BLDNRC/BLDNCC with the certificate task not completed |
+| `db_co_fee_any` | 1,369 | With an active COO1 line (about 1 in 4: the fee, not the task, marks the need) |
+| `db_co_fee_new` | 10 | COO1 assessed, not invoiced |
+| `db_co_fee_other` | 14 | COO1 voided or credited |
+| `db_co_candidates_live` | 1,358 | The list (COO1 invoiced) |
+| `db_co_fee_paid` | 1,353 | COO1 line fully paid |
+| `db_co_balance_zero` | 1,347 | Nothing owed on the permit |
+| `db_co_commercial` | 1,112 | BLDNCC (82%) |
+| `db_co_task_active` | 771 | Certificate task active now |
+| `db_co_no_task` | 0 | Every candidate has the task |
+| `db_co_task_no_fee` | 3,921 | Task open, no invoiced COO1: the clean-up group |
+| `db_co_older` | 889 | Issued more than three years ago (all listed) |
+| `db_co_building_final` | 963 | Building permit has a resulted Final (395 have none) |
+| `db_co_building_final_approved` | 835 | Its latest Final approved |
+| `db_co_fire_task` | 1,045 | BLDNCC with a Fire Inspection task (67 without: flagged) |
+| `db_co_fire_approved` | 789 | Fire Inspection Approved |
+| `db_co_relations_live` | 40,178 | Related-record links under BLDNRC/BLDNCC (any status) |
+| `db_co_relations_reverse` | 3,978 | These permits as the related record (not followed) |
+| `db_co_linked_electrical` | 689 | Candidates with an electrical permit linked (51%) |
+| `db_co_linked_hvac` | 891 | With HVAC (66%) |
+| `db_co_linked_plumbing` | 745 | With plumbing (55%) |
+| `db_co_no_trade` | 318 | With no trade permit (23%: flagged) |
+| `db_co_trade_links` | 2,383 | Linked trade permits |
+| `db_co_other_links` | 417 | Other related records |
+| `db_co_trade_closed_out` | 60 | Linked trade permits voided, withdrawn or expired (flagged) |
+| `db_co_trade_final_approved` | 1,309 | Latest Final approved |
+| `db_co_trade_final_other` | 162 | Latest Final another result (912 have none yet) |
+| `db_co_ready` | 508 | Meet every rule but paid (about 37%) |
 
 ## After the probe run
 
-1. Record the counts above and correct the mapping table.
-2. Settle the paid test and any cut-off for old records.
-3. Then build the tab: a fixed list query with one row per candidate (its
+1. Done (2026-12-19): counts recorded, mapping confirmed, paid test and
+   old-permit, Fire and clean-up decisions made.
+2. Build the tab: a fixed list query with one row per candidate (its
    trades, latest Final results, fire and fee state), a companion source for
    the linked permits, a `REVIEW_TYPES` entry with its own selector, the two
    groups and the flags, a browser scenario and the manual. That build is a
