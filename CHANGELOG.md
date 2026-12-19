@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.27
+
+- Certificate of Occupancy now holds stale or conflicting evidence for review, rejects duplicate records and explains incomplete related records. Search by linked permit number. The readiness count now checks payment and closed-out trades and follows the same missing Fire rule as the trial.
+
 ## 7.26
 
 - Building Code Review has a new tab, **Certificate of Occupancy** (a trial). It lists issued new residential (BLDNRC) and new commercial (BLDNCC) permits from the day they are issued until their Certificate of Occupancy task is completed, however old. It loads when the tab is opened, read live from Accela.

@@ -1,12 +1,12 @@
 # SQL intake: Certificate of Occupancy (CO1)
 
-Working document for the planned **Certificate of Occupancy** tab. It follows
+Working document for the trial **Certificate of Occupancy** tab. It follows
 the [intake template](SQL_SOURCE_INTAKE_TEMPLATE.md). Rules marked
 **Decided** come from the maintainer (December 19, 2026). Facts marked
 **Unknown** were what the counts-only probes in 7.25 were meant to settle on a
 city PC. The maintainer ran them in SSMS on December 19, 2026; the
 [results](#results-city-pc-2026-12-19) are recorded below, and every assumed
-table and column exists. There is no list query or page code yet.
+table and column exists. The list and page shipped as a trial in 7.26. Full-query acceptance is pending.
 
 Real record numbers, addresses and names stay out of this document. The
 maintainer's Accela screenshots were used to work out the rules and are not
@@ -14,7 +14,7 @@ kept in the repository.
 
 ## Request and ownership
 
-- **Working source ID:** `certificates` (proposed). The tab is named
+- **Source ID:** `certificates`. The tab is named
   **Certificate of Occupancy** (Decided).
 - **Staff question:** which issued building permits need a certificate of
   occupancy, and which of those are ready to issue now? Today staff check by
@@ -119,7 +119,7 @@ expected" is itself an answer: send it as it is.
 | `db_co_trade_final_approved`, `db_co_trade_final_other` | linked trade permits whose latest Final is finished, or another result | the Final type and results |
 | `db_co_building_final`, `db_co_building_final_approved` | candidates with a resulted Final; with a finished one | the same, on the building permit |
 | `db_co_fire_task`, `db_co_fire_approved` | BLDNCC candidates with a Fire Inspection task; with it Approved | the Fire wording |
-| `db_co_ready` | candidates meeting every rule except paid | the size of Ready to issue |
+| `db_co_ready` | from 7.27, paid candidates with approved Finals, no closed-out trade and Fire approval if the commercial task exists | compare with Ready before local data-quality checks |
 
 ### What to send back
 
@@ -174,7 +174,7 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
 | `db_co_trade_closed_out` | 60 | Linked trade permits voided, withdrawn or expired (flagged) |
 | `db_co_trade_final_approved` | 1,309 | Latest Final approved |
 | `db_co_trade_final_other` | 162 | Latest Final another result (912 have none yet) |
-| `db_co_ready` | 508 | Meet every rule but paid (about 37%) |
+| `db_co_ready` | 508 | Historical 7.25 count before payment and closed-out checks, requiring a commercial Fire approval. Do not use as a Ready target. |
 
 ## After the probe run
 
@@ -189,7 +189,16 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
    in one place. Its population is `CO_LIST_FROM_SQL` (an invoiced COO1 fee
    or the task open), counted by `db_certificates_live`; on the city run that
    is about 1,358 + 3,921 permits.
-3. Pending: run `--diagnose --database` on a city PC (`db_certificates_live`),
-   open the tab, and spot-check a few Ready to issue and Waiting permits
-   against Accela. `FOR XML PATH` and `OUTER APPLY` in the full query have only
+3. In 7.27 the readiness count shares payment and Fire tests with the list.
+   At least one active invoiced COO1 line must be covered by its own allocations.
+   Check split invoices and multiple Fire tasks separately with the owner.
+   A missing commercial Fire task flags a manual check. An unreadable Fire
+   flag, broken trade link or closed-out trade keeps an invoiced permit Waiting.
+4. Pending: run `--diagnose --database` on a city PC (`db_certificates_live`),
+   open the tab under both pilot accounts, compare unfiltered totals and
+   `db_co_ready` at the same time, and reconcile discrepancies against Accela.
+   Check residential and commercial, several fees, absent and pending Fire,
+   older permits, later failed Finals, missing and voided trades, clean-up
+   and removal after completion. Record only the version, date, aggregate
+   counts, timings, pass/fail and unavailable cases. `FOR XML PATH` and `OUTER APPLY` in the full query have only
    been checked as text here.

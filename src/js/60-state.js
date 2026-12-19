@@ -60,6 +60,7 @@ var STATE = {
   recordFacts: new Map(), // record id -> the row's filter and age state (recordFacts)
   landReadiness: null,    // record id -> LM readiness (landReadinessFor)
   onlineBlocked: false,   // Online Permits cannot verify its scope
+  certificateCurrent: false,
   evidenceKey: null,      // which issuance evidence this snapshot used
   workTaskCache: null,    // My work's per-record answers for this snapshot
   workQualityCache: null,
