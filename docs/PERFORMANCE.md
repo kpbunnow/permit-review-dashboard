@@ -530,3 +530,123 @@ Heap, row counts and page size are unchanged. The other steps moved by less than
   - It loads every report, changes the main report and Site Plan, and refreshes.
   - It then compares the page with a fresh load of the same reports, in Building Code, Zoning, Sign/Letter, Historic and Site Plan.
   - It compares the count line, the queue chips, each row's text (staff, age, readiness) in order, the Copy list and the printed list.
+
+## Release verification (7.15 → 7.16, plan R7)
+
+R7 of [the refactoring plan](reviews/REFACTORING_PLAN_7_07.md) repeats the R1 baseline above on the same machine type, kernel, browser and synthetic data. It also compares what staff see, and checks every load limit at its edge. The only change to the page in 7.16 is the wording of an over-limit notice (see Limits below), so the 7.15 timings stand for 7.16.
+
+### How it was run
+
+- **Same as R1:** Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, 17 GB, Linux 6.18.44, Chromium 158.0.8127.88 headless, 1600x900. Data and sizes are the table in [Machine and data](#machine-and-data).
+- **Builds:** 7.08 (the R1 build) and 7.15, alternated workload by workload on the same day, 5 runs each, every run in a fresh browser. Running 7.08 again today matters: the container's speed drifts from day to day, so the fair comparison is 7.08 today against 7.15 today, not against the R1 numbers.
+- **Raw results:** every run of both builds is in [perf/r7_7_15.json](perf/r7_7_15.json).
+- **Command:** `BASELINE_HTML=old.html BASELINE_OUT=old.json NODE_PATH=$(npm root -g) node tools/perf_baseline.cjs main` for each build and workload.
+
+### Results (ms; median, with p95 in brackets)
+
+p95 is nearest rank, so with 5 runs it is the slowest run. A change under about 10% is within the run-to-run spread on this machine.
+
+| Step | 7.08 | 7.15 | Change |
+|---|---:|---:|---:|
+| **main** (2,000 permits) | | | |
+| Cold load to ready | 1,505 (1,730) | 1,475 (1,516) | −2% |
+| Building Code → Zoning | 256 (292) | 279 (334) | +9% |
+| Search | 269 (284) | 288 (298) | +7% |
+| Clear search | 267 (282) | 286 (312) | +7% |
+| Category filter | 177 (186) | 184 (201) | +4% |
+| Refresh Assignments only | 722 (808) | 675 (759) | −7% |
+| Refresh all | 723 (788) | 672 (830) | −7% |
+| **issued** (50,000 permits) | | | |
+| Open Issued permits | 6,954 (7,774) | 6,878 (7,211) | −1% |
+| Queue: Needs Next Inspection | 1,013 (1,029) | 864 (981) | −15% |
+| Back to all issued | 700 (867) | 733 (767) | +5% |
+| Search | 730 (881) | 1,052 (1,116) | **+44%** |
+| Clear search | 686 (888) | 646 (751) | −6% |
+| Refresh inspection summary only | 4,887 (5,553) | 4,275 (4,666) | −13% |
+| Refresh all | 8,710 (9,255) | 7,840 (8,636) | −10% |
+| **siteplan** (2,000 records, 25,000 subtasks) | | | |
+| Open Site Plan Review | 3,111 (3,527) | 2,682 (3,173) | −14% |
+| Search | 576 (643) | 589 (733) | +2% |
+| Clear search | 498 (530) | 481 (557) | −3% |
+| Category filter | 314 (380) | 283 (350) | −10% |
+| Refresh Site Plan only | 3,253 (3,476) | 3,301 (3,942) | +1% |
+| **combined** (all of the above) | | | |
+| Cold load | 1,660 (1,761) | 1,447 (1,702) | −13% |
+| Open Issued permits | 7,161 (7,409) | 6,537 (6,577) | −9% |
+| Issued search | 771 (847) | 1,092 (1,380) | **+42%** |
+| Issued refresh, inspection summary only | 4,938 (5,366) | 4,433 (4,631) | −10% |
+| Issued refresh all | 8,824 (9,515) | 8,031 (8,525) | −9% |
+| Open Site Plan Review | 6,931 (7,275) | 5,685 (6,207) | −18% |
+| Site Plan search | 699 (741) | 753 (771) | +8% |
+| Refresh Site Plan only | 6,493 (8,032) | 6,039 (6,411) | −7% |
+
+### Memory, render and page size (median)
+
+| Workload | Heap at end, 7.08 → 7.15 (MB) | Last full render, 7.08 → 7.15 (ms) | DOM nodes (both) |
+|---|---:|---:|---:|
+| main | 14 → 15 | 345 → 289 (−16%) | 76,223 |
+| issued | 146 → 174 (**+19%**) | 2,253 → 1,755 (−22%) | 80,778 |
+| siteplan | 84 → 85 | 1,049 → 916 (−13%) | 342,784 |
+| combined | 335 → 340 | 2,099 → 1,922 (−8%) | 417,428 |
+
+Parse times are unchanged within the spread. For example, issued contacts took 1,240 → 1,157 ms and Site Plan took 1,210 → 1,250 ms. The page draws exactly the same number of DOM nodes in both builds.
+
+### What changed, and why
+
+- **Faster:**
+  - Refreshes are 7–13% faster, and full redraws 8–22% faster, at every size. This is the R4 reuse: day counts, view membership and record facts are worked out once per refresh.
+  - Opening Site Plan is 14–18% faster.
+  - Site Plan still slows down when 50,000 issued permits are loaded (2.7 s alone against 5.7 s combined). The gap is smaller than in 7.08 (3.1 s against 6.9 s).
+- **Slower: the first search of 50,000 issued permits (+0.3 s).**
+  - Since 7.11 the search text is built once per refresh, when it is first needed, and kept in memory instead of being copied into every row of the page. So the first search after a load or refresh pays for building it.
+  - This is the known R4 trade-off. It is the only step that got noticeably slower, and it stays near one second at the plan's 50,000 issued permits.
+  - On the 2,000-permit lists the difference is within the spread.
+- **More memory with Issued permits (+28 MB at 50,000 permits).** This is probably the same search text, now held in memory instead of in the page, plus the per-refresh view membership index. The combined page grew by only 5 MB (335 → 340 MB). These memos hold one entry per record number (`recordFacts` in `36-record-facts.js`; the membership index is per snapshot in `60-state.js`). So they are bounded by the number of records and replaced, not added to, at a refresh. Memory over many refreshes in a row was not measured.
+- **Not measured here:** the server and SQL side (answers come instantly from a local test server) and staff PCs. Both are named as workstation checks in [RELEASE_ACCEPTANCE.md](RELEASE_ACCEPTANCE.md#release-candidate-716-plan-r7).
+
+### Limits
+
+`python tools/stress_limits.py [DIR]` takes the same synthetic answers (`node tools/perf_baseline.cjs --dump DIR` writes them) and checks each one with the server's own answer check and the view's own payload budget. It then builds the largest answer that fits each budget and the smallest that does not, one row, byte or character over. No database or PowerShell is used.
+
+The browser generators leave out contract columns the page does not read, and leave optional columns off rows that have nothing to say. A real database answer has every column on every row, so the tool adds the missing ones with synthetic values before checking, and lists which.
+
+| Answer | Rows | MB | Share of row budget | Share of byte budget | Result |
+|---|---:|---:|---:|---:|---|
+| Assignments (`tasks`) | 4,000 | 1.0 | no budget | no budget | accepted |
+| Issued permits | 50,000 | 18.7 | 56% | 28% | accepted |
+| Issued permit contacts | 150,000 | 29.0 | 50% | 43% | accepted |
+| Issued permit inspections | 50,000 | 11.7 | 56% | 35% | accepted |
+| Active workflow (report) | 2,000 | 1.0 | no budget | no budget | accepted |
+| Site Plan (report) | 27,000 | 25.7 | no budget | no budget | accepted |
+
+At every edge, all 18 cases behaved as expected:
+- **Accepted:** an answer exactly at the row budget, at the byte budget, or with one value exactly at the character budget.
+- **Refused whole with a 413:** one row, byte or character over. The 413 names the source.
+- **Budgets checked:** Issued permits (90,000 rows, 64 MiB, 8,192 characters), contacts (300,000 rows, 64 MiB, 4,000 characters) and inspections (90,000 rows, 32 MiB, 400 characters).
+
+**What staff see** is checked in the browser by the scenario "an over-limit answer is refused whole; a refresh keeps the earlier copy and says so" (`tools/smoke/issuance.cjs`):
+- **First load over the limit:** no list. The notice names the limit and says to ask the maintainer.
+- **A later over-limit refresh:** the earlier copy stays with its age, its badge says the refresh failed, and the Incomplete information flag says so.
+- **Bug found by this check, fixed in 7.16:** the page showed the limit wording only for sources with a byte cap set on the page, and none has one. Every database source therefore showed "HTTP 413" and "Retry", and retrying cannot help.
+
+### What staff see, before and after
+
+`NODE_PATH=$(npm root -g) node tools/compare_releases.cjs OLD.html NEW.html [OUT.json]` loads two built pages against the same local synthetic answers, with the same clock and headers.
+
+**What it reads:** it opens every section and view (17 screens: the four review views, Online Permits and its three queues, No-review issuance, Issued permits and its six queues, and Site Plan Review). On each screen it reads the status and warning lines, the source badges, the Incomplete information flag, the count line, the queue chips and cards, and the text of every listed row, in order.
+
+**Scenarios:**
+- normal
+- empty sources
+- stale answers (old fetch time, daily copy)
+- failed sources
+- a failed refresh that keeps the earlier copy
+- partly loaded (Assignments, contacts and inspections failing)
+- duplicated rows
+- a refresh that reopens a finished review and a finished LM subtask
+
+**Result, 7.07 (before the refactoring) against 7.15:** 0 differences in 136 screen readings across all 8 scenarios. No page errors in either build.
+
+**Checking the checker:** it was run against a copy of 7.15 with one button label changed. It reported 184 differences in all 8 scenarios, so an empty result means the screens really match. Use `COMPARE_KEEP=1` to save the readings and confirm each screen was read.
+
+**Changes this tool does not show:** the deliberate changes in 7.09 and 7.10 appear only with a filter that picks a permit's second open task, or inside an open Full details window. The browser scenarios for those releases cover them.

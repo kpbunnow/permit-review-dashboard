@@ -158,6 +158,51 @@ Before distribution, also verify on a city machine, in the desktop app window:
 |---|---|---|---|---|---|
 | 5.42 | Pending city-machine acceptance | — | Not manually verified | Not manually verified | Automated checks only |
 
+## Release candidate 7.16 (plan R7)
+
+This is the release-readiness record for the end of [the refactoring plan](reviews/REFACTORING_PLAN_7_07.md) (7.08–7.16). All of it was done with synthetic data and mocks. No city system was contacted.
+
+### Automated (done)
+
+| Check | Result |
+|---|---|
+| Windows, Ubuntu and every browser group, Edge included, on the exact pull request revision | Required before merge. The R7 pull request was merged only after all of them passed on its head revision. |
+| Local run of the checks in `AGENTS.md`: build and `--check`, Python tests, inline script check, `node --test`, pyflakes, source manifest, envelope fixture and manual `--check` | Pass |
+| Browser suite (`node tools/browser_smoke.cjs`), including the new over-limit scenario | Pass |
+| Speed and memory at the plan's sizes, 7.08 against 7.15, median and p95 | [Documented](PERFORMANCE.md#release-verification-715--716-plan-r7). Refreshes and redraws are faster. The first search of 50,000 issued permits is +0.3 s, with +28 MB of memory. |
+| Load limits at their edges (`tools/stress_limits.py`) | 18 of 18 as expected. The plan's sizes use 50–56% of the row budgets and 28–43% of the byte budgets. |
+| What staff see, 7.07 against 7.15 (`tools/compare_releases.cjs`), in 8 situations: normal, empty, stale, failed, failed refresh, partly loaded, duplicated, reopened | 0 differences in 136 screen readings |
+| R6 modules in every package (`source_registry.py`, `source_fallback.py`, `diagnostics.py`) | In `VERSION_FILES`, checked by `tests/test_release.py` |
+
+Found and fixed in 7.16: an over-limit database answer showed only "HTTP 413" and "Retry". It now names the load limit and says to ask the maintainer.
+
+### Outstanding before deployment (city workstation)
+
+None of these can be done in the development container. Record each one separately, with date, version and pass, fail or blocked, and no record details or staff names.
+
+1. **City SQL performance.**
+   - Run `--diagnose --database` and the [SQL audit steps](SQL_DEVELOPMENT_LOOP.md) on 7.16.
+   - Compare the three slowest SQL and end-to-end times with the last recorded baseline and with Support details.
+   - R6 moved code but changed no query or time limit, so a change in SQL time points to the database, not the release.
+2. **The update arrives whole.**
+   - After updating from the previous release, confirm `versions/7.16/` holds `source_registry.py`, `source_fallback.py` and `diagnostics.py`.
+   - Confirm the dashboard starts from the desktop shortcut with no console window.
+3. **Connection checks read the same.**
+   - Run `--diagnose` (and **Report a problem**'s connection checks) on 7.15 and 7.16 on the same computer.
+   - The checks, their order and their wording should match. Only timings and the version should differ.
+4. **Over-limit notice.** If a source is ever refused as over its limit, confirm the notice names the limit, and that any earlier copy stays on screen with its age.
+5. **Large lists on a staff PC.**
+   - Open Issued permits and Site Plan Review with today's full data.
+   - Note the open, first search and refresh times from Support details (redraw step timings).
+   - Compare them with the container's relative changes. A first search of Issued permits a little slower than later ones is expected.
+6. **Second-account checks.** Repeat the role-sensitive checks in [Repeat for each release](#repeat-for-each-release) with a second authorized account.
+7. **Staff acceptance.**
+   - Staff use 7.16 for a normal working day in Building Code Review, Online Permits, Issued permits and Site Plan Review.
+   - Report anything that reads or behaves differently from 7.07.
+   - The automated comparison found no difference, so any report is a finding to investigate.
+
+Rollback: 7.15 and 7.07 are both known-good earlier versions (see [Rollback](#rollback)).
+
 ## Site Plan Review (7.07)
 
 **Pending city verification.** The previous 30-day results still apply to that scope. Use a city workstation with read access and compare against Accela without changing a record.

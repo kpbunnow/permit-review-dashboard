@@ -7516,7 +7516,11 @@ function fetchReportTextOnce(provider){
       return readReportBody(response, provider.maxBytes || 0, provider.label).then(function(body){
       var text = body.text;
       if (!response.ok) {
-        if (response.status === 413 && provider.maxBytes) throw reportLimitError(provider.label);
+        // 7.16: the dashboard server answers 413 only when a source is past
+        // its load limit (its payload budget), whether or not the page sets a
+        // byte limit of its own. Before, a source without one showed only
+        // "HTTP 413" and "Retry", and retrying cannot help.
+        if (response.status === 413) throw reportLimitError(provider.label);
         throw new Error("HTTP " + response.status + "\n\n" + text);
       }
       var token = response.headers.get("X-Dashboard-Snapshot");

@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.16
+
+- When a database source is larger than the dashboard's safe load limit, its notice now says so and says to ask the maintainer to review the limit. Before, the Issued permits, Online Permits and other database sources showed only "HTTP 413" with advice to retry, which cannot help. As before, the over-limit answer is not used and any earlier copy stays on screen with its age.
+- Release verification (refactoring plan R7): speed and memory at the plan's sizes were measured against 7.08, what staff see in every view was compared with 7.07 (before the refactoring) in eight situations, and every load limit was checked at its edge. The results and the checks still to do on a city computer are in the developer documents. No other change to what staff see.
+
 ## 7.15
 
 - Maintenance (refactoring plan R6, last step): what the connection checks (`--diagnose` and **Report a problem**) say about each report, the database and the Inspections section moved into their own program file, `diagnostics.py`, which ships with every release. The checks, their order and their wording are unchanged. The server itself now keeps only start-up, shutdown and answering requests. No change to what staff see.

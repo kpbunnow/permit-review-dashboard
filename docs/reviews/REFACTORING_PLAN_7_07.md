@@ -303,3 +303,29 @@ synthetic stress sizes are not measured city volumes:
 - Automated checks use synthetic fixtures and mocks only.
 - No new production views or framework migrations in this maintenance
   release.
+
+**Status: done in 7.16.** Results in
+[PERFORMANCE.md](../PERFORMANCE.md#release-verification-715--716-plan-r7); the
+release record and the outstanding workstation checks in
+[RELEASE_ACCEPTANCE.md](../RELEASE_ACCEPTANCE.md#release-candidate-716-plan-r7).
+
+- **Measurements:** the R1 workloads were run again on the same machine type,
+  browser and data, alternating 7.08 and 7.15, 5 cold runs each, with median
+  and p95. Refreshes are 7–13% faster and full redraws 8–22% faster. Opening
+  Site Plan is 14–18% faster. The first search of 50,000 issued permits is
+  0.3 s slower (+42–44%), and Issued permits hold 28 MB more memory: the R4
+  search text, now built when first needed and kept in memory. Raw runs:
+  `docs/perf/r7_7_15.json`.
+- **Limits:** `tools/stress_limits.py` checks the same answers with the
+  server's own answer check and budgets, then checks each budget at its edge
+  (18 of 18 as expected). In the browser, an over-limit answer is refused
+  whole, and a later over-limit refresh keeps the earlier copy. This check
+  found that the page showed only "HTTP 413" with "Retry"; fixed in 7.16.
+- **What staff see:** `tools/compare_releases.cjs` read every section and
+  view of 7.07 and 7.15 in 8 situations (normal, empty, stale, failed, failed
+  refresh, partly loaded, duplicated, reopened): 0 differences in 136
+  readings. A copy with one label changed showed 184, so the tool does detect
+  changes.
+- **Outstanding:** city SQL performance, second-account checks and staff
+  acceptance, plus confirming the update and connection checks on a city
+  computer, are named in the release record. None is claimed here.

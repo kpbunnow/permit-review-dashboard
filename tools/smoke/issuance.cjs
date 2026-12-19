@@ -858,4 +858,38 @@ module.exports = async function (scenario, origin) {
       await p.locator('#queuePreset').selectOption('view:nextinsp'); await count(p, 1);
       assert.match(await p.locator('.rec[data-record-id="ISD-2026-0302"]').innerText(), /Last inspection .*\(Approved, Example Framing\)/);
     });
+    await scenario("7.16 (plan R7): an over-limit answer is refused whole; a refresh keeps the earlier copy and says so", async p=>{
+      const day=new Date();day.setDate(day.getDate()-5);
+      const iso=day.getFullYear()+'-'+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0')+'T09:00:00';
+      const body='<Report xmlns="DashboardIssuedPermits" Name="DashboardIssuedPermits" DashboardSource="database"><Issued><Details_Collection>'+
+        '<Details RecordID="ISD-2099-7701" IssuedDate="'+iso+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" Address="1 EXAMPLE ST" />'+
+        '<Details RecordID="ISD-2099-7702" IssuedDate="'+iso+'" Status="Issued" RecordGroup="Permitting" RecordType="Building" Address="2 EXAMPLE ST" />'+
+        '</Details_Collection></Issued></Report>';
+      // The server's own 413 wording (serve_dashboard._limit_hint).
+      const limit="The Issued permits data exceeds the dashboard's safe load limit; this answer was not used. An earlier copy, if available, remains visible with its age. Ask the dashboard maintainer to review this source's load limit with the DBA.";
+      let over=true;
+      await p.route('**/db/issued.xml',r=>over?r.fulfill({status:413,contentType:'text/plain',body:limit}):
+        r.fulfill({contentType:'application/xml',headers:{'X-Dashboard-Freshness':'live','X-Dashboard-Schema':'3'},body}));
+      await p.goto(origin);await count(p,4);await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await p.locator('input[name=rt][value=issued]').locator('..').click();
+      await p.waitForFunction(()=>{const b=document.querySelector('.src-badge[data-report=issued]');return b&&b.getAttribute('data-state')!=='loading';});
+      // Refused whole: no list, the limit named, never "HTTP 413" alone.
+      const banner=()=>p.locator('#sourceBanner').innerText();
+      assert.match(await banner(),/could not be loaded \(The Issued permits data exceeds the dashboard's safe load limit; this answer was not used\./);
+      assert.match(await banner(),/Ask the maintainer to review this source's load limit/);
+      assert.doesNotMatch(await banner(),/HTTP 413/);
+      assert.equal(await p.locator('.rec:not(.hidden)').count(),0);
+      assert.equal(await p.locator('.src-badge[data-report=issued]').getAttribute('data-state'),'unavailable');
+      assert.match(await p.locator('#viewIncomplete').innerText(),/Issued permits could not be loaded/);
+      // A good answer, then an over-limit refresh: the earlier copy stays, with its age.
+      over=false;
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,2);
+      over=true;
+      await p.locator('#refreshBtn').click();await p.waitForFunction(()=>!document.getElementById('refreshBtn').disabled);
+      await count(p,2);
+      assert.match(await banner(),/could not be refreshed \(The Issued permits data exceeds the dashboard's safe load limit.*Showing the copy loaded/s);
+      assert.equal(await p.locator('.src-badge[data-report=issued]').getAttribute('data-state'),'stale');
+      assert.match(await p.locator('#viewIncomplete').innerText(),/Issued permits could not be refreshed; the copy shown is from/);
+    });
 };
