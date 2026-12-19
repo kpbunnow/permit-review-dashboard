@@ -97,6 +97,51 @@ unrepresented turn/conditional restrictions, noon/afternoon factors and the
 three-minute transition. Recorded inspection gaps include site work and
 cannot independently validate drive times. There is no live traffic feed.
 
+## Calibrate before changing the model (7.24, INSP3)
+
+```text
+python arrival_admin.py calibrate --folder "MODEL_FOLDER" --holdout 10 --out calibration.json
+python arrival_admin.py calibrate --folder "MODEL_FOLDER" --holdout 10 --expect REPORT_HASH
+```
+
+`calibrate` answers whether a change would help staff before anything is
+exported, refitted or activated. It compares the **current** (published)
+model with a **candidate** trained only on the approved days before the
+held-out ones. Both replay the same held-out days. The training and held-out
+days are checked not to overlap, and scoring happens before any refit. The
+three-minute transition per leg is the baseline: the report states it and
+refuses a decision if it differs.
+
+- **Primary replay:** routed visits (those with a route order) in recorded
+  order. **All-visit replay**, added inspections included, is reported apart.
+  Both are replays: only the original snapshots in each computer's
+  `arrival_history` folder show what staff saw when a forecast was made.
+- For each model, overall and by trade, time of day (before 9 AM, 9 to 11, 11
+  to 1, 1 PM or later) and route position (1st, 2nd to 3rd, 4th to 6th, 7th or
+  later): sample size, mean, median and 90th-percentile absolute error,
+  **signed bias as predicted minus actual** (positive means the projection was
+  later than the inspector arrived), window width and the share inside the
+  window. A row with fewer than 30 visits is marked `*`.
+- Exclusions and coverage: inspector-days the current model cannot project,
+  added visits left out of the primary replay, and inspector-days or whole days
+  with no route order (flagged as missing original orders).
+- **Decision:** `keep`, `change` or `insufficient evidence`, against the
+  thresholds in `arrival_calibration.THRESHOLDS`. These are placeholders until
+  the maintainer and the source owner agree real ones: at least 5 held-out days
+  and 200 paired routed visits; mean error at least 2 minutes better; the 90th
+  percentile no worse; the absolute bias no more than 2 minutes worse; and at
+  most 5 points fewer actual times inside the window. `change` only says the
+  candidate met them. Exporting and activating still need their own approval
+  (the steps above and below).
+
+`--out` writes the report as canonical JSON: counts, errors and the inputs'
+hashes (each day's approval fingerprint, the street map and the published
+pack), with no record numbers and no clock time. Its `report_hash` covers all
+of it. `--expect` reruns the report from the same approved inputs and says
+whether it reproduces that hash. A different answer means an input changed
+(a day corrected in Accela, a new map or pack). Record the decision, the hash
+and the agreed thresholds with the release notes.
+
 ## Activate and verify
 
 Once you have reviewed the run, use the exact basename printed by export:

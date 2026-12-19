@@ -12,6 +12,7 @@ console (never by staff, never by the desktop app):
     python arrival_admin.py streets --folder "F:\\...\\arrival_model"
     python arrival_admin.py drives  --folder "F:\\...\\arrival_model" 2026-12-10
     python arrival_admin.py train   --folder "F:\\...\\arrival_model" [--holdout 10] [--export V [--refit]]
+    python arrival_admin.py calibrate --folder "F:\\...\\arrival_model" [--holdout 10] [--out report.json] [--expect HASH]
 
 `review` lists a day's suspect entries (AM/PM slips, a result dated off its
 scheduled day, ...) to support the maintainer's daily check; it changes
@@ -37,6 +38,15 @@ on routed visits in recorded order (added visits omitted), then as a replay of
 every recorded visit. It publishes nothing. --export writes a checked pack
 of the scored model; with --refit (6.77), of the model refitted afterwards on
 every usable day, held-out ones included.
+
+`calibrate` (7.24, roadmap INSP3) is the accuracy evaluation that comes
+before any model change: the published model beside a candidate trained on
+the earlier days only, both scored on the same held-out days before any
+refit, overall and by trade, time of day and route position
+(arrival_calibration.py). It decides keep, change or insufficient evidence
+against the agreed thresholds and publishes nothing; --out writes the
+report (no record numbers: counts, errors and the inputs' hashes), and
+--expect HASH checks it reproduces an earlier report from the same inputs.
 """
 
 import argparse
@@ -50,6 +60,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 
 import arrival_actuals
+import arrival_calibration
 import arrival_engine
 import arrival_model
 import arrival_service
@@ -407,6 +418,89 @@ def cmd_train(args, reader):
     return 0
 
 
+def cmd_calibrate(args, reader):
+    folder = _folder(args)
+    approvals = arrival_actuals.load_approvals(folder)
+    street_map = arrival_streets.load_map(folder)
+    wanted = arrival_actuals.training_days(approvals)
+    if not wanted:
+        raise arrival_actuals.ApprovalError("No approved days to calibrate on. Approve checked days first.")
+    days, pins_days = [], {}
+    for day in wanted:
+        rows = reader(day)
+        if arrival_actuals.day_state(approvals, day, rows) != "usable":
+            _out("  left out %s: data or approval input checks changed; review it and approve it again" % day)
+            continue
+        days.append((day, arrival_train.day_visits(rows)))
+        pins_days[day] = arrival_actuals.fingerprint(rows)
+    pins = {"days": pins_days, "holdout": args.holdout}
+    with open(os.path.join(folder, arrival_streets.MAP_NAME), "rb") as fh:
+        pins["street_map"] = hashlib.sha256(fh.read()).hexdigest()
+    current, why = _published_model(folder)
+    if current is not None:
+        _name, data, _sidecar = arrival_model.read_share(folder)
+        pins["current_model"] = hashlib.sha256(data).hexdigest()
+    try:
+        report = arrival_calibration.calibrate(days, street_map, args.holdout, current, pins=pins)
+    except ValueError as exc:
+        raise arrival_actuals.ApprovalError(str(exc)) from None
+    _out("Held out %d day(s), %s to %s; candidate trained on %d earlier day(s) only (none overlap); scored before any refit."
+         % (len(report["test_days"]), report["test_days"][0], report["test_days"][-1], len(report["train_days"])))
+    if current is None:
+        _out("  (no published model to compare: %s)" % why)
+    _out("Transition per leg: %.0f minutes (baseline %.0f)." % (report["baseline"]["transition_minutes"],
+                                                                report["baseline"]["expected_transition_minutes"]))
+    for name, title in (("primary", "Routed visits in recorded order (primary)"),
+                        ("all_visits", "Every recorded visit, added ones included")):
+        part = report["replays"][name]
+        _out("%s: %d of %d visits scored." % (title, part["scored_visits"], part["held_out_visits"]))
+        _calibration_table(part)
+    ex = report["exclusions"]
+    _out("Left out: %d inspector-days the published model could not project, %d added visits (primary), "
+         "%d inspector-days with no route order." % (ex["routes_current_cannot_project"], ex["added_visits_primary"],
+                                                     ex["routes_without_route_order"]))
+    for flag in report["flags"]:
+        _out("  Flag: %s" % flag.replace("_", " "))
+    verdict = report["decision"]["verdict"].replace("_", " ")
+    _out("Decision: %s." % verdict)
+    for reason in report["decision"]["reasons"]:
+        _out("  " + reason)
+    _out(report["note"])
+    _out("Report hash: %s" % report["report_hash"])
+    if args.expect:
+        _out("The report %s the expected report." % (
+            "matches" if args.expect.strip().lower() == report["report_hash"] else "does NOT match"))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(arrival_calibration.canonical(report) + "\n")
+        _out("Wrote the report.")
+    _out("Nothing was published.")
+    return 0 if not args.expect or args.expect.strip().lower() == report["report_hash"] else 1
+
+
+def _calibration_table(part):
+    """Overall numbers for both models, then each breakdown for the candidate
+    and current side by side (minutes; bias + = projected later)."""
+    def line(label, cur, cand):
+        def cell(m):
+            if not m:
+                return "%44s" % ""
+            return "%5d %6.1f %6.1f %6.1f %+6.1f %6.1f %4d%%%s" % (m["n"], m["mean_abs"], m["median_abs"], m["p90_abs"],
+                                                                m["bias"], m["window"], round(100 * m["inside"]),
+                                                                " *" if m.get("small") else "  ")
+        _out("  %-16s %s   %s" % (label, cell(cur), cell(cand)))
+    head = "    n   mean median    p90   bias window  in  "
+    _out("  %-16s %-44s   %s" % ("", "current", "candidate"))
+    _out("  %-16s %s   %s" % ("", head, head))
+    cur, cand = part["current"], part["candidate"]
+    line("overall", cur and cur["overall"], cand["overall"])
+    for key in ("by_trade", "by_time", "by_position"):
+        for group in sorted(cand[key]):
+            line(group, cur and cur[key].get(group), cand[key][group])
+    _out("  (minutes; bias + = projected later than the inspector arrived; in = share inside the window;"
+         " * fewer visits than the small-sample size)")
+
+
 def _score_table(street, pack):
     rows = (("average error (minutes)", "mae", "%.1f"), ("median error (minutes)", "median", "%.1f"),
             ("within 15 minutes", "within15", "pct"), ("within 30 minutes", "within30", "pct"),
@@ -456,6 +550,11 @@ def build_parser():
     t.add_argument("--export", metavar="VERSION", help="write a checked model/map pack and checksum; does not activate it")
     t.add_argument("--refit", action="store_true",
                    help="with --export: after scoring, refit on every usable day (the held-out ones included) and export that")
+    c = sub.add_parser("calibrate", help="compare the published model and a candidate on held-out days (publishes nothing)")
+    c.add_argument("--folder")
+    c.add_argument("--holdout", type=int, default=10, help="most recent approved days kept out of training to score on")
+    c.add_argument("--out", help="write the report as JSON (counts, errors and input hashes only)")
+    c.add_argument("--expect", metavar="HASH", help="check the report reproduces this report hash")
     act = sub.add_parser("activate", help="activate a checked exported pack, or roll back to an older compatible pack")
     act.add_argument("--folder")
     act.add_argument("name", help="immutable arrival_model_*.json basename")
@@ -484,6 +583,8 @@ def main(argv=None, reader=read_day, today=None):
                 with arrival_actuals.approval_writer(_folder(args)):
                     return cmd_train(args, reader)
             return cmd_train(args, reader)
+        if args.command == "calibrate":
+            return cmd_calibrate(args, reader)
         if args.command == "activate":
             with arrival_actuals.approval_writer(_folder(args)):
                 return cmd_activate(args)

@@ -44,6 +44,7 @@ VERSION_FILES = [
     "project_email_links.py",  # built with the dashboard from reviewed links
     "email_drafts.py",         # local, unsent Outlook messages
     "report_cache.py",         # imported by serve_dashboard.py (6.59)
+    "arrival_calibration.py",  # imported by arrival_admin.py calibrate (7.24, INSP3)
     "source_registry.py",      # imported by serve_dashboard.py (7.13)
     "source_fallback.py",      # imported by serve_dashboard.py (7.14)
     "diagnostics.py",          # imported by serve_dashboard.py (7.15)

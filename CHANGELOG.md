@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.24
+
+- Maintainers: `arrival_admin.py calibrate` reports where arrival estimates run early or late, and whether a candidate model would do better, before anything is exported or activated. It compares the published model with a candidate trained only on earlier approved days, both scored on the same held-out days before any refit, with the three-minute transition as the baseline.
+- The report gives the mean, median and 90th-percentile error, the signed bias (predicted minus actual) and the window width, overall and by trade, time of day and route position. Routed visits in recorded order are the primary replay, and every visit is reported separately. It counts exclusions and coverage, flags missing route orders and small samples, and decides keep, change or insufficient evidence against thresholds to be agreed.
+- `--out` writes the report as JSON (counts, errors and input hashes, no record numbers), and `--expect` checks that it reproduces from the same inputs. Nothing staff see changes.
+
 ## 7.23
 
 - **Full details** has a **Today's inspections** section when the Inspections section is available. It lists every inspection on today's routes for the permit, matched by agency and the three Accela record ID parts, never by the permit number or address. It says separately when inspections have not been checked yet, could not be read, are not read for today yet (after midnight in Madison), or are old.
