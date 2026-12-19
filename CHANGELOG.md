@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.25
+
+- Maintainers: `--diagnose --database` has 28 new counts-only checks (`db_co_*`) for the planned **Certificate of Occupancy** tab. They count issued BLDNRC and BLDNCC permits with the COO1 fee, their linked electrical, HVAC and plumbing permits, Final inspection results, the Fire Inspection task and the fee's paid state, so one city-PC run confirms the tables before the tab is built. Each returns one number, never record numbers or names. Nothing staff see changes. The rules and what to send back are in `docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md`.
+
 ## 7.24
 
 - Maintainers: `arrival_admin.py calibrate` reports where arrival estimates run early or late, and whether a candidate model would do better, before anything is exported or activated. It compares the published model with a candidate trained only on earlier approved days, both scored on the same held-out days before any refit, with the three-minute transition as the baseline.

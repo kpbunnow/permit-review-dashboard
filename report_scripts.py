@@ -1549,6 +1549,180 @@ OUTER APPLY (   -- the application contact custom fields
 ORDER BY A.B1_FILE_DD, A.B1_ALT_ID;
 """.replace("/* ADDRESS_LINE */", ADDRESS_LINE_SQL).replace("/* INTAKE_CANDIDATES */", INTAKE_CANDIDATE_FROM_SQL))
 
+# Certificate of Occupancy (CO1, 7.25): counts-only probes for the planned
+# Certificate of Occupancy tab (docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md).
+# Nothing reads these but `--diagnose --database`; there is no list query
+# yet. The maintainer's rules (December 19, 2026):
+#   - only BLDNRC and BLDNCC building permits can need a certificate, and one
+#     is needed when the permit carries the COO1 fee (First Certificate of
+#     Occupancy), invoiced and paid; a voided fee line never counts
+#   - a permit is listed from the day it is issued (Permit Issuance Issued)
+#     until its Certificate of Occupancy task is completed
+#   - its electrical, HVAC and plumbing permits are its related records in
+#     Accela (linked by staff when the records are made); an Early Start or
+#     any other related record is not a trade permit
+#   - ready when the building permit and every linked trade permit have a
+#     most recent Final inspection of Approved, CO Approved Open or CO
+#     Approved Closed and, on BLDNCC only, the Fire Inspection task is Approved
+#   - a missing trade, or a linked trade permit voided, withdrawn or expired,
+#     is flagged for staff to check by hand, never ignored
+# UNVERIFIED (what these probes are for): the related-records table is
+# taken to be XAPP2REF (Accela standard: the parent in B1_MASTER_ID1..3, the
+# related record in B1_PER_ID1..3), the fee code in F4FEEITEM.GF_COD, the
+# payments in X4PAYMENT_FEEITEM (FEEITEM_SEQ_NBR, FEE_ALLOCATION), the trade
+# in the related record category (New Electrical, New HVAC, New Plumbing) and
+# the closed-out statuses as named below. A probe that touches only one of
+# these tables fails alone if its name or columns differ. Counts only, never
+# rows; read-only, run live through ERDBPROD like the other live probes.
+
+
+def _co_same(a, b, prefix="B1_PER_ID"):
+    """`a` is the same record as `b` (b's ids under `prefix`, default the
+    record's own ids; B1_MASTER_ID for the parent side of a related-record link)."""
+    return ("%s.SERV_PROV_CODE = %s.SERV_PROV_CODE AND %s.B1_PER_ID1 = %s.%s1 "
+            "AND %s.B1_PER_ID2 = %s.%s2 AND %s.B1_PER_ID3 = %s.%s3"
+            % (a, b, a, b, prefix, a, b, prefix, a, b, prefix))
+
+
+CO_PREFIXES = ("BLDNRC", "BLDNCC")
+CO_FEE_CODE = "COO1"
+CO_TRADES = (("electrical", "New Electrical"), ("hvac", "New HVAC"), ("plumbing", "New Plumbing"))
+CO_FINAL_TYPE = "Final"
+CO_FINAL_APPROVED = ("Approved", "CO Approved Open", "CO Approved Closed")
+CO_CLOSED_OUT = ("Void", "Voided", "Withdrawn", "Expired")
+_CO_TRADE_IN = "C.B1_PER_CATEGORY IN (%s)" % ", ".join("'%s'" % c for _k, c in CO_TRADES)
+
+# Issued BLDNRC / BLDNCC permits whose Certificate of Occupancy task is not
+# completed (with or without the fee: the fee is checked separately).
+CO_PARENT_FROM_SQL = r"""FROM dbo.B1PERMIT AS A
+WHERE A.SERV_PROV_CODE = 'MADISON' AND A.REC_STATUS = 'A'
+  AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%')
+  AND (A.B1_APPL_STATUS NOT IN ('VOID','VOIDED') OR A.B1_APPL_STATUS IS NULL)
+  AND EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE """ + _co_same("G", "A") + r"""
+              AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued' AND G.SD_CHK_LV2 = 'Y')
+  AND NOT EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE """ + _co_same("G", "A") + r"""
+              AND G.SD_PRO_DES = 'Certificate of Occupancy' AND G.SD_CHK_LV2 = 'Y')"""
+
+
+def _co_fee(condition):
+    return ("EXISTS (SELECT 1 FROM dbo.F4FEEITEM AS F WHERE " + _co_same("F", "A") +
+            " AND F.REC_STATUS = 'A' AND F.GF_COD = '" + CO_FEE_CODE + "' AND " + condition + ")")
+
+
+_CO_INVOICED = _co_fee("F.GF_ITEM_STATUS_FLAG = 'INVOICED'")
+# The permits the tab would list (the paid rule is settled by the fee probes).
+CO_CANDIDATE_FROM_SQL = CO_PARENT_FROM_SQL + "\n  AND " + _CO_INVOICED
+
+
+def _co_task(condition):
+    return ("EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " + _co_same("G", "A") +
+            " AND G.SD_PRO_DES = " + condition + ")")
+
+
+def _co_latest_final(alias):
+    """The result of `alias`'s most recent resulted Final inspection (as the
+    issued inspection summary orders them: completed date, then number)."""
+    return ("(SELECT TOP 1 I.G6_STATUS FROM dbo.G6ACTION AS I WHERE " + _co_same("I", alias) +
+            " AND I.REC_STATUS = 'A' AND I.G6_ACT_TYP = '" + CO_FINAL_TYPE + "'"
+            " AND ISNULL(I.INSP_RESULT_TYPE,'') <> '' AND ISNULL(I.G6_STATUS,'') <> 'Rescheduled'"
+            " ORDER BY I.G6_COMPL_DD DESC, I.G6_ACT_NUM DESC)")
+
+
+def _co_final_approved(alias):
+    return _co_latest_final(alias) + " IN (%s)" % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED)
+
+
+# The related records of a listed permit (R.REC_STATUS: only live links).
+CO_LINKED_FROM_SQL = (r"""FROM dbo.XAPP2REF AS R
+JOIN dbo.B1PERMIT AS C ON """ + _co_same("C", "R") + r"""
+WHERE R.REC_STATUS = 'A' AND C.REC_STATUS = 'A'
+  AND EXISTS (SELECT 1 """ + CO_CANDIDATE_FROM_SQL + "\n      AND " + _co_same("A", "R", "B1_MASTER_ID") + ")")
+
+
+def _co_linked(condition):
+    """`condition` holds for at least one related record C of listed permit A."""
+    return ("EXISTS (SELECT 1 FROM dbo.XAPP2REF AS R JOIN dbo.B1PERMIT AS C ON " + _co_same("C", "R") +
+            " WHERE R.REC_STATUS = 'A' AND C.REC_STATUS = 'A' AND " + _co_same("A", "R", "B1_MASTER_ID") +
+            " AND " + condition + ")")
+
+
+_CO_OLD_SQL = "DATEADD(year, -3, CAST(GETDATE() AS date))"
+_CO_READY_SQL = (_co_final_approved("A") +
+                 " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR " + _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'") + ")"
+                 " AND NOT " + _co_linked(_CO_TRADE_IN + " AND ISNULL(" + _co_latest_final("C") + ", '') NOT IN (%s)"
+                                          % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED)))
+
+CO_PROBES = (
+    # The related-records table alone (no REC_STATUS): fails only if
+    # XAPP2REF or its master/record columns are named differently.
+    ("db_co_relations_live",
+     remote_count("FROM dbo.XAPP2REF AS R WHERE R.SERV_PROV_CODE = 'MADISON' AND EXISTS (SELECT 1 "
+                  "FROM dbo.B1PERMIT AS A WHERE " + _co_same("A", "R", "B1_MASTER_ID") +
+                  " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%'))")),
+    # The other direction: a BLDNRC / BLDNCC permit listed UNDER another record.
+    ("db_co_relations_reverse",
+     remote_count("FROM dbo.XAPP2REF AS R WHERE R.SERV_PROV_CODE = 'MADISON' AND EXISTS (SELECT 1 "
+                  "FROM dbo.B1PERMIT AS A WHERE " + _co_same("A", "R") +
+                  " AND (A.B1_ALT_ID LIKE 'BLDNRC%' OR A.B1_ALT_ID LIKE 'BLDNCC%'))")),
+    ("db_co_issued_open", remote_count(CO_PARENT_FROM_SQL)),
+    ("db_co_fee_any", remote_count(CO_PARENT_FROM_SQL + "\n  AND " + _co_fee("1 = 1"))),
+    ("db_co_fee_new", remote_count(CO_PARENT_FROM_SQL + "\n  AND " + _co_fee("F.GF_ITEM_STATUS_FLAG = 'NEW'"))),
+    ("db_co_fee_other",
+     remote_count(CO_PARENT_FROM_SQL + "\n  AND " +
+                  _co_fee("ISNULL(F.GF_ITEM_STATUS_FLAG,'') NOT IN ('NEW','INVOICED')"))),
+    ("db_co_candidates_live", remote_count(CO_CANDIDATE_FROM_SQL)),
+    # Paid, two ways: the fee line's own payments (X4PAYMENT_FEEITEM; fails
+    # alone if that table differs), and the permit's whole balance.
+    ("db_co_fee_paid",
+     remote_count(CO_PARENT_FROM_SQL + "\n  AND " + _co_fee(
+         "F.GF_ITEM_STATUS_FLAG = 'INVOICED' AND (SELECT ISNULL(SUM(P.FEE_ALLOCATION),0) "
+         "FROM dbo.X4PAYMENT_FEEITEM AS P WHERE " + _co_same("P", "F") +
+         " AND P.FEEITEM_SEQ_NBR = F.FEEITEM_SEQ_NBR AND ISNULL(P.REC_STATUS,'A') = 'A') >= F.GF_FEE"))),
+    ("db_co_balance_zero",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND EXISTS (SELECT 1 FROM dbo.BPERMIT_DETAIL AS PD WHERE " +
+                  _co_same("PD", "A") + " AND ISNULL(PD.BALANCE,0) <= 0)")),
+    ("db_co_commercial", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%'")),
+    ("db_co_task_active",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " +
+                  _co_task("'Certificate of Occupancy' AND G.SD_CHK_LV1 = 'Y' AND ISNULL(G.SD_CHK_LV2,'N') <> 'Y'"))),
+    ("db_co_no_task",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND NOT " + _co_task("'Certificate of Occupancy'"))),
+    ("db_co_task_no_fee",
+     remote_count(CO_PARENT_FROM_SQL + "\n  AND " + _co_task("'Certificate of Occupancy'") +
+                  "\n  AND NOT " + _CO_INVOICED)),
+    ("db_co_older",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND NOT EXISTS (SELECT 1 FROM dbo.GPROCESS AS G WHERE " +
+                  _co_same("G", "A") + " AND G.SD_PRO_DES = 'Permit Issuance' AND G.SD_APP_DES = 'Issued'"
+                  " AND G.SD_CHK_LV2 = 'Y' AND G.G6_STAT_DD >= " + _CO_OLD_SQL + ")")),
+) + tuple(
+    ("db_co_linked_" + key, remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " +
+                                         _co_linked("C.B1_PER_CATEGORY = '%s'" % category)))
+    for key, category in CO_TRADES
+) + (
+    ("db_co_no_trade", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND NOT " + _co_linked(_CO_TRADE_IN))),
+    ("db_co_trade_links", remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN)),
+    ("db_co_other_links", remote_count(CO_LINKED_FROM_SQL + "\n  AND NOT (" + _CO_TRADE_IN + ")")),
+    ("db_co_trade_closed_out",
+     remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN + " AND C.B1_APPL_STATUS IN (%s)"
+                  % ", ".join("'%s'" % s for s in CO_CLOSED_OUT))),
+    ("db_co_trade_final_approved",
+     remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN + " AND " + _co_final_approved("C"))),
+    ("db_co_trade_final_other",
+     remote_count(CO_LINKED_FROM_SQL + "\n  AND " + _CO_TRADE_IN + " AND " + _co_latest_final("C") +
+                  " NOT IN (%s)" % ", ".join("'%s'" % s for s in CO_FINAL_APPROVED))),
+    ("db_co_building_final",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " + _co_latest_final("A") + " IS NOT NULL")),
+    ("db_co_building_final_approved",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " + _co_final_approved("A"))),
+    ("db_co_fire_task",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%' AND " + _co_task("'Fire Inspection'"))),
+    ("db_co_fire_approved",
+     remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND A.B1_ALT_ID LIKE 'BLDNCC%' AND " +
+                  _co_task("'Fire Inspection' AND G.SD_APP_DES = 'Approved'"))),
+    ("db_co_ready", remote_count(CO_CANDIDATE_FROM_SQL + "\n  AND " + _CO_READY_SQL)),
+)
+
+
 # Direct-SQL migration, Phase 1: can this Windows account read each data source
 # the dashboard may read directly, and how current is it? Each probe returns
 # ONE number and nothing else (no rows, no names), so `--diagnose --database`
@@ -1691,7 +1865,7 @@ DB_PROBES = (
      "AND A.B1_PER_GROUP = 'Permitting' AND A.B1_PER_TYPE IN ('Building','Zoning') "
      "AND H.SD_PRO_DES IN ('Plan Review','Zoning Review') "
      "AND H.SD_APP_DD >= DATEADD(day, -180, CAST(GETDATE() AS date))")),
-)
+) + CO_PROBES
 
 
 # Report-server error pages: what to keep. SSRS lists the error and its causes

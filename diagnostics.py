@@ -30,6 +30,44 @@ log = logging.getLogger("permit_dashboard")
 
 # -- Database checks (--diagnose --database) ---------------------------------
 
+# CO1 (7.25): the Certificate of Occupancy probes (report_scripts.CO_PROBES),
+# for the planned tab; counts only. Each says what it counted, so one run
+# answers the intake questions (docs/SQL_INTAKE_CO_CERTIFICATE_OF_OCCUPANCY.md).
+CO_PROBE_TEXT = {
+    "db_co_relations_live": ("the related-records table", "%d related-record links under BLDNRC and BLDNCC permits"),
+    "db_co_relations_reverse": ("the related-records direction",
+                                "%d links with a BLDNRC or BLDNCC permit as the related record"),
+    "db_co_issued_open": ("the issued BLDNRC and BLDNCC permits",
+                          "%d issued with the Certificate of Occupancy task not completed"),
+    "db_co_fee_any": ("the COO1 fee lines", "%d of them have an active COO1 fee line"),
+    "db_co_fee_new": ("the COO1 fee lines not yet invoiced", "%d have a COO1 line not yet invoiced"),
+    "db_co_fee_other": ("the COO1 fee lines' other statuses", "%d have a COO1 line neither new nor invoiced"),
+    "db_co_candidates_live": ("the Certificate of Occupancy candidates", "%d have the COO1 fee invoiced"),
+    "db_co_fee_paid": ("the COO1 fee payments", "%d of those have the COO1 line fully paid"),
+    "db_co_balance_zero": ("the candidates' balance due", "%d of those owe nothing on the permit"),
+    "db_co_commercial": ("the commercial candidates", "%d of those are BLDNCC"),
+    "db_co_task_active": ("the active Certificate of Occupancy tasks", "%d have the task active now"),
+    "db_co_no_task": ("the candidates with no Certificate of Occupancy task", "%d have no such task"),
+    "db_co_task_no_fee": ("the tasks with no COO1 fee",
+                          "%d issued permits have the task but no invoiced COO1 line"),
+    "db_co_older": ("the older candidates", "%d were issued more than 3 years ago"),
+    "db_co_linked_electrical": ("the linked electrical permits", "%d candidates have one"),
+    "db_co_linked_hvac": ("the linked HVAC permits", "%d candidates have one"),
+    "db_co_linked_plumbing": ("the linked plumbing permits", "%d candidates have one"),
+    "db_co_no_trade": ("the candidates with no trade permit", "%d have no linked trade permit"),
+    "db_co_trade_links": ("the linked trade permits", "%d linked trade permits in all"),
+    "db_co_other_links": ("the other related records", "%d related records that are not trade permits"),
+    "db_co_trade_closed_out": ("the closed-out trade permits", "%d linked trade permits voided, withdrawn or expired"),
+    "db_co_trade_final_approved": ("the trade permits' Final inspections", "%d linked trade permits with an approved Final"),
+    "db_co_trade_final_other": ("the trade permits' other Final results",
+                                "%d linked trade permits whose latest Final is another result"),
+    "db_co_building_final": ("the building permits' Final inspections", "%d candidates have a resulted Final"),
+    "db_co_building_final_approved": ("the building permits' approved Finals", "%d candidates have an approved Final"),
+    "db_co_fire_task": ("the commercial Fire Inspection tasks", "%d BLDNCC candidates have the task"),
+    "db_co_fire_approved": ("the approved Fire Inspection tasks", "%d BLDNCC candidates have it Approved"),
+    "db_co_ready": ("the candidates ready to issue", "%d meet every rule (fee invoiced; paid not yet checked)"),
+}
+
 # What each probe is called in support output, and what passing means.
 DB_PROBE_LABELS = {
     "db_active_workflow": "the active workflow view",
@@ -60,6 +98,7 @@ DB_PROBE_LABELS = {
     "db_route_day_live": "live Accela data for today's inspection routes",
     "db_inspection_actuals_live": "live Accela data for yesterday's completed inspections",
 }
+DB_PROBE_LABELS.update((name, text[0]) for name, text in CO_PROBE_TEXT.items())
 
 # The probes that go to live Accela data through the reporting database's
 # linked server: a "not found" there means the connection, not the view.
@@ -71,7 +110,7 @@ LIVE_PROBES = frozenset((
     "db_issued_one_year", "db_issued_two_years", "db_issued_five_years",
     "db_issued_inspections_live", "db_issued_old_form", "db_intake_live",
     "db_intake_queue_intake", "db_intake_queue_needinfo", "db_intake_queue_other",
-    "db_route_day_live", "db_inspection_actuals_live"))
+    "db_route_day_live", "db_inspection_actuals_live")) | frozenset(CO_PROBE_TEXT)
 
 # What a passing count means, per probe.
 DB_PROBE_COUNTS = {
@@ -99,6 +138,7 @@ DB_PROBE_COUNTS = {
     "db_site_plan_live": "%d Site Plan tasks",
     "db_route_day_live": "%d inspections on today's routes",
     "db_inspection_actuals_live": "%d inspections completed yesterday"}
+DB_PROBE_COUNTS.update((name, text[1]) for name, text in CO_PROBE_TEXT.items())
 
 
 def sentence(text):
@@ -112,6 +152,11 @@ def db_probe_failure(server, name, code):
     if code == "!403":
         return "This Windows account cannot read %s. Ask the database administrator for read access." % label
     if code == "!404":
+        if name in CO_PROBE_TEXT:
+            # CO1: these probes test table names not yet confirmed in Madison's
+            # Accela; a missing table or view is the answer the run is for.
+            return ("%s was not found under the name the dashboard expected. Send this result "
+                    "to the dashboard maintainer." % sentence(label))
         if name in LIVE_PROBES:
             return ("Live Accela data could not be reached through the reporting database. "
                     "Ask the database administrator whether the dashboard may use that connection.")
