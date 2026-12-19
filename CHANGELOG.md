@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.17
+
+- Database view cleanup now leaves a replacement registration intact even if the original cleanup runs twice. Registration rejects blank report identifiers and non-finite timeouts before creating the view cache.
+
 ## 7.16
 
 - When a database source is larger than the dashboard's safe load limit, its notice now says so and says to ask the maintainer to review the limit. Before, the Issued permits, Online Permits and other database sources showed only "HTTP 413" with advice to retry, which cannot help. As before, the over-limit answer is not used and any earlier copy stays on screen with its age.
