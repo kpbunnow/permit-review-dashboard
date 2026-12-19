@@ -36,13 +36,13 @@ function listCopyTable(rows, columns){
 
 // One matching row as table cells, read from the record and the row's own
 // data attributes (present on rows not drawn yet too). The task is the one
-// the record's status is decided by, as on the row's own line.
+// on the row's own line: the filters' choice, else the one that decides the
+// record's status (36-record-facts.js).
 function listCopyRow(r, rt){
   var id = r.getAttribute("data-record-id") || "";
   var p = (STATE.byId && STATE.byId.get(id)) || {};
   var trk = trackFor(rt);
-  var task = p.record_id ? primaryReviewTask(tasksFor(p, trk), trk) : null;
-  if (trk === "lu" && r._landLine) task = r._landLine;
+  var task = p.record_id ? selectedTask(p, trk) : null;
   var clock = rowClock(r, rt);
   var status = task ? taskStatusText(trk, task.status, task.sub, task.recordStatus) : "";
   // Only controlled reason labels, never free-form comments or names.

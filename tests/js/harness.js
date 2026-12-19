@@ -19,6 +19,8 @@ const HTML_PATH = path.join(__dirname, "..", "..", "Permit_Review_Dashboard.html
 const TAIL = "})();";
 
 const EXPORTS = [
+  "defaultTask", "selectedTask", "noteSelectedTask", "rowSelectedTask", "landReadinessFor", "landReadyCounts", "landSourceCurrent",
+  "rowClock", "listCopyRow", "recordDataAttrs", "landUseReadyHtml", "visibleReviewTasks", "fmtDate",
   "viewSourceIds", "viewCompleteness", "arrivalFolded", "normalizeArrivalPrefs",
   "workflowFlag", "taskFlagFields", "taskCompleted", "taskActive", "taskOutstanding", "taskSetAside", "taskRowOpen",
   "inspectionOutcome", "inspectionSummaryState", "inspectionTone", "issuedInspectionCategory", "taskAddsRecord",

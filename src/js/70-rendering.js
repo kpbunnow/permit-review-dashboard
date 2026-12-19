@@ -49,6 +49,8 @@ function renderAll(data){
   STATE.today.setHours(0,0,0,0);
   STATE.landReadiness = new Map();
   STATE.permits.forEach(function(p){ if (p.has_lu) STATE.landReadiness.set(p.record_id, landUseReadiness(p)); });
+  // Filter choices belong to one snapshot (36-record-facts.js).
+  STATE.lineTasks = new Map();
   STATE.taskCacheDay = STATE.today.getTime();
   STATE.tasks = new Map();
   STATE.permits.forEach(function(p){

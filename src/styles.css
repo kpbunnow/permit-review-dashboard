@@ -1152,6 +1152,9 @@
   .rd-table tbody th { font-weight:700; color:var(--ink); }
   .rd-table tr.rd-this > * { background:var(--accent-bg); }
   .rd-table tr.rd-this > th { box-shadow:inset 3px 0 0 var(--accent); }
+  /* 7.09: the task the list row shows, when this track has several. */
+  .rd-table tr.rd-pick > th { box-shadow:inset 6px 0 0 var(--accent); }
+  .rd-pick-note { display:block; font-weight:600; font-size:.8em; color:var(--accent); }
   /* A status pill toned like the highlight would vanish into it (6.31). */
   .rd-table tr.rd-this .st-pill.st-city { border-color:var(--accent); }
   .rd-cmt { white-space:pre-wrap; overflow-wrap:anywhere; min-width:18ch; max-width:60ch; }

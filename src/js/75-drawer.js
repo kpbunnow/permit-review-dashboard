@@ -45,14 +45,20 @@ function reviewsTableHtml(p, rt){
   });
   var ours = tasks.filter(function(t){ return t.track === view.track; });
   tasks = ours.concat(tasks.filter(function(t){ return t.track !== view.track; }));
+  // With several tasks on this view's track, the one the list row shows (the
+  // filters' choice, 36-record-facts.js) is marked, so its owner, status,
+  // date and age read the same here as on the row and in Copy list (7.09).
+  var pick = ours.length > 1 ? selectedTask(p, view.track) : null;
   var rows = tasks.map(function(t){
-    var mine = t.track === view.track;
+    var mine = t.track === view.track, picked = !!pick && mine && t.id === pick.id;
     var th = thresholdsFor(t.cat, t.sub, t.track);
     var u = ageUrgency(t.days, th);
     var whose = t.track === "itk" ? "Intake still open" :
       t.track === "iss" ? onlineAction(t) : DRAWER_WHOSE[stageOwner(t.cat, t.sub, t.track)] || "";
-    return '<tr' + (mine ? ' class="rd-this"' : '') + ' data-track="' + esc(t.track) + '">' +
-      '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') + '</th>' +
+    return '<tr' + (mine ? ' class="rd-this' + (picked ? ' rd-pick' : '') + '"' : '') + ' data-track="' + esc(t.track) + '"' +
+        (picked ? ' data-task-id="' + esc(t.id) + '"' : '') + '>' +
+      '<th scope="row">' + esc(t.label) + (mine ? '<span class="visually-hidden"> (this view)</span>' : '') +
+        (picked ? '<span class="rd-pick-note">Shown in the list</span>' : '') + '</th>' +
       '<td>' + statusPillHtml(taskStatusText(t.track, t.status, t.sub, t.recordStatus), t.cat, t.sub, t.track) +
         ((t.track === "iss" || t.sub === INTAKE_LEFT_SUB) && t.status ? '<span class="rd-sub">Workflow status: ' + esc(t.status) + '</span>' : '') +
         (whose ? '<span class="rd-sub">' + whose + '</span>' : '') + reviewFlagsHtml(t) + '</td>' +
@@ -128,7 +134,8 @@ function drawerIdentHtml(p){
 // The whole window body for permit p, with the selected view's review first:
 // a band of facts and actions across the top, then the reviews (side by side
 // where there is room) and the contacts column.
-// Pure: reads only p, STATE.today (through reviewTasks) and config.
+// Reads only p, STATE.today (through reviewTasks), config and which task the
+// list row shows (selectedTask).
 function drawerHtml(p, rt){
   var view = reviewTypeDef(rt) || REVIEW_TYPES[0];
   var accela = accelaLinkFor(p), lead = detailLeadSection(view, p);

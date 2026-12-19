@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.09
+
+- When a filter matches a permit's second open task (for example the Local Historic review rather than the Landmark one), the row's date, age, sort order and warning colour now come from that task, as the copied list and **Full details** do. Full details marks the task with **Shown in the list**.
+- Site Plan readiness is worked out once per refresh and the list, Full details, My work and the data checks read the same answer, so reopening one LM subtask removes the ready mark everywhere at once. Missing or conflicting subtask evidence never counts as ready. (Refactoring plan R2.)
+
 ## 7.08
 
 - Maintenance (refactoring plan R1): adding a database view now checks its query and timeout settings before anything is registered. A failed attempt leaves nothing behind, so a corrected retry works without restarting. No change to the shipped views or to what staff see.

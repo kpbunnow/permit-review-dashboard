@@ -77,7 +77,7 @@ function calculateWorkQualityIssues(p){
       checkReviewTask(t, add, dates);
     });
   if (!landUseRecordOpen(p)) return issues;
-  var lm = landUseReadiness(p);
+  var lm = landReadinessFor(p);
   (p.lu_tasks || []).forEach(function(t){
     checkLandUseTask(t, lm, add, dates);
   });

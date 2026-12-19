@@ -284,7 +284,7 @@ function syncFilterControls(f, opts){
 // task-type and group filters. A parent type may include its children; every
 // staff/department/queue condition still holds for the SAME matching task.
 function filteredTasks(f, permit, allTasks){
-  var ready = f.preset === "ready" || f.preset === "lmcheck" ? (STATE.landReadiness || new Map()).get(permit.record_id) : null;
+  var ready = f.preset === "ready" || f.preset === "lmcheck" ? landReadinessFor(permit) : null;
   if (f.view.readyQueue && f.preset === "lmcheck" && (!ready || !ready.check)) return [];
   return allTasks.filter(function(t){
     if (f.openTasksOnly && !trackTaskOpen(f.view.track, t)) return false;
@@ -335,13 +335,14 @@ function filterRecords(f){
     }
     var ok = tasks.length > 0;
     if (ok === r.classList.contains("hidden")) r.classList.toggle("hidden", !ok);
-    if (!ok) return;
+    if (!ok) { if (permit) noteSelectedTask(permit, f.track, null); return; }
     out.shown++;
     var adaptive = r.hasAttribute("data-adaptive-tasks");
-    if (adaptive || f.track === "lu") {
+    // The task the row's line shows (36-record-facts.js, 7.09): its age,
+    // date, sort place, copied row and Full details follow it on every track.
+    if (adaptive || allTasks.length > 1 || STATE.lineTasks.has(permit.record_id)) {
       var visible = visibleReviewTasks(f.track, allTasks, tasks, f.narrowsTasks, f.term);
-      if (f.track === "lu" && r._landLine !== visible.line) {
-        r._landLine = visible.line;
+      if (noteSelectedTask(permit, f.track, visible.line)) {
         r._datesKey = null;
         changedClocks.push(r);
       }
@@ -664,8 +665,8 @@ function rowClock(r, rt){
   var tDays = r.getAttribute("data-" + trk + "-days");
   var tStxt = r.getAttribute("data-" + trk + "-stxt") || "";
   var tWait = r.getAttribute("data-" + trk + "-waiting") === "1";
-  if (trk === "lu" && r._landLine) {
-    var line = r._landLine;
+  var line = rowSelectedTask(r, rt);
+  if (line) {
     tWait = countFromIntake(line.status) || !line.date;
     tDays = line.days;
     tStxt = fmtDate(line.date);
@@ -706,7 +707,8 @@ function updateHeaderDates(rt, rows){
     // applicant. Read the stage off the active track's data attributes.
     var stageCat = r.getAttribute("data-" + track + "-cat") || "";
     var stageSub = r.getAttribute("data-" + track + "-sub") || "";
-    if (track === "lu" && r._landLine) { stageCat = r._landLine.cat; stageSub = r._landLine.sub; }
+    var line = rowSelectedTask(r, rt);
+    if (line) { stageCat = line.cat; stageSub = line.sub; }
     var th = thresholdsFor(stageCat, stageSub, track);
     // Record them so the metrics panel can reuse the same decision.
     r.setAttribute("data-warn-at",  th.none ? "" : th.warn);

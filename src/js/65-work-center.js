@@ -264,11 +264,7 @@ function workOpen(t){
 // explicitly complete) and Permit Issuance. Nothing is inferred from text.
 function workHandoffs(p, tasks){
   var out = [];
-  var ready =
-    STATE.landReadiness && STATE.byId && STATE.byId.get(p.record_id) === p
-      ? STATE.landReadiness.get(p.record_id)
-      : null;
-  ready = ready || landUseReadiness(p);
+  var ready = landReadinessFor(p);
   if (ready.ready)
     out.push({
       type: "LM verification",

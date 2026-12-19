@@ -53,7 +53,13 @@ step.
 
 ## R2: share record, task and aging rules
 
-R2 depends on R1.
+R2 depends on R1. **Done in 7.09:** `src/js/36-record-facts.js` holds the
+default task, the filter-selected task (one choice per record and snapshot,
+`STATE.lineTasks`), one Site Plan readiness answer per snapshot
+(`landReadinessFor`) and the live-source test (`landSourceCurrent`); tests in
+`tests/js/record-facts.test.js` and the Historic smoke scenario "7.09".
+Tasks, assignments and blockers were already cached per snapshot by
+`tasksFor`.
 
 - Calculate these once per data snapshot and reuse them everywhere:
   - record identity
