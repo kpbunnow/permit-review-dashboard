@@ -21,6 +21,7 @@ SOURCE_FIXTURES = {
     "issued_report.xml": ("issued", True),
     "issued_contacts.xml": ("issued_contacts", True),
     "intake_report.xml": ("intake", True),
+    "certificates_report.xml": ("certificates", True),
     "land_use_report.xml": ("land_use", False),
 }
 

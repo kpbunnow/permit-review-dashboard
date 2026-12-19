@@ -47,8 +47,8 @@ test("every track is complete", () => {
 });
 
 test("the views, their order and labels are what staff see", () => {
-  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "needinfo", "intakeother", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired", "lu"]);
-  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-review issuance (trial)", "Intake (trial)", "Needs Information (trial)", "Records left at Intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Site Plan"]);
+  assert.deepEqual(Array.from(D.reviewTypeIds()), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "needinfo", "intakeother", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired", "co", "lu"]);
+  assert.deepEqual(Array.from(D.REVIEW_TYPES, v => v.label), ["Building Code", "Zoning", "Sign/Letter", "Historic", "Online Permits", "No-review issuance (trial)", "Intake (trial)", "Needs Information (trial)", "Records left at Intake (trial)", "Issued permits", "Needs Inspection", "Needs Next Inspection", "Failed Inspection Needs Follow-up", "About To Expire", "Need Renewal Or Final Inspection", "Expired Close Permit", "Certificate of Occupancy", "Site Plan"]);
   assert.equal(D.reviewTypeDef("nonsense").id, "plan");          // unknown: the first view
   assert.equal(D.trackFor("sign"), "zon");
   assert.equal(D.trackFor("lu"), "lu");
@@ -58,7 +58,7 @@ test("sections: Building Code Review holds the building views, Site Plan Review 
   assert.deepEqual(Array.from(D.SECTIONS, s => s.label), ["Building Code Review", "Site Plan Review"]);
   const ids = D.SECTIONS.map(s => s.id);
   for (const v of D.REVIEW_TYPES) assert.ok(ids.includes(v.section), v.id + ": section " + v.section);
-  assert.deepEqual(Array.from(D.viewsInSection("bcr"), v => v.id), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "needinfo", "intakeother", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired"]);
+  assert.deepEqual(Array.from(D.viewsInSection("bcr"), v => v.id), ["plan", "zon", "sign", "hist", "issue", "noreview", "intake", "needinfo", "intakeother", "issued", "needinsp", "nextinsp", "failinsp", "expiring", "renewal", "expired", "co"]);
   assert.deepEqual(Array.from(D.viewsInSection("lu"), v => v.id), ["lu"]);
   assert.equal(D.sectionOf("hist"), "bcr");
   assert.equal(D.sectionOf("lu"), "lu");

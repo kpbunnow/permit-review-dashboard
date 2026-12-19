@@ -92,7 +92,7 @@ import arrival_service
 
 # Version of this server. Bump when you deploy a change; check /version from
 # any browser to confirm which build a machine is running.
-VERSION = "7.25"
+VERSION = "7.26"
 
 # The oldest Python the program supports (AGENTS.md hard rule 9). The
 # desktop app and installer refuse older ones with a dialog that says what to
@@ -284,6 +284,16 @@ ISSUED_INSPECTIONS_PAYLOAD_BUDGET = {"max_rows": 90000, "max_bytes": 32 * 1024 *
 INTAKE_SQL_TIMEOUT = 90
 INTAKE_SQL = report_scripts.INTAKE_SQL
 INTAKE_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 8192}
+
+# The Certificate of Occupancy tab (report_scripts.CO_SQL, 7.26): issued
+# BLDNRC / BLDNCC permits with the certificate task not completed and either
+# an invoiced COO1 fee or that task open without one; each row carries its
+# linked trade permits. 5,279 permits on the December 19, 2026 city run;
+# loaded only while the tab is open. 20,000 leaves room without letting a
+# broken query flood the page; a permit's linked list is one value.
+CO_SQL_TIMEOUT = 150
+CO_SQL = report_scripts.CO_SQL
+CO_PAYLOAD_BUDGET = {"max_rows": 20000, "max_bytes": 32 * 1024 * 1024, "max_value_chars": 8192}
 
 # Completed inspections on ONE permit (report_scripts.INSPECTIONS_SQL, 6.33):
 # asked for when Full details opens on an issued permit. The most on one
@@ -738,6 +748,17 @@ DATABASE_VIEWS = {
                "grain": "one row per BLD record with an open Intake task",
                "scope": "records numbered BLD with an active, unfinished Intake workflow task, whatever the record status; says nothing about other record types or records past Intake",
                "payload": INTAKE_PAYLOAD_BUDGET},
+    "certificates": {"report": "certificates", "freshness": "live", "need_rows": False, "schema": 1,
+                     "role": "records", "load": "on demand", "probe": "db_certificates_live",
+                     "acceptance": "none yet (7.26 trial: rules and tables confirmed by the maintainer's counts on 2026-12-19; list spot-check against Accela pending)",
+                     "required": ("RecordID", "IssuedDate", "FeeState"),
+                     "columns": ("Status", "RecordType", "RecordSubType", "RecordCategory", "Address",
+                                 "Description", "AccelaID1", "AccelaID2", "AccelaID3", "FeePaid",
+                                 "CoTaskStatus", "CoTaskActive", "FireTask", "FireApproved",
+                                 "FinalResult", "FinalDate", "Links"),
+                     "grain": "one row per issued BLDNRC or BLDNCC permit with its Certificate of Occupancy task not completed",
+                     "scope": "issued BLDNRC and BLDNCC permits whose Certificate of Occupancy task is not completed and that have an invoiced COO1 fee or an open Certificate of Occupancy task; says nothing about other record types or permits whose certificate task is completed",
+                     "payload": CO_PAYLOAD_BUDGET},
     "inspections": {"report": "inspections", "freshness": "live", "need_rows": False, "schema": 1,
                     "role": "detail", "load": "per record", "probe": "db_inspections_live",
                     "acceptance": "none yet (6.33 trial: BLDNRC-2025-11725 should show its 10 results)",
@@ -1366,6 +1387,18 @@ _SQL_REPORTS = {
                 "from live Accela data, through the reporting database's link to it, which "
                 "your own account must be allowed to use. Ask the database administrator for "
                 "that access. The rest of the dashboard keeps working without it."),
+    },
+    "certificates": {
+        "sql": "CO_SQL", "timeout": "CO_SQL_TIMEOUT",
+        "linked": "ERDBPROD",
+        "ns": "DashboardCertificates", "name": "DashboardCertificates", "tablix": "Certificates",
+        "prefix": "", "omit_null": True,
+        "label": "Certificate of Occupancy list", "query_name": "CO_SQL", "key": ("RecordID",),
+        "where": "live Accela data for the Certificate of Occupancy list",
+        "why": ("The Certificate of Occupancy list is read only from live Accela data, through "
+                "the reporting database's link to it, which your own account must be allowed "
+                "to use. Ask the database administrator for that access. The rest of the "
+                "dashboard keeps working without it."),
     },
     "inspections": {
         "sql": "INSPECTIONS_SQL", "timeout": "INSPECTIONS_SQL_TIMEOUT",

@@ -76,6 +76,11 @@ var CONFIG = {
   // allows the query 90 seconds plus its 30-second margin.
   INTAKE_PROXY_URL: "/db/intake.xml",
   INTAKE_REPORT_TIMEOUT_MS: 140000,
+  // The Certificate of Occupancy tab (DATABASE_VIEWS "certificates", 7.26),
+  // loaded only while the tab is open. The server allows the query 150
+  // seconds plus its 35-second margin.
+  CERTIFICATES_PROXY_URL: "/db/certificates.xml",
+  CERTIFICATES_REPORT_TIMEOUT_MS: 200000,
   // One permit's completed inspections (DATABASE_VIEWS "inspections", 6.33),
   // asked for when Full details opens on an issued permit. The server allows
   // the query 30 s plus 30 s for PowerShell, and its wait 5 s more.
@@ -225,6 +230,30 @@ var CONFIG = {
     TREND_DAYS: 120,
     // The Contact panel's headings for a record only this queue lists.
     LABELS: { contacts: "Applicant and professional", designers: "Application contact" }
+  },
+  // Certificate of Occupancy (59i-certificates.js; report_scripts.CO_SQL,
+  // 7.26 trial). The maintainer's rules (December 19, 2026), checked against
+  // that day's counts: only BLDNRC and BLDNCC permits need a certificate; a
+  // Final inspection is finished with one of FINAL_APPROVED (the most recent
+  // Final decides); a linked trade permit in one of CLOSED_OUT cannot finish
+  // and is flagged. TRADES are the related-record categories that count.
+  CO: {
+    NAMESPACE: "DashboardCertificates",
+    PREFIXES: ["BLDNRC", "BLDNCC"],
+    COMMERCIAL_PREFIX: "BLDNCC",
+    FINAL_APPROVED: ["Approved", "CO Approved Open", "CO Approved Closed"],
+    CLOSED_OUT: ["Void", "Voided", "Withdrawn", "Expired"],
+    TRADES: [
+      { key: "electrical", label: "Electric", noun: "electrical", category: "New Electrical" },
+      { key: "hvac", label: "HVAC", noun: "HVAC", category: "New HVAC" },
+      { key: "plumbing", label: "Plumbing", noun: "plumbing", category: "New Plumbing" }
+    ],
+    // The clean-up group's row text, by the COO1 fee's state.
+    CLEANUP_REASONS: {
+      NONE: "No COO1 fee",
+      NEW: "COO1 fee assessed, not invoiced",
+      OTHER: "COO1 fee voided or credited"
+    }
   },
   // Review history (91-history.js; report_scripts.HISTORY_SQL). The
   // definitions were proposed in December 2026 and accepted in staff testing

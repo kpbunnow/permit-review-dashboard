@@ -119,6 +119,7 @@ Inspections has a route board and appears when its source is enabled.
 | Historic | Unfinished Landmarks / Historic Preservation reviews. |
 | Online Permits | Intake and issuance work. Use its queue chips to choose a list. |
 | Issued permits | Inspection and age-based follow-up on permits issued within 1,097 days and not closed. |
+| Certificate of Occupancy | Issued new residential and commercial permits waiting for their certificate (trial). |
 | Site Plan | Land use records and workflow tasks in the Site Plan Review section. |
 
 ### Inspection routes
@@ -346,6 +347,34 @@ permit is legally expired or may be closed. Check the record and office rules.
 The row shows the last completed inspection and any next scheduled inspection
 when those data have loaded. Missing inspection data does not mean “none.”
 Open [Full details](#full-details) for completed inspection results and contacts.
+
+### Certificate of Occupancy
+
+This view (a trial) lists issued new residential (BLDNRC) and new commercial
+(BLDNCC) permits from the day they are issued until their Certificate of
+Occupancy task is completed. It loads when you open it. Every listed permit
+is shown, however old.
+
+| Group | What it means |
+|---|---|
+| Ready to issue | The COO1 fee is invoiced and paid. The building permit's most recent Final inspection and that of every linked electrical, HVAC and plumbing permit is Approved, CO Approved Open or CO Approved Closed. On commercial permits the Fire Inspection task is also Approved. |
+| Waiting | The COO1 fee is invoiced, but something is still open. The row names it, for example "COO1 fee not paid" or the trade permit whose Final is not approved. |
+| Clean-up: task open, no COO1 fee | The Certificate of Occupancy task is open but the permit has no invoiced COO1 fee. Close the task or correct the fee in Accela. |
+
+Some things are flagged for you to **check by hand**, after "Check by hand"
+on the row and in Full details:
+
+- **No electrical (HVAC, plumbing) permit linked.** No related record of
+  that trade is linked to the permit. The work may not need one, or the link
+  may be missing. The permit can still be Ready to issue.
+- **A trade permit is Void, Withdrawn or Expired.** It can never get its
+  Final, so the permit stays Waiting until the records are sorted out.
+- **No Fire Inspection task** (commercial permits only).
+
+Related records that are not trade permits, such as an Early Start permit,
+are shown in Full details but not counted. **Days** counts calendar days since
+the permit was issued. The dashboard does not issue the certificate. Confirm
+in Accela before you issue it.
 
 ### Site Plan Review
 

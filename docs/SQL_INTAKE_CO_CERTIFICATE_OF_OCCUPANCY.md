@@ -180,8 +180,16 @@ listed every assumed column of `XAPP2REF`, `X4PAYMENT_FEEITEM` and
 
 1. Done (2026-12-19): counts recorded, mapping confirmed, paid test and
    old-permit, Fire and clean-up decisions made.
-2. Build the tab: a fixed list query with one row per candidate (its
-   trades, latest Final results, fire and fee state), a companion source for
-   the linked permits, a `REVIEW_TYPES` entry with its own selector, the two
-   groups and the flags, a browser scenario and the manual. That build is a
-   separate change.
+2. Done (7.26): the tab. One live query (`CO_SQL`, `/db/certificates.xml`)
+   returns one row per listed permit, with its fee state and paid flag, the
+   Certificate of Occupancy and Fire Inspection task states, its own latest
+   Final, and its related records in one `Links` column (number, category,
+   status, latest Final and date). The rules are applied on the page
+   (`certificateVerdict` in `src/js/59i-certificates.js`), so they are tested
+   in one place. Its population is `CO_LIST_FROM_SQL` (an invoiced COO1 fee
+   or the task open), counted by `db_certificates_live`; on the city run that
+   is about 1,358 + 3,921 permits.
+3. Pending: run `--diagnose --database` on a city PC (`db_certificates_live`),
+   open the tab, and spot-check a few Ready to issue and Waiting permits
+   against Accela. `FOR XML PATH` and `OUTER APPLY` in the full query have only
+   been checked as text here.
