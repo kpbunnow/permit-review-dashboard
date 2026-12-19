@@ -155,7 +155,8 @@
   .kv-dept { color:var(--muted); }
   /* Display settings: density and theme in one small menu (6.21). */
   .display-wrap { position:relative; }
-  .display-menu { position:absolute; right:0; top:calc(100% + 6px); z-index:60; display:flex; gap:8px; align-items:center;
+  /* Above the sticky filter bar (120), below the drawer backdrop (199). */
+  .display-menu { position:absolute; right:0; top:calc(100% + 6px); z-index:130; display:flex; gap:8px; align-items:center;
     padding:8px; border-radius:var(--radius-sm); background:#162340; border:1px solid rgba(255,255,255,.25);
     box-shadow:0 8px 24px rgba(0,0,0,.3); }
   .display-menu.hidden { display:none; }

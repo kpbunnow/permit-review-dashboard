@@ -47,7 +47,12 @@ module.exports = async function (scenario, origin) {
         await p.locator('#workTabTeam').click();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         await p.locator('input[name=section][value=lu]').locator('..').click();
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-        await openDisplay(p);await p.locator('input[name=density][value=comfortable]').locator('..').click();
+        await openDisplay(p);
+        // The wider Site Plan selector must not intercept any menu controls.
+        for (const button of await p.locator('#displayMenu .density-opt, #displayMenu button').all()) {
+          await button.click({trial:true, timeout:5000});
+        }
+        await p.locator('input[name=density][value=comfortable]').locator('..').click();
         await p.locator('#workCenterBtn').click();
         await p.waitForFunction(()=>JSON.parse(localStorage.getItem('permit-dash-work-v1')).open===false);
       }
